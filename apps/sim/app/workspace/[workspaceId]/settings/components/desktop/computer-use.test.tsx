@@ -140,7 +140,9 @@ it('withholds the device controls until the availability read succeeds', async (
 })
 
 function appRow(bundleId: string) {
-  return container.querySelector<HTMLElement>(`[title="${bundleId}"]`)?.parentElement
+  return Array.from(container.querySelectorAll<HTMLElement>('li')).find((row) =>
+    row.textContent?.includes(bundleId)
+  )
 }
 
 it('lists approved apps only while first use of an app needs approval', async () => {

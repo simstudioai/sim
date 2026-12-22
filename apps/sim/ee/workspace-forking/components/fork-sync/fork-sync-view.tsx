@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react'
 import {
+  ActivityRow,
   Badge,
   ChevronDown,
   Chip,
@@ -23,6 +24,7 @@ import {
   OverflowText,
   Tooltip,
 } from '@sim/emcn'
+import { SettingsActionChip } from '@/components/settings/settings-header'
 import type {
   ForkCopyableUnmapped,
   ForkDependentReconfig,
@@ -32,12 +34,8 @@ import type {
 } from '@/lib/api/contracts/workspace-fork'
 import type { SelectorKey } from '@/lib/selectors/manifest'
 import { buildWebhookTriggerUrl } from '@/lib/webhooks/trigger-url'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   FileKindRow,
@@ -830,7 +828,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
     controller.inlineSecretCount > 0 ||
     controller.triggerUrlChanges.length > 0
 
-  // Unsynced workflows render greyed in the change list. Orient each name's tooltip
+  // Unsynced workflows list at the end of the change list. Orient each name's note
   // to WHERE it is unsynced (that's the only place it can be re-selected, under Synced
   // workflows): the sync's source is this workspace on push and the other on pull.
   const excludedRows = [
@@ -889,82 +887,68 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
       {/* Always shown once the diff loads so the user sees the section even with nothing
           deployed - an empty change list means the source has no deployed workflows (every
           deployed workflow appears here, changed or not), so the muted state nudges a deploy.
-          Unsynced workflows list greyed at the end, with a tooltip naming which workspace
+          Unsynced workflows list at the end, with a detail line naming which workspace
           they are unsynced in - the sync will not touch them. */}
       {controller.hasDiff ? (
-        <SettingsSection label='Deployed workflows'>
-          {controller.workflowChanges.length + excludedRows.length > 0 ? (
-            <Tooltip.Provider delayDuration={150}>
-              <div className={RESOURCE_LIST_STACK}>
-                {controller.workflowChanges.map((change) => {
-                  const comparison = change.action === 'archive' ? null : change.comparison
-                  const unavailableReason =
-                    comparison?.status === 'unavailable' ? comparison.reason : null
-                  const tooltip =
-                    unavailableReason === 'new_workflow'
-                      ? 'Newly added.'
-                      : unavailableReason === 'no_baseline'
-                        ? 'Available after a successful sync.'
-                        : unavailableReason === 'missing_baseline'
-                          ? 'The last synced version is no longer available.'
-                          : undefined
-                  return (
-                    <SettingsResourceRow
-                      key={
-                        change.action === 'archive'
-                          ? change.targetWorkflowId
-                          : change.sourceWorkflowId
-                      }
-                      title={
-                        change.currentName === change.otherName
-                          ? change.currentName
-                          : `${change.currentName} → ${change.otherName}`
-                      }
-                      trailing={
-                        change.action === 'archive' ? undefined : (
-                          <RowActionsMenu
-                            label={`${change.currentName} actions`}
-                            actions={[
-                              {
-                                label: 'Compare',
-                                onSelect: () => controller.openComparison(change),
-                                disabled:
-                                  !controller.comparisonReady || comparison?.status !== 'available',
-                                tooltip: controller.comparisonReady
-                                  ? tooltip
-                                  : 'Loading sync details...',
-                              },
-                            ]}
-                          />
-                        )
-                      }
-                    />
-                  )
-                })}
-                {excludedRows.map(({ name, tooltip }, index) => (
-                  <div key={`excluded:${name}:${index}`} className='flex min-w-0 items-center'>
-                    <Tooltip.Root>
-                      <Tooltip.Trigger asChild>
-                        <span className='max-w-full min-w-0 truncate text-sm text-[var(--text-muted)]'>
-                          {name}
-                        </span>
-                      </Tooltip.Trigger>
-                      <Tooltip.Content side='top' className='text-sm'>
-                        {tooltip}
-                      </Tooltip.Content>
-                    </Tooltip.Root>
-                  </div>
-                ))}
-              </div>
-            </Tooltip.Provider>
-          ) : (
-            <div className='text-caption text-[var(--text-muted)]'>
-              {controller.direction === 'push'
+        <Tooltip.Provider delayDuration={150}>
+          <SettingsList
+            title='Deployed workflows'
+            empty={
+              controller.direction === 'push'
                 ? `No deployed workflows. Deploy workflows to push changes to ${controller.otherWorkspaceName}.`
-                : `No deployed workflows in ${controller.otherWorkspaceName} to pull.`}
-            </div>
-          )}
-        </SettingsSection>
+                : `No deployed workflows in ${controller.otherWorkspaceName} to pull.`
+            }
+          >
+            {controller.workflowChanges.map((change) => {
+              const comparison = change.action === 'archive' ? null : change.comparison
+              const unavailableReason =
+                comparison?.status === 'unavailable' ? comparison.reason : null
+              const tooltip =
+                unavailableReason === 'new_workflow'
+                  ? 'Newly added.'
+                  : unavailableReason === 'no_baseline'
+                    ? 'Available after a successful sync.'
+                    : unavailableReason === 'missing_baseline'
+                      ? 'The last synced version is no longer available.'
+                      : undefined
+              return (
+                <ActivityRow
+                  key={
+                    change.action === 'archive' ? change.targetWorkflowId : change.sourceWorkflowId
+                  }
+                  readOnly
+                  title={
+                    change.currentName === change.otherName
+                      ? change.currentName
+                      : `${change.currentName} → ${change.otherName}`
+                  }
+                  actions={
+                    change.action === 'archive' ? undefined : (
+                      <SettingsActionChip
+                        action={{
+                          text: 'Compare',
+                          onSelect: () => controller.openComparison(change),
+                          disabled:
+                            !controller.comparisonReady || comparison?.status !== 'available',
+                          tooltip: controller.comparisonReady ? tooltip : 'Loading sync details...',
+                        }}
+                      />
+                    )
+                  }
+                />
+              )
+            })}
+            {excludedRows.map(({ name, tooltip }, index) => (
+              <ActivityRow
+                key={`excluded:${name}:${index}`}
+                readOnly
+                disabled
+                title={name}
+                detail={tooltip}
+              />
+            ))}
+          </SettingsList>
+        </Tooltip.Provider>
       ) : null}
 
       {headsUp ? (

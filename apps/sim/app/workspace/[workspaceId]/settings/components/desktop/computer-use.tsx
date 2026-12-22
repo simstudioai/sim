@@ -6,10 +6,12 @@ import {
   type ComputerUseAppPermission,
   type ComputerUsePermission,
 } from '@sim/desktop-bridge'
-import { Chip, ChipSwitch, Label, toast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipSwitch, Label, toast } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { ComputerUseActivity } from '@/components/computer-use/activity'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { getDesktopBridge } from '@/lib/desktop'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { type ComputerUseOwner, useComputerUseAvailability } from '@/hooks/queries/computer-use'
 import { useComputerUseStatus } from '@/hooks/use-computer-use-status'
@@ -159,28 +161,31 @@ function ComputerUseSettingsControls() {
           </>
         )}
         {askForApps !== false && apps.length > 0 && (
-          <div className='flex flex-col gap-2'>
-            <Label>Approved apps</Label>
+          <SettingsList title='Approved apps' empty='No approved apps yet'>
             {apps.map((app) => (
-              <div className='flex items-center justify-between gap-3' key={app.bundleId}>
-                <span className='truncate text-sm' title={app.bundleId}>
-                  {app.displayName}
-                </span>
-                <Chip
-                  disabled={pending}
-                  onClick={() =>
-                    void update(async () => {
-                      requestVersion.current += 1
-                      await bridge.revokeApp(app.bundleId)
-                      await refreshApps()
-                    })
-                  }
-                >
-                  Revoke
-                </Chip>
-              </div>
+              <ActivityRow
+                key={app.bundleId}
+                readOnly
+                title={app.displayName}
+                detail={app.bundleId}
+                actions={
+                  <Chip
+                    className={DESTRUCTIVE_HOVER_CLASS}
+                    disabled={pending}
+                    onClick={() =>
+                      void update(async () => {
+                        requestVersion.current += 1
+                        await bridge.revokeApp(app.bundleId)
+                        await refreshApps()
+                      })
+                    }
+                  >
+                    Revoke
+                  </Chip>
+                }
+              />
             ))}
-          </div>
+          </SettingsList>
         )}
       </div>
     </SettingsSection>

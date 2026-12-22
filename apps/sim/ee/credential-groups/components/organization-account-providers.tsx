@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import {
+  ActivityRow,
   Badge,
   Chip,
   ChipConfirmModal,
@@ -16,6 +17,7 @@ import {
 import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
@@ -33,15 +35,8 @@ import {
   credentialGroupProviderSearchParam,
   credentialGroupProviderSearchUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { CredentialGroupProviderTile } from '@/ee/credential-groups/components/credential-group-provider-tile'
 import { DatabricksMcpConnectorModal } from '@/ee/credential-groups/components/databricks-mcp-connector-modal'
 import { HexMcpConnectorModal } from '@/ee/credential-groups/components/hex-mcp-connector-modal'
 import {
@@ -227,12 +222,28 @@ export function OrganizationAccountProviders({
     <SettingsPanel
       search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search integrations...' }}
     >
-      <SettingsSection
-        label='Integrations'
-        action={
-          <div className='flex flex-wrap items-center gap-2'>
+      <SettingsList
+        title='Integrations'
+        empty={
+          normalizedSearch
+            ? 'No integrations match your search'
+            : 'Add an integration to start connecting accounts.'
+        }
+        actions={
+          <>
+            {options.length > 0 && (
+              <Chip
+                disabled={pending}
+                onClick={() => {
+                  update.reset()
+                  setReapplyOpen(true)
+                }}
+              >
+                Re-apply app configuration
+              </Chip>
+            )}
             <Chip
-              leftAdornment={<Plus className='size-4' />}
+              leftIcon={Plus}
               disabled={pending}
               onClick={() => {
                 update.reset()
@@ -243,83 +254,51 @@ export function OrganizationAccountProviders({
             >
               Add integration
             </Chip>
-            {options.length > 0 && (
-              <RowActionsMenu
-                label='Integration actions'
-                actions={[
-                  {
-                    label: 'Re-apply app configuration',
-                    disabled: pending,
-                    onSelect: () => {
-                      update.reset()
-                      setReapplyOpen(true)
-                    },
-                  },
-                ]}
-              />
-            )}
-          </div>
+          </>
         }
       >
-        <div className={RESOURCE_LIST_STACK}>
-          {visibleRows.map(({ id, name, icon: Icon, configure, copyLink, choice }) => {
-            const reconnectCount = needsReconnectCounts?.[id] ?? 0
-            return (
-              <SettingsResourceRow
-                key={id}
-                iconVariant='custom'
-                icon={
-                  <CredentialGroupProviderTile
-                    provider={choice.kind === 'oauth' ? choice.provider : choice.connectorId}
-                    icon={Icon}
-                  />
-                }
-                title={name}
-                badge={
-                  reconnectCount > 0 ? (
-                    <Badge variant='amber' size='sm' dot>
-                      {reconnectCount} {reconnectCount === 1 ? 'needs' : 'need'} reconnect
-                    </Badge>
-                  ) : undefined
-                }
-                trailing={
-                  <div className='flex items-center gap-2'>
-                    {configure && (
-                      <Chip disabled={pending} onClick={configure}>
-                        Configure
-                      </Chip>
-                    )}
-                    <RowActionsMenu
-                      label={`${name} actions`}
-                      actions={[
-                        ...(copyLink ? [{ label: 'Copy connect link', onSelect: copyLink }] : []),
-                        {
-                          label: 'Remove',
-                          destructive: true,
-                          disabled: pending,
-                          onSelect: () => {
-                            update.reset()
-                            addMcp.reset()
-                            removeMcp.reset()
-                            setRemoving(choice)
-                          },
-                        },
-                      ]}
-                    />
-                  </div>
-                }
-              />
-            )
-          })}
-          {!visibleRows.length && (
-            <SettingsEmptyState variant='inline'>
-              {normalizedSearch
-                ? 'No integrations match your search'
-                : 'Add an integration to start connecting accounts.'}
-            </SettingsEmptyState>
-          )}
-        </div>
-      </SettingsSection>
+        {visibleRows.map(({ id, name, icon: Icon, configure, copyLink, choice }) => {
+          const reconnectCount = needsReconnectCounts?.[id] ?? 0
+          return (
+            <ActivityRow
+              key={id}
+              readOnly
+              density='comfortable'
+              leading={<Icon />}
+              title={name}
+              textMetadata={
+                reconnectCount > 0 ? (
+                  <Badge variant='amber' size='sm' dot>
+                    {reconnectCount} {reconnectCount === 1 ? 'needs' : 'need'} reconnect
+                  </Badge>
+                ) : undefined
+              }
+              actions={
+                <>
+                  <Chip
+                    className={DESTRUCTIVE_HOVER_CLASS}
+                    disabled={pending}
+                    onClick={() => {
+                      update.reset()
+                      addMcp.reset()
+                      removeMcp.reset()
+                      setRemoving(choice)
+                    }}
+                  >
+                    Remove
+                  </Chip>
+                  {copyLink && <Chip onClick={copyLink}>Copy connect link</Chip>}
+                  {configure && (
+                    <Chip disabled={pending} onClick={configure}>
+                      Configure
+                    </Chip>
+                  )}
+                </>
+              }
+            />
+          )
+        })}
+      </SettingsList>
       {catalogOpen && (
         <OrganizationAccountProviderCatalog
           group={group}

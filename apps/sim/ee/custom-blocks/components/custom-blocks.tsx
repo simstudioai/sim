@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ChipTag } from '@sim/emcn'
+import { ActivityRow, ChipTag } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
@@ -13,12 +13,8 @@ import {
   customBlockIdUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { getCustomBlockIcon } from '@/blocks/custom/custom-block-icon'
 import { CustomBlockDetail } from '@/ee/custom-blocks/components/custom-block-detail'
@@ -124,34 +120,33 @@ export function CustomBlocks() {
           : []
       }
     >
-      <SettingsSection label={`Blocks (${blocks.length})`}>
-        {blocks.length === 0 ? (
-          <SettingsEmptyState variant='inline'>No custom blocks yet</SettingsEmptyState>
-        ) : filtered.length === 0 ? (
-          <SettingsEmptyState variant='inline'>
-            No blocks found matching "{searchTerm}"
-          </SettingsEmptyState>
-        ) : (
-          <div className={RESOURCE_LIST_STACK}>
-            {filtered.map((cb) => {
-              const Icon = getCustomBlockIcon(cb.iconUrl)
-              return (
-                <SettingsResourceRow
-                  key={cb.id}
-                  icon={<Icon />}
-                  iconFill
-                  title={cb.name}
-                  description={cb.description || undefined}
-                  onClick={canAdmin ? () => void setSelectedBlockId(cb.id) : undefined}
-                  clickLabel={`Open ${cb.name}`}
-                  navigable={canAdmin}
-                  badge={!cb.enabled ? <ChipTag variant='gray'>Disabled</ChipTag> : undefined}
-                />
-              )
-            })}
-          </div>
-        )}
-      </SettingsSection>
+      {blocks.length > 0 && filtered.length === 0 ? (
+        <SettingsEmptyState variant='inline'>
+          No blocks found matching "{searchTerm}"
+        </SettingsEmptyState>
+      ) : (
+        <SettingsList title={`Blocks (${blocks.length})`} empty='No custom blocks yet'>
+          {filtered.map((cb) => {
+            const Icon = getCustomBlockIcon(cb.iconUrl)
+            const rowProps = {
+              leading: <Icon />,
+              title: cb.name,
+              detail: cb.description || undefined,
+              textMetadata: !cb.enabled ? <ChipTag variant='gray'>Disabled</ChipTag> : undefined,
+              density: 'comfortable' as const,
+            }
+            return canAdmin ? (
+              <ActivityRow
+                key={cb.id}
+                {...rowProps}
+                onOpen={() => void setSelectedBlockId(cb.id)}
+              />
+            ) : (
+              <ActivityRow key={cb.id} {...rowProps} readOnly />
+            )
+          })}
+        </SettingsList>
+      )}
     </SettingsPanel>
   )
 }

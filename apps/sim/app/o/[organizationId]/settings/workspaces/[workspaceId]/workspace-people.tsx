@@ -1,10 +1,15 @@
 'use client'
 
 import { useState } from 'react'
-import { Avatar, ChipTag } from '@sim/emcn'
+import { ActivityRow, Avatar, Chip, ChipTag } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { SettingsBackAction } from '@/components/settings/settings-header'
+import {
+  DESTRUCTIVE_HOVER_CLASS,
+  type SettingsAction,
+  type SettingsBackAction,
+} from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { isApiClientError } from '@/lib/api/client/errors'
 import type {
@@ -12,30 +17,26 @@ import type {
   RosterMember,
   RosterPendingInvitation,
 } from '@/lib/api/contracts/organization'
-import { useSession } from '@/lib/auth/client'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { rosterMemberWorkspaceAccess } from '@/lib/organizations/application/member-roster-schema'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   InvitationGrantControl,
   useOrganizationInvitationActions,
   useWorkspaceInvitationActions,
-  WorkspaceRoleControl,
+  WORKSPACE_ROLE_OPTIONS,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
+import { WorkspaceBudgetModal } from '@/ee/organization-usage/components/workspace-budget-modal'
 import { useWorkspaceRoster } from '@/hooks/queries/organization'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
@@ -48,8 +49,7 @@ interface WorkspacePeopleProps {
  * invitations offering it. A person opens their member page.
  */
 export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
-  const { organization, viewer } = useOrganizationContext()
-  const { data: session } = useSession()
+  const { organization, viewer, settingsFeatures } = useOrganizationContext()
   const router = useRouter()
   const organizationId = organization.id
   const routes = organizationRoutes(organizationId)
@@ -57,6 +57,9 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
   const term = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim()
   const roster = useWorkspaceRoster(organizationId, workspaceId, term)
   const [inviting, setInviting] = useState(false)
+  const [budgeting, setBudgeting] = useState(false)
+  const workspaceInvitationActions = useWorkspaceInvitationActions(organizationId)
+  const organizationInvitationActions = useOrganizationInvitationActions(organizationId)
 
   const back: SettingsBackAction = {
     text: 'Workspaces',
@@ -90,6 +93,28 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
   const workspaceName = workspaces[0]?.name ?? 'Workspace'
   const rowCount = members.length + pendingInvitations.length
   const isComplete = !roster.hasNextPage && term === ''
+  /** Budgets exist only on Sim-hosted plans, and their settings only where Insights is offered. */
+  const canManageBudget =
+    Boolean(workspaces[0]?.team) && settingsFeatures.hosted && settingsFeatures.hasEnterprisePlan
+  const actions: SettingsAction[] = [
+    {
+      id: 'open-workspace',
+      text: 'Open workspace',
+      onSelect: () => router.push(`/workspace/${workspaceId}`),
+    },
+    ...(canManageBudget
+      ? [{ id: 'manage-budget', text: 'Manage budget', onSelect: () => setBudgeting(true) }]
+      : []),
+    {
+      id: 'invite',
+      text: 'Invite',
+      icon: Plus,
+      variant: 'primary',
+      onSelect: () => setInviting(true),
+      disabled: !viewer.canInviteMembers,
+      tooltip: viewer.canInviteMembers ? undefined : 'Invitations are disabled',
+    },
+  ]
 
   return (
     <>
@@ -97,52 +122,36 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
         back={back}
         title={workspaceName}
         search={{ value: search, onChange: setSearch, placeholder: 'Search people...' }}
-        actions={[
-          {
-            id: 'open-workspace',
-            text: 'Open workspace',
-            onSelect: () => router.push(`/workspace/${workspaceId}`),
-          },
-          {
-            id: 'invite',
-            text: 'Invite',
-            icon: Plus,
-            variant: 'primary',
-            onSelect: () => setInviting(true),
-            disabled: !viewer.canInviteMembers,
-            tooltip: viewer.canInviteMembers ? undefined : 'Invitations are disabled',
-          },
-        ]}
+        actions={actions}
       >
-        <SettingsSection label={isComplete ? `People (${rowCount})` : 'People'}>
-          {rowCount === 0 ? (
-            <SettingsEmptyState variant='inline'>
-              {term ? `No people matching “${term}”` : 'No one is in this workspace'}
-            </SettingsEmptyState>
-          ) : (
-            <div className={RESOURCE_LIST_STACK}>
-              {members.map((member) => (
-                <PersonRow
-                  key={member.memberId}
-                  organizationId={organizationId}
-                  workspaceId={workspaceId}
-                  member={member}
-                  rosterWorkspaces={workspaces}
-                  isSelf={member.userId === session?.user?.id}
-                  href={routes.member(member.userId)}
-                />
-              ))}
-              {pendingInvitations.map((invitation) => (
-                <InvitationRow
-                  key={invitation.id}
-                  organizationId={organizationId}
-                  workspaceId={workspaceId}
-                  invitation={invitation}
-                />
-              ))}
-            </div>
-          )}
-        </SettingsSection>
+        {term && rowCount === 0 ? (
+          <SettingsEmptyState variant='inline'>No people matching “{term}”</SettingsEmptyState>
+        ) : (
+          <SettingsList
+            title={isComplete ? `People (${rowCount})` : 'People'}
+            empty='No one is in this workspace'
+          >
+            {members.map((member) =>
+              personRow({
+                member,
+                workspaceId,
+                rosterWorkspaces: workspaces,
+                href: routes.member(member.userId),
+              })
+            )}
+            {pendingInvitations.map((invitation) => {
+              const grant = invitation.workspaces.find((entry) => entry.workspaceId === workspaceId)
+              return invitationRow({
+                organizationId,
+                invitation,
+                grant,
+                actions: grant
+                  ? workspaceInvitationActions(invitation.id, workspaceId)
+                  : organizationInvitationActions(invitation.id),
+              })
+            })}
+          </SettingsList>
+        )}
         <SettingsListPagination {...roster} fallback='Could not load more people' />
       </SettingsPanel>
 
@@ -155,105 +164,107 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
         isOrganizationAdmin={viewer.isAdmin}
         canInvite={viewer.canInviteMembers}
       />
+      {budgeting && (
+        <WorkspaceBudgetModal
+          open
+          onOpenChange={() => setBudgeting(false)}
+          organizationId={organizationId}
+          workspaceId={workspaceId}
+          workspaceName={workspaceName}
+          teamWorkspace
+        />
+      )}
     </>
   )
 }
 
-interface PersonRowProps {
-  organizationId: string
-  workspaceId: string
+const WORKSPACE_ROLE_LABELS = Object.fromEntries(
+  WORKSPACE_ROLE_OPTIONS.map((option) => [option.value, option.label])
+)
+
+interface PersonRowOptions {
   member: RosterMember
+  workspaceId: string
   rosterWorkspaces: OrganizationRoster['workspaces']
-  isSelf: boolean
   href: string
 }
 
-function PersonRow({
-  organizationId,
-  workspaceId,
-  member,
-  rosterWorkspaces,
-  isSelf,
-  href,
-}: PersonRowProps) {
+/**
+ * A person, opening their member page, where their role here is changed. Returns the
+ * `ActivityRow` itself so the `SettingsList` renders its rows as a list.
+ */
+function personRow({ member, workspaceId, rosterWorkspaces, href }: PersonRowOptions) {
   const access = rosterMemberWorkspaceAccess(member, rosterWorkspaces).find(
     (entry) => entry.workspaceId === workspaceId
   )
   const displayName = member.name || member.email
+  const status = member.suspendedAt ? 'Deactivated' : member.role === 'external' ? 'External' : null
 
   return (
-    <SettingsResourceRow
-      iconVariant='custom'
-      icon={<Avatar size='xs' name={displayName} src={member.image} aria-hidden />}
+    <ActivityRow
+      key={member.memberId}
+      density='comfortable'
+      leading={<Avatar size='xs' name={displayName} src={member.image} aria-hidden />}
       title={displayName}
-      description={member.email}
-      href={href}
-      prefetch={false}
-      clickLabel={`Open ${displayName}`}
-      navigable
-      badge={
-        member.suspendedAt || member.role === 'external' ? (
-          <ChipTag variant='gray'>{member.suspendedAt ? 'Deactivated' : 'External'}</ChipTag>
+      detail={member.email}
+      textMetadata={
+        status || access ? (
+          <>
+            {status && <ChipTag variant='gray'>{status}</ChipTag>}
+            {access && WORKSPACE_ROLE_LABELS[access.permission]}
+          </>
         ) : undefined
       }
-      trailing={
-        access ? (
-          <WorkspaceRoleControl
-            organizationId={organizationId}
-            userId={member.userId}
-            access={access}
-            canManage
-            isSelf={isSelf}
-          />
-        ) : undefined
-      }
+      render={<Link href={href} prefetch={false} />}
     />
   )
 }
 
-interface InvitationRowProps {
+interface InvitationRowOptions {
   organizationId: string
-  workspaceId: string
   invitation: RosterPendingInvitation
+  grant: RosterPendingInvitation['workspaces'][number] | undefined
+  actions: RowAction[]
 }
 
-function InvitationRow({ organizationId, workspaceId, invitation }: InvitationRowProps) {
-  const workspaceInvitationActions = useWorkspaceInvitationActions(organizationId)
-  const organizationInvitationActions = useOrganizationInvitationActions(organizationId)
-  const grant = invitation.workspaces.find((entry) => entry.workspaceId === workspaceId)
+/** A pending invitation: its grant here, then withdraw or revoke on the left and resend. */
+function invitationRow({ organizationId, invitation, grant, actions }: InvitationRowOptions) {
   const displayName = invitation.inviteeName ?? invitation.email
+  const ordered = [
+    ...actions.filter((action) => action.destructive),
+    ...actions.filter((action) => !action.destructive),
+  ]
 
   return (
-    <SettingsResourceRow
-      iconVariant='custom'
-      icon={<Avatar size='xs' name={displayName} src={invitation.inviteeImage} aria-hidden />}
+    <ActivityRow
+      key={invitation.id}
+      readOnly
+      density='comfortable'
+      leading={<Avatar size='xs' name={displayName} src={invitation.inviteeImage} aria-hidden />}
       title={displayName}
-      description={invitation.inviteeName ? invitation.email : undefined}
-      badge={
-        <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-          {grant ? 'Invite pending' : 'Invite pending · Organization admin'}
-        </span>
-      }
-      trailing={
-        grant ? (
-          <span className='flex items-center gap-2'>
+      detail={invitation.inviteeName ? invitation.email : undefined}
+      textMetadata={grant ? 'Invite pending' : 'Invite pending · Organization admin'}
+      actions={
+        <>
+          {ordered.map((action) => (
+            <Chip
+              key={action.label}
+              disabled={action.disabled}
+              onClick={action.onSelect}
+              className={action.destructive ? DESTRUCTIVE_HOVER_CLASS : undefined}
+            >
+              {action.label}
+            </Chip>
+          ))}
+          {grant && (
             <InvitationGrantControl
               organizationId={organizationId}
               invitationId={invitation.id}
               grant={grant}
               canManage
             />
-            <RowActionsMenu
-              label={`Actions for ${displayName}`}
-              actions={workspaceInvitationActions(invitation.id, workspaceId)}
-            />
-          </span>
-        ) : (
-          <RowActionsMenu
-            label={`Actions for ${displayName}`}
-            actions={organizationInvitationActions(invitation.id)}
-          />
-        )
+          )}
+        </>
       }
     />
   )

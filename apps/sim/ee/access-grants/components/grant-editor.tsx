@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import {
+  ActivityRow,
+  Avatar,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
@@ -21,6 +23,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { EndDateField } from '@/components/access-grants/end-date-field'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import {
   ACCESS_GRANT_NAME_MAX_LENGTH,
@@ -29,18 +32,13 @@ import {
 } from '@/lib/access-grants/constants'
 import { describeEnd, hasEnded } from '@/lib/access-grants/end-date'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-list'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
@@ -507,75 +505,67 @@ function GrantForm({
           </div>
         </SettingsSection>
 
-        <SettingsSection
-          label={`Items (${planned.length})`}
-          action={
-            <Chip leftIcon={Plus} onClick={() => setPickerOpen(true)}>
-              Add
-            </Chip>
-          }
-        >
-          <div className='flex flex-col gap-3'>
-            <p className='text-caption text-[var(--text-muted)]'>
-              A grant only turns on items the person's permission group marks Can request. Items it
-              marks Unavailable stay off.
-            </p>
-            {access.blacklistedProviders.isPending && planned.length > 0 ? (
-              <SettingsEmptyState variant='inline'>Loading items...</SettingsEmptyState>
-            ) : planned.length === 0 ? (
-              <SettingsEmptyState variant='inline'>No items yet</SettingsEmptyState>
-            ) : (
-              <div className={RESOURCE_LIST_STACK}>
-                {planned.map((item) => {
+        <div className='flex flex-col gap-2'>
+          <SettingsList
+            title={`Items (${planned.length})`}
+            empty={
+              access.blacklistedProviders.isPending && planned.length > 0
+                ? 'Loading items...'
+                : 'No items yet'
+            }
+            actions={
+              <Chip leftIcon={Plus} onClick={() => setPickerOpen(true)}>
+                Add
+              </Chip>
+            }
+          >
+            {access.blacklistedProviders.isPending
+              ? null
+              : planned.map((item) => {
                   const description = describe(item.key)
                   const parent = item.includedForKey && describe(item.includedForKey).label
-                  const actions = [
-                    ...(grant
-                      ? [
-                          {
-                            label: 'Who has this',
-                            onSelect: () => guard.guardBack(() => onViewItem(item.key)),
-                          },
-                        ]
-                      : []),
-                    ...(parent
-                      ? []
-                      : [
-                          {
-                            label: 'Remove',
-                            destructive: true,
-                            onSelect: () =>
-                              update({ items: draft.items.filter((key) => key !== item.key) }),
-                          },
-                        ]),
-                  ]
                   return (
-                    <SettingsResourceRow
+                    <ActivityRow
                       key={item.key}
-                      density='compact'
+                      readOnly
                       title={description.label}
-                      description={
+                      detail={
                         parent
                           ? `${description.kind} · Included for ${parent}`
                           : everywhereOnly.includes(item.key)
                             ? `${description.kind} · Needs Everywhere`
                             : description.kind
                       }
-                      trailing={
-                        actions.length > 0 ? (
-                          <RowActionsMenu
-                            label={`${description.label} actions`}
-                            actions={actions}
-                          />
+                      actions={
+                        grant || !parent ? (
+                          <>
+                            {!parent && (
+                              <Chip
+                                className={DESTRUCTIVE_HOVER_CLASS}
+                                onClick={() =>
+                                  update({ items: draft.items.filter((key) => key !== item.key) })
+                                }
+                              >
+                                Remove
+                              </Chip>
+                            )}
+                            {grant && (
+                              <Chip onClick={() => guard.guardBack(() => onViewItem(item.key))}>
+                                Who has this
+                              </Chip>
+                            )}
+                          </>
                         ) : undefined
                       }
                     />
                   )
                 })}
-              </div>
-            )}
-          </div>
-        </SettingsSection>
+          </SettingsList>
+          <p className='text-caption text-[var(--text-muted)]'>
+            A grant only turns on items the person's permission group marks Can request. Items it
+            marks Unavailable stay off.
+          </p>
+        </div>
 
         <SettingsSection
           label='Where'
@@ -674,45 +664,46 @@ function GrantForm({
                 {peopleSearch ? `No people matching "${peopleSearch}"` : 'No people yet'}
               </SettingsEmptyState>
             ) : (
-              <div className='-mx-2 flex flex-col gap-y-0.5'>
+              <ul className='m-0 -mx-2 flex list-none flex-col gap-0.5 p-0'>
                 {people.map((person) => (
-                  <MemberRow
+                  <ActivityRow
                     key={person.userId}
-                    name={person.name || person.email}
-                    email={person.email}
-                    image={person.image ?? null}
-                    status={describeEnd(person.endsAt)}
-                    menu={
-                      <RowActionsMenu
-                        label='Person actions'
-                        actions={[
-                          ...(grant
-                            ? [
-                                {
-                                  label: 'View access',
-                                  onSelect: () =>
-                                    guard.guardBack(() => onViewMember(person.userId)),
-                                },
-                              ]
-                            : []),
-                          {
-                            label: 'Change end date',
-                            onSelect: () => {
-                              updateMember.reset()
-                              setEndDateFor({ userId: person.userId, endsAt: person.endsAt })
-                            },
-                          },
-                          {
-                            label: 'Remove',
-                            destructive: true,
-                            onSelect: () => void handleRemovePerson(person.userId),
-                          },
-                        ]}
+                    readOnly
+                    leading={
+                      <Avatar
+                        size='xs'
+                        name={person.name || person.email}
+                        src={person.image ?? null}
                       />
+                    }
+                    title={person.email}
+                    textMetadata={describeEnd(person.endsAt) || undefined}
+                    actions={
+                      <>
+                        <Chip
+                          onClick={() => void handleRemovePerson(person.userId)}
+                          className={DESTRUCTIVE_HOVER_CLASS}
+                        >
+                          Remove
+                        </Chip>
+                        <Chip
+                          onClick={() => {
+                            updateMember.reset()
+                            setEndDateFor({ userId: person.userId, endsAt: person.endsAt })
+                          }}
+                        >
+                          Change end date
+                        </Chip>
+                        {grant && (
+                          <Chip onClick={() => guard.guardBack(() => onViewMember(person.userId))}>
+                            View access
+                          </Chip>
+                        )}
+                      </>
                     }
                   />
                 ))}
-              </div>
+              </ul>
             )}
             {grant && (
               <SettingsListPagination {...grantMembers} fallback='Could not load more people' />

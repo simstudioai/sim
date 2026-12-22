@@ -1,23 +1,28 @@
 'use client'
 
 import { useState } from 'react'
-import { Avatar, Badge, Chip, ChipConfirmModal, ChipModalError, toast } from '@sim/emcn'
+import {
+  ActivityRow,
+  Avatar,
+  Badge,
+  Chip,
+  ChipConfirmModal,
+  ChipModalError,
+  toast,
+} from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import type {
   CredentialGroup,
   CredentialGroupEnrollmentDetail,
 } from '@/lib/api/contracts/credential-groups'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { OrganizationAccountInviteModal } from '@/ee/credential-groups/components/organization-account-invite-modal'
 import { OrganizationPersonConnections } from '@/ee/credential-groups/components/organization-person-connections'
 import {
@@ -137,94 +142,88 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
       )}
       {!people.isPending && (!people.error || people.isFetchNextPageError) && (
         <>
-          {enrollments.length === 0 ? (
-            <SettingsEmptyState variant='inline'>
-              {search ? 'No people found' : 'No connection requests yet'}
-            </SettingsEmptyState>
-          ) : (
-            <div className={RESOURCE_LIST_STACK}>
-              {enrollments.map((person) => {
-                const personStatus = getPersonStatus(person)
-                const status = PERSON_STATUS_BADGES[personStatus]
-                const remindable =
-                  personStatus === 'needs_reconnect' || lacksConnection(person, group)
-                return (
-                  <SettingsResourceRow
-                    key={person.id}
-                    icon={<Avatar size='xs' name={person.email} aria-hidden />}
-                    iconVariant='custom'
-                    title={person.email}
-                    description={<OrganizationPersonConnections person={person} />}
-                    badge={
-                      <>
-                        {person.requestedByWorkflow && (
-                          <Badge variant='gray-secondary' size='sm'>
-                            Requested by workflow
-                          </Badge>
-                        )}
-                        <Badge variant={status.variant} size='sm' dot>
-                          {status.label}
+          <SettingsList
+            title='People'
+            empty={search ? 'No people found' : 'No connection requests yet'}
+          >
+            {enrollments.map((person) => {
+              const personStatus = getPersonStatus(person)
+              const status = PERSON_STATUS_BADGES[personStatus]
+              const remindable =
+                personStatus === 'needs_reconnect' || lacksConnection(person, group)
+              return (
+                <ActivityRow
+                  key={person.id}
+                  readOnly
+                  density='comfortable'
+                  leading={<Avatar size='xs' name={person.email} aria-hidden />}
+                  title={person.email}
+                  detail={<OrganizationPersonConnections person={person} />}
+                  textMetadata={
+                    <>
+                      {person.requestedByWorkflow && (
+                        <Badge variant='gray-secondary' size='sm'>
+                          Requested by workflow
                         </Badge>
-                      </>
-                    }
-                    trailing={
-                      <RowActionsMenu
-                        label={`${person.email} actions`}
-                        actions={
-                          personStatus === 'revoked'
-                            ? [
-                                {
-                                  label: 'Re-invite',
-                                  disabled: pending,
-                                  onSelect: () =>
-                                    reinvite.mutate(
-                                      { organizationId, emails: [person.email] },
-                                      {
-                                        onSuccess: ({ results: [result] }) => {
-                                          if (result && !result.success) toast.error(result.error)
-                                          else toast.success('Invitation sent')
-                                        },
-                                      }
-                                    ),
-                                },
-                              ]
-                            : [
-                                ...(remindable
-                                  ? [
-                                      {
-                                        label: person.sentAt ? 'Send reminder' : 'Send email',
-                                        disabled: pending,
-                                        onSelect: () =>
-                                          resend.mutate(
-                                            { organizationId, enrollmentId: person.id },
-                                            {
-                                              onSuccess: () =>
-                                                toast.success(
-                                                  person.sentAt ? 'Reminder sent' : 'Email sent'
-                                                ),
-                                            }
-                                          ),
-                                      },
-                                    ]
-                                  : []),
-                                {
-                                  label: 'Revoke',
-                                  destructive: true,
-                                  disabled: pending,
-                                  onSelect: () => {
-                                    revoke.reset()
-                                    setRevokingPerson({ id: person.id, email: person.email })
-                                  },
-                                },
-                              ]
+                      )}
+                      <Badge variant={status.variant} size='sm' dot>
+                        {status.label}
+                      </Badge>
+                    </>
+                  }
+                  actions={
+                    personStatus === 'revoked' ? (
+                      <Chip
+                        disabled={pending}
+                        onClick={() =>
+                          reinvite.mutate(
+                            { organizationId, emails: [person.email] },
+                            {
+                              onSuccess: ({ results: [result] }) => {
+                                if (result && !result.success) toast.error(result.error)
+                                else toast.success('Invitation sent')
+                              },
+                            }
+                          )
                         }
-                      />
-                    }
-                  />
-                )
-              })}
-            </div>
-          )}
+                      >
+                        Re-invite
+                      </Chip>
+                    ) : (
+                      <>
+                        <Chip
+                          className={DESTRUCTIVE_HOVER_CLASS}
+                          disabled={pending}
+                          onClick={() => {
+                            revoke.reset()
+                            setRevokingPerson({ id: person.id, email: person.email })
+                          }}
+                        >
+                          Revoke
+                        </Chip>
+                        {remindable && (
+                          <Chip
+                            disabled={pending}
+                            onClick={() =>
+                              resend.mutate(
+                                { organizationId, enrollmentId: person.id },
+                                {
+                                  onSuccess: () =>
+                                    toast.success(person.sentAt ? 'Reminder sent' : 'Email sent'),
+                                }
+                              )
+                            }
+                          >
+                            {person.sentAt ? 'Send reminder' : 'Send email'}
+                          </Chip>
+                        )}
+                      </>
+                    )
+                  }
+                />
+              )
+            })}
+          </SettingsList>
           {people.hasNextPage && !people.isFetchNextPageError && (
             <Chip disabled={people.isFetchingNextPage} onClick={() => void people.fetchNextPage()}>
               {people.isFetchingNextPage ? 'Loading...' : 'Load more'}

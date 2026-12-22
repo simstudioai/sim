@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react'
 import {
+  ActivityRow,
   Checkbox,
   ChipLink,
   ChipModal,
@@ -32,12 +33,8 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { GroupDetail } from '@/ee/access-control/components/group-detail'
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
@@ -239,38 +236,36 @@ export function AccessControl({
     <>
       <SettingsPanel search={listSearch} actions={listActions}>
         {groupsErrorState}
-        <SettingsSection
-          label={`Permission groups (${permissionGroups.length})`}
-          action={<ChipLink href={requestsHref}>Review requests</ChipLink>}
-        >
-          {permissionGroups.length === 0 ? (
-            <SettingsEmptyState variant='inline'>No permission groups yet</SettingsEmptyState>
-          ) : filteredGroups.length === 0 ? (
-            <SettingsEmptyState variant='inline'>
-              No groups found matching "{searchTerm}"
-            </SettingsEmptyState>
-          ) : (
-            <div className={RESOURCE_LIST_STACK}>
-              {filteredGroups.map((group) => (
-                <SettingsResourceRow
-                  key={group.id}
-                  title={group.name}
-                  description={
-                    group.isDefault
-                      ? 'Workspaces no other group lists, and account settings'
-                      : `${group.workspaces.length} workspace${
-                          group.workspaces.length === 1 ? '' : 's'
-                        }`
-                  }
-                  badge={group.isDefault ? <ChipTag variant='gray'>Default</ChipTag> : undefined}
-                  onClick={() => openGroupDetail(group.id)}
-                  clickLabel={`Open ${group.name}`}
-                  navigable
-                />
-              ))}
-            </div>
-          )}
-        </SettingsSection>
+        {permissionGroups.length > 0 && filteredGroups.length === 0 ? (
+          <SettingsEmptyState variant='inline'>
+            No groups found matching "{searchTerm}"
+          </SettingsEmptyState>
+        ) : (
+          <SettingsList
+            title={`Permission groups (${permissionGroups.length})`}
+            empty='No permission groups yet'
+            actions={<ChipLink href={requestsHref}>Review requests</ChipLink>}
+          >
+            {filteredGroups.map((group) => (
+              <ActivityRow
+                key={group.id}
+                density='comfortable'
+                title={group.name}
+                detail={
+                  group.isDefault
+                    ? 'Workspaces no other group lists, and account settings'
+                    : `${group.workspaces.length} workspace${
+                        group.workspaces.length === 1 ? '' : 's'
+                      }`
+                }
+                textMetadata={
+                  group.isDefault ? <ChipTag variant='gray'>Default</ChipTag> : undefined
+                }
+                onOpen={() => openGroupDetail(group.id)}
+              />
+            ))}
+          </SettingsList>
+        )}
       </SettingsPanel>
 
       <ChipModal

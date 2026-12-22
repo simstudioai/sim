@@ -1,13 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ChipInput, cn, toast } from '@sim/emcn'
+import { Chip, ChipInput, cn, toast } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { countPasteRows } from '@sim/utils/paste'
 import { useRouter } from 'next/navigation'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { setRecordValue } from '@/lib/core/utils/records'
 import {
@@ -17,7 +18,6 @@ import {
   readPendingCredentialCreateRequest,
 } from '@/lib/credentials/client-state'
 import type { SecretChanges } from '@/lib/organization-secrets/validation'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SecretValueField } from '@/app/workspace/[workspaceId]/settings/components/secrets/components/secret-value-field'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
@@ -37,7 +37,7 @@ function copyName(key: string) {
   toast.success('Copied name to clipboard')
 }
 
-interface SecretRowMenuProps {
+interface SecretRowActionsProps {
   /** Copies the secret's name. */
   onCopyName: () => void
   /** Opens credential details; omit when the row has no backing credential. */
@@ -47,20 +47,20 @@ interface SecretRowMenuProps {
 }
 
 /**
- * Trailing `...` actions menu for a secret row. Mirrors the Teammates /
- * Organization member menu so the settings experience is consistent.
+ * A secret row's trailing buttons, most destructive first: Delete, Copy name, then View
+ * details when the row has a backing credential.
  */
-function SecretRowMenu({ onCopyName, onViewDetails, onDelete }: SecretRowMenuProps) {
+function SecretRowActions({ onCopyName, onViewDetails, onDelete }: SecretRowActionsProps) {
   return (
-    <RowActionsMenu
-      label='Secret actions'
-      triggerClassName='ml-2'
-      actions={[
-        ...(onViewDetails ? [{ label: 'View details', onSelect: onViewDetails }] : []),
-        { label: 'Copy name', onSelect: onCopyName },
-        ...(onDelete ? [{ label: 'Delete', destructive: true, onSelect: onDelete }] : []),
-      ]}
-    />
+    <div className='ml-2 flex items-center justify-end gap-2'>
+      {onDelete && (
+        <Chip onClick={onDelete} className={DESTRUCTIVE_HOVER_CLASS}>
+          Delete
+        </Chip>
+      )}
+      <Chip onClick={onCopyName}>Copy name</Chip>
+      {onViewDetails && <Chip onClick={onViewDetails}>View details</Chip>}
+    </div>
   )
 }
 
@@ -262,7 +262,7 @@ function WorkspaceVariableRow({
         canReveal={canReveal}
         name={`workspace_env_value_${envKey}_${autofillSalt}`}
       />
-      <SecretRowMenu
+      <SecretRowActions
         onCopyName={() => copyName(envKey)}
         onViewDetails={hasCredential && onViewDetails ? () => onViewDetails(envKey) : undefined}
         onDelete={canEdit ? () => onDelete(envKey) : undefined}
@@ -323,7 +323,7 @@ function NewWorkspaceVariableRow({
         className='ml-0'
       />
       {hasContent ? (
-        <SecretRowMenu
+        <SecretRowActions
           onCopyName={() => copyName(envVar.key)}
           onDelete={() => {
             onUpdate(index, 'key', '')
@@ -924,7 +924,7 @@ export function SecretsEditor({
           className={cn(isConflicted && 'cursor-not-allowed opacity-50')}
         />
         {hasContent ? (
-          <SecretRowMenu
+          <SecretRowActions
             onCopyName={() => copyName(envVar.key)}
             onDelete={() => removeEnvVar(originalIndex)}
           />

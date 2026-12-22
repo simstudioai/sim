@@ -19,6 +19,7 @@ import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { useSession, useSubscription } from '@/lib/auth/client'
 import { ON_DEMAND_UNLIMITED, USAGE_UNAVAILABLE_MESSAGE } from '@/lib/billing/constants'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
@@ -745,7 +746,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                   <Chip
                     disabled={!canManageBilling}
                     onClick={handleCancelSubscription}
-                    className='hover-hover:bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] hover-hover:[&_*]:text-[var(--text-error)]'
+                    className={DESTRUCTIVE_HOVER_CLASS}
                   >
                     Cancel
                   </Chip>

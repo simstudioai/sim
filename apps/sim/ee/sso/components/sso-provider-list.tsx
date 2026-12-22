@@ -1,13 +1,9 @@
 'use client'
 
-import { ChipTag } from '@sim/emcn'
+import { ActivityRow, ChipTag } from '@sim/emcn'
 import type { SsoProviderView } from '@/lib/api/contracts/auth'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 interface SsoProviderListProps {
   providers: SsoProviderView[]
@@ -46,29 +42,26 @@ export function SsoProviderList({
         />
       )}
 
-      <SettingsSection label='Identity providers'>
-        <div className={RESOURCE_LIST_STACK}>
-          {providers.map((provider) => {
-            const providerId = provider.providerId ?? ''
-            return (
-              <SettingsResourceRow
-                key={provider.id ?? providerId}
-                title={providerId}
-                description={`${(provider.providerType ?? 'oidc').toUpperCase()} · ${provider.domain ?? 'no domain'}`}
-                badge={
-                  provider.isPrimary &&
-                  (providerCountByDomain.get(provider.domainKey ?? '') ?? 0) > 1 ? (
-                    <ChipTag variant='gray'>Primary</ChipTag>
-                  ) : undefined
-                }
-                onClick={() => onOpen(providerId)}
-                clickLabel={`Open ${providerId}`}
-                navigable
-              />
-            )
-          })}
-        </div>
-      </SettingsSection>
+      <SettingsList title='Identity providers' empty='No identity providers yet'>
+        {providers.map((provider) => {
+          const providerId = provider.providerId ?? ''
+          return (
+            <ActivityRow
+              key={provider.id ?? providerId}
+              density='comfortable'
+              title={providerId}
+              detail={`${(provider.providerType ?? 'oidc').toUpperCase()} · ${provider.domain ?? 'no domain'}`}
+              textMetadata={
+                provider.isPrimary &&
+                (providerCountByDomain.get(provider.domainKey ?? '') ?? 0) > 1 ? (
+                  <ChipTag variant='gray'>Primary</ChipTag>
+                ) : undefined
+              }
+              onOpen={() => onOpen(providerId)}
+            />
+          )
+        })}
+      </SettingsList>
     </>
   )
 }

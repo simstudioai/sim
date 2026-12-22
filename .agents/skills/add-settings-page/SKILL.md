@@ -82,23 +82,23 @@ Each grep lists candidates; review every match against the expected ones named b
    affected pages' tests. Diff each file against the base and confirm the change is
    purely structural before shipping.
 
-## Mode C — Migrate list rows to `SettingsResourceRow`
+## Mode C — Migrate a list to the one row pattern
 
-Read "The resource row" in `.claude/rules/sim-settings-pages.md` first — it is the
+Read "Lists: one row pattern" in `.claude/rules/sim-settings-pages.md` first — it is the
 contract. Then, per page:
 
-1. Find hand-rolled rows:
-   `git grep -nE "truncate text-\[var\(--text-(body|primary)\)\] text-sm" -- 'apps/sim/app/workspace/' 'apps/sim/ee/'`
-   Every match outside `settings-resource-row.tsx` is either a row to migrate or a
-   genuinely different shape (multi-line body, tabular columns, a grid) that stays
-   bespoke — decide which, and say so.
-2. Convert the row and its wrapper per "The resource row" (props, `trailing` vs
-   `badge`, bleed, `navigable`/`clickLabel`). Unlike Mode B, this conversion **may**
-   change conditional rendering (a permission gate becomes
-   `onClick={can ? … : undefined}` + `navigable={can}`); verify the gated state has no
-   clickable affordance left.
-3. Check what the hand-rolled row rendered *beside* the title (a badge, a timestamp, a
-   transport label). The row's title truncates as one unit, so anything folded
-   into it can be ellipsised away — move it to `description` or `badge`.
-4. Verify: the local gate, the page's tests, and a diff read of
-   every converted block for lost props, conditions, and `key` placement.
+1. Find candidates:
+   `git grep -nE "SettingsResourceRow|RowActionsMenu|RESOURCE_LIST_(STACK|GRID)|navigable" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`
+   plus hand-rolled rows (`rounded-lg p-2` flex rows, a `MoreHorizontal` trigger, an arrow
+   icon at a row's end). Every match is a list to convert, a settings field row (stays in
+   `SettingsSection`), or a real data table (stays a table) — decide which, and say so.
+2. Wrap the rows in `SettingsList` (`title`, `empty`, header `actions` as quiet chips — move
+   a header `...` menu's items there) and render each as an emcn `ActivityRow`.
+3. Classify every row: opens a record → selectable (`href`/`onOpen`/`render`), and move its
+   `...` items and trailing chips to the record's detail header; no detail → `readOnly` with
+   visible quiet buttons, destructive left with `DESTRUCTIVE_HOVER_CLASS` and its confirm
+   dialog, friendliest right; more than three actions → one `RowActionsMenu` on every row of
+   that list. Never drop a capability: list each action's old and new place.
+4. Verify: the local gate, the page's tests (a test that clicked a removed `...` now clicks
+   the visible button), and a diff read of every converted block for lost props,
+   conditions, and `key` placement.

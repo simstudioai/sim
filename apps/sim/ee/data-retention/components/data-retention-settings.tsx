@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from 'react'
 import {
+  ActivityRow,
   Checkbox,
   Chip,
   ChipConfirmModal,
@@ -41,11 +42,8 @@ import {
   type PiiStages,
 } from '@/lib/guardrails/pii-entities'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   MAX_RETENTION_DAYS,
@@ -1057,28 +1055,24 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
         />
       ) : (
         <SettingsPanel actions={listActions}>
-          <SettingsSection label='Retention policies'>
-            <div className={RESOURCE_LIST_STACK}>
-              <SettingsResourceRow
-                title='Organization'
-                description={orgRowSummary()}
-                badge={<ChipTag variant='gray'>Default</ChipTag>}
-                onClick={openEditOrg}
-                clickLabel='Open organization retention policy'
-                navigable
+          <SettingsList title='Retention policies' empty='No retention policies yet'>
+            <ActivityRow
+              density='comfortable'
+              title='Organization'
+              detail={orgRowSummary()}
+              textMetadata={<ChipTag variant='gray'>Default</ChipTag>}
+              onOpen={openEditOrg}
+            />
+            {overrideWorkspaceIds.map((workspaceId) => (
+              <ActivityRow
+                key={workspaceId}
+                density='comfortable'
+                title={workspaceName(workspaceId)}
+                detail={overrideRowSummary(workspaceId)}
+                onOpen={() => openEditOverride(workspaceId)}
               />
-              {overrideWorkspaceIds.map((workspaceId) => (
-                <SettingsResourceRow
-                  key={workspaceId}
-                  title={workspaceName(workspaceId)}
-                  description={overrideRowSummary(workspaceId)}
-                  onClick={() => openEditOverride(workspaceId)}
-                  clickLabel={`Open ${workspaceName(workspaceId)} retention override`}
-                  navigable
-                />
-              ))}
-            </div>
-          </SettingsSection>
+            ))}
+          </SettingsList>
         </SettingsPanel>
       )}
     </>

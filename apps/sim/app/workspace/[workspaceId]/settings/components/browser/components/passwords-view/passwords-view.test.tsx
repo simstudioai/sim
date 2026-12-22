@@ -16,10 +16,23 @@ const { mockBridge, mockSearch, mockToast } = vi.hoisted(() => ({
 }))
 
 vi.mock('@sim/emcn', () => ({
-  /** `SettingsResourceRow` composes its tile classes with `cn`. */
-  cn: (...classes: unknown[]) => classes.filter(Boolean).join(' '),
+  ActivityRow: ({
+    title,
+    detail,
+    onOpen,
+  }: {
+    title: string
+    detail?: ReactNode
+    onOpen?: () => void
+  }) => (
+    <li>
+      <button type='button' onClick={onOpen}>
+        {title}
+        {detail}
+      </button>
+    </li>
+  ),
   ArrowLeft: () => <span />,
-  ArrowRight: () => <span />,
   ChipConfirmModal: ({
     open,
     title,
@@ -35,10 +48,10 @@ vi.mock('@sim/emcn', () => ({
       </div>
     ) : null,
   Key: () => <span />,
-  OverflowText: ({ label, children }: { label: string; children?: ReactNode }) => (
-    <span>{children ?? label}</span>
-  ),
   Plus: () => <span />,
+  Section: ({ label, children }: { label: string; children?: ReactNode }) => (
+    <section aria-label={label}>{children}</section>
+  ),
   toast: mockToast,
 }))
 

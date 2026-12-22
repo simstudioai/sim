@@ -4,6 +4,7 @@ import { type ComponentType, useId, useState } from 'react'
 import {
   Avatar,
   Button,
+  Chip,
   cn,
   disclosureChevronClass,
   FloatingTooltip,
@@ -48,15 +49,13 @@ import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import type {
   OrganizationUsageBreakdown,
   OrganizationUsageBreakdownRow,
   UsageBreakdownDimension,
 } from '@/lib/api/contracts/organization-usage'
-import {
-  type RowAction,
-  RowActionsMenu,
-} from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { RESOURCE_ROW_ARROW_CLASSES } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { USAGE_TAB_EMPTY_COPY } from '@/ee/organization-usage/constants'
@@ -135,8 +134,6 @@ interface UsageConsumerRowProps {
  */
 const TRAILING_SLOT_CLASSES = {
   arrow: 'size-4',
-  /** `RowActionsMenu`'s trigger: a 14px glyph in a `chipVariants()` pill. */
-  menu: 'size-[30px]',
   /** The disclosure chevron on an expandable `Other` row, at the default icon size. */
   disclosure: 'size-[14px]',
 } as const
@@ -224,6 +221,20 @@ function UsageConsumerRow({
         />
         {info && <UsageInfo label={`About ${row.label.toLowerCase()}`} info={info} />}
       </div>
+      {!onSelect && actions?.length ? (
+        <span className='flex shrink-0 items-center gap-2'>
+          {actions.map((action) => (
+            <Chip
+              key={action.label}
+              onClick={action.onSelect}
+              disabled={action.disabled}
+              className={action.destructive ? DESTRUCTIVE_HOVER_CLASS : undefined}
+            >
+              {action.label}
+            </Chip>
+          ))}
+        </span>
+      ) : null}
       <div
         className='h-[4px] w-[64px] shrink-0 overflow-hidden rounded-full bg-[var(--border)]'
         aria-hidden='true'
@@ -236,11 +247,8 @@ function UsageConsumerRow({
       <span className='w-[72px] shrink-0 text-right text-caption text-[var(--text-muted)] tabular-nums'>
         {showTokensOnly ? formatChartCompactNumber(row.tokens ?? 0) : row.credits.toLocaleString()}
       </span>
-      {/* An arrow or a menu, never both — `sim-settings-pages.md`. */}
       {onSelect ? (
         <ArrowRight className={RESOURCE_ROW_ARROW_CLASSES} />
-      ) : actions?.length ? (
-        <RowActionsMenu label={`${row.label} actions`} actions={actions} />
       ) : reservedTrailing ? (
         <span className={cn(reservedTrailing, 'shrink-0')} aria-hidden='true' />
       ) : null}
@@ -291,11 +299,9 @@ export function UsageConsumers({
   const showTokensOnly = dimension === 'byok'
   const trailingSlot = onSelectRow
     ? TRAILING_SLOT_CLASSES.arrow
-    : rowActions
-      ? TRAILING_SLOT_CLASSES.menu
-      : onExpandOther
-        ? TRAILING_SLOT_CLASSES.disclosure
-        : null
+    : onExpandOther
+      ? TRAILING_SLOT_CLASSES.disclosure
+      : null
 
   return (
     <div
@@ -355,7 +361,7 @@ export function UsageConsumers({
               </span>
               {/*
                 Centred in the slot the rows above reserve rather than sized to the
-                glyph: with a navigable or action-bearing list the reserved slot is
+                glyph: with a navigable list the reserved slot is
                 wider than the chevron, and drawing it bare pulled this row's figure
                 out of the column.
               */}
