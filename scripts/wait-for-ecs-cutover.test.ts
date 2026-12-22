@@ -187,6 +187,23 @@ describe('wait-for-ecs-cutover.sh', () => {
     expect(result.stdout).not.toContain('Traffic cutover complete')
   })
 
+  it('fails when a different digest ran between its superseded execution and the one it followed', () => {
+    const executions = [
+      execution('E1', 'Superseded'),
+      execution('E2', 'Superseded', OTHER_DIGEST),
+      execution('E3', 'InProgress'),
+    ]
+    const result = runCutover([
+      { executions: [execution('E1', 'InProgress')] },
+      { executions },
+      { executions, ...deploying('E3', 'Succeeded') },
+    ])
+    expect(result.stdout).toContain('superseded by E3')
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('carries a different app digest')
+    expect(result.stdout).not.toContain('Traffic cutover complete')
+  })
+
   it('fails when its superseded execution is still the newest', () => {
     const result = runCutover([{ executions: [execution('E1', 'Superseded')] }])
     expect(result.status).toBe(1)

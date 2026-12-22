@@ -68,6 +68,8 @@ while [ -z "$EXECUTION_ID" ]; do
   fi
 done
 log "Matched pipeline execution: $EXECUTION_ID"
+# The final history check starts here even after following a superseding execution.
+MATCHED_EXECUTION_ID=$EXECUTION_ID
 
 DEPLOYMENT_ID=''
 while [ -z "$DEPLOYMENT_ID" ] || [ "$DEPLOYMENT_ID" = 'None' ]; do
@@ -161,12 +163,12 @@ while true; do
       esac
     done
     if [ "$all_ok" = 1 ]; then
-      # A newer execution with this digest leaves it serving; any other digest since this
-      # execution started may be deploying over it.
+      # A newer execution with this digest leaves it serving; any other digest since the
+      # first matched execution started may be deploying over it.
       aws_read codepipeline list-pipeline-executions \
         --pipeline-name "$PIPELINE" --max-items 30 \
         --query 'pipelineExecutionSummaries' --output json |
-        EXECUTION_ID="$EXECUTION_ID" DIGEST="$DIGEST" python3 -c '
+        EXECUTION_ID="$MATCHED_EXECUTION_ID" DIGEST="$DIGEST" python3 -c '
 import datetime, json, os, sys
 def epoch(execution):
     value = execution["startTime"]
