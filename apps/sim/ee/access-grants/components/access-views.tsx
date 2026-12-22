@@ -344,7 +344,6 @@ export function ItemHolders({
                 key={grant.grantId}
                 density='comfortable'
                 title={grant.grantName}
-                wrapDetail
                 detail={
                   <>
                     <span className='block'>

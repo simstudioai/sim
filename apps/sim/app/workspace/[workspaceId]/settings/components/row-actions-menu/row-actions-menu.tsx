@@ -1,6 +1,5 @@
 import {
   chipVariants,
-  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -23,8 +22,6 @@ interface RowActionsMenuProps {
   /** Accessible label for the trigger, e.g. `API key actions`. */
   label: string
   actions: RowAction[]
-  /** Layout-only classes for the trigger button (e.g. a left margin). */
-  triggerClassName?: string
 }
 
 /**
@@ -40,11 +37,11 @@ interface RowActionsMenuProps {
  * would reach pointer users only, and assistive tech would announce a dead
  * "Remove" with no reason attached.
  */
-export function RowActionsMenu({ label, actions, triggerClassName }: RowActionsMenuProps) {
+export function RowActionsMenu({ label, actions }: RowActionsMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type='button' aria-label={label} className={cn(chipVariants(), triggerClassName)}>
+        <button type='button' aria-label={label} className={chipVariants()}>
           <MoreHorizontal className='size-4 shrink-0 text-[var(--text-icon)]' />
         </button>
       </DropdownMenuTrigger>
