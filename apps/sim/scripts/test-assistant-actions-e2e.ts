@@ -762,7 +762,7 @@ try {
           page.getByText('This integration is no longer available.', { exact: true })
         ).toBeVisible()
         await expect(connect).toHaveCount(0)
-        await page.getByRole('link', { name: 'Integrations', exact: true }).first().click()
+        await page.getByRole('link', { name: 'Connections', exact: true }).first().click()
         await expect(page).toHaveURL((url) => !url.searchParams.has('integration'))
         await expect(
           page.getByRole('link', { name: 'Open Fireflies integration', exact: true })
@@ -1433,7 +1433,7 @@ try {
         await reviewCards.nth(0).getByRole('button', { name: 'Cancel', exact: true }).focus()
         await page.keyboard.press('Enter')
         await expect.poll(() => decisionRequested).toBe(true)
-        const composer = page.getByRole('textbox', { name: 'Ask Sim', exact: true })
+        const composer = page.getByRole('textbox', { name: 'Message', exact: true })
         await composer.fill('Keep my focus here')
         releaseDecision.resolve()
         assert.equal((await cancellation).status(), 200)
@@ -1469,7 +1469,7 @@ try {
           await page.keyboard.press('Enter')
           await expect.poll(() => decisionRequested).toBe(true)
           if (intent === 'focus') {
-            const composer = page.getByRole('textbox', { name: 'Ask Sim', exact: true })
+            const composer = page.getByRole('textbox', { name: 'Message', exact: true })
             await composer.fill('Continue elsewhere')
             await expect(composer).toBeFocused()
             await composer.evaluate((element) => {
