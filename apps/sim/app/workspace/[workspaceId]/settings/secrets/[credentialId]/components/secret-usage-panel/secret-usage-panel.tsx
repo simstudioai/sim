@@ -7,7 +7,7 @@ import { SettingsActionChip } from '@/components/settings/settings-header'
 import type { SecretUsageEntryPayload, SecretUsageScope } from '@/lib/api/contracts'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
-import { TriggerBadge } from '@/app/workspace/[workspaceId]/logs/utils'
+import { TriggerLabel } from '@/app/workspace/[workspaceId]/logs/utils'
 import {
   ActivityLog,
   type ActivityLogEntry,
@@ -49,7 +49,7 @@ function usedBy(entry: SecretUsageEntryPayload): string {
  *
  * Rows are per-day buckets, so the timestamp is the most recent use in that day and the run
  * count only appears when it is above one — a "1 run" on every row is noise, not data. The
- * trigger badge is the Logs page's own, so a row reads the same here as at the run it links to.
+ * trigger label is the Logs page's own, so a row reads the same here as at the run it links to.
  */
 export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsagePanelProps) {
   const { data, isPending, isError, error, isFetching, refetch } = useSecretUsage({
@@ -63,7 +63,7 @@ export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsage
       (data?.entries ?? []).map((entry) => ({
         id: entry.id,
         timestamp: formatDateTime(new Date(entry.lastUsedAt)),
-        event: <TriggerBadge trigger={entry.lastTrigger ?? entry.source} />,
+        event: <TriggerLabel trigger={entry.lastTrigger ?? entry.source} />,
         /**
          * Plain text, so the name sits flush under its column header — a chip's own
          * padding would indent it out of line with every other column.

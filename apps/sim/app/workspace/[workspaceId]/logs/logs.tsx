@@ -103,9 +103,9 @@ import {
   type LogStatus,
   parseDuration,
   resolveLogWorkflowId,
+  RunStatusText,
   STATUS_CONFIG,
-  StatusBadge,
-  TriggerBadge,
+  TriggerLabel,
   workflowEditorPath,
 } from './utils'
 
@@ -124,11 +124,11 @@ const HOVER_PREFETCH_DWELL_MS = 150
 
 const LOG_COLUMNS: ResourceColumn[] = [
   { id: 'workflow', header: 'Workflow' },
-  { id: 'date', header: 'Date', widthMultiplier: 1.5 },
   { id: 'status', header: 'Status' },
-  { id: 'cost', header: 'Cost' },
   { id: 'trigger', header: 'Trigger' },
-  { id: 'duration', header: 'Duration' },
+  { id: 'duration', header: 'Duration', align: 'end' },
+  { id: 'cost', header: 'Cost', align: 'end' },
+  { id: 'date', header: 'Date', widthMultiplier: 1.5, align: 'end' },
 ]
 
 const LOG_COLUMNS_WITHOUT_COST = LOG_COLUMNS.filter((column) => column.id !== 'cost')
@@ -814,9 +814,9 @@ export default function Logs() {
               label: workflowName,
             },
             date: { label: `${formattedDate.compactDate} ${formattedDate.compactTime}` },
-            status: { content: <StatusBadge status={displayStatus} /> },
+            status: { content: <RunStatusText status={displayStatus} /> },
             cost: { label: costText },
-            trigger: { content: <TriggerBadge trigger={log.trigger || 'manual'} /> },
+            trigger: { content: <TriggerLabel trigger={log.trigger || 'manual'} /> },
             duration: { label: durationText },
           },
         }
@@ -1207,7 +1207,7 @@ export default function Logs() {
         />
         {isDashboardView ? (
           <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden'>
-            <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-6'>
+            <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 md:px-page-inline'>
               <Dashboard
                 stats={dashboardStatsQuery.data}
                 isLoading={dashboardStatsQuery.isLoading}

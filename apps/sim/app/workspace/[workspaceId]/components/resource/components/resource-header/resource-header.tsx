@@ -28,6 +28,7 @@ import {
   OverflowText,
   overflowTextClipClass,
   overflowTextFadeClass,
+  pageHeadingClassName,
   Popover,
   POPOVER_ANIMATION_CLASSES,
   PopoverAnchor,
@@ -39,7 +40,7 @@ import {
 } from '@sim/emcn'
 import { ArrowUpLeft } from '@sim/emcn/icons'
 import { createPortal } from 'react-dom'
-import { HEADER_ACTION_CLUSTER, TITLE_BAR_LANE_PT } from '@/components/page-header-bar'
+import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
 import { orderHeaderActions, SettingsActionChip } from '@/components/settings/settings-header'
 import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 import { isMobileViewport } from '@/hooks/use-is-mobile'
@@ -141,6 +142,15 @@ interface ResourceHeaderProps {
   breadcrumbDrop?: BreadcrumbDropConfig
 }
 
+/**
+ * The page header every resource page wears, on Paper's page geometry: a borderless top lane
+ * (the path back on the left, the action chips on the right, as on settings), then the page
+ * title at the page heading size on the content gutter.
+ *
+ * A single crumb, or none, is a root page: the lane holds only the actions and the title names
+ * the page. On a nested page the lane carries every ancestor crumb (the first one opens the path
+ * popover) and the title is the last crumb, so its rename field and its menu live on the title.
+ */
 export const ResourceHeader = memo(function ResourceHeader({
   icon: Icon,
   title,
@@ -150,174 +160,190 @@ export const ResourceHeader = memo(function ResourceHeader({
   breadcrumbDrop,
 }: ResourceHeaderProps) {
   const headerRef = useRef<HTMLDivElement>(null)
-  /**
-   * Breadcrumb mode is reserved for nested pages (length > 1). A single-crumb
-   * "breadcrumb" is just the current page, so it falls through to the static
-   * title below — keeping the top-left non-interactive and hover-free,
-   * identical to a title-only page (e.g. the Files root matches the Tables root).
-   */
   const hasBreadcrumbs = breadcrumbs != null && breadcrumbs.length > 1
-  const rootCrumb = breadcrumbs?.length === 1 ? breadcrumbs[0] : undefined
-  const TitleIcon = Icon ?? rootCrumb?.icon
-  const titleLabel = title ?? rootCrumb?.label
-  const terminalBreadcrumbIndex =
-    hasBreadcrumbs && breadcrumbs[breadcrumbs.length - 1].terminal ? breadcrumbs.length - 1 : -1
-  const currentResourceIndex =
-    terminalBreadcrumbIndex > -1
-      ? terminalBreadcrumbIndex - 1
-      : hasBreadcrumbs && breadcrumbs.length > 2
-        ? breadcrumbs.length - 1
-        : -1
+  const ancestors = hasBreadcrumbs ? breadcrumbs.slice(0, -1) : []
+  const leaf = breadcrumbs?.[breadcrumbs.length - 1]
+  const hasActions = Boolean(aside) || (actions != null && actions.length > 0)
+
+  /**
+   * Only a crumb that names a folder is a destination; a trailing detail segment has no
+   * `folderId` and stays inert.
+   */
+  const dragFor = (crumb: BreadcrumbItem, index: number) =>
+    breadcrumbDrop && crumb.folderId !== undefined
+      ? {
+          isActive: breadcrumbDrop.activeIndex === index,
+          onDragOver: (e: DragEvent<HTMLElement>) =>
+            breadcrumbDrop.onDragOver(e, crumb.folderId as string | null, index),
+          onDragLeave: (e: DragEvent<HTMLElement>) => breadcrumbDrop.onDragLeave(e, index),
+          onDrop: (e: DragEvent<HTMLElement>) =>
+            breadcrumbDrop.onDrop(e, crumb.folderId as string | null),
+        }
+      : undefined
 
   return (
-    <div
-      ref={headerRef}
-      className={cn(
-        'flex min-h-[48px] items-center border-b border-[var(--border)] px-4 pb-[8.5px]',
-        TITLE_BAR_LANE_PT
-      )}
-    >
-      <div className='flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 md:flex-nowrap md:gap-3'>
-        <div
-          className={cn(
-            'flex min-w-0 flex-1 items-center gap-2 overflow-hidden max-md:min-w-min',
-            hasBreadcrumbs && 'max-md:min-w-full'
-          )}
-        >
-          {hasBreadcrumbs ? (
-            breadcrumbs.map((crumb, i) => {
-              const hideAncestorOnMobile =
-                (breadcrumbs[0].icon ?? Icon) != null &&
-                i > 0 &&
-                i < breadcrumbs.length - 1 &&
-                i !== currentResourceIndex
-              const segmentClassName = cn(
-                getBreadcrumbSegmentClassName(
-                  i,
-                  breadcrumbs.length,
-                  currentResourceIndex,
-                  terminalBreadcrumbIndex
-                ),
-                hideAncestorOnMobile && 'hidden md:inline-flex'
-              )
-              const LocationIcon = i === 0 ? (crumb.icon ?? Icon) : undefined
-              /**
-               * The first crumb on a nested page opens the hover "path" popover
-               * (back-navigation). Single-crumb roots never reach here — they
-               * render as the static title above.
-               */
-              const showLocationPopover = LocationIcon != null
-
-              /**
-               * Only a crumb that names a folder is a destination; a trailing detail segment
-               * has no `folderId` and stays inert.
-               */
-              const crumbDrag =
-                breadcrumbDrop && crumb.folderId !== undefined
-                  ? {
-                      isActive: breadcrumbDrop.activeIndex === i,
-                      onDragOver: (e: DragEvent<HTMLElement>) =>
-                        breadcrumbDrop.onDragOver(e, crumb.folderId as string | null, i),
-                      onDragLeave: (e: DragEvent<HTMLElement>) => breadcrumbDrop.onDragLeave(e, i),
-                      onDrop: (e: DragEvent<HTMLElement>) =>
-                        breadcrumbDrop.onDrop(e, crumb.folderId as string | null),
-                    }
-                  : undefined
-
-              return (
-                <Fragment key={`${crumb.label}-${i}`}>
-                  {i > 0 && (
-                    <span
-                      className={cn(
-                        'mx-0.5 shrink-0 text-sm text-[var(--text-icon)] select-none',
-                        hideAncestorOnMobile && 'hidden md:inline'
-                      )}
-                    >
-                      /
-                    </span>
-                  )}
-                  {showLocationPopover ? (
-                    <BreadcrumbLocationPopover
-                      icon={LocationIcon}
-                      breadcrumbs={breadcrumbs}
-                      className={segmentClassName}
-                      veilBoundaryRef={headerRef}
-                      drag={crumbDrag}
-                    />
-                  ) : (
-                    <BreadcrumbSegment
-                      icon={LocationIcon ?? crumb.icon}
-                      label={crumb.label}
-                      onClick={crumb.onClick}
-                      dropdownItems={crumb.dropdownItems}
-                      editing={crumb.editing}
-                      className={segmentClassName}
-                      drag={crumbDrag}
-                    />
-                  )}
-                </Fragment>
-              )
-            })
-          ) : (
-            /**
-             * Root titles are short static labels ("Tables", "Files"), so the
-             * span is non-shrinkable and the label never truncates — matching
-             * the `shrink-0` guarantee the breadcrumb root crumb gets from
-             * {@link getBreadcrumbSegmentClassName}. Without this, the
-             * `flex-1` left column collapses during transient initial-load
-             * layout (the JS-driven `--sidebar-width` settling) and the title
-             * CSS-truncates to "T…" while the `shrink-0` actions hold width.
-             */
-            <span className={cn(chipGeometryClass, 'inline-flex shrink-0 cursor-default')}>
-              {TitleIcon && <TitleIcon className={chipContentIconClass} />}
-              {titleLabel && (
-                <span className='block text-sm whitespace-nowrap text-[var(--text-body)]'>
-                  {titleLabel}
-                </span>
-              )}
-            </span>
+    <div ref={headerRef} className='flex shrink-0 flex-col'>
+      <div className={cn(PAGE_HEADER_BAR, 'justify-between gap-x-2')}>
+        <div className='flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden'>
+          {ancestors.map((crumb, i) => {
+            const LocationIcon = i === 0 ? (crumb.icon ?? Icon) : undefined
+            const hideOnMobile = LocationIcon == null ? false : i > 0 && i < ancestors.length - 1
+            const segmentClassName = cn(
+              i === 0 ? 'shrink-0' : 'max-w-[min(20rem,40vw)] min-w-0 flex-[0_1_auto]',
+              hideOnMobile && 'hidden md:inline-flex'
+            )
+            const crumbDrag = dragFor(crumb, i)
+            return (
+              <Fragment key={`${crumb.label}-${i}`}>
+                {i > 0 && (
+                  <span
+                    className={cn(
+                      'shrink-0 text-sm text-[var(--text-icon)] select-none',
+                      hideOnMobile && 'hidden md:inline'
+                    )}
+                  >
+                    /
+                  </span>
+                )}
+                {LocationIcon ? (
+                  <BreadcrumbLocationPopover
+                    icon={LocationIcon}
+                    breadcrumbs={breadcrumbs ?? []}
+                    className={segmentClassName}
+                    veilBoundaryRef={headerRef}
+                    drag={crumbDrag}
+                  />
+                ) : (
+                  <BreadcrumbSegment
+                    icon={crumb.icon}
+                    label={crumb.label}
+                    onClick={crumb.onClick}
+                    dropdownItems={crumb.dropdownItems}
+                    editing={crumb.editing}
+                    className={segmentClassName}
+                    drag={crumbDrag}
+                  />
+                )}
+              </Fragment>
+            )
+          })}
+        </div>
+        <div className={cn(HEADER_ACTION_CLUSTER, 'ml-auto max-w-full shrink-0')}>
+          {hasActions && (
+            <>
+              {aside}
+              {orderHeaderActions(actions).map(({ action }) => (
+                <SettingsActionChip key={action.id ?? action.text} action={action} mobileIconOnly />
+              ))}
+            </>
           )}
         </div>
-        {(aside || (actions && actions.length > 0)) && (
-          <div className={cn(HEADER_ACTION_CLUSTER, 'ml-auto max-w-full shrink-0')}>
-            {aside}
-            {orderHeaderActions(actions).map(({ action }) => (
-              <SettingsActionChip key={action.id ?? action.text} action={action} mobileIconOnly />
-            ))}
-          </div>
+      </div>
+      <div className='flex h-8 min-w-0 items-center px-4 md:px-page-inline'>
+        {hasBreadcrumbs && leaf ? (
+          <ResourceTitle
+            label={leaf.label === PENDING_LEAF_LABEL ? '' : leaf.label}
+            onClick={leaf.onClick}
+            dropdownItems={leaf.dropdownItems}
+            editing={leaf.editing}
+            drag={dragFor(leaf, breadcrumbs.length - 1)}
+          />
+        ) : (
+          <ResourceTitle label={title ?? leaf?.label ?? ''} />
         )}
       </div>
     </div>
   )
 })
 
-function getBreadcrumbSegmentClassName(
-  index: number,
-  total: number,
-  currentResourceIndex: number,
-  terminalBreadcrumbIndex: number
-): string {
-  if (index === terminalBreadcrumbIndex) {
-    return 'shrink-0 max-w-[10rem]'
+/**
+ * The leaf a page passes while its name is still loading. The lane keeps its height and the title
+ * stays blank, rather than a lone ellipsis at heading size.
+ */
+const PENDING_LEAF_LABEL = '…'
+
+const TITLE_TEXT_CLASS = cn(pageHeadingClassName, 'min-w-0 truncate')
+
+interface ResourceTitleProps {
+  label: string
+  onClick?: () => void
+  dropdownItems?: DropdownOption[]
+  editing?: BreadcrumbEditing
+  drag?: BreadcrumbSegmentProps['drag']
+}
+
+/**
+ * The page title. Static on a root page; on a nested page the leaf crumb's menu opens from it and
+ * its rename field replaces it in place, at the same size, so the title never jumps.
+ */
+function ResourceTitle({ label, onClick, dropdownItems, editing, drag }: ResourceTitleProps) {
+  const dragHandlers = {
+    onDragOver: drag?.onDragOver,
+    onDragLeave: drag?.onDragLeave,
+    onDrop: drag?.onDrop,
   }
 
-  if (index === 0) {
-    return 'shrink-0'
+  if (editing?.isEditing) {
+    return (
+      <span className='flex min-w-0 flex-1 items-center'>
+        <InlineRenameInput
+          value={editing.value}
+          onChange={editing.onChange}
+          onSubmit={editing.onSubmit}
+          onCancel={editing.onCancel}
+          disabled={editing.disabled}
+          className={pageHeadingClassName}
+        />
+      </span>
+    )
   }
 
-  if (currentResourceIndex > -1) {
-    if (index === currentResourceIndex) {
-      return 'min-w-0 flex-[0_1_auto] max-w-[56%]'
-    }
+  const interactiveClassName = cn(
+    chipVariants(),
+    '-mx-2 h-8 max-w-full min-w-0 justify-start gap-1',
+    drag?.isActive && chipDropTargetSurfaceClass
+  )
 
-    return 'min-w-0 flex-[0_1_auto] max-w-[34%]'
+  if (dropdownItems && dropdownItems.length > 0) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type='button' className={interactiveClassName} {...dragHandlers}>
+            <h1 className={TITLE_TEXT_CLASS}>{label}</h1>
+            <ChipChevronDown />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='start'>
+          {dropdownItems.map((item) => {
+            const ItemIcon = item.icon
+            return (
+              <DropdownMenuItem key={item.label} onClick={item.onClick} disabled={item.disabled}>
+                {ItemIcon && <ItemIcon />}
+                {item.label}
+              </DropdownMenuItem>
+            )
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )
   }
 
-  if (total > 2) {
-    return 'min-w-0 flex-[0_1_auto] max-w-[42%]'
+  if (onClick) {
+    return (
+      <button type='button' className={interactiveClassName} onClick={onClick} {...dragHandlers}>
+        <h1 className={TITLE_TEXT_CLASS}>{label}</h1>
+      </button>
+    )
   }
 
-  return 'min-w-0 flex-[0_1_auto] max-w-[min(32rem,55vw)]'
+  return (
+    <h1
+      className={cn(TITLE_TEXT_CLASS, drag?.isActive && chipDropTargetSurfaceClass)}
+      {...dragHandlers}
+    >
+      {label}
+    </h1>
+  )
 }
 
 interface BreadcrumbSegmentProps {

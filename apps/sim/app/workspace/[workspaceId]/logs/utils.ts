@@ -1,5 +1,5 @@
 import React from 'react'
-import { Badge, formatChartLatency } from '@sim/emcn'
+import { cn, formatChartLatency } from '@sim/emcn'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { format } from 'date-fns'
 import { getIntegrationMetadata } from '@/lib/logs/get-trigger-options'
@@ -78,113 +78,104 @@ export function getDisplayStatus(status: string | null | undefined): LogStatus {
 export const STATUS_CONFIG: Record<
   LogStatus,
   {
-    variant: React.ComponentProps<typeof Badge>['variant']
     label: string
+    /** The status's ink, for the filter option's dot. */
     color: string
+    /** The same ink as a text class, for the status label. */
+    textClass: string
     /** Whether this status appears as a filter option. Intermediary states (e.g. cancelling) are excluded. */
     filterable: boolean
   }
 > = {
-  error: { variant: 'red', label: 'Error', color: 'var(--badge-error-text)', filterable: true },
+  error: {
+    label: 'Failed',
+    color: 'var(--text-error)',
+    textClass: 'text-[var(--text-error)]',
+    filterable: true,
+  },
   pending: {
-    variant: 'amber',
     label: 'Pending',
-    color: 'var(--badge-amber-text)',
+    color: 'var(--warning)',
+    textClass: 'text-[var(--warning)]',
     filterable: true,
   },
   running: {
-    variant: 'amber',
     label: 'Running',
-    color: 'var(--badge-amber-text)',
+    color: 'var(--brand-accent)',
+    textClass: 'text-[var(--brand-accent)]',
     filterable: true,
   },
   redacting: {
-    variant: 'amber',
     label: 'Redacting',
-    color: 'var(--badge-amber-text)',
+    color: 'var(--text-muted)',
+    textClass: 'text-[var(--text-muted)]',
     filterable: false,
   },
   cancelling: {
-    variant: 'amber',
-    label: 'Cancelling...',
-    color: 'var(--badge-amber-text)',
+    label: 'Cancelling…',
+    color: 'var(--text-muted)',
+    textClass: 'text-[var(--text-muted)]',
     filterable: false,
   },
   cancelled: {
-    variant: 'orange',
     label: 'Cancelled',
-    color: 'var(--badge-orange-text)',
+    color: 'var(--text-muted)',
+    textClass: 'text-[var(--text-muted)]',
     filterable: true,
   },
   info: {
-    variant: 'gray',
-    label: 'Info',
-    color: 'var(--terminal-status-info-color)',
+    label: 'Completed',
+    color: 'var(--text-muted)',
+    textClass: 'text-[var(--text-muted)]',
     filterable: true,
   },
 }
 
-const TRIGGER_VARIANT_MAP: Record<string, React.ComponentProps<typeof Badge>['variant']> = {
-  manual: 'gray',
-  api: 'blue',
-  schedule: 'green',
-  chat: 'purple',
-  webhook: 'orange',
-  mcp: 'cyan',
-  copilot: 'pink',
-  mothership: 'pink',
-  workflow: 'blue-secondary',
-  custom_block: 'blue-secondary',
-}
-
-interface StatusBadgeProps {
+interface RunStatusTextProps {
   status: LogStatus
+  /** Type size; the label inherits it otherwise. */
+  className?: string
 }
 
 /**
- * Renders a colored badge indicating log execution status.
- * @param props - Component props containing the status
- * @returns A Badge with dot indicator and status label
+ * A run's status as coloured text, never a badge: running in the accent, failed in error ink,
+ * pending in warning ink, and everything settled in muted ink so the exceptions stand out.
  */
-export function StatusBadge({ status }: StatusBadgeProps) {
+export function RunStatusText({ status, className }: RunStatusTextProps) {
   const config = STATUS_CONFIG[status]
-  return React.createElement(Badge, { variant: config.variant, dot: true }, config.label)
+  return React.createElement(
+    'span',
+    { className: cn('truncate whitespace-nowrap', config.textClass, className) },
+    config.label
+  )
 }
 
-interface TriggerBadgeProps {
+interface TriggerLabelProps {
   trigger: string
+  /** Type size; the label inherits it otherwise. */
+  className?: string
 }
 
 /**
- * Renders a colored badge indicating the workflow trigger type.
- * Core triggers display with their designated colors; integrations show with icons.
- * @param props - Component props containing the trigger type
- * @returns A Badge with appropriate styling for the trigger type
+ * What started a run, in muted text: an integration trigger leads with its 16px brand mark,
+ * a core trigger (manual, API, schedule, …) is the word alone.
  */
-export function TriggerBadge({ trigger }: TriggerBadgeProps) {
+export function TriggerLabel({ trigger, className }: TriggerLabelProps) {
   const metadata = getIntegrationMetadata(trigger)
   const isIntegration = !(CORE_TRIGGER_TYPES as readonly string[]).includes(trigger)
-  const block = isIntegration ? getBlockDisplay(trigger) : null
-  const IconComponent = block?.icon
+  const IconComponent = isIntegration ? getBlockDisplay(trigger)?.icon : undefined
 
-  const coreVariant = TRIGGER_VARIANT_MAP[trigger]
-  if (coreVariant) {
-    return React.createElement(
-      Badge,
-      { variant: coreVariant, className: 'whitespace-nowrap' },
-      metadata.label
-    )
-  }
-
-  if (IconComponent) {
-    return React.createElement(
-      Badge,
-      { leftIcon: IconComponent, className: 'whitespace-nowrap' },
-      metadata.label
-    )
-  }
-
-  return React.createElement(Badge, { className: 'whitespace-nowrap' }, metadata.label)
+  return React.createElement(
+    'span',
+    {
+      className: cn(
+        'inline-flex min-w-0 items-center gap-2 whitespace-nowrap text-[var(--text-muted)]',
+        className
+      ),
+    },
+    IconComponent ? React.createElement(IconComponent, { className: 'size-4 shrink-0' }) : null,
+    React.createElement('span', { className: 'truncate' }, metadata.label)
+  )
 }
 
 interface LogWithDuration {

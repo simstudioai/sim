@@ -12,7 +12,6 @@ import {
   useState,
 } from 'react'
 import {
-  Badge,
   Button,
   Chip,
   ChipModalTabs,
@@ -80,8 +79,8 @@ import {
   getDisplayStatus,
   getLogWorkflowLabel,
   resolveLogWorkflowId,
-  StatusBadge,
-  TriggerBadge,
+  RunStatusText,
+  TriggerLabel,
   workflowEditorPath,
 } from '@/app/workspace/[workspaceId]/logs/utils'
 import { useLogTraceSpans } from '@/hooks/queries/logs'
@@ -545,14 +544,14 @@ export function LogDetailsContent({
                 {/* Level */}
                 <div className='flex h-10 items-center justify-between px-3'>
                   <span className='text-caption text-[var(--text-muted)]'>Level</span>
-                  <StatusBadge status={logStatus} />
+                  <RunStatusText status={logStatus} className='text-caption' />
                 </div>
 
                 {/* Trigger */}
                 <div className='flex h-10 items-center justify-between px-3'>
                   <span className='text-caption text-[var(--text-muted)]'>Trigger</span>
                   {log.trigger ? (
-                    <TriggerBadge trigger={log.trigger} />
+                    <TriggerLabel trigger={log.trigger} className='text-caption' />
                   ) : (
                     <span className='text-caption text-[var(--text-secondary)]'>None</span>
                   )}
@@ -571,9 +570,9 @@ export function LogDetailsContent({
                   <div className='flex h-10 items-center gap-2 px-3'>
                     <span className='shrink-0 text-caption text-[var(--text-muted)]'>Version</span>
                     <div className='flex w-0 flex-1 justify-end'>
-                      <Badge variant='green' className='max-w-full truncate'>
+                      <span className='truncate text-caption text-[var(--text-secondary)]'>
                         {log.deploymentVersionName || `v${log.deploymentVersion}`}
-                      </Badge>
+                      </span>
                     </div>
                   </div>
                 )}

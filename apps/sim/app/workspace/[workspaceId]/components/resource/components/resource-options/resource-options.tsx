@@ -7,7 +7,9 @@ import {
   ArrowUp,
   ArrowUpDown,
   Chip,
+  chipFieldSurfaceClass,
   chipFieldTextClass,
+  chipGeometryClass,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -23,7 +25,7 @@ import {
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
 
 const SEARCH_ICON = (
-  <Search className='pointer-events-none size-[14px] shrink-0 text-[var(--text-muted)]' />
+  <Search className='pointer-events-none size-[16px] shrink-0 text-[var(--text-icon)]' />
 )
 
 const RESOURCE_MENU_EDGE_OFFSET = 6
@@ -149,8 +151,8 @@ export const ResourceOptions = memo(function ResourceOptions({
   if (!hasContent) return null
 
   return (
-    <div className={cn('border-b border-[var(--border)] px-4 py-2.5', search && 'md:px-6')}>
-      <div className='flex flex-wrap items-center gap-y-2 max-md:gap-x-1 md:flex-nowrap'>
+    <div className='shrink-0 px-4 pt-6 pb-4 md:px-page-inline'>
+      <div className='flex flex-wrap items-center gap-x-2 gap-y-2 md:flex-nowrap'>
         {search && <SearchSection search={search} />}
         {/* `ml-auto` moves to `trailing` when present so the menu cluster stays put
             and only the trailing action is pushed to the far edge. */}
@@ -263,7 +265,13 @@ export const ResourceOptions = memo(function ResourceOptions({
 
 const SearchSection = memo(function SearchSection({ search }: { search: SearchConfig }) {
   return (
-    <div className='relative flex min-w-0 flex-1 items-center gap-1.5'>
+    <div
+      className={cn(
+        'relative flex min-w-0 flex-1 max-md:pointer-coarse:min-h-11',
+        chipGeometryClass,
+        chipFieldSurfaceClass
+      )}
+    >
       {SEARCH_ICON}
       <div className='flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden'>
         {search.tags?.map((tag, i) => (
@@ -288,8 +296,8 @@ const SearchSection = memo(function SearchSection({ search }: { search: SearchCo
           onKeyDown={search.onKeyDown}
           onFocus={search.onFocus}
           onBlur={search.onBlur}
-          placeholder={search.tags?.length ? '' : (search.placeholder ?? 'Search...')}
-          className={cn(chipFieldTextClass, 'min-w-[80px] flex-1 bg-transparent py-1')}
+          placeholder={search.tags?.length ? '' : (search.placeholder ?? 'Search…')}
+          className={cn(chipFieldTextClass, 'min-w-[80px] flex-1 bg-transparent')}
         />
       </div>
       {search.tags?.length || search.value ? (

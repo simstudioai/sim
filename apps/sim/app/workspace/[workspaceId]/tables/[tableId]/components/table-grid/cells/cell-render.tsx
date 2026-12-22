@@ -2,13 +2,13 @@
 
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { Badge, Checkbox, cn, Tooltip } from '@sim/emcn'
+import { Checkbox, cn, Tooltip } from '@sim/emcn'
 import { Globe } from '@sim/emcn/icons'
 import { parse } from 'tldts'
 import { Favicon } from '@/components/favicon'
 import type { RowExecutionMetadata, SelectOption } from '@/lib/table'
 import { columnTypeOf } from '@/lib/table/column-types'
-import { StatusBadge } from '@/app/workspace/[workspaceId]/logs/utils'
+import { RunStatusText } from '@/app/workspace/[workspaceId]/logs/utils'
 import type { TimezoneState } from '@/hooks/queries/general-settings'
 import { storageToDisplay } from '../../../utils'
 import { resolveSelectOptions, SelectPill } from '../../select-field'
@@ -286,7 +286,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
       if (!kind.message) {
         return (
           <Wrap isEditing={isEditing}>
-            <StatusBadge status='error' />
+            <RunStatusText status='error' />
           </Wrap>
         )
       }
@@ -295,7 +295,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
               <span>
-                <StatusBadge status='error' />
+                <RunStatusText status='error' />
               </span>
             </Tooltip.Trigger>
             <Tooltip.Content side='top'>{kind.message}</Tooltip.Content>
@@ -307,49 +307,49 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'running':
       return (
         <Wrap isEditing={isEditing}>
-          <StatusBadge status='running' />
+          <RunStatusText status='running' />
         </Wrap>
       )
 
     case 'pending-upstream':
       return (
         <Wrap isEditing={isEditing}>
-          <BadgeTooltip
+          <StatusTooltip
             tip={
               kind.paused
                 ? 'Paused until it gets input.'
                 : 'Waiting on an earlier block in this run.'
             }
           >
-            <StatusBadge status='pending' />
-          </BadgeTooltip>
+            <RunStatusText status='pending' />
+          </StatusTooltip>
         </Wrap>
       )
 
     case 'cancelled':
       return (
         <Wrap isEditing={isEditing}>
-          <BadgeTooltip tip='Stopped before finishing. Re-run to try again.'>
-            <StatusBadge status='cancelled' />
-          </BadgeTooltip>
+          <StatusTooltip tip='Stopped before finishing. Re-run to try again.'>
+            <RunStatusText status='cancelled' />
+          </StatusTooltip>
         </Wrap>
       )
 
     case 'queued':
       return (
         <Wrap isEditing={isEditing}>
-          <BadgeTooltip tip='Waiting for its turn to run.'>
-            <Badge dot>Queued</Badge>
-          </BadgeTooltip>
+          <StatusTooltip tip='Waiting for its turn to run.'>
+            <SettledStatusText>Queued</SettledStatusText>
+          </StatusTooltip>
         </Wrap>
       )
 
     case 'waiting':
       return (
         <Wrap isEditing={isEditing}>
-          <BadgeTooltip tip={`Waiting on ${kind.labels.map((l) => `"${l}"`).join(', ')}`}>
-            <Badge dot>Waiting</Badge>
-          </BadgeTooltip>
+          <StatusTooltip tip={`Waiting on ${kind.labels.map((l) => `"${l}"`).join(', ')}`}>
+            <SettledStatusText>Waiting</SettledStatusText>
+          </StatusTooltip>
         </Wrap>
       )
 
@@ -449,18 +449,18 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'not-found':
       return (
         <Wrap isEditing={isEditing}>
-          <BadgeTooltip tip='No match found for this row'>
-            <Badge dot>Not found</Badge>
-          </BadgeTooltip>
+          <StatusTooltip tip='No match found for this row'>
+            <SettledStatusText>Not found</SettledStatusText>
+          </StatusTooltip>
         </Wrap>
       )
 
     case 'no-output':
       return (
         <Wrap isEditing={isEditing}>
-          <BadgeTooltip tip='Finished with no value for this cell.'>
-            <Badge dot>No output</Badge>
-          </BadgeTooltip>
+          <StatusTooltip tip='Finished with no value for this cell.'>
+            <SettledStatusText>No output</SettledStatusText>
+          </StatusTooltip>
         </Wrap>
       )
 
@@ -479,9 +479,17 @@ function Wrap({ isEditing, children }: { isEditing: boolean; children: React.Rea
   return <div className='invisible'>{children}</div>
 }
 
-/** Hover explanation for a status badge. The `<span>` trigger is required —
- *  Badge/StatusBadge don't forward refs, so the tooltip anchors to a wrapper. */
-function BadgeTooltip({ tip, children }: { tip: string; children: React.ReactNode }) {
+/**
+ * A cell state with no run behind it yet (queued, waiting) or nothing left to show (not found,
+ * no output), in the settled muted ink of {@link RunStatusText}.
+ */
+function SettledStatusText({ children }: { children: React.ReactNode }) {
+  return <span className='text-sm whitespace-nowrap text-[var(--text-muted)]'>{children}</span>
+}
+
+/** Hover explanation for a status label. The `<span>` trigger anchors the tooltip, since the
+ *  label does not forward a ref. */
+function StatusTooltip({ tip, children }: { tip: string; children: React.ReactNode }) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>

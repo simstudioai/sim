@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { cn } from '@sim/emcn'
 
 interface InlineRenameInputProps {
   value: string
@@ -12,6 +13,8 @@ interface InlineRenameInputProps {
    * `disabled={isRenaming}`. Threaded from `useInlineRename`'s `isSaving`.
    */
   disabled?: boolean
+  /** Type for the field, so a rename in a page title keeps the title's size. */
+  className?: string
 }
 
 /**
@@ -38,6 +41,7 @@ export function InlineRenameInput({
   onSubmit,
   onCancel,
   disabled = false,
+  className,
 }: InlineRenameInputProps) {
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -66,7 +70,10 @@ export function InlineRenameInput({
         }
       }}
       onClick={(e) => e.stopPropagation()}
-      className='w-full min-w-0 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
+      className={cn(
+        'w-full min-w-0 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden',
+        className
+      )}
       maxLength={100}
       disabled={disabled}
       autoComplete='off'

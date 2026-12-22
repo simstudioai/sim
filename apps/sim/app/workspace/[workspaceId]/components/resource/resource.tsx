@@ -40,6 +40,8 @@ export interface ResourceColumn {
   id: string
   header: string
   widthMultiplier?: number
+  /** `end` right-aligns the header and cells, for numbers and times. */
+  align?: 'end'
 }
 
 interface ResourceCellEditing {
@@ -136,17 +138,31 @@ export interface PaginationConfig {
 export const EMPTY_CELL_PLACEHOLDER = '—'
 
 /**
- * Seed height (px) for each virtualized row before it is measured. Every
- * consumer renders single-line `py-2.5` cells, so this matches the resting row
- * height closely; `measureElement` then corrects each row to its exact pixel
+ * Seed height (px) for each virtualized row before it is measured: the 40px row every
+ * single-line cell renders. `measureElement` then corrects each row to its exact pixel
  * height after mount, so the estimate only affects pre-measure scroll math.
  */
-const ROW_HEIGHT_ESTIMATE = 41 as const
+const ROW_HEIGHT_ESTIMATE = 40 as const
 
 /** Rows rendered above/below the viewport to avoid blank flashes on fast scroll. */
 const ROW_OVERSCAN = 8 as const
 
-const CHECKBOX_COLUMN_WIDTH = '52px'
+const CHECKBOX_COLUMN_WIDTH = '16px'
+
+/**
+ * Where the first column's text starts: the row's own inset plus the checkbox track and its
+ * column gap when rows are selectable. The empty line sits on the same edge.
+ */
+const CHECKBOX_LANE_OFFSET = 'calc(16px + 1rem)'
+
+/**
+ * The table's inset from the pane edge. Rows carry `px-2` of their own, so cell text lands on
+ * the page gutter while the hover fill reaches 8px past it, as in the design.
+ */
+const TABLE_INSET_CLASS = 'px-2 md:px-[calc(var(--spacing-page-inline)-0.5rem)]'
+
+/** One row of the shared grid: the row inset and the column gap, header and body alike. */
+const GRID_ROW_CLASS = 'grid gap-x-4 px-2'
 
 /**
  * Builds the shared CSS grid track list for the header and every body row from
@@ -402,24 +418,21 @@ const ResourceTable = memo(function ResourceTable({
       >
         <div
           role='table'
-          className='grid w-full min-w-[var(--resource-table-min-width)] text-sm max-md:[--resource-table-name-width:calc(100cqw_-_var(--resource-table-selection-width))] md:min-w-0'
+          className={cn(
+            'grid w-full min-w-[var(--resource-table-min-width)] text-sm max-md:[--resource-table-name-width:calc(100cqw_-_var(--resource-table-selection-width)_-_2rem)] md:min-w-0',
+            TABLE_INSET_CLASS
+          )}
           style={
             {
               '--resource-table-min-width': `calc(100cqw + ${Math.max(0, columns.length - 1) * 136}px)`,
-              '--resource-table-selection-width': hasCheckbox ? CHECKBOX_COLUMN_WIDTH : '0px',
+              '--resource-table-selection-width': hasCheckbox ? CHECKBOX_LANE_OFFSET : '0px',
             } as CSSProperties
           }
         >
-          <div
-            role='rowgroup'
-            className='sticky top-0 z-10 grid border-b border-[var(--border)] bg-[var(--bg)]'
-          >
-            <div role='row' className='grid' style={{ gridTemplateColumns }}>
+          <div role='rowgroup' className='sticky top-0 z-10 grid bg-[var(--bg)]'>
+            <div role='row' className={GRID_ROW_CLASS} style={{ gridTemplateColumns }}>
               {hasCheckbox && (
-                <div
-                  role='columnheader'
-                  className='flex h-10 items-center py-1.5 pr-0 pl-5 text-left max-md:h-11'
-                >
+                <div role='columnheader' className='flex h-8 items-center max-md:h-11'>
                   <Checkbox
                     size='sm'
                     checked={selectable.isAllSelected}
@@ -434,7 +447,10 @@ const ResourceTable = memo(function ResourceTable({
                 <div
                   key={col.id}
                   role='columnheader'
-                  className='flex h-10 min-w-0 items-center px-3 py-1.5 text-left text-sm font-normal text-[var(--text-muted)] max-md:h-11 md:px-6'
+                  className={cn(
+                    'flex h-8 min-w-0 items-center text-left text-caption font-normal text-[var(--text-muted)] max-md:h-11',
+                    col.align === 'end' && 'justify-end text-right'
+                  )}
                 >
                   <span className='min-w-0 truncate'>{col.header}</span>
                 </div>
@@ -488,7 +504,7 @@ const ResourceTable = memo(function ResourceTable({
           </div>
         </div>
         {showEmptyState ? (
-          <div style={hasCheckbox ? { marginLeft: CHECKBOX_COLUMN_WIDTH } : undefined}>
+          <div style={hasCheckbox ? { marginLeft: CHECKBOX_LANE_OFFSET } : undefined}>
             <ResourceEmptyLine>{emptyState}</ResourceEmptyLine>
           </div>
         ) : null}
@@ -534,7 +550,7 @@ const Pagination = memo(function Pagination({
   onPageChange: (page: number) => void
 }) {
   return (
-    <div className='flex items-center justify-center border-t border-[var(--border)] bg-[var(--bg)] px-4 py-2.5'>
+    <div className='flex items-center justify-center bg-[var(--bg)] px-4 py-2.5'>
       <div className='flex items-center gap-1'>
         <Button
           aria-label='Previous page'
@@ -594,6 +610,8 @@ interface CellContentProps {
   editing?: ResourceCellEditing
   pinned?: boolean
   highlight?: string
+  /** Every column after the first reads in muted ink, so the row's name leads. */
+  muted?: boolean
 }
 
 const CellContent = memo(function CellContent({
@@ -603,6 +621,7 @@ const CellContent = memo(function CellContent({
   editing,
   pinned,
   highlight,
+  muted = false,
 }: CellContentProps) {
   if (editing) {
     return (
@@ -622,7 +641,10 @@ const CellContent = memo(function CellContent({
   return (
     <span className={cn('flex min-w-0 items-center', chipContentGap)}>
       {icon && <span className={cellIconNodeClass}>{icon}</span>}
-      <FloatingOverflowText label={label} className={cn('block', chipContentLabelClass)}>
+      <FloatingOverflowText
+        label={label}
+        className={cn('block', chipContentLabelClass, muted && 'text-[var(--text-muted)]')}
+      >
         {highlight ? <SearchHighlight text={label} searchQuery={highlight} /> : undefined}
       </FloatingOverflowText>
       {pinned && (
@@ -762,7 +784,8 @@ const DataRow = memo(function DataRow({
       data-resource-row
       data-row-id={row.id}
       className={cn(
-        'grid w-full transition-colors',
+        GRID_ROW_CLASS,
+        'w-full rounded-md transition-colors',
         isWindowed && 'absolute top-0 left-0',
         !isAnyDragActive && !isRowActive && chipHoverSurfaceClass,
         onRowClick && 'cursor-pointer',
@@ -784,7 +807,7 @@ const DataRow = memo(function DataRow({
       onDragEnd={isDraggable ? handleDragEnd : undefined}
     >
       {hasCheckbox && selectable && (
-        <div role='cell' className='flex items-center py-2.5 pr-0 pl-5'>
+        <div role='cell' className='flex items-center'>
           <Checkbox
             size='sm'
             checked={isSelected}
@@ -802,9 +825,13 @@ const DataRow = memo(function DataRow({
           <div
             key={col.id}
             role='cell'
-            className='flex min-h-11 min-w-0 items-center gap-1 px-3 py-0 md:min-h-0 md:px-6 md:py-2.5 pointer-coarse:py-0'
+            className={cn(
+              'flex min-h-11 min-w-0 items-center gap-1 md:min-h-10 md:py-2.5 pointer-coarse:py-0',
+              col.align === 'end' && 'justify-end'
+            )}
           >
             <CellContent
+              muted={index > 0}
               icon={cell?.icon}
               label={cell?.label || EMPTY_CELL_PLACEHOLDER}
               content={cell?.content}
