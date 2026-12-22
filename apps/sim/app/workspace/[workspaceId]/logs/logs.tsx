@@ -911,7 +911,7 @@ export default function Logs() {
     setTimeRange,
   ])
 
-  /** Logs has no folder navigation, so the graphic means "nothing has ever run here". */
+  /** Logs has no folder navigation, so the empty line means "nothing has ever run here". */
   const showEmptyState = isResourceListEmpty({
     rowCount: rows.length,
     isLoading: logsQuery.isLoading,
