@@ -362,14 +362,21 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     }, 200)
   }, [draftScopeKey, editor.value, files.attachedFiles, editor.contexts])
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    /** Writes a debounced draft now, so a reload or navigation inside the debounce keeps it. */
+    const flushDraft = () => {
       if (draftSaveTimerRef.current !== null) window.clearTimeout(draftSaveTimerRef.current)
+      draftSaveTimerRef.current = null
       const pending = pendingDraftRef.current
+      pendingDraftRef.current = null
       if (pending) useMothershipDraftsStore.getState().setDraft(pending.key, pending.payload)
-    },
-    []
-  )
+    }
+    window.addEventListener('pagehide', flushDraft)
+    return () => {
+      window.removeEventListener('pagehide', flushDraft)
+      flushDraft()
+    }
+  }, [])
 
   const onContextRemoveRef = useRef(onContextRemove)
   onContextRemoveRef.current = onContextRemove

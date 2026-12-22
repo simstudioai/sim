@@ -568,7 +568,7 @@ try {
       waitUntil: 'domcontentloaded',
       timeout: 180_000,
     })
-    await page.getByRole('link', { name: 'Open Salesforce integration', exact: true }).click()
+    await page.getByRole('link', { name: /^Salesforce\b/ }).click()
     await expect(page.getByRole('button', { name: 'Add account', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Reconnect / })).toBeVisible()
     await capture('integration-account-actions')
@@ -604,16 +604,14 @@ try {
       await capture(`integration-detail-${account.name.toLowerCase().replaceAll(' ', '-')}`)
     }
     await page.goto(`${baseUrl.origin}${root}/integrations`)
-    await expect(
-      page.getByRole('link', { name: 'Open Salesforce integration', exact: true })
-    ).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Salesforce\b/ })).toBeVisible()
     await capture('integrations-desktop')
   })
   await check(
     'A synthetic duplicate-provider fixture isolates permissions and disconnects only the selected account',
     async () => {
       await page.goto(`${baseUrl.origin}${root}/integrations`)
-      await page.getByRole('link', { name: 'Open Jira integration', exact: true }).click()
+      await page.getByRole('link', { name: /^Jira\b/ }).click()
       await expect(page).toHaveURL((url) => url.searchParams.get('integration') === 'source:jira')
       const accountsUrl = page.url()
       const firstAccount = page.getByRole('link', {
@@ -739,7 +737,7 @@ try {
         )
       )
       await page.goto(`${baseUrl.origin}${root}/integrations`)
-      await page.getByRole('link', { name: 'Open Coda integration', exact: true }).click()
+      await page.getByRole('link', { name: /^Coda\b/ }).click()
       await expect(page).toHaveURL((url) => url.searchParams.get('integration') === 'source:coda')
       const detailUrl = page.url()
       const connect = page.getByRole('button', { name: 'Connect Coda', exact: true })
@@ -764,12 +762,8 @@ try {
         await expect(connect).toHaveCount(0)
         await page.getByRole('link', { name: 'Connections', exact: true }).first().click()
         await expect(page).toHaveURL((url) => !url.searchParams.has('integration'))
-        await expect(
-          page.getByRole('link', { name: 'Open Fireflies integration', exact: true })
-        ).toBeVisible()
-        await expect(
-          page.getByRole('link', { name: 'Open Coda integration', exact: true })
-        ).toHaveCount(0)
+        await expect(page.getByRole('link', { name: /^Fireflies\b/ })).toBeVisible()
+        await expect(page.getByRole('link', { name: /^Coda\b/ })).toHaveCount(0)
         await capture('integration-disabled-empty')
       } finally {
         await sql`update organization_search_integration set approved = true where organization_id = ${organizationId} and connector_type = 'coda'`
@@ -790,8 +784,7 @@ try {
       try {
         await page.goto(`${baseUrl.origin}${root}/integrations`)
         const salesforce = page.getByRole('link', {
-          name: 'Open Salesforce integration',
-          exact: true,
+          name: /^Salesforce\b/,
         })
         await expect(salesforce).toBeVisible()
         await salesforce.click()

@@ -10,11 +10,7 @@ interface ManagedCliSelectProps {
   disabled?: boolean
 }
 
-export function ManagedCliSelect({
-  value,
-  onChange,
-  disabled = false,
-}: ManagedCliSelectProps) {
+export function ManagedCliSelect({ value, onChange, disabled = false }: ManagedCliSelectProps) {
   const handleChange = (proposed: string[]) => {
     onChange(proposed as SandboxCliToolId[])
   }
