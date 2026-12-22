@@ -1377,7 +1377,7 @@ function SearchModalContent({
         aria-hidden={!visuallyOpen}
         aria-label='Search'
         className={cn(
-          'fixed top-[15%] z-[var(--z-modal)] w-[min(500px,calc(100%-32px))] -translate-x-1/2 rounded-xl border border-[var(--border-muted)] bg-[var(--surface-4)] p-[3px] dark:bg-[var(--surface-5)]',
+          'fixed top-[15%] z-[var(--z-modal)] w-[min(500px,calc(100%-32px))] -translate-x-1/2 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-3)] shadow-overlay',
           visuallyOpen ? 'visible opacity-100' : 'invisible opacity-0'
         )}
         style={{
@@ -1388,7 +1388,7 @@ function SearchModalContent({
           }, calc(100% - 16px - ${PALETTE_HALF_WIDTH}))`,
         }}
       >
-        <div className='overflow-hidden rounded-lg border border-[var(--border-1)] bg-[var(--bg)]'>
+        <div>
           <Command
             label='Search'
             shouldFilter={false}
@@ -1410,7 +1410,7 @@ function SearchModalContent({
                   CMDK_SECTION_GAP_CLASS
                 )}
               >
-                <Command.Empty className='flex items-center justify-center px-4 py-6 text-sm text-[var(--text-subtle)]'>
+                <Command.Empty className='flex items-center justify-center px-4 py-6 text-sm text-[var(--text-muted)]'>
                   No results found
                 </Command.Empty>
 
@@ -1451,7 +1451,7 @@ function SearchModalContent({
                 placeholder={askMode ? 'Ask Sim anything...' : 'Search anything...'}
                 endAdornment={
                   canUseChat ? (
-                    <span className='shrink-0 text-xs whitespace-nowrap text-[var(--text-subtle)]'>
+                    <span className='shrink-0 text-caption leading-[18px] whitespace-nowrap text-[var(--text-muted)]'>
                       {askMode ? '⇥ Search' : '⇥ Ask Sim'}
                     </span>
                   ) : undefined
