@@ -66,6 +66,7 @@ import {
   ORGANIZATION_ACCOUNTS_STALE_TIME,
   organizationAccountsKeys,
 } from '@/hooks/queries/utils/organization-accounts-keys'
+import { organizationHomeKeys } from '@/hooks/queries/utils/organization-home-keys'
 import { personalSearchIntegrationKeys } from '@/hooks/queries/utils/personal-search-integration-keys'
 import { resetOrganizationSearchAccess } from '@/hooks/queries/utils/reset-organization-search-access'
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
@@ -196,6 +197,9 @@ export function useDisconnectPersonalOrganizationAccount() {
         queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.personal() }),
         queryClient.invalidateQueries({
           queryKey: gleanImportKeys.organization(organizationId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: organizationHomeKeys.organization(organizationId),
         }),
       ])
       router.refresh()
@@ -342,6 +346,7 @@ export async function refreshConnectedAccounts(client: ReturnType<typeof useQuer
     client.invalidateQueries({ queryKey: knowledgeKeys.searches() }),
     client.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
     client.invalidateQueries({ queryKey: gleanImportKeys.all }),
+    client.invalidateQueries({ queryKey: organizationHomeKeys.all }),
     invalidateSelectorQueries(client),
   ])
 }
