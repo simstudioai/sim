@@ -418,7 +418,7 @@ function IntegrationsContent() {
             <ChipInput
               icon={Search}
               className='min-w-0 flex-1'
-              placeholder='Search integrations...'
+              placeholder='Search integrations…'
               value={urlSearchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               disabled={credentialsLoading}

@@ -117,9 +117,9 @@ type KnowledgeResourceItem =
 
 const COLUMNS: ResourceColumn[] = [
   { id: 'name', header: 'Name' },
-  { id: 'documents', header: 'Documents', widthMultiplier: 0.6 },
-  { id: 'tokens', header: 'Tokens', widthMultiplier: 0.6 },
-  { id: 'connectors', header: 'Connectors', widthMultiplier: 0.7 },
+  { id: 'documents', header: 'Documents' },
+  { id: 'tokens', header: 'Tokens' },
+  { id: 'connectors', header: 'Connectors' },
   { id: 'created', header: 'Created' },
   { id: 'owner', header: 'Owner' },
   { id: 'updated', header: 'Last updated' },
@@ -1300,7 +1300,7 @@ function KnowledgeContent() {
       value: urlSearchQuery,
       onChange: setSearchQuery,
       onClearAll: () => setSearchQuery(''),
-      placeholder: 'Search knowledge bases...',
+      placeholder: 'Search knowledge bases…',
     }),
     [urlSearchQuery, setSearchQuery]
   )
@@ -1399,7 +1399,7 @@ function KnowledgeContent() {
               onChange={setOwnerFilter}
               allLabel='All'
               searchable
-              searchPlaceholder='Search members...'
+              searchPlaceholder='Search members…'
               align='start'
               fullWidth
             />

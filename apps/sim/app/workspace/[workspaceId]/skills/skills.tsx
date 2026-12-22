@@ -94,7 +94,7 @@ export function Skills() {
           <div className='flex items-center gap-2'>
             <ChipInput
               icon={Search}
-              placeholder='Search skills...'
+              placeholder='Search skills…'
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               disabled={isLoading}

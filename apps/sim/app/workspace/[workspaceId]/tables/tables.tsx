@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComboboxOption } from '@sim/emcn'
 import { Avatar, Chip, ChipCombobox, ChipConfirmModal, Plus, toast, Upload } from '@sim/emcn'
-import { Columns3, FolderPlus, Pencil, Rows3, Table as TableIcon, Trash } from '@sim/emcn/icons'
+import { FolderPlus, Pencil, Table as TableIcon, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams, useRouter } from 'next/navigation'
@@ -512,14 +512,8 @@ function TablesContent() {
               label: table.name,
               pinned,
             },
-            columns: {
-              icon: <Columns3 className='size-[14px]' />,
-              label: String(table.schema.columns.length),
-            },
-            rows: {
-              icon: <Rows3 className='size-[14px]' />,
-              label: String(table.rowCount),
-            },
+            columns: { label: String(table.schema.columns.length) },
+            rows: { label: String(table.rowCount) },
             created: timeCell(table.createdAt),
             owner: ownerCell(table.createdBy, membersById),
             updated: timeCell(table.updatedAt),
@@ -672,7 +666,7 @@ function TablesContent() {
       value: urlSearchTerm,
       onChange: setSearchTerm,
       onClearAll: () => setSearchTerm(''),
-      placeholder: 'Search tables...',
+      placeholder: 'Search tables…',
     }),
     [urlSearchTerm, setSearchTerm]
   )
@@ -755,7 +749,7 @@ function TablesContent() {
               overlayLabel={ownerDisplayLabel}
               overlayContent={ownerDisplayLabel}
               searchable
-              searchPlaceholder='Search members...'
+              searchPlaceholder='Search members…'
               showAllOption
               allOptionLabel='All'
               className='w-full'

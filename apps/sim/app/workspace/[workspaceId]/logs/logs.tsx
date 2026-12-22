@@ -1115,7 +1115,7 @@ export default function Logs() {
     () => ({
       value: currentInput,
       onChange: handleSearchInputChange,
-      placeholder: 'Search logs...',
+      placeholder: 'Search logs…',
       inputRef: searchInputRef,
       onKeyDown: handleSearchKeyDown,
       onFocus: handleSearchFocus,
@@ -1467,7 +1467,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
             </span>
           }
           searchable
-          searchPlaceholder='Search workflows...'
+          searchPlaceholder='Search workflows…'
           showAllOption
           allOptionLabel='All workflows'
           className='w-full'
@@ -1485,7 +1485,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
           overlayLabel={folderDisplayLabel}
           overlayContent={folderDisplayLabel}
           searchable
-          searchPlaceholder='Search folders...'
+          searchPlaceholder='Search folders…'
           showAllOption
           allOptionLabel='All folders'
           className='w-full'
@@ -1503,7 +1503,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
           overlayLabel={triggerDisplayLabel}
           overlayContent={triggerDisplayLabel}
           searchable
-          searchPlaceholder='Search triggers...'
+          searchPlaceholder='Search triggers…'
           showAllOption
           allOptionLabel='All triggers'
           className='w-full'

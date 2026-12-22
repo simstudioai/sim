@@ -30,7 +30,7 @@ export default function LogsLoading() {
       title='Logs'
       columns={COLUMNS}
       actions={ACTIONS}
-      searchPlaceholder='Search logs...'
+      searchPlaceholder='Search logs…'
       hasSort
       hasFilter
     />

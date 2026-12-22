@@ -29,7 +29,7 @@ export default function TablesLoading() {
       title='Tables'
       columns={COLUMNS}
       actions={ACTIONS}
-      searchPlaceholder='Search tables...'
+      searchPlaceholder='Search tables…'
       hasSort
       hasFilter
     />
