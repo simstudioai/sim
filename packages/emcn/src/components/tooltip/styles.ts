@@ -10,4 +10,4 @@ export const TOOLTIP_SURFACE_CLASS =
  * so content styled for the page stays readable.
  */
 export const TOOLTIP_PANEL_SURFACE_CLASS =
-  'w-fit max-w-[min(16rem,calc(100vw-2rem))] rounded-xl border border-[var(--border)] bg-[var(--surface-3)] text-[var(--text-body)] text-caption shadow-medium'
+  'w-fit max-w-[min(16rem,calc(100vw-2rem))] rounded-xl border border-[var(--border)] bg-[var(--surface-popup)] text-[var(--text-body)] text-caption shadow-medium'
