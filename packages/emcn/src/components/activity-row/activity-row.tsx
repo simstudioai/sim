@@ -22,13 +22,12 @@ interface ActivityRowBaseProps {
 
 /**
  * A row is selectable (it opens something and lights up on hover) or read-only. Only a read-only
- * row holds buttons on its right, friendliest last.
+ * row holds buttons on its right, friendliest last. A selectable row holds no buttons or menu: its
+ * actions live on what it opens. A disabled selectable row renders as a disabled button.
  */
 type SelectableRow = {
   readOnly?: never
   actions?: never
-  /** The row's one "…" menu, beside its target: revealed on hover, focus, or while open. */
-  options?: ReactNode
 }
 
 type ActivityTarget =
@@ -48,7 +47,6 @@ type ActivityTarget =
       render?: never
       readOnly: true
       actions?: ReactNode
-      options?: never
     }
 
 export type ActivityRowProps = ActivityRowBaseProps & ActivityTarget
@@ -57,7 +55,7 @@ const ROW_CLASS =
   'flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent p-2 text-left text-[var(--text-primary)] text-sm no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand-blue)] disabled:cursor-not-allowed'
 
 function isAbsoluteHref(href: string) {
-  return /^[a-z][a-z\d+.-]*:/i.test(href)
+  return /^https?:\/\//i.test(href)
 }
 
 /**
@@ -78,7 +76,6 @@ export function ActivityRow({
   render,
   readOnly,
   actions,
-  options,
 }: ActivityRowProps) {
   const interactive = !readOnly && !disabled
   const content = (
@@ -123,20 +120,19 @@ export function ActivityRow({
   const rowClass = cn(
     ROW_CLASS,
     density === 'comfortable' && 'min-h-14',
-    options != null && 'pr-10',
     readOnly && 'cursor-default flex-wrap'
   )
 
   return (
     <li
       className={cn(
-        'group/activity relative flex min-w-0 list-none rounded-md transition-colors',
+        'flex min-w-0 list-none rounded-md transition-colors',
         interactive && 'hover-hover:bg-[var(--surface-hover)]'
       )}
     >
       {readOnly ? (
         <div className={rowClass}>{content}</div>
-      ) : render ? (
+      ) : render && !disabled ? (
         cloneElement(render, { className: cn(rowClass, render.props.className) }, content)
       ) : href !== undefined && !disabled && isAbsoluteHref(href) ? (
         <a href={href} target='_blank' rel='noopener noreferrer' className={rowClass}>
@@ -150,11 +146,6 @@ export function ActivityRow({
         <button type='button' className={rowClass} onClick={onOpen} disabled={disabled}>
           {content}
         </button>
-      )}
-      {options != null && (
-        <span className='absolute top-1/2 right-px flex -translate-y-1/2 opacity-0 group-hover/activity:opacity-100 group-has-[:focus-visible]/activity:opacity-100 has-[[aria-expanded=true]]:opacity-100'>
-          {options}
-        </span>
       )}
     </li>
   )
