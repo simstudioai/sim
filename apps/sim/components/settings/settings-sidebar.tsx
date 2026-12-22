@@ -98,16 +98,12 @@ export function SettingsSidebar<Section extends SettingsSection>({
 
   return (
     <>
-      {/* The divider is the pinned block's bottom rule, not the scroll region's top one:
-          the region's edge fade masks its own first pixels, which would erase a rule
-          drawn there exactly when it should show. Same construction as the footer. */}
       <div
         className={cn(
           plane === 'organization' && SIDEBAR_SECTION_GAP_CLASS,
           SIDEBAR_ITEM_GAP_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-          'flex shrink-0 flex-col border-b px-2 transition-colors duration-150',
-          !scrollEdges.top && 'border-transparent'
+          'flex shrink-0 flex-col px-2'
         )}
       >
         {/* Both stay buttons, not Links: leaving settings must run the unsaved-changes guard. */}
