@@ -78,7 +78,8 @@ describe('permission-group organization authorization', () => {
     queueTableRows(member, [])
     await expect(createPermissionGroup.execute({ principal: key, input })).rejects.toMatchObject({
       code: 'not_found',
-      message: 'Organization not found',
+      message:
+        'Organization not found for this account. Switch to an account that belongs to the organization.',
     })
     expect(mocks.regime).not.toHaveBeenCalled()
     expect(mocks.create).not.toHaveBeenCalled()

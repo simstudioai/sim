@@ -192,7 +192,7 @@ describe('organization workspace creation through the real tool router', () => {
     ).toEqual({
       success: false,
       message:
-        'Organization not found for this account or key. Sign in with an account that belongs to the organization, or use one of its keys.',
+        'Organization not found for this account. Switch to an account that belongs to the organization.',
     })
     expect(readPolicy).not.toHaveBeenCalled()
     mocks.chat.mockRejectedValueOnce(new Error('private chat unavailable'))

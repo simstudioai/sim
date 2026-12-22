@@ -10,7 +10,10 @@ import type { MemberSeatClass } from '@sim/db/schema'
 import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/workspace'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
-import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
+import {
+  ForbiddenOperationError,
+  ORGANIZATION_NOT_FOUND_FOR_ACCOUNT,
+} from '@/lib/core/application/forbidden'
 import {
   requireOAuthOperationScope,
   usesSearchApi,
@@ -37,17 +40,10 @@ import {
   resolvePersonalKeyAccess,
 } from '@/lib/permission-groups/resolve.server'
 
-/**
- * The caller is not a member of the organization, or it does not exist: one answer for both, so it
- * never confirms an organization exists, while telling a caller signed in with the wrong account
- * what to change.
- */
+/** The caller is not a member of the organization, or it does not exist. */
 export class OrganizationMembershipNotFoundError extends OrchestrationError {
   constructor() {
-    super(
-      'not_found',
-      'Organization not found for this account or key. Sign in with an account that belongs to the organization, or use one of its keys.'
-    )
+    super('not_found', ORGANIZATION_NOT_FOUND_FOR_ACCOUNT)
   }
 }
 

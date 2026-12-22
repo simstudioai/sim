@@ -290,7 +290,7 @@ describe('what each caller reads', () => {
         expect(refusal(answer)).toMatchObject({
           status: 404,
           message:
-            'Organization not found for this account or key. Sign in with an account that belongs to the organization, or use one of its keys.',
+            'Organization not found for this account. Switch to an account that belongs to the organization.',
         })
   })
 

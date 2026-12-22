@@ -93,7 +93,7 @@ it('refuses a link whose creator is removed after authorization but before the i
 
   expect(await settled).toMatchObject({
     message:
-      'Organization not found for this account or key. Sign in with an account that belongs to the organization, or use one of its keys.',
+      'Organization not found for this account. Switch to an account that belongs to the organization.',
   })
   expect(
     await db
