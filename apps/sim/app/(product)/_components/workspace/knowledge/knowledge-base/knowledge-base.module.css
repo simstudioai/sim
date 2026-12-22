@@ -30,7 +30,8 @@
   justify-content: flex-end;
   padding-block-start: var(--gap-icon);
 }
-/* Narrow: the base stacks and scrolls as one, its connectors first. */
+/* Narrow: the base stacks and scrolls as one, its connectors first. Their buttons' surfaces reach the
+ * scroller's edge and the documents keep their inset, so both sit on the page's text edge. */
 @container knowledge-base (width < 48rem) {
   .split {
     flex-direction: column;
@@ -39,14 +40,12 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     margin-inline: calc(-1 * var(--padding-control));
-    padding-inline: var(--padding-control);
     padding-block-end: var(--padding-page-block);
   }
   .documents {
     flex: none;
     overflow: visible;
     margin-inline: 0;
-    padding-inline: 0;
     padding-block-end: 0;
   }
 }
