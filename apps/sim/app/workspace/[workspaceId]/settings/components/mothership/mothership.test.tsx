@@ -38,26 +38,28 @@ vi.mock('@sim/emcn', () => ({
     onChange?: ChangeEventHandler<HTMLInputElement>
     placeholder?: string
   }) => <input placeholder={placeholder} value={value ?? ''} onChange={onChange} />,
-  ChipModalTabs: ({
-    tabs,
+  ChipTabs: ({
+    options,
     onChange,
   }: {
-    tabs: Array<{ label: string; value: string }>
+    options: Array<{ label: string; value: string }>
     onChange: (value: string) => void
   }) => (
     <div>
-      {tabs.map((tab) => (
+      {options.map((option) => (
         <button
-          key={tab.value}
+          key={option.value}
           type='button'
-          data-tab={tab.value}
-          onClick={() => onChange(tab.value)}
+          data-tab={option.value}
+          onClick={() => onChange(option.value)}
         >
-          {tab.label}
+          {option.label}
         </button>
       ))}
     </div>
   ),
+  ChipDatePicker: () => null,
+  ChipTimePicker: () => null,
   ChipDropdown: ({
     options,
     onChange,

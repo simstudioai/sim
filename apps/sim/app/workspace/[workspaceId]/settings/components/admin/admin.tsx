@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import {
   ActivityRow,
-  Button,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
@@ -429,8 +428,7 @@ export function Admin() {
               placeholder='Target workspace ID'
               disabled={importWorkflow.isPending || isImpersonating}
             />
-            <Button
-              variant='primary'
+            <Chip
               onClick={handleImport}
               disabled={
                 importWorkflow.isPending ||
@@ -440,7 +438,7 @@ export function Admin() {
               }
             >
               {importWorkflow.isPending ? 'Importing…' : 'Import'}
-            </Button>
+            </Chip>
           </div>
           {importWorkflow.error && (
             <p className='text-caption text-[var(--text-error)]'>{importWorkflow.error.message}</p>

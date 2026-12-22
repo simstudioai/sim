@@ -8,7 +8,9 @@ import {
   ChipDropdown,
   ChipInput,
   ChipLink,
-  ChipModalTabs,
+  ChipDatePicker,
+  ChipTabs,
+  ChipTimePicker,
   Table,
   TableBody,
   TableCell,
@@ -39,10 +41,10 @@ import {
 } from '@/hooks/queries/mothership-admin'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
-const TABS: { id: MothershipTab; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'licenses', label: 'Licenses' },
-  { id: 'byok', label: 'BYOK' },
+const TABS: { value: MothershipTab; label: string }[] = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'licenses', label: 'Licenses' },
+  { value: 'byok', label: 'BYOK' },
 ]
 
 const ENV_OPTIONS: { value: MothershipEnv; label: string }[] = [
@@ -51,14 +53,17 @@ const ENV_OPTIONS: { value: MothershipEnv; label: string }[] = [
   { value: 'prod', label: 'Prod' },
 ]
 
+/** A local `YYYY-MM-DDTHH:mm`, the form the date and time pickers read and write. */
+function toLocalDateTime(date: Date) {
+  const pad = (part: number) => part.toString().padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 function defaultTimeRange() {
   const end = new Date()
-  const start = new Date()
+  const start = new Date(end)
   start.setDate(start.getDate() - 7)
-  return {
-    start: start.toISOString().slice(0, 16),
-    end: end.toISOString().slice(0, 16),
-  }
+  return { start: toLocalDateTime(start), end: toLocalDateTime(end) }
 }
 
 function toRFC3339(local: string) {
@@ -110,32 +115,21 @@ export function Mothership() {
               options={ENV_OPTIONS}
             />
           </SettingsRow>
-          <ChipModalTabs
-            tabs={TABS.map((tab) => ({ value: tab.id, label: tab.label }))}
+          <ChipTabs
+            aria-label='Mothership views'
+            options={TABS}
             value={activeTab}
             onChange={(value) => {
               if (value !== activeTab)
                 requestLeave(() => {
-                  void setMothershipParams({ tab: value as MothershipTab })
+                  void setMothershipParams({ tab: value })
                 })
             }}
           />
           {activeTab === 'overview' && (
             <>
-              <SettingsRow label='From'>
-                <ChipInput
-                  type='datetime-local'
-                  value={start}
-                  onChange={(e) => setStart(e.target.value)}
-                />
-              </SettingsRow>
-              <SettingsRow label='To'>
-                <ChipInput
-                  type='datetime-local'
-                  value={end}
-                  onChange={(e) => setEnd(e.target.value)}
-                />
-              </SettingsRow>
+              <DateTimeRow label='From' value={start} onChange={setStart} />
+              <DateTimeRow label='To' value={end} onChange={setEnd} />
             </>
           )}
         </div>
@@ -147,6 +141,26 @@ export function Mothership() {
       {activeTab === 'licenses' && <LicensesTab environment={environment} />}
       {activeTab === 'byok' && <ByokTab />}
     </>
+  )
+}
+
+interface DateTimeRowProps {
+  label: string
+  /** A local `YYYY-MM-DDTHH:mm`. */
+  value: string
+  onChange: (value: string) => void
+}
+
+function DateTimeRow({ label, value, onChange }: DateTimeRowProps) {
+  const [date, time] = value.split('T')
+  return (
+    <SettingsRow label={label}>
+      <ChipDatePicker
+        value={date}
+        onChange={(nextDate) => onChange(`${nextDate}T${time}`)}
+      />
+      <ChipTimePicker value={time} onChange={(nextTime) => onChange(`${date}T${nextTime}`)} />
+    </SettingsRow>
   )
 }
 
@@ -556,7 +570,7 @@ function StatCard({
     <div className='flex flex-col gap-0.5 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5'>
       <p className='text-caption leading-[18px] text-[var(--text-muted)]'>{label}</p>
       <p className='text-2xl font-medium tracking-[-0.02em] text-[var(--text-primary)] tabular-nums'>
-        {loading ? '' : (value ?? '—')}
+        {loading || value === undefined ? '—' : value}
       </p>
     </div>
   )
