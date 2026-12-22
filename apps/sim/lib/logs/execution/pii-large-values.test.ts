@@ -28,6 +28,7 @@ vi.mock('@/lib/guardrails/mask-client', () => maskClientMock)
 
 import type { LargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest'
 import { isLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest-metadata'
+import { maskPIIBatchViaHttp } from '@/lib/guardrails/mask-client'
 import {
   redactLargeValueRefs,
   redactLargeValueRefsInValue,
@@ -334,7 +335,7 @@ describe('mask priority', () => {
       { entityTypes: [], language: 'en', store: STORE, onFailure: 'throw' }
     )
 
-    expect(mockMaskBatch.mock.calls.map((call) => call[4]?.priority)).toEqual([
+    expect(vi.mocked(maskPIIBatchViaHttp).mock.calls.map((call) => call[4]?.priority)).toEqual([
       'background',
       'interactive',
     ])
