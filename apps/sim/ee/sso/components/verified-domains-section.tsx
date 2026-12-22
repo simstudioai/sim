@@ -82,6 +82,8 @@ export function VerifiedDomainsSection({
   const addDomain = useAddOrganizationDomain()
   const removeDomain = useRemoveOrganizationDomain()
   const verifyDomain = useVerifyOrganizationDomain()
+  /** Each row's own check, so verifying a second domain never re-enables the first. */
+  const [verifyingIds, setVerifyingIds] = useState<ReadonlySet<string>>(() => new Set())
 
   const [newDomain, setNewDomain] = useState('')
   const [pendingRemovalId, setPendingRemovalId] = useState<string | null>(null)
@@ -106,11 +108,18 @@ export function VerifiedDomainsSection({
   }
 
   async function handleVerify(domain: OrganizationDomain) {
+    setVerifyingIds((current) => new Set(current).add(domain.id))
     try {
       await verifyDomain.mutateAsync({ orgId: organizationId, domainId: domain.id })
       toast.success(`${domain.domain} verified`)
     } catch (error) {
       toast.error(getErrorMessage(error, 'Verification failed — check the DNS record and retry'))
+    } finally {
+      setVerifyingIds((current) => {
+        const next = new Set(current)
+        next.delete(domain.id)
+        return next
+      })
     }
   }
 
@@ -146,8 +155,7 @@ export function VerifiedDomainsSection({
             <SettingsList title='Verified domains' empty='No domains yet.'>
               {domains.map((domain) => {
                 const isVerified = domain.status === 'verified'
-                const checking =
-                  verifyDomain.isPending && verifyDomain.variables?.domainId === domain.id
+                const checking = verifyingIds.has(domain.id)
                 return (
                   <ActivityRow
                     key={domain.id}

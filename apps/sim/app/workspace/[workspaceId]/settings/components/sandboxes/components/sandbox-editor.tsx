@@ -213,11 +213,12 @@ export function SandboxStatus({
         </span>
         {status === 'failed' && onRetry && (
           <Tooltip.Root>
-            <Tooltip.Trigger asChild>
+            <Tooltip.Trigger asChild tabIndex={retryDisabled ? 0 : undefined}>
               <span className='ml-auto'>
                 <Chip
                   disabled={retrying || retryDisabled}
                   onClick={onRetry}
+                  className={cn(retryDisabled && 'pointer-events-none')}
                   aria-label={
                     retryDisabled ? 'Retry build — save or discard changes first' : undefined
                   }
