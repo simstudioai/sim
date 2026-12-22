@@ -33,6 +33,7 @@ import {
   scrollFadeXClass,
   useScrollEdges,
 } from '@sim/emcn'
+import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import { extractTextContent } from '@/lib/core/utils/react-node-text'
 import {
   inlineChatImageUrl,
@@ -332,7 +333,7 @@ const MARKDOWN_COMPONENTS = {
         style={{ textAlign: style?.textAlign }}
         className={cn(
           'h-[30px] px-2 py-0 text-left align-middle font-normal whitespace-nowrap',
-          'text-[var(--text-quiet)]'
+          QUIET_TEXT_CLASS
         )}
       >
         {children}
@@ -374,7 +375,7 @@ const MARKDOWN_COMPONENTS = {
             code={codeString}
             className={cn(
               'size-6 justify-center rounded-[6px] p-0 hover-hover:bg-[var(--surface-hover)] hover-hover:text-[var(--text-primary)]',
-              'text-[var(--text-quiet)]'
+              QUIET_TEXT_CLASS
             )}
           />
         </span>
@@ -471,7 +472,7 @@ const MARKDOWN_COMPONENTS = {
       <blockquote
         className={cn(
           'grid min-w-0 gap-2 border-l border-[var(--border)]/50 pl-2 break-words',
-          'text-[var(--text-quiet)]'
+          QUIET_TEXT_CLASS
         )}
       >
         {children}

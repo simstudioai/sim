@@ -18,10 +18,10 @@ import { OverflowText, overflowTextClipClass } from '../overflow-text/overflow-t
 import {
   chipActiveSurfaceClass,
   chipBorderShadowRing,
+  chipContentGap,
   chipContentIconClass,
   chipContentLabelClass,
   chipFilledFillTokens,
-  chipGeometryUnroundedClass,
   chipHoverSurfaceClass,
   chipPrimaryFillTokens,
   chipRadiusClass,
@@ -65,11 +65,8 @@ import {
  * The two surfaces themselves, and why an active chip takes no hover class at all, are documented on
  * {@link chipHoverSurfaceClass}.
  */
-/** The `sm` chip geometry: 24px tall, 12px text on an 18px line, 8px side padding, 5px radius. */
-const CHIP_SM_GEOMETRY_CLASS = 'h-6 rounded-[5px] px-2 text-caption leading-[18px]'
-
 const chipVariants = cva(
-  `group cursor-pointer ${chipGeometryUnroundedClass} transition-colors disabled:cursor-not-allowed disabled:opacity-60 max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11`,
+  `group cursor-pointer items-center ${chipContentGap} px-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11`,
   {
     variants: {
       variant: {
@@ -83,8 +80,10 @@ const chipVariants = cva(
         outline:
           'border border-[var(--border)] bg-transparent hover-hover:border-[color-mix(in_srgb,var(--border)_80%,var(--text-secondary))]',
       },
-      shape: { default: chipRadiusClass, round: 'rounded-full' },
-      size: { default: '', sm: CHIP_SM_GEOMETRY_CLASS },
+      /** The radius follows the size, so each chip emits one (see the `shape` compound variants). */
+      shape: { default: '', round: 'rounded-full' },
+      /** `sm`: 24px tall, 12px text on an 18px line. */
+      size: { default: 'h-[30px] text-sm', sm: 'h-6 text-caption leading-[18px]' },
       active: { true: '', false: '' },
       fullWidth: { true: 'flex w-full', false: 'inline-flex' },
     },
@@ -95,6 +94,8 @@ const chipVariants = cva(
         className: `${chipHoverSurfaceClass} focus-visible:bg-[var(--surface-hover)]`,
       },
       { variant: ['default', 'filled'], active: true, className: chipActiveSurfaceClass },
+      { shape: 'default', size: 'default', className: chipRadiusClass },
+      { shape: 'default', size: 'sm', className: 'rounded-[5px]' },
     ],
     defaultVariants: {
       variant: 'default',

@@ -1,8 +1,9 @@
 'use client'
 
 import { type MouseEvent, type RefObject, useEffect, useRef, useState } from 'react'
-import { Tooltip } from '@sim/emcn'
+import { cn, Tooltip } from '@sim/emcn'
 import { ArrowDown } from '@sim/emcn/icons'
+import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 
 const LABEL = 'Jump to latest'
 /** Inputs that mean the user is scrolling the transcript themselves, which ends any landing. */
@@ -121,7 +122,10 @@ function JumpToLatestControl({
               type='button'
               aria-label={LABEL}
               onClick={handleClick}
-              className='flex size-[30px] items-center justify-center rounded-[6px] bg-[var(--bg)] text-[var(--text-quiet)] ring-1 ring-[var(--border)]/50 transition-colors focus-visible:ring-[var(--text-primary)] focus-visible:outline-hidden hover-hover:bg-[var(--surface-hover)] hover-hover:text-[var(--text-primary)]'
+              className={cn(
+                'relative flex size-[30px] items-center justify-center rounded-[6px] bg-[var(--bg)] ring-1 ring-[var(--border)]/50 transition-colors focus-visible:ring-[var(--text-primary)] focus-visible:outline-hidden max-md:pointer-coarse:after:absolute max-md:pointer-coarse:after:-inset-[7px] max-md:pointer-coarse:after:content-[""] hover-hover:bg-[var(--surface-hover)] hover-hover:text-[var(--text-primary)]',
+                QUIET_TEXT_CLASS
+              )}
             >
               <ArrowDown className='size-[14px] shrink-0' />
             </button>

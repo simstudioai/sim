@@ -6,7 +6,7 @@ import {
   Lightbox,
   Loader,
   scrollFadeAttributes,
-  scrollFadeXClass,
+  scrollFadeClass,
   useScrollEdges,
 } from '@sim/emcn'
 import { TextQuote, X } from '@sim/emcn/icons'
@@ -142,7 +142,7 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
 
 const EMPTY_QUOTES: ChatQuoteContext[] = []
 
-/** The composer's attachments: one sideways-scrolling row above the draft. */
+/** The composer's attachments, wrapping above the draft; on touch screens they scroll past two rows. */
 export const AttachedFilesList = React.memo(function AttachedFilesList({
   attachedFiles,
   additionalAttachments,
@@ -153,19 +153,19 @@ export const AttachedFilesList = React.memo(function AttachedFilesList({
 }: AttachedFilesListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const hasChips = quotes.length > 0 || attachedFiles.length > 0 || Boolean(additionalAttachments)
-  const edges = useScrollEdges(scrollRef, { enabled: hasChips, axis: 'x' })
+  const edges = useScrollEdges(scrollRef, { enabled: hasChips })
   if (!hasChips) return null
 
   return (
     <div
       ref={scrollRef}
       className={cn(
-        '[scrollbar-width:none] overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden',
-        (edges.left || edges.right) && scrollFadeXClass
+        'max-md:pointer-coarse:max-h-[62px] max-md:pointer-coarse:overflow-y-auto max-md:pointer-coarse:overscroll-contain',
+        (edges.top || edges.bottom) && scrollFadeClass
       )}
       {...scrollFadeAttributes(edges)}
     >
-      <div className='flex w-max items-center gap-0.5'>
+      <div className='flex flex-wrap items-center gap-0.5'>
         {quotes.map((quote) => (
           <AttachedQuoteChip key={quote.label} quote={quote} onRemoveQuote={onRemoveQuote} />
         ))}

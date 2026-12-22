@@ -23,6 +23,7 @@ import {
 import { Check, ChevronDown, Lock, SquareArrowUpRight } from '@sim/emcn/icons'
 import { isRecordLike, omit } from '@sim/utils/object'
 import { useParams } from 'next/navigation'
+import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import { InlineNotice } from '@/components/ui/inline-notice'
 import { useSession } from '@/lib/auth/client'
 import { CHAT_PLAN_REQUIRED_REASON } from '@/lib/billing/chat-plan'
@@ -1839,7 +1840,7 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
           aria-expanded={expanded}
           className='flex items-center gap-2'
         >
-          <span className='text-caption leading-[18px] text-[var(--text-quiet)]'>
+          <span className={cn('text-caption leading-[18px]', QUIET_TEXT_CLASS)}>
             Suggested follow-ups
           </span>
           <ChevronDown
@@ -1850,7 +1851,7 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
           />
         </button>
       ) : (
-        <span className='block text-caption leading-[18px] text-[var(--text-quiet)]'>
+        <span className={cn('block text-caption leading-[18px]', QUIET_TEXT_CLASS)}>
           Suggested follow-ups
         </span>
       )}
@@ -1868,7 +1869,12 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
                   disabled={disabled}
                   onClick={() => onSelect?.(title)}
                   leftAdornment={
-                    <span className='shrink-0 text-caption leading-[18px] text-[var(--text-quiet)] tabular-nums'>
+                    <span
+                      className={cn(
+                        'shrink-0 text-caption leading-[18px] tabular-nums',
+                        QUIET_TEXT_CLASS
+                      )}
+                    >
                       {i + 1}
                     </span>
                   }
@@ -2634,7 +2640,9 @@ function PersonalCredentialLinkDisplay({
       >
         <span className='min-w-0 flex-1 break-words whitespace-normal'>{label}</span>
       </Chip>
-      {connection.error && <InlineNotice intent='danger' message={connection.error} />}
+      {connection.error && (
+        <InlineNotice announce='alert' intent='danger' message={connection.error} />
+      )}
       {tokenModalOpen && (
         <Suspense fallback={null}>
           <ConnectPersonalTokenModal
@@ -3044,7 +3052,7 @@ function CredentialInputCard({
             className={cn(chipGeometryClass, 'flex w-full', INTERACTION_CARD_ROW_CLASSES)}
           >
             <span className='min-w-0 flex-1 break-words text-[var(--text-body)]'>{item.name}</span>
-            <span className='text-[var(--text-quiet)]'>Added</span>
+            <span className={QUIET_TEXT_CLASS}>Added</span>
           </div>
         )
       return (

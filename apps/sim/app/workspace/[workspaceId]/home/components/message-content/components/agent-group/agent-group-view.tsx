@@ -1,7 +1,8 @@
 'use client'
 
 import { type ComponentType, type ReactNode, useState } from 'react'
-import { ActivityTextColumn } from '@/components/ui/activity-status'
+import { cn } from '@sim/emcn'
+import { ActivityTextColumn, QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import { InlineNotice } from '@/components/ui/inline-notice'
 import { isBrowserAgentAvailable } from '@/lib/browser-agent/transport'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
@@ -356,7 +357,7 @@ function NarrationText({ content, isStreaming }: NarrationTextProps) {
   const revealed = useSmoothText(content, isStreaming)
 
   return (
-    <span className='text-sm leading-5 text-[var(--text-quiet)]'>
+    <span className={cn('text-sm leading-5', QUIET_TEXT_CLASS)}>
       {renderInlineMarkdown(revealed.trim())}
     </span>
   )

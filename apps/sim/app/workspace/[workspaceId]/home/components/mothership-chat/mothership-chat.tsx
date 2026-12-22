@@ -29,6 +29,7 @@ import {
   AssistantActionReviewMessage,
   useHasAssistantActionReview,
 } from '@/components/assistant-actions'
+import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import { SMOOTH_CHASE_RATE } from '@/lib/core/utils/smooth-bottom-chase'
 import { parseAutomatedTurn } from '@/lib/mothership/chat/automated-turn'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
@@ -327,7 +328,7 @@ const UserMessageRow = memo(function UserMessageRow({
             disabled={!canShowSource}
             onClick={() => onQuoteSelect(quote.sourceMessageId)}
             className={cn(
-              'flex min-w-0 text-left text-caption leading-[18px] text-[var(--text-quiet)] transition-colors',
+              `flex min-w-0 text-left text-caption leading-[18px] ${QUIET_TEXT_CLASS} transition-colors`,
               canShowSource && 'cursor-pointer hover-hover:text-[var(--text-body)]',
               attachmentWidthClassName
             )}

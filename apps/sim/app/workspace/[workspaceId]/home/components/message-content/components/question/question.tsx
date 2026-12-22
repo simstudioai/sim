@@ -11,6 +11,7 @@ import {
   cn,
   X,
 } from '@sim/emcn'
+import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import {
   INTERACTION_CARD_ROW_CLASSES,
   InteractionCard,
@@ -271,7 +272,12 @@ export function QuestionDisplay({
                 leftAdornment={<ChevronLeft className='size-[16px] text-[var(--text-icon)]' />}
                 className={ICON_BUTTON_CLASSES}
               />
-              <span className='text-caption leading-[18px] whitespace-nowrap text-[var(--text-quiet)] tabular-nums'>
+              <span
+                className={cn(
+                  'text-caption leading-[18px] whitespace-nowrap tabular-nums',
+                  QUIET_TEXT_CLASS
+                )}
+              >
                 {step + 1} of {data.length}
               </span>
               <Chip

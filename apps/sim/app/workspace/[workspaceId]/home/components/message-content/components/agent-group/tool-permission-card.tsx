@@ -17,7 +17,11 @@ import {
 import { createLogger } from '@sim/logger'
 import { truncate } from '@sim/utils/string'
 import { useQueryClient } from '@tanstack/react-query'
-import { ACTIVITY_ICON_SLOT_CLASS, ACTIVITY_ROW_CLASS } from '@/components/ui/activity-status'
+import {
+  ACTIVITY_ICON_SLOT_CLASS,
+  ACTIVITY_ROW_CLASS,
+  QUIET_TEXT_CLASS,
+} from '@/components/ui/activity-status'
 import { requestJson } from '@/lib/api/client/request'
 import { copilotToolPermissionContract } from '@/lib/api/contracts/copilot'
 import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
@@ -142,7 +146,7 @@ export function ToolPermissionCard({
 
   if (expired) {
     return (
-      <p className='text-sm leading-5 break-words text-[var(--text-quiet)]'>
+      <p className={cn('text-sm leading-5 break-words', QUIET_TEXT_CLASS)}>
         {displayTitle} — this request is no longer active
       </p>
     )
@@ -227,7 +231,7 @@ export function ToolPermissionCard({
 
       {showBulkActions && (
         <div className='flex flex-wrap items-center gap-2'>
-          <span className='text-caption leading-[18px] text-[var(--text-quiet)]'>
+          <span className={cn('text-caption leading-[18px]', QUIET_TEXT_CLASS)}>
             {outstandingIds.length} tools need permission
           </span>
           <div className='flex items-center gap-[2px]'>

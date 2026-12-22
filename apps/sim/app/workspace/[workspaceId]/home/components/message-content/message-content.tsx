@@ -13,6 +13,7 @@ import {
 import { cn } from '@sim/emcn'
 import { isPlainRecord, omit } from '@sim/utils/object'
 import { useAssistantActionLayout } from '@/components/assistant-actions'
+import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { PrepareFileEdit, Read as ReadTool } from '@/lib/mothership/generated/tool-catalog-v1'
 import type { TaskBlockInfo } from '@/lib/mothership/request/types'
@@ -1316,7 +1317,7 @@ function MessageContentInner({
       // shimmer-swap occupant needs the fixed extent.
       lastSegment?.type === 'stopped' ? (
         <>
-          <p className='mt-2 text-sm leading-5 text-[var(--text-quiet)]'>Stopped by user</p>
+          <p className={cn('mt-2 text-sm leading-5', QUIET_TEXT_CLASS)}>Stopped by user</p>
           {actions && <div className='mt-2'>{actionsRow}</div>}
         </>
       ) : (

@@ -8,9 +8,14 @@ export const ACTIVITY_ICON_SLOT_CLASS = 'flex size-[14px] shrink-0 items-center 
 /** An activity row: the icon column, then the text column one `gap-2` to its right. */
 export const ACTIVITY_ROW_CLASS = 'flex min-w-0 items-center gap-2'
 
-/** Muted activity text: lighter than the answer, so steps never compete with it. */
-const ACTIVITY_MUTED_CLASS =
-  'text-[var(--text-muted)] dark:text-[var(--text-icon)] [--shimmer-rest:var(--text-muted)] dark:[--shimmer-rest:var(--text-icon)]'
+/** Chat text secondary to the answer: steps, footers, notes and recaps. */
+export const QUIET_TEXT_CLASS = 'text-[var(--text-muted)] dark:text-[var(--text-icon)]'
+
+/** {@link QUIET_TEXT_CLASS}, with a shimmer that rests on the same ink. */
+const ACTIVITY_MUTED_CLASS = cn(
+  QUIET_TEXT_CLASS,
+  '[--shimmer-rest:var(--text-muted)] dark:[--shimmer-rest:var(--text-icon)]'
+)
 
 /** Activity label text, muted until the row is hovered. */
 export const ACTIVITY_LABEL_CLASS = cn(

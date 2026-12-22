@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react'
 import { chipActiveSurfaceClass, chipHoverSurfaceClass, cn, Tooltip } from '@sim/emcn'
 import { ArrowUp, ChevronDown, ChevronRight, Pencil, Trash, X } from '@sim/emcn/icons'
 import { getDocumentIcon } from '@/components/icons/document-icons'
+import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import { UserMessageContent } from '@/app/workspace/[workspaceId]/home/components/user-message-content'
 import type { QueuedMessage } from '@/app/workspace/[workspaceId]/home/types'
 import type { QueuedMothershipMessage } from '@/stores/mothership-queue/types'
@@ -70,7 +71,7 @@ export function QueuedMessages({
         ) : (
           <ChevronRight className='size-[14px] text-[var(--text-icon)]' />
         )}
-        <span className='text-caption leading-[18px] text-[var(--text-quiet)]'>
+        <span className={cn('text-caption leading-[18px]', QUIET_TEXT_CLASS)}>
           {messageQueue.length} Queued
         </span>
       </button>
@@ -113,14 +114,12 @@ export function QueuedMessages({
                   <span className='inline-flex h-[30px] max-w-[40%] min-w-0 shrink items-center gap-1.5 px-2 text-sm text-[var(--text-primary)]'>
                     <AttachmentIcon className='size-[16px] shrink-0 text-[var(--text-icon)]' />
                     {isNarrow ? (
-                      <span className='shrink-0 text-[var(--text-quiet)]'>
-                        {attachments.length}
-                      </span>
+                      <span className={cn('shrink-0', QUIET_TEXT_CLASS)}>{attachments.length}</span>
                     ) : (
                       <>
                         <span className='truncate'>{firstAttachment.filename}</span>
                         {attachments.length > 1 && (
-                          <span className='shrink-0 text-[var(--text-quiet)]'>
+                          <span className={cn('shrink-0', QUIET_TEXT_CLASS)}>
                             +{attachments.length - 1}
                           </span>
                         )}

@@ -1,5 +1,6 @@
 import { forwardRef, type InputHTMLAttributes, type MouseEventHandler, type ReactNode } from 'react'
 import { Chip, cn } from '@sim/emcn'
+import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 
 /**
  * Lets a full-width chip row grow past the 30px pill when its label wraps: an option, a connect
@@ -63,7 +64,7 @@ export function InteractionCardRecap({ items }: InteractionCardRecapProps) {
     <dl data-interaction-card className='flex min-w-0 flex-col gap-2'>
       {items.map((item, index) => (
         <div key={`${item.label}-${index}`} className='flex min-w-0 flex-col gap-[2px]'>
-          <dt className='text-caption leading-[18px] break-words text-[var(--text-quiet)]'>
+          <dt className={cn('text-caption leading-[18px] break-words', QUIET_TEXT_CLASS)}>
             {item.label}
           </dt>
           {item.values.map((value, valueIndex) => (

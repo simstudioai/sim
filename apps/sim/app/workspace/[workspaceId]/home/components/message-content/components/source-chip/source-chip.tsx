@@ -1,6 +1,7 @@
 'use client'
 
-import { OverflowText } from '@sim/emcn'
+import { cn, OverflowText } from '@sim/emcn'
+import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import { SourceIcon } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip/source-icon'
 import { useSourceNavigation } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import { linkSiteName } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
@@ -41,7 +42,10 @@ export function SourceChip({ source }: SourceChipProps) {
         rel='noopener noreferrer'
         onClick={navigate}
         onAuxClick={navigate}
-        className='inline-flex h-[20px] max-w-[160px] shrink-0 items-center gap-1 rounded-[6px] bg-[var(--surface-5)] px-1.5 align-middle text-caption leading-[18px] font-normal text-[var(--text-quiet)] no-underline transition-colors hover-hover:bg-[var(--surface-hover)] hover-hover:text-[var(--text-primary)]'
+        className={cn(
+          'inline-flex h-[20px] max-w-[160px] shrink-0 items-center gap-1 rounded-[6px] bg-[var(--surface-5)] px-1.5 align-middle text-caption leading-[18px] font-normal no-underline transition-colors hover-hover:bg-[var(--surface-hover)] hover-hover:text-[var(--text-primary)]',
+          QUIET_TEXT_CLASS
+        )}
       >
         <SourceIcon source={source} size='inline' />
         <OverflowText label={slackChannel ?? sourceLabel(source)} tooltipEnabled={false} />

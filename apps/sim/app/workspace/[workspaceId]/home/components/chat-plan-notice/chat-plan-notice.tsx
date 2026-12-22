@@ -1,6 +1,8 @@
 'use client'
 
+import { cn } from '@sim/emcn'
 import { useRouter } from 'next/navigation'
+import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import { CHAT_PLAN_REQUIRED_UPGRADE } from '@/lib/billing/chat-plan'
 import { PRO_TRIAL_DAYS } from '@/lib/billing/constants'
 import { rememberSettingsReturnUrl } from '@/lib/navigation/settings-return'
@@ -41,7 +43,7 @@ function ChatPlanNoticeContent() {
   }
 
   return (
-    <p className='mb-4 max-w-chat text-center text-caption leading-[18px] text-[var(--text-quiet)]'>
+    <p className={cn('mb-4 max-w-chat text-center text-caption leading-[18px]', QUIET_TEXT_CLASS)}>
       Chat with Sim is included with paid plans.{' '}
       {canManageBilling ? (
         <button

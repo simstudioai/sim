@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, OverflowText, toast } from '@sim/emcn'
+import { Chip, cn, OverflowText, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import { answerWaitForUser, readWaitForUserOutcome } from '@/lib/mothership/tools/wait-for-user'
 import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
 
@@ -61,7 +62,7 @@ export function WaitForUserCard({ toolCallId, reason, waiting, output }: WaitFor
         ) : settled ? (
           <OverflowText
             label={settled}
-            className='max-w-[50%] text-sm leading-5 text-[var(--text-quiet)]'
+            className={cn('max-w-[50%] text-sm leading-5', QUIET_TEXT_CLASS)}
           />
         ) : null
       }

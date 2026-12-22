@@ -1830,7 +1830,7 @@ try {
           if (!strip) throw new Error('Missing attachment strip')
           return { height: strip.clientHeight, contentHeight: strip.scrollHeight }
         })
-      assert(geometry.contentHeight > 102, 'The fixture did not exercise multiple attachment rows')
+      assert(geometry.contentHeight > 62, 'The fixture did not exercise multiple attachment rows')
       assert(
         geometry.contentHeight <= geometry.height + 1,
         'Desktop attachments require nested scrolling'
@@ -1861,8 +1861,8 @@ try {
           })
         assert.equal(
           touchGeometry.usableHeight,
-          102,
-          'Two 48px attachment rows and their gap must fit on touch'
+          62,
+          'Two 30px attachment rows and their gap must fit on touch'
         )
         assert(
           touchGeometry.contentHeight > touchGeometry.height,
@@ -2741,7 +2741,7 @@ try {
     'Large attachment stacks keep the composer reachable without nested desktop scrolling',
     async () => {
       const names = Array.from(
-        { length: 20 },
+        { length: 30 },
         (_, index) => `extension-qa-long-attachment-name-${index + 1}.txt`
       )
       const endpoint = `${base.origin}/api/mothership/chat`
