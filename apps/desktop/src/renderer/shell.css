@@ -3,16 +3,22 @@
 @source ".";
 
 @font-face {
-  font-family: "Season Sans";
-  src: url("./SeasonSansUprightsVF.woff2") format("woff2");
+  font-family: "Geist";
+  src: url("./geist-variable.woff2") format("woff2");
   font-style: normal;
-  font-weight: 300 800;
+  font-weight: 100 900;
   font-display: block;
+}
+
+/* The web app sets these on <body> through next/font; the desktop shell pages set them here. */
+:root {
+  --font-geist: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 html {
   font-family:
-    "Season Sans",
+    "Geist",
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
