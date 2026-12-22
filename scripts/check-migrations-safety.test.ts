@@ -324,6 +324,11 @@ describe('migration safety audit', () => {
     ],
     ['ADD COLUMN', 'ALTER TABLE "jobs" ADD COLUMN "kind" text;', 'ADD COLUMN IF NOT EXISTS'],
     [
+      'ADD without COLUMN',
+      'ALTER TABLE "jobs" ADD COLUMN IF NOT EXISTS "note" text, ADD "kind" text;',
+      'ADD COLUMN IF NOT EXISTS',
+    ],
+    [
       'ADD CONSTRAINT',
       'ALTER TABLE "jobs" ADD CONSTRAINT "jobs_kind_check" CHECK ("kind" <> \'\') NOT VALID;',
       'pg_constraint',

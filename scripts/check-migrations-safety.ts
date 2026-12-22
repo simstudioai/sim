@@ -447,6 +447,13 @@ const REPLAY_RULES: ReplayRule[] = [
     fix: 'Write ADD COLUMN IF NOT EXISTS.',
   },
   {
+    pattern: new RegExp(
+      String.raw`(?<=\bALTER TABLE (?:IF EXISTS )?(?:ONLY )?${IDENTIFIER}(?:\.${IDENTIFIER})? |, )ADD (?!(?:COLUMN|CONSTRAINT|PRIMARY|UNIQUE|CHECK|FOREIGN|EXCLUDE|IF)\b)(${IDENTIFIER})`,
+      'gi'
+    ),
+    fix: 'Write ADD COLUMN IF NOT EXISTS.',
+  },
+  {
     pattern: new RegExp(String.raw`\bADD (CONSTRAINT) ${TABLE_NAME}`, 'gi'),
     fix: 'Wrap it in a DO block that adds it only IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = ... AND conrelid = ...::regclass), as migration 0541 does.',
   },
