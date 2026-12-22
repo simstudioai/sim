@@ -14,6 +14,7 @@ export default function SecretDetailLoading() {
 
   return (
     <CredentialDetailLayout
+      settings
       back={
         <ChipLink href={`/workspace/${workspaceId}/settings/secrets`} leftIcon={ArrowLeft}>
           Secrets

@@ -14,8 +14,9 @@ interface SettingsRowProps {
 }
 
 /**
- * A setting on one line: the label (and an optional muted description) on the left, its
- * control on the right. The one label-and-control row on every settings page.
+ * A setting on one line: the label (14px body ink, and an optional 13px muted description 4px
+ * under it) on the left, its control 24px away on the right. The one label-and-control row on
+ * every settings page; inside a section's card, rows stand 24px apart.
  */
 export function SettingsRow({
   label,
@@ -25,8 +26,8 @@ export function SettingsRow({
   children,
 }: SettingsRowProps) {
   return (
-    <div className='flex min-h-7.5 items-center justify-between gap-4'>
-      <div className='flex min-w-0 flex-col gap-0.5'>
+    <div className='flex min-h-5 items-center justify-between gap-6'>
+      <div className='flex min-w-0 flex-col gap-1'>
         <div className='flex items-center gap-1.5'>
           {htmlFor ? (
             <Label htmlFor={htmlFor}>{label}</Label>
@@ -38,10 +39,10 @@ export function SettingsRow({
           {accessory}
         </div>
         {description != null && (
-          <p className='text-caption text-[var(--text-muted)]'>{description}</p>
+          <p className='text-small leading-[18px] text-[var(--text-muted)]'>{description}</p>
         )}
       </div>
-      {children != null && <div className='flex shrink-0 items-center gap-2'>{children}</div>}
+      {children != null && <div className='flex shrink-0 items-center justify-end gap-2'>{children}</div>}
     </div>
   )
 }

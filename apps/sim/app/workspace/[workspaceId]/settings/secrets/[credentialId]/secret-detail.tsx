@@ -149,7 +149,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
 
   if (isPending && !credential) {
     return (
-      <CredentialDetailLayout back={back} actions={actions}>
+      <CredentialDetailLayout settings back={back} actions={actions}>
         {null}
       </CredentialDetailLayout>
     )
@@ -162,7 +162,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
    */
   if (error && !(isApiClientError(error) && error.status === 404)) {
     return (
-      <CredentialDetailLayout back={back} actions={actions}>
+      <CredentialDetailLayout settings back={back} actions={actions}>
         {isApiClientError(error) && error.status === 403 ? (
           <SettingsEmptyState variant='inline'>
             You do not have access to this secret.
@@ -182,7 +182,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
 
   if (!credential) {
     return (
-      <CredentialDetailLayout back={back} actions={actions}>
+      <CredentialDetailLayout settings back={back} actions={actions}>
         <SettingsEmptyState variant='inline'>Secret not found.</SettingsEmptyState>
       </CredentialDetailLayout>
     )
@@ -201,6 +201,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
     const scope = isPersonal ? 'personal' : 'workspace'
     return (
       <CredentialDetailLayout
+        settings
         back={
           <Chip
             leftIcon={ArrowLeft}
@@ -235,7 +236,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
 
   return (
     <>
-      <CredentialDetailLayout back={back} actions={actions}>
+      <CredentialDetailLayout settings back={back} actions={actions}>
         <CredentialDetailHeading
           leading={<ResourceTile icon={Key} />}
           title={credential.envKey || credential.displayName}

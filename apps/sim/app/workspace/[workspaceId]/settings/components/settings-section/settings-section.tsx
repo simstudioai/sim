@@ -1,5 +1,28 @@
-import type { ReactNode } from 'react'
-import { Section } from '@sim/emcn'
+import { type ReactNode, useId } from 'react'
+import {
+  SETTINGS_ROWS_BODY_CLASS,
+  SETTINGS_SECTION_CLASS,
+  SETTINGS_SECTION_HEADER_CLASS,
+  SETTINGS_SECTION_TITLE_CLASS,
+} from '@/components/settings/settings-frame'
+
+interface SettingsSectionHeaderProps {
+  id: string
+  label: ReactNode
+  actions?: ReactNode
+}
+
+/** The section's title line, shared by `SettingsSection` and `SettingsList`. */
+export function SettingsSectionHeader({ id, label, actions }: SettingsSectionHeaderProps) {
+  return (
+    <div className={SETTINGS_SECTION_HEADER_CLASS}>
+      <h2 id={id} className={SETTINGS_SECTION_TITLE_CLASS}>
+        {label}
+      </h2>
+      {actions != null && <div className='flex items-center gap-2'>{actions}</div>}
+    </div>
+  )
+}
 
 interface SettingsSectionProps {
   label: ReactNode
@@ -11,8 +34,9 @@ interface SettingsSectionProps {
 }
 
 /**
- * Labeled section primitive: the emcn `Section` header (the same one a `SettingsList` uses), then
- * the body 8px below it. No divider: sections separate by the page column's block gap.
+ * A titled group of settings. On a settings page the title sits 12px above a bordered card that
+ * holds the rows 24px apart; in a dialog or side panel it is flat, the body 8px under a muted
+ * header (see `@/components/settings/settings-frame`).
  */
 export function SettingsSection({
   label,
@@ -20,9 +44,11 @@ export function SettingsSection({
   action,
   children,
 }: SettingsSectionProps) {
+  const headingId = useId()
   return (
-    <div className='-mx-2'>
-      <Section
+    <section aria-labelledby={headingId} className={SETTINGS_SECTION_CLASS}>
+      <SettingsSectionHeader
+        id={headingId}
         label={
           headerAccessory == null ? (
             label
@@ -33,12 +59,9 @@ export function SettingsSection({
             </span>
           )
         }
-        size='default'
         actions={action}
-        rows={false}
-      >
-        <div className='flex min-w-0 flex-col px-2'>{children}</div>
-      </Section>
-    </div>
+      />
+      <div className={SETTINGS_ROWS_BODY_CLASS}>{children}</div>
+    </section>
   )
 }

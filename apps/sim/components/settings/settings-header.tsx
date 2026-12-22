@@ -16,6 +16,7 @@ import {
 import { Chip, ChipInput, ChipLink, cn, Tooltip } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
+import { SETTINGS_COLUMN_CLASS, SETTINGS_FRAME_ATTRIBUTE } from '@/components/settings/settings-frame'
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
@@ -352,9 +353,9 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
         ref={scrollContainerRef}
         className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'
       >
-        <div className='mx-auto flex w-full max-w-page flex-col gap-8 pb-page-block'>
+        <div className={SETTINGS_COLUMN_CLASS} {...SETTINGS_FRAME_ATTRIBUTE}>
           {(title || description) && (
-            <div className='flex flex-col gap-0.5'>
+            <div className='flex flex-col gap-2'>
               {title && (
                 <h1
                   className={cn(
@@ -365,7 +366,9 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
                   {title}
                 </h1>
               )}
-              {description && <p className='text-sm text-[var(--text-muted)]'>{description}</p>}
+              {description && (
+                <p className='text-small leading-5 text-[var(--text-muted)]'>{description}</p>
+              )}
             </div>
           )}
           {search && (
