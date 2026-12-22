@@ -28,14 +28,19 @@ const SWEEP_MS = 4 * 60_000
 /** How long one refresh worker works. Four overlap when one starts each minute. */
 export const REFRESH_WORK_MS = 4 * 60_000 - 10_000
 
-/** Listings run at once in this process where no task queue runs them, as many as the queue would. */
-const IN_PROCESS_LISTINGS = 10
+/**
+ * Listings at once across every organization, which bounds the database connections they hold: in
+ * the task queue, and in this process where no task queue runs them.
+ */
+export const CONCURRENT_LISTINGS = 10
 let listingsRunning = 0
 const listingsWaiting: Array<() => void> = []
+/** The accounts waiting or being listed in this process, so a sweep does not queue them again. */
+const listingsQueued = new Set<string>()
 
 /** Runs a listing in its turn, handing its place to the next one waiting when it ends. */
 async function inTurn(work: () => Promise<void>): Promise<void> {
-  if (listingsRunning < IN_PROCESS_LISTINGS) listingsRunning++
+  if (listingsRunning < CONCURRENT_LISTINGS) listingsRunning++
   else await new Promise<void>((resolve) => listingsWaiting.push(resolve))
   try {
     await work()
@@ -53,7 +58,15 @@ async function startAccessSync(accountId: string, due: string): Promise<boolean>
       ACCESS_SYNC_TASK_ID,
       { accountId },
       {
-        runInProcess: () => inTurn(() => syncAccountAccess(accountId)),
+        runInProcess: async () => {
+          if (listingsQueued.has(accountId)) return
+          listingsQueued.add(accountId)
+          try {
+            await inTurn(() => syncAccountAccess(accountId))
+          } finally {
+            listingsQueued.delete(accountId)
+          }
+        },
         /**
          * One start for each time an account comes due. A start can wait in the queue for hours
          * behind others, and the sweep would start it again meanwhile; past this, one that was lost

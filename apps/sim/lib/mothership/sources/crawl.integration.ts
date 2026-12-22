@@ -1563,6 +1563,23 @@ describe('delivering to the memory service', () => {
     expect(Object.keys(memory.readableBy(ada.token))).toEqual(['other'])
   })
 
+  it('reads no more of a document whose save and removal the memory both refuse', async () => {
+    const ada = await addLinear()
+    linear.addTeam({ id: 'eng', name: 'Engineering' })
+    linear.addIssue({ team: 'eng', title: 'Hello' })
+    await list(ada)
+    memory.refuse = ({ action }) => ['save', 'remove', 'retag'].includes(action)
+    const reads = linear.readsBy.length
+    await refreshDueItems(Date.now() + 5_000)
+    expect(linear.readsBy.length - reads).toBe(1)
+    /** Its parts stay on record, to be taken away when the memory lets them. */
+    const [document] = await db
+      .select()
+      .from(assistantSourceItem)
+      .where(eq(assistantSourceItem.isDocument, true))
+    expect(document.deliveredParts).toBe(1)
+  })
+
   it('holds everything of a source that the provider asked to wait', async () => {
     const ada = await addConfluence()
     for (const id of ['x', 'y']) confluence.add({ id, readers: [ada.credentialId] })

@@ -7,7 +7,6 @@ import { subjectTokenTenant } from '@/lib/knowledge/access/tokens'
 import { type DocumentLink, parseDocumentLinks } from '@/lib/knowledge/live/links'
 import {
   accountStanding,
-  mayBindPersonalAccounts,
   reachedAccounts,
   type SourceAccountRow,
 } from '@/lib/mothership/sources/accounts'
@@ -155,13 +154,9 @@ export async function refreshDocumentFor(
    * Read as the person asking: through a connection of their own to each account the crawler is
    * bound to, whoever's connection the crawler uses for it.
    */
-  const accounts = (await mayBindPersonalAccounts(userId, organizationId))
-    ? (await reachedAccounts(userId, organizationId)).map(({ account, credentialId }) => ({
-        ...account,
-        userId,
-        credentialId,
-      }))
-    : []
+  const accounts = (await reachedAccounts(userId, organizationId)).map(
+    ({ account, credentialId }) => ({ ...account, userId, credentialId })
+  )
   return withResourceOutboundScope({ organizationId }, async () => {
     for (const target of targets)
       for (const account of accounts) {

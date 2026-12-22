@@ -249,8 +249,26 @@ export async function readerAccountTokens(
 ): Promise<string[]> {
   /** Someone kept from personal connections reads through none of them. */
   if (!(await mayBindPersonalAccounts(userId, organizationId))) return []
-  return (await reachedAccounts(userId, organizationId)).map(({ account }) => account.accountToken)
+  const connections = await liveConnections(userId, organizationId)
+  if (!connections.length) return []
+  /** Read on every turn, so only the tokens. */
+  const rows = await db
+    .select({ accountToken: assistantSourceAccount.accountToken })
+    .from(assistantSourceAccount)
+    .where(boundTo(organizationId, connections))
+  return rows.map(({ accountToken }) => accountToken)
 }
+
+/** The accounts the crawler is bound to that some connections name. */
+const boundTo = (organizationId: string, connections: Array<{ accountToken: string }>) =>
+  and(
+    eq(assistantSourceAccount.organizationId, organizationId),
+    inArray(
+      assistantSourceAccount.accountToken,
+      connections.map(({ accountToken }) => accountToken)
+    ),
+    eq(assistantSourceAccount.status, 'active')
+  )
 
 /**
  * The accounts the crawler is bound to that a person reaches through a connection of their own that
@@ -260,21 +278,13 @@ export async function reachedAccounts(
   userId: string,
   organizationId: string
 ): Promise<Array<{ account: SourceAccountRow; credentialId: string }>> {
+  if (!(await mayBindPersonalAccounts(userId, organizationId))) return []
   const connections = await liveConnections(userId, organizationId)
   if (!connections.length) return []
   const rows = await db
     .select()
     .from(assistantSourceAccount)
-    .where(
-      and(
-        eq(assistantSourceAccount.organizationId, organizationId),
-        inArray(
-          assistantSourceAccount.accountToken,
-          connections.map(({ accountToken }) => accountToken)
-        ),
-        eq(assistantSourceAccount.status, 'active')
-      )
-    )
+    .where(boundTo(organizationId, connections))
     .orderBy(asc(assistantSourceAccount.id))
   return rows.flatMap((account) => {
     const own = connections.find(({ accountToken }) => accountToken === account.accountToken)

@@ -59,7 +59,13 @@ export class FakeConfluence {
           },
         ]
       ).map((site) => ({ ...site, scopes: ['read:confluence-content.all'] }))
-    if (url.pathname.endsWith('/spaces')) return { results: this.spaces }
+    /** As Confluence does, a description only in a format the request names. */
+    if (url.pathname.endsWith('/spaces'))
+      return {
+        results: url.searchParams.get('description-format')
+          ? this.spaces
+          : this.spaces.map(({ description: _, ...space }) => space),
+      }
     const opens = this.pages.filter(({ readers }) => readers.includes(token))
     const listed = url.pathname.match(/\/spaces\/([^/]+)\/pages$/)?.[1]
     if (listed)

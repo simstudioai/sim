@@ -1,9 +1,6 @@
 import { task } from '@trigger.dev/sdk'
 import { syncAccountAccess } from '@/lib/mothership/sources/access-sync'
-import { ACCESS_SYNC_TASK_ID } from '@/lib/mothership/sources/dispatch'
-
-/** Listings at once across every organization, which bounds the database connections they hold. */
-const CONCURRENT_LISTINGS = 10
+import { ACCESS_SYNC_TASK_ID, CONCURRENT_LISTINGS } from '@/lib/mothership/sources/dispatch'
 
 /**
  * Lists what one connected account can see. Its lease keeps an account to one worker, and one whose
