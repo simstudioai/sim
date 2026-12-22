@@ -63,6 +63,8 @@ export class FakeMemory {
   reject?: (item: SourceItem) => number | undefined
   /** Answers the items this picks as refused, taking nothing. */
   refuse?: (item: SourceItem) => boolean
+  /** Leaves the items this picks out of its answer, taking nothing of them. */
+  omit?: (item: SourceItem) => boolean
   requests: SourceBatchInput[] = []
   /** Why requests broke the contract. A suite expects none. */
   invalid: string[] = []
@@ -84,16 +86,20 @@ export class FakeMemory {
       this.requests.push(input)
       const status = input.items.map((item) => this.reject?.(item)).find(Boolean) ?? this.status
       if (status !== 200) return void response.writeHead(status).end('{}')
-      const results = input.items.map((item) => ({
-        itemId: item.itemId,
-        /** Taking things away still applies to what it holds, as the memory does. */
-        outcome:
-          this.isOff && !['forget', 'remove', 'retag'].includes(item.action)
-            ? 'off'
-            : this.refuse?.(item)
-              ? 'refused'
-              : this.take(item),
-      }))
+      const results = input.items
+        .filter((item) => !this.omit?.(item))
+        .map((item) => ({
+          itemId: item.itemId,
+          /** Taking things away still applies to what it holds, as the memory does, but a part is kept. */
+          outcome:
+            this.isOff &&
+            !['forget', 'retag'].includes(item.action) &&
+            !(item.action === 'remove' && !('partOf' in item && item.partOf))
+              ? 'off'
+              : this.refuse?.(item)
+                ? 'refused'
+                : this.take(item),
+        }))
       response
         .writeHead(200, { 'content-type': 'application/json' })
         .end(JSON.stringify({ results }))
@@ -110,6 +116,7 @@ export class FakeMemory {
     this.forgotten.clear()
     this.reject = undefined
     this.refuse = undefined
+    this.omit = undefined
     this.requests = []
     this.invalid = []
     this.freshUntil = null

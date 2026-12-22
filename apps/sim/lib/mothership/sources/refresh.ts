@@ -14,6 +14,7 @@ import {
   expediteItem,
   findActiveItem,
   finishItems,
+  isSeenBy,
   loadObservers,
   makeItemReadAgain,
   recordNodes,
@@ -176,8 +177,8 @@ export async function refreshDocumentFor(
 }
 
 /**
- * The document as the account reads it, or the tenants where the account could open it but nothing
- * of it may be kept. Null when the account could not read it.
+ * The document as the account reads it, or the tenants where it is gone for the account or nothing
+ * of it may be kept, whose kept copy is looked at again. Null when the account could not be used.
  */
 async function readAs(
   account: SourceAccountRow,
@@ -205,7 +206,7 @@ async function readAs(
           throw error
         })
       if (document) return { document, unkept }
-      if (document === null) unkept.push(tenant)
+      unkept.push(tenant)
     }
     return { unkept }
   } catch (error) {
@@ -216,8 +217,10 @@ async function readAs(
 }
 
 /**
- * Has the crawler look again, soon, at a copy it keeps of what an account could open but may not
- * be kept now, such as a Jira issue just given a security level, so that it goes.
+ * Has the crawler look again, soon, at a copy it keeps of what an account could not open or may not
+ * keep now, such as a deleted issue or a Jira issue just given a security level, so that it goes.
+ * Only one the account was seen to reach is looked at, so a person asking about what they never
+ * could see leaves nothing behind.
  */
 async function recheck(account: SourceAccountRow, target: Target, tenants: string[]) {
   for (const tenant of tenants) {
@@ -227,7 +230,7 @@ async function recheck(account: SourceAccountRow, target: Target, tenants: strin
       tenant,
     }
     const row = await findActiveItem(scope, target)
-    if (row?.deliveredParts) await makeItemReadAgain(row.id)
+    if (row?.deliveredParts && (await isSeenBy(account.id, row))) await makeItemReadAgain(row.id)
   }
 }
 

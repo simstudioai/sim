@@ -36,9 +36,14 @@ async function startAccessSync(accountId: string, due: string): Promise<boolean>
       { accountId },
       {
         runInProcess: () => syncAccountAccess(accountId),
+        /**
+         * One start for each time an account comes due. A start can wait in the queue for hours
+         * behind others, and the sweep would start it again meanwhile; past this, one that was lost
+         * is started again while the account's evidence still counts.
+         */
         trigger: {
           idempotencyKey: `${ACCESS_SYNC_TASK_ID}:${accountId}:${due}`,
-          idempotencyKeyTTL: '30m',
+          idempotencyKeyTTL: '6h',
         },
       }
     )

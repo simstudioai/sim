@@ -19,6 +19,10 @@ import {
 
 const mocks = vi.hoisted(() => ({
   capability: vi.fn(),
+  readerTokens: vi.fn(),
+}))
+vi.mock('@/lib/mothership/sources/reader-tokens', () => ({
+  resolveReaderTokens: mocks.readerTokens,
 }))
 vi.mock('@/lib/permission-groups/capability-assertions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/permission-groups/capability-assertions')>()),
@@ -55,6 +59,7 @@ describe('private memory scope', () => {
     )
     workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('read')
     mocks.capability.mockResolvedValue(undefined)
+    mocks.readerTokens.mockResolvedValue(undefined)
   })
   it.each(['plan', 'agent'])('resolves the current %s chat owner', async (mode) => {
     queueChat(mode)
@@ -84,6 +89,16 @@ describe('private memory scope', () => {
       organizationId: 'org-1',
       workspaceId: null,
       spaceId: 'saved-graph',
+    })
+  })
+  /** Sim's own memory policy is off for most people, whose documents follow their organization. */
+  it("opens documents by the organization's setting where Sim's memory policy is off", async () => {
+    setEnvFlags({ isMothershipPlanEnabled: false })
+    mocks.readerTokens.mockResolvedValue(['o:org-1'])
+    queueChat('agent')
+    expect(await readMemoryScope.execute({ principal: principal(), input })).toMatchObject({
+      enabled: false,
+      access: { tokens: ['o:org-1'] },
     })
   })
   it.each(['user', 'organization', 'chat', 'audience', 'expired'] as const)(

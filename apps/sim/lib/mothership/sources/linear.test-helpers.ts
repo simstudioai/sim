@@ -89,8 +89,9 @@ export class FakeLinear {
           }
         : missing
     if (/issue\s*\(\s*id/.test(query)) {
+      if (!named) return missing
       this.readsBy.push(token)
-      return named ? { data: { issue: this.shown(named) } } : missing
+      return { data: { issue: this.shown(named) } }
     }
     if (/issues\s*\(/.test(query))
       return {

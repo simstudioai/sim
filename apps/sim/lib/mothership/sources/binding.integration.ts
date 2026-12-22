@@ -51,11 +51,16 @@ vi.mock('@/lib/mothership/sources/dispatch', () => ({
   dispatchAccessSync: async () => {},
 }))
 
+import { clearAtlassianCloudIdCache } from '@/lib/atlassian/discovery'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { resolveReaderIdentityTokens } from '@/lib/knowledge/access/scope'
 import { TOPOLOGY_ONLY_PROVIDERS } from '@/lib/mothership/generated/memory-sources'
 import { listDueAccounts } from '@/lib/mothership/sources/access-sync'
-import { bindEligibleAccounts, sweepAccounts } from '@/lib/mothership/sources/accounts'
+import {
+  bindEligibleAccounts,
+  credentialToken,
+  sweepAccounts,
+} from '@/lib/mothership/sources/accounts'
 import { listSourceAccounts, setSourceAccount } from '@/lib/mothership/sources/application/accounts'
 import { FakeConfluence } from '@/lib/mothership/sources/confluence.test-helpers'
 import { SOURCE_DELIVERY_EVENT } from '@/lib/mothership/sources/delivery-event'
@@ -232,6 +237,36 @@ describe('the accounts the crawler is bound to', () => {
     expect(await accountsOf(ada)).toEqual([
       expect.objectContaining({ credentialId: again, isCrawled: true }),
     ])
+  })
+
+  it('is one account however many members reach it, turned back on only by the member it is crawled through', async () => {
+    const mine = await connect(ada, 'linear', null, 'one-account')
+    const theirs = await connect(grace, 'linear', null, 'one-account')
+    await choose(ada, mine, true)
+    await choose(ada, mine, false)
+    await deliverEvents()
+    await expect(choose(grace, theirs, true)).rejects.toMatchObject({ code: 'forbidden' })
+    expect(await accountsOf(grace)).toEqual([expect.objectContaining({ isCrawled: false })])
+    await choose(ada, mine, true)
+    /** Grace turning it off stops it, and it stays Ada's, crawled through Ada's connection. */
+    await choose(grace, theirs, false)
+    expect(await db.select().from(assistantSourceAccount)).toEqual([
+      expect.objectContaining({ status: 'opted_out', userId: ada.userId, credentialId: mine }),
+    ])
+  })
+
+  it('waits only for withdrawals of its own organization', async () => {
+    const elsewhere = await addOrganization()
+    const theirs = await connect(await addPerson(elsewhere), 'linear', null, 'in-two-places')
+    await enqueueOutboxEvent(db, SOURCE_DELIVERY_EVENT, {
+      kind: 'forget',
+      organizationId: elsewhere,
+      provider: 'linear',
+      accountToken: await credentialToken(theirs),
+      observedAt: new Date().toISOString(),
+    })
+    await connect(ada, 'linear', null, 'in-two-places')
+    expect(await bindNew()).toBe(1)
   })
 
   it('stays opted out when opted out while it is being listed', async () => {
@@ -460,6 +495,24 @@ describe('the accounts the crawler is bound to', () => {
 })
 
 describe('a withdrawal', () => {
+  it('waits, spending none of its attempts, while the memory refuses it', async () => {
+    const mine = await bind(ada, 'slack')
+    slack.add({ id: 'C1', name: 'general' })
+    await list(mine)
+    expect(memory.placesOf(mine.token)).toEqual(['#general'])
+    memory.refuse = ({ action }) => action === 'forget'
+    await choose(ada, mine.credentialId, false)
+    await deliverEvents()
+    const [event] = await db
+      .select()
+      .from(outboxEvent)
+      .where(sql`${outboxEvent.payload} ->> 'kind' = 'forget'`)
+    expect(event).toMatchObject({ status: 'pending', attempts: 0 })
+    memory.refuse = undefined
+    await deliverEvents()
+    expect(memory.placesOf(mine.token)).toEqual([])
+  })
+
   it('waits, spending none of its attempts, when it cannot be read', async () => {
     /** As one enqueued before a change to what a withdrawal carries. */
     await enqueueOutboxEvent(db, SOURCE_DELIVERY_EVENT, {
@@ -479,6 +532,27 @@ describe('a withdrawal', () => {
 describe('what a reader may open', () => {
   const tokensOf = (person: Person) =>
     resolveReaderTokens(person.userId, { organizationId, workspaceId: 'W' })
+
+  it("includes an account crawled through another member's connection, while their own works", async () => {
+    await connect(ada, 'linear', null, 'one-account')
+    const theirs = await connect(grace, 'linear', null, 'one-account')
+    await bindNew()
+    const [row] = await db.select().from(assistantSourceAccount)
+    expect(await tokensOf(ada)).toContain(row.accountToken)
+    expect(await tokensOf(grace)).toContain(row.accountToken)
+    await db
+      .update(credential)
+      .set({ managedOauthStatus: 'needs_reauth' })
+      .where(eq(credential.id, theirs))
+    expect(await tokensOf(grace)).toBeUndefined()
+    expect(await tokensOf(ada)).toContain(row.accountToken)
+  })
+
+  it('is nothing once their address is no longer verified', async () => {
+    await bind(ada, 'linear')
+    await db.update(user).set({ emailVerified: false }).where(eq(user.id, ada.userId))
+    expect(await tokensOf(ada)).toBeUndefined()
+  })
 
   it('is what their crawling-bound accounts see, while those are connected', async () => {
     const mine = await bind(ada, 'slack')
@@ -570,6 +644,19 @@ describe('refreshing one document', () => {
     )
     return result.output ?? result
   }
+
+  it('has the copy kept of a document gone for whoever asks looked at again, so that it goes', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(mine)
+    await refresh()
+    expect(Object.keys(memory.readableBy(mine.token))).toEqual([issue.id])
+    linear.issues = linear.issues.filter(({ id }) => id !== issue.id)
+    expect(await ask(ada, `linear:issue:${issue.id}`)).toMatchObject({ status: 'not_available' })
+    await refresh()
+    expect(memory.readableBy(mine.token)).toEqual({})
+  })
 
   it('reads it with the account of whoever asks, by name or by address', async () => {
     const mine = await bind(ada, 'linear')
@@ -736,6 +823,103 @@ describe('what the assistant reads for someone', () => {
     await refresh()
     expect([await items(organizationId), await observations()]).toEqual(before)
     expect(memory.requests).toEqual([])
+  })
+
+  it('takes nothing from a read through a connection reconnected as another account', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(mine)
+    await refresh()
+    linear.change(issue, { description: 'Nine' })
+    await db
+      .update(credential)
+      .set({ providerSubjectId: 'someone-else' })
+      .where(eq(credential.id, mine.credentialId))
+    const before = [await items(organizationId), await observations()]
+    await read(mine.credentialId, 'linear_get_issue', { issueId: issue.id })
+    expect([await items(organizationId), await observations()]).toEqual(before)
+  })
+
+  it('counts what a read shows for the listing on at the time', async () => {
+    const mine = await bind(ada, 'confluence')
+    confluence.add({ id: 'plans', readers: [mine.credentialId] })
+    await list(mine)
+    clearAtlassianCloudIdCache()
+    /** A listing starts after the read's account was looked up, and before what it saw is written. */
+    let lookups = 0
+    confluence.refuse = async ({ url }) => {
+      if (!url.pathname.endsWith('accessible-resources') || ++lookups < 2) return undefined
+      confluence.refuse = undefined
+      await db.update(assistantSourceAccount).set({
+        syncState: {
+          runId: 'listing-on',
+          startedAt: new Date().toISOString(),
+          partial: false,
+          tasks: [],
+        },
+      })
+      return undefined
+    }
+    await read(mine.credentialId, 'confluence_retrieve', {
+      domain: 'acme.atlassian.net',
+      pageId: 'plans',
+    })
+    expect(lookups).toBe(2)
+    expect((await observations()).map(({ runId }) => runId)).toContain('listing-on')
+  })
+
+  it('takes what the newer GitHub read tools show as it does the older', async () => {
+    const mine = await bind(ada, 'github')
+    const user = { login: 'ada', id: 1, avatar_url: '', html_url: '', type: 'User' }
+    const branch = (ref: string) => ({ label: ref, ref, sha: ref })
+    const shown = (kind: string, number: number) => ({
+      id: number,
+      number,
+      title: 'Crash',
+      state: 'open',
+      body: 'Seen twice',
+      html_url: `https://github.com/Acme/app/${kind}/${number}`,
+      diff_url: `https://github.com/Acme/app/${kind}/${number}.diff`,
+      updated_at: '2026-01-02T03:04:05Z',
+      created_at: '2026-01-01T03:04:05Z',
+      closed_at: null,
+      merged_at: null,
+      user,
+      head: branch('fix'),
+      base: branch('main'),
+      merged: false,
+      mergeable: null,
+      merged_by: null,
+      comments: 0,
+      review_comments: 0,
+      commits: 1,
+      additions: 0,
+      deletions: 0,
+      changed_files: 0,
+    })
+    providers.on('api.github.com', ({ url: { pathname } }) =>
+      pathname.endsWith('/issues/1')
+        ? shown('issues', 1)
+        : pathname.endsWith('/pulls/2')
+          ? shown('pull', 2)
+          : []
+    )
+    const readOf = async (toolId: string, params: Record<string, unknown>) => {
+      const { output } = await read(mine.credentialId, toolId, {
+        owner: 'Acme',
+        repo: 'app',
+        apiKey: mine.credentialId,
+        ...params,
+      })
+      return SOURCE_PROVIDERS.github.reads?.[toolId]?.(params, output)
+    }
+    const issue = await readOf('github_get_issue', { issue_number: 1 })
+    const pull = await readOf('github_pr', { pullNumber: 2 })
+    expect(issue).toMatchObject({ externalId: 'Acme/app#1', version: '2026-01-02T03:04:05Z' })
+    expect(pull).toMatchObject({ externalId: 'Acme/app#2' })
+    expect(await readOf('github_get_issue_v2', { issue_number: 1 })).toEqual(issue)
+    expect(await readOf('github_pr_v2', { pullNumber: 2 })).toEqual(pull)
   })
 
   it('takes a read only from a site the account itself reaches, whatever site the read named', async () => {

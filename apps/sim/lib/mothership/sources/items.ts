@@ -33,6 +33,7 @@ import {
 } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { DbOrTx } from '@/lib/db/types'
+import { withoutSecrets } from '@/lib/mothership/sources/content'
 import type { SourceAccountConnection } from '@/lib/mothership/sources/session'
 import {
   inheritsAccess,
@@ -91,6 +92,7 @@ const identityOf = ({ tenant, type, externalId }: SourceRef & { tenant: string }
   JSON.stringify([tenant, type, externalId])
 
 /** What a listing says of an item, as it is stored. */
+/** A place's name and details as they are kept: without the credentials people paste into them. */
 function valuesOf(node: SourceNode) {
   return {
     parentType: node.parent?.type ?? null,
@@ -98,8 +100,17 @@ function valuesOf(node: SourceNode) {
     /** A document's title comes from the document each time it is read, so none is kept here. */
     name: node.document
       ? node.externalId
-      : truncateAtCodePoint(sanitizeForJsonb(node.name).trim() || node.externalId, NAME_LENGTH - 3),
-    meta: node.meta ? sanitizeValueForJsonb(node.meta) : null,
+      : truncateAtCodePoint(
+          withoutSecrets(sanitizeForJsonb(node.name)).trim() || node.externalId,
+          NAME_LENGTH - 3
+        ),
+    meta: node.meta
+      ? sanitizeValueForJsonb(
+          Object.fromEntries(
+            Object.entries(node.meta).map(([key, value]) => [key, withoutSecrets(value)])
+          )
+        )
+      : null,
     version: node.version,
   }
 }
@@ -242,6 +253,14 @@ export async function observeItems(
   itemIds: string[]
 ): Promise<number> {
   let newlySeen = 0
+  /**
+   * The listing on now, as the account's row says when this is written, so what was seen outside
+   * the listing counts for it, whatever run the caller last knew of.
+   */
+  const runId = sql<string>`coalesce(
+    (SELECT ${account.syncState} ->> 'runId' FROM ${account} WHERE ${account.id} = ${witness.id}),
+    ${witness.runId}
+  )`
   for (const batch of chunkArray([...itemIds].sort(compareStrings), WRITE_BATCH)) {
     const seen = await tx
       .insert(observation)
@@ -250,12 +269,15 @@ export async function observeItems(
           .select({
             itemId: item.id,
             accountId: sql<string>`${witness.id}`.as('account_id'),
-            runId: sql<string>`${witness.runId}`.as('run_id'),
+            runId: runId.as('run_id'),
           })
           .from(item)
           .where(
             and(
               inArray(item.id, batch),
+              /** Only the account's own organization's items. */
+              sql`${item.organizationId} = (SELECT ${account.organizationId} FROM ${account}
+                WHERE ${account.id} = ${witness.id})`,
               inheritsAccess(provider) ? eq(item.isDocument, false) : undefined
             )
           )
@@ -263,7 +285,7 @@ export async function observeItems(
       )
       .onConflictDoUpdate({
         target: [observation.itemId, observation.accountId],
-        set: { runId: witness.runId },
+        set: { runId: sql`excluded.run_id` },
       })
       .returning({
         itemId: observation.itemId,
@@ -682,6 +704,31 @@ export async function makeUnsaved(itemIds: string[]): Promise<void> {
 export async function requestItems(itemIds: string[], by: Date): Promise<void> {
   if (!itemIds.length) return
   await db.update(item).set(requestBy(by)).where(inArray(item.id, itemIds))
+}
+
+/** Whether an account was seen to reach an item, itself or through its place. */
+export async function isSeenBy(accountId: string, row: SourceItemRow): Promise<boolean> {
+  const [seen] = await db
+    .select({ itemId: observation.itemId })
+    .from(observation)
+    .where(
+      and(
+        eq(observation.accountId, accountId),
+        or(
+          eq(observation.itemId, row.id),
+          row.parentType && row.parentExternalId
+            ? sql`${observation.itemId} IN (SELECT ${item.id} FROM ${item}
+                WHERE ${item.organizationId} = ${row.organizationId}
+                  AND ${item.provider} = ${row.provider}
+                  AND ${item.tenant} = ${row.tenant}
+                  AND ${item.type} = ${row.parentType}
+                  AND ${item.externalId} = ${row.parentExternalId})`
+            : undefined
+        )
+      )
+    )
+    .limit(1)
+  return seen !== undefined
 }
 
 /** Has a document read again first, though nothing says it changed. */

@@ -33,6 +33,14 @@ function pageNode(tenant: string, id: unknown, value: Record<string, unknown>): 
  * Confluence lists only the pages an account can open, restrictions included, so each account's
  * listing is the access of every page in it.
  */
+/** Confluence links a page from its site's wiki, so a link without a host is made whole. */
+function pageUrl(tenant: string, link: string | null): string | undefined {
+  if (!link) return undefined
+  if (URL.canParse(link)) return link
+  const path = link.startsWith('/') ? link : `/${link}`
+  return new URL(path.startsWith('/wiki/') ? path : `/wiki${path}`, `https://${tenant}`).toString()
+}
+
 export const confluenceSource: SourceProvider = {
   key: 'confluence',
   name: 'Confluence',
@@ -108,7 +116,7 @@ export const confluenceSource: SourceProvider = {
     return {
       node,
       content,
-      url: toStringOrNull(page.url) ?? undefined,
+      url: pageUrl(tenant, toStringOrNull(page.url)),
       activeAt: new Date(changedAt ?? 0),
     }
   },

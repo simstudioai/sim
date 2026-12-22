@@ -90,6 +90,7 @@ import { refreshDueItems } from '@/lib/mothership/sources/item-refresh'
 import { listDueSources } from '@/lib/mothership/sources/items'
 import { FakeLinear } from '@/lib/mothership/sources/linear.test-helpers'
 import { SOURCE_PROVIDERS } from '@/lib/mothership/sources/providers'
+import { openSourceSession } from '@/lib/mothership/sources/session'
 import { FakeSlack, slackTime } from '@/lib/mothership/sources/slack.test-helpers'
 
 const HOUR_MS = 60 * 60_000
@@ -1278,7 +1279,7 @@ describe('a source that keeps only its places', () => {
 })
 
 describe('places', () => {
-  it('are named and described without the secrets pasted into them', async () => {
+  it('are named, described and kept without the secrets pasted into them', async () => {
     const ada = await addSlack()
     slack.add({
       id: 'C1',
@@ -1288,6 +1289,7 @@ describe('places', () => {
     await list(ada)
     const [place] = memory.places.values()
     expect(place.meta).toEqual({ topic: 'Deploys: DEPLOY_TOKEN=[REDACTED]' })
+    expect(JSON.stringify(await db.select().from(assistantSourceItem))).not.toContain('hunter2')
   })
 
   it('carry only the details the memory keeps of them', async () => {
@@ -1500,6 +1502,66 @@ describe('delivering to the memory service', () => {
     memory.latest.set(key, new Date(0).toISOString())
     expect(await refresh()).toBe(1)
     expect(memory.readableBy(ada.token)[id]).toContain('Late')
+  })
+
+  it('has Jira and Confluence draw on the one allowance Atlassian gives the app', async () => {
+    for (const [key, toolId] of [
+      ['jira', 'jira_list_projects'],
+      ['confluence', 'confluence_list_spaces'],
+    ] as const) {
+      const person = await addPerson(organizationId)
+      const { credentialId, token } = await bind(person, key)
+      const session = await openSourceSession(SOURCE_PROVIDERS[key], {
+        organizationId,
+        userId: person.userId,
+        credentialId,
+        accountToken: token,
+      })
+      await session
+        .call(toolId, { domain: 'acme.atlassian.net' }, 'acme.atlassian.net')
+        .catch(() => {})
+    }
+    const app = capacity.leases.filter(({ providerId }) => providerId.includes('atlassian'))
+    expect(app).toHaveLength(2)
+    expect(new Set(app.map(({ providerId, scope }) => `${providerId}/${scope}`)).size).toBe(1)
+  })
+
+  it('links a Confluence page at its own address', async () => {
+    const ada = await addConfluence()
+    confluence.add({ id: 'plans', readers: [ada.credentialId] })
+    await list(ada)
+    await refresh()
+    expect(memory.saved('plans')?.sourceUrl).toBe(
+      'https://acme.atlassian.net/wiki/spaces/HR/pages/plans'
+    )
+  })
+
+  it('takes a removed reader off a changed document while the memory takes no documents', async () => {
+    const [ada, grace] = [await addConfluence(), await addConfluence()]
+    const page = confluence.add({ id: 'plans', readers: [ada.credentialId, grace.credentialId] })
+    confluence.add({ id: 'other', readers: [grace.credentialId] })
+    await list(ada, grace)
+    await refresh()
+    expect(Object.keys(memory.readableBy(grace.token)).sort()).toEqual(['other', 'plans'])
+    page.readers = [ada.credentialId]
+    confluence.change(page, 'Changed')
+    memory.isOff = true
+    await list(grace, ada)
+    await refresh()
+    expect(Object.keys(memory.readableBy(grace.token))).toEqual(['other'])
+  })
+
+  it('sends again what the memory left out of its answer', async () => {
+    const ada = await addLinear()
+    linear.addTeam({ id: 'eng', name: 'Engineering' })
+    const issue = linear.addIssue({ team: 'eng', title: 'Hello' })
+    await list(ada)
+    memory.omit = ({ action }) => action === 'save'
+    await refresh()
+    memory.omit = undefined
+    expect(memory.documents.size).toBe(0)
+    await refresh()
+    expect(Object.keys(memory.readableBy(ada.token))).toEqual([issue.id])
   })
 
   it('loses nothing while the service is down or has documents off', async () => {

@@ -103,6 +103,12 @@ export const setSourceAccount = defineAuthorizedOrganizationUseCase({
     }
     if (!(await isSourcesEnabled(organizationId)))
       throw new OrchestrationError('not_found', 'Connected account not found')
+    /** One account, one owner: another member who reaches it cannot undo the owner's opt-out. */
+    if (account && account.userId !== userId)
+      throw new OrchestrationError(
+        'forbidden',
+        `Only the member whose connection the crawler uses for this ${provider.name} account can turn its crawling back on`
+      )
     if (own.needsReconnect)
       throw new OrchestrationError('conflict', `Reconnect your ${provider.name} account first`)
     if (!(await mayBindPersonalAccounts(userId, organizationId)))
@@ -123,13 +129,15 @@ export const setSourceAccount = defineAuthorizedOrganizationUseCase({
             )
           )
     const isCleared = !before || (await clearObservations(before.id, Date.now() + CLEARING_WAIT_MS))
-    if (!isCleared || (await isForgetPending(accountToken)))
+    if (!isCleared || (await isForgetPending(organizationId, accountToken)))
       throw new OrchestrationError(
         'conflict',
         `What the crawler found with your ${provider.name} account before is still being removed. Try again in a few minutes.`
       )
     const bound =
-      (account ? await optInAccount(account.id, values) : await bindAccount(values)) ??
+      (account
+        ? await optInAccount(account.id, { userId, credentialId })
+        : await bindAccount(values)) ??
       /** The sweep may have bound it through this same connection a moment ago. */
       (await ownSourceAccounts(userId, organizationId)).find(
         (candidate) =>

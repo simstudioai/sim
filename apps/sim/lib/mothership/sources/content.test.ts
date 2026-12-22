@@ -20,6 +20,11 @@ describe('withoutSecrets', () => {
     ['{"token": "abc"}', '{"token": [REDACTED]}'],
     ['password = "hunter 2"', 'password = [REDACTED]'],
     ['postgres://user:hunter2@db:5432/x', 'postgres://user:[REDACTED]@db:5432/x'],
+    /** An escaped quote is part of the value, so none of it is left after the redaction. */
+    ['TOKEN="abc\\"def" next', 'TOKEN=[REDACTED] next'],
+    ["db_password='it\\'s' next", 'db_password=[REDACTED] next'],
+    ['{"token": "a\\"b"}', '{"token": [REDACTED]}'],
+    ['curl -H "x: bearer abcdef0123456789abcdef"', 'curl -H "x: [REDACTED]"'],
   ])('takes the value out of %s', (text, expected) => {
     expect(withoutSecrets(text)).toBe(expected)
   })
@@ -47,6 +52,12 @@ describe('withoutSecrets', () => {
   ])('takes time in proportion to the text, however it is made', (text) => {
     const startedAt = performance.now()
     expect(withoutSecrets(text)).toBe(text)
+    expect(performance.now() - startedAt).toBeLessThan(1_000)
+  })
+
+  it('takes time in proportion to an unclosed quoted value of escapes', () => {
+    const startedAt = performance.now()
+    expect(withoutSecrets(`TOKEN="${'\\x'.repeat(80_000)}`)).toBe('TOKEN=[REDACTED]')
     expect(performance.now() - startedAt).toBeLessThan(1_000)
   })
 })

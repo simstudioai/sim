@@ -189,7 +189,7 @@ export async function syncAccountAccess(accountId: string, signal?: AbortSignal)
    * What was found with a paused account is taken back first: the memory would take a listing
    * made after the withdrawal for the newer word, and skip the withdrawal when it arrives.
    */
-  if (row.status === 'paused' && (await isForgetPending(row.accountToken)))
+  if (row.status === 'paused' && (await isForgetPending(row.organizationId, row.accountToken)))
     return release(row, { nextSyncAt: new Date(Date.now() + FORGET_WAIT_MS) })
   const stopAt = Date.now() + WORK_MS
   try {

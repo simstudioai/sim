@@ -66,6 +66,8 @@ async function comments(session: SourceSession, toolId: string, params: Record<s
 }
 
 const readItem = (_params: unknown, output: Record<string, unknown>) => itemNode(output.metadata)
+/** The newer versions of the read tools answer with the issue or pull request itself. */
+const readItemV2 = (_params: unknown, output: Record<string, unknown>) => itemNode(output)
 
 export const githubSource: SourceProvider = {
   key: 'github',
@@ -173,5 +175,10 @@ export const githubSource: SourceProvider = {
     }
   },
 
-  reads: { github_get_issue: readItem, github_pr: readItem },
+  reads: {
+    github_get_issue: readItem,
+    github_get_issue_v2: readItemV2,
+    github_pr: readItem,
+    github_pr_v2: readItemV2,
+  },
 }

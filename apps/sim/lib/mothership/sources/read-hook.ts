@@ -3,7 +3,7 @@ import { assistantSourceAccount } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { subjectTokenTenant } from '@/lib/knowledge/access/tokens'
-import type { SourceAccountRow } from '@/lib/mothership/sources/accounts'
+import { credentialToken, type SourceAccountRow } from '@/lib/mothership/sources/accounts'
 import { canHaveSources, isSourcesEnabled } from '@/lib/mothership/sources/availability'
 import { expediteItem, findActiveItem, recordNodes } from '@/lib/mothership/sources/items'
 import { SOURCE_PROVIDERS } from '@/lib/mothership/sources/providers'
@@ -78,6 +78,8 @@ export async function recordSourceRead({
   if (account?.provider !== provider.key || !(await isSourcesEnabled(account.organizationId)))
     return
   const { organizationId, accountToken } = account
+  /** A connection reconnected as another provider account says nothing of this one. */
+  if ((await credentialToken(credentialId)) !== accountToken) return
   /** A read that names its tenant counts only where the account itself reaches that tenant. */
   if (read.tenant && !(await ownsTenant(provider, account, read.tenant))) return
   const scope = {

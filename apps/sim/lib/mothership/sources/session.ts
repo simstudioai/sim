@@ -101,7 +101,11 @@ export async function openSourceSession(
     const payer = { app: 'app', tenant, account: account.accountToken }[budget.scope]
     try {
       return await acquireProviderCapacity({
-        providerId: `source-${provider.key}-${budget.name}`,
+        /** An app's allowance is the same one whichever of its products a call is for. */
+        providerId:
+          budget.scope === 'app'
+            ? `source-${budget.name}`
+            : `source-${provider.key}-${budget.name}`,
         scope: sha256Hex(payer),
         pages: 1,
         config: {

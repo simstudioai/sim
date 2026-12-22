@@ -11,7 +11,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray, isNotNull, isNull, ne, notInArray, or, type SQL, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import {
@@ -160,7 +160,7 @@ export async function credentialToken(credentialId: string): Promise<string | nu
  * A connection its owner could use now or after authorizing it again, in an organization they are
  * still in: `isManagedCredentialGroupBindingLive` for many accounts at once.
  */
-const connectedWhere = (usable: SQL): SQL => sql`EXISTS (
+const connected = sql`EXISTS (
   SELECT 1 FROM ${credential}
   JOIN ${credentialGroupEnrollment}
     ON ${credentialGroupEnrollment.id} = ${credential.credentialGroupEnrollmentId}
@@ -168,7 +168,7 @@ const connectedWhere = (usable: SQL): SQL => sql`EXISTS (
   JOIN ${member} ON ${member.userId} = ${assistantSourceAccount.userId}
     AND ${member.organizationId} = ${assistantSourceAccount.organizationId}
   WHERE ${credential.id} = ${assistantSourceAccount.credentialId}
-    AND ${usable}
+    AND ${credential.managedOauthStatus} <> 'revoked'
     AND ${credentialGroup.status} = 'active'
     AND ${inArray(credentialGroupEnrollment.status, [...LIVE_ENROLLMENT_STATUSES])}
     AND EXISTS (
@@ -176,13 +176,6 @@ const connectedWhere = (usable: SQL): SQL => sql`EXISTS (
       WHERE option->>'id' = ${credential.credentialGroupOptionId} AND option->>'status' = 'active'
     )
 )`
-
-const connected = connectedWhere(sql`${credential.managedOauthStatus} <> 'revoked'`)
-/**
- * A reader is counted by a connection only while it works: one waiting to be connected again may
- * have lost what it saw, and its listing cannot say.
- */
-const working = connectedWhere(sql`${credential.managedOauthStatus} = 'active'`)
 
 /**
  * Withdraws the accounts whose owner left, or whose connection was removed, revoked or turned off,
@@ -229,7 +222,11 @@ export async function sweepAccounts(stopAt: number): Promise<number> {
   return orphans.length
 }
 
-/** The access tokens of a reader's accounts the crawler is bound to and that still work. */
+/**
+ * The access tokens of the accounts the crawler is bound to that a reader reaches through a
+ * connection of their own that works now. The crawler keeps one row for a provider account, whoever's
+ * connection it uses, so the row is matched by the account, not by its owner.
+ */
 export async function readerAccountTokens(
   userId: string,
   organizationId: string
@@ -239,10 +236,13 @@ export async function readerAccountTokens(
     .from(assistantSourceAccount)
     .where(
       and(
-        eq(assistantSourceAccount.userId, userId),
         eq(assistantSourceAccount.organizationId, organizationId),
         eq(assistantSourceAccount.status, 'active'),
-        working
+        sql`EXISTS (SELECT 1 FROM ${credential}
+          WHERE ${credential.createdBy} = ${userId}
+            AND ${credential.organizationId} = ${organizationId}
+            AND ${LIVE_CONNECTION}
+            AND ${tokenOfCredential} = ${assistantSourceAccount.accountToken})`
       )
     )
   return rows.map((row) => row.accountToken)
@@ -379,10 +379,14 @@ export async function optOutAccount(values: AccountValues): Promise<string> {
   }
 }
 
-/** Binds the crawler again to an account its owner had opted out, once that has been cleared. */
+/**
+ * Binds the crawler again to an account opted out, once that has been cleared. Only its owner can,
+ * so another member who reaches the same account cannot undo the owner's opt-out, and the account
+ * stays the owner's, now through the connection the owner turned it back on with.
+ */
 export async function optInAccount(
   accountId: string,
-  { userId, credentialId }: Pick<SourceAccountRow, 'userId' | 'credentialId'>
+  { userId, credentialId }: { userId: string; credentialId: string }
 ): Promise<SourceAccountRow | undefined> {
   return db.transaction(async (tx) => {
     /** A listing still running from before the opt-out has no claim on it any longer. */
@@ -390,7 +394,6 @@ export async function optInAccount(
       .update(assistantSourceAccount)
       .set({
         status: 'active',
-        userId,
         credentialId,
         epoch: generateId(),
         nextSyncAt: new Date(),
@@ -402,7 +405,8 @@ export async function optInAccount(
       .where(
         and(
           eq(assistantSourceAccount.id, accountId),
-          eq(assistantSourceAccount.status, 'opted_out')
+          eq(assistantSourceAccount.status, 'opted_out'),
+          eq(assistantSourceAccount.userId, userId)
         )
       )
       .returning()
@@ -426,7 +430,7 @@ async function bindOwnAccounts(
     const { account, accountToken, credentialId, provider } = own
     if (account || own.needsReconnect || !accountToken) continue
     /** Bound before the withdrawal of what it found went out, the memory would skip that. */
-    if (await isForgetPending(accountToken)) {
+    if (await isForgetPending(organizationId, accountToken)) {
       result.isWaiting = true
       continue
     }
@@ -446,27 +450,19 @@ const tokenOfCredential = sql`'s:' || ${credential.providerId} || ':'
   || coalesce(nullif(${credential.providerTenantId}, ''), ${NO_TENANT_SEGMENT})
   || ':' || ${credential.providerSubjectId}`
 
-/** What {@link ownSourceAccounts} asks of one connection before the crawler is bound to it. */
-const BINDABLE = and(
+/**
+ * A connection that works now, in an organization its owner is still in, with a verified address:
+ * what {@link getOwnOrganizationManagedOAuthCredentials} asks of one person's, for everyone's. A
+ * reader is counted by one only while it works, since one waiting to be connected again may have
+ * lost what it saw.
+ */
+const LIVE_CONNECTION = and(
   isNotNull(credential.organizationId),
   isNull(credential.workspaceId),
   isNotNull(credential.createdBy),
   isNotNull(credential.providerSubjectId),
   eq(credential.type, 'managed_oauth'),
   eq(credential.managedOauthStatus, 'active'),
-  or(
-    ...Object.values(SOURCE_PROVIDERS).map(({ credentialProviderId, requiredScopes }) =>
-      and(
-        eq(credential.providerId, credentialProviderId),
-        requiredScopes?.length
-          ? sql`${credential.grantedScopes} @> ARRAY[${sql.join(
-              requiredScopes.map((scope) => sql`${scope}`),
-              sql`, `
-            )}]::text[]`
-          : undefined
-      )
-    )
-  ),
   sql`EXISTS (
     SELECT 1 FROM ${credentialGroupEnrollment}
     JOIN ${credentialGroup} ON ${credentialGroup.id} = ${credentialGroupEnrollment.credentialGroupId}
@@ -484,7 +480,25 @@ const BINDABLE = and(
         WHERE option->>'id' = ${credential.credentialGroupOptionId}
           AND option->>'status' = 'active'
       )
-  )`,
+  )`
+)
+
+/** What {@link ownSourceAccounts} asks of one connection before the crawler is bound to it. */
+const BINDABLE = and(
+  LIVE_CONNECTION,
+  or(
+    ...Object.values(SOURCE_PROVIDERS).map(({ credentialProviderId, requiredScopes }) =>
+      and(
+        eq(credential.providerId, credentialProviderId),
+        requiredScopes?.length
+          ? sql`${credential.grantedScopes} @> ARRAY[${sql.join(
+              requiredScopes.map((scope) => sql`${scope}`),
+              sql`, `
+            )}]::text[]`
+          : undefined
+      )
+    )
+  ),
   /** Bound already, opted out, or still being cleared: any row for the provider account. */
   sql`NOT EXISTS (SELECT 1 FROM ${assistantSourceAccount}
     WHERE ${assistantSourceAccount.organizationId} = ${credential.organizationId}

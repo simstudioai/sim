@@ -10,5 +10,7 @@ export const SOURCE_READ_TOOLS: Readonly<Record<string, SourceProviderKey>> = {
   jira_retrieve: 'jira',
   linear_get_issue: 'linear',
   github_get_issue: 'github',
+  github_get_issue_v2: 'github',
   github_pr: 'github',
+  github_pr_v2: 'github',
 }

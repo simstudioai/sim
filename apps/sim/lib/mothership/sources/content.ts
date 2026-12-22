@@ -18,21 +18,21 @@ const SECRETS: ReadonlyArray<[pattern: RegExp, replacement: string]> = [
   [/\b((?:proxy-)?authorization[ \t]*:[ \t]*(?:[a-z]+[ \t]+)?)\S+/gi, `$1${REDACTED}`],
   /** A variable that names its value a secret, as in a pasted `.env` file. */
   [
-    /\b(?=[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|KEY|CREDENTIALS?))([A-Z0-9_]+[ \t]*[=:][ \t]*)(?:"[^"\n]*"|'[^'\n]*'|\S+)/g,
+    /\b(?=[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|KEY|CREDENTIALS?))([A-Z0-9_]+[ \t]*[=:][ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\S+)/g,
     `$1${REDACTED}`,
   ],
   /** The same in a snake_case name, as in a config file: `db_password`, `aws_secret_access_key`. */
   [
-    /\b(?=[a-z0-9]*_)(?=(?:[a-z0-9]+_)*(?:password|passwd|pwd|secret|token|key|credentials?)(?![a-z0-9]))([a-z0-9_]+[ \t]*[=:][ \t]*)(?:"[^"\n]*"|'[^'\n]*'|[^\s"',}]+)/gi,
+    /\b(?=[a-z0-9]*_)(?=(?:[a-z0-9]+_)*(?:password|passwd|pwd|secret|token|key|credentials?)(?![a-z0-9]))([a-z0-9_]+[ \t]*[=:][ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"',}]+)/gi,
     `$1${REDACTED}`,
   ],
   /** A quoted key, as in JSON or YAML: `"token": "…"`. */
   [
-    /((["'])(?=[a-z0-9_-]*(?:password|passwd|secret|token|api[_-]?key|private[_-]?key|access[_-]?key|credentials?))[a-z0-9_-]+\2[ \t]*:[ \t]*)(?:"[^"\n]*"|'[^'\n]*'|[^\s,}\]]+)/gi,
+    /((["'])(?=[a-z0-9_-]*(?:password|passwd|secret|token|api[_-]?key|private[_-]?key|access[_-]?key|credentials?))[a-z0-9_-]+\2[ \t]*:[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s,}\]]+)/gi,
     `$1${REDACTED}`,
   ],
   [
-    /\b((?:password|passwd|pwd|api[ _-]?key|access[ _-]?token|client[ _-]?secret)["']?[ \t]*[=:][ \t]*)(?:"[^"\n]*"|'[^'\n]*'|[^\s"'&]+)/gi,
+    /\b((?:password|passwd|pwd|api[ _-]?key|access[ _-]?token|client[ _-]?secret)["']?[ \t]*[=:][ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"'&]+)/gi,
     `$1${REDACTED}`,
   ],
   /** The password in an address: `postgres://user:…@host`. */

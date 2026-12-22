@@ -90,13 +90,25 @@ export async function siteCalls(
   product: Product,
   host: string
 ): Promise<SourceSession['call']> {
-  const cloudId = await lookUp(
-    resolveAtlassianCloudId({
-      domain: host,
-      accessToken: session.accessToken,
-      product,
-      requireExactMatch: true,
-    })
-  )
+  const known = sitesOf.get(session) ?? new Map<string, string>()
+  sitesOf.set(session, known)
+  const key = `${product}:${host}`
+  const cloudId =
+    known.get(key) ??
+    (await lookUp(
+      resolveAtlassianCloudId({
+        domain: host,
+        accessToken: session.accessToken,
+        product,
+        requireExactMatch: true,
+      })
+    ))
+  known.set(key, cloudId)
   return (toolId, params) => session.call(toolId, { ...params, domain: host, cloudId }, host)
 }
+
+/**
+ * The site ids a session found, by product and host. The account's sites stay as they are for as
+ * long as one session, so it asks Atlassian once each, whatever else the shared cache holds.
+ */
+const sitesOf = new WeakMap<SourceSession, Map<string, string>>()

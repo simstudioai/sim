@@ -212,9 +212,16 @@ async function refreshBatch(
   for (const row of left) {
     if (Date.now() > batch.stopAt) return
     batch.signal?.throwIfAborted()
-    /** Reading waits while documents are off, and the rest goes on, so none of it is held up. */
+    /**
+     * Reading waits while documents are off, and the rest goes on, so none of it is held up. Who
+     * may open what the memory already has is still passed on, which it takes meanwhile.
+     */
     const waitForDocuments = async () => {
-      await finishItems([row], new Date(Date.now() + DOCUMENTS_OFF_MS))
+      const changes = await passOnAccessAlone(batch, row).catch((passing: unknown) => {
+        if (isStop(batch, passing)) throw passing
+        return {}
+      })
+      await finishItems([row], new Date(Date.now() + DOCUMENTS_OFF_MS), changes)
       left.delete(row)
     }
     if (row.isDocument && batch.run.isDocumentsOff) {

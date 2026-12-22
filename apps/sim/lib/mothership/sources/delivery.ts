@@ -14,7 +14,7 @@ import { z } from 'zod'
 import {
   deferOutboxHandler,
   enqueueOutboxEvent,
-  hasInflightOutboxEvent,
+  listInflightOutboxEvents,
   type OutboxHandlerRegistry,
   OutboxPermanentError,
 } from '@/lib/core/outbox/service'
@@ -98,6 +98,9 @@ export async function deliverSourceItems(
   }
   const { results } = SourceBatchResult.parse(await response.json())
   const outcomes = new Map(results.map(({ itemId, outcome }) => [itemId, outcome]))
+  /** An item left unanswered was not taken, so the request is sent again, as after an outage. */
+  if (items.some(({ itemId }) => !outcomes.has(itemId)))
+    throw new SourceDeliveryError('The assistant left source items unanswered', 502)
   const refused = items.filter(({ itemId }) => outcomes.get(itemId) === 'refused')
   if (refused.length)
     logger.warn('Source items were refused', {
@@ -155,9 +158,22 @@ export async function enqueueSourceDelivery(
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
+/** Withdrawals of one provider account in flight at once, across every organization. */
+const MAX_PENDING_LOOKED_AT = 100
+
 /** Whether what was found with an account is still being taken back, which binding it would undo. */
-export function isForgetPending(accountToken: string): Promise<boolean> {
-  return hasInflightOutboxEvent(SOURCE_DELIVERY_EVENT, 'accountToken', accountToken)
+export async function isForgetPending(
+  organizationId: string,
+  accountToken: string
+): Promise<boolean> {
+  /** A provider account can be in several organizations, each with its own withdrawals. */
+  const pending = await listInflightOutboxEvents(
+    db,
+    [SOURCE_DELIVERY_EVENT],
+    { payloadKey: 'accountToken', payloadValue: accountToken },
+    MAX_PENDING_LOOKED_AT
+  )
+  return pending.some(({ payload }) => toRecord(payload).organizationId === organizationId)
 }
 
 /**
@@ -370,8 +386,8 @@ export const sourceDeliveryOutboxHandlers: OutboxHandlerRegistry = {
     const delivery = parsed.data
     try {
       if (delivery.kind === 'places') await deliverPlaces(delivery, signal)
-      else
-        await deliverSourceItems(
+      else {
+        const outcomes = await deliverSourceItems(
           delivery.organizationId,
           [
             {
@@ -385,6 +401,16 @@ export const sourceDeliveryOutboxHandlers: OutboxHandlerRegistry = {
           ],
           signal
         )
+        /** Refused, nothing was taken back, and nothing else would send it again. */
+        if (outcomes.get('forget') === 'refused') {
+          logger.error('The assistant refused a withdrawal')
+          return deferOutboxHandler(
+            'The assistant refused a withdrawal',
+            UNAVAILABLE_RETRY_MS,
+            false
+          )
+        }
+      }
     } catch (error) {
       const status = error instanceof SourceDeliveryError ? error.status : undefined
       /**
