@@ -4,6 +4,10 @@ Upgrade notes for every chart version, newest first. Read the notes of every ver
 before running `helm upgrade`. Changes to the Sim app's own configuration are in
 [Upgrades and backups](https://docs.sim.ai/platform/self-hosting/upgrades#configuration-changes).
 
+## Upgrading to 1.26.7
+
+* **The PII service limits how long one request may spend on analysis**, through `pii.env.PII_ANALYSIS_BUDGET_SECONDS` (default `"240"`). A request that runs longer, including time spent waiting for a busy worker, fails, and its strings are scrubbed to `[REDACTION_FAILED]` instead of being masked. Raise it if your deployment masks very large log values and has no proxy timeout below it.
+
 ## Upgrading to 1.26.6
 
 * **`copilot.server.env.ANTHROPIC_API_KEY_1` is now listed as `ANTHROPIC_API_KEY`**, the name the Mothership documents. A value under the old name still works and wins when both are set, so move it to the new name (and its `externalSecrets.remoteRefs.copilot` mapping).
