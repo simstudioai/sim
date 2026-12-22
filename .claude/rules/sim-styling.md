@@ -52,7 +52,7 @@ setWidth: (width) => {
 
 The `@theme` block in `apps/sim/app/_styles/globals.css`: `text-micro` 10px, `text-xs` 11px, `text-caption` 12px, `text-small` 13px, `text-sm` 14px (Tailwind default), `text-base` 15px, `text-md` 16px, `text-lg` 18px (Tailwind default). `text-xs` is 11px here, so a caption written as `text-xs` is a pixel short. Field titles use `text-sm`; hints/errors use `text-caption`. The platform design has four sizes (12/14/18/24); prefer `text-caption`, `text-sm` and `text-lg` in new and reskinned UI. A literal `text-[Npx]` is either a rename to the matching token or an unmigrated straggler.
 
-Icons default `size-[14px]`. Equal h/w → `size-*` (`size-[14px]`, `size-4`), never `h-N w-N` or `h-[Npx] w-[Npx]`.
+Icons default `size-[16px]` with an 8px (`gap-2`) gap to their label; `size-[14px]` is the small step for a control nested in a row or a small button. Equal h/w → `size-*` (`size-[16px]`, `size-4`), never `h-N w-N` or `h-[Npx] w-[Npx]`.
 
 ## Text Overflow
 
@@ -97,7 +97,7 @@ The chip family is the canonical chrome: `ChipInput`, `ChipTextarea`, `ChipModal
 ### Props over className
 
 - **Errors** → `error` prop. Never `className={cn(err && 'border-[var(--text-error)]')}`.
-- **Leading icon** → `icon` prop (rendered 14px in `--text-icon`).
+- **Leading icon** → `icon` prop (rendered 16px in `--text-icon`).
 - **Trailing buttons** (reveal/copy/fetch) → `endAdornment`.
 - **Inner-input styling** (e.g. `font-mono`, number-spinner reset) → `inputClassName` (ChipInput only).
 - **`ChipModalField` controls take NO className.** Pass `title`/`value`/`onChange`/`error`/`hint`/`required`/`flush`. The field owns label, control, and error/hint rendering. See `app/workspace/[workspaceId]/skills/components/skill-modal/skill-modal.tsx`.

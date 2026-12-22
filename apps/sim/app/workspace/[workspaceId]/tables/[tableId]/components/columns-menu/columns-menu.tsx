@@ -156,12 +156,12 @@ function ColumnToggleRow({ label, visible, partial, indented, onToggle }: Column
         event.preventDefault()
         onToggle(!visible)
       }}
-      className={cn(indented && 'pl-7')}
+      className={cn(indented && 'pl-8')}
     >
-      <span className='flex size-[14px] shrink-0 items-center justify-center'>
+      <span className='flex size-[16px] shrink-0 items-center justify-center'>
         <Icon
           className={cn(
-            'size-[14px]',
+            'size-[16px]',
             showing ? 'text-[var(--text-icon)]' : 'text-[var(--text-muted)]',
             partial && 'opacity-60'
           )}

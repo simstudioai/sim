@@ -100,7 +100,7 @@ export const ChipInput = React.forwardRef<HTMLInputElement, ChipInputProps>(
         )}
       >
         {startAdornment ??
-          (Icon ? <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' /> : null)}
+          (Icon ? <Icon className='size-[16px] shrink-0 text-[var(--text-icon)]' /> : null)}
         {displayValue === undefined ? (
           input
         ) : (

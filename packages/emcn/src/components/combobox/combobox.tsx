@@ -772,7 +772,7 @@ const Combobox = memo(
             }}
           >
             {isLoadingContinuation && (
-              <Loader className='mr-1.5 size-[14px] text-[var(--text-icon)]' animate />
+              <Loader className='mr-2 size-[16px] text-[var(--text-icon)]' animate />
             )}
             {isLoadingContinuation
               ? continuationLoadingLabel
@@ -820,7 +820,7 @@ const Combobox = memo(
             {option.iconElement
               ? option.iconElement
               : OptionIcon && (
-                  <OptionIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+                  <OptionIcon className='size-[16px] shrink-0 text-[var(--text-icon)]' />
                 )}
             <OverflowText label={option.label} className='flex-1 text-[var(--text-body)]' />
             {option.detail && <OptionDetail detail={option.detail} />}
@@ -1002,7 +1002,7 @@ const Combobox = memo(
             >
               {searchable && (
                 <div className={cn(MENU_STYLES.search, 'mx-1 mt-1.5')}>
-                  <Search className='size-[14px] shrink-0 text-[var(--text-muted)]' />
+                  <Search className='size-[16px] shrink-0 text-[var(--text-muted)]' />
                   <input
                     ref={searchInputRef}
                     className={MENU_STYLES.searchInput}
@@ -1132,7 +1132,7 @@ const Combobox = memo(
                                 {option.iconElement
                                   ? option.iconElement
                                   : OptionIcon && (
-                                      <OptionIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+                                      <OptionIcon className='size-[16px] shrink-0 text-[var(--text-icon)]' />
                                     )}
                                 <OverflowText
                                   label={option.label}
