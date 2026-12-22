@@ -9,6 +9,7 @@ import {
   workspaceSectionUsesPermissionConfig,
   type WorkspaceSettingsSection,
 } from '@/components/settings/navigation'
+import { isAccessRequestEnabled } from '@/lib/access-requests/settings'
 import { managesOwnPersonalKeys } from '@/lib/api-key/application/own-keys'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -23,7 +24,6 @@ import { isPlatformAdmin } from '@/lib/permissions/super-user'
 import { authorizeOrganizationSettingsSection } from '@/lib/settings/application/organization-section-access'
 import { isCustomBlocksEligibleForOrganization } from '@/lib/workflows/custom-blocks/operations'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
-import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 import { isForkingAvailableForWorkspace } from '@/ee/workspace-forking/lib/lineage/authz'
 
 export type WorkspaceSettingsSectionAccess =

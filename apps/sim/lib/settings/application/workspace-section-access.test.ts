@@ -61,7 +61,7 @@ vi.mock('@/components/settings/navigation', () => ({
   ),
   WORKSPACE_PERMISSION_CONFIG_KEYS: { secrets: 'hideSecretsTab' },
 }))
-vi.mock('@/ee/access-requests/lib/settings', () => ({
+vi.mock('@/lib/access-requests/settings', () => ({
   isAccessRequestEnabled: hoisted.isAccessRequestEnabled,
 }))
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)

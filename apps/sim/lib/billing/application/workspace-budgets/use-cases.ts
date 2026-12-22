@@ -1,6 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
+import { findLivePendingWorkspaceBudgetRequest } from '@/lib/access-requests/filing'
 import { workspaceBudgetOperations } from '@/lib/billing/application/workspace-budgets/operations'
 import { creditsToDollars, dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
@@ -26,7 +27,6 @@ import { isHosted } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
-import { findLivePendingWorkspaceBudgetRequest } from '@/ee/access-requests/lib/filing'
 
 interface OrganizationWorkspaceBudgetInput {
   organizationId: string

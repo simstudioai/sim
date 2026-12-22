@@ -1,3 +1,8 @@
+import {
+  InvitationApprovalChangedError,
+  invitationNeedsApproval,
+  INVITER_NEEDS_APPROVAL_MESSAGE,
+} from '@/lib/access-requests/invitation-approval'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
@@ -16,11 +21,6 @@ import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { validateInvitationsAllowed } from '@/lib/permission-groups/permission-check'
 import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy, WORKSPACE_MODE } from '@/lib/workspaces/policy'
-import {
-  InvitationApprovalChangedError,
-  invitationNeedsApproval,
-  INVITER_NEEDS_APPROVAL_MESSAGE,
-} from '@/ee/access-requests/lib/invitation-approval'
 
 /**
  * Revalidates resend policy on the mutation connection. Invitation/workspace locks

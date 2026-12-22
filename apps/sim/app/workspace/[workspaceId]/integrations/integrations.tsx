@@ -16,6 +16,11 @@ import { Lock } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import {
+  PermissionAccessBoundary,
+  useWorkspaceAccessRequestFeatures,
+} from '@/components/access-requests/permission-access-boundary'
+import { RequestAccessModal } from '@/components/access-requests/request-access-action'
+import {
   blockTypeToIconMap,
   formatIntegrationType,
   type Integration,
@@ -41,11 +46,6 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import {
-  PermissionAccessBoundary,
-  useWorkspaceAccessRequestFeatures,
-} from '@/ee/access-requests/components/permission-access-boundary'
-import { RequestAccessModal } from '@/ee/access-requests/components/request-access-action'
 import { useWorkspaceCredentials, type WorkspaceCredential } from '@/hooks/queries/credentials'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'

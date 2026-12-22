@@ -58,7 +58,6 @@ Code a free feature runs stays Apache. New code follows this boundary: `ee/` may
 
 Core code that predates this boundary still imports `ee/` on free paths, mainly these. Don't extend them; move the shared part to core when you touch one:
 - `ee/access-control/components/access-control`: the organization and workspace settings pages load it with `dynamic()` only when the Access Control section is opened
-- `ee/access-requests`: filing and approval hooks in workspaces, invitations, access grants, permission groups, billing, integrations, settings, the outbox, and the access boundary on workspace pages
 - `ee/scim`: directory-managed membership in organizations, workspaces, invitations, billing, people sync, the outbox, and the SCIM route builder
 - `ee/workspace-forking`: fork receipts and events in workspaces, workflows, and the outbox, chat forking's reference rewrite, and settings access
 - `ee/sso/constants` in `lib/auth/auth.ts`

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { createAccessRequestCatalog } from '@/lib/access-requests/targets'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { withPermissionGroupAccessState } from '@/ee/access-control/utils/access-state'
-import { createAccessRequestCatalog } from '@/ee/access-requests/lib/targets'
 
 const catalog = createAccessRequestCatalog({
   integrations: [],

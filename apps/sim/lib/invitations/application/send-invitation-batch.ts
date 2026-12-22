@@ -11,6 +11,17 @@ import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { normalizeEmail } from '@sim/utils/string'
 import { eq } from 'drizzle-orm'
 import {
+  fileWorkspaceMembershipRequest,
+  findInvitee,
+  notInOrganizationRefusal,
+} from '@/lib/access-requests/application/membership-requests'
+import {
+  InvitationApprovalChangedError,
+  lockInvitationApprovalGroups,
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/lib/access-requests/invitation-approval'
+import {
   type ApplicationOperation,
   assertOperationPrincipal,
   defineAuthorizedWorkspaceUseCase,
@@ -62,17 +73,6 @@ import {
   type WorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy } from '@/lib/workspaces/policy'
-import {
-  fileWorkspaceMembershipRequest,
-  findInvitee,
-  notInOrganizationRefusal,
-} from '@/ee/access-requests/lib/application/membership-requests'
-import {
-  InvitationApprovalChangedError,
-  lockInvitationApprovalGroups,
-  needsInvitationApproval,
-  readInvitationApproval,
-} from '@/ee/access-requests/lib/invitation-approval'
 
 const logger = createLogger('InvitationBatch')
 

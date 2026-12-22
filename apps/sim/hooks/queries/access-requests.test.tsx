@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
-import type { AccessRequestApplyOutcome } from '@/ee/access-requests/lib/schemas'
+import type { AccessRequestApplyOutcome } from '@/lib/access-requests/schemas'
 import { useAccessRequestPreview } from '@/hooks/queries/access-requests'
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson

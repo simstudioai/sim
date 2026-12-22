@@ -51,6 +51,11 @@ import {
   PERSONAL_ACCESS_GRANT_CAP_MESSAGE,
   removeWorkspaceFromAccessGrants,
 } from '@/lib/access-grants/repository'
+import { createAccessRequest } from '@/lib/access-requests/application/requests'
+import {
+  previewAccessRequest,
+  resolveAccessRequest,
+} from '@/lib/access-requests/application/review'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import {
   capabilityGovernedPrincipalSubject,
@@ -74,11 +79,6 @@ import {
 } from '@/lib/permission-groups/resolve.server'
 import { TABLE_DELEGATION_AUDIENCE } from '@/lib/table/application/authorization'
 import { listTablesUseCase } from '@/lib/table/application/tables'
-import { createAccessRequest } from '@/ee/access-requests/lib/application/requests'
-import {
-  previewAccessRequest,
-  resolveAccessRequest,
-} from '@/ee/access-requests/lib/application/review'
 import type { ExecutionContext } from '@/executor/types'
 import { executeTool } from '@/tools'
 

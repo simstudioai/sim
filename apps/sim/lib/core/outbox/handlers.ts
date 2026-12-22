@@ -1,4 +1,10 @@
 import { ENTERPRISE_OWNER_CLAIM_EVENT_TYPE } from '@sim/db/legacy-owner-claim-offers'
+import {
+  PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
+  PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
+  PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
+  PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
+} from '@/lib/access-requests/notification-events'
 import { ADMIN_INVITATION_OPERATION_EVENT_TYPE } from '@/lib/admin/invitation-operation-event'
 import { ADMIN_MEMBER_OPERATION_EVENT_TYPE } from '@/lib/admin/member-operation-event'
 import {
@@ -93,12 +99,6 @@ import {
 import { WORKSPACE_ITEM_RESTAMP_EVENT } from '@/lib/workspaces/retirement/move/restamp-event'
 import { MOVED_WEBHOOK_CLEANUP_EVENT } from '@/lib/workspaces/retirement/move/webhook-cleanup-event'
 import { RETIRED_WORKSPACE_NOTICE_EVENT } from '@/lib/workspaces/retirement/notice-event'
-import {
-  PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
-  PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
-  PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
-  PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
-} from '@/ee/access-requests/lib/notification-events'
 import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/ee/data-drains/lib/failure-notice-event'
 import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
 import { SLACK_SEARCH_TURN_EVENT } from '@/ee/slack-search/application/turn-event'
@@ -370,7 +370,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     ],
     load: async () => {
       const { permissionAccessRequestOutboxHandlers } =
-        await import('@/ee/access-requests/lib/notifications')
+        await import('@/lib/access-requests/notifications')
       return permissionAccessRequestOutboxHandlers
     },
   },

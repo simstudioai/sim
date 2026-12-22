@@ -1,3 +1,5 @@
+import { accessRequestOperations } from '@/lib/access-requests/application/operations'
+import { cancelAccessRequest } from '@/lib/access-requests/application/requests'
 import { cancelAccessRequestContract } from '@/lib/api/contracts/access-requests'
 import {
   defineInternalJsonRoute,
@@ -5,8 +7,6 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { accessRequestOperations } from '@/ee/access-requests/lib/application/operations'
-import { cancelAccessRequest } from '@/ee/access-requests/lib/application/requests'
 
 export const POST = defineInternalJsonRoute({
   contract: cancelAccessRequestContract,
