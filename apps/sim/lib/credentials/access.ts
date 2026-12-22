@@ -65,7 +65,7 @@ export type CredentialTokenIdentity =
  * Workspace-scoped OAuth credentials are shared, so the member who authorized one
  * is frequently not the user driving the job. Token reads are scoped to
  * `account.userId`, so a job passing its own user id resolves no token at all.
- * Mirrors the ownership resolution in `authorizeCredentialUse`: the credential must
+ * Mirrors the ownership resolution in `authorizeCredentialUseForAuth`: the credential must
  * belong to `workspaceId`, and its owner must still have access to that workspace.
  *
  * @returns the identity to read the token as, or `null` when the credential is

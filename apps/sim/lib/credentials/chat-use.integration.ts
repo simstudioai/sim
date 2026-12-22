@@ -14,6 +14,7 @@ import {
   CHAT_CREDENTIAL_NOT_SHARED,
 } from '@/lib/auth/credential-access'
 import { listCredentialsVisibleTo } from '@/lib/credentials/application/list-workspace-credentials'
+import { getAccessibleOAuthCredentials } from '@/lib/credentials/environment'
 import { executeLlmProviderOperation } from '@/lib/internal/llm/operations'
 import { requireConnectorCredential } from '@/lib/knowledge/application/connector-credential'
 import { resolveCredentialAccessToken } from '@/lib/oauth/token-resolution'
@@ -244,6 +245,13 @@ describe('credential use from Chat', () => {
     expect(await visibleIds(createSessionPrincipal({ userId: adminId }))).toEqual(
       [oauthCredentialId, serviceAccountCredentialId].sort()
     )
+  })
+
+  it("ranks Chat's integrations only by connections it can use", async () => {
+    const usableIds = async (userId: string) =>
+      (await getAccessibleOAuthCredentials(workspaceId, userId)).map((row) => row.id).sort()
+    expect(await usableIds(adminId)).toEqual([serviceAccountCredentialId])
+    expect(await usableIds(ownerId)).toEqual([oauthCredentialId, serviceAccountCredentialId].sort())
   })
 
   it("refuses Chat attaching the teammate's connection to a knowledge connector", async () => {

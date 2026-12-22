@@ -1,8 +1,7 @@
 import { db } from '@sim/db'
 import { account, credential, workflow as workflowTable } from '@sim/db/schema'
 import { and, asc, eq } from 'drizzle-orm'
-import type { NextRequest } from 'next/server'
-import { type AuthResult, AuthType, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
+import { type AuthResult, AuthType } from '@/lib/auth/hybrid'
 import {
   canChatUseCredential,
   canUseCredential,
@@ -56,28 +55,7 @@ function credentialAccessError(access: CredentialActorContext, viaChat?: boolean
  * management) authorize identically to workflow surfaces.
  *
  * Raw account ids that belong to no workspace credential at all remain private to
- * their owner.
- */
-export async function authorizeCredentialUse(
-  request: NextRequest,
-  params: {
-    credentialId: string
-    workflowId?: string
-    workspaceId?: string
-    requireWorkflowIdForInternal?: boolean
-    callerUserId?: string
-  }
-): Promise<CredentialAccessResult> {
-  const auth = await checkSessionOrInternalAuth(request, {
-    requireWorkflowId: params.requireWorkflowIdForInternal ?? true,
-  })
-  return authorizeCredentialUseForAuth(auth, params)
-}
-
-/**
- * Credential authorization for an already-authenticated caller.
- * {@link authorizeCredentialUse} is the HTTP wrapper; in-process callers build the same
- * {@link AuthResult} directly, so both paths run one identical rule.
+ * their owner. Callers authenticate first and pass the {@link AuthResult}.
  */
 export async function authorizeCredentialUseForAuth(
   auth: AuthResult,
