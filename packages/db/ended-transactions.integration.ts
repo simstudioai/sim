@@ -151,7 +151,7 @@ describe('queries through an ended transaction', () => {
 
     expect(await transaction).toBeInstanceOf(Error)
     expect(await running).toBeInstanceOf(Error)
-    expect(await queued).toBeInstanceOf(Error)
+    expect(await queued).toMatchObject({ cause: { code: 'CONNECTION_CLOSED' } })
   })
 
   it('keeps the error of a savepoint that fails while its transaction is rolling back', async () => {
