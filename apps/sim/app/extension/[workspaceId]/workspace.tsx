@@ -1,6 +1,7 @@
 'use client'
 
 import { Chip, ChipLink } from '@sim/emcn'
+import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { ExtensionChat } from '@/app/extension/[workspaceId]/chat'
 import ExtensionLoading from '@/app/extension/loading'
@@ -13,7 +14,6 @@ import { SettingsLoader } from '@/app/workspace/[workspaceId]/providers/settings
 import { WorkspaceHostProvider } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { WorkspacePermissionsProvider } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { WorkspaceScopeSync } from '@/app/workspace/[workspaceId]/providers/workspace-scope-sync'
-import { PermissionAccessBoundary } from '@/ee/access-requests/components/permission-access-boundary'
 import {
   useWorkspaceHostContextQuery,
   WORKSPACE_HOST_CONTEXT_STALE_TIME,

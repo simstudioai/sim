@@ -14,8 +14,10 @@ import {
   messageForOrchestrationError,
   type OrchestrationRequestContext,
 } from '@/lib/core/orchestration/types'
+import { KnowledgeUsageLimitExceededError } from '@/lib/knowledge/application/billing'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import {
+  createLiveReadBatch,
   LIVE_DATE_ORDER_MESSAGE,
   LIVE_MORE_RANKED_BELOW_MESSAGE,
   LIVE_NO_PERSON_FILTER_MESSAGE,
@@ -64,11 +66,15 @@ export function organizationToolActivitySurface(
 
 /**
  * The message a caller may see for an expected failure, or undefined for an unclassified one: a
- * provider read failure says what to do next, and a classified domain failure its own message,
- * except an internal one, which never shows its detail.
+ * provider read failure or a spent usage limit says what to do next, and a classified domain
+ * failure its own message, except an internal one, which never shows its detail.
  */
 export function callerErrorMessage(error: unknown): string | undefined {
-  if (error instanceof LiveReadError || error instanceof ContentDeliveryUnobservedError)
+  if (
+    error instanceof LiveReadError ||
+    error instanceof ContentDeliveryUnobservedError ||
+    error instanceof KnowledgeUsageLimitExceededError
+  )
     return error.message
   const classified = asOrchestrationError(error)
   if (!classified) return undefined
@@ -224,12 +230,14 @@ export async function readOrganizationDocuments({
   surface,
 }: OrganizationToolCall<z.output<typeof readLiveDocumentMcpSchema>>) {
   const { documentId, documentIds, ...options } = input
+  const batch = documentId ? undefined : createLiveReadBatch()
   const read = (id: string) =>
     readLiveDocument.execute({
       principal,
       input: {
         ...options,
         surface,
+        batch,
         documentId: id,
         organizationId,
         scaledWindow: true,

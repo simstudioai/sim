@@ -23,6 +23,7 @@ import {
   toolText,
 } from '@/lib/glean/__integration__/fake-glean.test-helpers'
 import type { GleanDiscoverResult } from '@/lib/glean/types'
+import { ago, HOUR_MS } from '@/lib/meetings/fixtures.test-helpers'
 
 useFakeGlean()
 
@@ -558,11 +559,21 @@ describe('meetings', () => {
       ['d', '15', 'DOC_ID_NOT_FOUND', 1],
       ['e', '17', 'UNKNOWN_ERROR_LINK', 2],
       ['f', '19', 'DOC_FETCH_BY_ID_FAILED', 2],
+      ['g', '21', 'NO_INDEXED_CONTENT', 2],
     ] as const) {
       glean.transcripts = [...glean.transcripts, recording(digit, hour, [])]
       problems[id(digit)] = problem
       expect([problem, await unopened()]).toEqual([problem, expected])
     }
+
+    // Glean may still be indexing one that ended this morning.
+    const endedAt = ago(HOUR_MS).toISOString()
+    glean.transcripts = [
+      ...glean.transcripts,
+      { ...recording('h', '23', []), created: endedAt, updated: endedAt },
+    ]
+    problems[id('h')] = 'NO_INDEXED_CONTENT'
+    expect(await unopened()).toBe(3)
   })
 
   it('keeps notes that read as a summary private under a title of their own', async () => {
@@ -575,6 +586,20 @@ describe('meetings', () => {
     const result = await session.read(ref)
     if (result.status !== 'ok' || result.item.kind !== 'meeting') throw new Error(result.status)
     expect(Object.keys(result.item.parts)).toEqual(['notes'])
+  })
+
+  it('joins the summary and notes of a recording Glean never indexed, as of one that is gone', async () => {
+    glean.artifacts = [{ ...summaryPart(), untouched: true }, notesPart()]
+    glean.transcripts = [{ ...transcript([SUMMARY, NOTES]), problem: 'NO_INDEXED_CONTENT' }]
+    const page = await openSession().discover('meeting', {})
+
+    expect(page).toMatchObject({ coverage: 'since', unopened: 0 })
+    expect(page.refs.map((ref) => asMeeting(ref).parts)).toEqual([
+      {
+        summary: expect.objectContaining({ externalId: SUMMARY }),
+        notes: expect.objectContaining({ externalId: NOTES }),
+      },
+    ])
   })
 
   it('keeps lone notes private when they were opened with a recording, also in a new session', async () => {
@@ -651,22 +676,25 @@ describe('meetings', () => {
     })
   })
 
-  it('refuses the listing when it cannot look an attached part up', async () => {
+  it('reports a failed attached part as unopened instead of empty', async () => {
     glean.transcripts = [transcript([NOTES])]
     glean.overrides.set('list_artifact_versions', () => toolFailure('Internal error'))
 
     const warnings = vi.spyOn(Logger.prototype, 'warn')
     try {
-      await expect(openSession().discover('meeting', {})).rejects.toMatchObject({
-        category: 'provider_unavailable',
+      expect(await openSession().discover('meeting', {})).toMatchObject({
+        refs: [],
+        coverage: 'since',
+        unopened: 1,
+        notImportable: 0,
       })
       expect(warnings).toHaveBeenCalledWith(
-        'Glean meeting discovery failed',
+        'Glean meeting lookup failed',
         expect.objectContaining({
           operation: 'findUnlisted',
           tool: 'list_artifact_versions',
           category: 'provider_unavailable',
-          recordingsRead: 0,
+          affected: 1,
         })
       )
     } finally {
@@ -705,7 +733,6 @@ describe('meetings', () => {
   })
 
   describe('a long history', () => {
-    const HOUR_MS = 60 * 60 * 1000
     const start = Date.parse('2026-01-01T09:00:00Z')
     const at = (ms: number) => new Date(ms).toISOString()
     const idOf = (sort: 'a' | 'b' | 'c', index: number) => sort + String(index).padStart(31, '0')
@@ -744,6 +771,71 @@ describe('meetings', () => {
         })
       )
     const pair = (index: number) => [idOf('a', index), idOf('b', index)]
+
+    it('keeps other meetings across pages and rediscovers a failed pair together', async () => {
+      fill(101)
+      glean.artifacts[1].unlisted = true
+      glean.overrides.set('list_artifact_versions', ({ artifact_id }) =>
+        artifact_id === idOf('b', 0) ? toolFailure('Internal error') : undefined
+      )
+      const first = await openSession().discover('meeting', {})
+      expect(first).toMatchObject({
+        coverage: 'since',
+        unopened: 1,
+        notImportable: 0,
+        hasMore: true,
+      })
+      const second = await openSession().discover('meeting', { cursor: first.nextCursor })
+      expect(pairsOf(first, second)).toEqual(Array.from({ length: 100 }, (_, i) => pair(i + 1)))
+      glean.overrides.clear()
+      expect(pairsOf(await openSession().discover('meeting', {}))).toContainEqual(pair(0))
+    })
+
+    it('does not ask for a hidden attachment of a recording without indexed content', async () => {
+      fill(2)
+      glean.transcripts[0].problem = 'NO_INDEXED_CONTENT'
+      glean.artifacts[1].unlisted = true
+      const page = await openSession().discover('meeting', {})
+      expect(page).toMatchObject({ coverage: 'since', unopened: 0 })
+      expect(pairsOf(page)).toContainEqual(pair(1))
+      expect(
+        glean.callsTo('list_artifact_versions').map(({ args }) => args.artifact_id)
+      ).not.toContain(idOf('b', 0))
+    })
+
+    it('keeps a returned transcript when another URL is missing from the reply', async () => {
+      fill(2)
+      glean.overrides.set('read_document', ({ urls }) =>
+        toolText(
+          `documents[1]:\n  - attachments[2]{fileId}:\n    ARTIFACTS_scribe_${idOf('a', 1)}\n    ARTIFACTS_scribe_${idOf('b', 1)}\n    url: ${JSON.stringify((urls as string[])[1])}`
+        )
+      )
+      const page = await openSession().discover('meeting', {})
+      expect(page).toMatchObject({ coverage: 'since', unopened: 1 })
+      expect(pairsOf(page)).toEqual([pair(1)])
+    })
+
+    it.each([
+      ['fails', toolFailure('Internal error')],
+      ['returns no documents', toolText('documents[0]:')],
+    ] as const)('keeps the next batch when a transcript tool call %s', async (_, reply) => {
+      fill(11)
+      glean.overrides.set('read_document', ({ urls }) =>
+        (urls as string[]).length === 10 ? reply : undefined
+      )
+      const page = await openSession().discover('meeting', {})
+      expect(page).toMatchObject({ coverage: 'since', unopened: 10 })
+      expect(pairsOf(page)).toEqual([pair(10)])
+    })
+
+    it('still propagates throttling while finding an attachment', async () => {
+      fill(1)
+      glean.artifacts[1].unlisted = true
+      glean.overrides.set('list_artifact_versions', () => toolFailure('Rate limited'))
+      await expect(openSession().discover('meeting', {})).rejects.toMatchObject({
+        category: 'rate_limit',
+      })
+    })
 
     it('comes in pages that another session can go on from, with no part on two of them', async () => {
       fill(130)

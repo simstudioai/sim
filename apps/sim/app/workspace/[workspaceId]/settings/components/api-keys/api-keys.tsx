@@ -27,13 +27,13 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
-import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import type { ApiKeyScope } from '@/hooks/queries/api-key-list'
 import {
   useApiKeys,
   useDeleteApiKey,
   useUpdateWorkspaceApiKeySettings,
 } from '@/hooks/queries/api-keys'
+import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import { CreateApiKeyModal } from './components'
 
 const logger = createLogger('ApiKeys')
@@ -361,8 +361,8 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
                         />
                         {isConflict && (
                           <p className='text-caption leading-tight text-[var(--text-error)]'>
-                            Workspace API key with the same name overrides this. Rename your
-                            personal key to use it.
+                            A workspace API key with this name takes precedence. Rename this key to
+                            use it.
                           </p>
                         )}
                       </div>
@@ -442,10 +442,10 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
         srTitle='Delete API key'
         title='Delete API key'
         text={[
-          'Deleting ',
+          'Delete ',
           { text: deleteKey?.name ?? 'this key', bold: true },
-          ' ',
-          { text: 'will immediately revoke access for any integrations using it.', error: true },
+          '? ',
+          { text: 'Anything using it loses access immediately.', error: true },
           ' This cannot be undone.',
         ]}
         confirm={{

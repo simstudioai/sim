@@ -8,6 +8,7 @@ import type {
   ForkReferenceResolver,
   ForkRemapKind,
 } from '@/lib/workflows/references/remap-references'
+import type { ForkEdge } from '@/lib/workspace-forking/edge'
 import {
   type SerializableForkContentRefMaps,
   serializeContentRefMaps,
@@ -18,7 +19,6 @@ import {
   copyForkResourceContainers,
   planForkMappedKbDocumentCopies,
 } from '@/ee/workspace-forking/lib/copy/copy-resources'
-import type { ForkEdge } from '@/ee/workspace-forking/lib/lineage/lineage'
 import {
   type ForkMappingUpsert,
   persistCopiedResourceMappings,

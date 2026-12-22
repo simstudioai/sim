@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai'
 import { createLogger } from '@sim/logger'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
 import { executeEvaluation } from '@/providers/evaluation/execute'
@@ -30,7 +31,7 @@ export const googleProvider: ProviderConfig = {
     if (request.evaluation) return executeEvaluation(request, geminiDecisionsAdapter)
 
     if (!request.apiKey) {
-      throw new Error('API key is required for Google Gemini')
+      throw new UserFailure('API key is required for Google Gemini')
     }
 
     logger.info('Creating Google Gemini client', { model: request.model })

@@ -37,8 +37,8 @@ vi.mock('@/lib/billing/organizations/membership', async (importOriginal) => {
 
 /** While set, the organization is no longer entitled to SCIM, as if its plan lapsed mid-request. */
 const entitlement = vi.hoisted(() => ({ lapsed: false }))
-vi.mock('@/ee/scim/lib/entitlement', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/ee/scim/lib/entitlement')>()
+vi.mock('@/lib/scim/entitlement', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/scim/entitlement')>()
   return {
     ...actual,
     isScimEntitledForOrganization: (
@@ -93,6 +93,7 @@ import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/mem
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { capLockTimeout, setLockTimeout } from '@/lib/db/advisory-locks'
 import { acceptInvitation } from '@/lib/invitations/core'
+import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/lib/scim/projection/events'
 import {
   createScimGroup,
   deleteScimGroup,
@@ -102,7 +103,6 @@ import {
 import { provisionScimUser } from '@/ee/scim/lib/application/users/provision-user'
 import { patchScimUser, replaceScimUser } from '@/ee/scim/lib/application/users/update-user'
 import { scimProjectionOutboxHandlers } from '@/ee/scim/lib/projection/deferred'
-import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
 import {
   PROJECTION_BATCH_SIZE,
   reconcileUsersProjectionWithin,

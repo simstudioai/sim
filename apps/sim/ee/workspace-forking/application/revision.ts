@@ -27,12 +27,12 @@ import type { StoredDigest } from '@/lib/core/security/keyed-digest'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireFolderMutationLock } from '@/lib/folders/locks'
 import { activeWorkspaceFileConditions } from '@/lib/workspace-files/query-scope'
+import { ForkError } from '@/lib/workspace-forking/authz'
+import type { ForkEdge } from '@/lib/workspace-forking/edge'
 import {
   workflowOperationFingerprint,
   WorkspaceOperationConflict,
 } from '@/lib/workspaces/operations/receipts'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
-import type { ForkEdge } from '@/ee/workspace-forking/lib/lineage/lineage'
 
 export interface ForkRevisionScope {
   sourceWorkspaceId: string

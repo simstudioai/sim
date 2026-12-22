@@ -3,8 +3,6 @@ title: Go to production
 description: The production checklist, and the checks that prove an install works
 ---
 
-import { Callout } from '@/components/ui/callout'
-
 Work through the checklist before real users arrive, then run the checks below. Repeat the checks after every upgrade or restore.
 
 ## Production checklist [#pre-launch-checklist]
@@ -88,10 +86,6 @@ Two windows can land on the same realtime pod. To prove cross-replica delivery, 
 | 9 | Connect an OAuth integration. | The provider returns to Sim and the account is listed. | Callbacks registered for the public origin. |
 | 10 | Deploy a workflow with an every-minute Schedule trigger and wait two minutes. | It runs on schedule. | The scheduler running with the app's `CRON_SECRET`. |
 | 11 | Trigger a workflow through the public API with a Sim API key. | The run succeeds. | The public API enabled. |
-
-<Callout type="warn">
-  A healthy app does not prove scheduled work runs. Confirm an actual scheduled run and the scheduler's responses.
-</Callout>
 
 ## Infrastructure checks
 

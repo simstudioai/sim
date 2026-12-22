@@ -162,7 +162,7 @@ export function ManageCreditsModal({
               ? 'A limit on the owner also stops scheduled and automated runs. Leave blank for no limit.'
               : hasNoCapOverride
                 ? defaultLimit === null
-                  ? 'No limit.'
+                  ? undefined
                   : 'No limit, even with the organization default.'
                 : currentSetting === null && defaultLabel
                   ? defaultLabel

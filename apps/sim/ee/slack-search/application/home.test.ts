@@ -14,7 +14,7 @@ vi.mock('@/lib/core/network/config.server', () => networkConfigMock)
 vi.mock('@/lib/core/async-jobs', () => asyncJobsMock)
 vi.mock('@/lib/internal/slack/client', () => ({ requestSlackApi: hoisted.publish }))
 vi.mock('@/lib/credentials/slack-search-installation', () => slackSearchInstallationMock)
-vi.mock('@/ee/slack-search/application/repository', () => ({
+vi.mock('@/lib/slack-search/application/repository', () => ({
   loadSlackSearchCredential: async () => ({ version: 'v1', botToken: 'private-bot-token' }),
 }))
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)

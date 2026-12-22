@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
+  describeOAuthRefusal,
   oauthErrorResponse,
   oauthProtocolErrorResponse,
   oauthRevocationSuccessResponse,
@@ -43,13 +44,23 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       return rateLimited
     }
     const parsed = await parseOAuthFormRequest(request)
-    if (!parsed.success) return parsed.response
+    if (!parsed.success) {
+      return describeOAuthRefusal(parsed.response, { error: parsed.error, reason: parsed.reason })
+    }
 
     if (!parsed.value.credentials) {
-      return oauthErrorResponse('invalid_client', 'Client authentication is required.')
+      return describeOAuthRefusal(
+        oauthErrorResponse('invalid_client', 'Client authentication is required.'),
+        { error: 'invalid_client', reason: 'missing_client_auth' }
+      )
     }
     const token = parsed.value.form.get('token')
-    if (!token) return oauthErrorResponse('invalid_request', 'Token is required.')
+    if (!token) {
+      return describeOAuthRefusal(oauthErrorResponse('invalid_request', 'Token is required.'), {
+        error: 'invalid_request',
+        reason: 'missing_token',
+      })
+    }
 
     const result = await revokeOAuthToken({
       credentials: parsed.value.credentials,
@@ -57,10 +68,13 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       request,
     })
     if (!result.success) {
-      return oauthProtocolErrorResponse(
-        result.error,
-        result.description,
-        parsed.value.credentials.method
+      return describeOAuthRefusal(
+        oauthProtocolErrorResponse(
+          result.error,
+          result.description,
+          parsed.value.credentials.method
+        ),
+        { error: result.error, reason: result.reason }
       )
     }
     return oauthRevocationSuccessResponse()

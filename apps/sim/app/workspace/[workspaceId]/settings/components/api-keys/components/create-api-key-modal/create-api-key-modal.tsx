@@ -127,8 +127,8 @@ export function CreateApiKeyModal({
     if (isDuplicate) {
       setCreateError(
         keyType === 'workspace'
-          ? `A workspace API key named "${trimmedName}" already exists. Please choose a different name.`
-          : `A personal API key named "${trimmedName}" already exists. Please choose a different name.`
+          ? `A workspace API key named "${trimmedName}" already exists.`
+          : `A personal API key named "${trimmedName}" already exists.`
       )
       return
     }
@@ -156,11 +156,11 @@ export function CreateApiKeyModal({
       onKeyCreated?.(data.key)
     } catch (error: unknown) {
       logger.error('API key creation failed:', { error })
-      const errorMessage = getErrorMessage(error, 'Failed to create API key. Please try again.')
+      const errorMessage = getErrorMessage(error, 'Failed to create API key')
       if (isApiClientError(error) && (error.status === 403 || error.status === 409)) {
         setCreateError(errorMessage)
       } else {
-        setCreateError('Failed to create API key. Please check your connection and try again.')
+        setCreateError('Failed to create API key. Check your connection and try again.')
       }
     }
   }
@@ -177,9 +177,9 @@ export function CreateApiKeyModal({
           if (!createApiKeyMutation.isPending) onOpenChange(nextOpen)
         }}
         dismissDisabled={createApiKeyMutation.isPending}
-        srTitle='Create new API key'
+        srTitle='Create API key'
       >
-        <ChipModalHeader onClose={handleClose}>Create new API key</ChipModalHeader>
+        <ChipModalHeader onClose={handleClose}>Create API key</ChipModalHeader>
         <ChipModalBody>
           {canManageWorkspaceKeys && (
             <ChipModalField type='custom' title='Key type'>

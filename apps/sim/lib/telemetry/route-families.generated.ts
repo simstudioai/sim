@@ -23,6 +23,7 @@ export const ROUTE_FAMILIES = [
   '/extension',
   '/extension/[workspaceId]',
   '/extension/create-link',
+  '/extension/new-tab',
   '/extension/o/[organizationId]',
   '/f/[token]',
   '/home',

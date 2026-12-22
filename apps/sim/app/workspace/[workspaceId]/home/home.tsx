@@ -6,6 +6,7 @@ import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useParams } from 'next/navigation'
+import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { LandingPromptStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import {
   addMothershipContexts,
@@ -31,7 +32,6 @@ import {
   readCachedWorkspaceResourceRef,
 } from '@/app/workspace/[workspaceId]/home/resolve-resource-ref'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
-import { PermissionAccessBoundary } from '@/ee/access-requests/components/permission-access-boundary'
 import { useMarkMothershipChatRead } from '@/hooks/queries/mothership-chats'
 import { useOAuthReturnRouter } from '@/hooks/use-oauth-return'
 import { usePostHog } from '@/hooks/use-posthog'

@@ -1,20 +1,9 @@
+import type { ForkTriggerUrlChange } from '@/lib/workspace-forking/results'
 import type { ForkTargetWebhook } from '@/ee/workspace-forking/lib/copy/deploy-bridge'
 import type { ForkPromotePlanItem } from '@/ee/workspace-forking/lib/promote/promote-plan'
 import type { ForkBlockIdResolver } from '@/ee/workspace-forking/lib/remap/block-identity'
 import type { BlockState, WorkflowState } from '@/stores/workflows/workflow/types'
 import { blockAdvertisesWebhookUrl, resolveBlockTriggerProvider } from '@/triggers/webhook-url'
-
-/**
- * A public trigger URL a sync stops serving in the target.
- *
- * Only URLs that genuinely go away are reported: one an arriving trigger adopts keeps serving the
- * same path, so it is not a change. Whatever calls this path externally - a Slack Request URL, a
- * provider subscription - stops being called and has to be repointed by hand.
- */
-export interface ForkTriggerUrlChange {
-  workflowName: string
-  path: string
-}
 
 /**
  * One arriving trigger block whose public URL this sync decides.

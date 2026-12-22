@@ -260,7 +260,7 @@
         "!vitest.*",
         "!test-results/**",
         "!ee/README.md",
-        "!ee/access-requests/README.md",
+        "!lib/access-requests/README.md",
         "!ee/scim/TESTING.md",
         "!lib/projects/README.md",
         "!tools/pitchbook/__fixtures__/README.md"

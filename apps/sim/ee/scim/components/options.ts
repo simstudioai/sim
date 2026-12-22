@@ -10,12 +10,6 @@ export const TARGET_KIND_OPTIONS = [
   { value: 'org_role', label: 'Organization admin' },
 ] as const
 
-export const PERMISSION_OPTIONS = [
-  { value: 'read', label: 'Read' },
-  { value: 'write', label: 'Write' },
-  { value: 'admin', label: 'Admin' },
-] as const
-
 export const SETTING_TOGGLES = [
   {
     key: 'lockManualMembership',

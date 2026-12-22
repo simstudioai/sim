@@ -194,6 +194,74 @@ describe('migrateSubblockIds', () => {
     })
   })
 
+  describe('Webflow trigger site and collection', () => {
+    const webflowBlock = (
+      triggerMode: boolean,
+      selectedTriggerId: string,
+      extra: BlockState['subBlocks'] = {}
+    ) =>
+      makeBlock({
+        type: 'webflow',
+        triggerMode,
+        subBlocks: {
+          selectedTriggerId: {
+            id: 'selectedTriggerId',
+            type: 'dropdown',
+            value: selectedTriggerId,
+          },
+          siteId: { id: 'siteId', type: 'dropdown', value: 'site1' },
+          collectionId: { id: 'collectionId', type: 'dropdown', value: 'collection1' },
+          ...extra,
+        },
+      })
+
+    it.each(getAllBlocks().find((block) => block.type === 'webflow')?.triggers?.available ?? [])(
+      'moves the site of a saved %s trigger, so it can be redeployed',
+      (triggerId) => {
+        const { blocks } = migrateSubblockIds({ b1: webflowBlock(true, triggerId) })
+        expect(blocks.b1.subBlocks.triggerSiteId.value).toBe('site1')
+        // The form trigger has no collection field to move the value to.
+        expect(blocks.b1.subBlocks.triggerCollectionId?.value).toBe(
+          triggerId === 'webflow_form_submission' ? undefined : 'collection1'
+        )
+      }
+    )
+
+    it('does not replace a site already chosen in the current field', () => {
+      const { blocks } = migrateSubblockIds({
+        b1: webflowBlock(true, 'webflow_form_submission', {
+          triggerSiteId: { id: 'triggerSiteId', type: 'dropdown', value: 'site2' },
+        }),
+      })
+      expect(blocks.b1.subBlocks.triggerSiteId.value).toBe('site2')
+    })
+
+    it.each([
+      [
+        'the stored trigger',
+        { triggerId: { id: 'triggerId', type: 'short-input', value: 'webflow_form_submission' } },
+        undefined,
+      ],
+      ["the block's first trigger", {}, 'collection1'],
+    ] as Array<[string, BlockState['subBlocks'], string | undefined]>)(
+      'uses %s when none is selected, as deploying does',
+      (_label, extra, collection) => {
+        const block = webflowBlock(true, '', extra)
+        const { selectedTriggerId: _none, ...subBlocks } = block.subBlocks
+        const { blocks } = migrateSubblockIds({ b1: { ...block, subBlocks } })
+        expect(blocks.b1.subBlocks.triggerSiteId.value).toBe('site1')
+        expect(blocks.b1.subBlocks.triggerCollectionId?.value).toBe(collection)
+      }
+    )
+
+    it('leaves an action block alone', () => {
+      const block = webflowBlock(false, 'webflow_collection_item_created')
+      const { blocks, migrated } = migrateSubblockIds({ b1: block })
+      expect(migrated).toBe(false)
+      expect(blocks.b1).toBe(block)
+    })
+  })
+
   it.each([
     { operation: { id: 'operation', type: 'dropdown', value: 'convert_prospect' }, value: '42' },
     { operation: { id: 'operation', type: 'dropdown', value: 'convert_prospect' }, value: '' },

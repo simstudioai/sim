@@ -55,6 +55,7 @@ async function seedRows(count: number, description?: string) {
       id: `${drainId}-${index.toString().padStart(6, '0')}`,
       action: 'fixture.updated',
       resourceType: 'fixture',
+      organizationId: ids.organization,
       metadata: { organizationId: ids.organization },
       description,
       createdAt,
@@ -599,6 +600,7 @@ describe('data drain durable delivery', () => {
         id: generateId(),
         action: 'fixture.updated',
         resourceType: 'fixture',
+        organizationId,
         metadata: { organizationId },
         createdAt: new Date(Date.now() - 10 * 60_000),
       }))

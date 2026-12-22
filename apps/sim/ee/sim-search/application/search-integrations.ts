@@ -32,6 +32,12 @@ import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/knowledge/live/poli
 import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
 import { loadLiveServiceSource } from '@/lib/knowledge/live/service-sources'
 import {
+  LIVE_SEARCH_SOURCE_TYPES,
+  liveSearchMcpConnector,
+  liveSearchMemberAccountProvider,
+  liveSearchSavedMemberProvider,
+} from '@/lib/knowledge/live/source-catalog'
+import {
   listOrganizationSearchApprovals,
   lockOrganizationSearchApproval,
 } from '@/lib/knowledge/search/integration-policy'
@@ -44,12 +50,6 @@ import {
   addOrganizationSearchMcpProvider,
   prepareSearchMcpProvider,
 } from '@/ee/sim-search/live/member-setup'
-import {
-  LIVE_SEARCH_SOURCE_TYPES,
-  liveSearchMcpConnector,
-  liveSearchMemberAccountProvider,
-  liveSearchSavedMemberProvider,
-} from '@/ee/sim-search/live/source-catalog'
 
 interface SearchIntegrationInput {
   organizationId: string

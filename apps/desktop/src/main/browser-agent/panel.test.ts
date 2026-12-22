@@ -19,7 +19,6 @@ function freshPanel(): PanelModule {
   panelModule.initPanel({
     getMainWindow: () => null,
     activeTab: () => null,
-    backgroundColor: () => '#ffffff',
     restoreActiveScope: () => {},
     onViewDetached: () => {},
   })
@@ -37,7 +36,6 @@ function showPanel(panel: PanelModule, onGeometryChanged?: () => void) {
   panel.initPanel({
     getMainWindow: () => win,
     activeTab: () => active,
-    backgroundColor: () => '#0c0c0c',
     restoreActiveScope: () => {},
     onViewDetached: () => {},
     onGeometryChanged,

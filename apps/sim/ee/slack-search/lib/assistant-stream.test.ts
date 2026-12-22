@@ -436,6 +436,45 @@ describe('Slack Assistant delivery', () => {
       'Connect here '
     )
   })
+  it.each(['', 'The kit is in '])(
+    'posts why a run stopped at its usage limit instead of a silent or cut-off reply: %j',
+    async (written) => {
+      const limit = "You've reached your usage limit. Please upgrade your plan to continue."
+      const { stream } = setup()
+      await stream.start()
+      await stream.onEvent({
+        type: 'text',
+        payload: {
+          channel: 'assistant',
+          text: `${written}<usage_upgrade>${JSON.stringify({ reason: 'usage_limit', message: limit, action: 'upgrade_plan' })}</usage_upgrade>`,
+        },
+      })
+      await stream.finish(result)
+      expect(deliveredText()).toBe(written ? `${written}\n\n${limit}` : limit)
+      expect(api.stop).toHaveBeenCalledOnce()
+    }
+  )
+  it('separates the usage-limit message from an answer that is only a cited source', async () => {
+    const limit = "You've reached your usage limit. Please upgrade your plan to continue."
+    const { stream } = setup()
+    await stream.start()
+    await stream.onEvent({
+      type: 'text',
+      payload: {
+        channel: 'assistant',
+        text: `<source>{"id":"source"}</source><usage_upgrade>${JSON.stringify({ reason: 'usage_limit', message: limit, action: 'upgrade_plan' })}</usage_upgrade>`,
+      },
+    })
+    await stream.finish({
+      ...result,
+      contentBlocks: [
+        retrieval([
+          { citationId: 'source', citationUrl: 'https://example.com/a', documentName: 'Policy' },
+        ]),
+      ],
+    })
+    expect(deliveredText()).toMatch(/\(<https:\/\/example\.com\/a>\)\n\nYou've reached/)
+  })
   it('aborts after an ambiguous append and closes the known stream without replaying text', async () => {
     const { stream, controller, beforeCleanup } = setup()
     api.append.mockRejectedValueOnce(new Error('connection closed'))

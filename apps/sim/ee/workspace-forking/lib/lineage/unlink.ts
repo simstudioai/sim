@@ -10,11 +10,11 @@ import {
 import { createLogger } from '@sim/logger'
 import { and, eq } from 'drizzle-orm'
 import { splitForkProject } from '@/lib/projects/membership'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
+import { ForkError } from '@/lib/workspace-forking/authz'
+import type { ForkEdge } from '@/lib/workspace-forking/edge'
 import {
   acquireForkEdgeLock,
   acquireForkLineageLock,
-  type ForkEdge,
   setForkLockTimeout,
 } from '@/ee/workspace-forking/lib/lineage/lineage'
 import { resolveForkLineageRootId } from '@/ee/workspace-forking/lib/lineage/lineage-root'

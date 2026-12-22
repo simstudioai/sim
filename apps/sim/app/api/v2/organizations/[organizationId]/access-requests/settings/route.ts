@@ -1,14 +1,14 @@
+import { accessRequestOperations } from '@/lib/access-requests/application/operations'
+import {
+  getAccessRequestSettings,
+  updateAccessRequestSettings,
+} from '@/lib/access-requests/application/requests'
 import {
   v2GetOrganizationAccessRequestSettingsContract,
   v2UpdateOrganizationAccessRequestSettingsContract,
 } from '@/lib/api/contracts/v2/access-requests'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2AccessRequestErrorPolicy } from '@/lib/api/server/routes/access-requests'
-import { accessRequestOperations } from '@/ee/access-requests/lib/application/operations'
-import {
-  getAccessRequestSettings,
-  updateAccessRequestSettings,
-} from '@/ee/access-requests/lib/application/requests'
 
 export const GET = defineV2JsonRoute({
   contract: v2GetOrganizationAccessRequestSettingsContract,

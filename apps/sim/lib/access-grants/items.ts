@@ -1,5 +1,12 @@
 import { MAX_ACCESS_GRANT_ITEMS } from '@/lib/access-grants/constants'
 import type { AccessGrantItemWrite } from '@/lib/access-grants/repository'
+import { getAccessRequestDeploymentUnavailableReason } from '@/lib/access-requests/catalog'
+import {
+  type AccessRequestCatalog,
+  describeAccessGrantTarget,
+  getAccessGrantTargetParents,
+  validateAccessGrantTarget,
+} from '@/lib/access-requests/targets'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   type AccessItem,
@@ -7,13 +14,6 @@ import {
   parseAccessItemKey,
 } from '@/lib/permission-groups/access-items'
 import type { PermissionGroupCapabilityScope } from '@/lib/permission-groups/fields'
-import { getAccessRequestDeploymentUnavailableReason } from '@/ee/access-requests/lib/catalog'
-import {
-  type AccessRequestCatalog,
-  describeAccessGrantTarget,
-  getAccessGrantTargetParents,
-  validateAccessGrantTarget,
-} from '@/ee/access-requests/lib/targets'
 
 /** A grant item ready to store, with what it is called and where it takes effect. */
 export interface ExpandedAccessGrantItem extends AccessGrantItemWrite {

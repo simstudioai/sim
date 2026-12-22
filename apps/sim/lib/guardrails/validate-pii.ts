@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toWellFormed, truncate } from '@sim/utils/string'
+import type { PiiMaskPriority } from '@/lib/api/contracts'
 import { env, envNumber } from '@/lib/core/config/env'
 import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
@@ -72,7 +73,7 @@ export class PiiServiceRejectedError extends Error {
 
 /**
  * Presidio could not be reached, or its load balancer had no healthy target
- * (502/503/504). Unlike a 500, which Presidio also returns for deterministic
+ * (502/503). Unlike a 500, which Presidio also returns for deterministic
  * per-input failures, this never implicates the request.
  */
 export class PiiServiceUnavailableError extends Error {
@@ -82,8 +83,20 @@ export class PiiServiceUnavailableError extends Error {
   }
 }
 
+/**
+ * Presidio's load balancer gave up waiting for the response (504). Presidio was up
+ * and working on this request, and the same input would take as long again, so
+ * callers must neither retry it nor read it as an outage.
+ */
+export class PiiServiceTimeoutError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'PiiServiceTimeoutError'
+  }
+}
+
 /** Load balancer statuses for "no healthy Presidio target". */
-const UNAVAILABLE_STATUSES = new Set([502, 503, 504])
+const UNAVAILABLE_STATUSES = new Set([502, 503])
 
 /** 4xx statuses about timing (timeout, rate limit), not about the request itself. */
 const TRANSIENT_CLIENT_STATUSES = new Set([408, 429])
@@ -91,6 +104,7 @@ const TRANSIENT_CLIENT_STATUSES = new Set([408, 429])
 function presidioFailure(operation: string, status: number, detail: string): Error {
   const message = `Presidio ${operation} failed (${status}): ${detail.slice(0, 200)}`
   if (UNAVAILABLE_STATUSES.has(status)) return new PiiServiceUnavailableError(message)
+  if (status === 504) return new PiiServiceTimeoutError(message)
   const rejected = status >= 400 && status < 500 && !TRANSIENT_CLIENT_STATUSES.has(status)
   return rejected ? new PiiServiceRejectedError(message) : new Error(message)
 }
@@ -371,7 +385,8 @@ async function redactBatch(
   texts: string[],
   entityTypes: string[],
   language: string,
-  patterns?: CustomPiiPattern[]
+  patterns: CustomPiiPattern[] | undefined,
+  priority: PiiMaskPriority | undefined
 ): Promise<string[] | null> {
   const entities = resolveBatchEntities(entityTypes, patterns)
 
@@ -380,6 +395,7 @@ async function redactBatch(
     language,
     ...(entities ? { entities } : {}),
     ...(patterns?.length ? { patterns } : {}),
+    ...(priority ? { priority } : {}),
   })
   if (response.status === 404) return null
   if (!response.ok) {
@@ -540,7 +556,8 @@ export async function maskPIIBatch(
   texts: string[],
   entityTypes: string[],
   language = 'en',
-  customPatterns?: CustomPiiPattern[]
+  customPatterns?: CustomPiiPattern[],
+  priority?: PiiMaskPriority
 ): Promise<string[]> {
   if (texts.length === 0) return []
 
@@ -550,7 +567,7 @@ export async function maskPIIBatch(
     const chunkTexts = indices.map((i) => texts[i])
 
     if (combinedRedactAvailable) {
-      const masked = await redactBatch(chunkTexts, entityTypes, language, customPatterns)
+      const masked = await redactBatch(chunkTexts, entityTypes, language, customPatterns, priority)
       if (masked) {
         indices.forEach((originalIndex, pos) => {
           result[originalIndex] = masked[pos]

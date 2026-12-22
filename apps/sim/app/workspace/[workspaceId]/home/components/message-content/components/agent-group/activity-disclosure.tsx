@@ -42,15 +42,16 @@ export function ActivityDisclosure({
           collapsible && 'group/agent cursor-pointer'
         )}
       >
-        <span id={headerId} className={cn('flex min-w-0', !collapsible && 'flex-1')}>
+        <span id={headerId} className='flex min-w-0'>
           {header}
         </span>
         {collapsible && (
           <ChevronDown
             aria-hidden
             className={cn(
-              'size-[14px] shrink-0 text-[var(--text-icon)] opacity-0 transition-[transform,opacity] duration-150 group-hover/agent:opacity-100 group-focus-visible/agent:opacity-100 [@media(hover:none)]:opacity-100',
-              !expanded && '-rotate-90'
+              'size-[14px] shrink-0 text-[var(--text-icon)] transition-[transform,opacity] duration-150',
+              !expanded &&
+                '-rotate-90 opacity-0 group-hover/agent:opacity-100 group-focus-visible/agent:opacity-100'
             )}
           />
         )}

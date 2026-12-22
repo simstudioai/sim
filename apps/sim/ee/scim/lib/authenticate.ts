@@ -8,7 +8,7 @@ import { generateShortId } from '@sim/utils/id'
 import { and, eq, inArray, isNull, lt, or } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
 import { parseBearerToken } from '@/lib/auth/oauth-access-token'
-import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
+import { isScimEntitledForOrganization } from '@/lib/scim/entitlement'
 import { ScimError } from '@/ee/scim/lib/protocol/errors'
 
 const logger = createLogger('ScimAuthenticate')

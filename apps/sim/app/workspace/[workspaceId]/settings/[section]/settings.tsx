@@ -1,6 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { getSettingsPermissionConfigKey } from '@/components/settings/navigation'
 import { useSession } from '@/lib/auth/client'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -12,7 +13,6 @@ import {
   type SettingsSection,
 } from '@/app/workspace/[workspaceId]/settings/navigation'
 import { SECTION_MODULES } from '@/app/workspace/[workspaceId]/settings/section-warmers'
-import { PermissionAccessBoundary } from '@/ee/access-requests/components/permission-access-boundary'
 import { useCaptureWhenReady } from '@/hooks/use-capture-when-ready'
 
 const Admin = dynamic(() => SECTION_MODULES.admin().then((m) => m.Admin))

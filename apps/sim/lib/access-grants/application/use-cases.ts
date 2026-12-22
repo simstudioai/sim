@@ -31,6 +31,8 @@ import {
   updateAccessGrantMemberEndsAt,
   updateAccessGrantRecord,
 } from '@/lib/access-grants/repository'
+import { loadAccessRequestCatalog } from '@/lib/access-requests/catalog'
+import { validateAccessGrantTarget } from '@/lib/access-requests/targets'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -42,8 +44,6 @@ import { accessItemKey, parseAccessItemKey } from '@/lib/permission-groups/acces
 import { rethrowPermissionGroupWriteError } from '@/lib/permission-groups/errors'
 import { withPermissionGroupMutation } from '@/lib/permission-groups/mutation'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
-import { loadAccessRequestCatalog } from '@/ee/access-requests/lib/catalog'
-import { validateAccessGrantTarget } from '@/ee/access-requests/lib/targets'
 
 const ACCESS_GRANT_NAME_CONSTRAINT = 'access_grant_organization_name_unique'
 
@@ -109,7 +109,7 @@ async function requireAccessControl<I extends OrganizationInput>({
   if (!(await isOrganizationPermissionRegimeActive(input.organizationId)))
     throw new ForbiddenOperationError(
       'ENTERPRISE_PLAN_REQUIRED',
-      'Access Control is an Enterprise feature'
+      'Grants are an Enterprise feature'
     )
 }
 

@@ -14,6 +14,12 @@ import {
   LIVE_SEARCH_SCOPE_FIELDS,
   LIVE_SEARCH_SERVICE_PROVIDERS,
 } from '@/lib/knowledge/live/policy-schema'
+import {
+  getLiveSearchAccessAvailability,
+  LIVE_SEARCH_SOURCE_TYPES,
+  liveSearchMcpConnector,
+  liveSearchMemberAccountProvider,
+} from '@/lib/knowledge/live/source-catalog'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { AssistantAccountIntegrations } from '@/app/o/[organizationId]/integrations/assistant-account-integrations'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -42,12 +48,6 @@ import {
   useSearchIntegrations,
   useUpdateSearchIntegration,
 } from '@/ee/sim-search/hooks/search-integrations'
-import {
-  getLiveSearchAccessAvailability,
-  LIVE_SEARCH_SOURCE_TYPES,
-  liveSearchMcpConnector,
-  liveSearchMemberAccountProvider,
-} from '@/ee/sim-search/live/source-catalog'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
 import { usePermissionConfig } from '@/hooks/use-permission-config'

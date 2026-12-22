@@ -9,8 +9,8 @@ import {
 } from '@/lib/billing/storage'
 import { readCustomStorageLimitGB } from '@/lib/billing/storage/context'
 import type { DbOrTx } from '@/lib/db/types'
+import { ForkError } from '@/lib/workspace-forking/authz'
 import type { WorkspaceCreationPolicy } from '@/lib/workspaces/policy'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
 
 /** Resource ids whose blob bytes a fork/sync copy would duplicate into the target. */
 export interface ForkCopyBytesSelection {

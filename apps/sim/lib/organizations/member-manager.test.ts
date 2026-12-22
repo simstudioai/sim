@@ -15,7 +15,7 @@ const hoisted = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@/lib/billing/organizations/seats', () => organizationSeatsMock)
-vi.mock('@/ee/scim/lib/managed-membership', () => ({
+vi.mock('@/lib/scim/managed-membership', () => ({
   assertMembershipNotScimManaged: hoisted.scim,
 }))
 /** The real delivery outlives the call: it polls for each stopped run to settle. */

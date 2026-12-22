@@ -232,7 +232,7 @@
       "gateways": {
         "apps/sim/app/workspace/[workspaceId]/integrations/connected/[credentialId]/connected-credential-detail.tsx": 219,
         "apps/sim/lib/api/contracts/index.ts": 88,
-        "apps/sim/ee/access-requests/components/permission-access-boundary.tsx": 33
+        "apps/sim/components/access-requests/permission-access-boundary.tsx": 33
       }
     },
     "app/workspace/[workspaceId]/integrations/error.tsx": {

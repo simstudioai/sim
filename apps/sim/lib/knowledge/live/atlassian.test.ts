@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { previewConfluence, readAtlassian, searchAtlassian } from '@/lib/knowledge/live/atlassian'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { createPolicyVerifier } from '@/lib/knowledge/live/policy'
 import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import type { NativeClient } from '@/lib/knowledge/live/types'
 
@@ -254,6 +255,37 @@ describe('Jira any-term search', () => {
   })
 })
 
+describe('Jira selected-project search', () => {
+  it('checks each hit by the project its search response named, without reading the issue', async () => {
+    const json = vi.fn(async (path: string, options?: { body?: { fields?: string[] } }) => {
+      if (path === '/oauth/token/accessible-resources') return [SITE]
+      if (!path.endsWith('/search/jql')) throw new Error(`Unexpected request: ${path}`)
+      const project = options?.body?.fields?.includes('project') ? { project: { key: 'ENG' } } : {}
+      return { issues: [{ key: 'ENG-1', fields: { summary: 'Billing', ...project } }] }
+    })
+    const api: NativeClient = { json, text: vi.fn(), bytes: vi.fn() }
+    const policy = (included: string[]) => ({
+      ...defaultLiveSearchPolicy(),
+      mode: 'selected' as const,
+      included,
+    })
+    const page = await searchAtlassian(api, 'jira', {
+      query: 'billing',
+      limit: 25,
+      scopes: [],
+      policy: policy(['ENG']),
+    })
+    const [hit] = page.documents
+    if (!hit) throw new Error('Expected a search hit')
+    expect(
+      await createPolicyVerifier('jira', policy(['ENG']), api, '')(hit, hit.accessMetadata)
+    ).toBe(true)
+    expect(
+      await createPolicyVerifier('jira', policy(['HR']), api, '')(hit, hit.accessMetadata)
+    ).toBe(false)
+  })
+})
+
 describe('Atlassian query refusals', () => {
   /** Refuses every Jira search the way Jira refuses JQL it cannot run. */
   const refusing: NativeClient = {
@@ -307,12 +339,12 @@ describe('Confluence plain search ranking', () => {
   const query = { query: 'merge train service', limit: 2, scopes: [] }
   const overflowing = { ids: ['old-1', 'old-2'], more: true }
 
-  it('ranks an all-terms match too large for one page with relevance search', async () => {
+  it('ranks an all-terms match too large for one page with relevance search, as more results rather than a gap', async () => {
     const api = confluence(overflowing, ['best', 'next'])
     const page = await searchAtlassian(api, 'confluence', query)
     expect(page.documents.map((document) => document.id)).toEqual(['best', 'next'])
     expect(page.hasMore).toBe(true)
-    expect(page.partial).toBe(true)
+    expect(page.partial).toBe(false)
     expect(page.nextCursor).toBeUndefined()
   })
 

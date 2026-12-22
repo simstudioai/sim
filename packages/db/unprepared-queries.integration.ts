@@ -7,7 +7,7 @@ import postgres, { type Sql } from 'postgres'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 /**
- * `patches/postgres@3.4.9.patch` lets Sim's pools send an unprepared query and its parameters in
+ * `patches/postgres@3.4.11.patch` lets Sim's pools send an unprepared query and its parameters in
  * one round trip (`describe_unsafe: false`). A parameter that cannot be encoded now fails while the
  * query is being sent, so these pin that such a failure stays its own: were it to leave the
  * connection out of step, every later query on it would get another query's rows.

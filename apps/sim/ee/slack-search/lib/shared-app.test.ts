@@ -8,11 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 
-import {
-  findSharedSlackSearchInstallation,
-  readSharedSlackSearchApp,
-  requireSlackSearchAppAvailable,
-} from '@/ee/slack-search/lib/shared-app'
+import { findSharedSlackSearchInstallation } from '@/ee/slack-search/lib/shared-app'
 
 const m = {
   flag: featureFlagsMockFns.mockIsFeatureEnabled,
@@ -29,31 +25,11 @@ beforeEach(() => {
   })
   m.flag.mockResolvedValue(true)
 })
-describe('shared Slack rollout', () => {
-  it('only exposes and authorizes the shared app for an enabled organization', async () => {
-    m.flag.mockImplementation(async (_flag, context) => context?.orgId === 'review-org')
-    await expect(readSharedSlackSearchApp('review-org')).resolves.toHaveProperty('id', 'A1')
-    await expect(requireSlackSearchAppAvailable('A1', 'review-org')).resolves.toBeUndefined()
-    await expect(readSharedSlackSearchApp('other-org')).resolves.toBeNull()
-    await expect(requireSlackSearchAppAvailable('A1', 'other-org')).rejects.toThrow('unavailable')
+describe('shared Slack installation lookup', () => {
+  it('finds nothing for an organization outside the rollout', async () => {
+    m.flag.mockResolvedValue(false)
     await expect(findSharedSlackSearchInstallation('other-org')).resolves.toBeNull()
     expect(db.select).not.toHaveBeenCalled()
-  })
-  it('requires a hosted deployment even when configured and enabled', async () => {
-    setEnvFlags({ isHosted: false })
-    await expect(readSharedSlackSearchApp('org')).resolves.toBeNull()
-    await expect(requireSlackSearchAppAvailable('A1', 'org')).rejects.toThrow('unavailable')
-    expect(m.flag).not.toHaveBeenCalled()
-  })
-  it.each([false, true])('requires both flag and configured app (flag=%s)', async (flag) => {
-    m.flag.mockResolvedValue(flag)
-    if (flag) mockEnvObject.SLACK_SEARCH_APP_ID = ''
-    await expect(readSharedSlackSearchApp('org')).resolves.toBeNull()
-  })
-  it('refuses a shared bot while the shared flag is off', async () => {
-    m.flag.mockResolvedValue(false)
-    queueTableRows(slackApp, [{ kind: 'shared' }])
-    await expect(requireSlackSearchAppAvailable('A1', 'org')).rejects.toThrow('unavailable')
   })
   it('rejects ambiguous organization installations', async () => {
     queueTableRows(slackApp, [{ id: 'A1', kind: 'shared', organizationId: null }])

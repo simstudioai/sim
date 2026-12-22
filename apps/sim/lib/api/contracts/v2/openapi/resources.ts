@@ -1113,7 +1113,7 @@ const declaredRoutes = [
       applicationOperation: mcpServerOperations.discoverTools,
       operationId: 'listMcpServerTools',
       summary: 'List MCP server tools',
-      description: `Discover tools on an enabled external MCP server and update connection metadata. Discovery is bounded by 1,000 tools, 5 MiB, 50 upstream pages, and 60 seconds; limits or later-page failures can return an unmarked partial inventory. Results are unpaginated and may be cached; \`refresh=true\` requests fresh discovery. Invalid OAuth returns \`409\` with \`MCP_SERVER_REAUTHORIZATION_REQUIRED\`; reauthorize in the browser. Disabled servers and servers requiring a managed Credential Group connection return \`409\`; unavailable servers return \`503\`. Requires workspace read access. ${HEAD_MIRRORS_GET} ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Discover tools on an enabled external MCP server and update connection metadata. Discovery is bounded by 1,000 tools, 5 MiB, 50 upstream pages, and 60 seconds; limits or later-page failures can return an unmarked partial inventory. Results are unpaginated and may be cached; \`refresh=true\` requests fresh discovery. Invalid OAuth returns \`409\` with \`MCP_SERVER_REAUTHORIZATION_REQUIRED\`; reauthorize in the browser. Disabled servers, servers requiring a managed Credential Group connection, a stored URL the egress policy refuses (\`MCP_SERVER_URL_NOT_ALLOWED\`), and a config referencing environment variables that are not set (\`MCP_SERVER_ENV_VARS_MISSING\`) return \`409\`; unavailable servers return \`503\`. Requires workspace read access. ${HEAD_MIRRORS_GET} ${WORKSPACE_API_KEY_DENIED}`,
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
         description:

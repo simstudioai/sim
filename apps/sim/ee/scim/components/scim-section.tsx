@@ -53,8 +53,8 @@ import {
   useReconcileScimConnection,
   useRevokeScimCredential,
   useScimActivity,
-  useScimConnection,
 } from '@/ee/scim/hooks/scim'
+import { useScimConnection } from '@/hooks/queries/scim'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 interface ScimSectionProps {
@@ -230,8 +230,8 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
       const corrections = report.grantsAdded + report.grantsRemoved
       toast.success(
         corrections === 0
-          ? `Checked ${report.reconciledUsers} members. Review Group mappings for assignment status.`
-          : `Checked ${report.reconciledUsers} members; corrected ${corrections} grant${corrections === 1 ? '' : 's'}`
+          ? `Checked ${report.reconciledUsers} members. Review group mappings for assignment status.`
+          : `Checked ${report.reconciledUsers} members and corrected ${corrections} grant${corrections === 1 ? '' : 's'}.`
       )
     } catch (error) {
       toast.error(getErrorMessage(error, 'Reconciliation failed'))
@@ -317,9 +317,6 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
           </Chip>
         }
       >
-        <p className='text-caption text-[var(--text-muted)]'>
-          Control managed membership and first sign-in.
-        </p>
         <Expandable expanded={showRules}>
           <ExpandableContent id='scim-rules'>
             <div className='flex flex-col gap-4.5 pt-4'>
@@ -371,10 +368,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
       </SettingsSection>
 
       <SettingsSection label='Activity'>
-        <SettingRow
-          label='Recent requests'
-          description='Requests from your identity provider, including errors.'
-        >
+        <SettingRow label='Recent requests'>
           <div className='flex flex-col gap-3'>
             <ActivityList organizationId={organizationId} active={active} />
             <div>
@@ -391,7 +385,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
         onOpenChange={(open) => !open && setIssuedSecret(null)}
       >
         <ChipModalHeader icon={Key} onClose={() => setIssuedSecret(null)}>
-          Credential issued
+          Token issued
         </ChipModalHeader>
         <ChipModalBody>
           <ChipModalField
@@ -415,7 +409,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
         text={[
           'Revoke ',
           { text: pendingRevoke?.tokenPrefix ?? '', bold: true },
-          '? Your identity provider stops syncing the moment it next uses this token. Issue a new token first if you are rotating.',
+          '? Your identity provider can no longer sync with it. If you are rotating, issue a new token first.',
         ]}
         confirm={{
           label: 'Revoke',

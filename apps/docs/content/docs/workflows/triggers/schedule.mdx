@@ -36,13 +36,9 @@ Common five-field cron expressions:
 
 ## Activation
 
-1. Configure the Schedule trigger and connect its downstream blocks.
-2. Deploy the workflow.
-3. Check its next run information and confirm executions in [Logs](/logs-debugging).
+Deploy the workflow to start its schedules. Each Schedule block receives a separate schedule record with its own expression and failure counter. A workflow can have several Schedule triggers.
 
-Each Schedule block receives a separate schedule record with its own expression and failure counter. A workflow can have several Schedule triggers.
-
-Deployment starts the configured schedules. Updating deployment uses the new schedule configuration; undeploying removes the schedule registrations. A run waiting to start checks that its schedule still exists; a run already in progress is not stopped.
+Redeploying applies schedule changes; undeploying removes the schedule registrations. A run waiting to start checks that its schedule still exists; a run already in progress is not stopped.
 
 Self-hosted deployments need an external scheduler calling the authenticated schedule endpoint. See [background jobs](/platform/self-hosting/scaling#background-jobs) for setup and verification.
 

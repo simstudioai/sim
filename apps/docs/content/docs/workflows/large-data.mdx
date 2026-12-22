@@ -21,9 +21,9 @@ Sim stores large fields and array chunks as separate values, so a whole block ou
 
 Use `<api.data.items[0].id>` instead of `<api.data>`. Sim stores large arrays in chunks, so an indexed path loads only the chunk it reads. A field inside a large object still loads that whole object, so the object must fit the 16 MiB limit; when it does not, have the block that produces it return less.
 
-Only JavaScript Function code without imports can receive a whole large value; Sim loads it when the code runs, up to 16 MiB. Agent, API, and other block inputs, Python and Shell code, and JavaScript with imports must reference a smaller field. Outside such a function, a reference to a value that contains large values, such as Loop results over 8 MiB, fails with `contains nested large values`; reference the nested field instead.
+Only JavaScript Function code without imports can receive a whole large value, up to 16 MiB. Other block inputs, Python and Shell code, and JavaScript with imports must reference a smaller field. Elsewhere, a reference to a value that contains large values, such as Loop results over 8 MiB, fails with `contains nested large values`.
 
-An Agent prompt is also bound by its model's context window. Pass a summary or the fields the model needs, not a full dataset.
+An Agent prompt is also bound by its model's context window, so pass a summary or the fields the model needs.
 
 ## Keep loop results small
 

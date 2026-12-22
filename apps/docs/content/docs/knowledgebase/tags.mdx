@@ -3,7 +3,6 @@ title: Tags and filtering
 description: Define document metadata and use it to narrow Knowledge block searches.
 ---
 
-
 Tags attach structured metadata to documents. Use them to select a department, date range, priority, or status before retrieving chunks.
 
 A **tag definition** belongs to the knowledge base and gives a tag its name and type. A **tag value** belongs to a document. For example, define a Text tag named `Department`, then set `Department = "engineering"` on the documents that need it.
@@ -27,19 +26,19 @@ You need workspace write access to create or delete definitions.
 
 1. Click the knowledge base name in the header and choose **Tags**.
 2. Choose **Add tag**.
-3. Enter a **Tag name**, choose a **Type**, and select **Create tag**. Press Enter to submit or Escape to cancel.
+3. Enter a **Tag name**, choose a **Type**, and select **Create tag**.
 
-Names can be up to 100 characters and must be unique within the base, ignoring case. The Tags modal shows each definition's document count. Click a definition to view the documents with assigned values.
+Names can be up to 100 characters and must be unique within the base, ignoring case. The Tags modal shows each definition's document count.
 
-The modal supports creating and deleting definitions. To rename a definition without clearing its values, use [Update knowledge tag](/api-reference/knowledge-bases/updateKnowledgeTag) in the API.
+The modal creates and deletes definitions. To rename a definition without clearing its values, use [Update knowledge tag](/api-reference/knowledge-bases/updateKnowledgeTag) in the API.
 
-Deleting a definition clears its values from every document and chunk that uses the slot. The confirmation dialog shows the affected documents. Review this consequence before selecting the trash icon and confirming with **Delete tag**.
+Deleting a definition clears its values from every document and chunk that uses the slot.
 
 ## Set document values
 
 Right-click a document and choose **Tags**. Set the values for its defined tags in the document's tag panel.
 
-The **Tags** column shows assigned values; documents without values show dashes. Use **Filter** to narrow the document list by tag values.
+The **Tags** column shows assigned values. Use **Filter** to narrow the document list by tag values.
 
 ## Filter a workflow search
 
@@ -51,7 +50,7 @@ Open the Knowledge block and add **Tag Filters**. Each filter has:
 
 For example, use `Department equals "engineering"` with a query about incident handling. The filter restricts candidate documents, and the query retrieves relevant chunks within them.
 
-Add filters with the **+** button. Filters combine with AND, including filters on the same tag; a document must match every condition. A document without the required tag value will not match a comparison.
+Filters combine with AND, including filters on the same tag; a document must match every condition. A document without the required tag value does not match.
 
 ### Operators
 
@@ -66,19 +65,13 @@ Add filters with the **+** button. Filters combine with AND, including filters o
 
 ### Query and tags
 
-| Input | Behavior |
-| --- | --- |
-| Tags only | Return matching chunks up to **Number of Results**, without vector ranking. Each match has `similarity: 1`. |
-| Query only | Retrieve from readable documents using the selected retrieval mode. |
-| Query and tags | Filter documents first, then retrieve within the matching set. |
-
-Tag-only retrieval does not generate a query embedding. Adding tags to a query narrows candidates but does not reduce the query-embedding charge. See [Using a knowledge base in a workflow](/knowledgebase/using-in-workflows) for retrieval modes and output fields.
+With a query, tags filter the documents first and the query retrieves within them; this does not reduce the query-embedding charge. Without a query, a search returns matching chunks up to **Number of Results** with `similarity: 1`, without vector ranking or a query embedding. See [Using a knowledge base in a workflow](/knowledgebase/using-in-workflows) for retrieval modes and output fields.
 
 ## Connector metadata
 
-Connectors can define and populate tags from source metadata. Notion can set **Labels** and **Last Modified**; GitHub can set **Repository** and **File Path**. You can use these definitions in the same filters as manual tags.
+Connectors can define and populate tags from source metadata, such as **Labels** and **Last Modified** from Notion or **Repository** and **File Path** from GitHub. They work in the same filters as manual tags.
 
-Metadata checkboxes are available during connector setup. Uncheck fields you do not need before connecting. Compatible existing definitions can be reused; new definitions consume available slots. Existing definitions retain their slots until deleted. The connector's Settings tab does not offer a metadata-tag editor, and changing source configuration does not automatically free tag slots.
+Choose metadata fields during [connector setup](/knowledgebase/connectors); the connector's settings have no metadata-tag editor. Compatible existing definitions are reused and new ones use free slots. A definition keeps its slot until deleted, even if you change the connector's source configuration.
 
 ## Related docs
 

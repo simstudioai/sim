@@ -1,12 +1,12 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
+import { resolveActor } from '@/lib/access-requests/application/principal'
 import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
 import { defineAuthorizedWorkspaceUseCase, requireCurrentHumanRole } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { workspaceMemberOperations } from '@/lib/workspaces/application/operations'
 import { removeWorkspaceMemberRecord } from '@/lib/workspaces/permissions/member-removal-store'
-import { resolveActor } from '@/ee/access-requests/lib/application/principal'
 
 export interface RemoveWorkspaceMemberInput {
   workspaceId: string

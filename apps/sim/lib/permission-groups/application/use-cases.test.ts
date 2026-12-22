@@ -78,7 +78,8 @@ describe('permission-group organization authorization', () => {
     queueTableRows(member, [])
     await expect(createPermissionGroup.execute({ principal: key, input })).rejects.toMatchObject({
       code: 'not_found',
-      message: 'Organization not found',
+      message:
+        'Organization not found for this account. Switch to an account that belongs to the organization.',
     })
     expect(mocks.regime).not.toHaveBeenCalled()
     expect(mocks.create).not.toHaveBeenCalled()
@@ -100,7 +101,7 @@ describe('permission-group organization authorization', () => {
       createPermissionGroup.execute({ principal: session, input })
     ).rejects.toMatchObject({
       detailCode: 'ENTERPRISE_PLAN_REQUIRED',
-      message: 'Access Control is an Enterprise feature',
+      message: 'Permission groups are an Enterprise feature',
     })
     expect(mocks.create).not.toHaveBeenCalled()
     expect(recordAudit).not.toHaveBeenCalled()

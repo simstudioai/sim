@@ -2,23 +2,6 @@ import { toRecord } from '@sim/utils/object'
 import type Stripe from 'stripe'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions/owner-organization'
 import { toStripeSeconds, toWholeSecond } from '@/lib/billing/sponsorships/dates'
-import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
-
-/** Whether the `sponsored-subscriptions` flag lets sponsorships be issued. Remove in SIM-941. */
-export async function isSponsorshipIssueEnabled(): Promise<boolean> {
-  return isFeatureEnabled('sponsored-subscriptions')
-}
-
-/**
- * Refuses a sponsorship issue, or a sponsored offer, while the `sponsored-subscriptions` flag is
- * off. Remove in SIM-941.
- */
-export async function assertSponsorshipIssueEnabled(): Promise<void> {
-  if (await isSponsorshipIssueEnabled()) return
-  throw new IssuedSubscriptionError(
-    'Sponsored subscriptions are not enabled on this deployment yet. Paid Enterprise offers are still available.'
-  )
-}
 
 /**
  * The one Stripe coupon every sponsorship applies: 100% off, forever. Sharing it keeps Stripe

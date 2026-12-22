@@ -47,15 +47,15 @@ import { encryptManagedOAuthTokenSet } from '@/lib/credentials/managed-oauth'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { SLACK_CUSTOM_BOT_PROVIDER_ID, SLACK_CUSTOM_BOT_SECRET_TYPE } from '@/lib/oauth/types'
+import { revokeSlackSearchAccess } from '@/lib/slack-search/application/lifecycle'
+import { getSharedSlackSearchAppConfiguration } from '@/lib/slack-search/shared-app-env'
 import { approveSearchIntegration } from '@/ee/sim-search/application/search-integrations'
 import {
   configureSlackSearchInstallation,
   listSlackSearchInstallations,
   removeSlackSearchInstallation,
 } from '@/ee/slack-search/application/installations'
-import { revokeSlackSearchAccess } from '@/ee/slack-search/application/lifecycle'
 import { SLACK_SHARED_SEARCH_BOT_SCOPES } from '@/ee/slack-search/lib/constants'
-import { getSharedSlackSearchAppConfiguration } from '@/ee/slack-search/lib/shared-app-env'
 
 vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),

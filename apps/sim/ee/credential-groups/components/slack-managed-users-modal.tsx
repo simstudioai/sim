@@ -67,7 +67,7 @@ function getSlackManagedUsersFailureNotification(reason?: string): {
 } {
   return reason === 'provider_error'
     ? { message: 'Slack authorization canceled', variant: 'warning' }
-    : { message: 'Slack app verification failed. Please try again.', variant: 'error' }
+    : { message: 'Slack app verification failed. Try again.', variant: 'error' }
 }
 
 /** `optionActive` is undefined until the organization has a Slack sign-in option. */
@@ -76,7 +76,7 @@ function memberAccountsMessage(previousAppSetup: boolean, optionActive: boolean 
     return 'Remove app setup on the Slack source to clear the previous Slack app first.'
   if (optionActive === undefined) return 'Verify member permissions in your Slack workspace.'
   if (!optionActive) return 'Enable Slack in Credential Groups first.'
-  return 'Verify member permissions. Members will need to reconnect if their app or permissions change.'
+  return 'Verify member permissions. Members must reconnect if the app or permissions change.'
 }
 
 function isSlackManagedUsersMessage(value: unknown): value is SlackManagedUsersMessage {
@@ -244,7 +244,7 @@ export function SlackManagedUsersModal({
       (!organizationSetup &&
         (!verifiedCredentialId || message.slackBotCredentialId !== verifiedCredentialId))
     ) {
-      toast.error('Slack app verification failed. Please try again.')
+      toast.error('Slack app verification failed. Try again.')
       return
     }
     if (!organizationSetup && !bots.some((bot) => bot.id === verifiedCredentialId)) {
@@ -407,7 +407,7 @@ export function SlackManagedUsersModal({
         expectedState.current = null
         expectedCredentialId.current = null
         setPending(false)
-        toast.error('Slack authorization expired. Please try again.')
+        toast.error('Slack authorization expired. Try again.')
       }, AUTHORIZATION_TIMEOUT_MS)
     } catch (authorizationError) {
       if (popup.current !== opened) return
@@ -530,9 +530,9 @@ export function SlackManagedUsersModal({
                   <p className='text-sm text-[var(--text-secondary)]'>
                     {sharedAppInstalled
                       ? sharedAppNeedsUpdate
-                        ? 'Verify member permissions. Members will need to reconnect if their app or permissions change.'
+                        ? 'Verify member permissions. Members must reconnect if the app or permissions change.'
                         : 'The Sim Search installation needs attention. Manage the app to finish setup.'
-                      : 'Verify member permissions. Members will need to reconnect if their app or permissions change.'}
+                      : 'Verify member permissions. Members must reconnect if the app or permissions change.'}
                   </p>
                   {selectedApp && (
                     <Chip onClick={() => setAppSetupOpen(true)} disabled={pending}>
@@ -598,7 +598,7 @@ export function SlackManagedUsersModal({
                     title='Client ID'
                     value={clientId}
                     onChange={setClientId}
-                    placeholder='Paste the Client ID'
+                    placeholder='Paste the client ID'
                     autoComplete='off'
                     disabled={pending}
                     required
@@ -606,10 +606,10 @@ export function SlackManagedUsersModal({
                   <ChipModalField
                     type='input'
                     inputType='password'
-                    title='Client Secret'
+                    title='Client secret'
                     value={clientSecret}
                     onChange={setClientSecret}
-                    placeholder='Paste the Client Secret'
+                    placeholder='Paste the client secret'
                     autoComplete='off'
                     disabled={pending}
                     required

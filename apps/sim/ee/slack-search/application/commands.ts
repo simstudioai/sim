@@ -3,12 +3,12 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { SEARCH_CONNECTORS } from '@/lib/knowledge/connectors/search-connectors'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { type SlackSearchCommand, slackSearchCommandEventId } from '@/lib/slack-search/commands'
 import {
   authorizeSlackSearchInstallation,
   requireSlackInstallationPrincipal,
 } from '@/ee/slack-search/application/authorization'
 import { receiveSlackSearchMessage } from '@/ee/slack-search/application/process-message'
-import { type SlackSearchCommand, slackSearchCommandEventId } from '@/ee/slack-search/lib/commands'
 
 const operation = Object.freeze({
   id: 'knowledge.slack.command',

@@ -3,8 +3,8 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
+import { getSharedSlackSearchAppConfiguration } from '@/lib/slack-search/shared-app-env'
 import { AuthShell } from '@/app/(auth)/components'
-import { getSharedSlackSearchAppConfiguration } from '@/ee/slack-search/lib/shared-app-env'
 
 export const metadata: Metadata = {
   title: 'Sim Search in Slack',

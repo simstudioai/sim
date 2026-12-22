@@ -12,8 +12,8 @@ import type { SVGProps } from 'react'
  * ({@link Table}, {@link Database}) — ~17 units tall inside the shared
  * `-1 -2 24 24` box. Drawn smaller it reads as a smaller icon in a resource
  * row even at an identical `size-*` class, since the class sets the box, not
- * the artwork. Any change here must be mirrored in {@link FolderOpen}, which
- * reuses this outline verbatim.
+ * the artwork. Any change here must be mirrored in {@link FolderOpen} and
+ * {@link FolderCode}, which reuse this outline verbatim.
  *
  * @param props - SVG properties including className, fill, etc.
  */

@@ -2,7 +2,6 @@
 
 import { Chip } from '@sim/emcn'
 import { Check } from '@sim/emcn/icons'
-import { InlineNotice } from '@/components/ui/inline-notice'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import {
   InteractionCard,
@@ -18,6 +17,7 @@ export interface SearchIntegrationConnectionProps {
   target: SearchConnectionTarget
   controlId: string
   embedded?: boolean
+  divided?: boolean
   onConnected?: () => void
 }
 
@@ -37,6 +37,7 @@ function SearchIntegrationConnectionControl({
   target,
   controlId,
   embedded,
+  divided,
   onConnected,
 }: SearchIntegrationConnectionProps) {
   const connection = useSearchIntegrationConnection({
@@ -60,35 +61,20 @@ function SearchIntegrationConnectionControl({
       )}
       <InteractionCardActionRow
         label={label}
+        divided={Boolean(divided)}
         disabled={disabled}
         onClick={handleConnect}
         leading={icon && <BrandIcon icon={icon} className='size-[16px] shrink-0' />}
-        trailing={
-          connected ? <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' /> : undefined
-        }
+        trailing={connected ? <Check className='size-[16px] text-[var(--text-icon)]' /> : undefined}
       />
-      {connection.pending && (
-        <div className='flex'>
-          <Chip type='button' size='sm' onClick={connection.cancel}>
-            Cancel
+      {connection.pending && <Chip onClick={connection.cancel}>Cancel</Chip>}
+      {connection.error && (
+        <div role='alert' className='px-2 py-2 text-caption text-[var(--text-error)]'>
+          {connection.error}{' '}
+          <Chip onClick={connection.inventoryError ? () => void connection.retry() : handleConnect}>
+            Retry
           </Chip>
         </div>
-      )}
-      {connection.error && (
-        <InlineNotice
-          announce='alert'
-          intent='danger'
-          message={connection.error}
-          action={
-            <Chip
-              type='button'
-              size='sm'
-              onClick={connection.inventoryError ? () => void connection.retry() : handleConnect}
-            >
-              Retry
-            </Chip>
-          }
-        />
       )}
     </>
   )

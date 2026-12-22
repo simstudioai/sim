@@ -28,7 +28,7 @@ vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMo
 vi.mock('@/lib/organizations/members/lifecycle', () => ({
   changeMemberRoleTx: hoistedMocks.changeMemberRole,
 }))
-vi.mock('@/ee/scim/lib/entitlement', () => ({
+vi.mock('@/lib/scim/entitlement', () => ({
   isScimEntitledForOrganization: async () => true,
 }))
 vi.mock('@/lib/workspaces/access/workspace-access', () => ({

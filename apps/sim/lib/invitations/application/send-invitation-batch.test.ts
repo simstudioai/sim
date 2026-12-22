@@ -58,7 +58,7 @@ vi.mock('@/lib/invitations/workspace-invitations', () => ({
     }
   },
 }))
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import {

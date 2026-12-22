@@ -50,7 +50,14 @@ import {
 } from '@/lib/workflows/executor/execution-events'
 import { getWorkflowExecutionCopilotToolCallId } from '@/lib/workflows/executor/execution-state'
 import { namePausePoints } from '@/lib/workflows/executor/pause-block-names'
-import { reviewerPauseResponse } from '@/lib/workflows/executor/pause-reviewer-response'
+import {
+  computeQueuePositions,
+  mapPausePoints,
+  normalizePauseBlockId,
+  type PausePointWithQueue,
+  type ResumeQueueEntrySummary,
+  scrubbedPauseDisplay,
+} from '@/lib/workflows/executor/pause-point-view'
 import {
   createPausedExecutionResumeMetadata,
   parsePausedExecutionResumeMetadata,
@@ -96,7 +103,6 @@ import type {
 import { hasExecutionResult } from '@/executor/utils/errors'
 import { filterOutputForLog } from '@/executor/utils/output-filter'
 import { projectResolvedSecretDiagnosticError } from '@/executor/utils/resolved-secret-content-projection'
-import { stripLoopDigest } from '@/executor/utils/subflow-node-id-codec'
 import type { SerializedConnection } from '@/serializer/types'
 import { TEST_TRIGGER } from '@/stores/logs/filters/types'
 
@@ -290,21 +296,6 @@ function getSnapshotWorkspaceId(snapshotValue: unknown): string | undefined {
   return typeof metadata.workspaceId === 'string' ? metadata.workspaceId : undefined
 }
 
-/**
- * The pause display fields of a point captured with scrubbing. A point persisted before
- * scrubbing existed stored its response unscrubbed, so it carries none of them.
- */
-function scrubbedPauseDisplay(
-  point: Pick<PausePoint, 'displayScrubbed' | 'display' | 'inputFields'>
-): Pick<PausePoint, 'displayScrubbed' | 'display' | 'inputFields'> {
-  if (point.displayScrubbed !== true) return {}
-  return {
-    displayScrubbed: true,
-    display: point.display ?? null,
-    inputFields: point.inputFields ?? null,
-  }
-}
-
 function isResumablePausedStatus(status: string): boolean {
   return RESUMABLE_PAUSED_STATUSES.includes(status as (typeof RESUMABLE_PAUSED_STATUSES)[number])
 }
@@ -434,25 +425,6 @@ function automaticRetryPolicyFor(
     return 'permanent'
   }
   return failure ?? 'permanent'
-}
-
-interface ResumeQueueEntrySummary {
-  id: string
-  pausedExecutionId: string
-  parentExecutionId: string
-  newExecutionId: string
-  contextId: string
-  resumeInput: unknown
-  status: string
-  queuedAt: string | null
-  claimedAt: string | null
-  completedAt: string | null
-  failureReason: string | null
-}
-
-interface PausePointWithQueue extends PausePoint {
-  queuePosition?: number | null
-  latestResumeEntry?: ResumeQueueEntrySummary | null
 }
 
 interface PausedExecutionSummary {
@@ -720,7 +692,7 @@ export class PauseResumeManager {
     const pausePointsRecord = pausePoints.reduce<Record<string, any>>((acc, point) => {
       acc[point.contextId] = {
         contextId: point.contextId,
-        blockId: PauseResumeManager.normalizePauseBlockId(point.blockId ?? point.contextId),
+        blockId: normalizePauseBlockId(point.blockId ?? point.contextId),
         blockName: point.blockName,
         response: point.response,
         resumeStatus: point.resumeStatus,
@@ -1095,7 +1067,7 @@ export class PauseResumeManager {
 
     const pausePointsRecord = pausedExecution.pausePoints as Record<string, any>
     const pausePointForContext = pausePointsRecord?.[contextId]
-    const pauseBlockId = PauseResumeManager.normalizePauseBlockId(
+    const pauseBlockId = normalizePauseBlockId(
       pausePointForContext?.blockId ?? pausePointForContext?.contextId ?? contextId
     )
 
@@ -1397,7 +1369,7 @@ export class PauseResumeManager {
 
     // Find the blocks downstream of the pause block
     const rawPauseBlockId = pausePoint.blockId ?? contextId
-    const pauseBlockId = PauseResumeManager.normalizePauseBlockId(rawPauseBlockId)
+    const pauseBlockId = normalizePauseBlockId(rawPauseBlockId)
 
     const dagIncomingEdgesFromSnapshot: Record<string, string[]> | undefined =
       baseSnapshot.state?.dagIncomingEdges
@@ -1407,15 +1379,12 @@ export class PauseResumeManager {
           .filter(
             ([, incoming]) =>
               Array.isArray(incoming) &&
-              incoming.some(
-                (sourceId) => PauseResumeManager.normalizePauseBlockId(sourceId) === pauseBlockId
-              )
+              incoming.some((sourceId) => normalizePauseBlockId(sourceId) === pauseBlockId)
           )
           .map(([nodeId]) => nodeId)
       : baseSnapshot.workflow.connections
           .filter(
-            (conn: SerializedConnection) =>
-              PauseResumeManager.normalizePauseBlockId(conn.source) === pauseBlockId
+            (conn: SerializedConnection) => normalizePauseBlockId(conn.source) === pauseBlockId
           )
           .map((conn: SerializedConnection) => conn.target)
 
@@ -1604,9 +1573,7 @@ export class PauseResumeManager {
 
       // Track all pause contexts that have already been resumed
       const completedPauseContexts = new Set<string>(
-        (stateCopy.completedPauseContexts ?? []).map((id: string) =>
-          PauseResumeManager.normalizePauseBlockId(id)
-        )
+        (stateCopy.completedPauseContexts ?? []).map((id: string) => normalizePauseBlockId(id))
       )
       completedPauseContexts.add(pauseBlockId)
 
@@ -1621,7 +1588,7 @@ export class PauseResumeManager {
           if (!Array.isArray(incomingEdges)) continue
 
           for (const sourceNodeId of incomingEdges) {
-            const normalizedSource = PauseResumeManager.normalizePauseBlockId(sourceNodeId)
+            const normalizedSource = normalizePauseBlockId(sourceNodeId)
             if (!completedPauseContexts.has(normalizedSource)) {
               continue
             }
@@ -1644,7 +1611,7 @@ export class PauseResumeManager {
         if (edgesToRemove.length === 0 && baseSnapshot.workflow.connections?.length) {
           edgesToRemove = baseSnapshot.workflow.connections
             .filter((conn: SerializedConnection) =>
-              completedPauseContexts.has(PauseResumeManager.normalizePauseBlockId(conn.source))
+              completedPauseContexts.has(normalizePauseBlockId(conn.source))
             )
             .map((conn: SerializedConnection) => ({
               id: `${conn.source}→${conn.target}`,
@@ -1657,7 +1624,7 @@ export class PauseResumeManager {
       } else {
         edgesToRemove = baseSnapshot.workflow.connections
           .filter((conn: SerializedConnection) =>
-            completedPauseContexts.has(PauseResumeManager.normalizePauseBlockId(conn.source))
+            completedPauseContexts.has(normalizePauseBlockId(conn.source))
           )
           .map((conn: SerializedConnection) => ({
             id: `${conn.source}→${conn.target}`,
@@ -2755,7 +2722,7 @@ export class PauseResumeManager {
     if (snapshotData.state) {
       const completedPauseContexts = new Set<string>(
         (snapshotData.state.completedPauseContexts ?? []).map((id: string) =>
-          PauseResumeManager.normalizePauseBlockId(id)
+          normalizePauseBlockId(id)
         )
       )
       completedPauseContexts.add(pauseBlockId)
@@ -3835,7 +3802,7 @@ export class PauseResumeManager {
       .orderBy(desc(pausedExecutions.pausedAt))
 
     return rows.flatMap((row) => {
-      const humanPoints = PauseResumeManager.mapPausePoints(row.pausePoints).filter(
+      const humanPoints = mapPausePoints(row.pausePoints).filter(
         (point) => point.pauseKind !== 'time'
       )
       if (humanPoints.length === 0) return []
@@ -3895,9 +3862,9 @@ export class PauseResumeManager {
       .orderBy(asc(resumeQueue.queuedAt))
 
     const queue = queueEntries.map((entry) => PauseResumeManager.normalizeQueueEntry(entry))
-    const humanPoints = PauseResumeManager.mapPausePoints(
+    const humanPoints = mapPausePoints(
       row.pausePoints,
-      PauseResumeManager.computeQueuePositions(queue),
+      computeQueuePositions(queue),
       PauseResumeManager.computeLatestEntriesByContext(queue)
     ).filter((point) => point.pauseKind !== 'time')
     if (humanPoints.length === 0) return null
@@ -4107,82 +4074,6 @@ export class PauseResumeManager {
     }
   }
 
-  /**
-   * Pause points as readers see them: each `response` is rebuilt by
-   * {@link reviewerPauseResponse}, never the stored one a resume runs from.
-   */
-  static mapPausePoints(
-    pausePoints: unknown,
-    queuePositions?: Map<string, number | null>,
-    latestEntries?: Map<string, ResumeQueueEntrySummary>
-  ): PausePointWithQueue[] {
-    const record = pausePoints as Record<string, PausePoint> | null
-    if (!record) {
-      return []
-    }
-
-    return Object.values(record).map((point: PausePoint) => {
-      const queuePosition = queuePositions?.get(point.contextId ?? '') ?? null
-      const latestEntry = latestEntries?.get(point.contextId ?? '')
-
-      const blockId = PauseResumeManager.normalizePauseBlockId(point.blockId ?? point.contextId)
-
-      const resumeLinks = point.resumeLinks
-        ? {
-            ...point.resumeLinks,
-            uiUrl:
-              typeof point.resumeLinks.uiUrl === 'string'
-                ? point.resumeLinks.uiUrl.split('?')[0]
-                : point.resumeLinks.uiUrl,
-          }
-        : undefined
-
-      return {
-        contextId: point.contextId,
-        blockId,
-        blockName: typeof point.blockName === 'string' ? point.blockName : undefined,
-        response: reviewerPauseResponse(point),
-        registeredAt: point.registeredAt,
-        resumeStatus: point.resumeStatus || 'paused',
-        automaticResumeWaitingReason:
-          readableResumeReason(
-            point.automaticResumeWaitingReason,
-            point.automaticResumeWaitingMessage
-          ) ?? undefined,
-        snapshotReady: Boolean(point.snapshotReady),
-        parallelScope: point.parallelScope,
-        loopScope: point.loopScope,
-        resumeLinks,
-        pauseKind: point.pauseKind ?? 'human',
-        resumeAt: point.resumeAt,
-        ...scrubbedPauseDisplay(point),
-        queuePosition,
-        latestResumeEntry: latestEntry ?? null,
-      }
-    })
-  }
-
-  static computeQueuePositions(
-    queueEntries: Pick<ResumeQueueEntrySummary, 'contextId' | 'status' | 'queuedAt'>[]
-  ): Map<string, number | null> {
-    const pendingEntries = queueEntries
-      .filter((entry) => entry.status === 'pending')
-      .sort((a, b) => {
-        const aTime = a.queuedAt ? Date.parse(a.queuedAt) : 0
-        const bTime = b.queuedAt ? Date.parse(b.queuedAt) : 0
-        return aTime - bTime
-      })
-
-    const positions = new Map<string, number | null>()
-    pendingEntries.forEach((entry, index) => {
-      if (!positions.has(entry.contextId)) {
-        positions.set(entry.contextId, index + 1)
-      }
-    })
-
-    return positions
-  }
-
   private static computeLatestEntriesByContext(
     queueEntries: ResumeQueueEntrySummary[]
   ): Map<string, ResumeQueueEntrySummary> {
@@ -4204,15 +4095,5 @@ export class PauseResumeManager {
     })
 
     return latestEntries
-  }
-
-  private static normalizePauseBlockId(id?: string | null): string {
-    if (!id) {
-      return ''
-    }
-
-    const normalized = stripLoopDigest(id)
-
-    return normalized || id
   }
 }

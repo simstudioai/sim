@@ -9,9 +9,9 @@ Search Confluence Cloud with your own account. **Member accounts** uses your pro
 
 1. An admin adds **Confluence** in **Settings → Sources** and selects **Member accounts**, or configures the service source below.
 2. Each teammate opens **Integrations → Confluence → Connect** and authorizes their Atlassian account.
-3. Search a page or blog post that account can access, then read a result.
+3. Search a page or blog post that account can access.
 
-Member mode has no admin space or label filters. The default search covers pages and blog posts; ask Sim to use Confluence Query Language (CQL) to narrow a query by content type or space. Site access comes from your connected account.
+Member mode has no admin space or label filters. Search covers pages and blog posts; ask Sim to use Confluence Query Language (CQL) to narrow a query by content type or space.
 
 ## Using a service account
 
@@ -42,18 +42,18 @@ See [Atlassian's token instructions](https://support.atlassian.com/user-manageme
 1. Add Confluence in Sources, choose **Service account**, then **Add connection** or an existing connection.
 2. In **Connect Confluence site**, use **Service account → Add service account**, paste the token, and enter its matching site hostname; or select an existing service credential.
 3. Select **Spaces** with the picker or manual space keys. **All** includes spaces currently accessible to the service account.
-4. Choose pages, blog posts, or both, and an optional label filter. Save and select the connection as the service source.
+4. Choose pages, blog posts, or both, and optional labels. Any selected label matches. Save and select the connection as the service source.
 5. Each reader connects Confluence personally in **Integrations**.
 
-Multiple labels are alternatives: any selected label satisfies the filter. Missing required space selection does not broaden access.
+A source with no space selected doesn't widen access.
 
 ## Search boundaries and reads
 
-Search sends your query through your OAuth grant and incorporates service filters where supported. Before returning a result, Sim verifies its current site, status, space, content type, labels, and readability with the service credential. Reads use your account and repeat those checks.
+Search runs with your OAuth grant. Before returning a result, Sim checks its site, status, space, content type, labels, and readability with the service credential. Reads repeat those checks.
 
 For a plain query without date sorting, Sim uses Confluence relevance search when more pages match every word than fit on one page. That result is partial and has no continuation cursor; narrow the query or use native CQL for pagination. If relevance ranking fails, Sim keeps the original all-terms page and its cursor, marked partial. Native CQL and date-sorted queries keep their provider ordering.
 
-Reads return page or blog-post content exposed by the API. Live Search does not ingest attachments or run OCR. It checks up to four accessible Atlassian sites by default; a native CQL query can select a cloud site ID and follow its continuation cursor. Confluence search freshness and limits still apply.
+Search doesn't read attachments or run OCR. It checks up to four accessible Atlassian sites by default; a native CQL query can select a cloud site ID and follow its continuation cursor.
 
 ## Troubleshooting
 
@@ -63,7 +63,6 @@ Reads return page or blog-post content exposed by the API. Live Search does not 
 | Service validation fails | Check token expiry, site, app access, and required read scopes. |
 | No results | Confirm both the personal account and service credential can open the content. |
 | Blog post or labeled page missing | Check content type, labels, spaces, and Confluence's own search. |
-| Results changed after source settings changed | Review the new boundary and credential; later searches and reads use it. |
 
 ## Self-hosted operator setup
 

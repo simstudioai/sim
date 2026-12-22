@@ -47,7 +47,7 @@ import {
   capabilityRefusal,
   isOrganizationCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
-import { listDirectoryManagedMemberIds } from '@/ee/scim/lib/managed-membership'
+import { listDirectoryManagedMemberIds } from '@/lib/scim/managed-membership'
 
 /** permission-group-exempt: members are checked below; admins retain access to manage the directory setting. */
 export const readOrganizationRosterOperation = defineOrganizationOperation({

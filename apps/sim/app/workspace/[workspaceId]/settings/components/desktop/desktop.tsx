@@ -204,11 +204,11 @@ export function Desktop() {
                 disabled={speakerNamesPending}
                 onCheckedChange={(checked) => void setSpeakerNames(checked)}
               />
-              <p className='text-sm text-[var(--text-muted)]'>
-                {meetingSpeakerNames.enabled && !meetingSpeakerNames.allowed
-                  ? 'Allow Sim under Privacy & Security, Accessibility in System Settings.'
-                  : 'Reads who is talking in the call to name them in the transcript.'}
-              </p>
+              {meetingSpeakerNames.enabled && !meetingSpeakerNames.allowed && (
+                <p className='text-sm text-[var(--text-muted)]'>
+                  Allow Sim under Privacy & Security, Accessibility in System Settings.
+                </p>
+              )}
             </div>
           )}
           {!updateState.disabledByPolicy && (

@@ -37,6 +37,11 @@ import {
   widenAutoRouting,
 } from '@/lib/model-router/resolve'
 import {
+  assertPermissionsAllowed,
+  validateBlockType,
+  validateModelProvider,
+} from '@/lib/permission-groups/permission-check'
+import {
   getContentType,
   getFileExtension,
   MODEL_SUPPORTED_IMAGE_MIME_TYPES,
@@ -60,11 +65,6 @@ import { getAllBlocks, getBlock } from '@/blocks'
 import { assembleCustomBlockInputMapping, isCustomBlockType } from '@/blocks/custom/build-config'
 import type { BlockOutput } from '@/blocks/types'
 import { normalizeFileInput } from '@/blocks/utils'
-import {
-  assertPermissionsAllowed,
-  validateBlockType,
-  validateModelProvider,
-} from '@/ee/access-control/utils/permission-check'
 import {
   AGENT,
   BlockType,
@@ -144,7 +144,6 @@ import {
   canUseProviderLargeFilePath,
   getInlineHydrationMaxBytes,
 } from '@/providers/file-attachments.server'
-import { isProviderKeyRejection } from '@/providers/key-rejection'
 import {
   getModelSuccessor,
   isAutoModel,
@@ -3167,8 +3166,9 @@ export class AgentBlockHandler implements BlockHandler {
   }
 
   /**
-   * Attributes a provider failure and rewrites a transport failure into a message the author can
-   * act on. The block executor owns the log line, with the block's and run's identity.
+   * Rewrites a transport failure into a message the author can act on, attributed to the
+   * provider. A rejected key is attributed where the key was resolved (`executeProviderRequest`).
+   * The block executor owns the log line, with the block's and run's identity.
    *
    * A run the user stopped passes through untouched: its abort is not a provider timeout, and
    * the block executor recognises it only in its original shape.
@@ -3178,10 +3178,6 @@ export class AgentBlockHandler implements BlockHandler {
     const transportFailure = error instanceof Error ? describeProviderTransportFailure(error) : null
     if (transportFailure) {
       throw markFailureKind(new Error(transportFailure), 'third_party_server')
-    }
-    /** The handler cannot tell a hosted provider key (Sim's) from the author's own. */
-    if (isProviderKeyRejection(error)) {
-      markFailureKind(error, 'internal')
     }
   }
 

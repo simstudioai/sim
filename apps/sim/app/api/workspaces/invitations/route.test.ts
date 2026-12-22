@@ -64,7 +64,7 @@ vi.mock('@/lib/invitations/core', () => invitationsCoreMock)
 
 vi.mock('@/lib/workspaces/utils', () => workspacesUtilsMock)
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 vi.mock('@sim/audit', () => auditMock)
 

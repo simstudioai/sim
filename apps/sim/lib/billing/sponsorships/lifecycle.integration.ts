@@ -168,7 +168,6 @@ function toSeconds(iso: string): number {
 /** A sponsored Team, issued and active in Stripe, as the issue operation leaves it. */
 async function activeSponsoredTeam(seats = 3, endsInDays = 30) {
   const ownerId = await createUser()
-  // Below the use case and its `sponsored-subscriptions` flag gate, which this suite never turns on.
   const issued = await issueSponsoredTeam({
     ownerUserId: ownerId,
     organizationName: 'Lifecycle Team',

@@ -103,8 +103,23 @@ export async function createManagedSearchMcpClient(
         'mcp_schema_incompatible'
       )
   }
+  let checking: ReturnType<typeof loadCurrent> | undefined
+  const check = () => {
+    const current = loadCurrent()
+    checking = current
+    const settle = () => {
+      if (checking === current) checking = undefined
+    }
+    current.then(settle, settle)
+    return current
+  }
+  /**
+   * A call about to be sent joins a check already in flight, so concurrent calls share one
+   * connection lookup; a call with none in flight checks afresh. Every answer gets its own check.
+   */
+  const checkBeforeSend = () => checking ?? check()
   const send = async (name: string, args: Record<string, unknown>) => {
-    await loadCurrent()
+    await checkBeforeSend()
     return session.callTool({ name, arguments: args }, { signal: requestSignal, timeoutMs: 10_000 })
   }
   const budget = 12 * Math.min(4, Math.max(1, searches))
@@ -151,7 +166,7 @@ export async function createManagedSearchMcpClient(
             requireCompatible(name, args)
           }
           const result = await sent
-          await loadCurrent()
+          await check()
           try {
             return managedMcpPayload(result, label)
           } catch (error) {

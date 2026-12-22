@@ -21,6 +21,7 @@ import { evictMcpServerConnections, mcpConnectionPool } from '@/lib/mcp/connecti
 import { MAX_MCP_LAST_ERROR_LENGTH } from '@/lib/mcp/constants'
 import {
   isMcpDomainAllowed,
+  isMcpEgressRefusal,
   validateMcpDomain,
   validateMcpServerSsrf,
 } from '@/lib/mcp/domain-check'
@@ -35,12 +36,13 @@ import type { McpOauthCredentials } from '@/lib/mcp/oauth/coordinated-fetch'
 import { findMissingMcpConfigEnvVars, resolveMcpConfigEnvVars } from '@/lib/mcp/resolve-config'
 import { createMcpCacheAdapter, type McpCacheStorageAdapter } from '@/lib/mcp/storage'
 import {
-  McpConnectionError,
+  McpMissingEnvVarsError,
   McpOauthAuthorizationRequiredError,
   type McpServerConfig,
   McpServerCooldownError,
   type McpServerStatusConfig,
   type McpServerSummary,
+  McpServerUrlRefusedError,
   type McpTool,
   type McpToolCall,
   type McpToolResult,
@@ -342,8 +344,14 @@ class McpService {
         onResolvedSecretTraceProvenance,
       }
     )
-    validateMcpDomain(resolvedConfig.url)
-    const resolvedIP = await validateMcpServerSsrf(resolvedConfig.url)
+    let resolvedIP: string | null
+    try {
+      validateMcpDomain(resolvedConfig.url)
+      resolvedIP = await validateMcpServerSsrf(resolvedConfig.url)
+    } catch (error) {
+      if (isMcpEgressRefusal(error)) throw new McpServerUrlRefusedError({ cause: error })
+      throw error
+    }
     return { config: resolvedConfig, resolvedIP, resolvedSecretTraceProvenance }
   }
 
@@ -370,8 +378,11 @@ class McpService {
       return null
     }
 
-    if (!isMcpDomainAllowed(server.url || undefined)) {
-      return null
+    /** Every caller fails without a config, so the allowlist refusal is raised as what it is. */
+    try {
+      validateMcpDomain(server.url || undefined)
+    } catch (error) {
+      throw new McpServerUrlRefusedError({ cause: error })
     }
 
     return {
@@ -920,7 +931,9 @@ class McpService {
 
   /**
    * Negative-cache a discovery failure. OAuth-required errors are exempt so
-   * reconnects retry immediately.
+   * reconnects retry immediately, and so are config conflicts (unset environment
+   * variables, an egress-refused URL): a cooldown would answer the next attempt
+   * as an outage, and unset variables are the requester's own, not the server's.
    */
   private async markServerUnhealthy(
     workspaceId: string,
@@ -928,7 +941,11 @@ class McpService {
     error: unknown,
     authType: McpServerConfig['authType']
   ): Promise<void> {
-    if (isOauthAuthorizationError(error, authType)) {
+    if (
+      isOauthAuthorizationError(error, authType) ||
+      error instanceof McpMissingEnvVarsError ||
+      error instanceof McpServerUrlRefusedError
+    ) {
       return
     }
     try {
@@ -1375,11 +1392,7 @@ class McpService {
     const config = await this.getServerConfig(serverId, workspaceId)
     if (!config) throw new Error(`Server ${serverId} not found or not accessible`)
     const missing = await findMissingMcpConfigEnvVars(config, userId, workspaceId)
-    if (missing.length)
-      throw new McpConnectionError(
-        `Missing environment variables for this user: ${missing.join(', ')}`,
-        config.name
-      )
+    if (missing.length) throw new McpMissingEnvVarsError(missing)
     if (config.authType === 'oauth' && !(await hasDecryptableOauthTokens(config.id)))
       throw new McpOauthAuthorizationRequiredError(config.id, config.name)
     return config

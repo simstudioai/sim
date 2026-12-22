@@ -10,6 +10,7 @@ import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservati
 import { admissionRejectedResponse, tryAdmit } from '@/lib/core/admission/gate'
 import { env } from '@/lib/core/config/env'
 import { getUserFacingErrorMessage } from '@/lib/core/errors/database-query-error'
+import { classifyFailure, logFailureOnce } from '@/lib/core/errors/failure-log'
 import {
   enforceIpRateLimitWithIndependentBackstop,
   enforceResourceRateLimit,
@@ -26,6 +27,7 @@ import { formatInternalOutputSelector } from '@/lib/workflows/streaming/output-s
 import { workflowWorkspaceNotRetired } from '@/lib/workspaces/retirement/state'
 import { setChatAuthCookie, validateChatAuth } from '@/app/api/chat/utils'
 import { createCodedErrorResponse, createSuccessResponse } from '@/app/api/workflows/utils'
+import { readStatusCode } from '@/executor/utils/errors'
 
 const logger = createLogger('ChatIdentifierAPI')
 
@@ -311,8 +313,6 @@ export const POST = withRouteHandler(
               logger.info(`Successfully processed ${uploadedFiles.length} files`)
             }
           } catch (fileError: any) {
-            logger.error('Failed to process chat files:', fileError)
-
             await loggingSession.safeStart({
               userId: resolvedActorUserId,
               actorUserId: resolvedActorUserId,
@@ -421,13 +421,17 @@ export const POST = withRouteHandler(
         })
         return streamResponse
       } catch (error: any) {
-        logger.error('Error processing chat request:', error)
+        const failureKind =
+          logFailureOnce(logger, 'Error processing chat request', error, {
+            metadata: () => loggingSession.projectDiagnosticError(error),
+          }) ?? classifyFailure(error)
         // Setup failed before the workflow stream took over slot release;
         // free the reserved billing slot (idempotent if already released).
         await releaseExecutionSlot(executionId)
         return createCodedErrorResponse(
           getUserFacingErrorMessage(error) || 'Failed to process request',
-          500
+          // Only a failure the caller or the chat's author can fix, such as an unreadable file.
+          failureKind === 'user' && readStatusCode(error) === undefined ? 400 : 500
         )
       }
     } catch (error: any) {

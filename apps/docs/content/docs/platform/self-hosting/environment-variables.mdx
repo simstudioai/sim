@@ -43,7 +43,7 @@ The app stops at boot on an invalid `REDIS_URL` (including a `rediss://` IPv4 ad
 
 ## AI providers
 
-Agent blocks run on provider keys a workspace **Admin** saves under **Settings → BYOK**, or on a key entered in the block. Of the keys below, they use only the Together AI, Fireworks AI, and Baseten ones and the model servers. The OpenAI, Gemini, Mistral, and Cohere keys serve knowledge bases and other built-in AI features. To run Agent blocks on the deployment's own credentials, use [Amazon Bedrock](#aws-bedrock) or Azure.
+Agent blocks run on workspace BYOK keys or a key entered in the block ([Model providers](/platform/self-hosting/chat#model-providers)); of the keys below, they use only Together AI, Fireworks AI, Baseten, and the model servers. The OpenAI, Gemini, Mistral, and Cohere keys serve knowledge bases and other built-in AI features. To run Agent blocks on the deployment's own credentials, use [Amazon Bedrock](#aws-bedrock) or Azure.
 
 | Variable | Provider |
 |----------|----------|
@@ -180,7 +180,7 @@ The model and width apply to new knowledge bases. Existing bases keep their reco
 | `1536` | `text-embedding-3-small`, `text-embedding-3-large`, `gemini-embedding-001` |
 | `3072` | `text-embedding-3-large`, `gemini-embedding-001` |
 
-On Compose, `npx sim-setup add knowledge-embeddings` chooses a provider and writes its configuration. The Embeddings block lists the embedding models on `OLLAMA_URL`; Ollama servers older than 0.5 report no capabilities, so their list also includes chat models.
+To choose a provider, see [Knowledge bases](/platform/self-hosting/chat#knowledge-bases). The Embeddings block lists the embedding models on `OLLAMA_URL`; Ollama servers older than 0.5 report no capabilities, so their list also includes chat models.
 
 ### Embedding rate limits [#embedding-admission]
 
@@ -234,7 +234,7 @@ See [AWS credentials](/integrations/aws-credentials#self-hosted-deployments) for
 
 ## Access control
 
-The allowlists, blocklists, `REGISTRATION_MODE`, `DISABLE_INVITATIONS`, `DISABLE_PUBLIC_API`, and `DISABLE_AUTH`: [Sign-in and email](/platform/self-hosting/authentication).
+The allowlists, blocklists, `REGISTRATION_MODE`, `DISABLE_INVITATIONS`, `DISABLE_PUBLIC_API`, `DISABLE_AUTH`, and `ADMIN_API_KEY`: [Sign-in and email](/platform/self-hosting/authentication).
 
 ## Code execution
 
@@ -259,7 +259,6 @@ Plain JavaScript without imports runs in isolated-vm workers in the app containe
 | `SIM_AGENT_API_URL`, `MOTHERSHIP_SIM_TRANSPORT` | Point Sim at a Mothership you run; see [Connection settings](/platform/enterprise/mothership#connection-settings) |
 | `NEXT_PUBLIC_CHAT_DISABLED` | `true` hides the Chat module, even with `COPILOT_API_KEY` set. See [Hide Chat](/platform/self-hosting/chat#hide-chat) |
 | `PII_URL` | Base URL of the Presidio service behind PII detection and redaction. The Helm chart wires it to its `pii` Service when `pii.enabled`; on Compose, point it at the PII service on your network. Unset, it is `http://localhost:5001`. See [PII redaction](/platform/self-hosting/security#pii-redaction) |
-| `ADMIN_API_KEY` | Admin API key for GitOps operations and organization provisioning |
 
 ## Enterprise features
 
@@ -284,7 +283,7 @@ Uploads go to local disk until you configure S3, Azure Blob, or Google Cloud Sto
 
 ## Email providers
 
-Every configured provider is tried in order, **Resend → AWS SES → SMTP → Azure Communication Services → Gmail**. Without one, nothing is sent; see [Email](/platform/self-hosting/authentication#email).
+Resend, AWS SES, SMTP, Azure Communication Services, and Gmail: see [Email](/platform/self-hosting/authentication#email). Without a provider, nothing is sent.
 
 ## Networking and execution limits [#networking--limits]
 

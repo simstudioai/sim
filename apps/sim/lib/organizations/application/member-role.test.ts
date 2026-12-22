@@ -19,7 +19,7 @@ const hoisted = vi.hoisted(() => ({
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
-vi.mock('@/ee/scim/lib/managed-membership', () => ({
+vi.mock('@/lib/scim/managed-membership', () => ({
   assertMembershipNotScimManaged: hoisted.scim,
 }))
 vi.mock('@/lib/organizations/members/lifecycle', () => ({ changeMemberRoleTx: hoisted.change }))

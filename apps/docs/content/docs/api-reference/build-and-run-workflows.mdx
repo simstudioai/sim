@@ -328,11 +328,7 @@ Resume returns the resumed run's result (`200`) or a queue receipt (`202`). Poll
 
 ## Use Sim MCP [#use-sim-mcp]
 
-AI agents can follow the same loop through [Sim MCP](/mcp/overview) (`https://mcp.sim.ai/mcp` on Sim Cloud, `/api/mcp` on a self-hosted deployment). Its tools are `search_operations`, `describe_operation`, `call_read_operation`, and `call_write_operation`. Operation names match the API reference, such as `listBlocks`, `getBlock`, `createWorkflow`, `applyWorkflowOperations`, `executeWorkflow`, `deployWorkflow`, `getWorkflowDeployment`, `getWorkflowRun`, `getLog`, and `resumeWorkflow`. Pass the dry run as `query: {"dry": true}`.
-
-<Callout type="info">
-Use `describe_operation` for the current request schema instead of copying one into a prompt. Schemas change as Sim adds fields.
-</Callout>
+AI agents can follow the same loop through [Sim MCP](/mcp/overview) (`https://mcp.sim.ai/mcp` on Sim Cloud, `/api/mcp` on a self-hosted deployment). Its tools are `search_operations`, `describe_operation`, `call_read_operation`, and `call_write_operation`. Operation names match the API reference, such as `listBlocks`, `getBlock`, `createWorkflow`, `applyWorkflowOperations`, `executeWorkflow`, `deployWorkflow`, `getWorkflowDeployment`, `getWorkflowRun`, `getLog`, and `resumeWorkflow`. Pass the dry run as `query: {"dry": true}`. Use `describe_operation` for the current request schema instead of copying one into a prompt; schemas change as Sim adds fields.
 
 MCP results are limited to 1 MiB and do not stream; see [MCP tools](/mcp/tools).
 

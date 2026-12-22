@@ -7,7 +7,7 @@ Claude Code, Cursor, Codex and other coding agents work from a directory that `g
 
 ## What get gives an agent
 
-- A **primer**, which opens `.sim/AGENTS.md`. `get` prints a short summary instead (the files written, the guide, and the `editLoop` command to run). It covers the edit loop, how block identity, references and renames work, failures and retries, test runs, deletes, deploy, exit codes, and the params of each builder the workflow already uses.
+- A **primer** at the top of `.sim/AGENTS.md`; `get` itself prints only a short summary (the files written, the guide, and the `editLoop` command to run). The primer covers the edit loop, how block identity, references and renames work, failures and retries, test runs, deletes, deploy, exit codes, and the params of each builder the workflow already uses.
 - **`AGENTS.md`** at the directory root: a short pointer to `.sim/AGENTS.md` with the edit loop and exit codes, which agents that load the nearest `AGENTS.md` find first. `get` writes it again unless you delete its first line, which makes the file yours.
 - **`.sim/AGENTS.md`**: the primer followed by a reference, by task. **`.sim/GUIDE-advanced.md`** beside it has the rest, by task, in a workflow directory and a workspace directory alike.
 - **`.sim/examples/`**: one correct example of each common block to copy from.

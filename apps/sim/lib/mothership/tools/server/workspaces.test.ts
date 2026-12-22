@@ -189,7 +189,11 @@ describe('organization workspace creation through the real tool router', () => {
     mocks.membership.mockResolvedValueOnce([])
     expect(
       await routeExecution('workspaces', { action: 'create', name: 'Research' }, context)
-    ).toEqual({ success: false, message: 'Organization not found' })
+    ).toEqual({
+      success: false,
+      message:
+        'Organization not found for this account. Switch to an account that belongs to the organization.',
+    })
     expect(readPolicy).not.toHaveBeenCalled()
     mocks.chat.mockRejectedValueOnce(new Error('private chat unavailable'))
     expect(

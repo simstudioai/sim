@@ -98,12 +98,12 @@ import {
 import { withWorkflowMcpAuthChallenge } from '@/lib/mcp/oauth-metadata'
 import { buildWorkflowMcpServerUrl } from '@/lib/mcp/urls'
 import { getMeaningfulWorkflowDescription } from '@/lib/mcp/workflow-tool-schema'
-import { executeWorkflowService } from '@/lib/workflows/executor/execute-service'
-import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
 import {
   PublicApiNotAllowedError,
   validatePublicApiAllowed,
-} from '@/ee/access-control/utils/permission-check'
+} from '@/lib/permission-groups/permission-check'
+import { executeWorkflowService } from '@/lib/workflows/executor/execute-service'
+import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
 import {

@@ -29,7 +29,7 @@ const hoisted = vi.hoisted(() => ({
   insert: vi.fn(),
   update: vi.fn(),
 }))
-vi.mock('@/ee/slack-search/lib/shared-app', () => ({ readSharedSlackSearchApp: hoisted.shared }))
+vi.mock('@/lib/slack-search/shared-app', () => ({ readSharedSlackSearchApp: hoisted.shared }))
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)

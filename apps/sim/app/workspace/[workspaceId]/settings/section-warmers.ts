@@ -1,6 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { SettingsSection } from '@/app/workspace/[workspaceId]/settings/navigation'
-import { forkLineageQueryOptions } from '@/ee/workspace-forking/hooks/workspace-fork'
 import { apiKeysQueryOptions } from '@/hooks/queries/api-key-list'
 import { customToolsQueryOptions } from '@/hooks/queries/custom-tools'
 import {
@@ -46,7 +45,7 @@ export const SECTION_MODULES = {
   'workflow-mcp-servers': () =>
     import('@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/workflow-mcp-servers'),
   'access-control': () => import('@/ee/access-control/components/access-control'),
-  requests: () => import('@/ee/access-requests/components/access-requests-settings'),
+  requests: () => import('@/components/access-requests/access-requests-settings'),
   'custom-blocks': () => import('@/ee/custom-blocks/components/custom-blocks'),
   'audit-logs': () => import('@/ee/audit-logs/components/audit-logs'),
   sso: () => import('@/ee/sso/components/sso-settings'),
@@ -71,8 +70,14 @@ const SETTINGS_QUERY_WARMERS: Partial<
       workspaceCredentialListQueryOptions(workspaceId, 'env_workspace')
     )
   },
-  forks: (queryClient, { workspaceId }) =>
-    prefetchQueryOnIntent(queryClient, forkLineageQueryOptions(workspaceId)),
+  // Loaded on demand: the section is listed only where forking is available.
+  forks: (queryClient, { workspaceId }) => {
+    import('@/ee/workspace-forking/hooks/workspace-fork')
+      .then(({ forkLineageQueryOptions }) =>
+        prefetchQueryOnIntent(queryClient, forkLineageQueryOptions(workspaceId))
+      )
+      .catch(() => {})
+  },
   teammates: (queryClient, { workspaceId }) =>
     prefetchQueryOnIntent(queryClient, pendingInvitationsQueryOptions(workspaceId)),
   apikeys: (queryClient, { workspaceId }) =>

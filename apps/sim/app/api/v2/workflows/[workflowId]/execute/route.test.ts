@@ -73,7 +73,7 @@ vi.mock('@/lib/billing/calculations/usage-reservation', () => billingUsageReserv
 
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 vi.mock('@/lib/workflows/utils', () => workflowsUtilsMock)
 vi.mock('@/lib/execution/preprocessing', () => executionPreprocessingMock)

@@ -1603,7 +1603,7 @@
       "get": {
         "operationId": "listMcpServerTools",
         "summary": "List MCP server tools",
-        "description": "Discover tools on an enabled external MCP server and update connection metadata. Discovery is bounded by 1,000 tools, 5 MiB, 50 upstream pages, and 60 seconds; limits or later-page failures can return an unmarked partial inventory. Results are unpaginated and may be cached; `refresh=true` requests fresh discovery. Invalid OAuth returns `409` with `MCP_SERVER_REAUTHORIZATION_REQUIRED`; reauthorize in the browser. Disabled servers and servers requiring a managed Credential Group connection return `409`; unavailable servers return `503`. Requires workspace read access. `HEAD` checks access with the same authorization as `GET` but skips side effects, returning an empty `200` without payload headers on success. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Discover tools on an enabled external MCP server and update connection metadata. Discovery is bounded by 1,000 tools, 5 MiB, 50 upstream pages, and 60 seconds; limits or later-page failures can return an unmarked partial inventory. Results are unpaginated and may be cached; `refresh=true` requests fresh discovery. Invalid OAuth returns `409` with `MCP_SERVER_REAUTHORIZATION_REQUIRED`; reauthorize in the browser. Disabled servers, servers requiring a managed Credential Group connection, a stored URL the egress policy refuses (`MCP_SERVER_URL_NOT_ALLOWED`), and a config referencing environment variables that are not set (`MCP_SERVER_ENV_VARS_MISSING`) return `409`; unavailable servers return `503`. Requires workspace read access. `HEAD` checks access with the same authorization as `GET` but skips side effects, returning an empty `200` without payload headers on success. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "mcp_servers.tools.discover",
         "x-oauth-scope": "api:write",
         "tags": ["MCP Servers"],
@@ -28035,7 +28035,7 @@
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Prevent members from viewing, creating, or revoking workspace API keys. Allowed in the default group, it lets members create personal keys."
+                "description": "Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys unless a grant allows it."
               },
               "hideInboxTab": {
                 "type": "boolean",
@@ -28167,7 +28167,7 @@
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
-                "description": "Prevent members from seeing other members' names and emails."
+                "description": "Prevent members from seeing the organization's member list."
               },
               "disableCliAccess": {
                 "type": "boolean",
@@ -28297,7 +28297,7 @@
               },
               "disableBrowserTelemetry": {
                 "type": "boolean",
-                "description": "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim."
+                "description": "Stop members' browsers from sending performance and error diagnostics to Sim."
               },
               "allowSearchApi": {
                 "default": false,
@@ -28306,7 +28306,7 @@
               },
               "disableBrowserSavedLogins": {
                 "type": "boolean",
-                "description": "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser."
+                "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
               }
             },
             "required": [
@@ -28676,7 +28676,7 @@
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Prevent members from viewing, creating, or revoking workspace API keys. Allowed in the default group, it lets members create personal keys."
+                "description": "Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys unless a grant allows it."
               },
               "hideInboxTab": {
                 "type": "boolean",
@@ -28808,7 +28808,7 @@
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
-                "description": "Prevent members from seeing other members' names and emails."
+                "description": "Prevent members from seeing the organization's member list."
               },
               "disableCliAccess": {
                 "type": "boolean",
@@ -28933,7 +28933,7 @@
               },
               "disableBrowserTelemetry": {
                 "type": "boolean",
-                "description": "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim."
+                "description": "Stop members' browsers from sending performance and error diagnostics to Sim."
               },
               "allowSearchApi": {
                 "type": "boolean",
@@ -28941,7 +28941,7 @@
               },
               "disableBrowserSavedLogins": {
                 "type": "boolean",
-                "description": "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser."
+                "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
               }
             },
             "additionalProperties": false,
@@ -29228,7 +29228,7 @@
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Prevent members from viewing, creating, or revoking workspace API keys. Allowed in the default group, it lets members create personal keys."
+                "description": "Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys unless a grant allows it."
               },
               "hideInboxTab": {
                 "type": "boolean",
@@ -29360,7 +29360,7 @@
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
-                "description": "Prevent members from seeing other members' names and emails."
+                "description": "Prevent members from seeing the organization's member list."
               },
               "disableCliAccess": {
                 "type": "boolean",
@@ -29485,7 +29485,7 @@
               },
               "disableBrowserTelemetry": {
                 "type": "boolean",
-                "description": "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim."
+                "description": "Stop members' browsers from sending performance and error diagnostics to Sim."
               },
               "allowSearchApi": {
                 "type": "boolean",
@@ -29493,7 +29493,7 @@
               },
               "disableBrowserSavedLogins": {
                 "type": "boolean",
-                "description": "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser."
+                "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
               }
             },
             "additionalProperties": false,
@@ -35938,7 +35938,7 @@
                   },
                   "hideApiKeysTab": {
                     "type": "boolean",
-                    "description": "Prevent members from viewing, creating, or revoking workspace API keys. Allowed in the default group, it lets members create personal keys."
+                    "description": "Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys unless a grant allows it."
                   },
                   "hideInboxTab": {
                     "type": "boolean",
@@ -36070,7 +36070,7 @@
                   },
                   "hideOrgMemberDirectory": {
                     "type": "boolean",
-                    "description": "Prevent members from seeing other members' names and emails."
+                    "description": "Prevent members from seeing the organization's member list."
                   },
                   "disableCliAccess": {
                     "type": "boolean",
@@ -36200,7 +36200,7 @@
                   },
                   "disableBrowserTelemetry": {
                     "type": "boolean",
-                    "description": "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim."
+                    "description": "Stop members' browsers from sending performance and error diagnostics to Sim."
                   },
                   "allowSearchApi": {
                     "default": false,
@@ -36209,7 +36209,7 @@
                   },
                   "disableBrowserSavedLogins": {
                     "type": "boolean",
-                    "description": "Revoke agent sign-in. Chat cannot fill a login a member saved in Sim's desktop browser."
+                    "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
                   }
                 },
                 "required": [

@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
+import type { PiiMaskPriority } from '@/lib/api/contracts'
 import { env, envNumber } from '@/lib/core/config/env'
 import type { LargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest'
 import {
@@ -49,6 +50,11 @@ export interface RedactLargeValueRefsOptions {
    * (see `PiiRedactionOptions.replaceEncodedBinary`). Callers never set it.
    */
   replaceEncodedBinary?: boolean
+  /**
+   * @internal Set to `background` by {@link redactLargeValueRefs}, the execution
+   * log's entry point (see `PiiRedactionOptions.priority`). Callers never set it.
+   */
+  priority?: PiiMaskPriority
   /**
    * @internal Shared across every nested invocation spawned from one entry-point
    * call, so oversized hydrations serialize globally — not just within their own
@@ -106,7 +112,11 @@ export async function redactLargeValueRefs(
   payload: RedactablePayload,
   options: RedactLargeValueRefsOptions
 ): Promise<RedactablePayload> {
-  const gatedOptions = withOversizedGate({ ...options, replaceEncodedBinary: true })
+  const gatedOptions = withOversizedGate({
+    ...options,
+    replaceEncodedBinary: true,
+    priority: 'background',
+  })
   // Collect refs across the WHOLE payload first (shared `seen`), so every ref is
   // hydrated+masked+re-stored in one bounded-concurrency pass instead of one
   // sequential pass per key. A ref shared across keys is walked/masked once.
@@ -276,6 +286,7 @@ async function maskMaterializedValue(
     customPatterns: options.customPatterns,
     onFailure: options.onFailure ?? 'scrub',
     replaceEncodedBinary: options.replaceEncodedBinary,
+    priority: options.priority,
   })
   return redactValueRefs(masked, options)
 }

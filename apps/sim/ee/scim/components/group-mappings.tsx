@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Chip, ChipConfirmModal, ChipSelect, ChipTag, toast } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
+import { PERMISSION_OPTIONS } from '@/components/permissions'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type {
   ScimGroupMappingBody,
@@ -18,7 +19,6 @@ import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/comp
 import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
 import {
   type MappingTargetKind,
-  PERMISSION_OPTIONS,
   TARGET_KIND_OPTIONS,
   type WorkspacePermission,
 } from '@/ee/scim/components/options'
@@ -177,7 +177,7 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
   if (!groups || groups.length === 0) {
     return (
       <SettingsEmptyState variant='inline'>
-        No groups yet. Push a group from your identity provider and it appears here.
+        No groups yet. Groups appear here once your identity provider pushes them.
       </SettingsEmptyState>
     )
   }

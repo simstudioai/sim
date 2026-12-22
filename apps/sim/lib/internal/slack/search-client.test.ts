@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSlackSearchSender, verifySlackSearchBot } from '@/lib/internal/slack/search-client'
-import { SLACK_SEARCH_SCOPES } from '@/ee/slack-search/lib/constants'
+import { SLACK_SEARCH_SCOPES } from '@/lib/slack-search/constants'
 
 const fetchMock = vi.fn()
 const auth = { ok: true, team_id: 'T1', user_id: 'U1', bot_id: 'B1', team: 'Acme' }

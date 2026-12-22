@@ -40,7 +40,7 @@ on:
       - 'apps/sim/app/desktop/connect/**'
       - 'apps/sim/app/credential-groups/**'
       - 'apps/sim/ee/slack-search/hooks/slack-search.ts'
-      - 'apps/sim/ee/sim-search/hooks/personal-search-integrations.ts'
+      - 'apps/sim/hooks/queries/personal-search-integrations.ts'
       - 'apps/sim/hooks/queries/utils/personal-search-integration-keys.ts'
       - 'apps/sim/lib/knowledge/connectors/search-connectors.ts'
       - 'apps/sim/hooks/use-search-integration-connection.ts'
@@ -96,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ['22', '24.22.3']
+        node: ['22', '24.24.0']
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
@@ -151,7 +151,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
 
       # Electron, electron-builder and Playwright download their binaries on every cold install. All
       # three caches are keyed by version inside, so an older entry restored by prefix is harmless.
@@ -243,7 +243,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
 
       # Electron, electron-builder and Playwright download their binaries on every cold install. All
       # three caches are keyed by version inside, so an older entry restored by prefix is harmless.

@@ -7,7 +7,7 @@ import { Callout } from '@/components/ui/callout'
 
 <span id="pre-launch-checklist" /><span id="access-and-client-ips" /><span id="postgres-on-compose" />
 
-This page explains what each secret protects and how Sim limits network access and user code. Database access on Compose is in [PostgreSQL on Compose](/platform/self-hosting/docker#postgres-on-compose). Sign-up restrictions and trusted proxies are in [Sign-in and email](/platform/self-hosting/authentication); the checklist to work through before going live is in [Go to production](/platform/self-hosting/production#pre-launch-checklist).
+Database access on Compose is in [PostgreSQL on Compose](/platform/self-hosting/docker#postgres-on-compose). Sign-up restrictions and trusted proxies are in [Sign-in and email](/platform/self-hosting/authentication); the checklist to work through before going live is in [Go to production](/platform/self-hosting/production#pre-launch-checklist).
 
 ## Secrets
 
@@ -241,6 +241,8 @@ networkPolicy:
 4. Run a workflow with a sample sensitive value and confirm the field is masked in its stored log. `[REDACTION_FAILED]` means masking failed.
 
 The service bundles about 2.2 GB of spaCy models. The chart requests 4 GiB and limits it to 8 GiB; each PII worker loads its own models, so allow for a slow cold start.
+
+One request may spend at most 240 seconds on analysis, including time spent waiting for a busy worker. A request that runs longer fails, and its strings are scrubbed to `[REDACTION_FAILED]`. To change the limit, set `PII_ANALYSIS_BUDGET_SECONDS` on the PII service (with Helm, under `pii.env`), and keep it below the timeout of any proxy or load balancer in front of the service.
 
 ## Related docs
 

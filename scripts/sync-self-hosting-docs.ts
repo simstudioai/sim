@@ -126,7 +126,7 @@ const RELEASE_PIN_ALLOWLIST: Record<string, readonly string[]> = {
     'v0.9.84',
     'v0.9.85',
     'v0.9.86',
-    'v0.9.88',
+    'v0.9.89',
   ],
 }
 

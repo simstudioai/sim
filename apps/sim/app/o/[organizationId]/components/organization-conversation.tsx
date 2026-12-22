@@ -5,6 +5,7 @@ import { ChipModal, ChipModalHeader, cn, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
+import dynamic from 'next/dynamic'
 import { createSerializer, useQueryStates } from 'nuqs'
 import { AssistantActionReviewProvider } from '@/components/assistant-actions'
 import { requestJson } from '@/lib/api/client/request'
@@ -27,8 +28,11 @@ import {
 } from '@/lib/uploads/shared/assistant-images'
 import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
 import { Composer } from '@/app/o/[organizationId]/home/components/composer'
-import { GetStarted } from '@/app/o/[organizationId]/home/components/get-started'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import {
+  organizationSearchParsers,
+  organizationSearchUrlKeys,
+} from '@/app/o/[organizationId]/search/search-params'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
 import {
@@ -65,15 +69,20 @@ import type {
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { useFileAttachments } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import { mentionifyIntegrations } from '@/blocks/integration-matcher'
-import {
-  organizationSearchParsers,
-  organizationSearchUrlKeys,
-} from '@/ee/sim-search/components/search/search-params'
 import { useMarkMothershipChatRead } from '@/hooks/queries/mothership-chats'
 import { type PrepareChatSubmission, useComposerSubmission } from '@/hooks/use-composer-submission'
 import { useHydrated } from '@/hooks/use-hydrated'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 import type { ChatContext } from '@/stores/panel'
+
+/** Search's onboarding list, loaded only in assistant mode, which needs Search. */
+const GetStarted = dynamic(
+  () =>
+    import('@/app/o/[organizationId]/home/components/get-started/get-started').then(
+      (m) => m.GetStarted
+    ),
+  { loading: () => null }
+)
 
 export interface OrganizationSummaryRequest {
   id: string
@@ -96,6 +105,7 @@ interface OrganizationConversationProps {
   requestMode: ChatRequestMode
   header?: ReactNode
   panelOptions?: {
+    homeLayout?: boolean
     header: ReactNode
     attachments?: ReactNode
     resourceActions?: ReactNode
@@ -103,7 +113,7 @@ interface OrganizationConversationProps {
     modelSelectorOptions?: ModelSelectorOptions
     onChatIdResolved: (chatId: string) => void
     onNavigateToChat: (chatId: string) => void
-    prepareSubmission: PrepareChatSubmission
+    prepareSubmission?: PrepareChatSubmission
     onSubmitted: () => void
     draftNamespace: string
   }
@@ -146,7 +156,8 @@ function OrganizationConversationContent({
     canBuild,
     viewer: { userId },
   } = useOrganizationContext()
-  const compact = Boolean(panelOptions)
+  const embedded = Boolean(panelOptions)
+  const compact = embedded && !panelOptions?.homeLayout
   const planEnabled = useFeatureFlag('mothership-plan-mode')
   const [planning, setPlanning] = useState(false)
   const requestMode =
@@ -177,7 +188,7 @@ function OrganizationConversationContent({
       ? { projectsDesktopTabs: false, onChatIdResolved: panelOptions.onChatIdResolved }
       : {}),
   })
-  const newDraftId = !compact && destinationMode === 'assistant' ? 'search-assistant' : 'home'
+  const newDraftId = !embedded && destinationMode === 'assistant' ? 'search-assistant' : 'home'
   const draftPrefix = panelOptions ? `${panelOptions.draftNamespace}:` : ''
   const initialDraftKey = `${draftPrefix}${userId}:organization:${organization.id}:${chatId ?? newDraftId}`
   const draftKey = `${draftPrefix}${userId}:organization:${organization.id}:${chat.resolvedChatId ?? chatId ?? newDraftId}`
@@ -225,7 +236,7 @@ function OrganizationConversationContent({
   const addResource = panel.addResourceFromUser
   /** Restore an explicitly selected results tab before the first turn; closing it clears the URL. */
   useEffect(() => {
-    if (compact || hasChat || !q.trim()) return
+    if (embedded || hasChat || !q.trim()) return
     const resource = createSearchResource({
       scope: { kind: 'organization', organizationId: organization.id },
       query: q.trim(),
@@ -248,7 +259,7 @@ function OrganizationConversationContent({
     controller.activeResourceParam,
     chat.resources,
     addResource,
-    compact,
+    embedded,
   ])
   const selectResource = async (ref: WorkspaceResourceRef) => {
     if (!ref.workspaceId) {
@@ -297,7 +308,7 @@ function OrganizationConversationContent({
   const fileDropTarget = useRef<HTMLElement>(null)
   const submission = useComposerSubmission({ mode: requestMode })
   const files = useFileAttachments({
-    fileDropTarget: compact ? fileDropTarget : undefined,
+    fileDropTarget: embedded ? fileDropTarget : undefined,
     disabled: submission.pending,
     userId,
     organizationId: organization.id,
@@ -348,7 +359,7 @@ function OrganizationConversationContent({
   }, [active, summaryRequest, onSummaryConsumed, sendMessage])
 
   useEffect(() => {
-    if (compact || chatId) return
+    if (embedded || chatId) return
     const handoff = MothershipHandoffStorage.consume(
       { organizationId: organization.id },
       undefined,
@@ -368,7 +379,7 @@ function OrganizationConversationContent({
         ...(handoff.assistantSearch ? { assistantSearch: handoff.assistantSearch } : {}),
       })
     }
-  }, [compact, chatId, organization.id, requestMode, sendMessage, assistantSearchLevel])
+  }, [embedded, chatId, organization.id, requestMode, sendMessage, assistantSearchLevel])
 
   const send = (
     message: string,
@@ -431,7 +442,7 @@ function OrganizationConversationContent({
       setRestoredContexts([])
       files.clearAttachedFiles()
     }
-    return panelOptions
+    return panelOptions?.prepareSubmission
       ? panelOptions.prepareSubmission(text.trim(), contexts, commit)
       : commit({ message: text.trim(), contexts })
   }
@@ -464,7 +475,7 @@ function OrganizationConversationContent({
     <Composer
       requestMode={requestMode}
       submission={submission}
-      compact={Boolean(panelOptions)}
+      compact={compact}
       attachments={panelOptions?.attachments}
       resourceActions={panelOptions?.resourceActions}
       toolbarActions={panelOptions?.toolbarActions}
@@ -513,7 +524,7 @@ function OrganizationConversationContent({
           <MothershipChat
             reserveResourceHeader={!header}
             onNavigateToChat={panelOptions?.onNavigateToChat}
-            layout={panelOptions ? 'copilot-view' : undefined}
+            layout={compact ? 'copilot-view' : undefined}
             onViewSources={(messageId, requestId) =>
               addResource({
                 type: 'sources',
@@ -545,7 +556,7 @@ function OrganizationConversationContent({
             initialScrollBlocked={!panelOptions && panel.initialScrollBlocked}
           />
         </AssistantActionReviewProvider>
-      ) : panelOptions ? (
+      ) : compact ? (
         <>
           <div className='flex flex-1 items-center justify-center px-5'>
             <h1 className='text-lg'>How can I help?</h1>
@@ -570,7 +581,7 @@ function OrganizationConversationContent({
                 onSelectPrompt={(prompt) => setDraft(mentionifyIntegrations(prompt))}
               />
             ) : (
-              <GetStarted />
+              !embedded && <GetStarted />
             )}
           </div>
         </OrganizationLanding>

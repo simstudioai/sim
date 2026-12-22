@@ -17,6 +17,15 @@ import { buildIntegrationToolSchemas } from '@/lib/mothership/chat/payload'
 import { projectIntegrationCatalog } from '@/lib/mothership/integrations/application/catalog'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { OPERATION_SUBBLOCK_ID } from '@/lib/permission-groups/operation-access'
+import {
+  assertPermissionsAllowed,
+  CustomToolsNotAllowedError,
+  IntegrationNotAllowedError,
+  McpToolsNotAllowedError,
+  SkillsNotAllowedError,
+  ToolNotAllowedError,
+  validateBlockType,
+} from '@/lib/permission-groups/permission-check'
 import { getSkillUseCase } from '@/lib/skills/application/use-cases'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { workflowOperations } from '@/lib/workflows/application/operations'
@@ -29,15 +38,6 @@ import { resolveBlockToolId } from '@/lib/workflows/tool-input/identity'
 import { resolveAgentToolUsageControl } from '@/lib/workflows/tool-input/usage-control'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
 import { getBlock } from '@/blocks/registry'
-import {
-  assertPermissionsAllowed,
-  CustomToolsNotAllowedError,
-  IntegrationNotAllowedError,
-  McpToolsNotAllowedError,
-  SkillsNotAllowedError,
-  ToolNotAllowedError,
-  validateBlockType,
-} from '@/ee/access-control/utils/permission-check'
 import { AGENT } from '@/executor/constants'
 import { createEnvVarPattern, createReferencePattern } from '@/executor/utils/reference-validation'
 import { assignProviderToolIdentities } from '@/providers/tool-identity'

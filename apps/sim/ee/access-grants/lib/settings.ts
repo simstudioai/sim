@@ -1,9 +1,9 @@
+import { LIST_FIELD_LABELS } from '@/lib/access-requests/targets'
 import type { BooleanPermissionGroupConfigKey } from '@/lib/permission-groups/features'
 import {
   PERMISSION_GROUP_FIELDS,
   type PermissionGroupConfigKey,
 } from '@/lib/permission-groups/fields'
-import { LIST_FIELD_LABELS } from '@/ee/access-requests/lib/targets'
 
 /**
  * Names for the settings that are not a platform feature's on/off switch: the list settings

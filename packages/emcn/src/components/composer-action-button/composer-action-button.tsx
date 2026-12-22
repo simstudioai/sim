@@ -11,7 +11,6 @@ const composerActionButtonVariants = cva(
       size: {
         sm: 'size-[22px]',
         md: 'size-[28px] border-0',
-        lg: 'size-[30px] border-0',
       },
       active: {
         true: 'bg-[#383838] dark:bg-[#E0E0E0]',
@@ -20,7 +19,7 @@ const composerActionButtonVariants = cva(
     },
     compoundVariants: [
       {
-        size: ['md', 'lg'],
+        size: 'md',
         active: true,
         className:
           'group-hover/composer-action:bg-[#575757] dark:group-hover/composer-action:bg-[#CFCFCF]',
@@ -39,7 +38,7 @@ const composerActionButtonVariants = cva(
 export interface ComposerActionButtonProps extends Omit<ButtonProps, 'variant' | 'size'> {
   /** Accessible name for the caller's icon action. */
   'aria-label': string
-  /** 28px by default; `lg` is the chat composer's 30px; `sm` retains compact chat's 22px geometry and hover treatment. */
+  /** 28px by default; `sm` retains compact chat's 22px geometry and hover treatment. */
   size?: NonNullable<VariantProps<typeof composerActionButtonVariants>['size']>
   /**
    * Whether to show the active fill. Independent of `disabled`: a populated composer

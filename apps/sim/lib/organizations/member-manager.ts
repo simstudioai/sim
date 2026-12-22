@@ -18,8 +18,8 @@ import { deliverRunStops } from '@/lib/mothership/request/application/stop-deliv
 import { requireMemberManagementAuthority } from '@/lib/organizations/members/authority'
 import { changeMemberRoleTx, changeMemberSeatClassTx } from '@/lib/organizations/members/lifecycle'
 import { findOrganizationMemberRecord } from '@/lib/organizations/queries'
+import { assertMembershipNotScimManaged } from '@/lib/scim/managed-membership'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
-import { assertMembershipNotScimManaged } from '@/ee/scim/lib/managed-membership'
 
 const logger = createLogger('OrganizationMemberManager')
 

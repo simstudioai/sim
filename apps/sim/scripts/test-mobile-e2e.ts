@@ -43,8 +43,8 @@ if (webkitEndpoint !== undefined) {
   new URL(webkitEndpoint)
   assert.equal(
     toRecord(createRequire(import.meta.url)('@playwright/test/package.json')).version,
-    '1.64.1',
-    'The remote WebKit image requires Playwright 1.64.1'
+    '1.66.1',
+    'The remote WebKit image requires Playwright 1.66.1'
   )
 }
 

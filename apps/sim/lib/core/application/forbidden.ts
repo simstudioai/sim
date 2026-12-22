@@ -1,6 +1,14 @@
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 /**
+ * What a caller is told when it is not a member of an organization, or the organization does not
+ * exist: one answer for both, so it never confirms an organization exists, while telling someone
+ * signed in with the wrong account what to change.
+ */
+export const ORGANIZATION_NOT_FOUND_FOR_ACCOUNT =
+  'Organization not found for this account. Switch to an account that belongs to the organization.'
+
+/**
  * The closed set of machine-readable causes a `403` may carry in
  * `error.details.code`.
  *
