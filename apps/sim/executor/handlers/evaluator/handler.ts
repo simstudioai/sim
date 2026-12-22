@@ -30,7 +30,6 @@ import {
 import type { BlockHandler, BlockNodeMetadata, ExecutionContext } from '@/executor/types'
 import { isJSONString, parseJSON, stringifyJSON } from '@/executor/utils/json'
 import { executeModelRequestWithFallbacks } from '@/executor/utils/model-fallback-request'
-import { projectResolvedSecretDiagnosticError } from '@/executor/utils/resolved-secret-content-projection'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
 import type { ResolvedSecretInputPath } from '@/executor/utils/resolved-secret-trace-registry'
 import { resolveProxiedModelCost } from '@/providers/cost-policy'
@@ -203,77 +202,67 @@ export class EvaluatorBlockHandler implements BlockHandler {
     await validateModelProvider(ctx.userId, ctx.workspaceId, model, ctx)
     const providerId = getProviderFromModel(model)
 
-    try {
-      const providerRequest: ProviderRequest = {
-        model,
-        ...modelRequest,
-        apiKey: evaluatorConfig.apiKey,
-        azureEndpoint: inputs.azureEndpoint,
-        azureApiVersion: inputs.azureApiVersion,
-        vertexProject: evaluatorConfig.vertexProject,
-        vertexLocation: evaluatorConfig.vertexLocation,
-        bedrockAccessKeyId: evaluatorConfig.bedrockAccessKeyId,
-        bedrockSecretKey: evaluatorConfig.bedrockSecretKey,
-        bedrockRegion: evaluatorConfig.bedrockRegion,
-        workflowId: ctx.workflowId,
-        workspaceId: ctx.workspaceId,
-      }
+    const providerRequest: ProviderRequest = {
+      model,
+      ...modelRequest,
+      apiKey: evaluatorConfig.apiKey,
+      azureEndpoint: inputs.azureEndpoint,
+      azureApiVersion: inputs.azureApiVersion,
+      vertexProject: evaluatorConfig.vertexProject,
+      vertexLocation: evaluatorConfig.vertexLocation,
+      bedrockAccessKeyId: evaluatorConfig.bedrockAccessKeyId,
+      bedrockSecretKey: evaluatorConfig.bedrockSecretKey,
+      bedrockRegion: evaluatorConfig.bedrockRegion,
+      workflowId: ctx.workflowId,
+      workspaceId: ctx.workspaceId,
+    }
 
-      const { result, usedFallback } = await executeModelRequestWithFallbacks({
-        block,
-        configuredModel: evaluatorConfig.model,
-        fallbackModels: isDecision ? undefined : inputs.fallbackModels,
-        fallbackSystemPrompt,
-        autoBackups: autoRouting?.backups,
-        retry: nodeMetadata?.retry,
-        ctx,
-        providerId,
-        request: providerRequest,
-        resolvedSecretTraceRegistry: modelInputProjection.registry,
-        credentials: { inputs: evaluatorConfig, callerLabel: 'vertex-evaluator' },
-      })
+    const { result, usedFallback } = await executeModelRequestWithFallbacks({
+      block,
+      configuredModel: evaluatorConfig.model,
+      fallbackModels: isDecision ? undefined : inputs.fallbackModels,
+      fallbackSystemPrompt,
+      autoBackups: autoRouting?.backups,
+      retry: nodeMetadata?.retry,
+      ctx,
+      providerId,
+      request: providerRequest,
+      resolvedSecretTraceRegistry: modelInputProjection.registry,
+      credentials: { inputs: evaluatorConfig, callerLabel: 'vertex-evaluator' },
+    })
 
-      const metricResults = readAnswers(result)
-      const results = Object.fromEntries(
-        plans.map((plan, index) => [plan.key, metricResults[index]])
-      )
-      const resultEntries = Object.entries(results)
+    const metricResults = readAnswers(result)
+    const results = Object.fromEntries(plans.map((plan, index) => [plan.key, metricResults[index]]))
+    const resultEntries = Object.entries(results)
 
-      const inputTokens = result.tokens?.input || DEFAULTS.TOKENS.PROMPT
-      const outputTokens = result.tokens?.output || DEFAULTS.TOKENS.COMPLETION
+    const inputTokens = result.tokens?.input || DEFAULTS.TOKENS.PROMPT
+    const outputTokens = result.tokens?.output || DEFAULTS.TOKENS.COMPLETION
 
-      const cost = addAutoRoutingCost(
-        resolveProxiedModelCost(result.cost),
-        autoRouting?.billableRoutingCost ?? 0
-      )
+    const cost = addAutoRoutingCost(
+      resolveProxiedModelCost(result.cost),
+      autoRouting?.billableRoutingCost ?? 0
+    )
 
-      return {
-        content: inputs.content,
-        model: autoRouting && !usedFallback ? SIM_AUTO_MODEL_ID : result.model,
-        tokens: {
-          input: inputTokens,
-          output: outputTokens,
-          total: result.tokens?.total || DEFAULTS.TOKENS.TOTAL,
-        },
-        cost: {
-          input: cost.input,
-          output: cost.output,
-          total: cost.total,
-          ...(cost.routing === undefined ? {} : { routing: cost.routing }),
-        },
-        passed: resultEntries.every(([, metric]) => metric.passed !== false),
-        results,
-        // Last, so a saved metric named like an output still overrides it as it always has.
-        ...Object.fromEntries(
-          resultEntries.map(([key, metric]) => [key, metric.label ?? metric.score])
-        ),
-      }
-    } catch (error) {
-      logger.error(
-        'Evaluator execution failed',
-        projectResolvedSecretDiagnosticError(error, ctx.resolvedSecretTraceRegistry)
-      )
-      throw error
+    return {
+      content: inputs.content,
+      model: autoRouting && !usedFallback ? SIM_AUTO_MODEL_ID : result.model,
+      tokens: {
+        input: inputTokens,
+        output: outputTokens,
+        total: result.tokens?.total || DEFAULTS.TOKENS.TOTAL,
+      },
+      cost: {
+        input: cost.input,
+        output: cost.output,
+        total: cost.total,
+        ...(cost.routing === undefined ? {} : { routing: cost.routing }),
+      },
+      passed: resultEntries.every(([, metric]) => metric.passed !== false),
+      results,
+      // Last, so a saved metric named like an output still overrides it as it always has.
+      ...Object.fromEntries(
+        resultEntries.map(([key, metric]) => [key, metric.label ?? metric.score])
+      ),
     }
   }
 

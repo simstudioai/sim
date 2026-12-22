@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { getApiKeyWithBYOK, MissingApiKeyError } from '@/lib/api-key/byok'
+import { getApiKeyWithBYOK, MissingApiKeyError, type ProviderKeySource } from '@/lib/api-key/byok'
 import { HostedKeyRequiresPaidPlanError } from '@/lib/billing/core/hosted-key-access'
 import { env, envNumber } from '@/lib/core/config/env'
 import type { ConversationUsageTotal } from '@/lib/memory/conversation-types'
@@ -38,6 +38,7 @@ import {
   type ProviderFileRemoval,
   uploadLargeFilesToProvider,
 } from '@/providers/file-attachments.server'
+import { attributeProviderKeyRejection } from '@/providers/key-rejection'
 import {
   getModelSuccessor,
   isEvaluationModel,
@@ -302,6 +303,7 @@ export async function executeProviderRequest(
 
   let resolvedRequest: ProviderRequest = { ...sanitizeRequest(request), byokBaseUrl: undefined }
   let isBYOK = false
+  let keySource: ProviderKeySource | undefined
 
   if (request.workspaceId) {
     try {
@@ -319,6 +321,7 @@ export async function executeProviderRequest(
         byokBaseUrl: result.baseUrl ?? undefined,
       }
       isBYOK = result.isBYOK
+      keySource = result.source
       logger.info('API key resolved', {
         provider: providerId,
         model: request.model,
@@ -491,6 +494,7 @@ export async function executeProviderRequest(
       )
       return await provider.executeRequest(modelSafeRequest)
     } catch (error) {
+      attributeProviderKeyRejection(error, keySource)
       await releaseHeldCallCost(requestRuntimeContext)
       throw error
     } finally {

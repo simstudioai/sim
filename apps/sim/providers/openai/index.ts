@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
 import { executeEvaluation } from '@/providers/evaluation/execute'
@@ -24,7 +25,7 @@ export const openaiProvider: ProviderConfig = {
     if (request.evaluation) return executeEvaluation(request, openaiDecisionsAdapter)
 
     if (!request.apiKey) {
-      throw new Error('API key is required for OpenAI')
+      throw new UserFailure('API key is required for OpenAI')
     }
 
     return executeResponsesProviderRequest(request, {

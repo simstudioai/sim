@@ -1,4 +1,4 @@
-import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing'
+import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import {
@@ -35,6 +35,7 @@ vi.mock(
 
 vi.mock('@/tools', () => toolsMock)
 
+import { classifyFailure } from '@/lib/core/errors/failure-log'
 import type { AgentTurnState } from '@/lib/memory/conversation-types'
 import { AgentTurnStateMachine } from '@/lib/memory/turn-state'
 import type { ExecutionContext, NormalizedBlockOutput, StreamingExecution } from '@/executor/types'
@@ -917,6 +918,45 @@ describe('executeProviderRequest — retired models', () => {
 
     expect(mockGetApiKeyWithBYOK.mock.calls[0][1]).toBe(successor)
     expect(mockExecuteRequest.mock.calls[0][0]).toMatchObject({ model: successor, maxTokens: cap })
+  })
+})
+
+describe('executeProviderRequest — rejected key attribution', () => {
+  afterEach(resetEnvFlagsMock)
+
+  const keyRejection = () =>
+    Object.assign(new Error('Incorrect API key provided'), {
+      name: 'ProviderError',
+      cause: Object.assign(new Error('Incorrect API key provided'), { status: 401 }),
+    })
+
+  async function rejectionOn(source: string, hosted: boolean, rejection: unknown = keyRejection()) {
+    setEnvFlags({ isHosted: hosted })
+    mockGetApiKeyWithBYOK.mockResolvedValueOnce({ apiKey: 'sk-key', isBYOK: false, source })
+    mockExecuteRequest.mockRejectedValueOnce(rejection)
+    return executeProviderRequest('openai', { model: 'gpt-4o', workspaceId: 'ws-1' }).catch(
+      (error: unknown) => error
+    )
+  }
+
+  it.each([
+    ['a workspace BYOK key', 'workspace', true],
+    ['a key from the block field', 'caller', true],
+    ["a self-hosted deployment's env key", 'deployment', false],
+  ])("logs the provider's rejection of %s as the author's failure", async (_, source, hosted) => {
+    expect(classifyFailure(await rejectionOn(source, hosted))).toBe('user')
+  })
+
+  it.each([
+    ["Sim's hosted key", 'hosted'],
+    ["the deployment's own key on hosted Sim", 'deployment'],
+  ])("keeps the provider's rejection of %s internal so it pages", async (_, source) => {
+    expect(classifyFailure(await rejectionOn(source, true))).toBe('internal')
+  })
+
+  it('leaves a provider failure that is not a key rejection to its own status', async () => {
+    const outage = Object.assign(new Error('Service unavailable'), { status: 503 })
+    expect(classifyFailure(await rejectionOn('workspace', true, outage))).toBe('third_party_server')
   })
 })
 

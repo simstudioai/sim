@@ -3,6 +3,7 @@ import type { RawMessageStreamEvent } from '@anthropic-ai/sdk/resources/messages
 import type { Logger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import type { IterationToolCall, NormalizedBlockOutput, StreamingExecution } from '@/executor/types'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
 import { convertAnthropicRequestHistory } from '@/providers/anthropic/request-history'
@@ -166,7 +167,7 @@ export async function executeAnthropicProviderRequest(
   const { logger, providerId, providerLabel } = config
 
   if (!request.apiKey) {
-    throw new Error(`API key is required for ${providerLabel}`)
+    throw new UserFailure(`API key is required for ${providerLabel}`)
   }
 
   const modelId = request.model
