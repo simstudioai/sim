@@ -1492,7 +1492,6 @@ export function useChat(
   const {
     data: chatHistory,
     isPending: isChatHistoryPending,
-    error: chatHistoryError,
     isLoadingError: isChatHistoryLoadError,
     refetch: refetchChatHistory,
   } = useMothershipChatHistory(resolvedChatId)
@@ -3841,7 +3840,6 @@ export function useChat(
         role: 'user',
         requestMode: options?.requestMode ?? 'agent',
         content: message,
-        timestamp: cachedUserMsg.timestamp,
         attachments: userAttachments,
         fileAttachments,
         ...(messageContexts && messageContexts.length > 0 ? { contexts: messageContexts } : {}),
@@ -5382,7 +5380,9 @@ export function useChat(
       const queueState = useMothershipQueueStore.getState()
       const chatKey = chatKeyRef.current
       const queue = queueState.queues[chatKey]
-      const msg = id === undefined ? queue?.[0] : queue?.find((queued) => queued.id === id)
+      /** With no id, the next message that would go out: a refused one waits for the user. */
+      const msg =
+        id === undefined ? queue?.find(holdsPlace) : queue?.find((queued) => queued.id === id)
       if (!msg || queueState.editing[chatKey] === msg.id) return
       if (queuedMessageDispatchIds.has(msg.id)) return
       if (chatPlanRequired) {
@@ -5646,7 +5646,9 @@ export function useChat(
     isSending,
     error:
       error ??
-      (chatHistoryError && (!isChatHistoryLoadError || messages.length > 0)
+      /* A failed first read with nothing on screen shows the Retry screen instead; a failed
+         background refresh keeps the transcript that is already showing, so it says nothing. */
+      (isChatHistoryLoadError && messages.length > 0
         ? 'Failed to load chat history. Refresh to try again.'
         : null),
     resolvedChatId,
