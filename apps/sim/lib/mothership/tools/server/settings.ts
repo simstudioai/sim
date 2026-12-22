@@ -39,7 +39,10 @@ import {
   parseSettingsArguments,
   settingsWorkspaceId,
 } from '@/lib/mothership/tools/server/settings-operation'
-import { settingsOperations } from '@/lib/mothership/tools/server/settings-operations'
+import {
+  loadDataDrains,
+  settingsOperations,
+} from '@/lib/mothership/tools/server/settings-operations'
 import { readSettingsDomains } from '@/lib/mothership/tools/server/settings-security'
 import { readSettingsSimLinks } from '@/lib/mothership/tools/server/settings-sim-links'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -201,10 +204,7 @@ const adapters: Record<string, SettingAdapter> = {
   },
   'organization/data-drains': {
     get: async (context) => {
-      const [{ listDataDrains }, { projectDataDrainForTool }] = await Promise.all([
-        import('@/ee/data-drains/application/drains'),
-        import('@/ee/data-drains/application/tool-projection'),
-      ])
+      const { listDataDrains, projectDataDrainForTool } = await loadDataDrains()
       return {
         drains: (
           await listDataDrains.execute({

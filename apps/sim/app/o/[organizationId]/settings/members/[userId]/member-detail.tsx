@@ -46,8 +46,9 @@ import { useOrganizationRosterMember } from '@/hooks/queries/organization'
 import { useMemberWorkspaceLookup } from '@/hooks/queries/organization-workspaces'
 
 /** Loaded only where the grants section is available. */
-const GrantRows = dynamic(() =>
-  import('@/ee/access-grants/components/grant-rows').then((m) => m.GrantRows)
+const GrantRows = dynamic(
+  () => import('@/ee/access-grants/components/grant-rows').then((m) => m.GrantRows),
+  { loading: () => null }
 )
 
 const logger = createLogger('OrganizationMemberDetail')

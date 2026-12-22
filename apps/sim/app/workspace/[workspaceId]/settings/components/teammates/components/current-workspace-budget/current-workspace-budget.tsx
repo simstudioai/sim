@@ -9,10 +9,12 @@ import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/componen
 import { useWorkspaceBudget } from '@/hooks/queries/workspace-budgets'
 
 /** Loaded only for a workspace that has a budget, which only an Enterprise organization sets. */
-const WorkspaceBudgetMeter = dynamic(() =>
-  import('@/ee/organization-usage/components/workspace-budget-meter').then(
-    (m) => m.WorkspaceBudgetMeter
-  )
+const WorkspaceBudgetMeter = dynamic(
+  () =>
+    import('@/ee/organization-usage/components/workspace-budget-meter').then(
+      (m) => m.WorkspaceBudgetMeter
+    ),
+  { loading: () => null }
 )
 
 interface CurrentWorkspaceBudgetProps {

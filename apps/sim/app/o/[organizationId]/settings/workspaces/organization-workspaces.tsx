@@ -42,10 +42,12 @@ import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 /** Loaded only when an admin who can manage budgets opens one. */
-const WorkspaceBudgetModal = dynamic(() =>
-  import('@/ee/organization-usage/components/workspace-budget-modal').then(
-    (m) => m.WorkspaceBudgetModal
-  )
+const WorkspaceBudgetModal = dynamic(
+  () =>
+    import('@/ee/organization-usage/components/workspace-budget-modal').then(
+      (m) => m.WorkspaceBudgetModal
+    ),
+  { loading: () => null }
 )
 
 const GROUP_OPTIONS = [

@@ -88,6 +88,15 @@ function dates<T extends { startDate?: string; endDate?: string }>(input: T) {
 }
 
 /** Collection actions are selected from code, never arbitrary routes, operation IDs or permission tags. */
+/** Data drains are an enterprise feature, so their code loads only when a drain is read or changed. */
+export async function loadDataDrains() {
+  const [drains, projection] = await Promise.all([
+    import('@/ee/data-drains/application/drains'),
+    import('@/ee/data-drains/application/tool-projection'),
+  ])
+  return { ...drains, ...projection }
+}
+
 export const settingsOperations: Record<string, Record<string, SettingsOperation>> = {
   'workspace/custom-blocks': customBlockSettingsActions,
   'organization/sso': organizationDomainSettingsActions,
@@ -194,10 +203,7 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
       'read',
       z.strictObject({ drainId: z.string().min(1) }),
       async (context, input) => {
-        const [{ getDataDrain }, { projectDataDrainForTool }] = await Promise.all([
-          import('@/ee/data-drains/application/drains'),
-          import('@/ee/data-drains/application/tool-projection'),
-        ])
+        const { getDataDrain, projectDataDrainForTool } = await loadDataDrains()
         return projectDataDrainForTool(
           await getDataDrain.execute({
             principal: context.principal,
@@ -207,11 +213,8 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
       }
     ),
     update: deferredSettingsOperation('write', async () => {
-      const [{ updateDataDrain }, { dataDrainToolPatchSchema, projectDataDrainForTool }] =
-        await Promise.all([
-          import('@/ee/data-drains/application/drains'),
-          import('@/ee/data-drains/application/tool-projection'),
-        ])
+      const { updateDataDrain, dataDrainToolPatchSchema, projectDataDrainForTool } =
+        await loadDataDrains()
       return {
         schema: z.strictObject({ drainId: z.string().min(1), changes: dataDrainToolPatchSchema }),
         execute: async (context, { drainId, changes }) =>
@@ -227,7 +230,7 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
       'write',
       z.strictObject({ drainId: z.string().min(1) }),
       async (context, input) => {
-        const { deleteDataDrain } = await import('@/ee/data-drains/application/drains')
+        const { deleteDataDrain } = await loadDataDrains()
         return {
           deleted: (
             await deleteDataDrain.execute({
@@ -245,10 +248,7 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
         limit: z.number().int().min(1).max(200).default(25),
       }),
       async (context, input) => {
-        const [{ listDataDrainRuns }, { projectDataDrainRunForTool }] = await Promise.all([
-          import('@/ee/data-drains/application/drains'),
-          import('@/ee/data-drains/application/tool-projection'),
-        ])
+        const { listDataDrainRuns, projectDataDrainRunForTool } = await loadDataDrains()
         return (
           await listDataDrainRuns.execute({
             principal: context.principal,
@@ -261,7 +261,7 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
       'write',
       z.strictObject({ drainId: z.string().min(1) }),
       async (context, input) => {
-        const { runDataDrain } = await import('@/ee/data-drains/application/drains')
+        const { runDataDrain } = await loadDataDrains()
         return {
           status: 'queued',
           jobId: (
@@ -277,7 +277,7 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
       'read',
       z.strictObject({ drainId: z.string().min(1) }),
       async (context, input) => {
-        const { testDataDrain } = await import('@/ee/data-drains/application/drains')
+        const { testDataDrain } = await loadDataDrains()
         const result = await testDataDrain.execute({
           principal: context.principal,
           input: { ...input, organizationId: settingsOrganizationId(context) },

@@ -35,7 +35,7 @@ import { useGitHubStars } from '@/hooks/queries/github-stars'
 import { useMobileViewport } from '@/hooks/use-mobile-viewport'
 
 /** Loaded only for a chat that requires SSO. */
-const SSOAuth = dynamic(() => import('@/ee/sso/components/sso-auth'))
+const SSOAuth = dynamic(() => import('@/ee/sso/components/sso-auth'), { loading: () => null })
 
 const logger = createLogger('ChatClient')
 

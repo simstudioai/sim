@@ -430,7 +430,6 @@
     "slack-search"
   ],
   "apps/sim/lib/mothership/tools/server/settings.ts": [
-    "data-drains",
     "organization-usage",
     "slack-search"
   ],
