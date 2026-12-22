@@ -3788,6 +3788,13 @@
       "when": 1797880635395,
       "tag": "0541_member_seat_class",
       "breakpoints": true
+    },
+    {
+      "idx": 542,
+      "version": "7",
+      "when": 1797911188333,
+      "tag": "0542_drop_permission_group_legacy_columns",
+      "breakpoints": true
     }
   ]
 }
