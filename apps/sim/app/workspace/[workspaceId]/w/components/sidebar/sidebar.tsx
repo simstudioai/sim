@@ -1711,7 +1711,6 @@ export const Sidebar = memo(function Sidebar({
                                       aria-label='More actions'
                                       variant='quiet'
                                       size='icon'
-                                      className='size-6'
                                       disabled={!canEdit}
                                     >
                                       {isImporting || isCreatingFolder ? (
@@ -1726,7 +1725,7 @@ export const Sidebar = memo(function Sidebar({
                                   <p>More actions</p>
                                 </Tooltip.Content>
                               </Tooltip.Root>
-                              <DropdownMenuContent align='start' sideOffset={8} className='w-60'>
+                              <DropdownMenuContent align='start' sideOffset={8} width='menu'>
                                 <DropdownMenuItem
                                   onSelect={handleImportWorkflow}
                                   disabled={!canEdit || isImporting}
@@ -1751,7 +1750,6 @@ export const Sidebar = memo(function Sidebar({
                                   }
                                   variant='quiet'
                                   size='icon'
-                                  className='size-6'
                                   onClick={handleCreateWorkflow}
                                   disabled={isCreatingWorkflow || !canEdit}
                                 >

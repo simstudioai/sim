@@ -39,7 +39,7 @@ export function NavItemContextMenu({
         align='start'
         side='bottom'
         sideOffset={4}
-        className='w-60'
+        width='menu'
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
         <DropdownMenuItem

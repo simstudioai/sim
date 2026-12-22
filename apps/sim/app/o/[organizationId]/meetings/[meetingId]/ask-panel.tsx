@@ -72,7 +72,7 @@ function AskComposer({
         submitControl={
           answering ? (
             <ComposerActionButton type='button' aria-label='Stop answering' active onClick={onStop}>
-              <StopFilled className='block size-[14px] fill-white dark:fill-black' />
+              <StopFilled className='block size-[14px] fill-[var(--text-inverse)]' />
             </ComposerActionButton>
           ) : (
             <ComposerActionButton
@@ -82,7 +82,7 @@ function AskComposer({
               disabled={!canAsk}
               onClick={() => onAsk(question)}
             >
-              <ArrowUp className='block size-[16px] text-white dark:text-black' />
+              <ArrowUp className='block size-[16px] text-[var(--text-inverse)]' />
             </ComposerActionButton>
           )
         }

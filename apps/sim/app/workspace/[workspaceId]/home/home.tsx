@@ -404,8 +404,8 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
           </div>
         )}
         {showEmptyState ? (
-          <div className='h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto px-3 pt-14 pb-8 md:px-12 md:py-[54px]'>
-            <div className='mx-auto flex w-full max-w-[81rem] flex-col'>
+          <div className='h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto px-3 pt-14 pb-8 md:px-page-inline md:py-page-block'>
+            <div className='mx-auto flex w-full max-w-page flex-col'>
               <HomeHeader firstName={firstName || undefined} wordmark />
               <ChatPlanNotice />
               <div

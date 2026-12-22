@@ -13,7 +13,7 @@ paths:
 
 Workspace and organization `settings/[section]/layout.tsx` own page chrome via
 `SettingsHeaderShell` — a fixed header bar (a left back chip + right-aligned
-action chips), a scroll region, and a centered `max-w-[81rem]` content column led
+action chips), a scroll region, and a centered `max-w-page` content column led
 by a **title + description from navigation metadata**. The chrome stays mounted
 across section navigation. Its routed title and description are available before
 the section body resolves. Each section renders through the **`SettingsPanel`**
@@ -27,8 +27,8 @@ shell (fed through `SettingsPanel`):
 
 - `<div className='flex h-full flex-col bg-[var(--bg)]'>` shell
 - the header bar — compose `PAGE_HEADER_BAR` (`@/components/page-header-bar`); never rewrite its padding
-- the scroll container (`min-h-0 flex-1 overflow-y-auto px-4 md:px-12 [scrollbar-gutter:stable_both-edges]`)
-- the content column (`mx-auto … max-w-[81rem] … gap-8 pb-[54px]`): the platform page frame, 48px inline padding and 32px between header, search and content blocks
+- the scroll container (`min-h-0 flex-1 overflow-y-auto px-4 md:px-page-inline [scrollbar-gutter:stable_both-edges]`)
+- the content column (`mx-auto … max-w-page … gap-8 pb-page-block`): the platform page frame, 48px inline padding and 32px between header, search and content blocks
 - a title block, 2px apart (`gap-0.5`): `<h1 className='font-medium text-2xl tracking-[-0.02em] text-[var(--text-primary)]'>` (a detail sub-view with `back` drops to `font-medium text-lg`) + `<p className='text-[var(--text-muted)] text-sm'>`
 - the page-level search input
 

@@ -209,7 +209,8 @@ export const SkillsMenuDropdown = React.memo(
           sideOffset={8}
           avoidCollisions
           collisionPadding={8}
-          className='flex w-60 max-w-[calc(100vw-32px)] flex-col overflow-hidden'
+          width='menu'
+          className='flex max-w-[calc(100vw-32px)] flex-col overflow-hidden'
           onCloseAutoFocus={handleCloseAutoFocus}
           onOpenAutoFocus={handleOpenAutoFocus}
         >

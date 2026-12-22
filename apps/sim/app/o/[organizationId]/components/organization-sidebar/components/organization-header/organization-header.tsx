@@ -173,7 +173,8 @@ export function OrganizationHeader({
           align='start'
           side='bottom'
           sideOffset={8}
-          className='w-60 max-w-[calc(100vw-24px)]'
+          width='menu'
+          className='max-w-[calc(100vw-24px)]'
           onPointerMoveCapture={draftName !== null ? holdRowFocus : undefined}
           onPointerOutCapture={draftName !== null ? holdRowFocus : undefined}
         >

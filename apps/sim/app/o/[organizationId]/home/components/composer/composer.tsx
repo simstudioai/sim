@@ -294,7 +294,7 @@ export function Composer({
   )
   const submitControl = isSending ? (
     <ComposerActionButton type='button' onClick={onStop} aria-label='Stop generation' active>
-      <StopFilled className='block size-[14px] fill-white dark:fill-black' />
+      <StopFilled className='block size-[14px] fill-[var(--text-inverse)]' />
     </ComposerActionButton>
   ) : (
     <ComposerActionButton
@@ -304,7 +304,7 @@ export function Composer({
       aria-label='Send'
       active={canSubmit}
     >
-      <ArrowUp className='block size-[16px] text-white dark:text-black' />
+      <ArrowUp className='block size-[16px] text-[var(--text-inverse)]' />
     </ComposerActionButton>
   )
 

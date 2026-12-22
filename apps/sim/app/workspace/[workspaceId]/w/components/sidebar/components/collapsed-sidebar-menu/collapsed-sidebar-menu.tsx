@@ -284,7 +284,8 @@ export function CollapsedSidebarMenu({
       <DropdownMenuContent
         side='right'
         align='start'
-        className={cn('w-60', SIDEBAR_NO_MOTION_CLASS)}
+        width='menu'
+        className={SIDEBAR_NO_MOTION_CLASS}
         sideOffset={8}
         {...hover.contentProps}
         onPointerMoveCapture={isEditing ? holdRowFocus : undefined}

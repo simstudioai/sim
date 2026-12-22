@@ -606,7 +606,8 @@ export function AddResourceDropdown({
         ref={contentRef}
         align='start'
         sideOffset={8}
-        className='flex w-60 flex-col overflow-hidden'
+        width='menu'
+        className='flex flex-col overflow-hidden'
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
         {suppliedWorkspaceId ? (
