@@ -30,86 +30,82 @@ export function SearchLandingHistory({
   return (
     <div className='relative w-full min-w-0'>
       {children}
-      <div className='relative md:absolute md:inset-x-0 md:top-full'>
-        {(sources.length > 0 || queries.length > 0) && (
-          <section aria-label='Recent activity' className='mt-6 px-2'>
-            <div className='mb-2 flex flex-wrap items-center justify-between gap-2'>
-              <div role='group' aria-label='History type' className='flex items-center gap-1'>
-                <Chip
-                  active={selected === 'sources'}
-                  aria-pressed={selected === 'sources'}
-                  onClick={() => setSelection('sources')}
-                >
-                  Recently viewed
-                </Chip>
-                <Chip
-                  active={selected === 'queries'}
-                  aria-pressed={selected === 'queries'}
-                  onClick={() => setSelection('queries')}
-                >
-                  Recent searches
-                </Chip>
-              </div>
+      {(sources.length > 0 || queries.length > 0) && (
+        <section aria-label='Recent activity' className='mt-8 px-2'>
+          <div className='mb-2 flex flex-wrap items-center justify-between gap-2'>
+            <div role='group' aria-label='History type' className='flex items-center gap-0.5'>
               <Chip
-                disabled={clear.isPending}
-                onClick={() =>
-                  clear.mutate(undefined, { onError: (error) => toast.error(error.message) })
-                }
+                active={selected === 'sources'}
+                aria-pressed={selected === 'sources'}
+                onClick={() => setSelection('sources')}
               >
-                Clear history
+                Recently viewed
+              </Chip>
+              <Chip
+                active={selected === 'queries'}
+                aria-pressed={selected === 'queries'}
+                onClick={() => setSelection('queries')}
+              >
+                Recent searches
               </Chip>
             </div>
-            <div className='grid grid-cols-1'>
-              <div
-                className={cn(
-                  'col-start-1 row-start-1 min-w-0',
-                  selected !== 'sources' && 'invisible'
-                )}
-                inert={selected !== 'sources'}
-                aria-hidden={selected !== 'sources'}
-              >
-                {sources.length > 0 ? (
-                  sources.map((source) => <SourceCard key={source.url} source={source} dense />)
-                ) : (
-                  <p className='px-2 py-2 text-small text-[var(--text-tertiary)]'>
-                    No recently viewed sources
-                  </p>
-                )}
-              </div>
-              <div
-                className={cn(
-                  'col-start-1 row-start-1 min-w-0',
-                  selected !== 'queries' && 'invisible'
-                )}
-                inert={selected !== 'queries'}
-                aria-hidden={selected !== 'queries'}
-              >
-                {queries.length > 0 ? (
-                  queries.map(({ query }) => (
-                    <div key={query} className='py-1'>
-                      <Chip fullWidth leftIcon={Clock} onClick={() => onSearch(query)}>
-                        {query}
-                      </Chip>
-                    </div>
-                  ))
-                ) : (
-                  <p className='px-2 py-2 text-small text-[var(--text-tertiary)]'>
-                    No recent searches
-                  </p>
-                )}
-              </div>
-            </div>
-          </section>
-        )}
-        {history.isError && (
-          <div className='mt-6 flex items-center gap-2 px-4 text-small text-[var(--text-tertiary)]'>
-            Failed to load recent activity
-            <Chip onClick={() => void history.refetch()} disabled={history.isFetching}>
-              Try again
+            <Chip
+              disabled={clear.isPending}
+              onClick={() =>
+                clear.mutate(undefined, { onError: (error) => toast.error(error.message) })
+              }
+            >
+              Clear history
             </Chip>
           </div>
-        )}
-      </div>
+          <div className='grid grid-cols-1'>
+            <div
+              className={cn(
+                'col-start-1 row-start-1 min-w-0',
+                selected !== 'sources' && 'invisible'
+              )}
+              inert={selected !== 'sources'}
+              aria-hidden={selected !== 'sources'}
+            >
+              {sources.length > 0 ? (
+                sources.map((source) => <SourceCard key={source.url} source={source} dense />)
+              ) : (
+                <p className='flex h-[30px] items-center px-2 text-sm text-[var(--text-primary)]'>
+                  No recently viewed sources
+                </p>
+              )}
+            </div>
+            <div
+              className={cn(
+                'col-start-1 row-start-1 flex min-w-0 flex-col gap-0.5',
+                selected !== 'queries' && 'invisible'
+              )}
+              inert={selected !== 'queries'}
+              aria-hidden={selected !== 'queries'}
+            >
+              {queries.length > 0 ? (
+                queries.map(({ query }) => (
+                  <Chip key={query} fullWidth leftIcon={Clock} onClick={() => onSearch(query)}>
+                    {query}
+                  </Chip>
+                ))
+              ) : (
+                <p className='flex h-[30px] items-center px-2 text-sm text-[var(--text-primary)]'>
+                  No recent searches
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+      {history.isError && (
+        <div className='mt-8 flex items-center gap-2 px-2 text-sm text-[var(--text-muted)]'>
+          Failed to load recent activity
+          <Chip onClick={() => void history.refetch()} disabled={history.isFetching}>
+            Try again
+          </Chip>
+        </div>
+      )}
     </div>
   )
 }

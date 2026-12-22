@@ -30,7 +30,7 @@ const STEPS: readonly GetStartedStep[] = [
 ]
 
 const ROW_CLASS =
-  'flex items-center gap-2 border-[var(--border)] px-2 py-2 text-left transition-colors hover-hover:bg-[var(--surface-5)]'
+  'flex min-h-11 items-center gap-2 rounded-md px-2 text-left transition-colors md:h-[30px] md:min-h-0 hover-hover:bg-[var(--surface-hover)]'
 
 /**
  * A step's leading mark: an empty ring until the step is done, then the
@@ -46,7 +46,7 @@ function StepMark({ complete }: { complete: boolean }) {
     <span
       aria-hidden='true'
       className={cn(
-        'flex size-[16px] shrink-0 items-center justify-center rounded-full border',
+        'flex size-4 shrink-0 items-center justify-center rounded-full border',
         complete ? 'border-[var(--brand-blue)] bg-[var(--brand-blue)]' : 'border-[var(--border)]'
       )}
     >
@@ -70,7 +70,7 @@ function StepMark({ complete }: { complete: boolean }) {
 /**
  * The organization home's onboarding list under the composer. Same chrome as
  * the workspace home's suggested actions: a hover-revealed disclosure header
- * over hairline-separated rows. Each step leads to the page that completes it,
+ * over its rows. Each step leads to the page that completes it,
  * and reads as done from the organization's real state: a configured integration and an OAuth app authorized to use Search.
  */
 export function GetStarted() {
@@ -199,24 +199,20 @@ export function GetStarted() {
       animationsEnabled={animationsEnabled}
       onToggle={handleToggleExpanded}
     >
-      {steps.map((step, i) => {
+      {steps.map((step) => {
         const complete = completed[step.id]
         return (
-          <SettingsGuardedLink
-            key={step.id}
-            href={hrefs[step.id]}
-            className={cn(ROW_CLASS, i > 0 && 'border-t')}
-          >
+          <SettingsGuardedLink key={step.id} href={hrefs[step.id]} className={ROW_CLASS}>
             <StepMark complete={complete} />
             <span
               className={cn(
                 'flex-1 truncate text-sm',
-                complete ? 'text-[var(--brand-blue)]' : 'text-[var(--text-body)]'
+                complete ? 'text-[var(--brand-blue)]' : 'text-[var(--text-primary)]'
               )}
             >
               {step.label}
             </span>
-            <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+            <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
           </SettingsGuardedLink>
         )
       })}
