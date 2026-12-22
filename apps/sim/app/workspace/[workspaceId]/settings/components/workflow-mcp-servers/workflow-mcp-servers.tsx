@@ -12,7 +12,6 @@ import {
   ChipInput,
   ChipModal,
   ChipModalBody,
-  ChipModalDescription,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
@@ -449,7 +448,7 @@ function ServerDetailView({
           <div className='pt-4'>
             {activeServerTab === 'workflows' && (
               <div className='flex flex-col gap-4'>
-                <SettingsList title='Workflows' empty='No workflows added yet'>
+                <SettingsList title='Workflows' empty='No workflows yet'>
                   {tools.map((tool) => (
                     <ActivityRow
                       key={tool.id}

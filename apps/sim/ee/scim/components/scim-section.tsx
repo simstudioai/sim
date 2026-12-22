@@ -113,7 +113,7 @@ function ActivityList({ organizationId, active, actions }: ActivityListProps) {
     )
   }
   return (
-    <SettingsList title='Recent requests' empty='No requests yet.' actions={actions}>
+    <SettingsList title='Recent requests' empty='No requests yet' actions={actions}>
       {(entries ?? []).map((entry: ScimActivityEntry) => {
         const failed = entry.status >= 400
         return (
@@ -247,7 +247,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
         <div className='flex flex-col gap-2'>
           <SettingsList
             title='Access tokens'
-            empty='No tokens yet.'
+            empty='No tokens yet'
             actions={
               <>
                 <ChipDropdown

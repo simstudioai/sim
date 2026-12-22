@@ -260,7 +260,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
               <Chip onClick={() => void breakdown.refetch()}>Retry</Chip>
             </SettingsEmptyState>
           ) : !breakdown.data ? null : breakdown.data.rows.length === 0 ? (
-            <SettingsEmptyState variant='inline'>No activity in this period.</SettingsEmptyState>
+            <SettingsEmptyState variant='inline'>No activity in this period</SettingsEmptyState>
           ) : (
             <>
               <AdoptionBreakdownTable rows={breakdown.data.rows} dimension={adoptionDimension} />

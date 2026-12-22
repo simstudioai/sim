@@ -224,7 +224,7 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
   )
   if (members.length === 0) {
     return (
-      refreshError || <SettingsEmptyState variant='inline'>No members match.</SettingsEmptyState>
+      refreshError || <SettingsEmptyState variant='inline'>No members match</SettingsEmptyState>
     )
   }
   return (

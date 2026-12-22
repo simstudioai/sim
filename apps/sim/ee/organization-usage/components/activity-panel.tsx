@@ -120,7 +120,7 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
               <Chip onClick={() => void breakdown.refetch()}>Retry</Chip>
             </SettingsEmptyState>
           ) : !breakdown.data ? null : breakdown.data.rows.length === 0 ? (
-            <SettingsEmptyState variant='inline'>No activity in this period.</SettingsEmptyState>
+            <SettingsEmptyState variant='inline'>No activity in this period</SettingsEmptyState>
           ) : (
             <ActivityTable
               rows={breakdown.data.rows}
