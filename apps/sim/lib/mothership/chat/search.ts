@@ -188,7 +188,7 @@ export const searchOrganizationChats = defineAuthorizedOrganizationUseCase({
               FROM ${copilotMessages} m
               WHERE m.chat_id = r.id AND m.deleted_at IS NULL
                 AND m.content ->> 'origin' IS NULL AND ${holdsEvery(messageText, terms)}
-                AND NOT (m.role = 'user' AND starts_with(${messageText}, ${CREDENTIAL_SUBMISSION_PREFIX}))
+                AND NOT (m.role = 'user' AND starts_with(${messageText}, ${`${CREDENTIAL_SUBMISSION_PREFIX}{`}))
               ORDER BY m.created_at DESC, m.id DESC
               LIMIT ${MESSAGES_READ_PER_CHAT}
             ) hit
