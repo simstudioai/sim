@@ -111,7 +111,7 @@ function BrowserTabStrip() {
       (tabs ?? []).map((tab) => ({
         id: tab.tabId,
         title: browserTabTitle(tab).trim() || 'Browser',
-        icon: <BrowserTabIcon tabId={tab.tabId} scopeId={SCOPE} className='size-[16px] shrink-0' />,
+        icon: <BrowserTabIcon tabId={tab.tabId} scopeId={SCOPE} className='size-4 shrink-0' />,
         active: tab.tabId === activeTabId,
       })),
     [tabs, activeTabId]
@@ -120,6 +120,7 @@ function BrowserTabStrip() {
     <TabStrip
       tabs={items}
       variant='floating'
+      dividers={false}
       className={RESOURCE_HEADER_CLASSES.stripGeometry}
       onSelect={(tabId) => sendBrowserPanelAction('switch-tab', { tabId, claim: false }, SCOPE)}
       onClose={(tabId) => sendBrowserPanelAction('close-tab', { tabId }, SCOPE)}

@@ -71,7 +71,7 @@ export function ChatPanelLayout({
       {!collapsed && (
         <div className='relative z-20 w-0 flex-none max-md:hidden'>
           <div
-            className='absolute inset-y-0 -left-[var(--chat-panel-divider-reach)] w-[calc(var(--chat-panel-divider-reach)*2)] cursor-ew-resize touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--selection)]'
+            className='absolute inset-y-0 -left-[var(--chat-panel-divider-reach)] w-[calc(var(--chat-panel-divider-reach)*2)] cursor-ew-resize touch-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand-blue)]'
             role='separator'
             tabIndex={0}
             aria-orientation='vertical'
@@ -95,24 +95,24 @@ export function ChatPanelLayout({
           size={null}
           type='button'
           onClick={onToggle}
-          className="relative size-[var(--resource-header-toggle-size)] rounded-[8px] after:absolute after:top-1/2 after:left-1/2 after:size-[var(--resource-header-toggle-hit-size)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover-hover:bg-[var(--surface-active)]"
+          className="relative size-[var(--resource-header-toggle-size)] rounded-md after:absolute after:top-1/2 after:left-1/2 after:size-[var(--resource-header-toggle-hit-size)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover-hover:bg-[var(--surface-hover)]"
         >
           <span className={cn('sr-only', !collapsed && 'max-md:hidden')}>{toggleLabel}</span>
           {!collapsed && <span className='sr-only hidden max-md:block'>Back to chat</span>}
           <span className='relative'>
             {!collapsed && (
-              <ArrowLeft className='hidden size-[16px] text-[var(--text-icon)] max-md:block' />
+              <ArrowLeft className='hidden size-4 text-[var(--text-icon)] max-md:block' />
             )}
             <PanelLeft
               className={cn(
-                'size-[16px] -scale-x-100 text-[var(--text-icon)]',
+                'size-4 -scale-x-100 text-[var(--text-icon)]',
                 !collapsed && 'max-md:hidden'
               )}
             />
             {collapsed && activityCount > 0 && (
               <span
                 aria-hidden='true'
-                className='absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[var(--brand-blue)]'
+                className='absolute -top-0.5 -right-0.5 size-2 rounded-full bg-[var(--brand-blue)]'
               />
             )}
           </span>

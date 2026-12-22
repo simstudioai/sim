@@ -10,7 +10,6 @@ import {
   useState,
 } from 'react'
 import {
-  cn,
   TabStrip,
   TabStripAction,
   type TabStripDragContext,
@@ -328,7 +327,7 @@ export function ResourceTabs({
         ...(terminal ? { tooltip: terminalTooltip(terminal) } : {}),
         icon: getResourceConfig(resource.type).renderTabIcon(
           resource,
-          'size-[16px] shrink-0',
+          'size-4 shrink-0',
           desktopScopeId
         ),
         active: activeId === getChatResourceSelectionId(resource),
@@ -620,22 +619,21 @@ export function ResourceTabs({
         onReorder={handleReorder}
         onTabDragStart={handleTabDragStart}
         variant='floating'
+        dividers={false}
         className={RESOURCE_HEADER_CLASSES.stripGeometry}
         newTabControl={
           // Offered before the chat exists too: a resource opened while composing
           // the first prompt is context for that prompt, and gating on a chat id
           // meant the panel could be opened but not filled.
           allowBuildControls && (workspaceId || organizationId) ? (
-            <div className={cn(resources.length === 0 && RESOURCE_HEADER_CLASSES.emptyAddOffset)}>
-              <AddResourceDropdown
-                workspaceId={workspaceId}
-                organizationId={organizationId}
-                onAdd={handleAdd}
-                excludeTypes={ADD_RESOURCE_EXCLUDED_TYPES}
-                onRequestOpen={onRequestAddResourceOpen}
-                onClose={onAddResourceClose}
-              />
-            </div>
+            <AddResourceDropdown
+              workspaceId={workspaceId}
+              organizationId={organizationId}
+              onAdd={handleAdd}
+              excludeTypes={ADD_RESOURCE_EXCLUDED_TYPES}
+              onRequestOpen={onRequestAddResourceOpen}
+              onClose={onAddResourceClose}
+            />
           ) : undefined
         }
         // A bare fragment is always truthy, so the empty case has to be `null` or
