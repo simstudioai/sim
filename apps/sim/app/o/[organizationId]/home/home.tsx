@@ -1,12 +1,11 @@
 'use client'
 
 import { lazy, Suspense, useCallback, useEffect, useState, useTransition } from 'react'
-import { Chip, cn } from '@sim/emcn'
+import { Chip, ChipTabs, cn } from '@sim/emcn'
 import { Blimp, Plus, Search, Sparkles } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
 import { usePathname, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { HEADER_ACTION_CLUSTER } from '@/components/page-header-bar'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { BrowserStorage } from '@/lib/core/utils/browser-storage'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -136,21 +135,13 @@ export function OrganizationHome({ userId, userName, chatId }: OrganizationHomeP
   const header =
     modes.length > 1 || showNew ? (
       <>
-        {modes.length > 1 && (
-          <nav aria-label='Home modes' className={HEADER_ACTION_CLUSTER}>
-            {modes.map((entry) => (
-              <Chip
-                key={entry.value}
-                active={activeMode === entry.value}
-                aria-current={activeMode === entry.value ? 'page' : undefined}
-                leftIcon={entry.icon}
-                mobileCompact
-                onClick={() => pickMode(entry.value)}
-              >
-                {entry.label}
-              </Chip>
-            ))}
-          </nav>
+        {modes.length > 1 && activeMode && (
+          <ChipTabs
+            aria-label='Home modes'
+            options={modes}
+            value={activeMode}
+            onChange={pickMode}
+          />
         )}
         {showNew && (
           <Chip

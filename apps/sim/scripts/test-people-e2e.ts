@@ -44,6 +44,8 @@ function requiredEnvironment(name: string): string {
 const baseUrl = new URL(requiredEnvironment('PEOPLE_E2E_BASE_URL'))
 const databaseUrl = assertDisposableTestDatabaseUrl(requiredEnvironment('PEOPLE_E2E_DATABASE_URL'))
 const authSecret = requiredEnvironment('PEOPLE_E2E_AUTH_SECRET')
+/** The People page's view tabs. */
+const peopleView = (page: Page) => page.getByRole('navigation', { name: 'People view' })
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
 assert(loopbackHosts.has(baseUrl.hostname), 'The app must use a loopback host')
 assert.equal(baseUrl.protocol, 'http:', 'The app must use local HTTP')
@@ -715,7 +717,7 @@ async function run() {
         await page.getByLabel('Browse top-level teams').click()
         await page.getByText(/Maya Chen · VP Engineering/).click()
         await expect(focused('Maya Chen')).toBeVisible()
-        await page.getByRole('radio', { name: 'Directory' }).click()
+        await peopleView(page).getByRole('button', { name: 'Directory' }).click()
         const directorySearch = page.getByRole('textbox', { name: 'Search people...', exact: true })
         await directorySearch.focus()
         await directorySearch.press('ControlOrMeta+v')
@@ -804,8 +806,11 @@ async function run() {
         await page.waitForURL(
           (url) => url.searchParams.get('view') === 'directory' && !url.searchParams.get('search')
         )
-        await expect(page.getByRole('radio', { name: 'Directory' })).toBeChecked()
-        await page.getByRole('radio', { name: 'Org chart' }).click()
+        await expect(peopleView(page).getByRole('button', { name: 'Directory' })).toHaveAttribute(
+          'aria-current',
+          'page'
+        )
+        await peopleView(page).getByRole('button', { name: 'Org chart' }).click()
         await page.goto(new URL(`${path}?focus=${unlinked.memberId}`, baseUrl).href)
         await page.getByText('No reporting lines for Rae Dunn').waitFor()
         await page.getByRole('button', { name: 'Explore a team' }).click()

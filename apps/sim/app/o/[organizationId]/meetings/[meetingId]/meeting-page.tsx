@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { DesktopMeetingRecording } from '@sim/desktop-bridge'
 import {
   ChipLink,
-  ChipSwitch,
+  ChipTabs,
   cn,
   scrollFadeAttributes,
   scrollFadeClass,
@@ -274,7 +274,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
         >
           {meeting.isOwner && (
             <div className='flex shrink-0 px-4 py-2'>
-              <ChipSwitch
+              <ChipTabs
                 aria-label='Meeting view'
                 value={shownTab}
                 options={MEETING_TABS}

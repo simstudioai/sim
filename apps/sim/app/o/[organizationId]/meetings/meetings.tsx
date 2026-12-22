@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useMemo, useState } from 'react'
-import { Avatar, Chip, ChipLink, ChipSwitch, OverflowText, toast } from '@sim/emcn'
+import { Avatar, Chip, ChipLink, ChipTabs, OverflowText, toast } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -170,7 +170,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
     <Resource>
       <Resource.Header icon={Mic} title='Meetings' actions={[action]} />
       <div className='flex shrink-0 px-4 py-2'>
-        <ChipSwitch
+        <ChipTabs
           aria-label='Meetings shown'
           value={view}
           options={MEETING_VIEWS}

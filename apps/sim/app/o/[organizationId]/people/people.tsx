@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, useState } from 'react'
-import { ChipSwitch } from '@sim/emcn'
+import { ChipTabs } from '@sim/emcn'
 import { List, RefreshCw, Users, Workflow } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
 import { useQueryStates } from 'nuqs'
@@ -40,7 +40,7 @@ export function People({ organizationId }: PeopleProps) {
   const currentView = view ?? (search || department || departmentKey ? 'directory' : 'chart')
 
   const viewSwitch = (
-    <ChipSwitch
+    <ChipTabs
       aria-label='People view'
       value={currentView}
       options={VIEWS}

@@ -49,6 +49,7 @@ export {
   focusChipModalContent,
 } from './chip-modal/chip-modal'
 export { ChipSwitch } from './chip-switch/chip-switch'
+export { ChipTabs } from './chip-tabs/chip-tabs'
 export { ChipTextarea } from './chip-textarea/chip-textarea'
 /** @public The documented time sibling of `ChipDatePicker`; consumers import it from the barrel. */
 export { ChipTimePicker } from './chip-time-picker/chip-time-picker'
