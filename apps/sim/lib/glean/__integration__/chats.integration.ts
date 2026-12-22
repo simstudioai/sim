@@ -241,6 +241,15 @@ describe('reading', () => {
     }
   })
 
+  it('takes a chat with no messages for one with nothing to bring, unlike one it cannot read', async () => {
+    expect(await read([])).toEqual({ status: 'gone' })
+    expect(await read([visual])).toMatchObject({
+      status: 'unreadable',
+      reason: 'unexpected_shape',
+      detail: 'read_document: messages',
+    })
+  })
+
   it('refuses a page that came in more parts than one', async () => {
     const part = JSON.stringify(chatPage('c1', exchange))
     glean.overrides.set('read_document', () =>

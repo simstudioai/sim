@@ -558,11 +558,21 @@ describe('meetings', () => {
       ['d', '15', 'DOC_ID_NOT_FOUND', 1],
       ['e', '17', 'UNKNOWN_ERROR_LINK', 2],
       ['f', '19', 'DOC_FETCH_BY_ID_FAILED', 2],
+      ['g', '21', 'NO_INDEXED_CONTENT', 2],
     ] as const) {
       glean.transcripts = [...glean.transcripts, recording(digit, hour, [])]
       problems[id(digit)] = problem
       expect([problem, await unopened()]).toEqual([problem, expected])
     }
+
+    // Glean may still be indexing one that ended this morning.
+    const endedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    glean.transcripts = [
+      ...glean.transcripts,
+      { ...recording('h', '23', []), created: endedAt, updated: endedAt },
+    ]
+    problems[id('h')] = 'NO_INDEXED_CONTENT'
+    expect(await unopened()).toBe(3)
   })
 
   it('keeps notes that read as a summary private under a title of their own', async () => {
@@ -772,7 +782,7 @@ describe('meetings', () => {
       glean.transcripts[0].problem = 'NO_INDEXED_CONTENT'
       glean.artifacts[1].unlisted = true
       const page = await openSession().discover('meeting', {})
-      expect(page).toMatchObject({ coverage: 'since', unopened: 1 })
+      expect(page).toMatchObject({ coverage: 'since', unopened: 0 })
       expect(pairsOf(page)).toEqual([pair(1)])
       expect(glean.callsTo('list_artifact_versions')).toHaveLength(0)
     })
