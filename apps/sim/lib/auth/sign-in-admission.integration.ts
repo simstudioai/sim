@@ -264,7 +264,9 @@ describe('a deployment with a login allowlist that can send codes', () => {
     const cookieShape = ({ response }: { response: Response }) =>
       response.headers
         .getSetCookie()
-        .map((cookie) => cookie.replace(/=[^;]*/, (value) => `=${value.length}`))
+        .map((cookie) =>
+          cookie.replace(/=[^;]*/, (value) => `=${decodeURIComponent(value).length}`)
+        )
 
     const refused = await signInWithProvider('microsoft', outsider)
     expect(refused).toMatchObject({ path: verifyPage(outsider), signedIn: false })

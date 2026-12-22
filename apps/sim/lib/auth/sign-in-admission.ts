@@ -185,10 +185,11 @@ export function signInAdmissionPlugin() {
           matcher: (context) => context.path === SOCIAL_CALLBACK_PATH,
           handler: createAuthMiddleware(async (ctx) => {
             const account = verifyFirst.get(ctx.context)
-            if (!account) return
+            const providerId = ctx.params?.id
+            if (!account || !providerId) return
             /** An address the allowlist refuses has no account; the cookie must not say so. */
             const userId = account.id ?? (ctx.context.generateId({ model: 'user' }) || generateId())
-            await rememberSignInProof(ctx, userId, ctx.params.id)
+            await rememberSignInProof(ctx, userId, providerId)
             const destination = (await getOAuthState())?.callbackURL ?? DEFAULT_POST_AUTH_ROUTE
             throw ctx.redirect(`${getBaseUrl()}${buildVerifyEmailPath(destination, account.email)}`)
           }),
