@@ -2,6 +2,7 @@ export {
   InvitationGrantControl,
   InvitationRoleControl,
   OrganizationRoleControl,
+  RoleSelect,
   SeatClassControl,
   useOrganizationInvitationActions,
   useWorkspaceInvitationActions,

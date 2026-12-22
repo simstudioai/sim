@@ -1,27 +1,32 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { ActivityRow, Avatar, Chip, ChipConfirmModal, ChipDropdown, Plus, toast } from '@sim/emcn'
+import { ActivityRow, Avatar, ChipConfirmModal, Plus, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
 import {
-  RoleLockTooltip,
   workspaceMemberRemovalLockReason,
   workspaceRoleLockReason,
   type WorkspaceRoleSource,
 } from '@/components/permissions'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
-import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import type { WorkspacePermission } from '@/lib/api/contracts/workspaces'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import {
+  type RowAction,
+  RowActionsMenu,
+} from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import {
+  RoleSelect,
+  WORKSPACE_ROLE_OPTIONS,
+} from '@/app/workspace/[workspaceId]/settings/components/team-management/components/role-controls'
 import { CurrentWorkspaceBudget } from '@/app/workspace/[workspaceId]/settings/components/teammates/components/current-workspace-budget/current-workspace-budget'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
@@ -38,12 +43,6 @@ import {
   useWorkspacesQuery,
 } from '@/hooks/queries/workspace'
 import { useWorkspaceInvitePolicy } from '@/hooks/use-workspace-invite-policy'
-
-const ROLE_OPTIONS = [
-  { value: 'read', label: 'Read' },
-  { value: 'write', label: 'Write' },
-  { value: 'admin', label: 'Admin' },
-] as const
 
 interface Teammate {
   key: string
@@ -214,7 +213,7 @@ export function Teammates() {
             {`No teammates found matching “${searchTerm}”`}
           </SettingsEmptyState>
         ) : (
-          <SettingsList title={`Teammates (${teammates.length})`} empty='No teammates yet'>
+          <SettingsList title='Teammates' empty='No teammates yet'>
             {filteredTeammates.map((teammate) => {
               const lockReason = teammate.isPending
                 ? null
@@ -234,6 +233,81 @@ export function Teammates() {
                     isBilledAccount: teammate.isBilledAccount,
                   })
 
+              const actions: RowAction[] = teammate.isPending
+                ? [
+                    ...(canManage
+                      ? [
+                          {
+                            label: 'Revoke invite',
+                            destructive: true,
+                            onSelect: () => {
+                              if (teammate.invitationId) {
+                                setPendingRemoval({
+                                  kind: 'invite',
+                                  id: teammate.invitationId,
+                                  email: teammate.email,
+                                })
+                              }
+                            },
+                          },
+                          {
+                            label: 'Resend invite',
+                            disabled: resendInvitation.isPending,
+                            onSelect: () => {
+                              if (teammate.invitationId) {
+                                resendInvitation.mutate(
+                                  { invitationId: teammate.invitationId, workspaceId },
+                                  {
+                                    onError: (error) => {
+                                      toast.error("Couldn't resend invite", {
+                                        description: getErrorMessage(
+                                          error,
+                                          'Please try again in a moment.'
+                                        ),
+                                      })
+                                    },
+                                  }
+                                )
+                              }
+                            },
+                          },
+                          {
+                            label: 'Copy invite link',
+                            onSelect: () => {
+                              if (teammate.invitationId && teammate.token) {
+                                copyToClipboard(
+                                  buildInviteLink(teammate.invitationId, teammate.token)
+                                )
+                              }
+                            },
+                          },
+                        ]
+                      : []),
+                    { label: 'Copy email', onSelect: () => copyToClipboard(teammate.email) },
+                  ]
+                : [
+                    ...(canManage && teammate.userId !== viewer?.userId
+                      ? [
+                          {
+                            label: 'Remove',
+                            destructive: true,
+                            disabled: removalLockReason !== null,
+                            tooltip: removalLockReason ?? undefined,
+                            onSelect: () => {
+                              if (teammate.userId) {
+                                setPendingRemoval({
+                                  kind: 'member',
+                                  id: teammate.userId,
+                                  email: teammate.email,
+                                })
+                              }
+                            },
+                          },
+                        ]
+                      : []),
+                    { label: 'Copy email', onSelect: () => copyToClipboard(teammate.email) },
+                  ]
+
               return (
                 <ActivityRow
                   key={teammate.key}
@@ -247,113 +321,24 @@ export function Teammates() {
                   textMetadata={
                     <>
                       <span className='whitespace-nowrap'>{teammate.status}</span>
-                      <RoleLockTooltip reason={lockReason}>
-                        <ChipDropdown
-                          value={teammate.role}
-                          onChange={(role) =>
-                            handleRoleChange(teammate, role as WorkspacePermission)
-                          }
-                          options={ROLE_OPTIONS}
-                          matchTriggerWidth={false}
-                          disabled={
-                            teammate.isPending ||
-                            !canManage ||
-                            teammate.userId === viewer?.userId ||
-                            lockReason !== null
-                          }
-                        />
-                      </RoleLockTooltip>
+                      <RoleSelect
+                        value={teammate.role}
+                        options={WORKSPACE_ROLE_OPTIONS}
+                        editable={
+                          !teammate.isPending && canManage && teammate.userId !== viewer?.userId
+                        }
+                        lockReason={lockReason}
+                        pending={updatePermissions.isPending}
+                        onChange={(role) => handleRoleChange(teammate, role as WorkspacePermission)}
+                        aria-label={`Role of ${teammate.email}`}
+                      />
                     </>
                   }
                   actions={
-                    teammate.isPending ? (
-                      <RowActionsMenu
-                        label='Invite actions'
-                        actions={[
-                          {
-                            label: 'Copy email',
-                            onSelect: () => copyToClipboard(teammate.email),
-                          },
-                          ...(canManage
-                            ? [
-                                {
-                                  label: 'Resend invite',
-                                  disabled: resendInvitation.isPending,
-                                  onSelect: () => {
-                                    if (teammate.invitationId) {
-                                      resendInvitation.mutate(
-                                        { invitationId: teammate.invitationId, workspaceId },
-                                        {
-                                          onError: (error) => {
-                                            toast.error("Couldn't resend invite", {
-                                              description: getErrorMessage(
-                                                error,
-                                                'Please try again in a moment.'
-                                              ),
-                                            })
-                                          },
-                                        }
-                                      )
-                                    }
-                                  },
-                                },
-                                {
-                                  label: 'Copy invite link',
-                                  onSelect: () => {
-                                    if (teammate.invitationId && teammate.token) {
-                                      copyToClipboard(
-                                        buildInviteLink(teammate.invitationId, teammate.token)
-                                      )
-                                    }
-                                  },
-                                },
-                                {
-                                  label: 'Revoke invite',
-                                  destructive: true,
-                                  onSelect: () => {
-                                    if (teammate.invitationId) {
-                                      setPendingRemoval({
-                                        kind: 'invite',
-                                        id: teammate.invitationId,
-                                        email: teammate.email,
-                                      })
-                                    }
-                                  },
-                                },
-                              ]
-                            : []),
-                        ]}
-                      />
-                    ) : (
-                      <>
-                        {canManage && teammate.userId !== viewer?.userId && (
-                          <RoleLockTooltip reason={removalLockReason}>
-                            <Chip
-                              className={DESTRUCTIVE_HOVER_CLASS}
-                              disabled={removalLockReason !== null}
-                              aria-label={`Remove ${teammate.email}`}
-                              onClick={() => {
-                                if (teammate.userId) {
-                                  setPendingRemoval({
-                                    kind: 'member',
-                                    id: teammate.userId,
-                                    email: teammate.email,
-                                  })
-                                }
-                              }}
-                            >
-                              Remove
-                            </Chip>
-                          </RoleLockTooltip>
-                        )}
-                        <Chip
-                          aria-label={`Copy email of ${teammate.email}`}
-                          onClick={() => copyToClipboard(teammate.email)}
-                        >
-                          Copy email
-                        </Chip>
-                      </>
-                    )
+                    <RowActionsMenu
+                      label={teammate.isPending ? 'Invite actions' : 'Teammate actions'}
+                      actions={actions}
+                    />
                   }
                 />
               )

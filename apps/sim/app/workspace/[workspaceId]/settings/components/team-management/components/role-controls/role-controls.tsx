@@ -45,11 +45,59 @@ export const WORKSPACE_ROLE_OPTIONS = [
   { value: 'admin', label: 'Admin' },
 ] as const
 
-const ORG_ROLE_LABELS: Record<RosterMember['role'], string> = {
-  owner: 'Owner',
-  admin: 'Admin',
-  member: 'Member',
-  external: 'External',
+const ORG_ROLE_LABEL_OPTIONS = [
+  { value: 'owner', label: 'Owner' },
+  { value: 'admin', label: 'Admin' },
+  { value: 'member', label: 'Member' },
+  { value: 'external', label: 'External' },
+] as const satisfies ReadonlyArray<{ value: RosterMember['role']; label: string }>
+
+interface RoleSelectProps {
+  value: string
+  options: ReadonlyArray<{ value: string; label: string }>
+  /** Whether the viewer can change this role inline; otherwise it reads as a `Badge`. */
+  editable: boolean
+  /** Why the role is locked, shown on hover; a locked role is never editable. */
+  lockReason?: string | null
+  /** A change is in flight. */
+  pending?: boolean
+  onChange: (value: string) => void
+  'aria-label': string
+}
+
+/**
+ * A role in a people list: a dropdown where the viewer can change it inline, a `Badge` everywhere
+ * else. Both sit in one fixed-width slot, so a column of roles lines up whichever form a row takes.
+ */
+export function RoleSelect({
+  value,
+  options,
+  editable,
+  lockReason = null,
+  pending = false,
+  onChange,
+  'aria-label': ariaLabel,
+}: RoleSelectProps) {
+  const label = options.find((option) => option.value === value)?.label ?? value
+  return (
+    <RoleLockTooltip reason={lockReason}>
+      {editable && lockReason === null ? (
+        <ChipDropdown
+          value={value}
+          onChange={onChange}
+          options={options}
+          matchTriggerWidth={false}
+          aria-label={ariaLabel}
+          disabled={pending}
+          className='w-24'
+        />
+      ) : (
+        <span className='flex w-24'>
+          <Badge>{label}</Badge>
+        </span>
+      )}
+    </RoleLockTooltip>
+  )
 }
 
 interface OrganizationRoleControlProps {
@@ -70,27 +118,25 @@ export function OrganizationRoleControl({
   isSelf,
 }: OrganizationRoleControlProps) {
   const updateMember = useUpdateOrganizationMember()
-  if (!canManage || isSelf || member.role === 'owner' || member.role === 'external')
-    return <Badge variant='mono'>{ORG_ROLE_LABELS[member.role]}</Badge>
-
-  const lockReason =
-    organizationRoleLockReason(member.isRoleDirectoryManaged) ??
-    (isSearchOnlySeat(member.seatClass) ? 'Admins need Platform access' : null)
+  const editable = canManage && !isSelf && member.role !== 'owner' && member.role !== 'external'
+  const lockReason = editable
+    ? (organizationRoleLockReason(member.isRoleDirectoryManaged) ??
+      (isSearchOnlySeat(member.seatClass) ? 'Admins need Platform access' : null))
+    : null
   return (
-    <RoleLockTooltip reason={lockReason}>
-      <ChipDropdown
-        value={member.role}
-        onChange={(role) =>
-          updateMember
-            .mutateAsync({ orgId: organizationId, userId: member.userId, role: role as OrgRole })
-            .catch((error) => logger.error('Failed to update member role', { error }))
-        }
-        options={ORG_ROLE_OPTIONS}
-        matchTriggerWidth={false}
-        aria-label='Organization role'
-        disabled={updateMember.isPending || lockReason !== null}
-      />
-    </RoleLockTooltip>
+    <RoleSelect
+      value={member.role}
+      options={editable ? ORG_ROLE_OPTIONS : ORG_ROLE_LABEL_OPTIONS}
+      editable={editable}
+      lockReason={lockReason}
+      pending={updateMember.isPending}
+      onChange={(role) =>
+        updateMember
+          .mutateAsync({ orgId: organizationId, userId: member.userId, role: role as OrgRole })
+          .catch((error) => logger.error('Failed to update member role', { error }))
+      }
+      aria-label='Organization role'
+    />
   )
 }
 
@@ -108,7 +154,7 @@ export function SeatClassControl({ organizationId, member, canManage }: SeatClas
   const updateMember = useUpdateOrganizationMember()
   const [isConfirming, setIsConfirming] = useState(false)
   const seatClass = member.seatClass ?? 'platform'
-  if (!canManage) return <Badge variant='mono'>{SEAT_CLASS_LABELS[seatClass]}</Badge>
+  if (!canManage) return <Badge>{SEAT_CLASS_LABELS[seatClass]}</Badge>
 
   const isAdmin = isOrgAdminRole(member.role)
   const changeTo = (next: keyof typeof SEAT_CLASS_LABELS) =>
@@ -180,26 +226,23 @@ export function WorkspaceRoleControl({
   const wouldDemoteSelf = isSelf && access.permission === 'admin'
 
   return (
-    <RoleLockTooltip reason={lockReason}>
-      <ChipDropdown
-        value={access.permission}
-        onChange={(permission) =>
-          updatePermissions
-            .mutateAsync({
-              workspaceId: access.workspaceId,
-              organizationId,
-              updates: [{ userId, permissions: permission as PermissionType }],
-            })
-            .catch((error) => logger.error('Failed to update workspace permission', { error }))
-        }
-        options={WORKSPACE_ROLE_OPTIONS}
-        matchTriggerWidth={false}
-        aria-label={`Role in ${access.workspaceName}`}
-        disabled={
-          !canManage || lockReason !== null || wouldDemoteSelf || updatePermissions.isPending
-        }
-      />
-    </RoleLockTooltip>
+    <RoleSelect
+      value={access.permission}
+      options={WORKSPACE_ROLE_OPTIONS}
+      editable={canManage && !wouldDemoteSelf}
+      lockReason={lockReason}
+      pending={updatePermissions.isPending}
+      onChange={(permission) =>
+        updatePermissions
+          .mutateAsync({
+            workspaceId: access.workspaceId,
+            organizationId,
+            updates: [{ userId, permissions: permission as PermissionType }],
+          })
+          .catch((error) => logger.error('Failed to update workspace permission', { error }))
+      }
+      aria-label={`Role in ${access.workspaceName}`}
+    />
   )
 }
 
@@ -224,17 +267,17 @@ export function InvitationRoleControl({
   const updateInvitation = useUpdateInvitation()
   const isExternal = invitation.membershipIntent === 'external'
   const role = invitation.role === 'admin' ? 'admin' : 'member'
-  if (
-    isExternal ||
-    invitation.kind === 'workspace' ||
-    isSearchOnlySeat(invitation.seatClass) ||
-    !canManage
-  )
-    return <Badge variant='mono'>{isExternal ? 'External' : ORG_ROLE_LABELS[role]}</Badge>
-
   return (
-    <ChipDropdown
-      value={role}
+    <RoleSelect
+      value={isExternal ? 'external' : role}
+      options={isExternal ? ORG_ROLE_LABEL_OPTIONS : ORG_ROLE_OPTIONS}
+      editable={
+        canManage &&
+        !isExternal &&
+        invitation.kind !== 'workspace' &&
+        !isSearchOnlySeat(invitation.seatClass)
+      }
+      pending={updateInvitation.isPending}
       onChange={(next) =>
         updateInvitation
           .mutateAsync({
@@ -244,10 +287,7 @@ export function InvitationRoleControl({
           })
           .catch((error) => logger.error('Failed to update invitation role', { error }))
       }
-      options={ORG_ROLE_OPTIONS}
-      matchTriggerWidth={false}
       aria-label='Invited role'
-      disabled={updateInvitation.isPending}
     />
   )
 }
@@ -268,8 +308,11 @@ export function InvitationGrantControl({
 }: InvitationGrantControlProps) {
   const updateInvitation = useUpdateInvitation()
   return (
-    <ChipDropdown
+    <RoleSelect
       value={grant.permission}
+      options={WORKSPACE_ROLE_OPTIONS}
+      editable={canManage}
+      pending={updateInvitation.isPending}
       onChange={(permission) =>
         updateInvitation
           .mutateAsync({
@@ -279,10 +322,7 @@ export function InvitationGrantControl({
           })
           .catch((error) => logger.error('Failed to update invitation grant', { error }))
       }
-      options={WORKSPACE_ROLE_OPTIONS}
-      matchTriggerWidth={false}
       aria-label='Invited role'
-      disabled={!canManage || updateInvitation.isPending}
     />
   )
 }

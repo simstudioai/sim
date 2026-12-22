@@ -99,7 +99,6 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
   const { members, pendingInvitations, workspaces } = roster.data
   const workspaceName = workspaces[0]?.name ?? 'Workspace'
   const rowCount = members.length + pendingInvitations.length
-  const isComplete = !roster.hasNextPage && term === ''
   /** Budgets exist only on Sim-hosted plans, and their settings only where Insights is offered. */
   const canManageBudget =
     Boolean(workspaces[0]?.team) && settingsFeatures.hosted && settingsFeatures.hasEnterprisePlan
@@ -135,7 +134,7 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
           <SettingsEmptyState variant='inline'>No people matching “{term}”</SettingsEmptyState>
         ) : (
           <SettingsList
-            title={isComplete ? `People (${rowCount})` : 'People'}
+            title='People'
             empty='No one is in this workspace'
           >
             {members.map((member) =>
@@ -220,7 +219,7 @@ function personRow({ member, workspaceId, rosterWorkspaces, href }: PersonRowOpt
         status || access ? (
           <>
             {status && <Badge>{status}</Badge>}
-            {access && WORKSPACE_ROLE_LABELS[access.permission]}
+            {access && <Badge>{WORKSPACE_ROLE_LABELS[access.permission]}</Badge>}
           </>
         ) : undefined
       }

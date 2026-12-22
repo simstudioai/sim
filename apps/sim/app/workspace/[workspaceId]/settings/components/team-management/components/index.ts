@@ -3,6 +3,7 @@ export { MemberRemovalDialog, type MemberRemovalTarget } from './remove-member-d
 export {
   InvitationGrantControl,
   OrganizationRoleControl,
+  RoleSelect,
   SeatClassControl,
   useOrganizationInvitationActions,
   useWorkspaceInvitationActions,
