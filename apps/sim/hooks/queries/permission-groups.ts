@@ -5,6 +5,8 @@ import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   getUserPermissionConfigContract,
+  listOrganizationWorkspacesContract,
+  type PermissionGroupWorkspaceRef,
   type UserPermissionConfig,
 } from '@/lib/api/contracts/permission-groups'
 import {
@@ -68,5 +70,29 @@ export function useUserPermissionConfig(
      * unmounting and reopening is exactly the moment a user retries by hand.
      */
     retryOnMount: true,
+  })
+}
+
+/**
+ * The organization's workspaces with these ids, archived ones included, in the order given; an id
+ * the organization no longer holds is left out. At most 100 ids, as a grant or place names.
+ */
+export function useOrganizationWorkspacesByIds(
+  organizationId: string,
+  workspaceIds: readonly string[]
+) {
+  return useQuery<PermissionGroupWorkspaceRef[]>({
+    queryKey: permissionGroupKeys.orgWorkspacesByIds(organizationId, workspaceIds),
+    queryFn: async ({ signal }) => {
+      const data = await requestJson(listOrganizationWorkspacesContract, {
+        params: { id: organizationId },
+        query: { ids: [...workspaceIds] },
+        signal,
+      })
+      const byId = new Map(data.workspaces.map((workspace) => [workspace.id, workspace]))
+      return workspaceIds.flatMap((id) => byId.get(id) ?? [])
+    },
+    enabled: Boolean(organizationId) && workspaceIds.length > 0,
+    staleTime: PERMISSION_GROUPS_STALE_TIME,
   })
 }

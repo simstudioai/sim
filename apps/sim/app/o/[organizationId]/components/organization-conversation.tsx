@@ -5,6 +5,7 @@ import { ChipModal, ChipModalHeader, cn, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
+import dynamic from 'next/dynamic'
 import { createSerializer, useQueryStates } from 'nuqs'
 import { AssistantActionReviewProvider } from '@/components/assistant-actions'
 import { requestJson } from '@/lib/api/client/request'
@@ -27,7 +28,6 @@ import {
 } from '@/lib/uploads/shared/assistant-images'
 import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
 import { Composer } from '@/app/o/[organizationId]/home/components/composer'
-import { GetStarted } from '@/app/o/[organizationId]/home/components/get-started'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
   organizationSearchParsers,
@@ -74,6 +74,13 @@ import { type PrepareChatSubmission, useComposerSubmission } from '@/hooks/use-c
 import { useHydrated } from '@/hooks/use-hydrated'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 import type { ChatContext } from '@/stores/panel'
+
+/** Search's onboarding list, loaded only in assistant mode, which needs Search. */
+const GetStarted = dynamic(() =>
+  import('@/app/o/[organizationId]/home/components/get-started/get-started').then(
+    (m) => m.GetStarted
+  )
+)
 
 export interface OrganizationSummaryRequest {
   id: string

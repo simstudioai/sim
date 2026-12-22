@@ -7,7 +7,7 @@ import {
   endsAtFromLastDay,
   hasEnded,
   lastDayFromEndsAt,
-} from '@/ee/access-grants/lib/end-date'
+} from '@/lib/access-grants/end-date'
 
 /**
  * End dates are calendar days with no timezone, so these hold in every runner timezone; run under

@@ -296,13 +296,7 @@
   "apps/sim/app/api/workspaces/[id]/fork/unlink/route.ts": [
     "workspace-forking"
   ],
-  "apps/sim/app/o/[organizationId]/components/search-landing-history.tsx": [
-    "sim-search"
-  ],
   "apps/sim/app/o/[organizationId]/home/components/get-started/get-started.tsx": [
-    "sim-search"
-  ],
-  "apps/sim/app/o/[organizationId]/integrations/account-connection-actions.tsx": [
     "sim-search"
   ],
   "apps/sim/app/o/[organizationId]/integrations/integrations.tsx": [
@@ -359,9 +353,6 @@
   "apps/sim/app/slack-search/connect/[token]/page.tsx": [
     "slack-search"
   ],
-  "apps/sim/app/workspace/[workspaceId]/integrations/components/saved-search-credential-modal.tsx": [
-    "sim-search"
-  ],
   "apps/sim/app/workspace/[workspaceId]/settings/components/teammates/components/current-workspace-budget/current-workspace-budget.tsx": [
     "organization-usage"
   ],
@@ -385,16 +376,8 @@
   "apps/sim/background/slack-search.ts": [
     "slack-search"
   ],
-  "apps/sim/components/access-requests/access-request-review.tsx": [
-    "access-control",
-    "access-grants",
-    "scim"
-  ],
   "apps/sim/components/settings/organization-security.tsx": [
     "session-policy"
-  ],
-  "apps/sim/hooks/use-search-integration-connection.ts": [
-    "sim-search"
   ],
   "apps/sim/lib/api/contracts/data-drains.ts": [
     "data-drains"

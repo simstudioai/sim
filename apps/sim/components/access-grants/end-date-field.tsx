@@ -1,7 +1,7 @@
 'use client'
 
 import { Chip, ChipDatePicker } from '@sim/emcn'
-import { endsAtFromLastDay, lastDayFromEndsAt, todayUtc } from '@/ee/access-grants/lib/end-date'
+import { endsAtFromLastDay, lastDayFromEndsAt, todayUtc } from '@/lib/access-grants/end-date'
 
 interface EndDateFieldProps {
   /** When access ends, as the API stores it; null for no end. */

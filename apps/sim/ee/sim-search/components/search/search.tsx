@@ -14,7 +14,6 @@ import { BrowserStorage } from '@/lib/core/utils/browser-storage'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { OrganizationSummaryRequest } from '@/app/o/[organizationId]/components/organization-conversation'
 import { SearchInputBar } from '@/app/o/[organizationId]/components/search-input-bar'
-import { SearchLandingHistory } from '@/app/o/[organizationId]/components/search-landing-history'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
   organizationSearchParsers,
@@ -25,6 +24,7 @@ import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/comp
 import { MicButton } from '@/app/workspace/[workspaceId]/home/components/user-input/components/mic-button/mic-button'
 import { MicrophonePermissionHelp } from '@/app/workspace/[workspaceId]/home/components/user-input/components/microphone-permission-help/microphone-permission-help'
 import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
+import { SearchLandingHistory } from '@/ee/sim-search/components/search/search-landing-history'
 import { SearchResultsView } from '@/ee/sim-search/components/search/search-results-view'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { useHydrated } from '@/hooks/use-hydrated'

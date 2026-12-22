@@ -16,14 +16,14 @@ import {
   permissionSatisfies,
   type PermissionType,
 } from '@sim/platform-authz/predicates'
+import { EndDateField } from '@/components/access-grants/end-date-field'
 import { PolicyChanges } from '@/components/access-requests/policy-changes'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
+import { PERMISSION_OPTIONS } from '@/components/permissions'
+import { hasEnded } from '@/lib/access-grants/end-date'
 import type { AccessRequestApplyOutcome } from '@/lib/access-requests/schemas'
-import { useOrganizationWorkspacesByIds } from '@/ee/access-control/hooks/permission-groups'
-import { EndDateField } from '@/ee/access-grants/components/end-date-field'
-import { hasEnded } from '@/ee/access-grants/lib/end-date'
-import { PERMISSION_OPTIONS } from '@/ee/scim/components/options'
 import { useAccessRequestPreview, useResolveAccessRequest } from '@/hooks/queries/access-requests'
+import { useOrganizationWorkspacesByIds } from '@/hooks/queries/permission-groups'
 
 function permissionLabel(permission: PermissionType): string {
   return PERMISSION_OPTIONS.find((option) => option.value === permission)?.label ?? permission

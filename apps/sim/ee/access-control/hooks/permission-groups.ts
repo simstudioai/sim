@@ -77,30 +77,6 @@ export function useOrganizationWorkspace(organizationId: string, workspaceId: st
   })
 }
 
-/**
- * The organization's workspaces with these ids, archived ones included, in the order given; an id
- * the organization no longer holds is left out. At most 100 ids, as a grant or place names.
- */
-export function useOrganizationWorkspacesByIds(
-  organizationId: string,
-  workspaceIds: readonly string[]
-) {
-  return useQuery<PermissionGroupWorkspaceRef[]>({
-    queryKey: permissionGroupKeys.orgWorkspacesByIds(organizationId, workspaceIds),
-    queryFn: async ({ signal }) => {
-      const data = await requestJson(listOrganizationWorkspacesContract, {
-        params: { id: organizationId },
-        query: { ids: [...workspaceIds] },
-        signal,
-      })
-      const byId = new Map(data.workspaces.map((workspace) => [workspace.id, workspace]))
-      return workspaceIds.flatMap((id) => byId.get(id) ?? [])
-    },
-    enabled: Boolean(organizationId) && workspaceIds.length > 0,
-    staleTime: PERMISSION_GROUPS_STALE_TIME,
-  })
-}
-
 /** Workspaces per page of the permission-group workspace picker. */
 const WORKSPACE_PICKER_PAGE_SIZE = 50
 

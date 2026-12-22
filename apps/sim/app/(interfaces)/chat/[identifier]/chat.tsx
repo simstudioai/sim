@@ -4,6 +4,7 @@ import { type ReactNode, type RefObject, useCallback, useMemo, useRef, useState 
 import { usePrefersReducedMotion } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
+import dynamic from 'next/dynamic'
 import {
   AGENT_STREAM_PROTOCOL_HEADER,
   AGENT_STREAM_PROTOCOL_V1,
@@ -29,10 +30,12 @@ import { useChatStreaming } from '@/app/(interfaces)/chat/hooks'
 import { readFileAsDataUrl } from '@/app/(interfaces)/chat/utils'
 import { InterfacesShell } from '@/app/(interfaces)/components'
 import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
-import SSOAuth from '@/ee/sso/components/sso-auth'
 import { useDeployedChatConfig } from '@/hooks/queries/chats'
 import { useGitHubStars } from '@/hooks/queries/github-stars'
 import { useMobileViewport } from '@/hooks/use-mobile-viewport'
+
+/** Loaded only for a chat that requires SSO. */
+const SSOAuth = dynamic(() => import('@/ee/sso/components/sso-auth'))
 
 const logger = createLogger('ChatClient')
 

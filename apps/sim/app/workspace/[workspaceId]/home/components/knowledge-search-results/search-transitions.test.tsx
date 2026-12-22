@@ -68,9 +68,9 @@ import {
   seedDeploymentShape,
 } from '@/lib/core/config/deployment-shape'
 import type { ResourceScope } from '@/lib/core/resource-scope'
-import { SearchLandingHistory } from '@/app/o/[organizationId]/components/search-landing-history'
 import { KnowledgeSearchResults } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results/knowledge-search-results'
 import { OrganizationSearch } from '@/ee/sim-search/components/search/search'
+import { SearchLandingHistory } from '@/ee/sim-search/components/search/search-landing-history'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { searchHistoryKeys } from '@/hooks/queries/utils/search-history-keys'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
