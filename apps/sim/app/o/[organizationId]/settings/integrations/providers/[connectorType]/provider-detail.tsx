@@ -161,16 +161,7 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
             ]
           : []),
       ]
-    : [
-        {
-          text: 'View sources',
-          variant: 'primary',
-          disabled: pending || (!access.admin && !access.members),
-          tooltip: unavailable ? 'This integration is unavailable in this deployment.' : undefined,
-          onSelect: () =>
-            router.push(organizationRoutes(organization.id).settingsSection('integrations')),
-        },
-      ]
+    : []
   actions.push(...removalActions)
   if (overview.isError)
     return (

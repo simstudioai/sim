@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { ChipCopyInput, ChipLink } from '@sim/emcn'
+import { ChipCopyInput } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
@@ -114,7 +114,6 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
           Members search all content their connected accounts can access. Manage this integration’s
           account mode in Sources.
         </SettingsEmptyState>
-        <ChipLink href={backHref}>Manage sources</ChipLink>
       </SettingsPanel>
     )
   return (
