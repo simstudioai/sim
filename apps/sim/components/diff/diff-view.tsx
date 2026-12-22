@@ -328,7 +328,7 @@ function ProseColumn({ items, side, wrapLines }: ProseColumnProps) {
 function HunkHeading({ hunk, row }: HunkHeadingProps) {
   return (
     <div
-      className='sticky left-0 col-span-full border-y border-[var(--border)] bg-[var(--surface-3)] px-4 py-2 font-season text-caption text-[var(--text-muted)]'
+      className='sticky left-0 col-span-full border-y border-[var(--border)] bg-[var(--surface-3)] px-4 py-2 text-caption text-[var(--text-muted)]'
       style={row ? { gridRow: row } : undefined}
     >
       {hunk.file && <span className='text-[var(--text-body)]'>{hunk.file} </span>}
@@ -356,7 +356,7 @@ function ProseRows({ hunks, wrapLines }: ProseRowsProps) {
   if (items.length === 0) return null
   return (
     <div
-      className='grid w-full grid-cols-2 py-1 font-season text-small leading-relaxed text-[var(--text-body)]'
+      className='grid w-full grid-cols-2 py-1 text-sm leading-relaxed text-[var(--text-body)]'
       style={{ gridTemplateRows: `repeat(${items.length}, auto)` }}
     >
       <ProseColumn items={items} side='old' wrapLines={wrapLines} />

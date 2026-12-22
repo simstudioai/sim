@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react'
 import {
-  Chip,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -20,8 +19,10 @@ import { EndDateField } from '@/components/access-grants/end-date-field'
 import { PolicyChanges } from '@/components/access-requests/policy-changes'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
 import { PERMISSION_OPTIONS } from '@/components/permissions'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { hasEnded } from '@/lib/access-grants/end-date'
 import type { AccessRequestApplyOutcome } from '@/lib/access-requests/schemas'
+import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { useAccessRequestPreview, useResolveAccessRequest } from '@/hooks/queries/access-requests'
 import { useOrganizationWorkspacesByIds } from '@/hooks/queries/permission-groups'
 
@@ -136,15 +137,14 @@ export function AccessRequestReview({
     >
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
-        {preview.isPending && (
-          <p role='status' className='px-2 text-sm text-[var(--text-muted)]'>
-            Loading preview...
-          </p>
-        )}
+        {preview.isPending && <LoadingStatus>Loading preview…</LoadingStatus>}
         {preview.isError && (
           <ChipModalField type='custom' title='Failed to load preview'>
-            <p className='text-sm text-[var(--text-muted)]'>{preview.error.message}</p>
-            <Chip onClick={() => void preview.refetch()}>Try again</Chip>
+            <ResourceLoadError
+              message={preview.error.message}
+              isRetrying={preview.isFetching}
+              onRetry={() => void preview.refetch()}
+            />
           </ChipModalField>
         )}
         {data && (

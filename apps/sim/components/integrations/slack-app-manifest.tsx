@@ -55,7 +55,7 @@ function SlackManifestUpdate({ manifest, disabled }: Omit<SlackAppManifestProps,
           Copy manifest
         </Chip>
         {showCopied && (
-          <span role='status' className='text-caption text-[var(--text-secondary)]'>
+          <span role='status' className='text-caption text-[var(--text-muted)]'>
             Manifest copied
           </span>
         )}
@@ -66,7 +66,7 @@ function SlackManifestUpdate({ manifest, disabled }: Omit<SlackAppManifestProps,
         </p>
       )}
       <details>
-        <summary className='cursor-pointer text-caption text-[var(--text-secondary)]'>
+        <summary className='cursor-pointer text-caption text-[var(--text-muted)]'>
           View manifest
         </summary>
         <div className='mt-2 overflow-hidden rounded-md border border-[var(--border)]'>

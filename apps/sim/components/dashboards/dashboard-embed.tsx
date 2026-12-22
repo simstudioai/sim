@@ -112,12 +112,9 @@ function EmbedView({ spec, workspaceId }: EmbedViewProps) {
       ? dashboardRangeText(time.range, time.interactions.timeZone)
       : DASHBOARD_RANGE_LABELS[period]
   return (
-    <div
-      ref={rootRef}
-      className='@container/dashboard relative flex flex-col gap-3 pt-8 font-season'
-    >
+    <div ref={rootRef} className='@container/dashboard relative flex flex-col gap-3 pt-8'>
       {spec.title && (
-        <p className='pr-40 text-base font-medium text-[var(--text-primary)]'>{spec.title}</p>
+        <p className='pr-40 text-sm font-medium text-[var(--text-primary)]'>{spec.title}</p>
       )}
       <p className='absolute top-8 right-0 text-caption leading-6 text-[var(--text-muted)]'>
         <Tooltip.Root>

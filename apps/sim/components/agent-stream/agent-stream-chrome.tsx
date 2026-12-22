@@ -119,7 +119,7 @@ export function AgentStreamThinkingChrome({
     <div className='mb-3'>
       <button
         type='button'
-        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]'
+        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]'
         onClick={toggle}
         aria-expanded={open}
         data-testid='agent-stream-thinking-toggle'
@@ -216,7 +216,7 @@ export function AgentStreamToolCallsChrome({
     <div className='mb-3'>
       <button
         type='button'
-        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]'
+        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]'
         onClick={toggle}
         aria-expanded={open}
         data-testid='agent-stream-tools-toggle'

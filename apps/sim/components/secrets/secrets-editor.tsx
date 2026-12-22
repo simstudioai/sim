@@ -950,7 +950,7 @@ export function SecretsEditor({
           readOnly={isConflicted}
           placeholder={isConflicted ? 'Overridden by workspace' : 'Enter value'}
           name={`env_variable_value_${envVar.id || originalIndex}_${autofillSalt}`}
-          className={cn(isConflicted && 'cursor-not-allowed opacity-50')}
+          className={cn(isConflicted && 'cursor-not-allowed')}
         />
         {hasContent ? (
           <SecretRowActions

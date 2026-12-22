@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  Chip,
   cn,
   DashboardMetric,
   Table,
@@ -14,6 +13,7 @@ import {
 import { EChartsView } from '@/components/charts/echarts-view'
 import { TimeSeriesChart } from '@/components/charts/time-series-chart'
 import { useDashboardInteractions } from '@/components/dashboards/dashboard-interactions'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import type { QueryTableAnalyticsResponse } from '@/lib/api/contracts/table-analytics'
 import type { ChartAnnotations, ChartHighlight } from '@/lib/charts/annotations'
 import { buildChartRenderOption, horizontalBarChartHeight } from '@/lib/charts/option'
@@ -29,6 +29,7 @@ import {
   type DashboardTimeRange,
   relativeDashboardRange,
 } from '@/lib/dashboards/time'
+import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { useTableAnalytics } from '@/hooks/queries/table-analytics'
 
 interface DashboardPanelProps {
@@ -165,7 +166,7 @@ export function DashboardPanel({
       ) : embedded ? (
         <p
           className={cn(
-            'text-base font-medium text-[var(--text-primary)]',
+            'text-sm font-medium text-[var(--text-primary)]',
             timeSeries ? 'mb-2' : 'mb-3'
           )}
         >
@@ -182,7 +183,7 @@ export function DashboardPanel({
         </h2>
       )}
       {source.range && (
-        <p className='mt-1 mb-2 text-xs text-[var(--text-muted)]'>Last {source.range}</p>
+        <p className='mt-1 mb-2 text-caption text-[var(--text-muted)]'>Last {source.range}</p>
       )}
       <div
         className={cn(
@@ -198,20 +199,15 @@ export function DashboardPanel({
         style={!timeSeries && barChartHeight !== null ? { height: barChartHeight } : undefined}
       >
         {query.isError ? (
-          <div
-            role='alert'
-            className='flex h-full flex-wrap items-center justify-center gap-2 text-caption text-[var(--text-error)]'
-          >
-            <span>{query.error.message}</span>
-            <Chip onClick={() => void query.refetch()}>Retry</Chip>
-          </div>
+          <ResourceLoadError
+            message={query.error.message}
+            isRetrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
         ) : query.isPending ? (
           !('stat' in block) && (
-            <div
-              role='status'
-              className='grid h-full place-items-center text-caption text-[var(--text-muted)]'
-            >
-              Loading data...
+            <div className='grid h-full place-items-center'>
+              <LoadingStatus>Loading data…</LoadingStatus>
             </div>
           )
         ) : (
@@ -260,7 +256,7 @@ export function DashboardPanel({
       {!('stat' in block) && (
         <div className='mt-2 min-h-4'>
           {data?.truncated && !query.isError && (
-            <p className='text-xs text-[var(--text-muted)]'>
+            <p className='text-caption text-[var(--text-muted)]'>
               Showing the first {data.rows.length} {source.aggregate ? 'groups' : 'rows'}
             </p>
           )}

@@ -126,11 +126,7 @@ export function AccessRequestsSettings({
               <Chip onClick={() => void setParams({ kind: null, page: 0 })}>Show all</Chip>
             </div>
           )}
-          {searchPending || currentQuery.isPending ? (
-            <SettingsEmptyState variant='inline'>
-              <span role='status'>Loading...</span>
-            </SettingsEmptyState>
-          ) : currentQuery.isError ? (
+          {searchPending || currentQuery.isPending ? null : currentQuery.isError ? (
             <SettingsQueryErrorState
               variant='inline'
               error={currentQuery.error}

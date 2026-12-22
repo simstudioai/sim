@@ -49,7 +49,7 @@ function DashboardView({ spec, workspaceId, dashboardId }: DashboardViewProps) {
             {spec.title}
           </h1>
           {description && (
-            <p className='max-w-[72ch] text-md break-words whitespace-pre-wrap text-[var(--text-muted)]'>
+            <p className='max-w-[72ch] text-sm break-words whitespace-pre-wrap text-[var(--text-muted)]'>
               {description}
             </p>
           )}
@@ -109,12 +109,12 @@ export function DashboardPreview({
     )
   if (readOnly)
     return (
-      <p className='p-6 text-small text-[var(--text-muted)]'>
+      <p className='p-6 text-sm text-[var(--text-muted)]'>
         Open this dashboard in its workspace to see live data.
       </p>
     )
   return (
-    <div className='@container/dashboard min-h-0 flex-1 overflow-auto font-season'>
+    <div className='@container/dashboard min-h-0 flex-1 overflow-auto'>
       <div className='px-4 py-6 @min-[640px]/dashboard:p-8'>
         <Suspense fallback={loading}>
           <DashboardView

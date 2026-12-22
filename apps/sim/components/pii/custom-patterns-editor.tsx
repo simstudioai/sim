@@ -74,7 +74,7 @@ export function CustomPatternsEditor({ patterns, onChange }: CustomPatternsEdito
                 <Trash className='size-[14px]' />
               </button>
             </div>
-            {error && <span className='text-small text-[var(--text-error)]'>{error}</span>}
+            {error && <span className='text-sm text-[var(--text-error)]'>{error}</span>}
           </div>
         )
       })}

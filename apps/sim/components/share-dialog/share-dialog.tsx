@@ -93,20 +93,16 @@ export function ShareDialogAddPeople(
 
 interface ShareDialogPeopleProps {
   loading?: boolean
-  /** {@link ShareDialogPerson} rows. With none and not loading, the section is hidden. */
+  /** {@link ShareDialogPerson} rows. The section is hidden while loading or with none. */
   children?: ReactNode
 }
 
 /** The "People with access" list. */
 export function ShareDialogPeople({ loading = false, children }: ShareDialogPeopleProps) {
-  if (!loading && Children.toArray(children).length === 0) return null
+  if (loading || Children.toArray(children).length === 0) return null
   return (
     <ChipModalField type='custom' title='People with access'>
-      {loading ? (
-        <p className='text-sm text-[var(--text-muted)]'>Loading…</p>
-      ) : (
-        <ul className='flex flex-col gap-2'>{children}</ul>
-      )}
+      <ul className='flex flex-col gap-2'>{children}</ul>
     </ChipModalField>
   )
 }

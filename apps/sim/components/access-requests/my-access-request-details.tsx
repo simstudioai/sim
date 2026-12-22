@@ -2,7 +2,6 @@
 
 import {
   Badge,
-  Chip,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -12,7 +11,9 @@ import {
   toast,
 } from '@sim/emcn'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import type { AccessRequestScope } from '@/lib/api/contracts/access-requests'
+import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { useCancelAccessRequest, useMyAccessRequests } from '@/hooks/queries/access-requests'
 
 interface MyAccessRequestDetailsProps {
@@ -39,15 +40,14 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
     >
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
-        {details.isPending && (
-          <p role='status' className='px-2 text-sm text-[var(--text-muted)]'>
-            Loading request...
-          </p>
-        )}
+        {details.isPending && <LoadingStatus>Loading request…</LoadingStatus>}
         {details.isError && (
           <ChipModalField type='custom' title='Failed to load request'>
-            <p className='text-sm text-[var(--text-muted)]'>{details.error.message}</p>
-            <Chip onClick={() => void details.refetch()}>Try again</Chip>
+            <ResourceLoadError
+              message={details.error.message}
+              isRetrying={details.isFetching}
+              onRetry={() => void details.refetch()}
+            />
           </ChipModalField>
         )}
         {request && (

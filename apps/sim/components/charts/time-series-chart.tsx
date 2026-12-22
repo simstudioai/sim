@@ -44,7 +44,7 @@ export function TimeSeriesChart({ label, option, annotations, ...config }: TimeS
                 >
                   <circle cx='4' cy='4' r='3' fill={entry.color ?? 'currentColor'} />
                 </svg>
-                <span className='text-[var(--text-tertiary)]'>{entry.name}:</span>
+                <span className='text-[var(--text-muted)]'>{entry.name}:</span>
                 <span className='text-[var(--text-body)]'>{entry.value}</span>
                 {entry.summary && <span className='text-[var(--text-muted)]'>{entry.summary}</span>}
               </span>
