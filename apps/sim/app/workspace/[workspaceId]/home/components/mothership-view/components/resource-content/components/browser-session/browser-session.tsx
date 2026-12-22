@@ -1505,7 +1505,7 @@ export function BrowserSession({
             <DropdownMenuContent
               align='end'
               sideOffset={5}
-              className='w-60'
+              width='menu'
               // The menu's deferred focus restoration otherwise races the
               // find input opened by its own action and returns focus here.
               onCloseAutoFocus={(event) => event.preventDefault()}

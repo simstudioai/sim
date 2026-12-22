@@ -35,8 +35,8 @@ export function CredentialDetailLayout({
         {back}
         {actions ? <div className={cn(HEADER_ACTION_CLUSTER, 'gap-0.5')}>{actions}</div> : null}
       </div>
-      <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-12'>
-        <div className='mx-auto flex w-full max-w-[81rem] flex-col gap-8 pb-[54px]'>
+      <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'>
+        <div className='mx-auto flex w-full max-w-page flex-col gap-8 pb-page-block'>
           {/* Same element, class and column position the settings shell gives its page title. */}
           {title ? (
             <h1 className='text-lg font-medium text-[var(--text-primary)]'>{title}</h1>

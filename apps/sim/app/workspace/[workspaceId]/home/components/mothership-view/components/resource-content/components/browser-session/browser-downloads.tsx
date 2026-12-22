@@ -165,7 +165,7 @@ export function BrowserDownloads({ scopeId, open, requestOpen, onClose }: Browse
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' sideOffset={5} className='w-60'>
+      <DropdownMenuContent align='end' sideOffset={5} width='menu'>
         <DropdownMenuLabel>Downloads</DropdownMenuLabel>
         {downloads.map((download) => {
           const completed = download.state === 'completed'

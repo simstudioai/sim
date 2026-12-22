@@ -45,7 +45,7 @@ export function RowActionsMenu({ label, actions }: RowActionsMenuProps) {
           <MoreHorizontal className='size-4 shrink-0 text-[var(--text-icon)]' />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
+      <DropdownMenuContent align='end' width='menu'>
         {actions.map((action) => {
           const item = (
             <DropdownMenuItem
@@ -57,7 +57,7 @@ export function RowActionsMenu({ label, actions }: RowActionsMenuProps) {
                   ? `${action.label} — ${action.tooltip}`
                   : undefined
               }
-              className={action.destructive ? 'text-[var(--text-error)]' : undefined}
+              variant={action.destructive ? 'destructive' : undefined}
             >
               {action.label}
             </DropdownMenuItem>

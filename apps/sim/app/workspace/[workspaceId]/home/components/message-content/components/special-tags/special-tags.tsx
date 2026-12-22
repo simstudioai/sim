@@ -3503,6 +3503,7 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
             href={href}
             onNavigate={() => rememberSettingsReturnUrl(href)}
             variant='border'
+            size='sm'
             rightIcon={opensInNewTab ? SquareArrowUpRight : ArrowRight}
             target={opensInNewTab ? '_blank' : undefined}
             rel={opensInNewTab ? 'noopener noreferrer' : undefined}

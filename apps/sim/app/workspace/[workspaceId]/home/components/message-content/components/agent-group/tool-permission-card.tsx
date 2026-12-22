@@ -191,6 +191,7 @@ export function ToolPermissionCard({
           )}
 
           <Chip
+            size='sm'
             variant='primary'
             disabled={busy}
             onClick={() => void submit('allow', [toolCallId])}
@@ -200,7 +201,7 @@ export function ToolPermissionCard({
           {isCapabilityAllowed('copilot.tool_auto_approval') && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Chip variant='border' rightIcon={ChevronDown} disabled={busy}>
+                <Chip size='sm' variant='border' rightIcon={ChevronDown} disabled={busy}>
                   Don't ask again
                 </Chip>
               </DropdownMenuTrigger>
@@ -214,7 +215,7 @@ export function ToolPermissionCard({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <Chip disabled={busy} onClick={() => void submit('skip', [toolCallId])}>
+          <Chip size='sm' disabled={busy} onClick={() => void submit('skip', [toolCallId])}>
             Skip
           </Chip>
         </div>
@@ -226,10 +227,10 @@ export function ToolPermissionCard({
             <span className='mr-1 text-caption leading-[18px] text-[var(--text-muted)]'>
               {outstandingIds.length} tools need permission
             </span>
-            <Chip disabled={busy} onClick={() => void submit('allow', outstandingIds)}>
+            <Chip size='sm' disabled={busy} onClick={() => void submit('allow', outstandingIds)}>
               Allow all
             </Chip>
-            <Chip disabled={busy} onClick={() => void submit('skip', outstandingIds)}>
+            <Chip size='sm' disabled={busy} onClick={() => void submit('skip', outstandingIds)}>
               Skip all
             </Chip>
           </div>

@@ -21,8 +21,8 @@ export function OrganizationLanding({
   children,
 }: OrganizationLandingProps) {
   return (
-    <div className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-3 pt-14 pb-8 md:px-12 md:py-[54px]'>
-      <div className='mx-auto flex w-full max-w-[81rem] flex-col'>
+    <div className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-3 pt-14 pb-8 md:px-page-inline md:py-page-block'>
+      <div className='mx-auto flex w-full max-w-page flex-col'>
         <HomeHeader heading={heading} firstName={firstName} action={action} wordmark={wordmark} />
         <div className='relative w-full *:max-w-none'>{children}</div>
       </div>

@@ -126,9 +126,9 @@ function SearchField({ userId, initialValue, onSubmit }: SearchFieldProps) {
           active={canSubmit || isSearching}
         >
           {isSearching ? (
-            <StopFilled className='block size-[14px] fill-white dark:fill-black' />
+            <StopFilled className='block size-[14px] fill-[var(--text-inverse)]' />
           ) : (
-            <ArrowUp className='block size-[16px] text-white dark:text-black' />
+            <ArrowUp className='block size-[16px] text-[var(--text-inverse)]' />
           )}
         </ComposerActionButton>
       }

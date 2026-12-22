@@ -535,7 +535,8 @@ function WorkspaceHeaderImpl({
                still bounded by the space Radix measured — at six rows the menu is tall
                enough that a short viewport would otherwise push the footer actions off
                screen with nothing able to scroll to them. */
-            className='flex max-h-[var(--radix-dropdown-menu-content-available-height,400px)] w-60 max-w-[calc(100vw-24px)] flex-col overflow-y-auto'
+            width='menu'
+            className='flex max-h-[var(--radix-dropdown-menu-content-available-height,400px)] max-w-[calc(100vw-24px)] flex-col overflow-y-auto'
           >
             {organizationHref && (
               <>
