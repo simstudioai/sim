@@ -120,14 +120,12 @@ export function ChatsSection({
   const resultsRef = useRef<HTMLDivElement>(null)
   const actions = useOrganizationChatActions({ organizationId, chats })
   const { menu, hover, rename, selectedChat, selectedChats, menuOpenChatId } = actions
-  /**
-   * Local, not URL, state: the sidebar stays mounted across every organization page, and opening
-   * a result navigates, which would drop a query param and close the search mid-browse.
-   */
+  /** Not URL state: opening a result navigates, which would drop the param and close the search. */
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const debouncedQuery = useDebounce(searchQuery, SEARCH_DEBOUNCE_MS)
-  const isSearching = isSearchOpen && searchQuery.trim().length > 0
+  const query = searchQuery.trim()
+  const debouncedQuery = useDebounce(query, SEARCH_DEBOUNCE_MS)
+  const isSearching = isSearchOpen && query.length > 0
   const saveRename = () => {
     void rename.saveRename()
   }
@@ -152,20 +150,20 @@ export function ChatsSection({
         action={
           isCollapsed
             ? undefined
-            : (expand) => (
+            : ({ expanded, expand }) => (
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
                     <Button
                       ref={searchToggleRef}
                       aria-label='Search chats'
-                      aria-pressed={isSearchOpen}
+                      aria-pressed={isSearchOpen && expanded}
                       variant='quiet'
                       size='icon'
                       onMouseDown={(event) => {
                         if (isSearchOpen) event.preventDefault()
                       }}
                       onClick={() => {
-                        if (isSearchOpen) closeSearch()
+                        if (isSearchOpen && expanded) closeSearch()
                         else {
                           expand()
                           setIsSearchOpen(true)
@@ -238,7 +236,7 @@ export function ChatsSection({
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 onBlur={() => {
-                  if (!searchQuery.trim()) closeSearch()
+                  if (!query) closeSearch()
                 }}
                 onKeyDown={(event) => {
                   if (event.nativeEvent.isComposing) return
@@ -257,7 +255,7 @@ export function ChatsSection({
                 <ChatSearchResults
                   organizationId={organizationId}
                   /* Blank while typing, so Enter never lands on a match for an earlier query. */
-                  query={searchQuery === debouncedQuery ? debouncedQuery : ''}
+                  query={query === debouncedQuery ? query : ''}
                   pathname={pathname}
                   onFocusInput={() => searchInputRef.current?.focus()}
                 />

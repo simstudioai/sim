@@ -12,16 +12,20 @@ export interface OrganizationChat {
   isPinned?: boolean
 }
 
+/** Where a chat opens: Assistant chats in Search, the rest in Chat. */
+export function organizationChatHref(organizationId: string, chat: { id: string; mode?: string }) {
+  return chat.mode === 'assistant'
+    ? organizationRoutes(organizationId).searchChat(chat.id)
+    : organizationRoutes(organizationId).chat(chat.id)
+}
+
 /** Lists only the current member's private organization conversations. */
 export function useOrganizationChats(organizationId: string, enabled = true) {
   const query = useOrganizationMothershipChats(organizationId, 'active', { enabled })
   const chats: OrganizationChat[] = (query.data ?? []).map((chat) => ({
     id: chat.id,
     name: chat.name,
-    href:
-      chat.mode === 'assistant'
-        ? organizationRoutes(organizationId).searchChat(chat.id)
-        : organizationRoutes(organizationId).chat(chat.id),
+    href: organizationChatHref(organizationId, chat),
     isActive: chat.isActive,
     isUnread: chat.isUnread,
     isPinned: chat.isPinned,

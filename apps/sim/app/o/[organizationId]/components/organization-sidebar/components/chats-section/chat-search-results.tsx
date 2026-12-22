@@ -3,22 +3,13 @@
 import type { KeyboardEvent, ReactNode } from 'react'
 import { Chip, chipVariants, cn, OverflowText } from '@sim/emcn'
 import type { ChatSearchMatch } from '@/lib/api/contracts/mothership-chats'
-import { organizationRoutes } from '@/lib/navigation/paths'
+import { organizationChatHref } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
+import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import { ChatNavigationLink } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 import { SIDEBAR_ITEM_GAP_CLASS } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { useOrganizationChatSearch } from '@/hooks/queries/mothership-chats'
 
 const STATUS_ROW_CLASS = 'flex h-[30px] items-center px-2 text-[var(--text-muted)] text-small'
-
-/** Where a match opens: Assistant chats in Search, the rest in Chat, as the chat list links them. */
-export function chatSearchHref(
-  organizationId: string,
-  match: Pick<ChatSearchMatch, 'id' | 'mode'>
-) {
-  return match.mode === 'assistant'
-    ? organizationRoutes(organizationId).searchChat(match.id)
-    : organizationRoutes(organizationId).chat(match.id)
-}
 
 interface SnippetProps {
   snippet: NonNullable<ChatSearchMatch['snippet']>
@@ -74,8 +65,8 @@ export function ChatSearchResults({
   const search = useOrganizationChatSearch(organizationId, query)
   const matches = search.data?.pages.flatMap((page) => page.chats) ?? []
 
-  if (search.isError && matches.length === 0) {
-    return <div className={STATUS_ROW_CLASS}>Search failed. Try again.</div>
+  if (search.isLoadingError) {
+    return <SectionPlaceholder noun='results' failed onRetry={() => void search.refetch()} />
   }
   if (search.isPending) return <div className={STATUS_ROW_CLASS}>Searching…</div>
   if (matches.length === 0 && !search.hasNextPage) {
@@ -83,7 +74,7 @@ export function ChatSearchResults({
   }
 
   function renderMatch(match: ChatSearchMatch) {
-    const href = chatSearchHref(organizationId, match)
+    const href = organizationChatHref(organizationId, match)
     const isCurrentRoute = pathname === href
     return (
       <ChatNavigationLink
@@ -112,15 +103,14 @@ export function ChatSearchResults({
       {search.hasNextPage && (
         <Chip
           fullWidth
-          className='text-small text-[var(--text-muted)]'
           disabled={search.isFetchingNextPage}
           onClick={() => void search.fetchNextPage()}
         >
           {search.isFetchingNextPage
             ? 'Loading…'
             : search.isFetchNextPageError
-              ? 'Failed to load. Try again.'
-              : 'More results'}
+              ? 'Could not load more. Retry'
+              : 'More chats'}
         </Chip>
       )}
     </div>

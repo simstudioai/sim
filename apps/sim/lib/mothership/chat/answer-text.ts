@@ -1,16 +1,18 @@
-/** Cards the Chat UI renders from a JSON payload; an MCP text answer drops them. */
+/** Cards the Chat UI renders from a JSON payload; text-only readers drop them. */
 const CARD_TAGS = 'options|question|usage_upgrade|credential|workspace_resource'
 /** A JSON string owns its escaped quotes and any tag-shaped text inside it. */
 const JSON_STRING = '"(?:\\\\.|[^"\\\\\\r\\n])*"'
+/** The start of a JSON object with a quoted key, or of an array of objects or strings. */
+const JSON_START = '\\s*(?:\\{\\s*"|\\[\\s*[{"])'
 /** A closed card candidate; its body is removed only when it parses as a JSON payload. */
 const CLOSED_CARD = new RegExp(
   `<(${CARD_TAGS})>(\\s*[[{](?:${JSON_STRING}|[^"<])*?[\\]}]\\s*)</\\1>`,
   'g'
 )
-/** A card the model left open, followed by the start of a JSON object with a quoted key. */
-const UNCLOSED_CARD = new RegExp(
-  `<(${CARD_TAGS})>(?![\\s\\S]*</\\1>)\\s*(?:\\{\\s*"|\\[\\s*[{"])[\\s\\S]*$`
-)
+/** A card the model left open after its payload began. */
+const UNCLOSED_CARD = new RegExp(`<(${CARD_TAGS})>(?![\\s\\S]*</\\1>)${JSON_START}[\\s\\S]*$`)
+/** A closed card with a broken payload, which the transcript drops too. */
+const BROKEN_CARD = new RegExp(`<(${CARD_TAGS})>${JSON_START}[\\s\\S]*?</\\1>`, 'g')
 const THINKING = /<thinking>[\s\S]*?<\/thinking>/g
 /** Every tag whose text leaves the answer, or becomes a link, once the tag is closed. */
 const REWRITTEN_TAGS = [...CARD_TAGS.split('|'), 'thinking', 'source']
@@ -60,18 +62,19 @@ export function settledAnswerPrefix(content: string): string {
     : content
 }
 
-/** Reasoning or a citation payload left open, as when only the start of a message is read. */
+/** Reasoning or a citation payload that a partial read cut off before its closing tag. */
 const UNCLOSED_HIDDEN = /<thinking>[\s\S]*$|<source>\s*(?:[[{][\s\S]*)?$/
-const SOURCE = /<source>[\s\S]*?<\/source>/g
+/** Citations, and errors the transcript draws as a card. */
+const SOURCE_OR_ERROR = /<(source|mothership-error)>[\s\S]*?<\/\1>/g
 
 /**
- * An answer, or the start of one, on one line as its reader sees it: no interactive cards,
- * reasoning, citation tags or runs of whitespace.
+ * An answer on one line as its reader sees it: no interactive cards, reasoning, citation tags or
+ * runs of whitespace. `content` was read up to `readLimit` characters. An unclosed reasoning or
+ * source tag is literal text in a whole message; at the limit, what follows it may be hidden.
  */
-export function readableAnswerText(content: string): string {
-  return stripInteractiveCards(content)
-    .replace(SOURCE, '')
-    .replace(UNCLOSED_HIDDEN, '')
+export function readableAnswerText(content: string, readLimit: number): string {
+  const text = stripInteractiveCards(content).replace(BROKEN_CARD, '').replace(SOURCE_OR_ERROR, '')
+  return (content.length < readLimit ? text : text.replace(UNCLOSED_HIDDEN, ''))
     .replace(/\s+/g, ' ')
     .trim()
 }

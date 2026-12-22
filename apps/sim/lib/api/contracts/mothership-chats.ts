@@ -337,24 +337,22 @@ const mothershipChatSchema = z.object({
   deletedAt: dateStringSchema.nullable(),
 })
 
-/** Maximum search length in characters. */
 export const CHAT_SEARCH_QUERY_MAX_LENGTH = 200
 
-const chatSearchMatchSchema = z.object({
-  id: z.string(),
-  mode: z.enum(['agent', 'assistant', 'plan']),
-  title: z.string().nullable(),
-  /**
-   * Text around the first match in the chat's messages, as plain text. Absent when only the title
-   * matched. `highlights` are `[start, end)` offsets of the matched words in `text`.
-   */
-  snippet: z
-    .object({
-      text: z.string(),
-      highlights: z.array(z.tuple([z.number().int().min(0), z.number().int().min(0)])),
-    })
-    .optional(),
-})
+const chatSearchMatchSchema = mothershipChatSchema
+  .pick({ id: true, mode: true, title: true })
+  .extend({
+    /**
+     * Text around the first match in the chat's messages, as plain text. Absent when only the title
+     * matched. `highlights` are `[start, end)` offsets of the matched words in `text`.
+     */
+    snippet: z
+      .object({
+        text: z.string(),
+        highlights: z.array(z.tuple([z.number().int().min(0), z.number().int().min(0)])),
+      })
+      .optional(),
+  })
 export type ChatSearchMatch = z.output<typeof chatSearchMatchSchema>
 
 export const searchOrganizationChatsContract = defineRouteContract({

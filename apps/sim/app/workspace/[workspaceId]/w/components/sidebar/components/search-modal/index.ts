@@ -1,1 +1,1 @@
-export { SearchModal } from './search-modal'
+export { SearchDialog, SearchModal } from './search-modal'

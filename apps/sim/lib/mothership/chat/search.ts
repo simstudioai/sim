@@ -4,7 +4,16 @@ import { forEachSearchOccurrence } from '@sim/utils/string'
 import { and, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ChatSearchMatch } from '@/lib/api/contracts/mothership-chats'
-import { classifyTimestampCursor, preciseTimestampText, searchFilter } from '@/lib/api/list-query'
+import {
+  classifyTimestampCursor,
+  type CursorKey,
+  keysetPage,
+  preciseTimestampKey,
+  preciseTimestampText,
+  resumeKeyset,
+  searchFilter,
+  textKey,
+} from '@/lib/api/list-query'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -13,11 +22,11 @@ import { defineOrganizationOperation } from '@/lib/core/application/organization
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { passageWindow } from '@/lib/knowledge/search/snippet'
 import { readableAnswerText } from '@/lib/mothership/chat/answer-text'
+import { CREDENTIAL_SUBMISSION_PREFIX } from '@/lib/mothership/chat/credential-submission'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { listedChats } from '@/lib/mothership/chat/listing'
 import { openableConversationModes } from '@/lib/mothership/chat/openable-modes'
 
-/** A member searching the words of their own organization chats. */
 const searchOrganizationChatsOperation = defineOrganizationOperation({
   id: 'organization.chats.search',
   minimumRole: 'member',
@@ -45,18 +54,17 @@ interface SearchPage {
   nextCursor: string | null
 }
 
-/** The last chat of a page. `updatedAt` is the database's own text, to the microsecond. */
-const cursorSchema = z.object({
-  updatedAt: z.string().refine((value) => classifyTimestampCursor(value) === 'precise'),
-  id: z.string().uuid(),
-})
-type Cursor = z.infer<typeof cursorSchema>
+/** The values of {@link CHAT_KEYS} for the last chat of a page. */
+const cursorSchema = z.tuple([
+  z.string().refine((value) => classifyTimestampCursor(value) === 'precise'),
+  z.string().uuid(),
+])
 
-function encodeCursor(cursor: Cursor): string {
-  return Buffer.from(JSON.stringify(cursor)).toString('base64url')
+function encodeCursor(keys: CursorKey[]): string {
+  return Buffer.from(JSON.stringify(keys)).toString('base64url')
 }
 
-function decodeCursor(value: string): Cursor {
+function decodeCursor(value: string): CursorKey[] {
   try {
     return cursorSchema.parse(JSON.parse(Buffer.from(value, 'base64url').toString('utf8')))
   } catch {
@@ -78,18 +86,25 @@ interface ChatRow extends Record<string, unknown> {
   id: string
   mode: ChatSearchMatch['mode']
   title: string | null
-  /** `updated_at` as Postgres prints it, so a cursor keeps its microseconds. */
-  cursor_at: string
+  updated_at_key: string
   title_match: boolean
   messages: MatchedMessage[] | null
 }
+
+const CHAT_KEYS = [
+  preciseTimestampKey(copilotChats.updatedAt, (row: ChatRow) => row.updated_at_key),
+  textKey(copilotChats.id, (row: ChatRow) => row.id),
+]
 
 /**
  * The part of a message around its first match, or undefined when a word is only in hidden text.
  * Only answers carry generated markup; a person can ask about the literal tags.
  */
 function snippetOf({ role, text }: MatchedMessage, terms: string[]): ChatSearchMatch['snippet'] {
-  const visible = role === 'user' ? text.replace(/\s+/g, ' ').trim() : readableAnswerText(text)
+  const visible =
+    role === 'user'
+      ? text.replace(/\s+/g, ' ').trim()
+      : readableAnswerText(text, MESSAGE_READ_CHARS)
   const matches: [number, number][] = []
   for (const term of terms) {
     const before = matches.length
@@ -120,9 +135,10 @@ function snippetOf({ role, text }: MatchedMessage, terms: string[]): ChatSearchM
 /**
  * The caller's organization chats whose title, or one of whose messages, holds every word of a
  * search, most recently active first. It covers the chats the sidebar lists that the caller may
- * still open, without the turns Sim started itself, which the transcript does not show as messages.
- * A chat whose newest {@link MESSAGES_READ_PER_CHAT} matches are all hidden text (reasoning, card
- * payloads, citations) is left out, so a page can hold fewer than its size while more pages follow.
+ * still open, without the turns the transcript does not show as messages: those Sim started itself
+ * and credential card submissions.
+ * Unless its title matches, a chat whose newest {@link MESSAGES_READ_PER_CHAT} matches are all
+ * hidden text is left out, so a page can be short, or empty, while more follow.
  *
  * It reads the caller's messages through their chats rather than a text index: one person's
  * history is small, while an index would cover, and slow every write to, everyone's messages.
@@ -132,7 +148,11 @@ export const searchOrganizationChats = defineAuthorizedOrganizationUseCase({
   async execute({ input, context }: OrganizationUseCaseContext<SearchInput>): Promise<SearchPage> {
     const terms = [...new Set(input.query.toLowerCase().split(/\s+/).filter(Boolean))]
     if (!terms.length) return { chats: [], nextCursor: null }
-    const after = input.cursor ? decodeCursor(input.cursor) : undefined
+    const after = resumeKeyset(
+      CHAT_KEYS,
+      input.cursor ? decodeCursor(input.cursor) : undefined,
+      'desc'
+    )
     const { organization: modes } = await openableConversationModes(context)
     const messageText = sql`left(coalesce(m.display_content, m.content) ->> 'content', ${MESSAGE_READ_CHARS})`
 
@@ -140,7 +160,7 @@ export const searchOrganizationChats = defineAuthorizedOrganizationUseCase({
       async (tx) => {
         await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${SEARCH_TIMEOUT_MS}`))
         return tx.execute<ChatRow>(sql`
-          SELECT r.id, r.mode, r.title, ${preciseTimestampText(sql`r.updated_at`)} AS cursor_at,
+          SELECT r.id, r.mode, r.title, ${preciseTimestampText(sql`r.updated_at`)} AS updated_at_key,
             r.title_match, found.messages
           FROM (
             SELECT ${copilotChats.id} AS id, ${conversationModeSelection} AS mode,
@@ -157,11 +177,7 @@ export const searchOrganizationChats = defineAuthorizedOrganizationUseCase({
                 modes.map((mode) => sql`${mode}`),
                 sql`, `
               )})
-              ${
-                after
-                  ? sql`AND (${copilotChats.updatedAt}, ${copilotChats.id}) < (${after.updatedAt}::timestamp, ${after.id}::uuid)`
-                  : sql``
-              }
+              ${after ? sql`AND ${after}` : sql``}
             ORDER BY ${copilotChats.updatedAt} DESC, ${copilotChats.id} DESC
           ) r
           CROSS JOIN LATERAL (
@@ -172,6 +188,7 @@ export const searchOrganizationChats = defineAuthorizedOrganizationUseCase({
               FROM ${copilotMessages} m
               WHERE m.chat_id = r.id AND m.deleted_at IS NULL
                 AND m.content ->> 'origin' IS NULL AND ${holdsEvery(messageText, terms)}
+                AND NOT (m.role = 'user' AND starts_with(${messageText}, ${`${CREDENTIAL_SUBMISSION_PREFIX}{`}))
               ORDER BY m.created_at DESC, m.id DESC
               LIMIT ${MESSAGES_READ_PER_CHAT}
             ) hit
@@ -183,10 +200,9 @@ export const searchOrganizationChats = defineAuthorizedOrganizationUseCase({
       { accessMode: 'read only' }
     )
 
-    const page = rows.slice(0, PAGE_SIZE)
-    const last = page[page.length - 1]
+    const { data, nextCursorKeys } = keysetPage(CHAT_KEYS, [...rows], PAGE_SIZE)
     return {
-      chats: page.flatMap(({ id, mode, title, title_match, messages }) => {
+      chats: data.flatMap(({ id, mode, title, title_match, messages }) => {
         let snippet: ChatSearchMatch['snippet']
         for (const message of messages ?? []) {
           snippet = snippetOf(message, terms)
@@ -195,10 +211,7 @@ export const searchOrganizationChats = defineAuthorizedOrganizationUseCase({
         if (!title_match && !snippet) return []
         return [{ id, mode, title, ...(snippet ? { snippet } : {}) }]
       }),
-      nextCursor:
-        rows.length > PAGE_SIZE && last
-          ? encodeCursor({ updatedAt: last.cursor_at, id: last.id })
-          : null,
+      nextCursor: nextCursorKeys && encodeCursor(nextCursorKeys),
     }
   },
 })

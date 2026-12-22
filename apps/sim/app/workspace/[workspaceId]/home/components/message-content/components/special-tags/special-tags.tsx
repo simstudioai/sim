@@ -54,6 +54,7 @@ import {
   parseSearchConnectionBody,
   searchConnectionTargetSchema,
 } from '@/lib/knowledge/search/connection-target'
+import { CREDENTIAL_SUBMISSION_PREFIX } from '@/lib/mothership/chat/credential-submission'
 import { rememberSettingsReturnUrl } from '@/lib/navigation/settings-return'
 import { OAUTH_PROVIDERS } from '@/lib/oauth/oauth'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
@@ -255,7 +256,7 @@ export function formatCredentialSubmissionMessage(
       status: !progress || progress.savedSecretIndexes.has(index) ? 'saved' : 'skipped',
     })),
   }
-  return `Credential setup submitted — ${JSON.stringify(payload)}`
+  return `${CREDENTIAL_SUBMISSION_PREFIX}${JSON.stringify(payload)}`
 }
 
 export function parseCredentialSubmissionProgress(
@@ -282,11 +283,12 @@ export function parseCredentialSubmissionProgress(
     }
   }
 
-  const prefix = 'Credential setup submitted — '
-  if (!content.startsWith(prefix)) return null
+  if (!content.startsWith(CREDENTIAL_SUBMISSION_PREFIX)) return null
 
   try {
-    const payload = JSON.parse(content.slice(prefix.length)) as CredentialSubmissionPayload
+    const payload = JSON.parse(
+      content.slice(CREDENTIAL_SUBMISSION_PREFIX.length)
+    ) as CredentialSubmissionPayload
     const expectedIntegrations = data
       .filter((item) => item.type === 'link' || item.type === 'service_account')
       .map((item) => item.provider?.trim())

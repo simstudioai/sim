@@ -5,9 +5,8 @@ import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 
 /**
  * The conversation modes a member may open now, as `authorizeOrganizationChat` decides it:
- * Assistant chats always, agent chats with Build, plan chats with Build and Plan mode. A read
- * that shows a person their chats' content filters by these so it never surfaces a chat whose
- * open would be denied.
+ * Assistant chats always, agent chats with Build, plan chats with Build and Plan mode. Filter
+ * content reads by these so they never surface a chat the member cannot open.
  */
 export async function openableConversationModes(
   context: Parameters<typeof requireOrganizationBuildPermission>[0]
@@ -22,12 +21,6 @@ export async function openableConversationModes(
     ),
     isPlanModeEnabled(context.userId),
   ])
-  return {
-    organization: [
-      'assistant',
-      ...(canBuild ? (['agent'] as const) : []),
-      ...(canBuild && planEnabled ? (['plan'] as const) : []),
-    ],
-    workspace: ['agent', ...(planEnabled ? (['plan'] as const) : [])],
-  }
+  const workspace: ConversationMode[] = planEnabled ? ['agent', 'plan'] : ['agent']
+  return { organization: canBuild ? ['assistant', ...workspace] : ['assistant'], workspace }
 }

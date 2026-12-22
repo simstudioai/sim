@@ -1,18 +1,19 @@
 'use client'
 
 import { useState } from 'react'
+import { cn } from '@sim/emcn'
 import { Command } from 'cmdk'
 import { useRouter } from 'next/navigation'
 import { CHAT_SEARCH_QUERY_MAX_LENGTH } from '@/lib/api/contracts/mothership-chats'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { ChatSearchSnippet } from '@/app/o/[organizationId]/components/organization-sidebar/components/chats-section/chat-search-results'
 import {
-  chatSearchHref,
-  ChatSearchSnippet,
-} from '@/app/o/[organizationId]/components/organization-sidebar/components/chats-section/chat-search-results'
-import { useOrganizationChats } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
+  organizationChatHref,
+  useOrganizationChats,
+} from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { useOrganizationWorkspaces } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-workspaces'
 import {
-  SearchModal,
+  SearchDialog,
   type SidebarNavItemData,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 import {
@@ -49,11 +50,17 @@ export function OrganizationSearchResults({
   const [value, setValue] = useState('')
   const query = value.trim()
   const debounced = useDebounce(query, SEARCH_DEBOUNCE_MS)
-  const { workspaces, isLoading, isFailed } = useOrganizationWorkspaces(organizationId)
+  const {
+    workspaces,
+    isLoading,
+    isFailed: workspacesFailed,
+    refetch: refetchWorkspaces,
+  } = useOrganizationWorkspaces(organizationId)
   const {
     chats,
     isLoading: loadingChats,
-    isFailed: chatsFailed,
+    isFailed: recentFailed,
+    refetch: refetchRecent,
   } = useOrganizationChats(organizationId, canSearchChats && !query)
   /** Blank while typing, so Enter never opens a match for an earlier query. */
   const search = useOrganizationChatSearch(
@@ -61,50 +68,39 @@ export function OrganizationSearchResults({
     canSearchChats && query === debounced ? query : ''
   )
   const waiting = canSearchChats && (query ? search.isPending : loadingChats)
-  const hasMoreChats = canSearchChats && Boolean(query) && search.hasNextPage
-  const failed = isFailed || (canSearchChats && (query ? search.isError : chatsFailed))
+  const chatsFailed = canSearchChats && (query ? search.isLoadingError : recentFailed)
   const results = search.data?.pages.flatMap((page) => page.chats) ?? []
   /** Stays after the last page: the palette jumps to its top when the selected row unmounts. */
-  const showMoreRow = hasMoreChats || (search.data?.pages.length ?? 0) > 1
+  const showMoreRow = search.hasNextPage || (search.data?.pages.length ?? 0) > 1
   const matches = !canSearchChats
     ? []
     : query
       ? results.map((match) => ({
           id: match.id,
           name: match.title ?? 'New chat',
-          href: chatSearchHref(organizationId, match),
+          href: organizationChatHref(organizationId, match),
           snippet: match.snippet,
         }))
       : chats.slice(0, RECENT_CHAT_LIMIT).map((chat) => ({ ...chat, snippet: undefined }))
   const workspaceResults = scoreSectionItems('workspaces', workspaces, (item) => item.name, query)
   const pageResults = scoreSectionItems('pages', pages, (item) => item.label, query)
-  const feedback = failed
-    ? 'Some results failed to load. Try again.'
-    : waiting
-      ? 'Searching chats…'
-      : undefined
   const navigate = (href: string) => {
     setOpen(false)
     useSettingsDirtyStore.getState().requestLeave(() => router.push(href))
   }
   return (
-    <SearchModal
-      open
+    <SearchDialog
       onOpenChange={setOpen}
       search={value}
       onSearchChange={(text) => setValue(text.slice(0, CHAT_SEARCH_QUERY_MAX_LENGTH))}
       selectionKey={`${query}:${matches[0]?.id ?? ''}`}
-      emptyMessage={feedback ?? (isLoading ? 'Searching…' : undefined)}
+      emptyMessage={waiting ? 'Searching chats…' : isLoading ? 'Searching…' : undefined}
     >
-      {feedback &&
-        (workspaceResults.length > 0 ||
-          pageResults.length > 0 ||
-          matches.length > 0 ||
-          showMoreRow) && (
-          <div role='status' className='px-2 py-1 text-small text-[var(--text-muted)]'>
-            {feedback}
-          </div>
-        )}
+      {waiting && (workspaceResults.length > 0 || pageResults.length > 0) && (
+        <div role='status' className='px-2 py-1 text-small text-[var(--text-muted)]'>
+          Searching chats…
+        </div>
+      )}
       {(matches.length > 0 || showMoreRow) && (
         <Command.Group heading='Chats' className={GROUP_HEADING_CLASSNAME}>
           {matches.map((chat) => (
@@ -119,17 +115,19 @@ export function OrganizationSearchResults({
           ))}
           {showMoreRow && (
             <Command.Item
-              className={COMMAND_ITEM_CLASSNAME}
+              className={cn(COMMAND_ITEM_CLASSNAME, 'text-[var(--text-body)]')}
               value='more-chats'
               onSelect={() => {
-                if (hasMoreChats && !search.isFetchingNextPage) void search.fetchNextPage()
+                if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage()
               }}
             >
               {search.isFetchingNextPage
                 ? 'Loading…'
-                : hasMoreChats
-                  ? 'More chats'
-                  : 'No more chats'}
+                : search.isFetchNextPageError
+                  ? 'Could not load more. Retry'
+                  : search.hasNextPage
+                    ? 'More chats'
+                    : 'No more chats'}
             </Command.Item>
           )}
         </Command.Group>
@@ -163,6 +161,18 @@ export function OrganizationSearchResults({
           )}
         </Command.Group>
       )}
-    </SearchModal>
+      {(workspacesFailed || chatsFailed) && (
+        <Command.Item
+          className={cn(COMMAND_ITEM_CLASSNAME, 'text-[var(--text-body)]')}
+          value='retry'
+          onSelect={() => {
+            if (workspacesFailed) void refetchWorkspaces()
+            if (chatsFailed) void (query ? search.refetch() : refetchRecent())
+          }}
+        >
+          Could not load all results. Retry
+        </Command.Item>
+      )}
+    </SearchDialog>
   )
 }
