@@ -451,7 +451,7 @@ describe('migration safety audit', () => {
   /** The replay-safe forms migrations 0540 and 0541 use, and a create after `DROP … IF EXISTS`. */
   it('accepts statements written to run twice after a COMMIT', async () => {
     const sql = [
-      `${COMMIT}CREATE TABLE IF NOT EXISTS "jobs" ("id" text PRIMARY KEY, "user_id" text, "kind" text)`,
+      `${COMMIT}CREATE TABLE IF NOT EXISTS "jobs" ("id" text PRIMARY KEY, "user_id" text, "kind" text, add text)`,
       'DO $$ BEGIN\n  IF NOT EXISTS (\n    SELECT 1 FROM pg_constraint WHERE conname = \'jobs_user_id_fk\' AND conrelid = \'jobs\'::regclass\n  ) THEN\n    ALTER TABLE "jobs" ADD CONSTRAINT "jobs_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id");\n  END IF;\nEND $$',
       'DO $$ BEGIN\n  CREATE TYPE "job_kind" AS ENUM (\'a\');\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$',
       "DO $$ BEGIN\n  IF to_regtype('job_state') IS NULL THEN\n    CREATE TYPE \"job_state\" AS ENUM ('open');\n  END IF;\nEND $$",

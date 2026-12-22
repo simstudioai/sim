@@ -448,7 +448,7 @@ const REPLAY_RULES: ReplayRule[] = [
   },
   {
     pattern: new RegExp(
-      String.raw`(?<=\bALTER TABLE (?:IF EXISTS )?(?:ONLY )?${IDENTIFIER}(?:\.${IDENTIFIER})? |, )ADD (?!(?:COLUMN|CONSTRAINT|PRIMARY|UNIQUE|CHECK|FOREIGN|EXCLUDE|IF)\b)(${IDENTIFIER})`,
+      String.raw`(?<=\bALTER TABLE (?:IF EXISTS )?(?:ONLY )?${IDENTIFIER}(?:\.${IDENTIFIER})? (?:[^;]*, )?)ADD (?!(?:COLUMN|CONSTRAINT|PRIMARY|UNIQUE|CHECK|FOREIGN|EXCLUDE|IF)\b)(${IDENTIFIER})`,
       'gi'
     ),
     fix: 'Write ADD COLUMN IF NOT EXISTS.',
