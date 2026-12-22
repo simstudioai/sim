@@ -354,7 +354,7 @@ export function CustomToolCodeField({
                   >
                     <span className='flex-1 truncate'>{param.name}</span>
                     {param.type && param.type !== 'any' && (
-                      <span className='ml-auto text-micro text-[var(--text-muted-inverse)]'>
+                      <span className='ml-auto text-caption text-[var(--text-muted-inverse)]'>
                         {param.type}
                       </span>
                     )}

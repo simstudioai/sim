@@ -27,7 +27,7 @@ function ActionButton({ icon: Icon, label, onClick, disabled }: ActionButtonProp
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
         <BulkActionButton aria-label={label} onClick={onClick} disabled={disabled}>
-          <Icon className='size-[12px]' />
+          <Icon className='size-[16px]' />
         </BulkActionButton>
       </Tooltip.Trigger>
       <Tooltip.Content side='top'>{label}</Tooltip.Content>
@@ -91,18 +91,18 @@ export function ResourceActionBar({
         className
       )}
     >
-      <div className='flex items-center justify-between gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
+      <div className='flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
         <span
           className={cn(
-            'min-w-0 px-1 text-small',
-            exceedsLimit ? 'text-[var(--text-error)]' : 'text-[var(--text-secondary)]'
+            'min-w-0 px-1 text-sm',
+            exceedsLimit ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
           )}
         >
           {exceedsLimit
             ? `${selectedCount} selected · select ${maxSelectable} or fewer`
             : `${selectedCount} selected`}
         </span>
-        <div className='flex items-center gap-[5px]'>
+        <div className='flex items-center gap-1'>
           {onDownload && (
             <ActionButton
               icon={Download}
@@ -117,17 +117,13 @@ export function ResourceActionBar({
                 <Tooltip.Trigger asChild>
                   <DropdownMenuTrigger asChild>
                     <BulkActionButton aria-label='Move' disabled={actionsDisabled}>
-                      <Folder className='size-[12px]' />
+                      <Folder className='size-[16px]' />
                     </BulkActionButton>
                   </DropdownMenuTrigger>
                 </Tooltip.Trigger>
                 <Tooltip.Content side='top'>Move</Tooltip.Content>
               </Tooltip.Root>
-              <DropdownMenuContent
-                side='top'
-                align='center'
-                className='max-h-[240px] overflow-y-auto'
-              >
+              <DropdownMenuContent side='top' align='center' className='max-h-80 overflow-y-auto'>
                 {renderMoveOptions(moveOptions, onMove)}
               </DropdownMenuContent>
             </DropdownMenu>

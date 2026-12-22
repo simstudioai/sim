@@ -2,8 +2,8 @@
 
 import type React from 'react'
 import { memo, useRef, useState } from 'react'
-import { Button, ChipInput, cn } from '@sim/emcn'
-import { ChevronDown, ChevronRight, ChevronUp, Loader, Search, X } from '@sim/emcn/icons'
+import { Button, ChipInput, cn, Spinner } from '@sim/emcn'
+import { ChevronDown, ChevronRight, ChevronUp, Search, X } from '@sim/emcn/icons'
 
 interface FindReplaceControls {
   value: string
@@ -116,7 +116,7 @@ export const FindBar = memo(function FindBar({
   function counterContent() {
     if (!hasQuery) return null
     if (hasMatches) return `${currentIndex + 1} of ${count}${truncated ? '+' : ''}`
-    return isLoading ? <Loader aria-hidden className='size-[13px] animate-spin' /> : 'No results'
+    return isLoading ? <Spinner /> : 'No results'
   }
 
   return (
@@ -146,7 +146,7 @@ export const FindBar = memo(function FindBar({
             aria-expanded={showReplace}
             onClick={() => setShowReplace((visible) => !visible)}
           >
-            <ChevronRight className={showReplace ? 'size-[13px] rotate-90' : 'size-[13px]'} />
+            <ChevronRight className={showReplace ? 'size-[14px] rotate-90' : 'size-[14px]'} />
           </Button>
         )}
         <ChipInput
@@ -174,7 +174,7 @@ export const FindBar = memo(function FindBar({
                   inputRef.current?.focus()
                 }}
               >
-                <X className='size-[13px]' />
+                <X className='size-[14px]' />
               </Button>
             ) : undefined
           }
@@ -198,7 +198,7 @@ export const FindBar = memo(function FindBar({
           disabled={!navEnabled}
           onClick={onPrev}
         >
-          <ChevronUp className='size-[13px]' />
+          <ChevronUp className='size-[14px]' />
         </Button>
         <Button
           type='button'
@@ -210,7 +210,7 @@ export const FindBar = memo(function FindBar({
           disabled={!navEnabled}
           onClick={onNext}
         >
-          <ChevronDown className='size-[13px]' />
+          <ChevronDown className='size-[14px]' />
         </Button>
         <Button
           type='button'
@@ -221,7 +221,7 @@ export const FindBar = memo(function FindBar({
           title='Close (Esc)'
           onClick={onClose}
         >
-          <X className='size-[13px]' />
+          <X className='size-[14px]' />
         </Button>
       </div>
       {replace && showReplace && (

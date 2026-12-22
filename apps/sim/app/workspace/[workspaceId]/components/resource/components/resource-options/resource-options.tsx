@@ -32,7 +32,7 @@ const RESOURCE_MENU_EDGE_OFFSET = 6
  * resource list labels its filter sections identically — muted at the field-title size, per
  * the label role in `sim-styling.md`.
  */
-export const FILTER_SECTION_LABEL_CLASS = 'text-[var(--text-muted)] text-small'
+export const FILTER_SECTION_LABEL_CLASS = 'text-[var(--text-muted)] text-sm'
 
 type SortDirection = 'asc' | 'desc'
 
@@ -297,7 +297,7 @@ const SearchSection = memo(function SearchSection({ search }: { search: SearchCo
           className='mr-0.5 flex size-[14px] shrink-0 items-center justify-center text-[var(--text-muted)] transition-colors max-md:size-11 hover-hover:text-[var(--text-body)]'
           onClick={search.onClearAll ?? (() => search.onChange(''))}
         >
-          <X className='size-[12px]' />
+          <X className='size-[14px]' />
         </button>
       ) : null}
       {search.dropdown && (
@@ -373,7 +373,7 @@ export const SortDropdown = memo(function SortDropdown({
               {Icon && <Icon />}
               <FloatingOverflowText label={option.label} className='block' />
               {DirectionIcon && (
-                <DirectionIcon className='ml-auto size-[12px] text-[var(--text-tertiary)]' />
+                <DirectionIcon className='ml-auto size-[16px] text-[var(--text-icon)]' />
               )}
             </DropdownMenuItem>
           )

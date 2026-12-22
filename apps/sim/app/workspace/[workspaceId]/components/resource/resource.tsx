@@ -408,7 +408,7 @@ const ResourceTable = memo(function ResourceTable({
       >
         <div
           role='table'
-          className='grid w-full min-w-[var(--resource-table-min-width)] text-small max-md:[--resource-table-name-width:calc(100cqw_-_var(--resource-table-selection-width))] md:min-w-0'
+          className='grid w-full min-w-[var(--resource-table-min-width)] text-sm max-md:[--resource-table-name-width:calc(100cqw_-_var(--resource-table-selection-width))] md:min-w-0'
           style={
             {
               '--resource-table-min-width': `calc(100cqw + ${Math.max(0, columns.length - 1) * 136}px)`,
@@ -440,7 +440,7 @@ const ResourceTable = memo(function ResourceTable({
                 <div
                   key={col.id}
                   role='columnheader'
-                  className='flex h-10 min-w-0 items-center px-3 py-1.5 text-left text-small font-normal text-[var(--text-muted)] max-md:h-11 md:px-6'
+                  className='flex h-10 min-w-0 items-center px-3 py-1.5 text-left text-sm font-normal text-[var(--text-muted)] max-md:h-11 md:px-6'
                 >
                   <span className='min-w-0 truncate'>{col.header}</span>
                 </div>
@@ -629,7 +629,7 @@ const CellContent = memo(function CellContent({
       </FloatingOverflowText>
       {pinned && (
         <Pin
-          className='size-[12px] shrink-0 text-[var(--text-icon)]'
+          className='size-[14px] shrink-0 text-[var(--text-icon)]'
           role='img'
           aria-label='Pinned'
         />

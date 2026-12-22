@@ -526,7 +526,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
       </ChipModalHeader>
       <ChipModalBody>
         {!isConnect && (
-          <p className='text-caption text-[var(--text-tertiary)]'>
+          <p className='text-caption text-[var(--text-muted)]'>
             {isConnectorReconnect
               ? newScopes.length > 0
                 ? 'Approve the requested permissions to continue syncing.'

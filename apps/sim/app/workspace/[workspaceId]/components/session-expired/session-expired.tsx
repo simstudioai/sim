@@ -69,10 +69,7 @@ export function SessionExpired() {
       data-native-surface-occlusion='takeover'
     >
       <p
-        className={cn(
-          'text-sm',
-          failed ? 'text-[var(--text-error)]' : 'text-[var(--text-secondary)]'
-        )}
+        className={cn('text-sm', failed ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]')}
       >
         {failed ? `${subject}, but signing out failed.` : `${subject}. Signing you out...`}
       </p>

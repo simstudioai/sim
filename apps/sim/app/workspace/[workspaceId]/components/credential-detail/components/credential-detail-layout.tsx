@@ -14,7 +14,8 @@ interface CredentialDetailLayoutProps {
    * alternatives, not a pair.
    */
   title?: ReactNode
-  children: ReactNode
+  /** Omitted while the record's first load is in flight: the frame renders empty. */
+  children?: ReactNode
 }
 
 /**
