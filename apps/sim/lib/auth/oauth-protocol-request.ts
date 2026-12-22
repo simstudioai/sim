@@ -12,8 +12,23 @@ const MAX_OAUTH_FORM_BYTES = 16_384
 const PKCE_CODE_VERIFIER_PATTERN = /^[A-Za-z0-9._~-]{43,128}$/
 const PKCE_S256_CODE_CHALLENGE_PATTERN = /^[A-Za-z0-9_-]{43}$/
 
+/** Why a token or revocation request was refused before its grant was read, for operator logs only. */
+export type OAuthFormRefusalReason =
+  | 'unsupported_content_type'
+  | 'body_too_large'
+  | 'invalid_encoding'
+  | 'duplicate_parameter'
+  | 'invalid_authorization_header'
+  | 'multiple_client_auth'
+
 export type OAuthFormParseResult =
-  { success: true; value: ParsedOAuthForm } | { success: false; response: NextResponse }
+  | { success: true; value: ParsedOAuthForm }
+  | {
+      success: false
+      response: NextResponse
+      error: 'invalid_request' | 'invalid_client'
+      reason: OAuthFormRefusalReason
+    }
 
 export function oauthErrorResponse(
   error:
@@ -269,6 +284,8 @@ export async function parseOAuthFormRequest(request: NextRequest): Promise<OAuth
         'invalid_request',
         'Content-Type must be application/x-www-form-urlencoded.'
       ),
+      error: 'invalid_request',
+      reason: 'unsupported_content_type',
     }
   }
 
@@ -277,6 +294,8 @@ export async function parseOAuthFormRequest(request: NextRequest): Promise<OAuth
     return {
       success: false,
       response: oauthErrorResponse('invalid_request', 'OAuth request body is too large.'),
+      error: 'invalid_request',
+      reason: 'body_too_large',
     }
   }
   const bodyResult = await readBoundedOAuthBody(request)
@@ -289,6 +308,8 @@ export async function parseOAuthFormRequest(request: NextRequest): Promise<OAuth
           ? 'OAuth request body is too large.'
           : 'OAuth request body must be valid UTF-8.'
       ),
+      error: 'invalid_request',
+      reason: bodyResult.reason === 'too_large' ? 'body_too_large' : 'invalid_encoding',
     }
   }
   const body = bodyResult.body
@@ -302,6 +323,8 @@ export async function parseOAuthFormRequest(request: NextRequest): Promise<OAuth
           'invalid_request',
           `OAuth parameter ${name} appears more than once.`
         ),
+        error: 'invalid_request',
+        reason: 'duplicate_parameter',
       }
     }
     seen.add(name)
@@ -319,6 +342,8 @@ export async function parseOAuthFormRequest(request: NextRequest): Promise<OAuth
           401,
           true
         ),
+        error: 'invalid_client',
+        reason: 'invalid_authorization_header',
       }
     }
     if (form.has('client_secret')) {
@@ -328,6 +353,8 @@ export async function parseOAuthFormRequest(request: NextRequest): Promise<OAuth
           'invalid_request',
           'Use exactly one client authentication method.'
         ),
+        error: 'invalid_request',
+        reason: 'multiple_client_auth',
       }
     }
     return { success: true, value: { form, credentials: basic, rawBody: body } }

@@ -107,7 +107,11 @@ describe('OAuth refresh audience binding', () => {
       refreshToken: 'sim_ort_original',
       resource: `${resource}-other`,
     })
-    expect(substituted).toMatchObject({ success: false, error: 'invalid_target' })
+    expect(substituted).toMatchObject({
+      success: false,
+      error: 'invalid_target',
+      reason: 'wrong_resource',
+    })
     expect(dbChainMockFns.transaction).not.toHaveBeenCalled()
     expect(dbChainMockFns.update).not.toHaveBeenCalled()
 
@@ -118,7 +122,11 @@ describe('OAuth refresh audience binding', () => {
       refreshToken: 'sim_ort_original',
       resource,
     })
-    expect(expanded).toMatchObject({ success: false, error: 'invalid_target' })
+    expect(expanded).toMatchObject({
+      success: false,
+      error: 'invalid_target',
+      reason: 'wrong_resource',
+    })
     expect(dbChainMockFns.update).not.toHaveBeenCalled()
   })
 
@@ -144,7 +152,11 @@ describe('OAuth refresh audience binding', () => {
         refreshToken: 'sim_ort_original',
         ...(requestedResource ? { resource: requestedResource } : {}),
       })
-      expect(result).toMatchObject({ success: false, error: 'invalid_target' })
+      expect(result).toMatchObject({
+        success: false,
+        error: 'invalid_target',
+        reason: 'resource_unsupported',
+      })
       expect(dbChainMockFns.transaction).not.toHaveBeenCalled()
       expect(dbChainMockFns.values).not.toHaveBeenCalled()
     }
@@ -168,7 +180,11 @@ describe('OAuth refresh audience binding', () => {
       refreshToken: 'sim_ort_original',
       requestedScopes: ['api:write'],
     })
-    expect(escalated).toMatchObject({ success: false, error: 'invalid_scope' })
+    expect(escalated).toMatchObject({
+      success: false,
+      error: 'invalid_scope',
+      reason: 'invalid_scope',
+    })
     expect(dbChainMockFns.update).not.toHaveBeenCalled()
   })
 })
@@ -182,33 +198,42 @@ describe('OAuth refresh token reuse', () => {
   const past = new Date(Date.now() - 60_000)
 
   it.each([
-    { presented: 'a used token', token: { revoked: past }, recorded: 1 },
-    { presented: 'an expired token', token: { expiresAt: past }, recorded: 0 },
+    { presented: 'a used token', token: { revoked: past }, recorded: 1, reason: 'token_reused' },
+    {
+      presented: 'an expired token',
+      token: { expiresAt: past },
+      recorded: 0,
+      reason: 'grant_expired',
+    },
     {
       presented: 'a used token whose grant has expired',
       token: { revoked: past, expiresAt: past },
       recorded: 0,
+      reason: 'grant_expired',
     },
-  ])('reports $presented $recorded time(s), against its owner', async ({ token, recorded }) => {
-    queueGrant(null, ['api:read', 'offline_access'], token)
-    queueTableRows(schemaMock.user, [{ id: 'user-1', name: 'Owner', email: 'owner@example.com' }])
-    queueTableRows(schemaMock.member, [{ organizationId: 'org-1' }])
+  ])(
+    'reports $presented $recorded time(s), against its owner, as $reason',
+    async ({ token, recorded, reason }) => {
+      queueGrant(null, ['api:read', 'offline_access'], token)
+      queueTableRows(schemaMock.user, [{ id: 'user-1', name: 'Owner', email: 'owner@example.com' }])
+      queueTableRows(schemaMock.member, [{ organizationId: 'org-1' }])
 
-    const result = await rotateOAuthRefreshToken({
-      credentials,
-      refreshToken: 'sim_ort_original',
-    })
+      const result = await rotateOAuthRefreshToken({
+        credentials,
+        refreshToken: 'sim_ort_original',
+      })
 
-    expect(result).toMatchObject({ success: false, error: 'invalid_grant' })
-    expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(recorded)
-    if (recorded) {
-      expect(auditMockFns.mockRecordAudit).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: 'auth.refresh_token_reused',
-          actorId: null,
-          metadata: expect.objectContaining({ organizationId: 'org-1', targetUserId: 'user-1' }),
-        })
-      )
+      expect(result).toMatchObject({ success: false, error: 'invalid_grant', reason })
+      expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(recorded)
+      if (recorded) {
+        expect(auditMockFns.mockRecordAudit).toHaveBeenCalledWith(
+          expect.objectContaining({
+            action: 'auth.refresh_token_reused',
+            actorId: null,
+            metadata: expect.objectContaining({ organizationId: 'org-1', targetUserId: 'user-1' }),
+          })
+        )
+      }
     }
-  })
+  )
 })
