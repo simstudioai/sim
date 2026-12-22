@@ -958,7 +958,7 @@ describe('executeAnthropicProviderRequest failure log severity', () => {
     expect(failureLevels()).toEqual(['warn'])
   })
 
-  it('logs a genuine provider failure on a live run at error', async () => {
+  it("logs the provider's own outage on a live run at warn, not as Sim failing", async () => {
     const failingFetch = async () =>
       new Response(
         JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'boom' } }),
@@ -969,6 +969,6 @@ describe('executeAnthropicProviderRequest failure log severity', () => {
       )
     const { settled, failureLevels } = runRequest(failingFetch, new AbortController().signal)
     await settled
-    expect(failureLevels()).toEqual(['error'])
+    expect(failureLevels()).toEqual(['warn'])
   })
 })

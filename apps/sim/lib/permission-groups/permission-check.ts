@@ -10,6 +10,7 @@ import {
 } from '@/lib/core/config/env-flags'
 import { findDatabaseQueryError } from '@/lib/core/errors/database-query-error'
 import { isRetryableInfrastructureError } from '@/lib/core/errors/retryable-infrastructure'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import type { DbOrTx } from '@/lib/db/types'
 import { isBlockTypeAccessControlExempt } from '@/lib/permission-groups/block-access'
 import {
@@ -52,7 +53,7 @@ export {
 
 const logger = createLogger('PermissionCheck')
 
-export class ProviderNotAllowedError extends Error {
+export class ProviderNotAllowedError extends UserFailure {
   constructor(providerId: string, model: string) {
     super(
       `Provider "${providerId}" is not allowed for model "${model}" based on your permission group settings`
@@ -62,7 +63,7 @@ export class ProviderNotAllowedError extends Error {
 }
 
 /** A vendor of non-chat models the group blocks. */
-export class ModelVendorNotAllowedError extends Error {
+export class ModelVendorNotAllowedError extends UserFailure {
   constructor(vendor: ModelVendorId) {
     const name = MODEL_VENDORS.find(({ id }) => id === vendor)?.name ?? vendor
     super(`${name} is not allowed based on your permission group settings`)
@@ -70,7 +71,7 @@ export class ModelVendorNotAllowedError extends Error {
   }
 }
 
-export class ModelNotAllowedError extends Error {
+export class ModelNotAllowedError extends UserFailure {
   /** `retiredModel` is the model the block names, when it now runs on `model` as its successor. */
   constructor(model: string, retiredModel?: string) {
     super(
@@ -82,7 +83,7 @@ export class ModelNotAllowedError extends Error {
   }
 }
 
-export class IntegrationNotAllowedError extends Error {
+export class IntegrationNotAllowedError extends UserFailure {
   constructor(blockType: string, reason?: string) {
     super(
       reason
@@ -93,42 +94,42 @@ export class IntegrationNotAllowedError extends Error {
   }
 }
 
-export class ToolNotAllowedError extends Error {
+export class ToolNotAllowedError extends UserFailure {
   constructor(toolId: string) {
     super(`Tool "${toolId}" is not allowed based on your permission group settings`)
     this.name = 'ToolNotAllowedError'
   }
 }
 
-export class McpToolsNotAllowedError extends Error {
+export class McpToolsNotAllowedError extends UserFailure {
   constructor() {
     super('MCP tools are not allowed based on your permission group settings')
     this.name = 'McpToolsNotAllowedError'
   }
 }
 
-export class CustomToolsNotAllowedError extends Error {
+export class CustomToolsNotAllowedError extends UserFailure {
   constructor() {
     super('Custom tools are not allowed based on your permission group settings')
     this.name = 'CustomToolsNotAllowedError'
   }
 }
 
-export class SkillsNotAllowedError extends Error {
+export class SkillsNotAllowedError extends UserFailure {
   constructor() {
     super('Skills are not allowed based on your permission group settings')
     this.name = 'SkillsNotAllowedError'
   }
 }
 
-export class InvitationsNotAllowedError extends Error {
+export class InvitationsNotAllowedError extends UserFailure {
   constructor() {
     super('Invitations are not allowed based on your permission group settings')
     this.name = 'InvitationsNotAllowedError'
   }
 }
 
-export class PublicApiNotAllowedError extends Error {
+export class PublicApiNotAllowedError extends UserFailure {
   constructor() {
     super('Public API access is not allowed based on your permission group settings')
     this.name = 'PublicApiNotAllowedError'

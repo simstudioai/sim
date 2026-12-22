@@ -1,3 +1,4 @@
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import type { StreamingExecution } from '@/executor/types'
 import { LIST_PRICE_POLICY, priceModelUsage } from '@/providers/cost-policy'
 import { toEvaluationMedia } from '@/providers/evaluation/files'
@@ -34,7 +35,7 @@ export async function executeEvaluation(
   adapter: EvaluationAdapter
 ): Promise<ProviderResponse | StreamingExecution> {
   const { vendor } = adapter
-  if (!request.apiKey) throw new Error(`API key is required for ${vendor}`)
+  if (!request.apiKey) throw new UserFailure(`API key is required for ${vendor}`)
   if (!request.evaluation) {
     throw new Error(`${request.model} requires evaluation state and questions`)
   }

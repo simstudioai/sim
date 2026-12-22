@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import OpenAI from 'openai'
 import type { ReasoningEffort } from 'openai/resources/shared'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
 import {
@@ -47,7 +48,7 @@ export const minimaxProvider: ProviderConfig = {
   executeRequest: async (
     request: ProviderRequest
   ): Promise<ProviderResponse | StreamingExecution> => {
-    if (!request.apiKey) throw new Error('API key is required for MiniMax')
+    if (!request.apiKey) throw new UserFailure('API key is required for MiniMax')
     const client = new OpenAI({
       ...openAICompatTransport(),
       fetch: outboundFetch,

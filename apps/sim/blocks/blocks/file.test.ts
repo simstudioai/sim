@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fileManageWriteBodySchema } from '@/lib/api/contracts/tools/file'
+import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { FileV4Block, FileV5Block } from '@/blocks/blocks/file'
 import type { BlockConfig } from '@/blocks/types'
 import { fileWriteTool } from '@/tools/file/write'
@@ -180,10 +181,15 @@ describe('FileV5Block', () => {
     })
   })
 
-  it('throws when neither a file nor a folder is provided for get content', () => {
-    expect(() => buildParams({ operation: 'file_get_content' })).toThrow(
-      'File or folder is required for get content'
-    )
+  it("throws an author's mistake when neither a file nor a folder is provided for get content", () => {
+    let error: unknown
+    try {
+      buildParams({ operation: 'file_get_content' })
+    } catch (caught) {
+      error = caught
+    }
+    expect(error).toMatchObject({ message: 'File or folder is required for get content' })
+    expect(classifyFailure(error)).toBe('user')
   })
 
   it('maps manage sharing to public access for a canonical file ID', () => {

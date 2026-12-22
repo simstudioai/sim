@@ -15,6 +15,7 @@ import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { isModelProviderHidden } from '@/lib/core/config/model-providers'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import {
   normalizeRecord,
   normalizeStringRecord,
@@ -1269,7 +1270,7 @@ export function getApiKey(provider: string, model: string, userProvidedKey?: str
   }
 
   if (!hasUserKey) {
-    throw new Error(`API key is required for ${provider} ${model}`)
+    throw new UserFailure(`API key is required for ${provider} ${model}`)
   }
 
   return userProvidedKey!
