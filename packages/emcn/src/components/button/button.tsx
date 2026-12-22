@@ -39,7 +39,7 @@ const buttonVariants = cva(
         primary:
           'bg-[var(--surface-primary)] text-[var(--text-inverse)] hover-hover:bg-[var(--surface-primary-hover)]',
         destructive: 'bg-[var(--text-error)] text-[var(--text-inverse)] hover-hover:brightness-106',
-        secondary: 'bg-[var(--brand-secondary)] text-[var(--text-primary)]',
+        secondary: 'bg-[var(--brand-secondary)] text-[var(--text-inverse)]',
         tertiary:
           'bg-[var(--brand-accent)] text-[var(--text-inverse)] dark:bg-[var(--brand-accent)] dark:text-[var(--text-inverse)] hover-hover:bg-[var(--brand-accent-hover)] hover-hover:text-[var(--text-inverse)] dark:hover-hover:bg-[var(--brand-accent-hover)] dark:hover-hover:text-[var(--text-inverse)]',
         ghost: 'text-[var(--text-secondary)] hover-hover:text-[var(--text-primary)]',

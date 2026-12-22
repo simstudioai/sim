@@ -1502,7 +1502,7 @@ function PreviewEditorContent({
           <span
             className={cn(
               'min-w-[45px] text-center text-xs',
-              matchCount > 0 ? 'text-[var(--text-secondary)]' : 'text-[var(--text-tertiary)]'
+              matchCount > 0 ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
             )}
           >
             {matchCount > 0 ? `${currentMatchIndex + 1}/${matchCount}` : '0/0'}

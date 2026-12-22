@@ -3,6 +3,7 @@
 import { type ReactNode, useId, useState } from 'react'
 import { cn } from '../../lib/cn'
 import { Popover, PopoverContent, PopoverTrigger } from '../popover/popover'
+import { TOOLTIP_PANEL_SURFACE_CLASS } from '../tooltip/styles'
 import { FloatingTooltip, Tooltip, useFloatingTooltip } from '../tooltip/tooltip'
 
 /**
@@ -107,7 +108,12 @@ function InteractiveInfo({ children, className, side, align, label }: InfoProps)
         </button>
       </PopoverTrigger>
       {!open && (
-        <FloatingTooltip state={state} role='tooltip' id={contentId} className='max-w-xs'>
+        <FloatingTooltip
+          state={state}
+          role='tooltip'
+          id={contentId}
+          className={cn(TOOLTIP_PANEL_SURFACE_CLASS, 'max-w-xs')}
+        >
           {children}
         </FloatingTooltip>
       )}
