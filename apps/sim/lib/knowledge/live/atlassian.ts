@@ -415,7 +415,7 @@ export async function searchAtlassian(
     documents,
     partial:
       excluded ||
-      pages.some((result) => result.ranking) ||
+      pages.some((result) => result.ranking === 'unavailable') ||
       (!input.native?.project && allSites.length > selected.length),
     hasMore: pages.some((result) => Boolean(result.next) || result.ranking === 'relevance'),
     nextCursor: single ? pages[0]?.next : undefined,

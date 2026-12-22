@@ -13,6 +13,7 @@ import {
 import { resolveOrganizationBillingAttribution } from '@/lib/billing/core/attribution'
 import { openSearchAnswer } from '@/lib/billing/search-requests/record'
 import { searchRequester } from '@/lib/billing/search-requests/track'
+import { usageUpgradeMessage } from '@/lib/billing/usage-upgrade'
 import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -22,7 +23,6 @@ import { withApiKeyCallAudit } from '@/lib/knowledge/application/api-key-audit'
 import { KnowledgeUsageLimitExceededError } from '@/lib/knowledge/application/billing'
 import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
-import { parseCitationRecord } from '@/lib/mothership/chat/citation-evidence'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { listConversation, listedChats, UNLISTED_CHAT } from '@/lib/mothership/chat/listing'
 import { persistCopilotChatTurn } from '@/lib/mothership/chat/messages-store'
@@ -165,14 +165,12 @@ async function createConversation(
 }
 
 /**
- * Over the API a spent usage limit is an error of its own, not an answer: the upgrade card that says
- * so is for the app.
+ * Outside the app a spent usage limit is an error of its own, not an answer, even after some text
+ * was written: the upgrade card that says so is for the app.
  */
 function requireWithinUsageLimit(content: string): void {
-  const [, card] = content.match(/<usage_upgrade>([\s\S]*?)<\/usage_upgrade>/) ?? []
-  const payload = parseCitationRecord(card)
-  if (typeof payload?.message === 'string')
-    throw new KnowledgeUsageLimitExceededError(payload.message)
+  const message = usageUpgradeMessage(content)
+  if (message !== undefined) throw new KnowledgeUsageLimitExceededError(message)
 }
 
 /**
@@ -329,7 +327,7 @@ async function answerSearchChat(
         'The assistant could not finish this answer. Try again.'
       )
     }
-    if (isApi) requireWithinUsageLimit(result.content)
+    requireWithinUsageLimit(result.content)
     if (!result.content.trim()) {
       throw new OrchestrationError('internal', 'The assistant returned no answer. Try again.')
     }

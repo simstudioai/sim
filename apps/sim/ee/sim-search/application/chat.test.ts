@@ -217,6 +217,23 @@ describe('organization Search Assistant chat', () => {
     expect(dbChainMockFns.update).toHaveBeenCalledOnce()
   })
 
+  it.each(['', 'The field kit is in the '])(
+    'tells an MCP caller about a spent usage limit rather than an internal error or a cut-off answer: %j',
+    async (written) => {
+      const limit = "You've reached your usage limit. Please upgrade your plan to continue."
+      mocks.lifecycle.mockResolvedValue(
+        createResult({
+          content: `${written}<usage_upgrade>${JSON.stringify({ reason: 'usage_limit', message: limit, action: 'upgrade_plan' })}</usage_upgrade>`,
+        })
+      )
+      await expect(execute()).rejects.toMatchObject({
+        name: 'KnowledgeUsageLimitExceededError',
+        message: limit,
+      })
+      expect(persistTurn).not.toHaveBeenCalled()
+    }
+  )
+
   it('fails closed when retrieval makes provenance incomplete', async () => {
     const registry = new ResolvedSecretTraceRegistry()
     mocks.lifecycle.mockImplementation(async () => {

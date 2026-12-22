@@ -1,6 +1,7 @@
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
+import { usageUpgradeMessage } from '@/lib/billing/usage-upgrade'
 import {
   parseSearchConnectionTargets,
   type SearchConnectionTarget,
@@ -373,6 +374,9 @@ export class SlackSearchAssistantStream {
     )
     if (!projection.safe || typeof projection.value !== 'string')
       throw new Error('Connection controls could not be safely projected')
+    /** Slack cannot show the upgrade card, so a run stopped at its usage limit says why in text. */
+    const usageLimit = usageUpgradeMessage(this.text)
+    if (usageLimit !== undefined) this.text += `\n\n${usageLimit}`
     const targets = parseSearchConnectionTargets(redactSensitiveContent(projection.value))
     if (targets.length) {
       if (!this.options.deliverConnections)
