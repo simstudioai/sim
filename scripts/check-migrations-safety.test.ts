@@ -361,6 +361,17 @@ describe('migration safety audit', () => {
       'CREATE TABLE IF NOT EXISTS',
     ],
     [
+      'a materialized view created after dropping a plain view of that name',
+      'DROP VIEW IF EXISTS "job_totals";--> statement-breakpoint\nCREATE MATERIALIZED VIEW "job_totals" AS SELECT 1;',
+      'CREATE MATERIALIZED VIEW IF NOT EXISTS',
+    ],
+    ['a type rename', 'ALTER TYPE "job_kind" RENAME TO "job_kinds";', 'old name still exists'],
+    [
+      'an index drop in a DO block',
+      'DO $$ BEGIN\n  DROP INDEX "jobs_old_idx";\nEND $$;',
+      'DROP INDEX IF EXISTS',
+    ],
+    [
       'ADD CONSTRAINT after dropping the same name on another table',
       'ALTER TABLE "runs" DROP CONSTRAINT IF EXISTS "kind_check";--> statement-breakpoint\nALTER TABLE "jobs" ADD CONSTRAINT "kind_check" CHECK ("kind" <> \'\') NOT VALID;',
       'pg_constraint',

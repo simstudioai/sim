@@ -423,7 +423,7 @@ interface ReplayRule {
   fix: string
 }
 
-/** Kinds of object a `DROP … IF EXISTS` names; an index is dropped CONCURRENTLY, checked in `classify`. */
+/** Kinds of object a migration drops and creates by name. */
 const DROPPABLE =
   'TABLE|TYPE|DOMAIN|SEQUENCE|SCHEMA|EXTENSION|VIEW|FUNCTION|PROCEDURE|TRIGGER|CONSTRAINT'
 
@@ -471,10 +471,14 @@ const REPLAY_RULES: ReplayRule[] = [
   },
   {
     pattern: new RegExp(
-      String.raw`\bCREATE MATERIALIZED (VIEW)\b(?! IF NOT EXISTS\b) ${TABLE_NAME}`,
+      String.raw`\bCREATE (MATERIALIZED VIEW)\b(?! IF NOT EXISTS\b) ${TABLE_NAME}`,
       'gi'
     ),
     fix: 'Write CREATE MATERIALIZED VIEW IF NOT EXISTS.',
+  },
+  {
+    pattern: /\b(RENAME)\b/gi,
+    fix: 'Rename only in a DO block that first checks the old name still exists (pg_constraint, to_regclass, to_regtype, ...).',
   },
   {
     pattern: new RegExp(String.raw`\bCREATE (FUNCTION|PROCEDURE|VIEW) ${TABLE_NAME}`, 'gi'),
@@ -486,7 +490,7 @@ const REPLAY_RULES: ReplayRule[] = [
   },
   {
     pattern: new RegExp(
-      String.raw`\bDROP (?:MATERIALIZED )?(${DROPPABLE}|COLUMN)\b(?! IF EXISTS\b)`,
+      String.raw`\bDROP (MATERIALIZED VIEW|${DROPPABLE}|INDEX|COLUMN)\b(?!(?: CONCURRENTLY)? IF EXISTS\b)`,
       'gi'
     ),
     fix: 'Write DROP {kind} IF EXISTS.',
@@ -495,7 +499,7 @@ const REPLAY_RULES: ReplayRule[] = [
 
 /** `DROP … IF EXISTS` of a named object, which makes a later create of that name replay-safe. */
 const DROP_IF_EXISTS = new RegExp(
-  String.raw`\bDROP (?:MATERIALIZED )?(${DROPPABLE}|INDEX)(?: CONCURRENTLY)? IF EXISTS ${TABLE_NAME}`,
+  String.raw`\bDROP (MATERIALIZED VIEW|${DROPPABLE}|INDEX)(?: CONCURRENTLY)? IF EXISTS ${TABLE_NAME}`,
   'gi'
 )
 
