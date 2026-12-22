@@ -68,8 +68,13 @@ describe('classifyFailure', () => {
     ['rate limit', { status: 429 }, 'third_party_server'],
     ['request timeout', { status: 408 }, 'third_party_server'],
     [
-      'an exhausted quota that says retrying is futile',
+      'exhausted quota that says retrying is futile',
       { status: 429, retryable: false },
+      'third_party_client',
+    ],
+    [
+      'rate limit wrapping a quota that says retrying is futile',
+      { status: 429, cause: Object.assign(new Error('Quota exhausted'), { retryable: false }) },
       'third_party_client',
     ],
   ] as const)(

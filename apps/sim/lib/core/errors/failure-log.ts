@@ -91,7 +91,8 @@ export function classifyFailure(error: unknown): FailureKind {
     const status = 'status' in link ? link.status : undefined
     if (typeof status === 'number' && status >= 400 && status < 600) {
       const transient =
-        (status === 408 || status === 429) && !('retryable' in link && link.retryable === false)
+        (status === 408 || status === 429) &&
+        !chain.some((cause) => 'retryable' in cause && cause.retryable === false)
       return status >= 500 || transient ? 'third_party_server' : 'third_party_client'
     }
   }
