@@ -18,9 +18,9 @@ Use a non-gallery enterprise application in Microsoft Entra ID to create, update
 
 Automated user provisioning is available with Entra ID Free. Group provisioning and group-based application assignment require P1 or higher. See [Microsoft licensing](https://learn.microsoft.com/en-us/entra/fundamentals/licensing).
 
-Start with dedicated test accounts. Provisioned members use a seat and receive workspace access through mappings or existing grants.
+Start with dedicated test accounts. Provisioned members take a seat.
 
-An existing SAML or OIDC sign-in setup can remain in place. Use the same account email for authentication and provisioning, and review app assignments if they use separate enterprise applications. See [Plan membership and access](/platform/enterprise/scim#plan-membership-and-access) for the distinction between sign-in, organization membership, workspace access, and permission policy.
+Keep your existing SAML or OIDC sign-in app. Use the same account email for sign-in and provisioning, and check app assignments if they are separate enterprise applications. See [Plan membership and access](/platform/enterprise/scim#plan-membership-and-access).
 
 ## Connect Entra to Sim
 
@@ -47,7 +47,7 @@ Open the app's **Provisioning** page, select **New configuration**, and choose *
 | **Tenant URL** | Sim's HTTPS Base URL ending in `/api/scim/v2` |
 | **Secret token** | Your Sim token, without a `Bearer ` prefix |
 
-Select **Test connection**, then **Create** after it succeeds. Entra adds the bearer prefix. A successful test confirms connectivity and authentication; a test assignment verifies provisioning.
+Select **Test connection**, then **Create** after it succeeds. Entra adds the `Bearer ` prefix itself.
 
 <Image src="/static/enterprise/entra/connection.png" alt="Entra Bearer authentication fields with a redacted Tenant URL and masked Secret token" width={808} height={305} maxWidth="xl" className="mx-auto h-auto w-full" />
 
@@ -71,7 +71,7 @@ Under **Attribute mapping**, review the user mappings:
 | `mail` | Work email |
 | `displayName` | `displayName` |
 
-Use an email in a verified Sim domain. If the UPN differs from the account email, adjust mappings before provisioning. When **Mail** is empty, Entra omits the work email and Sim uses `userName` as the account email; that UPN must be a valid email address in a verified domain.
+The account email must be in a domain verified in Sim; if the UPN differs from it, adjust the mappings first. When **Mail** is empty, Sim uses `userName` as the email, so the UPN must then be an email address in a verified domain.
 
 <Image src="/static/enterprise/entra/scope.png" alt="Entra Properties showing assigned-only provisioning scope, accidental deletion protection, and Skip out of scope deletions disabled" width={810} height={250} maxWidth="xl" className="mx-auto h-auto w-full" />
 </Step>
@@ -81,9 +81,9 @@ Use an email in a verified Sim domain. If the UPN differs from the account email
 
 1. Open **Provision on demand**, search for the assigned test account, and select **Provision**. Inspect the import, scope, matching, and action results.
 2. In Sim, confirm the member under **Organization → Members** and successful requests under **Single sign-on → Provisioning → Activity**.
-3. Change its display name in Entra and provision again. Confirm the new name in Sim. An unchanged repeat should report that source and target already match.
-4. Remove the app assignment, then provision that account on demand again. Confirm Sim deactivates the member.
-5. Reassign and provision it to verify reactivation of the same account. Assignment changes can take a few minutes to reach provisioning.
+3. Change its display name in Entra, provision again, and confirm the new name in Sim.
+4. Remove the app assignment, provision on demand again, and confirm Sim deactivates the member.
+5. Reassign and provision it, and confirm the same account is reactivated. Assignment changes can take a few minutes to reach provisioning.
 
 <Image src="/static/enterprise/entra/provision-user.png" alt="Successful Entra on-demand import, scope, matching, and action checks with account details redacted" width={812} height={626} maxWidth="xl" className="mx-auto h-auto w-full" />
 
@@ -95,35 +95,33 @@ Use an email in a verified Sim domain. If the UPN differs from the account email
 | Soft deletion while still managed | Deactivates the Sim member. |
 | Permanent deletion while still managed | Sends SCIM `DELETE`, which removes organization membership. Entra normally permanently deletes accounts 30 days after soft deletion; an administrator can purge earlier. |
 
-Sim deactivation suspends access while retaining membership, ownership, and the seat. See [Microsoft's deprovisioning lifecycle](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#deprovisioning) and [Sim's lifecycle behavior](/platform/enterprise/scim#what-it-does).
+Deactivation suspends access but keeps membership, ownership, and the seat. See [Microsoft's deprovisioning lifecycle](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#deprovisioning) and [what deactivation does in Sim](/platform/enterprise/scim#what-it-does).
 
 <Callout type="info">
-  Disabled or deleted Entra accounts do not appear in on-demand search. Start automatic provisioning and finish the initial cycle before testing those changes through a scheduled cycle. See [Microsoft on-demand limitations](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/provision-on-demand).
+  Disabled or deleted Entra accounts don't appear in on-demand search, so test those changes through a scheduled cycle after automatic provisioning starts. See [Microsoft on-demand limitations](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/provision-on-demand).
 </Callout>
 
 ## Provision groups and verify access
 
-With P1 or higher, create a security group with **Assigned** membership and add test accounts as direct members. Assign it under **Users and groups**. Review **Attribute mapping** and keep group provisioning enabled. Create the target workspace in Sim before mapping it. Restrictions come from the [permission group](/platform/enterprise/access-control) that lists the workspace; extra access for the group's members comes from a [grant](/platform/enterprise/access-control#grants).
+With P1 or higher, create a security group with **Assigned** membership, add test accounts as direct members, and assign it under **Users and groups**. Keep group provisioning enabled in **Attribute mapping**. Create the target workspace in Sim first.
 
 1. Run **Provision on demand** for one group and select up to five test members, or wait for a scheduled cycle. Nested membership is unsupported; see [Microsoft group assignment](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal).
-2. Once the group appears under **Single sign-on → Provisioning → Group mappings** in Sim, add a **Workspace** mapping. Confirm workspace access and the restrictions of the workspace's permission group. An organization-admin mapping is a separate privilege.
-3. To give the group's members more than their workspaces allow, add the directory group to a grant under **Settings → Grants**. The grant follows its membership.
-4. Remove a test member from the group while retaining a separate direct app assignment. After synchronization, confirm the directory workspace grant is withdrawn while the account remains active. Check [how access is withdrawn](/platform/enterprise/scim#how-access-is-withdrawn) on any workspace the person can still access.
-5. Add the member back and verify access and restrictions return.
+2. Once the group appears under **Single sign-on → Provisioning → Group mappings** in Sim, map it to a **Workspace**, and confirm a test member gets access.
+3. To give the group's members more than their workspaces allow, add it to a [grant](/platform/enterprise/access-control#grants) under **Settings → Grants**.
+4. Remove a test member from the group, keeping a direct app assignment. After the next sync, confirm the workspace access is withdrawn and the account stays active.
+5. Add the member back and confirm access returns.
 
-Read [How access is withdrawn](/platform/enterprise/scim#how-access-is-withdrawn) before mapping groups that overlap manual access.
+Read [How access is withdrawn](/platform/enterprise/scim#how-access-is-withdrawn) before mapping groups to workspaces people already have access to.
 
 ## Start automatic provisioning
 
-After testing, return to the provisioning **Overview** and select **Start provisioning**. Wait for the initial cycle and inspect **Provisioning logs** for failures. Subsequent cycles normally run about every 40 minutes; changes are not immediate. See [Microsoft's provisioning lifecycle](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works).
+After testing, select **Start provisioning** on the provisioning **Overview**, wait for the initial cycle, and check **Provisioning logs** for failures. Later cycles run about every 40 minutes. See [Microsoft's provisioning lifecycle](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works).
 
-Keep the scope limited to assigned accounts and groups. Use on-demand provisioning for small tests, and regular cycles for directory disablement or deletion.
-
-Leave the job running during a scheduled lifecycle test. **Restart provisioning** clears its change watermark and starts another initial cycle; changing mappings or scoping filters also resets it. Wait for the incremental cycle and inspect the account's log before changing more settings.
+Keep the scope limited to assigned accounts and groups. **Restart provisioning**, or changing mappings or scoping filters, starts another initial cycle.
 
 ## Rotate a token
 
-Issue a replacement token in Sim while the current one remains active. In Entra's provisioning configuration, open **Connectivity**, replace **Secret token**, select **Test connection**, and save. Confirm a successful provisioning request before revoking the old token. Sim allows two active tokens for overlapping rotation.
+Sim allows two active tokens. Issue a new one, replace **Secret token** under **Connectivity** in Entra, test and save, and confirm a successful request before revoking the old token.
 
 ## Troubleshooting
 
@@ -139,7 +137,7 @@ Issue a replacement token in Sim while the current one remains active. In Entra'
 | Member has access but the expected restrictions do not apply | Check which permission group lists the workspace under **Permission groups**; a workspace no group lists follows the default group. For extra access, check the member's grants under **Settings → Grants**. |
 | A disabled member still uses a seat | Deactivation suspends access; organization removal is separate. |
 
-Use Entra's **Provisioning logs** and Sim's **Provisioning → Activity**. Invalid or revoked tokens appear only in Entra because Sim cannot associate them with a connection.
+Check Entra's **Provisioning logs** and Sim's **Provisioning → Activity**. Requests with an invalid or revoked token appear only in Entra.
 
 ## Related docs
 

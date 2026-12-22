@@ -3,8 +3,6 @@ title: Kubernetes
 description: Install the Sim Helm chart on a cluster you operate
 ---
 
-import { Callout } from '@/components/ui/callout'
-
 The Helm chart deploys the app, realtime, migrations (as an init container on the app), and the [background job](/platform/self-hosting/scaling#background-jobs) scheduler, the same `simstudioai/cron` image Docker Compose runs. It bundles PostgreSQL with pgvector and Redis for evaluation. It does not provision cloud resources; see [Reference architectures](/platform/self-hosting/reference-architectures) for what you create first.
 
 ## Prerequisites
@@ -53,7 +51,7 @@ Leave the `image.tag` of app, realtime, migrations, and cron unset so all four f
 - With an existing Secret, a missing key is silently empty at runtime, and a non-empty `app.env` value is inlined on the pod and shadows the Secret.
 - With External Secrets Operator, the chart refuses to render when a non-empty `app.env` key has no remote reference, so put non-secret values in `app.envDefaults`.
 
-The bundled PostgreSQL takes its password from `postgresql.auth.password`, or from `postgresql.auth.existingSecret` (key `POSTGRES_PASSWORD`), or from `externalSecrets.remoteRefs.postgresql.password`. Recreate pods after a Secret changes; running processes do not reread credentials. After rotating a value in a pre-created or External Secrets-synced Secret, run `kubectl rollout restart` on the app, realtime, and `cron` Deployments; the chart restarts them itself only when it writes the Secret. [Secret stores](#secret-store-examples) below has values for both non-inline modes.
+The bundled PostgreSQL takes its password from `postgresql.auth.password`, or from `postgresql.auth.existingSecret` (key `POSTGRES_PASSWORD`), or from `externalSecrets.remoteRefs.postgresql.password`. Running pods do not reread a Secret. After rotating a value in a pre-created or External Secrets-synced Secret, run `kubectl rollout restart` on the app, realtime, and `cron` Deployments; the chart restarts them itself only when it writes the Secret. [Secret stores](#secret-store-examples) below has values for both non-inline modes.
 
 ## 3. Choose the database [#external-database]
 
@@ -113,7 +111,6 @@ postgresql:
 ```
 
 - The public URL, `NEXT_PUBLIC_APP_URL`, is derived from the ingress: `https://sim.yourdomain.com` with `ingress.tls.enabled`, `http://` without. When TLS terminates in front of the ingress (a cloud load balancer), set `app.env.NEXT_PUBLIC_APP_URL` to the `https://` address yourself. Realtime uses the app's value.
-- With External Secrets, put non-secret settings in `app.envDefaults` instead of `app.env`; see the [External Secrets example](#secret-store-examples).
 - Realtime admits `NEXT_PUBLIC_APP_URL` and any `TRUSTED_ORIGINS` (and, outside production, `http://localhost:3000` and `3001`). In existing-Secret mode, set `NEXT_PUBLIC_APP_URL` in the Secret or `app.env`.
 - Realtime is served on the app host under `/socket.io`, so one hostname and one certificate cover both.
 - The `null` removes the chart's default ingress-nginx annotation. Configure your controller's own HTTPS redirect, body size, WebSocket, timeout, and streaming settings; see [Networking](/platform/self-hosting/networking).

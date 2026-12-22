@@ -3,9 +3,7 @@ title: Workspace fundamentals
 description: Understand the resources, ownership, and access a workspace scopes.
 ---
 
-A **workspace** holds workflows and the resources they use. Its members, settings, and resource permissions determine who can build, run, and manage that work.
-
-Use folders to organize work for the same team. Use another workspace when it needs different members, settings, or resource ownership.
+A **workspace** holds workflows and the resources they use. Its members, settings, and resource permissions decide who can build, run, and manage that work. To organize work within a workspace, use [folders](/platform/organization).
 
 ## Resources in a workspace
 
@@ -19,7 +17,7 @@ Use folders to organize work for the same team. Use another workspace when it ne
 | [Secrets](/platform/credentials) | API keys and variables referenced by name at runtime |
 | [Logs](/logs-debugging) | Execution records showing triggers, block inputs and outputs, errors, and costs |
 
-An integration can have several account connections. Each credential has its own access rules; workspace membership alone does not grant use of every connected account or secret.
+An integration can have several connected accounts. Each credential has its own access rules: workspace membership alone doesn't give use of every connected account or secret.
 
 ## Roles and resource access
 
@@ -29,17 +27,15 @@ Members have **Read**, **Write**, or **Admin** workspace access:
 - **Write** can create and edit workflows and run drafts in the workflow builder.
 - **Admin** can also manage members, settings, and deployments.
 
-The workspace owner has a fixed **Admin** role. Organization owners and admins inherit Admin access to the organization's workspaces. Credential grants and [permission groups](/platform/enterprise/access-control) add controls for particular resources and actions. See [Roles and permissions](/platform/permissions) for API execution, sharing, and inherited-role rules.
+The workspace owner is always an **Admin**. Organization owners and **Admins** inherit Admin access to the organization's workspaces. Credential access and [permission groups](/platform/enterprise/access-control) add controls for particular resources and actions. See [Roles and permissions](/platform/permissions) for the full rules.
 
-Workspace secrets require current use access. Personal secrets belong to their owner; workspace and organization Admin roles do not grant access to them. Runtime resolution respects current credential grants.
-
-Switch to another workspace to edit resources you can access there. Moving or copying a workflow changes where it lives; it does not grant access to the destination.
+Personal secrets belong to their owner; workspace and organization Admins can't use them. Moving or copying a workflow to another workspace doesn't give anyone access there.
 
 ## Drafts, deployments, and sharing
 
-A deployment serves a version of a workflow through an API, chat, or MCP server. Editing the draft does not change the active deployment until you promote the new version. To roll back, promote an earlier version. See [Deployments](/workflows/deployment).
+A deployment serves a version of a workflow through an API, chat, or MCP server. Editing the draft doesn't change the active deployment until you promote the new version; to roll back, promote an earlier one. See [Deployments](/workflows/deployment).
 
-Deployments and explicit sharing can make selected resources available outside normal workspace membership. They have their own access rules; they do not expose the whole workspace.
+Deployments and sharing make selected resources available outside the workspace under their own access rules. They don't expose the rest of the workspace.
 
 ## Personal and organization ownership
 
@@ -47,9 +43,9 @@ A **personal workspace** belongs to an individual account. On Sim Cloud, the acc
 
 An **organization workspace** belongs to an organization. On billing-enabled deployments, an active team or Enterprise plan allows organization owners and **Admins** to create shared workspaces. Internal members join the organization; external collaborators receive selected workspace access without joining it.
 
-When you accept an invitation as an internal organization member, personal workspaces you own move into the organization, including archived workspaces. The acceptance screen names them before you accept. An external invitation does not move your workspaces. Read the [joining consequences](/platform/permissions#joining-an-organization) before accepting.
+Accepting an invitation as an internal member moves the personal workspaces you own, including archived ones, into the organization. The acceptance screen lists them first. An external invitation moves nothing. See [joining an organization](/platform/permissions#joining-an-organization).
 
-Billing-disabled deployments have no plan-based workspace creation cap, and organization members may create organization workspaces subject to deployment and permission settings. See [Credits, billing and limits](/platform/costs) for Cloud limits and [Self-hosting](/platform/self-hosting) for deployment configuration.
+Deployments without billing have no workspace limit, and organization members can create organization workspaces unless a permission group restricts it. See [Credits, billing and limits](/platform/costs) for Cloud limits.
 
 ## Related docs
 

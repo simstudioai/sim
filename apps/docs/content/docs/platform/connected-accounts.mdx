@@ -5,17 +5,17 @@ description: Collect account connections for an organization and grant workspace
 
 import { Callout } from '@/components/ui/callout'
 
-**Credential Groups** collects people's account connections in one organization pool. Organization owners and **Admins** configure providers, request connections, and choose which integrations each workspace may use. Workflows find an account by invitation email through the [Credential block](/workflows/blocks/credential).
+**Credential Groups** collects people's connected accounts in one organization pool. Organization owners and **Admins** add providers, ask people to connect, and choose which integrations each workspace can use. Workflows find an account by the person's invitation email through the [Credential block](/workflows/blocks/credential).
 
-An organization has at most one pool. Its workspace access starts empty.
+An organization has one pool, and no workspace can use it until you grant access.
 
 ## Availability and access
 
 Sim Cloud requires an active Enterprise plan. On self-hosted deployments, enable `CREDENTIAL_GROUPS=true`, or `ENTERPRISE_ENABLED=true` for the enterprise suite. Personal workspaces cannot use an organization pool.
 
-Organization owners and **Admins** manage **Settings → Credential Groups**, subject to permission settings. Workspace Admin access alone does not allow changing the pool or its grants.
+Organization owners and **Admins** manage **Settings → Credential Groups**. Workspace Admins can't change the pool or its grants.
 
-Credential Groups is available independently of Sim Search. Sim Search administrators configure **Settings → Sources**; members connect personal Search accounts under **Integrations**. Adding a provider to Credential Groups does not create a Search source or start indexing.
+Credential Groups is separate from Sim Search: adding a provider here doesn't create a Search source or start indexing.
 
 ## Set up the pool
 
@@ -29,7 +29,7 @@ Open the organization's **Settings → Credential Groups**. If no pool exists, s
 
 ### 1. Add integrations
 
-In **Integrations**, select **Add integration**, search the catalog, and complete any required setup. Use **Configure** to change an added provider's settings, **Copy connect link** in its menu to share a link people open to connect it, or **Remove** in its menu to remove it. A copied link works for organization members and for people you or a workflow asked to connect; anyone else is told no connection was requested.
+In **Integrations**, select **Add integration** and complete the provider's setup. **Copy connect link** in a provider's menu gives a link people open to connect it. It works for organization members and for people you or a workflow asked to connect.
 
 | Provider | Required organization setup |
 | --- | --- |
@@ -41,28 +41,27 @@ In **Integrations**, select **Add integration**, search the catalog, and complet
 
 Existing workspace Slack bots and their triggers remain separate from the organization's personal Slack connections.
 
-For Databricks, use an official endpoint such as `https://your-workspace.cloud.databricks.com/api/2.0/mcp/sql` and the OAuth client registered for the deployment. **Add** validates and saves the configuration before the provider appears; cancelling adds nothing. Leaving the client secret blank while editing preserves it. Changing the endpoint or OAuth client requires people to reconnect.
+For Databricks, use an official endpoint such as `https://your-workspace.cloud.databricks.com/api/2.0/mcp/sql` and the OAuth client registered for the deployment. Sim validates the configuration when you add it. Leaving the client secret blank while editing keeps it. Changing the endpoint or OAuth client requires people to reconnect.
 
 ### 2. Request connections
 
-Configure the providers before inviting people. A Search source does not replace required OAuth or managed MCP setup.
+Add the providers before inviting people.
 
 1. Open **People** and select **Request connections**.
 2. Enter email addresses and select **Send requests**.
-3. Each invitee opens the invitation, signs in with its verified Sim email, and authorizes the providers they want to contribute.
-4. They select **Submit** to finish the form.
+3. Each invitee signs in with the verified Sim email the request went to, connects the providers they want to share, and selects **Submit**.
 
-Invitees can contribute accounts without joining your organization. The invitation gives access to the connection form, not to your workspaces or workflows.
+Invitees don't need to join your organization. The invitation opens the connection form only, not your workspaces or workflows.
 
-Use the invitation email for workflow lookups. For example, inviting `alex@example.com` lets **Find Organization Account** look up Alex's active Gmail contribution with that email and **Gmail**.
+Workflows look people up by invitation email. For example, inviting `alex@example.com` lets **Find Organization Account** find Alex's Gmail account with that email and **Gmail**.
 
 #### How the email is associated with a Sim user
 
-On first use, the invitation email must match the signed-in user's verified Sim email. Sim binds the invitation to that user account. Opening the link as another person cannot take it over, and a later email change does not transfer it to another Sim user. The invitation email remains the workflow lookup key.
+On first use, the invitation email must match the signed-in user's verified Sim email, and the invitation is then bound to that account. Someone else opening the link can't take it over, and a later email change doesn't move it to another user. The invitation email stays the lookup key.
 
-A person whose Sim email is not verified cannot connect until they verify it. Where your deployment cannot send verification codes, they sign in again with SSO, Google, or GitHub, if configured, to confirm the address.
+A person with an unverified Sim email must verify it first. If your deployment can't send verification codes, they can sign in with SSO, Google, or GitHub, if configured, to confirm the address.
 
-The verified Sim user who starts authorization must complete it. The provider account may have a different email; its contribution belongs to the bound Sim user. Managed MCP connections use that person's authorization too. Search separately checks current provider identity and source-specific access requirements.
+The provider account may use a different email; the connection belongs to the Sim user who authorized it.
 
 Each person shows one status:
 
@@ -79,28 +78,23 @@ Each person shows one status:
 
 People asked by a workflow are also marked **Requested by workflow**.
 
-Use **Send email** in a person's menu, or **Send reminder** once Sim has emailed them, while any integration they were asked for is not connected; it also renews an expired request. A reminder for a workflow's request stays attributed to the workflow. **Revoke** stops the organization from using their contributions. They cannot undo an administrator's revocation by reconnecting themselves; use **Re-invite** to ask them again.
+While an integration they were asked for isn't connected, **Send email** (for people a workflow asked without emailing) or **Send reminder** emails them and renews an expired request. **Revoke** stops the organization using their accounts; they can't undo it by reconnecting. Use **Re-invite** to ask them again.
 
 ### 3. Grant workspace access
 
-1. Open **Access** and select **Add workspace**.
-2. Choose one workspace in this organization.
-3. Under **Integrations**, choose specific integration types or **All integrations**.
-4. Select **Add workspace** to save the grant.
-
-A selected grant requires at least one integration. **All integrations** also includes integrations added to the pool later. Use **Edit access** to change the selection, **Save access** to save it, or **Remove access** to withdraw the grant.
+In **Access**, select **Add workspace**, choose a workspace in this organization, and choose specific integrations or **All integrations**. **All integrations** includes integrations added to the pool later.
 
 <Callout type="warn">
-Every normally authorized workflow in the workspace can use active accounts for its allowed integration types, including scheduled, webhook, and public deployments. There is no separate workflow allowlist or restriction to the running person's own contributions. Choose **All integrations** only when this exposure is intended.
+Every workflow in the workspace can use any connected account for its allowed integrations, including scheduled, webhook, and public deployments, not only the running person's own accounts. There is no per-workflow allowlist.
 </Callout>
 
-For example, allowing Gmail in the Support workspace lets its authorized workflows use Alex's Gmail contribution even when someone else runs them. The grant does not give anyone permission to edit or run a workflow they could not otherwise access.
+For example, allowing Gmail in the Support workspace lets its workflows use Alex's Gmail account even when someone else runs them. The grant doesn't let anyone edit or run a workflow they couldn't already.
 
-Changes apply to subsequent calls. Removing access cannot recall a provider request already in flight or erase data already received. Standalone Chat continues to use each person's own connections; the workspace grant does not give Chat other people's accounts.
+Changes apply to later calls; removing access doesn't undo requests already sent. Chat keeps using each person's own connections, not the pool.
 
 ### Workflow connection requests
 
-Workflows cannot ask people to connect until an organization owner or **Admin** turns on **Allow workflow requests** under **Workflow connection requests** on **Access**, choosing workspaces, email domains, integrations, a daily limit, and whether to **Also email the person**. The workspace must also have the integration on **Access**. Once on, any run of a workflow in a chosen workspace can use **Request Connection** to ask people at those domains, and Sim emails them when that option is on. See [Connection status and requests](/workflows/blocks/credential#connection-requests).
+Workflows can ask people to connect only after an organization owner or **Admin** turns on **Allow workflow requests** in **Access**, choosing the workspaces, email domains, integrations, a daily limit, and whether Sim emails the person. The workspace must also have access to the integration. Then any workflow run in those workspaces can use **Request Connection** to ask people at those domains. See [Connection status and requests](/workflows/blocks/credential#connection-requests).
 
 ## Use account references in workflows
 
@@ -124,24 +118,24 @@ See the [Credential block reference](/workflows/blocks/credential#organization-a
 
 ## Reconnect or stop sharing
 
-Contributors can open **Settings → Account → Connected accounts** to inspect their contributions, including contributions to organizations they have not joined. **Reconnect** starts authorization again. **Disconnect** stops subsequent organization use of that account.
+Contributors see their shared accounts, including those shared with organizations they haven't joined, in **Settings → Account → Connected accounts**. **Disconnect** stops the organization using that account.
 
-Administrative controls have different scopes:
+What administrators can stop:
 
 | Action | Effect |
 | --- | --- |
-| Remove an integration | Stops use of that provider's contributions in the pool |
-| Revoke a person | Stops use of all their contributions to the organization |
+| Remove an integration | Stops use of that provider's accounts in the pool |
+| Revoke a person | Stops use of all their accounts in the organization |
 | Change a workspace grant | Limits it to the selected integration types |
 | Remove a workspace grant | Stops its workflows from using the pool |
 
 ## Limits and troubleshooting
 
-- **Pool and grant limits:** one pool per organization and up to 1,000 workspace grants. Grants select integration types, not individual people's accounts. There is no separate per-workflow allowlist.
+- **Pool and grant limits:** one pool per organization and up to 1,000 workspace grants. Grants select integrations, not individual people's accounts.
 - **Databricks:** one tenant configuration per pool; multiple endpoints cannot be added as separate Databricks providers.
 - **Missing organization operations:** check organization availability, the workspace grant, and its selected integration types.
 - **Rejected sign-in:** use the verified Sim account matching the invitation email. The provider account can have a different email.
-- **Failed Find operation:** it requires exactly one active match. Check email, provider, connection status, and allowed integration type. Zero or multiple matches cause an error; Sim does not choose an arbitrary account.
+- **Failed Find operation:** it needs exactly one active match. Zero or several matches fail; check the email, provider, connection status, and the workspace's allowed integrations.
 - **Incomplete list:** list operations return up to 100 connections per page. Follow `nextCursor` while `hasMore` is true.
 - **"Existing organization accounts require a migration review":** the pool was set up before workspace grants and has no access policy, so workflows can't use it. Earlier grants are not carried over. Check Sim Search dependencies before changing the pool; affected people may need to reconnect.
 - **Legacy Credential Group block:** replace it with the appropriate Credential operation or trigger, update output references, and redeploy.

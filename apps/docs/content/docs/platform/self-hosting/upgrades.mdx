@@ -4,7 +4,6 @@ description: Pin a release, back up and restore, upgrade, and roll back
 ---
 
 import { Tab, Tabs } from '@/components/ui/tabs'
-import { Callout } from '@/components/ui/callout'
 
 Migrations are forward-only. Back up before every upgrade: rolling back across a schema change means restoring that backup and losing writes made since.
 
@@ -78,7 +77,7 @@ Read every entry between your current release and the target. Chart-only value c
 
 #### Keep uploads from before the volume
 
-These commands need `COMPOSE_FILE` in `.env`; see [Upgrade procedure](#upgrade-procedure).
+These commands need `COMPOSE_FILE` in `.env`; see [Back up](#back-up).
 
 ```bash
 docker compose cp simstudio:/app/apps/sim/uploads ./uploads-backup
@@ -134,12 +133,12 @@ Back up three things together, before every upgrade and on a schedule:
 - **Uploaded files**, when they are on local storage rather than in [object storage](/platform/self-hosting/storage#object-storage).
 - **The secrets**, `.env` on Compose or your secret store on Helm. A database backup is unreadable without the `ENCRYPTION_KEY` it was taken with; keep the copy apart from the database backup. See [Secrets](/platform/self-hosting/security#secrets).
 
-A backup you have never restored is not a backup: rehearse a restore on another host.
+Rehearse a restore on another host before you rely on a backup.
 
 <Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
 
-These commands need `COMPOSE_FILE` in `.env` so plain `docker compose` finds the Compose file. Installs set up before it was written may not have it; check with `grep COMPOSE_FILE .env`, and if it is missing, add the line `COMPOSE_FILE=docker-compose.prod.yml` to `.env` by hand, with any overlay files after the base file, separated by `:`. Before an upgrade, don't run a `sim-setup` command for it: those start the stack, which could run migrations before the backup.
+These commands need `COMPOSE_FILE` in `.env` so plain `docker compose` finds the Compose file. Older installs may lack it (`grep COMPOSE_FILE .env`): add `COMPOSE_FILE=docker-compose.prod.yml` by hand, with any overlay files after it, separated by `:`. Don't run a `sim-setup` command to add it before an upgrade: those start the stack, which could run migrations before the backup.
 
 ```bash
 # Back up (use your POSTGRES_USER and POSTGRES_DB if you changed them)

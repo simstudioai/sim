@@ -8,9 +8,9 @@ import { Step, Steps } from '@/components/ui/steps'
 import { Image } from '@/components/ui/image'
 import { Tab, Tabs } from '@/components/ui/tabs'
 
-Directory provisioning uses SCIM 2.0, a standard protocol for syncing accounts, to create, update, and deactivate organization members from your identity provider. Map directory groups to workspace access or the organization **Admin** role, and add them to [grants](/platform/enterprise/access-control#grants) for extra capabilities.
+Directory provisioning uses SCIM 2.0 to create, update, and deactivate organization members from your identity provider. Map directory groups to workspace access or the organization **Admin** role, and add them to [grants](/platform/enterprise/access-control#grants) for extra capabilities.
 
-Configure [SSO](/platform/enterprise/sso) separately for authentication. SCIM can manage membership without a saved SSO provider.
+[SSO](/platform/enterprise/sso) is configured separately and isn't required.
 
 ## Before you start
 
@@ -20,7 +20,7 @@ Configure [SSO](/platform/enterprise/sso) separately for authentication. SCIM ca
 
 ## Plan membership and access
 
-If your organization already uses SAML or OIDC, keep that sign-in configuration. SCIM adds directory synchronization alongside it. Configure these four controls separately:
+SCIM works alongside your existing SSO. Four separate controls decide a person's access:
 
 | Control | What it decides |
 | --- | --- |
@@ -29,9 +29,9 @@ If your organization already uses SAML or OIDC, keep that sign-in configuration.
 | Workspace mapping | Which workspace the person can access, at Read, Write, or Admin level. |
 | Grant | Which extra models, integrations, and actions the person can use beyond their workspaces' [permission groups](/platform/enterprise/access-control). It does not grant workspace access. |
 
-Create the workspaces in Sim before mapping directory groups. For example, map a pushed `Finance` group to **Finance workspace → Write**, then add the same directory group to a [grant](/platform/enterprise/access-control#grants) for the integrations Finance needs.
+Create the workspaces in Sim before mapping groups. For example, map a pushed `Finance` group to **Finance workspace → Write**, then add the same group to a grant for the integrations Finance needs. A grant that names a directory group follows its membership.
 
-Permission groups govern workspaces, not people, so a directory group cannot be mapped to one. A grant that names a directory group follows its membership: people get the grant while they are in the group and lose it when they leave.
+Permission groups govern workspaces, not people, so a directory group can't be mapped to one.
 
 ## What it does
 
@@ -44,19 +44,15 @@ Permission groups govern workspaces, not people, so a directory group cannot be 
 | Send SCIM `DELETE` | Removes organization membership, ends sessions and OAuth grants, deletes personal API keys, and reassigns owned resources. The Sim account survives. |
 | Add or remove group membership | Applies or withdraws the group's mapped access. |
 
-Deactivation itself does not withdraw grants. Group or mapping changes can still withdraw access and reassign ownership while someone is suspended. A deactivated member keeps their seat until removed from the organization.
+Deactivation also ends the person's sessions (browsers sign out within 60 seconds) and stops their active Chat runs, which don't resume on reactivation. It doesn't withdraw grants, but group or mapping changes still apply while someone is suspended. A deactivated member keeps their seat until removed from the organization.
 
-Deactivation stops the person's active Chat runs. Reactivation permits new runs; it does not resume runs stopped during suspension.
-
-Deactivation deletes the member's sessions and stops personal API-key authentication when it completes. Browsers where the member is signed in can take up to 60 seconds to sign out.
-
-Sim refuses directory suspension or removal of an organization owner. Transfer ownership in Sim first.
+The directory can't suspend or remove the organization owner. Transfer ownership in Sim first.
 
 ### Match an existing account
 
 Sim links an account already in your organization or in no organization, using its verified-domain email. An account in another organization causes a conflict: a Sim account can belong to only one organization, so remove it there before provisioning here.
 
-New members follow the organization's seat policy. Fixed-seat plans reject a join when full; add seats and let the provider retry. Team seat policies grow the billed seat count with membership. Cloud SCIM availability still requires Enterprise.
+New members follow the organization's seat policy. A fixed-seat plan rejects a join when full; add seats and let the provider retry.
 
 ## Enable provisioning
 
@@ -64,7 +60,7 @@ New members follow the organization's seat policy. Fixed-seat plans reject a joi
 <Step>
 ### Verify domains
 
-Verify each provisioned email domain under **Settings → Organization → Single sign-on → Domains**. This prevents a directory from claiming addresses its organization does not own.
+Verify each provisioned email domain under **Settings → Organization → Single sign-on → Domains**.
 </Step>
 
 <Step>
@@ -91,23 +87,19 @@ At most two tokens can be active. To rotate, issue a replacement, update the pro
 <Tabs items={['Okta', 'Microsoft Entra ID', 'OneLogin', 'JumpCloud']}>
 <Tab value="Okta">
 
-Follow [Okta provisioning](/platform/enterprise/scim/okta) for integration selection, setup, and lifecycle checks. The evaluation **SCIM 2.0 Test App (Header Auth)** template expects the complete `Authorization` header in **API Token**:
+Follow [Okta provisioning](/platform/enterprise/scim/okta). The evaluation **SCIM 2.0 Test App (Header Auth)** template expects the complete `Authorization` header in **API Token**:
 
 ```
 Bearer <your-sim-token>
 ```
 
-Classic OIDC apps need a separate provisioning integration; OIDC apps created in the newer Okta Integration Wizard can support SCIM. The guide separates evaluation templates from production integration requirements. Keep app-assignment groups separate from Group Push groups.
-
-Okta sends deactivation rather than SCIM user `DELETE`, so offboarding suspends access while retaining membership and the seat.
+Keep app-assignment groups separate from Group Push groups. Okta deactivates rather than sending SCIM `DELETE`, so offboarding suspends access but keeps membership and the seat.
 </Tab>
 <Tab value="Microsoft Entra ID">
 
-Follow [Microsoft Entra provisioning](/platform/enterprise/scim/entra) to create a non-gallery application, configure **Bearer authentication**, and test assigned users before starting the automatic job.
+Follow [Microsoft Entra provisioning](/platform/enterprise/scim/entra). Use the Sim Base URL as **Tenant URL**. Enter the token alone in **Secret token**, without `Bearer `. User provisioning is available with Entra ID Free; group provisioning requires P1 or higher.
 
-Use the Sim Base URL as **Tenant URL**. Enter the token alone in **Secret token**, without `Bearer `. User provisioning is available with Entra ID Free; group provisioning requires P1 or higher.
-
-Entra's incremental cycles normally run about every 40 minutes. Unassignment and soft deletion deactivate a Sim member; permanent deletion can send SCIM `DELETE` while the provisioning job still manages the account. See the guide for the 30-day directory deletion window, early purge, and on-demand limits.
+Entra syncs about every 40 minutes. Unassignment and soft deletion deactivate a Sim member; permanent deletion can send SCIM `DELETE`.
 </Tab>
 <Tab value="OneLogin">
 
@@ -120,7 +112,7 @@ Add **SCIM Provisioner with SAML (SCIM v2 Core)**. Use version 2.0; Sim does not
 
 In **Parameters**, map `scimusername` to the account's email. Confirm that **SCIM JSON Template** uses `urn:ietf:params:scim:schemas:core:2.0:User` and sends the email as `userName` or in `emails`. Save, enable the API connection, then enable provisioning. See [OneLogin custom connectors](https://onelogin.service-now.com/kb?id=kb_article_view&sysparm_article=KB0013904).
 
-Choose the deletion behavior: **Suspend** suspends the Sim account; **Delete** removes organization membership. If administrative approval is enabled, approve pending actions before expecting synchronization. See [OneLogin provisioning tests](https://developers.onelogin.com/docs/scim/test-your-scim/).
+For deletion, **Suspend** suspends the Sim account and **Delete** removes organization membership. If administrative approval is on, approve pending actions before they sync. See [OneLogin provisioning tests](https://developers.onelogin.com/docs/scim/test-your-scim/).
 </Tab>
 <Tab value="JumpCloud">
 
@@ -132,7 +124,7 @@ Open the application's **Provisioning** tab and configure **Custom SCIM**. Use a
 | **Token** or **Token Key** | Your Sim token |
 | **Test User Email** | An unused address in a domain verified by your Sim organization |
 
-Select **Test Connection**, enable group management if you will map groups, then select **Activate**. Activation creates and deletes a test account and, with group management enabled, a test group. The test email must not already exist in Sim. See [JumpCloud custom SCIM](https://jumpcloud.com/support/provision-and-manage-users-and-groups-in-apps-using-custom-scim-identity-management-integration).
+Select **Test Connection**, enable group management if you will map groups, then select **Activate**. Activation creates and deletes a test account (and a test group with group management), so the test email must not already exist in Sim. See [JumpCloud custom SCIM](https://jumpcloud.com/support/provision-and-manage-users-and-groups-in-apps-using-custom-scim-identity-management-integration).
 </Tab>
 </Tabs>
 </Step>
@@ -145,59 +137,55 @@ Under **Provisioning → Group mappings**, map each synced group to one or more 
 - A **Workspace**, with **Read**, **Write**, or **Admin** access.
 - The **Organization admin** role.
 
-When multiple groups grant the same workspace at different levels, the strongest grant wins.
-
-To give a directory group's members extra capabilities, add the group to a grant under **Settings → Grants**. See [Grants](/platform/enterprise/access-control#grants).
+When several groups give the same workspace at different levels, the highest wins. To give a group's members extra capabilities, add the group to a [grant](/platform/enterprise/access-control#grants).
 </Step>
 </Steps>
 
 ## How access is withdrawn
 
-Sim tracks grants made through directory mappings. Removing a member from a group or removing its mapping withdraws the tracked access.
+Removing a member from a group, or removing a mapping, withdraws the access that mapping gave. Other mappings and access given by hand can still keep the person in a workspace.
 
-Workspace access and the organization **Admin** role follow a group change as soon as the directory's request completes when it affects up to 25 people. A larger change, such as pushing a large group or deleting it, applies them to the first 25 people at once and to the rest in batches afterwards, withdrawals first. A push of a few thousand members can take several minutes to finish. A batch that fails is retried, and scheduled reconciliation repairs anything left, withdrawing access even from a connection that has since been turned off.
+A group change affecting up to 25 people applies as soon as the directory's request completes. A larger change applies to the first 25 at once and the rest in batches, withdrawals first; a push of a few thousand members can take several minutes. Failed batches are retried, and scheduled reconciliation repairs anything left, even for a connection that has since been turned off.
 
-Other directory mappings and independent access can still keep the person in a workspace.
+**Lock managed membership**, on by default, makes the directory the authority for provisioned members. Sim refuses manual organization invitations and role changes for them, and manual access changes on any workspace one of their groups is mapped to. Manual access they already had there becomes directory-managed and is withdrawn with the mapping. Other workspaces can still be shared with them by hand, and administrators can still remove access in an emergency.
 
-**Lock managed membership** is enabled by default on a new connection. It makes the directory authoritative for provisioned members: Sim refuses manual organization invitations and organization role changes for them, and manual grants and role changes on any workspace one of their groups is mapped to. Other workspace access stays shareable by hand, since the directory does not manage it. To have the directory own a member's access to a workspace, map one of their groups to it. Manual access already held when a mapping begins covering it becomes directory-managed and is withdrawn with that mapping. Administrators can still remove access in an emergency.
+With locking off, manual workspace access is kept. If a member had Read access by hand and a mapping raises it to Admin, removing the mapping restores Read. A role raised by hand above the directory's level also stays. See [Deployment and upgrades](#deployment-and-upgrades) for a limit on older access.
 
-With locking off, prior manual workspace access is preserved. If a member had manual Read access and a directory mapping raises it to Admin, removing the mapping restores Read. A role manually raised above the directory's level also remains. [Older grants have a baseline limitation](#deployment-and-upgrades).
-
-You can manually invite people the directory does not manage. For managed members with locking on, change access to workspaces their groups are mapped to through the directory; share other workspaces with them as usual.
+People the directory doesn't manage can be invited as usual.
 
 ## Provisioning and SSO together
 
-An active provisioned member can authenticate through SSO configured for the same verified domain. Both systems resolve to the same account.
+A provisioned member signs in through SSO on the same verified domain to the same account.
 
-To prevent SSO from adding new organization members, enable **Provisioning rules → Manage rules → Disable just-in-time provisioning**. While the SCIM connection is active and entitled, this overrides **Sign-in → First sign-in → Automatic**. Existing members can still sign in, including members added by invitation; they do not all have to be SCIM-provisioned.
+To stop SSO adding new organization members, turn on **Provisioning rules → Manage rules → Disable just-in-time provisioning**. While the SCIM connection is on, this overrides **Sign-in → First sign-in → Automatic**. Existing members, including invited ones, can still sign in.
 
 ## Inspect activity and reconcile access
 
-Connection switches, rules, tokens, and mappings save immediately. **Provisioning** has no page-level Save button.
+Changes on **Provisioning** save immediately.
 
-**Provisioning → Activity** shows recent authenticated requests, their status, and failure details. A wrong, expired, or revoked token cannot be associated with a connection, so its authentication error appears only in the provider's logs.
+**Provisioning → Activity** shows recent requests, their status, and failure details. A request with a wrong, expired, or revoked token can't be tied to a connection, so its error appears only in the provider's logs.
 
-**Reconcile now** reapplies stored group memberships, mappings, and changed connection rules. It does not fetch changes from Okta or Entra. If a directory change has not reached Sim, inspect the provider's provisioning job and retry or repush there first.
+**Reconcile now** reapplies stored group memberships, mappings, and rules. It doesn't fetch changes from your directory: if a change hasn't reached Sim, retry or repush it in the provider.
 
-For scheduled reconciliation, call `GET /api/cron/scim-reconcile` with the configured `CRON_SECRET`. Helm and production Docker Compose include an hourly schedule when their cron service is configured and running. This endpoint runs directly; it does not require Trigger.dev. See [Background schedules](/platform/enterprise/self-hosted#schedule-the-background-jobs).
+Scheduled reconciliation calls `GET /api/cron/scim-reconcile` with `CRON_SECRET`. Helm and production Docker Compose run it hourly when their cron service is running; it doesn't need Trigger.dev. See [Background schedules](/platform/enterprise/self-hosted#schedule-the-background-jobs).
 
 ## Disable provisioning
 
-Turning the connection off stops synchronization; it does not reverse suspension or prior access changes. Deactivated members stay deactivated. To restore an account without the directory, remove it from the organization and invite it again.
+Turning the connection off stops synchronization but doesn't undo suspensions or access changes. To restore a deactivated account without the directory, remove it from the organization and invite it again.
 
-While the connection is disabled, **Lock managed membership** and **Disable just-in-time provisioning** no longer apply. Manual membership changes and the SSO provider's first-sign-in setting govern those operations again. Review them before disabling the connection; disabling synchronization is not an offboarding action.
+While the connection is off, **Lock managed membership** and **Disable just-in-time provisioning** no longer apply, so manual changes and the SSO provider's first-sign-in setting take over again.
 
 ## Deployment and upgrades
 
-Apply database migrations before the new application code. The SCIM tables and suspension fields are additive, allowing older code to run against the expanded schema during rollout.
+Apply database migrations before the new application code. The SCIM schema changes are additive, so older code keeps running during rollout.
 
 <Callout type="warn">
-  Keep `SCIM_ENABLED=false` until all older application instances and workers are drained. Older code does not enforce SCIM suspension. This explicit flag also overrides the Sim Cloud default.
+  Keep `SCIM_ENABLED=false` until every older app instance and worker is drained: older code doesn't enforce SCIM suspension.
 </Callout>
 
-After SCIM has suspended accounts or established managed access, rolling back to code that predates SCIM is unsafe: it cannot enforce those restrictions. Disabling synchronization does not undo suspension or restore earlier membership semantics.
+Once SCIM has suspended accounts or managed access, don't roll back to a version that predates SCIM: it can't enforce those restrictions.
 
-Sim tracks manual workspace access granted before a mapping covered it, but cannot restore manual levels that earlier Sim versions' SCIM sync overwrote. Review existing directory-owned grants before withdrawing mappings with locking off. Restore prior manual access explicitly where needed.
+Sim can't restore manual access levels that SCIM sync in earlier Sim versions overwrote. Before removing mappings with locking off, review that access and restore it by hand where needed.
 
 ## Protocol reference
 

@@ -6,53 +6,52 @@ description: Create a linked workspace and push or pull deployed workflow change
 import { Callout } from '@/components/ui/callout'
 import { Image } from '@/components/ui/image'
 
-A fork creates a child workspace linked to its source. Later, push or pull deployed workflow changes across that direct parent–child relationship. One workspace has at most one parent, and a parent can have many children. Siblings and grandparents cannot sync directly.
+A fork creates a child workspace linked to its source, for example a staging copy of production. You can then push or pull deployed workflow changes between parent and child. A workspace has at most one parent; siblings and grandparents can't sync directly.
 
-Only deployed, synced workflows move. Sync replaces eligible target workflows rather than merging their editor changes. Target-native workflows and excluded workflows remain outside the sync.
+Only deployed workflows marked for sync move. Sync replaces the target's copy rather than merging edits, and leaves the target's own workflows alone.
 
 ## Availability and permissions
 
-Billing-enabled deployments require Enterprise, including when self-hosted. Billing-disabled deployments require forking enabled in the deployment feature configuration; see [Self-hosted setup](#self-hosted-setup). Workspace-creation policies and storage/resource limits still apply.
+Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup). Workspace creation and storage limits still apply.
 
 | Action | Required access |
 | --- | --- |
-| View forks or create a child | Admin of the source/current workspace. |
+| View forks or create a child | Admin of the source workspace. |
 | Sync or edit mappings | Admin of both the parent and the child. |
 | Change a workflow's sync checkbox | Admin of that workflow's workspace. |
 | Change the new-workflow default | Admin of any workspace in the lineage. |
 | Roll back | Admin of the target that received the sync. |
-| Disconnect | Admin of the acting side; other-workspace membership is not required. |
+| Disconnect | Admin of either workspace. |
 | Open the other workspace | Membership in that workspace. |
 
 ## Create a fork
 
 1. Open **Settings → Workspace → Workspace forks** in the source.
-2. Click **Create fork** and name the child. The default is `{workspace} (fork)`.
-3. Review **Copy resources**. Resources start selected; deselect only those you intend to reconnect or replace.
-4. Review the cleared-reference warning and click **Fork**.
-5. Open the child, configure credentials and secrets, and check **Activity** for background-copy results. Deploy its workflows when they are ready.
+2. Click **Create fork** and name the child.
+3. Under **Copy resources**, deselect any resource you will reconnect or replace in the child, then click **Fork**.
+4. Open the child, set up credentials and secrets, and check **Activity** for copy results. Deploy its workflows when they are ready.
 
 <Image src="/static/enterprise/forks-create-warning.png" alt="Fork dialog warning that deselected resources clear references in copied workflows" width={1018} height={1078} maxWidth="md" className="mx-auto h-auto w-full" />
 
-Deployed workflows arrive as drafts. Undeployed workflows and uncommitted drafts stay in the source. If no eligible workflow is copied, the child receives a blank starter workflow. Deselecting a referenced resource clears the corresponding child fields.
+Deployed workflows arrive as undeployed drafts of their deployed version; undeployed workflows aren't copied. Fields that reference a deselected resource are cleared.
 
-The child stays in the source's organization and Project, inherits workspace mode and personal-key policy, and receives a snapshot of workspace memberships and roles, including external members. The creator becomes a workspace **Admin** of the child. Later membership changes do not sync automatically.
+The child stays in the source's organization and Project, keeps its workspace mode and personal-key policy, and gets a copy of its members and roles, including external members. The creator becomes an **Admin** of the child. Later membership changes don't sync.
 
-Workspace-specific permission-group scopes and retention overrides are not copied onto the new workspace; organization fallback policies still apply. Table rows, knowledge documents, and file contents can continue copying after workspace creation. A created workspace is not proof that every copy finished.
+The child isn't added to the source's permission group or retention override, so the organization defaults apply to it. Table rows, documents, and files can keep copying after the workspace appears; check **Activity** before relying on them.
 
 ## Push or pull changes
 
-From the **child**, open **Settings → Workspace → Workspace forks**, open the **Parent** menu, and choose **Edit mappings**. Child rows on the parent offer **Open workspace** and **Disconnect**. Opening is disabled when you lack other-workspace access; disconnecting remains available to a workspace **Admin** on your side.
+From the **child**, open **Settings → Workspace → Workspace forks**, open the **Parent** menu, and choose **Edit mappings**.
 
 ### 1. Choose direction and review workflows
 
 - **Push** sends this workspace's deployed workflows to the other workspace.
 - **Pull** brings the other workspace's deployed workflows into this workspace.
 
-Review which workflows will be created, replaced, or archived and compare the source deployment with the target. Missing counterparts are created. A mapped counterpart is archived when its source was deleted; merely undeploying the source does not archive it. Native target workflows are left alone.
+The review lists which workflows will be created, replaced, or archived. A counterpart is archived when its source was deleted, not when it was only undeployed.
 
 <Callout type="warn">
-Sync overwrites the eligible target workflows, including target draft edits. Review the affected workflow and archive lists before confirming. There is no merge operation.
+Sync overwrites the target workflows, including draft edits there. There is no merge.
 </Callout>
 
 ### 2. Map or copy resources
@@ -62,48 +61,48 @@ Sync overwrites the eligible target workflows, including target draft edits. Rev
 | **Map** | Keep each environment's existing resource and rewrite source references to its target counterpart. |
 | **Copy** | Create an independent target clone of a table, file, knowledge base, tool, skill, or supported MCP configuration. |
 
-For example, copy a Leads table into staging for experiments, but map each environment's Slack credential to its own connection. Mappings take precedence over copying. Resources used by the synced workflows default to selected for copy; **Not used by any workflow** resources default off.
+For example, copy a Leads table into staging for experiments, but map each environment's Slack credential to its own connection. Resources the synced workflows use start selected for copy.
 
-Credentials and environment-variable values are never copied. Map credentials to the same integration kind and secret names to target names such as `{{API_KEY}}`. Values remain in their own workspace. A secret reference used only inside a Note block does not block sync.
+Credentials and secret values are never copied. Map credentials to the same integration, and secret names to target names such as `{{API_KEY}}`.
 
-Environment-variable mapping does not sanitize every literal value. Review inline configuration, copied MCP headers, and OAuth client configuration for values that should differ between environments.
+Values typed directly into blocks, copied MCP headers, and OAuth client settings are copied as they are; check any that should differ between environments.
 
 ### 3. Reconfigure dependent fields
 
-Mapping a credential or parent resource can invalidate choices such as Gmail labels, Slack channels, or knowledge documents. Pick those fields again for the target; required fields block **Sync** until configured.
+Mapping a credential or resource can invalidate choices that depend on it, such as Gmail labels, Slack channels, or knowledge documents. Pick them again for the target; required ones block **Sync** until set.
 
 <Image src="/static/enterprise/forks-reconfigure.png" alt="A mapped resource's dependent Document field marked required for sync" width={1662} height={446} maxWidth="xl" className="mx-auto h-auto w-full" />
 
-Resolve **Blocking sync** entries by mapping, selecting a supported resource for copy, deploying a referenced source workflow, or fixing its source reference. For a resource deleted at the source, you may explicitly drop its reference. That choice clears every occurrence of that resource in the sync, rather than only the displayed field. Live source resources cannot be dropped this way.
+Resolve **Blocking sync** entries by mapping or copying the resource, deploying a referenced workflow, or fixing the reference at the source. A reference to a resource deleted at the source can be dropped, which clears it everywhere in the sync.
 
-Published custom blocks keep invoking their published source environment. Map them to a custom block published in the target; copying a workflow does not turn that invocation into a local implementation. See [custom-block authority](/platform/enterprise/custom-blocks).
+[Custom blocks](/platform/enterprise/custom-blocks) keep running their published source. Map them to a custom block published in the target.
 
 ### 4. Review trigger URLs and save
 
-In **Trigger URLs in** the target, review preserved URLs and any offered adoption choices for arriving triggers. Existing target trigger slots retain their own URLs. An arriving slot can use an offered retiring target path or request a new one. Retired webhook URLs stop serving; update external callers where needed.
+Under **Trigger URLs in** the target, existing triggers keep their URLs. A new trigger can take over the URL of a trigger the sync retires, or get a new one. Retired webhook URLs stop working, so update external callers.
 
-Save mapping and dependent-field changes. While they are unsaved, the header offers **Save** and **Discard**; after saving, it returns to **Sync**. Copy selections and trigger choices belong to the current sync review; saving mappings does not persist every review choice.
+**Save** keeps mappings and dependent fields for later syncs. Copy and trigger choices apply to this sync only.
 
 ### 5. Confirm and verify completion
 
-Click **Sync**, review the overwrite confirmation, and confirm. If the source or reviewed scope changed, reload and review again rather than applying a stale comparison.
+Click **Sync** and confirm. If the source changed since you reviewed it, reload and review again.
 
-A push/pull acknowledgement can precede content copying and deployment activation. Open **See activity** or **Activity**, expand the operation, and inspect copy progress, deployment results, and warnings. If deployment requires configuration or fails, open the affected workflow, fix it, and redeploy. Verify the target's active deployment and trigger/chat endpoints before sending traffic there.
+Copying and deployment can finish after the sync is accepted. Check **Activity** for progress, deployment results, and warnings. If a deployment fails, fix the workflow and redeploy. Check the target's deployments and trigger and chat URLs before sending traffic there.
 
 ### Sync with the API or CLI [#automated-preview-and-retry-protocol]
 
-The [API and CLI sync guide](/api-reference/workflow-sync) covers previews, mappings, dependent values, copy choices, and trigger choices. Apply exactly the reviewed request. To check progress or retry safely after an uncertain response, see [Verify operations and recover](/api-reference/workflow-sync#receipts-polling-and-retries); retrying with a new request ID can repeat the change.
+See the [API and CLI sync guide](/api-reference/workflow-sync). To retry safely after an uncertain response, see [Verify operations and recover](/api-reference/workflow-sync#receipts-polling-and-retries): retrying with a new request ID can repeat the change.
 
 ## Synced workflows
 
-The **Synced workflows** list shows this workspace's deployed workflows in folder order. Checked workflows participate. Uncheck a workflow or folder to exclude it:
+**Synced workflows** lists this workspace's deployed workflows. Uncheck a workflow or folder to exclude it:
 
 - It is not sent by push, received when the other side pulls, or copied into new forks.
 - Sync into this workspace does not replace or archive it, even if its counterpart was deleted. It keeps its current deployment.
 
-Each workspace manages its own checkboxes. Unchecking here does not change the counterpart's checkbox. Existing identity mappings remain, so rechecking resumes updates to the same counterpart instead of creating a duplicate. Excluded workflows appear greyed out in the sync review with their workspace named.
+Each workspace has its own checkboxes. Rechecking a workflow resumes updates to the same counterpart rather than creating a duplicate.
 
-For example, staging can exclude a scratch experiment while production excludes a local billing hotfix that staging must not overwrite.
+For example, staging can exclude a scratch experiment while production excludes a local hotfix that staging must not overwrite.
 
 ### Sync new workflows by default
 
@@ -112,9 +111,7 @@ For example, staging can exclude a scratch experiment while production excludes 
 | **Sync** (default) | Starts checked and can sync after deployment. |
 | **Don't sync** | Starts unchecked until a workspace **Admin** selects it. |
 
-This setting applies to the whole lineage: root, ancestors, descendants, and siblings. Any workspace **Admin** in that lineage can change it; changed workspaces receive audit entries naming the originating workspace. New forks inherit it.
-
-The change is forward-only. It does not alter existing checkboxes. Creating, duplicating, importing, or creating a blank starter workflow uses this default. Workflows arriving through fork, push, or pull are already selected for sync and arrive synced regardless of the default.
+The setting applies to every workspace in the lineage, and new forks inherit it. It affects only workflows created, duplicated, or imported later; workflows that arrive through a fork or sync are always checked.
 
 ## Resource behavior
 
@@ -138,55 +135,55 @@ The change is forward-only. It does not alter existing checkboxes. Creating, dup
 
 ### Files and folder scopes
 
-Copied files keep their containing folder structure. Referenced workspace folder scopes and their ancestors are mirrored even when empty; that does not copy every file within the scope. On sync, map folder scopes by canonical path. Matching paths are suggested; otherwise create or choose the intended target folder.
-
-For example, copying `Brand/brand-guide.pdf` and a workflow's empty `/Incoming` search scope creates both folders without copying unrelated incoming files. An empty **Folder** means anywhere in the workspace and does not block sync. **Include Subfolders** changes scope expansion only. External-provider folder choices remain credential-dependent values rather than workspace-folder mappings.
+Copied files keep their folders. A folder a workflow uses as a scope is created in the target even when empty, without copying the files in it. On sync, folders with matching paths are suggested; otherwise choose or create the target folder. An empty **Folder** field means anywhere in the workspace.
 
 ### Connector-synced documents are not copied
 
-Knowledge-base copies include active uploaded documents, tag definitions, and settings. Connectors and their managed documents are not copied.
+Knowledge base copies include uploaded documents, tags, and settings, but not connectors or the documents they sync.
 
 <Callout type="warn">
-A knowledge base containing only connector-managed content arrives with no documents. Add a connector in the child to populate it, or download source documents and upload them as an intentional frozen snapshot.
+A knowledge base filled only by connectors arrives empty. Add a connector in the child, or upload the documents yourself.
 </Callout>
 
-Skipping managed documents avoids stale detached copies alongside the child's later connector ingestion. If a document's connector was deleted at the source, it is no longer connector-managed and can copy like an uploaded document. When mapping to an existing knowledge base, reselect dependent documents from that target base.
+Documents whose connector was deleted at the source copy like uploaded documents. When mapping to an existing knowledge base, reselect documents from that base.
 
 ### MCP and chat configuration
 
-External MCP copies include URL, headers, transport, and supported OAuth client configuration, but never OAuth tokens. Reauthorize copied servers and inspect literal headers before using them. Workflow MCP attachments follow synced workflows rather than appearing as a separate resource-mapping list.
+Copied MCP servers keep their URL, headers, transport, and OAuth client settings, but not OAuth tokens: sign in again and check the headers.
 
-Chat copies include authentication configuration, such as password hashes or allowed emails, and block selection, with a new URL. Conversation history is not copied. On sync, any existing target chat record—including an archived one—prevents creating another. Deploy child workflows before testing copied chat URLs.
+Copied chats keep their access settings, such as passwords or allowed emails, and get a new URL; conversations aren't copied. On sync, a chat is created only if the target has none, even an archived one.
 
 ## Activity, rollback, and disconnect
 
-**See activity** includes forks, pushes, pulls, and rollbacks involving this workspace, including operations recorded from the other side. Expand an event for changed resources, copy progress, and warnings.
+**See activity** lists forks, pushes, pulls, and rollbacks involving this workspace, from either side, with changed resources, copy progress, and warnings.
 
 ### Rollback
 
-Rollback applies only to the last sync into the target. It restores eligible workflows' prior deployed versions, unarchives workflows that sync archived, and archives/undeploys workflows that sync created. It does not restore arbitrary prior drafts or remove copied tables, files, or knowledge bases. Created chats are archived with their workflows.
+Rollback undoes the last sync into the target: it restores previous deployed versions, unarchives workflows the sync archived, and archives the workflows and chats it created. It doesn't restore drafts or remove copied tables, files, or knowledge bases.
 
-Check restored deployment readiness. Activation can remain pending or fail after the restore commits; rollback stays available until the restored versions are live, so you can retry it to finish the remaining activations. Hard-deleted workflows or versions cannot be restored and are reported as skipped. A newer sync requires reviewing the newest undo point.
+If restored deployments don't all go live, run rollback again to finish them. Permanently deleted workflows or versions are skipped.
 
 ### Disconnect
 
-Disconnect permanently deletes the fork link, its mappings and saved dependent choices, workflow identity links, and pair sync history. Both workspaces and their data remain. Disconnecting also separates the fork subtree's Project grouping. The old link cannot be reconnected; a later fork creates a new child.
+Disconnect permanently deletes the link between the workspaces, with its mappings and sync history. Both workspaces and their data stay, but the child leaves the source's Project. A link can't be reconnected; fork again to create a new child.
 
 ## Troubleshoot sync
 
-If **Sync** is disabled, resolve the listed blockers, required credentials or secrets, and required dependent fields. Wait for details to load; reload after a failed load. Save edited mappings before continuing.
-
-If a newly deployed workflow is missing from the plan, check its **Synced workflows** checkbox. Changing the lineage default affects future creations only. If a copied table or knowledge base looks empty, inspect Activity before repeating the fork or sync. For an OAuth MCP server, reconnect in the target. For a copied chat, check workflow deployment and any existing target chat record.
+- **Sync is disabled:** resolve the listed blockers, credentials, secrets, and required fields, and save edited mappings.
+- **A deployed workflow is missing:** check its **Synced workflows** checkbox.
+- **A copied table or knowledge base is empty:** check **Activity** before forking or syncing again.
+- **A copied MCP server fails:** sign in to it again in the target.
+- **A copied chat doesn't work:** deploy its workflow, and check the target has no other chat for it.
 
 ## Self-hosted setup
 
-On billing-disabled deployments, enable forking through enterprise configuration or explicitly set:
+Set `ENTERPRISE_ENABLED=true`, or enable forking alone:
 
 ```bash
 FORKING_ENABLED=true
 ```
 
-Explicit feature values take precedence over the master configuration. Billing-enabled self-hosted deployments still require Enterprise. See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
+See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
 
 ## Related docs
 
