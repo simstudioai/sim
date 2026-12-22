@@ -28,6 +28,12 @@ import {
 import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
 import { Composer } from '@/app/o/[organizationId]/home/components/composer'
 import { GetStarted } from '@/app/o/[organizationId]/home/components/get-started'
+import { HomeRecents } from '@/app/o/[organizationId]/home/components/home-recents'
+import {
+  CustomizeHomeMenu,
+  HomeWidgets,
+  useHomeWidgetChoices,
+} from '@/app/o/[organizationId]/home/components/home-widgets'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
@@ -332,6 +338,7 @@ function OrganizationConversationContent({
   const { sendMessage } = chat
   const { mutate: markRead } = useMarkMothershipChatRead({ organizationId: organization.id })
   const firstName = userName?.split(' ')[0] ?? ''
+  const widgetChoices = useHomeWidgetChoices()
 
   useEffect(() => {
     if (active && chat.resolvedChatId && !chat.isSending) markRead(chat.resolvedChatId)
@@ -561,15 +568,24 @@ function OrganizationConversationContent({
               ? `Search ${organization.name}`
               : requestMode === 'plan'
                 ? `What should we understand and plan${firstName ? `, ${firstName}` : ''}?`
-                : `What should we get done${firstName ? `, ${firstName}` : ''}?`
+                : undefined
           }
+          firstName={firstName || undefined}
+          action={
+            requestMode !== 'assistant' ? <CustomizeHomeMenu choices={widgetChoices} /> : undefined
+          }
+          wordmark={requestMode !== 'assistant'}
         >
           {composer}
           {requestMode !== 'assistant' ? (
-            <SuggestedActions
-              organizationId={organization.id}
-              onSelectPrompt={(prompt) => setDraft(mentionifyIntegrations(prompt))}
-            />
+            <>
+              <SuggestedActions
+                organizationId={organization.id}
+                onSelectPrompt={(prompt) => setDraft(mentionifyIntegrations(prompt))}
+              />
+              <HomeRecents />
+              <HomeWidgets choices={widgetChoices} />
+            </>
           ) : (
             !embedded && <GetStarted />
           )}
