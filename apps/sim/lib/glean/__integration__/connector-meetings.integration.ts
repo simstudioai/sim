@@ -651,22 +651,25 @@ describe('meetings', () => {
     })
   })
 
-  it('refuses the listing when it cannot look an attached part up', async () => {
+  it('reports a failed attached part as unopened instead of empty', async () => {
     glean.transcripts = [transcript([NOTES])]
     glean.overrides.set('list_artifact_versions', () => toolFailure('Internal error'))
 
     const warnings = vi.spyOn(Logger.prototype, 'warn')
     try {
-      await expect(openSession().discover('meeting', {})).rejects.toMatchObject({
-        category: 'provider_unavailable',
+      expect(await openSession().discover('meeting', {})).toMatchObject({
+        refs: [],
+        coverage: 'since',
+        unopened: 1,
+        notImportable: 0,
       })
       expect(warnings).toHaveBeenCalledWith(
-        'Glean meeting discovery failed',
+        'Glean meeting lookup failed',
         expect.objectContaining({
           operation: 'findUnlisted',
           tool: 'list_artifact_versions',
           category: 'provider_unavailable',
-          recordingsRead: 0,
+          affected: 1,
         })
       )
     } finally {
@@ -744,6 +747,66 @@ describe('meetings', () => {
         })
       )
     const pair = (index: number) => [idOf('a', index), idOf('b', index)]
+
+    it('keeps other meetings across pages and rediscovers a failed pair together', async () => {
+      fill(101)
+      glean.artifacts[1].unlisted = true
+      glean.overrides.set('list_artifact_versions', ({ artifact_id }) =>
+        artifact_id === idOf('b', 0) ? toolFailure('Internal error') : undefined
+      )
+      const first = await openSession().discover('meeting', {})
+      expect(first).toMatchObject({
+        coverage: 'since',
+        unopened: 1,
+        notImportable: 0,
+        hasMore: true,
+      })
+      const second = await openSession().discover('meeting', { cursor: first.nextCursor })
+      expect(pairsOf(first, second)).toEqual(Array.from({ length: 100 }, (_, i) => pair(i + 1)))
+      glean.overrides.clear()
+      expect(pairsOf(await openSession().discover('meeting', {}))).toContainEqual(pair(0))
+    })
+
+    it('does not ask for a hidden attachment of a recording without indexed content', async () => {
+      fill(2)
+      glean.transcripts[0].problem = 'NO_INDEXED_CONTENT'
+      glean.artifacts[1].unlisted = true
+      const page = await openSession().discover('meeting', {})
+      expect(page).toMatchObject({ coverage: 'since', unopened: 1 })
+      expect(pairsOf(page)).toEqual([pair(1)])
+      expect(glean.callsTo('list_artifact_versions')).toHaveLength(0)
+    })
+
+    it('keeps a returned transcript when another URL is missing from the reply', async () => {
+      fill(2)
+      glean.overrides.set('read_document', ({ urls }) =>
+        toolText(
+          `documents[1]:\n  - attachments[2]{fileId}:\n    ARTIFACTS_scribe_${idOf('a', 1)}\n    ARTIFACTS_scribe_${idOf('b', 1)}\n    url: ${JSON.stringify((urls as string[])[1])}`
+        )
+      )
+      const page = await openSession().discover('meeting', {})
+      expect(page).toMatchObject({ coverage: 'since', unopened: 1 })
+      expect(pairsOf(page)).toEqual([pair(1)])
+    })
+
+    it('keeps the next batch when a transcript tool call fails', async () => {
+      fill(11)
+      glean.overrides.set('read_document', ({ urls }) =>
+        (urls as string[]).length === 10 ? toolFailure('Internal error') : undefined
+      )
+      const page = await openSession().discover('meeting', {})
+      expect(page).toMatchObject({ coverage: 'since', unopened: 10 })
+      expect(pairsOf(page)).toEqual([pair(10)])
+    })
+
+    it('still propagates throttling while finding an attachment', async () => {
+      fill(1)
+      glean.artifacts[1].unlisted = true
+      glean.overrides.set('list_artifact_versions', () => toolFailure('Rate limited'))
+      await expect(openSession().discover('meeting', {})).rejects.toMatchObject({
+        category: 'rate_limit',
+      })
+    })
 
     it('comes in pages that another session can go on from, with no part on two of them', async () => {
       fill(130)

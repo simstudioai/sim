@@ -461,10 +461,19 @@ describe('meetings', () => {
       expect(await listParts()).toEqual([[undefined, SUMMARY]])
     })
 
-    it('waits when the history cannot be read for now', async () => {
-      glean.artifacts = [generated()]
-      glean.overrides.set('list_artifact_versions', () => toolFailure('Internal error'))
-      await expect(listParts()).rejects.toMatchObject({ category: 'provider_unavailable' })
+    it('keeps other meetings when one summary cannot be classified', async () => {
+      // Only the earlier notes could belong to the failed summary.
+      const other = scribe(id('3'), '2026-03-02T11:00:00Z', 'typed')
+      glean.artifacts = [notesPart(), generated(), other]
+      glean.overrides.set('list_artifact_versions', ({ artifact_id }) =>
+        artifact_id === SUMMARY ? toolFailure('Internal error') : undefined
+      )
+      const page = await openSession().discover('meeting', {})
+      expect(page).toMatchObject({
+        coverage: 'since',
+        unopened: 1,
+        refs: [{ externalId: other.id }],
+      })
     })
 
     it('leaves apart what it cannot pair for certain', async () => {
