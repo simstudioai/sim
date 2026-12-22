@@ -95,7 +95,8 @@ class FreeWorkersTest(PoolTest):
             await self.pool.submit(self.job(), "fail")
         with self.assertRaises(RuntimeError):
             await self.pool.submit(self.job(), "unpicklable")
-        with self.assertRaises(pickle.PicklingError):
+        # Python 3.12 raises AttributeError for a local function, later versions PicklingError.
+        with self.assertRaises((pickle.PicklingError, AttributeError)):
             await self.pool.submit(self.job(), "sleep", 0, lambda: None)
         still = await self.pool.submit(self.job(), "sleep", 0, "still serving")
         self.assertEqual(still, "still serving")
