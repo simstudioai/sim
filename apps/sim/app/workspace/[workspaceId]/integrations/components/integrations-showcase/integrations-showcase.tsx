@@ -74,7 +74,7 @@ export function IntegrationTile({ blockType, icon: Icon, framed = false }: Integ
   return (
     <div className='size-11 shrink-0 rounded-xl border border-[var(--border-muted)] bg-[var(--surface-4)] p-[3px] shadow-xs dark:bg-[var(--surface-5)]'>
       <div
-        className='flex size-full items-center justify-center rounded-[9px] border border-[var(--border-1)] bg-[var(--bg)]'
+        className='flex size-full items-center justify-center rounded-[9px] border border-[var(--border)] bg-[var(--bg)]'
         style={brandBg ? { background: brandBg } : undefined}
       >
         <Icon className={cn('size-6', getTileIconColorClass(brandBg))} />

@@ -224,7 +224,7 @@ function DatabricksAccountForm({
                 {...aria}
                 readOnly
                 value={federationCommand}
-                className='min-h-[120px] font-mono text-xs'
+                className='min-h-[120px] font-mono text-caption'
                 spellCheck={false}
               />
             )}

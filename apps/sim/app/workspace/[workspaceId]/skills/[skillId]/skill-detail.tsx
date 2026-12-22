@@ -198,11 +198,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   // is gone for a few frames while this surface is still mounted — hold the loading
   // frame through both phases instead of flashing "Skill not found" on the way out.
   if ((skillsLoading || deleteSkill.isPending || deleteSkill.isSuccess) && !skill) {
-    return (
-      <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
-      </CredentialDetailLayout>
-    )
+    return <CredentialDetailLayout back={back} actions={actions} />
   }
 
   if (!skill) {

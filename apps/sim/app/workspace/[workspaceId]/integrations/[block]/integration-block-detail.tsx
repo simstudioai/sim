@@ -373,7 +373,7 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
             )}
             <div className='flex flex-col gap-1'>
               <h1 className='text-lg text-[var(--text-body)]'>{integration.name}</h1>
-              <p className='text-md text-[var(--text-muted)]'>{integration.description}</p>
+              <p className='text-sm text-[var(--text-muted)]'>{integration.description}</p>
             </div>
           </div>
 

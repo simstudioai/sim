@@ -93,15 +93,12 @@ function WorkflowUsageList({ usage }: WorkflowUsageListProps) {
     >
       {workflows.map((workflow) => (
         <li key={workflow.workflowId} className='flex min-w-0 items-center gap-2'>
-          <OverflowText
-            label={workflow.workflowName}
-            className='text-small text-[var(--text-body)]'
-          />
+          <OverflowText label={workflow.workflowName} className='text-sm text-[var(--text-body)]' />
           {workflow.hasActiveSchedule && <Badge>Scheduled</Badge>}
         </li>
       ))}
       {total > workflows.length && (
-        <li className='text-small text-[var(--text-muted)]'>and {total - workflows.length} more</li>
+        <li className='text-sm text-[var(--text-muted)]'>and {total - workflows.length} more</li>
       )}
     </ul>
   )
@@ -319,11 +316,7 @@ export function ConnectedCredentialDetail({
     ) : null
 
   if (credentialsLoading && !credential) {
-    return (
-      <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
-      </CredentialDetailLayout>
-    )
+    return <CredentialDetailLayout back={back} actions={actions} />
   }
 
   if (!credential) {
@@ -346,7 +339,7 @@ export function ConnectedCredentialDetail({
               <IntegrationTile blockType={integrationBlockType} icon={display.icon} />
             ) : (
               <div className={cn(RESOURCE_TILE_BASE, RESOURCE_TILE_PLAIN)}>
-                <span className='text-small text-[var(--text-tertiary)]'>
+                <span className='text-sm text-[var(--text-muted)]'>
                   {resolveProviderLabel(credential.providerId).slice(0, 1) || '?'}
                 </span>
               </div>
@@ -358,7 +351,7 @@ export function ConnectedCredentialDetail({
 
         {credential.needsReconnect && (
           <DetailSection title='Status'>
-            <span className='text-small text-[var(--text-secondary)]'>
+            <span className='text-sm text-[var(--text-muted)]'>
               This connection stopped working. Agents and workflows that use it will fail until it
               is reconnected.
             </span>
@@ -409,7 +402,7 @@ export function ConnectedCredentialDetail({
         )}
         {credential.expiresAt && (
           <DetailSection title='Token expiry'>
-            <span className='text-small text-[var(--text-secondary)]'>
+            <span className='text-sm text-[var(--text-muted)]'>
               {formatDateTime(new Date(credential.expiresAt), 'UTC')} · {expiryLabel}
             </span>
           </DetailSection>
@@ -438,10 +431,10 @@ export function ConnectedCredentialDetail({
         }}
       >
         {checkingUsage && (
-          <p className='px-2 text-small text-[var(--text-muted)]'>Checking deployed workflows...</p>
+          <p className='px-2 text-sm text-[var(--text-muted)]'>Checking deployed workflows...</p>
         )}
         {usageCheckFailed && (
-          <p className='px-2 text-small text-[var(--text-muted)]'>
+          <p className='px-2 text-sm text-[var(--text-muted)]'>
             Couldn't check which deployed workflows use this account.
           </p>
         )}

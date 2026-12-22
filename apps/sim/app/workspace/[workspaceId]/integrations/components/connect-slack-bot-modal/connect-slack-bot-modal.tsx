@@ -343,10 +343,10 @@ interface SubStepProps {
 function SubStep({ n, children }: SubStepProps) {
   return (
     <li className='flex gap-2.5'>
-      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-5)] text-xs text-[var(--text-secondary)] tabular-nums'>
+      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-5)] text-caption text-[var(--text-muted)] tabular-nums'>
         {n}
       </span>
-      <div className='min-w-0 flex-1 text-sm leading-relaxed text-[var(--text-secondary)]'>
+      <div className='min-w-0 flex-1 text-sm leading-relaxed text-[var(--text-muted)]'>
         {children}
       </div>
     </li>
@@ -640,7 +640,7 @@ function StepDone({ searchOnly, pending, created, error, onRetry }: StepDoneProp
     return (
       <div className='flex flex-col items-center gap-3 py-10 text-center'>
         <Spinner />
-        <p className='text-sm text-[var(--text-secondary)]'>Connecting your bot...</p>
+        <p className='text-sm text-[var(--text-muted)]'>Connecting your bot...</p>
       </div>
     )
   }
@@ -656,10 +656,10 @@ function StepDone({ searchOnly, pending, created, error, onRetry }: StepDoneProp
     return (
       <div className='flex flex-col items-center gap-4 py-10 text-center'>
         <div className='space-y-1'>
-          <p className='text-base text-[var(--text-primary)]'>
+          <p className='text-sm text-[var(--text-primary)]'>
             {searchOnly ? 'Slack app connected' : 'Bot connected'}
           </p>
-          <p className='max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]'>
+          <p className='max-w-sm text-sm leading-relaxed text-[var(--text-muted)]'>
             {searchOnly
               ? 'Click Done to verify member access.'
               : 'You can now use it in Slack triggers and actions in this workspace.'}

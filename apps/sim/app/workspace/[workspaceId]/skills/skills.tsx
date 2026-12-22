@@ -3,13 +3,15 @@
 import { useEffect, useRef } from 'react'
 import { Chip, ChipInput, Search } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { AgentSkillsIcon } from '@/components/icons'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
 import { ShowcaseWithExplore } from '@/app/workspace/[workspaceId]/integrations/components/showcase-with-explore'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import {
   RESOURCE_LIST_GRID,
   SettingsResourceRow,
@@ -32,7 +34,7 @@ export function Skills() {
   const workspaceId = (params?.workspaceId as string) || ''
   const skillsHref = `/workspace/${workspaceId}/skills`
 
-  const { data: skills = [], isLoading, error } = useSkills(workspaceId)
+  const { data: skills = [], isLoading, error, isFetching, refetch } = useSkills(workspaceId)
 
   const [searchTerm, setSearchTermParam] = useQueryState(skillSearchParam.key, {
     ...skillSearchParam.parser,
@@ -102,9 +104,13 @@ export function Skills() {
 
           <div className='flex flex-col gap-8'>
             {error ? (
-              <SettingsEmptyState variant='inline'>
-                {getErrorMessage(error, 'Failed to load skills')}
-              </SettingsEmptyState>
+              <SettingsQueryErrorState
+                variant='inline'
+                error={error}
+                fallback='Failed to load skills'
+                isRetrying={isFetching}
+                onRetry={() => void refetch()}
+              />
             ) : filteredSkills.length > 0 ? (
               <SettingsSection label={SKILLS_LABEL}>
                 <div className={RESOURCE_LIST_GRID}>

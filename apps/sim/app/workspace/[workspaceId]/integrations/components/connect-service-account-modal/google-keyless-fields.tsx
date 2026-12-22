@@ -242,7 +242,7 @@ export function GoogleKeylessFields({ input, onChange, setup }: GoogleKeylessFie
               {...aria}
               readOnly
               value={commands}
-              className='min-h-[260px] font-mono text-xs'
+              className='min-h-[260px] font-mono text-caption'
               spellCheck={false}
             />
           )}
