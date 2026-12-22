@@ -664,7 +664,9 @@ function PolicyDetail({
             <div className='flex flex-col gap-4'>
               {!isOrg && (
                 <div className='flex items-center justify-between gap-3'>
-                  <span className='text-small text-[var(--text-muted)]'>Redaction settings</span>
+                  <span className='text-small text-[var(--text-muted)]'>
+                    Organization redaction defaults
+                  </span>
                   <ChipSwitch
                     value={draft.piiOverride ? 'override' : 'inherit'}
                     onChange={(mode) => onChange({ ...draft, piiOverride: mode === 'override' })}

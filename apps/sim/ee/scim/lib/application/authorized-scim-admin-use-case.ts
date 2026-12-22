@@ -87,7 +87,7 @@ async function authorizeScimAdmin(
   if (!(await isScimEntitledForOrganization(organizationId))) {
     throw new ForbiddenOperationError(
       'ENTERPRISE_PLAN_REQUIRED',
-      'Directory provisioning requires an Enterprise plan'
+      'Directory provisioning requires an active Enterprise plan'
     )
   }
   return { principal, context: { organizationId, actorUserId: principal.userId } }

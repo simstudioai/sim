@@ -155,7 +155,7 @@ async function prepareInstallationAttempt(
     if (!encryptedClientSecret || !encryptedSigningSecret)
       throw new OrchestrationError(
         'validation',
-        'Client ID, Client Secret, and Signing Secret are required for a new Slack app'
+        'Client ID, client secret, and signing secret are required for a new Slack app'
       )
     appCredentials = { encryptedClientSecret, encryptedSigningSecret }
   }
@@ -367,7 +367,7 @@ async function saveInstallation(
     if (active)
       throw new OrchestrationError(
         'conflict',
-        'This Slack workspace already has an active Search installation'
+        'This Slack workspace already has an active connection'
       )
     if (attempt.sharedApp) {
       const currentApp = await readSharedSlackSearchApp(attempt.organizationId)

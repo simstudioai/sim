@@ -307,7 +307,7 @@ async function run() {
       await sql`update subscription set status = 'canceled' where reference_id = ${primary.orgId}`
       try {
         const denied = await admin(primary, '', { expected: 403 })
-        assert.match(string(denied.body.error), /requires an Enterprise plan/)
+        assert.match(string(denied.body.error), /requires an active Enterprise plan/)
         await request(`/api/organizations/${primary.orgId}/people/import`, {
           method: 'POST',
           fixture: primary,

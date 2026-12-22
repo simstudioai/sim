@@ -71,7 +71,7 @@ export function Copilot() {
     const trimmedName = newKeyName.trim()
     const isDuplicate = keys.some((k) => k.name === trimmedName)
     if (isDuplicate) {
-      setCreateError(`An API key named "${trimmedName}" already exists.`)
+      setCreateError(`A Chat key named "${trimmedName}" already exists.`)
       return
     }
 
@@ -87,7 +87,7 @@ export function Copilot() {
       }
     } catch (error) {
       logger.error('Failed to generate copilot API key', { error })
-      setCreateError('Failed to create API key. Try again.')
+      setCreateError('Failed to create Chat key. Check your connection and try again.')
     }
   }
 
@@ -256,10 +256,10 @@ export function Copilot() {
         srTitle='Delete API key'
         title='Delete API key'
         text={[
-          'Deleting ',
+          'Delete ',
           { text: deleteKey?.name || 'Unnamed key', bold: true },
-          ' ',
-          { text: 'will immediately revoke access for any integrations using it.', error: true },
+          '? ',
+          { text: 'Anything using it loses access immediately.', error: true },
           ' This cannot be undone.',
         ]}
         confirm={{

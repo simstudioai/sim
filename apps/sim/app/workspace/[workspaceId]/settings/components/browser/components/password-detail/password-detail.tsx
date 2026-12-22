@@ -127,7 +127,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
       <SettingsPanel
         back={{ text: 'Passwords', icon: ArrowLeft, onSelect: onBack }}
         title={site}
-        description='Encrypted on this device. Chat never sees the password.'
+        description='Encrypted on this device. Chat can sign in with it but never sees the password.'
         actions={[
           {
             id: 'delete',

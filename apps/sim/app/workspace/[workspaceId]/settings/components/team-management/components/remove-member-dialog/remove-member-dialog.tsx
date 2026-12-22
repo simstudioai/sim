@@ -75,7 +75,7 @@ export function RemoveMemberDialog({
             ? [
                 'Remove ',
                 { text: memberName, bold: true },
-                ' from all organization workspaces? They lose access to those workspaces and their credentials. This cannot be undone.',
+                ' from all organization workspaces? They lose access to those workspaces and the credentials shared in them. This cannot be undone.',
               ]
             : [
                 'Remove ',

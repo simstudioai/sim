@@ -443,7 +443,7 @@ export function GroupDetail({
         {editingConfig.invitationApproval === 'required' &&
           accessRequestSettings?.allowRequests === false && (
             <p className='text-caption text-[var(--text-muted)]'>
-              Access requests are turned off, so only organization admins can add people.
+              Access requests are paused, so only organization admins can add people.
             </p>
           )}
       </div>

@@ -199,7 +199,7 @@ export const configureSlackSearchInstallation = defineAuthorizedKnowledgeUseCase
       )
         throw new OrchestrationError(
           'conflict',
-          'Reconnect the same Slack app and workspace, or remove this Search binding first'
+          'Reconnect the same Slack app and workspace, or remove this Slack connection first'
         )
       if (identity) {
         const [active] = await tx
@@ -216,7 +216,7 @@ export const configureSlackSearchInstallation = defineAuthorizedKnowledgeUseCase
         if (active)
           throw new OrchestrationError(
             'conflict',
-            'This Slack workspace already has an active Search installation'
+            'This Slack workspace already has an active connection'
           )
       }
       const changes = {

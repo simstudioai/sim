@@ -301,7 +301,7 @@ export function SlackSearchSetupWizard({
             </p>
             <ChipModalField
               type='input'
-              title='Bot User OAuth Token'
+              title='Bot token'
               value={botToken}
               onChange={setBotToken}
               inputType='password'

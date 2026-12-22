@@ -90,5 +90,7 @@ export function getAccessRequestDeploymentUnavailableReason(
     (target.configKey === 'hideSandboxesTab' && !isSandboxesEnabled) ||
     (target.configKey === 'disableInvitations' && isInvitationsDisabled) ||
     (target.configKey === 'disablePublicApi' && isPublicApiDisabled)
-  return disabled ? 'This feature is turned off for this deployment.' : null
+  return disabled
+    ? 'This feature is turned off for this deployment. An organization permission change cannot enable it.'
+    : null
 }

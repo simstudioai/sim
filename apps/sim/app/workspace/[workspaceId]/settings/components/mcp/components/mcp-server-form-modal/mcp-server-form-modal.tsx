@@ -119,7 +119,7 @@ function getTestButtonLabel(
   if (isTestingConnection) return 'Testing...'
   if (testResult?.success) return 'Connected'
   if (testResult?.authRequired) return 'Requires OAuth'
-  if (testResult && !testResult.success) return 'Connection failed. Retry'
+  if (testResult && !testResult.success) return 'Retry connection'
   return 'Test connection'
 }
 

@@ -206,8 +206,8 @@ export function OrganizationSearchSlack() {
           onOpenChange={(open) => {
             if (!open) setRemoveTarget(null)
           }}
-          title='Remove from Search'
-          text={`Remove ${removeTarget.name}? Pending replies are cancelled.`}
+          title='Remove Slack connection'
+          text={`Remove ${removeTarget.name}? Pending replies are canceled.`}
           confirm={{
             label: 'Remove',
             pending: remove.isPending,
