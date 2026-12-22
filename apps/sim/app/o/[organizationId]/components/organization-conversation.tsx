@@ -572,7 +572,9 @@ function OrganizationConversationContent({
           }
           firstName={firstName || undefined}
           action={
-            requestMode !== 'assistant' ? <CustomizeHomeMenu choices={widgetChoices} /> : undefined
+            requestMode !== 'assistant' && !embedded ? (
+              <CustomizeHomeMenu choices={widgetChoices} />
+            ) : undefined
           }
           wordmark={requestMode !== 'assistant'}
         >
@@ -583,8 +585,12 @@ function OrganizationConversationContent({
                 organizationId={organization.id}
                 onSelectPrompt={(prompt) => setDraft(mentionifyIntegrations(prompt))}
               />
-              <HomeRecents />
-              <HomeWidgets choices={widgetChoices} />
+              {!embedded && (
+                <>
+                  <HomeRecents />
+                  <HomeWidgets choices={widgetChoices} />
+                </>
+              )}
             </>
           ) : (
             !embedded && <GetStarted />
