@@ -325,7 +325,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'hide-api-keys',
     label: 'API Keys',
     category: 'Credentials & Access',
-    hint: 'Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys.',
+    hint: 'Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys unless a grant allows it.',
   }),
   hideInboxTab: booleanRestriction('capability', {
     scope: 'workspace',

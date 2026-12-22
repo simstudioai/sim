@@ -28035,7 +28035,7 @@
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys."
+                "description": "Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys unless a grant allows it."
               },
               "hideInboxTab": {
                 "type": "boolean",
@@ -28676,7 +28676,7 @@
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys."
+                "description": "Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys unless a grant allows it."
               },
               "hideInboxTab": {
                 "type": "boolean",
@@ -29228,7 +29228,7 @@
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys."
+                "description": "Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys unless a grant allows it."
               },
               "hideInboxTab": {
                 "type": "boolean",
@@ -35938,7 +35938,7 @@
                   },
                   "hideApiKeysTab": {
                     "type": "boolean",
-                    "description": "Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys."
+                    "description": "Prevent members from managing workspace API keys. In the default group, also prevents creating personal API keys unless a grant allows it."
                   },
                   "hideInboxTab": {
                     "type": "boolean",

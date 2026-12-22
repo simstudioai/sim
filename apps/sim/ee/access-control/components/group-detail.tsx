@@ -871,8 +871,9 @@ export function GroupDetail({
                     <Label htmlFor='allow-search-api'>Search API</Label>
                     <Info label='About Search API'>
                       Lets everyone in the organization use Search and the Assistant with their own
-                      API keys, even where API keys are restricted. When off, a General API key can
-                      still reach Search through Chat or a workflow.
+                      API keys, even where API keys are restricted. Search still needs Knowledge
+                      Base, and the Assistant needs Chat. When off, a General API key can still
+                      reach Search through Chat or a workflow.
                     </Info>
                   </div>
                   <Switch
