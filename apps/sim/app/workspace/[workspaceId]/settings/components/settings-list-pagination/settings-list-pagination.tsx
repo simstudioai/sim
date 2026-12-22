@@ -34,7 +34,7 @@ export function SettingsListPagination({
     )
   if (!hasNextPage) return null
   return (
-    <div className='flex justify-center'>
+    <div className='flex'>
       <Chip disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
         {isFetchingNextPage ? 'Loading' : 'Load more'}
       </Chip>
