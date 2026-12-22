@@ -31,7 +31,7 @@
   },
   "apps/sim/app/api/auth/oauth2/token/route.test.ts": {
     "TS2345": 1,
-    "TS2554": 14
+    "TS2554": 10
   },
   "apps/sim/app/api/auth/reset-password/route.test.ts": {
     "TS2554": 2
