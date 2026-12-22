@@ -11,7 +11,7 @@ import {
   rowActionsGroupClass,
   Tooltip,
 } from '@sim/emcn'
-import { MoreHorizontal, Search, Task, X } from '@sim/emcn/icons'
+import { ListFilter, MoreHorizontal, Search, Task, X } from '@sim/emcn/icons'
 import { CHAT_SEARCH_QUERY_MAX_LENGTH } from '@/lib/api/contracts/mothership-chats'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
@@ -172,7 +172,7 @@ export function ChatsSection({
                         }
                       }}
                     >
-                      <Search className='size-[14px]' />
+                      <ListFilter className='size-[14px]' />
                     </Button>
                   </Tooltip.Trigger>
                   <Tooltip.Content>
