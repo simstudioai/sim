@@ -31,18 +31,17 @@ The plugin's own `schema` option only renames columns, and plugin fields overrid
 `apps/sim/lib/auth/stripe-customer-binding.test.ts` exercises the installed plugin.
 Remove this patch when upgrading to 1.7.16 or later, and keep the test.
 
-# PostgreSQL transaction closure
+# PostgreSQL driver
 
-`postgres@3.4.9` lets a transaction callback keep using its connection object after
-PostgreSQL closes that transaction's session. Resuming the callback can crash on a
-null socket or execute statements on a replacement session outside the transaction.
+`postgres@3.4.11` carries four changes, each applied to the ESM, CommonJS and Cloudflare
+entry points.
 
-The version-pinned patch carries the transaction-scope closure guard from
-[upstream PR #1155](https://github.com/porsager/postgres/pull/1155). It records the
-connection closure in `begin()` and rejects subsequent queries from that scope,
-including its implicit COMMIT/ROLLBACK, before they reach the connection or pool.
-The guard is applied to all published ESM, CommonJS, and Cloudflare entry points.
-It does not change connection establishment, retries, or healthy transactions.
+**Transaction closure.** The driver lets a transaction callback keep using its connection
+object after PostgreSQL closes that transaction's session. Resuming the callback can crash on a
+null socket or execute statements on a replacement session outside the transaction. The patch
+carries the guard from [upstream PR #1155](https://github.com/porsager/postgres/pull/1155): it
+records the closure in `begin()` and rejects later queries from that scope, including its
+implicit COMMIT/ROLLBACK, before they reach the connection or pool.
 
 This is required for cumulative billing's server-enforced holder deadline:
 PostgreSQL 17+ uses `transaction_timeout`; older supported servers use
@@ -55,8 +54,28 @@ accounting. CI runs it against PostgreSQL 17 and 16. Set `TEST_DATABASE_URL` to 
 disposable local PostgreSQL 15+ database and run
 `bun run --cwd apps/sim test --mode integration lib/billing/core/usage-log.integration.ts`.
 
-Remove this patch when the pinned driver includes equivalent transaction-scope
-closure handling. Keep the reconnect regression tests when upgrading.
+**Ended transactions.** Once a transaction's or savepoint's callback settles, a query issued
+through its `sql`, such as from a `Promise.all` branch still running after a sibling failed or
+from a handle kept after commit, rejects with `UNSAFE_TRANSACTION`. Unpatched, it ran on the
+released connection outside the transaction, so a write meant to roll back committed. Its own
+COMMIT or ROLLBACK still goes through. postgres.js 4.0 does the same, with the same error.
+`packages/db/ended-transactions.integration.ts` covers it.
+
+**One round trip per query.** With `describe_unsafe: false` (set only on Sim's own pools in
+`packages/db/db.ts`), an unprepared `unsafe()` query, which is how drizzle runs every query, is
+sent with its parameters in one round trip instead of being described first. A query that binds
+an array whose element type the driver can't tell is still described, so the array is encoded
+for the server's type. The option defaults to `true`, the unpatched behaviour, so the client for
+customers' own databases is unchanged.
+
+**Clean connection state.** After a query fails partway through its rows, is cancelled, or loses
+its connection, the next query on that connection starts with an empty result, and a cancelled
+query is skipped only once it has been answered. Unpatched, a later query could receive another
+query's rows. `packages/db/unprepared-queries.integration.ts` covers these.
+
+Remove each change when the pinned driver includes it, keeping its tests. postgres.js 4.0
+includes the transaction closure and ended-transaction behaviour, but also changes how
+parameters are typed, so moving to it is a migration of its own.
 
 # Drizzle development push policy
 
