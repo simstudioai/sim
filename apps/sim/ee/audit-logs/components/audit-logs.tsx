@@ -267,7 +267,10 @@ export function presentableAuditEntries(
 
 export function AuditLogs({ organizationId }: AuditLogsProps) {
   const [urlFilters, setUrlFilters] = useQueryStates(auditLogFilterParsers, auditLogFilterUrlKeys)
-  const { types: selectedTypes } = urlFilters
+  /** Types from a link that no option offers are dropped, so the chip never says "All types" over a hidden filter. */
+  const selectedTypes = urlFilters.types.filter((type) =>
+    RESOURCE_TYPE_OPTIONS.some((option) => option.value === type)
+  )
   const customStartDate = urlFilters.startDate ?? ''
   const customEndDate = urlFilters.endDate ?? ''
   /**

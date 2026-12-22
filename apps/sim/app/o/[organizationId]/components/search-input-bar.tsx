@@ -56,31 +56,44 @@ export function SearchInputBar({
   const [expanded, setExpanded] = useState(value.includes('\n'))
   const hasAttachments = Boolean(attachments)
 
-  /** Measure against the compact width so expanding the field cannot cause a wrap/collapse loop. */
-  useLayoutEffect(() => {
+  /**
+   * Measure against the compact width so expanding the field cannot cause a wrap/collapse loop.
+   * One observer per mount re-measures on resize; typing re-measures only the text.
+   */
+  const measureRef = useRef<() => void>(() => {})
+  measureRef.current = () => {
     const bar = scrollerRef.current
     const leading = leadingRef.current
     const trailing = trailingRef.current
     const text = textMeasureRef.current
-    if (!bar || !leading || !trailing || !text) return
-    const measure = () => {
-      const style = getComputedStyle(bar)
-      const compactWidth =
-        bar.clientWidth -
-        Number.parseFloat(style.paddingLeft) -
-        Number.parseFloat(style.paddingRight) -
-        leading.offsetWidth -
-        trailing.offsetWidth -
-        Number.parseFloat(getComputedStyle(leading.parentElement!).columnGap) * 2
-      setExpanded(
-        value.includes('\n') || text.getBoundingClientRect().width > Math.max(0, compactWidth)
-      )
+    const toolbar = leading?.parentElement
+    if (!bar || !leading || !trailing || !text || !toolbar) return
+    if (value.includes('\n')) {
+      setExpanded(true)
+      return
     }
-    measure()
-    const observer = new ResizeObserver(measure)
-    for (const element of [bar, leading, trailing]) observer.observe(element)
+    const style = getComputedStyle(bar)
+    const compactWidth =
+      bar.clientWidth -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight) -
+      leading.offsetWidth -
+      trailing.offsetWidth -
+      Number.parseFloat(getComputedStyle(toolbar).columnGap) * 2
+    setExpanded(text.getBoundingClientRect().width > Math.max(0, compactWidth))
+  }
+
+  useLayoutEffect(() => {
+    measureRef.current()
+  }, [value])
+
+  useLayoutEffect(() => {
+    const elements = [scrollerRef.current, leadingRef.current, trailingRef.current]
+    measureRef.current()
+    const observer = new ResizeObserver(() => measureRef.current())
+    for (const element of elements) if (element) observer.observe(element)
     return () => observer.disconnect()
-  }, [value, hasAttachments])
+  }, [hasAttachments])
 
   return (
     <div
@@ -95,7 +108,7 @@ export function SearchInputBar({
         leadingRef={leadingRef}
         trailingRef={trailingRef}
         leadingControls={
-          leadingControls ?? <Search className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          leadingControls ?? <Search className='size-4 shrink-0 text-[var(--text-icon)]' />
         }
         showModelSelector={false}
         selectionControl={selectionControl}

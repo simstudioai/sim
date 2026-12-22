@@ -103,6 +103,7 @@ export function Inbox() {
               trailing: (
                 <ChipDropdown
                   align='start'
+                  matchTriggerWidth={false}
                   value={statusFilter}
                   onChange={(value) => {
                     const option = STATUS_OPTIONS.find((candidate) => candidate.value === value)

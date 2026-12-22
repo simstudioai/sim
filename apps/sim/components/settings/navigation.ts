@@ -513,7 +513,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     },
   },
   {
-    label: 'Credential Groups',
+    label: 'Credential groups',
     icon: GridOffset,
     unified: {
       id: 'connected-accounts',

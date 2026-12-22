@@ -530,6 +530,7 @@ function PolicyDetail({
                   multiple
                   showAllOption={false}
                   allLabel='Select workspaces'
+                  matchTriggerWidth={false}
                   value={draft.workspaceIds}
                   onChange={(workspaceIds) => onChange({ ...draft, workspaceIds })}
                   options={workspaceOptions}

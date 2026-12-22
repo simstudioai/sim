@@ -79,7 +79,7 @@ import { useHydrated } from '@/hooks/use-hydrated'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 import type { ChatContext } from '@/stores/panel'
 
-/** Search's onboarding list, loaded only in assistant mode, which needs Search. */
+/** Search's onboarding list, loaded with the landing of the conversation on screen. */
 const GetStarted = dynamic(
   () =>
     import('@/app/o/[organizationId]/home/components/get-started/get-started').then(
@@ -510,7 +510,7 @@ function OrganizationConversationContent({
               onSelectPrompt={(prompt) => composerRef.current?.populatePrompt(prompt)}
             />
           )}
-          {!embedded && (
+          {!embedded && active && (
             <>
               <GetStarted />
               <HomeRecents />
