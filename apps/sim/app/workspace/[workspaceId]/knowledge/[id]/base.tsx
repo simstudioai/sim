@@ -1127,7 +1127,7 @@ export function KnowledgeBase({
   )
 
   /**
-   * The zero-data graphic is for a base that holds no documents — not a search or a
+   * The empty line is for a base that holds no documents — not a search or a
    * filter that matched nothing, and not a page past the last one. Counts on the
    * server's `total` rather than the visible rows, because this list is paginated:
    * an empty page 2 is a paging position, not an empty base.
