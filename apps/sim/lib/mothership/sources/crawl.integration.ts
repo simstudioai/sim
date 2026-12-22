@@ -89,7 +89,7 @@ import {
   removeFixtures,
 } from '@/lib/mothership/sources/fixtures.test-helpers'
 import { refreshDueItems } from '@/lib/mothership/sources/item-refresh'
-import { listDueSources } from '@/lib/mothership/sources/items'
+import { listDueSources, makeItemDue, makeItemReadAgain } from '@/lib/mothership/sources/items'
 import { FakeLinear } from '@/lib/mothership/sources/linear.test-helpers'
 import { SOURCE_PROVIDERS } from '@/lib/mothership/sources/providers'
 import { openSourceSession } from '@/lib/mothership/sources/session'
@@ -940,6 +940,49 @@ describe('refreshing documents', () => {
     const sent = memory.requests.flatMap(({ items }) => items).map(({ action }) => action)
     expect(sent.filter((action) => ['save', 'remove', 'retag'].includes(action))).toEqual([])
   })
+
+  it.each([
+    ['when it is next due', 'due'],
+    ['while documents are off', 'off'],
+    ['when reading it again fails', 'failing'],
+  ] as const)(
+    'takes away what a refused save left rather than pass it on to a new reader, %s',
+    async (_when, how) => {
+      const [ada, grace] = [await addLinear(), await addLinear()]
+      const deals = linear.addTeam({ id: 'deals', name: 'Deals', members: [ada.credentialId] })
+      const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+      await list(ada, grace)
+      await refresh()
+      expect(Object.keys(memory.readableBy(ada.token))).toEqual([issue.id])
+      /** The new version is refused, and so is taking the old one away. */
+      linear.change(issue, { title: 'Price!' })
+      memory.refuse = ({ action }) => action === 'save' || action === 'remove'
+      await passInterval()
+      await refresh()
+      memory.refuse = undefined
+      deals.members = [ada.credentialId, grace.credentialId]
+      await list(grace)
+      await passInterval()
+      await refresh()
+      expect(memory.readableBy(grace.token)).toEqual({})
+      const [row] = await db
+        .select()
+        .from(assistantSourceItem)
+        .where(eq(assistantSourceItem.externalId, issue.id))
+      /** Due to be read again, the read is answered that documents are off, or fails. */
+      if (how === 'due') await makeItemDue(row.id)
+      else await makeItemReadAgain(row.id)
+      memory.isOff = how === 'off'
+      if (how === 'failing')
+        linear.refuse = ({ body }) =>
+          /issue\s*\(\s*id/.test(String(body.query))
+            ? Response.json({ message: 'Unavailable' }, { status: 500 })
+            : undefined
+      await refresh()
+      linear.refuse = undefined
+      expect(memory.readableBy(ada.token, grace.token)).toEqual({})
+    }
+  )
 
   it('passes on again access the memory took for out of date', async () => {
     const [ada, grace] = [await addLinear(), await addLinear()]
