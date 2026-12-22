@@ -160,7 +160,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
         ) : providers.data === undefined && providers.error ? (
           <SettingsQueryErrorState
             error={providers.error}
-            fallback='Failed to load Single Sign-On settings'
+            fallback='Failed to load single sign-on settings'
             isRetrying={providers.isFetching}
             onRetry={() => void providers.refetch()}
           />
@@ -208,7 +208,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
           text={[
             'Make ',
             { text: pendingPrimary?.providerId ?? 'this provider', bold: true },
-            ` the primary provider for ${pendingPrimary?.domain ?? 'its domain'}? Everyone there signs in through it from their next sign-in. People already signed in stay signed in, and the current primary stays configured so you can switch back.`,
+            ` the primary provider for ${pendingPrimary?.domain ?? 'its domain'}? Everyone there signs in through it from their next sign-in. Nobody is signed out, and the current primary stays configured so you can switch back.`,
           ]}
           confirm={{
             label: 'Make primary',

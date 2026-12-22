@@ -33,7 +33,7 @@ export const ssoRegistrationInputSchema = z.discriminatedUnion('providerType', [
     jitSeatClass: memberSeatClassSchema.optional(),
     mapping: ssoMappingSchema,
     clientId: z.string().min(1, 'Client ID is required for OIDC'),
-    clientSecret: z.string().min(1, 'Client Secret is required for OIDC'),
+    clientSecret: z.string().min(1, 'Client secret is required for OIDC'),
     scopes: z
       .union([
         z.string().transform((s) =>

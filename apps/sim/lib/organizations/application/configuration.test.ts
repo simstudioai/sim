@@ -106,7 +106,7 @@ describe('organization configuration HTTP adapters', () => {
     )
     expect(response.status).toBe(403)
     expect(await response.json()).toMatchObject({
-      error: 'Data Retention is available on Enterprise plans only',
+      error: 'Data retention is available on Enterprise plans only',
     })
     expect(dbChainMockFns.update).not.toHaveBeenCalled()
   })

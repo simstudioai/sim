@@ -425,9 +425,8 @@ function PiiStagePanel({ stageKey, description, value, onChange }: PiiStagePanel
         <div className='flex items-center gap-1.5'>
           <span className='text-small text-[var(--text-muted)]'>Custom patterns</span>
           <Info side='top' align='start'>
-            Redact anything a regular expression can match (employee ids, internal urls, ticket
-            numbers). Each match is replaced with its replacement text, wrapped in angle brackets
-            (e.g. EMPLOYEE_ID → &lt;EMPLOYEE_ID&gt;).
+            Redact text that matches a regular expression, such as employee IDs or ticket numbers.
+            Each match becomes its replacement text in angle brackets, like &lt;EMPLOYEE_ID&gt;.
           </Info>
         </div>
         <CustomPatternsEditor
@@ -666,7 +665,7 @@ function PolicyDetail({
               {!isOrg && (
                 <div className='flex items-center justify-between gap-3'>
                   <span className='text-small text-[var(--text-muted)]'>
-                    Inherit the organization defaults or set workspace-specific redaction
+                    Organization redaction defaults
                   </span>
                   <ChipSwitch
                     value={draft.piiOverride ? 'override' : 'inherit'}
@@ -718,7 +717,7 @@ function PolicyDetail({
         onOpenChange={setShowRemoveConfirm}
         title='Remove override'
         text={[
-          'This removes the retention and PII redaction override for ',
+          'Remove the retention and PII redaction override for ',
           {
             text:
               draft.workspaceIds.length === 1
@@ -726,7 +725,8 @@ function PolicyDetail({
                 : `these ${draft.workspaceIds.length} workspaces`,
             bold: true,
           },
-          { text: '. They will fall back to the organization defaults.', error: true },
+          '? ',
+          { text: 'The organization defaults apply instead.', error: true },
         ]}
         confirm={{
           label: 'Remove override',
@@ -967,7 +967,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
             : null,
         })
         closeEditing()
-        toast.success('Organization defaults saved.')
+        toast.success('Organization defaults saved')
         return
       }
 
@@ -1003,7 +1003,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
         piiOverrides: nextPiiOverrides,
       })
       closeEditing()
-      toast.success('Workspace override saved.')
+      toast.success('Workspace override saved')
     } catch (error) {
       const msg = toError(error).message
       logger.error('Failed to save data retention policy', { error: msg })
@@ -1021,7 +1021,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
         piiOverrides: piiOverrides.filter((p) => !idSet.has(p.workspaceId)),
       })
       closeEditing()
-      toast.success('Workspace override removed.')
+      toast.success('Workspace override removed')
     } catch (error) {
       const msg = toError(error).message
       logger.error('Failed to remove workspace override', { error: msg })

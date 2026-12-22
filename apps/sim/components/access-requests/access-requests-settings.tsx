@@ -118,7 +118,7 @@ export function AccessRequestsSettings({
         >
           {requestsPaused && (
             <p className='text-sm text-[var(--text-muted)]'>
-              Your organization has paused new requests.
+              Access requests are paused for your organization.
             </p>
           )}
           {view === 'catalog' && kind && (

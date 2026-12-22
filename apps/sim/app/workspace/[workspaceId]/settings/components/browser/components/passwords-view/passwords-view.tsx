@@ -118,7 +118,7 @@ export function PasswordsView({
         {credentials.length === 0 ? (
           <SettingsEmptyState>
             {canImport
-              ? 'No saved passwords yet. Import them from another browser to bring them over.'
+              ? 'No saved passwords yet. Import them from another browser.'
               : 'No saved passwords yet'}
           </SettingsEmptyState>
         ) : (
@@ -158,7 +158,7 @@ export function PasswordsView({
         text={[
           'This permanently deletes ',
           { text: `all ${pluralize(credentials.length, 'saved password')}`, bold: true },
-          ' from this device, along with the sites the agent can sign in to and the sites never saved. Your accounts on those sites are not affected, and you can import again from another browser.',
+          ' from this device, along with the sites Chat can sign in to and the sites never saved. Your accounts on those sites are not affected.',
         ]}
         confirm={{
           label: 'Delete all',

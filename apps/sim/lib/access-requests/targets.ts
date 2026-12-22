@@ -289,7 +289,7 @@ export function describeAccessRequestTarget(
     }
   }
   if (canonical.kind === 'usage_limit') {
-    return { label: 'Member usage limit', scope: 'workspace-or-organization', minimumRole: 'read' }
+    return { label: 'Member credit limit', scope: 'workspace-or-organization', minimumRole: 'read' }
   }
   if (canonical.kind === 'workspace_usage_limit') {
     return { label: 'Workspace credit budget', scope: 'workspace', minimumRole: 'admin' }

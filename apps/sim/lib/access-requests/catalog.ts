@@ -91,6 +91,6 @@ export function getAccessRequestDeploymentUnavailableReason(
     (target.configKey === 'disableInvitations' && isInvitationsDisabled) ||
     (target.configKey === 'disablePublicApi' && isPublicApiDisabled)
   return disabled
-    ? 'This feature is disabled for this deployment. An organization permission change cannot enable it.'
+    ? 'This feature is turned off for this deployment. An organization permission change cannot enable it.'
     : null
 }

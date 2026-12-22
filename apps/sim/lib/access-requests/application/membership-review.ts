@@ -106,7 +106,7 @@ export async function loadMembershipPreview(
     row.status !== 'pending'
       ? 'This request has already been resolved.'
       : !enabled
-        ? 'Access requests are turned off for this organization.'
+        ? 'Access requests are paused for this organization.'
         : isAccessRequestExpired(row)
           ? 'This request expired. Invite them again to send a new one.'
           : scope.state !== 'live'

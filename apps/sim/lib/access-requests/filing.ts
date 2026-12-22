@@ -48,7 +48,7 @@ export async function beginAccessRequestFiling(
   if (!(await isAccessRequestEnabled(organizationId, executor)))
     throw new ForbiddenOperationError(
       'ACCESS_REQUESTS_DISABLED',
-      'Access requests are turned off for this organization'
+      'Access requests are paused for this organization'
     )
   await acquirePermissionGroupOrgLock(executor, organizationId, {
     lockTimeoutAlreadyBounded: true,
@@ -340,7 +340,7 @@ export async function closeSatisfiedMembershipRequestTx(
     return
   await decideAccessRequestsTx(executor, stillPending, {
     status: 'closed',
-    decisionReason: 'They were given this access or more another way.',
+    decisionReason: 'This access, or more, was granted another way.',
     decider: access.grantedBy,
   })
 }

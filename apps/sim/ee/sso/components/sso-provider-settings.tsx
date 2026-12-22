@@ -116,7 +116,7 @@ function ClientSecretField({
       <ChipInput
         id={CLIENT_SECRET_FIELD_ID}
         type='text'
-        placeholder='Enter Client Secret'
+        placeholder='Enter client secret'
         className='min-w-0 flex-1'
         value={value}
         name='sso_client_key'
@@ -291,9 +291,9 @@ export function SsoProviderSettings({
   const validateDomain = (value: string): string[] => {
     const out: string[] = []
     if (!value || !value.trim()) return ['Domain is required.']
-    if (/^https?:\/\//i.test(value.trim())) out.push('Do not include protocol (https://).')
+    if (/^https?:\/\//i.test(value.trim())) out.push('Leave out the protocol (https://).')
     if (!/^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value.trim()))
-      out.push('Enter a valid domain like company.com')
+      out.push('Enter a valid domain, like company.com')
     return out
   }
 
@@ -326,14 +326,14 @@ export function SsoProviderSettings({
       newErrors.clientSecret =
         hasStoredClientSecret && !isReplacingClientSecret
           ? []
-          : validateRequired('Client Secret', data.clientSecret)
+          : validateRequired('Client secret', data.clientSecret)
       if (!data.scopes || !data.scopes.trim()) {
-        newErrors.scopes = ['Scopes are required for OIDC providers']
+        newErrors.scopes = ['Scopes are required.']
       }
     } else if (providerType === 'saml') {
       newErrors.entryPoint = validateIssuerUrl(data.entryPoint || '')
       if (!newErrors.entryPoint.length && !data.entryPoint) {
-        newErrors.entryPoint = ['Entry Point URL is required for SAML providers']
+        newErrors.entryPoint = ['Entry point URL is required.']
       }
       newErrors.cert = validateRequired('Certificate', data.cert)
     }
@@ -437,7 +437,7 @@ export function SsoProviderSettings({
       setShowAdvanced(false)
       setIsReplacingClientSecret(false)
     } catch (err) {
-      const message = getErrorMessage(err, 'Unknown error occurred')
+      const message = getErrorMessage(err, 'Failed to save identity provider')
       toast.error(message)
       logger.error('Failed to configure SSO provider', { error: err })
     }
@@ -608,12 +608,12 @@ export function SsoProviderSettings({
                 copyLabel='Copy callback URL'
               />
               <p className='text-caption text-[var(--text-muted)]'>
-                Configure this in your identity provider
+                Add this to your identity provider.
               </p>
             </SettingRow>
 
             {existingProvider.providerType === 'saml' && (
-              <SettingRow label='SP Entity ID' htmlFor='sso-entity-id'>
+              <SettingRow label='SP entity ID' htmlFor='sso-entity-id'>
                 <ChipCopyInput id='sso-entity-id' value={getBaseUrl()} copyLabel='Copy entity ID' />
               </SettingRow>
             )}
@@ -626,7 +626,7 @@ export function SsoProviderSettings({
                   copyLabel='Copy initiate login URL'
                 />
                 <p className='text-caption text-[var(--text-muted)]'>
-                  Configure this in your identity provider to open Sim from its app dashboard
+                  Add this to your identity provider to open Sim from its app dashboard.
                 </p>
               </SettingRow>
             )}
@@ -858,7 +858,7 @@ export function SsoProviderSettings({
                     <ChipInput
                       id='sso-client-id'
                       type='text'
-                      placeholder='Enter Client ID'
+                      placeholder='Enter client ID'
                       value={formData.clientId}
                       name='sso_client_identifier'
                       autoComplete='off'
@@ -932,7 +932,7 @@ export function SsoProviderSettings({
                               error={showErrors && errors.scopes.length > 0}
                             />
                             <p className='text-caption text-[var(--text-muted)]'>
-                              Comma-separated list of OIDC scopes to request
+                              Comma-separated.
                             </p>
                           </SettingRow>
                           <SettingRow
@@ -978,9 +978,6 @@ export function SsoProviderSettings({
                               spellCheck={false}
                               onChange={(e) => handleInputChange('jwksEndpoint', e.target.value)}
                             />
-                            <p className='text-caption text-[var(--text-muted)]'>
-                              Only needed if your provider doesn’t publish them.
-                            </p>
                           </SettingRow>
                         </div>
                       </ExpandableContent>
@@ -1044,11 +1041,11 @@ export function SsoProviderSettings({
                     <Expandable expanded={showAdvanced}>
                       <ExpandableContent id='sso-advanced'>
                         <div className='flex flex-col gap-4.5 pt-2'>
-                          <SettingRow label='Audience (Entity ID)' htmlFor='sso-audience' optional>
+                          <SettingRow label='Audience (entity ID)' htmlFor='sso-audience' optional>
                             <ChipInput
                               id='sso-audience'
                               type='text'
-                              placeholder='Enter Audience'
+                              placeholder='Enter audience'
                               value={formData.audience}
                               autoComplete='off'
                               autoCapitalize='none'
@@ -1103,7 +1100,7 @@ export function SsoProviderSettings({
                           <SettingRow label='IdP metadata XML' htmlFor='sso-metadata' optional>
                             <ChipTextarea
                               id='sso-metadata'
-                              placeholder='Paste IDP metadata XML here'
+                              placeholder='Paste IdP metadata XML'
                               value={formData.idpMetadata}
                               autoComplete='off'
                               autoCapitalize='none'
@@ -1130,21 +1127,18 @@ export function SsoProviderSettings({
                   copyLabel='Copy callback URL'
                 />
                 <p className='text-caption text-[var(--text-muted)]'>
-                  Configure this in your identity provider
+                  Add this to your identity provider.
                 </p>
               </SettingRow>
 
               {/** Sim publishes no SP metadata document; these are the values it would carry. */}
               {isSaml && (
-                <SettingRow label='SP Entity ID' htmlFor='sso-entity-id'>
+                <SettingRow label='SP entity ID' htmlFor='sso-entity-id'>
                   <ChipCopyInput
                     id='sso-entity-id'
                     value={getBaseUrl()}
                     copyLabel='Copy entity ID'
                   />
-                  <p className='text-caption text-[var(--text-muted)]'>
-                    Use this as Sim's entity ID in your identity provider.
-                  </p>
                 </SettingRow>
               )}
 
@@ -1200,7 +1194,7 @@ export function SsoProviderSettings({
                           onChange={(e) => handleInputChange('mapId', e.target.value)}
                         />
                         <p className='text-caption text-[var(--text-muted)]'>
-                          Must be stable and unique per user — changing it later re-links accounts.
+                          Must be stable and unique per user. Changing it later re-links accounts.
                         </p>
                       </SettingRow>
                     </div>

@@ -657,7 +657,7 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
       UPDATE member SET role = CASE user_id WHEN 'member' THEN 'owner' ELSE 'admin' END
       WHERE user_id IN ('member', 'admin')
     `
-    const reason = 'The requester no longer has a member credit cap.'
+    const reason = 'The requester no longer has a member credit limit.'
     const prepared = await preview(request.id)
     expect(prepared).toMatchObject({ canApply: false, unavailableReason: reason })
 

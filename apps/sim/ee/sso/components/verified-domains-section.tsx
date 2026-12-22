@@ -44,7 +44,9 @@ function DomainRow({ organizationId, domain, onRemove }: DomainRowProps) {
       await verifyDomain.mutateAsync({ orgId: organizationId, domainId: domain.id })
       toast.success(`${domain.domain} verified`)
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Verification failed — check the DNS record and retry'))
+      toast.error(
+        getErrorMessage(error, 'Verification failed. Check the DNS record and try again.')
+      )
     }
   }
 
@@ -131,7 +133,7 @@ export function VerifiedDomainsSection({
     try {
       await addDomain.mutateAsync({ orgId: organizationId, body: { domain: value } })
       setNewDomain((current) => (current.trim() === value ? '' : current))
-      toast.success(`${value} added — add the DNS record and verify`)
+      toast.success(`${value} added. Add the DNS record, then verify.`)
     } catch (error) {
       toast.error(getErrorMessage(error, 'Failed to add domain'))
     }
@@ -157,7 +159,7 @@ export function VerifiedDomainsSection({
         <div className='flex flex-col gap-4.5'>
           <SettingRow
             label='Add a domain'
-            description='Prove ownership with a DNS record before using this domain for SSO or directory provisioning.'
+            description='Verify ownership with a DNS record before using a domain for SSO or provisioning.'
             htmlFor={ADD_DOMAIN_FIELD_ID}
           >
             <form

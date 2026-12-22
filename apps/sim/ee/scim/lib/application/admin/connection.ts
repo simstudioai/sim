@@ -158,7 +158,7 @@ export const reconcileScimConnection = defineAuthorizedScimAdminUseCase({
     if (!report) {
       throw new OrchestrationError(
         'conflict',
-        'A reconciliation is already running for this organization; try again in a few minutes'
+        'A reconciliation is already running. Try again in a few minutes.'
       )
     }
     return {

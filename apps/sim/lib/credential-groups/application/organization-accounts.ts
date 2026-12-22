@@ -120,7 +120,7 @@ export function defineOrganizationAccountsUseCase<
           organizationId: context.organizationId,
         }))
       ) {
-        throw new OrchestrationError('not_found', 'Connected accounts are not available')
+        throw new OrchestrationError('not_found', 'Credential Groups are not available')
       }
       if (definition.operation.id !== organizationAccountOperations.ensure.id) {
         const group = await loadScopedAccountsCredentialListContext({
@@ -272,7 +272,7 @@ export const updateOrganizationAccountsSettings = defineOrganizationAccountsUseC
       input.credentialGroupId,
       validateUpdateCredentialGroupInput(input.update)
     )
-    if (!credentialGroup) throw new OrchestrationError('not_found', 'Connected accounts not found')
+    if (!credentialGroup) throw new OrchestrationError('not_found', 'Credential group not found')
     return { credentialGroup }
   },
   projectAudit: ({ credentialGroup }) => ({

@@ -112,7 +112,7 @@ export function useSponsorshipActions(
           onError: (error) => {
             logger.error('Failed to confirm sponsorship continuation', { error })
             toast.error("Couldn't continue on paid", {
-              description: getErrorMessage(error, 'Please try again in a moment.'),
+              description: getErrorMessage(error, 'Try again in a moment.'),
               action: { label: 'Try again', onClick: confirmSetup },
             })
           },
@@ -137,7 +137,7 @@ export function useSponsorshipActions(
             onError: (error) => {
               logger.error('Failed to withdraw sponsorship continuation', { error })
               toast.error("Couldn't stop paid continuation", {
-                description: getErrorMessage(error, 'Please try again in a moment.'),
+                description: getErrorMessage(error, 'Try again in a moment.'),
               })
             },
           }
@@ -391,7 +391,7 @@ function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: Cont
         onError: (error) => {
           logger.error('Failed to start sponsorship card setup', { error })
           toast.error("Couldn't open card setup", {
-            description: getErrorMessage(error, 'Please try again in a moment.'),
+            description: getErrorMessage(error, 'Try again in a moment.'),
           })
         },
       }

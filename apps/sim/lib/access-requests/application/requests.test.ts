@@ -260,7 +260,7 @@ describe('create access requests', () => {
     mocks.enabled.mockResolvedValue(false)
     await expect(
       createAccessRequest.execute({ principal, input: { scope, target } })
-    ).rejects.toThrow('turned off')
+    ).rejects.toThrow('paused')
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
     expect(mocks.outbox).not.toHaveBeenCalled()
   })

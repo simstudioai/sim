@@ -108,7 +108,7 @@ function ForkActivityDetailView({
 }: ForkActivityDetailViewProps) {
   return (
     <SettingsPanel
-      back={{ text: 'Workspace Forks', icon: ArrowLeft, onSelect: onBack }}
+      back={{ text: 'Workspace forks', icon: ArrowLeft, onSelect: onBack }}
       title='Activity'
       actions={actions}
     >
@@ -279,7 +279,7 @@ export function Forks() {
                     variant: 'destructive',
                     onSelect: () => setConfirmRollbackOpen(true),
                     disabled: rollback.isPending,
-                    tooltip: `The last sync into this workspace (from ${undoableRun.otherName}) can be undone — it restores each workflow's prior deployed version.`,
+                    tooltip: `Undo the last sync from ${undoableRun.otherName}`,
                   },
                 ]
               : undefined
@@ -430,7 +430,7 @@ export function Forks() {
         text={[
           'This restores each affected workflow to its ',
           { text: 'prior deployed version', bold: true },
-          ' and removes workflows the sync created. Continue?',
+          ' and removes workflows the sync created.',
         ]}
         confirm={{
           label: 'Rollback',
