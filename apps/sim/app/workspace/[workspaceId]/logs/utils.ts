@@ -247,7 +247,7 @@ export const formatDate = (dateString: string) => {
     }),
     formatted: format(date, 'HH:mm:ss'),
     compact: format(date, 'MMM d HH:mm:ss'),
-    compactDate: format(date, 'MMM d').toUpperCase(),
+    compactDate: format(date, 'MMM d'),
     compactTime: format(date, 'h:mm a'),
     relative: formatRelativeTime(dateString),
   }

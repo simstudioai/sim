@@ -125,7 +125,7 @@ const HOVER_PREFETCH_DWELL_MS = 150
 
 const LOG_COLUMNS: ResourceColumn[] = [
   { id: 'workflow', header: 'Workflow' },
-  { id: 'date', header: 'Date' },
+  { id: 'date', header: 'Date', widthMultiplier: 1.5 },
   { id: 'status', header: 'Status' },
   { id: 'cost', header: 'Cost' },
   { id: 'trigger', header: 'Trigger' },
