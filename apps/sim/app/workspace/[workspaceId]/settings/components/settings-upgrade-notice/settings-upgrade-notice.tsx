@@ -1,7 +1,6 @@
 'use client'
 
 import { Chip } from '@sim/emcn'
-import { ArrowRight } from '@sim/emcn/icons'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 
 interface SettingsUpgradeNoticeProps {
@@ -32,14 +31,12 @@ export function SettingsUpgradeNotice({
 
   return (
     <div className='flex flex-col items-start gap-3'>
-      <div>
+      <div className='flex flex-col gap-0.5'>
         <h3 className='text-sm text-[var(--text-primary)]'>{title}</h3>
-        <p className='mt-0.5 text-sm text-[var(--text-muted)]'>{description}</p>
+        <p className='text-sm text-[var(--text-muted)]'>{description}</p>
       </div>
       {canUpgrade && (
-        <Chip rightIcon={ArrowRight} onClick={() => navigateToSettings({ section: 'billing' })}>
-          Upgrade to Max
-        </Chip>
+        <Chip onClick={() => navigateToSettings({ section: 'billing' })}>Upgrade to Max</Chip>
       )}
     </div>
   )

@@ -167,6 +167,7 @@ function ComputerUseSettingsControls() {
               <ActivityRow
                 key={app.bundleId}
                 readOnly
+                density='comfortable'
                 title={app.displayName}
                 detail={app.bundleId}
                 actions={

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipCopyInput, Label, Switch, toast } from '@sim/emcn'
+import { ChipConfirmModal, ChipCopyInput, Switch, toast } from '@sim/emcn'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
 import dynamic from 'next/dynamic'
@@ -12,6 +12,7 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useOrganizationSummary } from '@/hooks/queries/organization'
 import { useOrganizationNetwork } from '@/hooks/queries/organization-network'
@@ -101,11 +102,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
             onRetry={() => void refetch()}
             variant='inline'
           />
-        ) : (
-          <SettingsEmptyState variant='inline'>
-            <span role='status'>Loading two-factor requirement…</span>
-          </SettingsEmptyState>
-        )}
+        ) : null}
       </SettingsSection>
     )
   }
@@ -129,13 +126,11 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
   return (
     <>
       <SettingsSection label='Two-factor authentication'>
-        <div className='flex items-center justify-between gap-3'>
-          <div className='flex flex-col gap-1'>
-            <Label htmlFor='require-two-factor'>Require two-factor authentication</Label>
-            <p className='text-caption text-[var(--text-muted)]'>
-              {describeTwoFactorPolicy(data, canManage)}
-            </p>
-          </div>
+        <SettingsRow
+          htmlFor='require-two-factor'
+          label='Require two-factor authentication'
+          description={describeTwoFactorPolicy(data, canManage)}
+        >
           <Switch
             id='require-two-factor'
             checked={data.requireTwoFactor}
@@ -153,7 +148,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
               (!data.requireTwoFactor && (!data.isEntitled || !data.viewerHasTwoFactor))
             }
           />
-        </div>
+        </SettingsRow>
       </SettingsSection>
 
       <ChipConfirmModal
@@ -192,11 +187,7 @@ function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySett
 
   return (
     <SettingsSection label='Outbound IP addresses'>
-      {isPending ? (
-        <SettingsEmptyState variant='inline'>
-          <span role='status'>Loading network settings…</span>
-        </SettingsEmptyState>
-      ) : error || data?.mode === 'unavailable' ? (
+      {isPending ? null : error || data?.mode === 'unavailable' ? (
         <SettingsQueryErrorState
           error={error}
           fallback='Could not load network settings'
@@ -222,13 +213,15 @@ function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySett
           </div>
         </div>
       ) : data ? (
-        <p role='status' className='text-sm text-[var(--text-muted)]'>
-          {data.mode === 'blocked'
-            ? 'Supported HTTPS connections are paused.'
-            : data.mode === 'gateway'
-              ? 'Your outbound IP addresses aren’t available yet.'
-              : 'Outbound IP addresses are not configured for this organization.'}
-        </p>
+        <SettingsEmptyState variant='inline'>
+          <span role='status'>
+            {data.mode === 'blocked'
+              ? 'Supported HTTPS connections are paused.'
+              : data.mode === 'gateway'
+                ? 'Your outbound IP addresses aren’t available yet.'
+                : 'Outbound IP addresses are not configured for this organization.'}
+          </span>
+        </SettingsEmptyState>
       ) : null}
     </SettingsSection>
   )

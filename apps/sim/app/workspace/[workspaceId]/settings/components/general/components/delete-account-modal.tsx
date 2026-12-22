@@ -117,7 +117,7 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
           <p className='text-sm text-[var(--text-primary)]'>Your account can’t be deleted yet:</p>
           <ul className='flex list-disc flex-col gap-1 pl-4'>
             {blockers.map((blocker) => (
-              <li key={blocker.code} className='text-sm text-[var(--text-secondary)]'>
+              <li key={blocker.code} className='text-sm text-[var(--text-primary)]'>
                 {blocker.message}
               </li>
             ))}
@@ -131,14 +131,14 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
             <span className='text-[var(--text-error)]'>This cannot be undone.</span>
           </p>
           {toDelete.length > 0 && (
-            <p className='text-sm text-[var(--text-secondary)]'>
+            <p className='text-sm text-[var(--text-primary)]'>
               {toDelete.length === 1 ? 'The workspace ' : 'The workspaces '}
               <span className='text-[var(--text-primary)]'>{names(toDelete)}</span> and everything
               in {toDelete.length === 1 ? 'it' : 'them'} will be deleted.
             </p>
           )}
           {toTransfer.length > 0 && (
-            <p className='text-sm text-[var(--text-secondary)]'>
+            <p className='text-sm text-[var(--text-primary)]'>
               Billing for <span className='text-[var(--text-primary)]'>{names(toTransfer)}</span>{' '}
               moves to another admin. Nothing in {toTransfer.length === 1 ? 'it' : 'them'} changes.
             </p>

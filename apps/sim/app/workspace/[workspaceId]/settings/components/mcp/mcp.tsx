@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ActivityRow, Badge, Button, Chip, ChipConfirmModal, cn, toast, Tooltip } from '@sim/emcn'
+import { ActivityRow, Badge, Chip, ChipConfirmModal, cn, toast, Tooltip } from '@sim/emcn'
 import { ArrowLeft, ChevronDown, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -462,7 +462,7 @@ export function MCP() {
         }
       >
         <SettingsSection label='Server'>
-          <div className='flex flex-col gap-4.5'>
+          <div className='flex flex-col gap-4'>
             <SettingsField label='Server name'>{server.name || 'Unnamed server'}</SettingsField>
 
             <SettingsField label='Transport'>{transportLabel}</SettingsField>
@@ -519,46 +519,41 @@ export function MCP() {
 
         <SettingsSection label={`Tools (${tools.length})`}>
           {tools.length === 0 ? (
-            <p className='text-sm text-[var(--text-muted)]'>No tools available</p>
+            <SettingsEmptyState variant='inline'>No tools available</SettingsEmptyState>
           ) : (
-            <div className='flex flex-col gap-2'>
+            <ul className='-mx-2 flex flex-col gap-0.5'>
               {tools.map((tool) => {
                 const issues = getStoredToolIssues(server.id, tool.name)
                 const affectedWorkflows = issues.map((i) => i.workflowName)
                 const isExpanded = expandedTools.has(tool.name)
-                const hasParams =
-                  tool.inputSchema?.properties &&
-                  Object.keys(tool.inputSchema.properties).length > 0
+                const toolParams: Record<string, unknown> = tool.inputSchema?.properties ?? {}
+                const hasParams = Object.keys(toolParams).length > 0
                 const requiredParams = tool.inputSchema?.required || []
 
                 return (
-                  <div
-                    key={tool.name}
-                    className='overflow-hidden rounded-md border border-[var(--border-1)] bg-[var(--surface-3)]'
-                  >
-                    <Button
+                  <li key={tool.name} className='flex flex-col gap-0.5'>
+                    <button
                       type='button'
-                      variant='ghost'
                       onClick={() => hasParams && toggleToolExpanded(tool.name)}
-                      className={cn(
-                        'flex h-auto w-full items-start justify-between rounded-none px-2.5 py-2 text-left text-sm',
-                        hasParams && 'cursor-pointer hover-hover:bg-[var(--surface-4)]'
-                      )}
                       disabled={!hasParams}
+                      aria-expanded={hasParams ? isExpanded : undefined}
+                      className={cn(
+                        'flex w-full items-start gap-2 rounded-md p-2 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand-blue)] disabled:cursor-default',
+                        hasParams && 'hover-hover:bg-[var(--surface-hover)]',
+                        isExpanded && 'bg-[var(--surface-active)]'
+                      )}
                     >
-                      <div className='flex-1'>
-                        <div className='flex h-[16px] items-center gap-1.5'>
-                          <p className='text-sm leading-none text-[var(--text-primary)]'>
-                            {tool.name}
-                          </p>
+                      <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                        <div className='flex items-center gap-2'>
+                          <span className='text-sm text-[var(--text-primary)]'>{tool.name}</span>
                           {issues.length > 0 && (
                             <Tooltip.Root>
                               <Tooltip.Trigger asChild>
-                                <div className='flex items-center'>
+                                <span className='flex items-center'>
                                   <Badge variant={getIssueBadgeVariant(issues[0].issue)}>
                                     {getIssueBadgeLabel(issues[0].issue)}
                                   </Badge>
-                                </div>
+                                </span>
                               </Tooltip.Trigger>
                               <Tooltip.Content>
                                 Update in: {affectedWorkflows.join(', ')}
@@ -567,7 +562,7 @@ export function MCP() {
                           )}
                         </div>
                         {tool.description && (
-                          <p className='mt-1 text-sm text-[var(--text-tertiary)]'>
+                          <p className='text-caption leading-[18px] text-[var(--text-muted)]'>
                             {tool.description}
                           </p>
                         )}
@@ -575,57 +570,51 @@ export function MCP() {
                       {hasParams && (
                         <ChevronDown
                           className={cn(
-                            'mt-0.5 size-[14px] shrink-0 text-[var(--text-muted)] transition-transform duration-200',
+                            'size-[16px] shrink-0 text-[var(--text-icon)] transition-transform',
                             isExpanded && 'rotate-180'
                           )}
                         />
                       )}
-                    </Button>
+                    </button>
 
                     {isExpanded && hasParams && (
-                      <div className='border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2'>
-                        <p className='mb-1.5 text-caption text-[var(--text-muted)]'>Parameters</p>
-                        <div className='flex flex-col gap-1.5'>
-                          {Object.entries(tool.inputSchema!.properties!).map(
-                            ([paramName, param]) => {
-                              const isRequired = requiredParams.includes(paramName)
-                              const paramType =
-                                typeof param === 'object' && param !== null
-                                  ? (param as { type?: string }).type || 'any'
-                                  : 'any'
-                              const paramDesc =
-                                typeof param === 'object' && param !== null
-                                  ? (param as { description?: string }).description
-                                  : undefined
+                      <div className='flex flex-col gap-2 rounded-md bg-[var(--surface-5)] p-2'>
+                        <p className='text-caption leading-[18px] text-[var(--text-muted)]'>
+                          Parameters
+                        </p>
+                        {Object.entries(toolParams).map(([paramName, param]) => {
+                          const paramType =
+                            typeof param === 'object' && param !== null
+                              ? (param as { type?: string }).type || 'any'
+                              : 'any'
+                          const paramDesc =
+                            typeof param === 'object' && param !== null
+                              ? (param as { description?: string }).description
+                              : undefined
 
-                              return (
-                                <div
-                                  key={paramName}
-                                  className='rounded-sm border border-[var(--border-1)] bg-[var(--surface-3)] px-2 py-1.5'
-                                >
-                                  <div className='flex items-center gap-1.5'>
-                                    <span className='text-sm text-[var(--text-primary)]'>
-                                      {paramName}
-                                    </span>
-                                    <Badge>{paramType}</Badge>
-                                    {isRequired && <Badge>required</Badge>}
-                                  </div>
-                                  {paramDesc && (
-                                    <p className='mt-[3px] text-caption leading-relaxed text-[var(--text-tertiary)]'>
-                                      {paramDesc}
-                                    </p>
-                                  )}
-                                </div>
-                              )
-                            }
-                          )}
-                        </div>
+                          return (
+                            <div key={paramName} className='flex flex-col gap-0.5'>
+                              <div className='flex items-center gap-2'>
+                                <span className='text-sm text-[var(--text-primary)]'>
+                                  {paramName}
+                                </span>
+                                <Badge>{paramType}</Badge>
+                                {requiredParams.includes(paramName) && <Badge>required</Badge>}
+                              </div>
+                              {paramDesc && (
+                                <p className='text-caption leading-[18px] text-[var(--text-muted)]'>
+                                  {paramDesc}
+                                </p>
+                              )}
+                            </div>
+                          )
+                        })}
                       </div>
                     )}
-                  </div>
+                  </li>
                 )
               })}
-            </div>
+            </ul>
           )}
         </SettingsSection>
 

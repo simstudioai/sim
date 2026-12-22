@@ -10,6 +10,7 @@ import {
   ChipInput,
   ChipModal,
   ChipModalBody,
+  ChipModalDescription,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
@@ -38,7 +39,7 @@ const SECRET_SCOPE_OPTIONS = [
   { value: 'selected', label: 'Selected secrets' },
 ]
 
-const DROPDOWN_TRIGGER_CLASS = 'w-[240px] shrink-0'
+const DROPDOWN_TRIGGER_CLASS = 'w-60 shrink-0'
 
 export function InboxSettingsTab() {
   const params = useParams()
@@ -174,6 +175,7 @@ export function InboxSettingsTab() {
                 <ActivityRow
                   key={member.email}
                   readOnly
+                  density='comfortable'
                   title={member.email}
                   textMetadata={<Badge>member</Badge>}
                 />
@@ -183,6 +185,7 @@ export function InboxSettingsTab() {
                 <ActivityRow
                   key={sender.id}
                   readOnly
+                  density='comfortable'
                   title={sender.email}
                   detail={sender.label || undefined}
                   actions={
@@ -311,12 +314,12 @@ export function InboxSettingsTab() {
           Change email address
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='px-2 text-sm text-[var(--text-secondary)]'>
+          <ChipModalDescription>
             This creates a new address.{' '}
             <span className='text-[var(--text-primary)]'>
               The old address stops receiving email immediately.
             </span>
-          </p>
+          </ChipModalDescription>
           <ChipModalField
             type='input'
             title='New email prefix'

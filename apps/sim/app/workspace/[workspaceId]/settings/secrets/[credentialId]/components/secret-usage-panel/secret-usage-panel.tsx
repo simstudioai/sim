@@ -82,19 +82,13 @@ export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsage
          * and MCP resolutions have none). A row whose run has since been pruned — usage
          * outlives logs on purpose — keeps the chip but disables it, so the reader learns the
          * log expired instead of clicking into an empty Logs view.
-         *
-         * `border` is the outline-only variant: a bare chip renders as unadorned
-         * `--text-body` text at `text-sm`, which next to the Actor cell's `--text-secondary`
-         * `text-small` reads as one more data column rather than a control. The outline is
-         * the lightest chrome that says "this is a button" without adding a fill to every row.
-         * The negative margin lets the 30px pill overhang the row's text line instead of
+         * The negative margin lets the 30px chip overhang the row's text line instead of
          * growing it, so a row with a link is the same height as one without.
          */
         trailing: entry.lastExecutionId ? (
           entry.lastExecutionAvailable ? (
             <ChipLink
               href={`/workspace/${workspaceId}/logs?executionId=${entry.lastExecutionId}`}
-              variant='border'
               className='-my-1'
             >
               View log

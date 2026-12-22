@@ -242,7 +242,7 @@ export function SandboxStatus({
                 {showLog ? 'Hide log' : 'Show log'}
               </Chip>
               {showLog && (
-                <pre className='max-h-64 overflow-auto rounded-lg bg-[var(--surface-3)] p-3 text-caption whitespace-pre-wrap text-[var(--text-muted)]'>
+                <pre className='max-h-64 overflow-auto rounded-md bg-[var(--surface-5)] p-2 text-caption whitespace-pre-wrap text-[var(--text-muted)]'>
                   {sandbox.errorDetail}
                 </pre>
               )}

@@ -5,6 +5,7 @@ import {
   ChipConfirmModal,
   ChipModal,
   ChipModalBody,
+  ChipModalDescription,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
@@ -89,10 +90,10 @@ export function InboxEnableToggle() {
           Enable Sim Mailer
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='px-2 text-sm text-[var(--text-secondary)]'>
+          <ChipModalDescription>
             This creates an email address for the workspace. Allowed senders can email it to create
             tasks.
-          </p>
+          </ChipModalDescription>
           <ChipModalField
             type='input'
             title='Email prefix'
@@ -130,9 +131,7 @@ export function InboxEnableToggle() {
           pendingLabel: 'Disabling...',
         }}
       >
-        <p className='px-2 text-sm text-[var(--text-secondary)]'>
-          Existing tasks and their chats are kept.
-        </p>
+        <ChipModalDescription>Existing tasks and their chats are kept.</ChipModalDescription>
         <ChipModalError>{error}</ChipModalError>
       </ChipConfirmModal>
     </>

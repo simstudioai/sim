@@ -4,6 +4,7 @@ import {
   Badge,
   Chip,
   ChipLink,
+  cn,
   Credit,
   OverflowText,
   Switch,
@@ -44,6 +45,10 @@ import {
 } from '@/lib/billing/subscriptions/utils'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import {
+  RESOURCE_TILE_BASE,
+  RESOURCE_TILE_PLAIN,
+} from '@/app/workspace/[workspaceId]/components/resource-tile'
 import { AwsMarketplaceSubscriptionSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/aws-marketplace-subscription-section/aws-marketplace-subscription-section'
 import { CreditUsageSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/credit-usage-section/credit-usage-section'
 import { EnterprisePaymentMethodRow } from '@/app/workspace/[workspaceId]/settings/components/billing/components/enterprise-payment-method-row/enterprise-payment-method-row'
@@ -544,10 +549,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     <SettingsPanel>
       <div className='flex items-center justify-between gap-3'>
         <div className='flex items-center gap-2.5'>
-          <div className='size-9 shrink-0'>
-            <div className='flex size-full items-center justify-center rounded-xl border border-[var(--border-1)] bg-[var(--bg)]'>
-              <Credit className='size-5 text-[var(--text-icon)]' />
-            </div>
+          <div className={cn(RESOURCE_TILE_BASE, RESOURCE_TILE_PLAIN)}>
+            <Credit className='text-[var(--text-icon)]' />
           </div>
           <div className='flex min-w-0 flex-col'>
             <div className='flex min-w-0 items-center gap-2'>
@@ -563,18 +566,11 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           (sponsored ? (
             <SponsoredExplorePlansChip label={explorePlansLabel} />
           ) : canExplorePlans && upgradeHref ? (
-            <ChipLink
-              href={upgradeHref}
-              variant='border-shadow'
-              onMouseEnter={prefetchUpgrade}
-              onFocus={prefetchUpgrade}
-            >
+            <ChipLink href={upgradeHref} onMouseEnter={prefetchUpgrade} onFocus={prefetchUpgrade}>
               {explorePlansLabel}
             </ChipLink>
           ) : (
-            <Chip variant='border-shadow' disabled>
-              {explorePlansLabel}
-            </Chip>
+            <Chip disabled>{explorePlansLabel}</Chip>
           ))}
       </div>
 
@@ -610,7 +606,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                     />
                   </span>
                 </Tooltip.Trigger>
-                <Tooltip.Content className='max-w-[260px]'>
+                <Tooltip.Content>
                   <p>
                     {effectiveCurrentUsage === null
                       ? USAGE_UNAVAILABLE_MESSAGE

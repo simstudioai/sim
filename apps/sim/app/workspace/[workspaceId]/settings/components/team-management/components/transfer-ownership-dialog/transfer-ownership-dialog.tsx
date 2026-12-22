@@ -7,6 +7,7 @@ import {
   Banner,
   ChipConfirmModal,
   ChipInput,
+  ChipModalDescription,
   cn,
   OverflowText,
   Search,
@@ -14,7 +15,10 @@ import {
 import { getErrorMessage } from '@sim/utils/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   type RosterMember,
@@ -148,13 +152,13 @@ export function TransferOwnershipDialog({
             variant='inline'
           />
         ) : !hasCandidates ? (
-          <p className='px-2 text-sm text-[var(--text-secondary)]'>
+          <ChipModalDescription>
             You're the only member of this organization. Invite someone before transferring
             ownership.
-          </p>
+          </ChipModalDescription>
         ) : (
           <div className='space-y-3'>
-            <p className='px-2 text-sm text-[var(--text-secondary)]'>
+            <ChipModalDescription>
               Pick a member to become the new owner. They get billing, seat management, and all
               owner-only permissions.{' '}
               {staysAsAdmin
@@ -162,7 +166,7 @@ export function TransferOwnershipDialog({
                 : "You'll lose access to every shared workspace in this organization."}
               {isExemptFromDefault &&
                 " The organization's default credit limit won't apply to you."}
-            </p>
+            </ChipModalDescription>
 
             {hasPaidSubscription && (
               <Banner
@@ -175,7 +179,7 @@ export function TransferOwnershipDialog({
                 text={
                   <>
                     <span className='block'>Your payment method stays on this organization</span>
-                    <span className='block text-[var(--text-secondary)]'>
+                    <span className='block text-[var(--text-muted)]'>
                       Future charges go to the card you added. Remove it in Stripe before you leave.
                     </span>
                   </>
@@ -183,7 +187,9 @@ export function TransferOwnershipDialog({
               />
             )}
 
-            {portalError && <p className='px-2 text-sm text-[var(--text-error)]'>{portalError}</p>}
+            {portalError && (
+              <p className='px-2 text-caption text-[var(--text-error)]'>{portalError}</p>
+            )}
 
             <ChipInput
               icon={Search}
@@ -192,7 +198,7 @@ export function TransferOwnershipDialog({
               placeholder='Search members...'
             />
 
-            <div className='max-h-[280px] overflow-y-auto rounded-md border border-[var(--border-1)]'>
+            <div className='flex max-h-80 flex-col gap-0.5 overflow-y-auto'>
               {searched.isLoadingError ? (
                 <SettingsQueryErrorState
                   error={searched.error}
@@ -202,11 +208,11 @@ export function TransferOwnershipDialog({
                   variant='inline'
                 />
               ) : candidates.length === 0 && !searched.hasNextPage ? (
-                <div className='px-3 py-4 text-center text-caption text-[var(--text-muted)]'>
+                <SettingsEmptyState variant='inline'>
                   {isSearching ? 'Searching…' : `No members matching “${search}”`}
-                </div>
+                </SettingsEmptyState>
               ) : (
-                <ul className='divide-y divide-[var(--border-1)]'>
+                <ul className='flex flex-col gap-0.5'>
                   {candidates.map((m) => {
                     const isSelected = selectedUserId === m.userId
                     return (
@@ -216,7 +222,7 @@ export function TransferOwnershipDialog({
                           aria-pressed={isSelected}
                           onClick={() => setSelectedMember(m)}
                           className={cn(
-                            'flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors',
+                            'flex w-full items-center gap-2 rounded-md p-2 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand-blue)]',
                             isSelected
                               ? 'bg-[var(--surface-active)]'
                               : 'hover-hover:bg-[var(--surface-hover)]'
@@ -233,7 +239,7 @@ export function TransferOwnershipDialog({
                             </div>
                             <OverflowText
                               label={m.email}
-                              className='block text-caption text-[var(--text-muted)]'
+                              className='block text-caption leading-[18px] text-[var(--text-muted)]'
                             />
                           </div>
                         </button>
@@ -246,18 +252,18 @@ export function TransferOwnershipDialog({
             </div>
 
             {selectedMember && (removedCreditLimit !== null || selectedLimit.isError) && (
-              <p className='px-2 text-sm text-[var(--text-secondary)]'>
+              <ChipModalDescription>
                 {removedCreditLimit !== null
                   ? `${selectedMember.name}'s limit of ${removedCreditLimit.toLocaleString()} credits`
                   : `Any credit limit set for ${selectedMember.name}`}{' '}
                 will be removed, because scheduled and automated runs count toward the owner.
-              </p>
+              </ChipModalDescription>
             )}
           </div>
         )}
 
         {error && (
-          <p className='px-2 text-sm text-[var(--text-error)]'>
+          <p className='px-2 text-caption text-[var(--text-error)]'>
             {getErrorMessage(error) || 'Failed to transfer ownership'}
           </p>
         )}

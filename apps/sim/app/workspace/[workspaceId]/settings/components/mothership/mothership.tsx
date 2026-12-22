@@ -3,14 +3,18 @@
 import { useMemo, useState } from 'react'
 import {
   Badge,
-  Button,
   Chip,
   ChipCopyInput,
   ChipDropdown,
   ChipInput,
   ChipLink,
   ChipModalTabs,
-  Label,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from '@sim/emcn'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useQueryStates } from 'nuqs'
@@ -156,7 +160,7 @@ function ByokTab() {
           value={targetWorkspaceId}
           onChange={(event) => setTargetWorkspaceId(event.target.value)}
           placeholder='Workspace ID'
-          className='w-[280px]'
+          className='w-60'
         />
         {workspaceId && (
           <ChipLink
@@ -228,104 +232,122 @@ function OverviewTab({
 
       <SettingsSection label='User breakdown'>
         {breakdown?.users && (
-          <div className='flex flex-col gap-0.5'>
-            <div className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-caption text-[var(--text-tertiary)]'>
-              <span className='flex-1'>User ID</span>
-              <span className='w-[100px] text-right'>Requests</span>
-              <span className='w-[100px] text-right'>Cost</span>
-              <span className='w-[160px] text-right'>Last request</span>
-            </div>
-            {breakdown.users.map(
-              (u: {
-                user_id: string
-                request_count: number
-                total_cost: number
-                last_request: string
-              }) => (
-                <div
-                  key={u.user_id}
-                  className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-sm last:border-b-0'
-                >
-                  <span className='flex-1 truncate font-mono text-caption text-[var(--text-primary)]'>
-                    {u.user_id}
-                  </span>
-                  <span className='w-[100px] text-right text-[var(--text-secondary)]'>
-                    {u.request_count}
-                  </span>
-                  <span className='w-[100px] text-right text-[var(--text-secondary)]'>
-                    {formatCost(u.total_cost)}
-                  </span>
-                  <span className='w-[160px] text-right text-caption text-[var(--text-tertiary)]'>
-                    {formatDate(u.last_request)}
-                  </span>
-                </div>
-              )
-            )}
+          <div className='-mx-2'>
+            <Table variant='list'>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope='col'>User ID</TableHead>
+                  <TableHead scope='col' className='text-right'>
+                    Requests
+                  </TableHead>
+                  <TableHead scope='col' className='text-right'>
+                    Cost
+                  </TableHead>
+                  <TableHead scope='col' className='text-right whitespace-nowrap'>
+                    Last request
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {breakdown.users.map(
+                  (u: {
+                    user_id: string
+                    request_count: number
+                    total_cost: number
+                    last_request: string
+                  }) => (
+                    <TableRow key={u.user_id}>
+                      <TableCell className='font-mono text-[var(--text-primary)]'>
+                        {u.user_id}
+                      </TableCell>
+                      <TableCell className='text-right tabular-nums'>{u.request_count}</TableCell>
+                      <TableCell className='text-right tabular-nums'>
+                        {formatCost(u.total_cost)}
+                      </TableCell>
+                      <TableCell className='text-right whitespace-nowrap'>
+                        {formatDate(u.last_request)}
+                      </TableCell>
+                    </TableRow>
+                  )
+                )}
+              </TableBody>
+            </Table>
           </div>
         )}
       </SettingsSection>
 
       <SettingsSection label={requests ? `Recent requests (${requests.count})` : 'Recent requests'}>
         {requests?.requests && (
-          <div className='max-h-[400px] overflow-auto'>
-            <div className='flex flex-col gap-0.5'>
-              <div className='sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-caption text-[var(--text-tertiary)]'>
-                <span className='w-[180px]'>Request ID</span>
-                <span className='w-[80px]'>Model</span>
-                <span className='w-[80px] text-right'>Duration</span>
-                <span className='w-[80px] text-right'>Cost</span>
-                <span className='w-[60px] text-right'>Tools</span>
-                <span className='w-[70px] text-right'>Status</span>
-                <span className='flex-1 text-right'>Time</span>
-              </div>
-              {requests.requests
-                .slice(0, 100)
-                .map(
-                  (r: {
-                    request_id: string
-                    model: string
-                    duration_ms: number
-                    billed_total_cost: number
-                    tool_call_count: number
-                    error: boolean
-                    aborted: boolean
-                    created_at: string
-                  }) => (
-                    <div
-                      key={r.request_id}
-                      className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-1.5 text-sm last:border-b-0'
-                    >
-                      <span className='w-[180px] truncate font-mono text-caption text-[var(--text-primary)]'>
-                        {r.request_id ?? '—'}
-                      </span>
-                      <span className='w-[80px] truncate text-caption text-[var(--text-secondary)]'>
-                        {(r.model ?? '').replace('claude-', '')}
-                      </span>
-                      <span className='w-[80px] text-right text-caption text-[var(--text-secondary)]'>
-                        {r.duration_ms ? `${(r.duration_ms / 1000).toFixed(1)}s` : '—'}
-                      </span>
-                      <span className='w-[80px] text-right text-caption text-[var(--text-secondary)]'>
-                        {formatCost(r.billed_total_cost ?? 0)}
-                      </span>
-                      <span className='w-[60px] text-right text-caption text-[var(--text-secondary)]'>
-                        {r.tool_call_count ?? 0}
-                      </span>
-                      <span className='w-[70px] text-right'>
-                        {r.error ? (
-                          <Badge variant='red'>Error</Badge>
-                        ) : r.aborted ? (
-                          <Badge variant='amber'>Abort</Badge>
-                        ) : (
-                          <Badge variant='green'>OK</Badge>
-                        )}
-                      </span>
-                      <span className='flex-1 text-right text-caption text-[var(--text-tertiary)]'>
-                        {formatDate(r.created_at)}
-                      </span>
-                    </div>
-                  )
-                )}
-            </div>
+          <div className='-mx-2 max-h-80 overflow-auto'>
+            <Table variant='list'>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope='col' className='whitespace-nowrap'>
+                    Request ID
+                  </TableHead>
+                  <TableHead scope='col'>Model</TableHead>
+                  <TableHead scope='col' className='text-right'>
+                    Duration
+                  </TableHead>
+                  <TableHead scope='col' className='text-right'>
+                    Cost
+                  </TableHead>
+                  <TableHead scope='col' className='text-right'>
+                    Tools
+                  </TableHead>
+                  <TableHead scope='col' className='text-right'>
+                    Status
+                  </TableHead>
+                  <TableHead scope='col' className='text-right'>
+                    Time
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {requests.requests
+                  .slice(0, 100)
+                  .map(
+                    (r: {
+                      request_id: string
+                      model: string
+                      duration_ms: number
+                      billed_total_cost: number
+                      tool_call_count: number
+                      error: boolean
+                      aborted: boolean
+                      created_at: string
+                    }) => (
+                      <TableRow key={r.request_id}>
+                        <TableCell className='font-mono text-[var(--text-primary)]'>
+                          {r.request_id ?? '—'}
+                        </TableCell>
+                        <TableCell>{(r.model ?? '').replace('claude-', '')}</TableCell>
+                        <TableCell className='text-right tabular-nums'>
+                          {r.duration_ms ? `${(r.duration_ms / 1000).toFixed(1)}s` : '—'}
+                        </TableCell>
+                        <TableCell className='text-right tabular-nums'>
+                          {formatCost(r.billed_total_cost ?? 0)}
+                        </TableCell>
+                        <TableCell className='text-right tabular-nums'>
+                          {r.tool_call_count ?? 0}
+                        </TableCell>
+                        <TableCell className='text-right'>
+                          {r.error ? (
+                            <Badge variant='red'>Error</Badge>
+                          ) : r.aborted ? (
+                            <Badge variant='amber'>Abort</Badge>
+                          ) : (
+                            <Badge variant='green'>OK</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className='text-right whitespace-nowrap'>
+                          {formatDate(r.created_at)}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  )}
+              </TableBody>
+            </Table>
           </div>
         )}
       </SettingsSection>
@@ -376,40 +398,36 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
     <>
       <SettingsSection label='Generate license'>
         <div className='flex flex-col gap-3'>
-          <div className='flex items-end gap-2'>
-            <div className='flex flex-col gap-1'>
-              <Label>Enterprise name</Label>
-              <ChipInput
-                disabled={generateLicense.isPending}
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder='e.g. Acme Corp'
-                className='w-[200px]'
-              />
-            </div>
-            <div className='flex flex-col gap-1'>
-              <Label>Approval reference</Label>
-              <ChipInput
-                disabled={generateLicense.isPending}
-                value={approvalReference}
-                onChange={(event) => setApprovalReference(event.target.value)}
-                placeholder='Signed order form or written approval'
-                className='w-[240px]'
-              />
-            </div>
-            <div className='flex flex-col gap-1'>
-              <Label>Expiration (optional)</Label>
-              <ChipInput
-                disabled={generateLicense.isPending}
-                type='date'
-                value={newExpiry}
-                onChange={(e) => setNewExpiry(e.target.value)}
-                className='w-[160px]'
-              />
-            </div>
-            <Button
+          <SettingsRow label='Enterprise name'>
+            <ChipInput
+              disabled={generateLicense.isPending}
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder='e.g. Acme Corp'
+              className='w-60'
+            />
+          </SettingsRow>
+          <SettingsRow label='Approval reference'>
+            <ChipInput
+              disabled={generateLicense.isPending}
+              value={approvalReference}
+              onChange={(event) => setApprovalReference(event.target.value)}
+              placeholder='Signed order form or written approval'
+              className='w-60'
+            />
+          </SettingsRow>
+          <SettingsRow label='Expiration (optional)'>
+            <ChipInput
+              disabled={generateLicense.isPending}
+              type='date'
+              value={newExpiry}
+              onChange={(e) => setNewExpiry(e.target.value)}
+              className='w-60'
+            />
+          </SettingsRow>
+          <div className='flex justify-end'>
+            <Chip
               variant='primary'
-              className='h-[30px]'
               onClick={handleGenerate}
               disabled={
                 generateLicense.isPending ||
@@ -419,14 +437,12 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
               }
             >
               {generateLicense.isPending ? 'Generating...' : 'Generate'}
-            </Button>
+            </Chip>
           </div>
 
           {generatedKey && (
-            <div className='flex flex-col gap-1.5'>
-              <p className='text-caption text-[var(--text-secondary)]'>
-                License key (only shown once):
-              </p>
+            <div className='flex flex-col gap-2'>
+              <p className='text-sm text-[var(--text-primary)]'>License key (only shown once)</p>
               <div className='flex items-center gap-2'>
                 <ChipCopyInput
                   value={generatedKey}
@@ -445,44 +461,53 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
       </SettingsSection>
 
       <SettingsSection label='Licenses'>
-        {data?.licenses && (
-          <div className='flex flex-col gap-0.5'>
-            <div className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-caption text-[var(--text-tertiary)]'>
-              <span className='flex-1'>Name</span>
-              <span className='w-[100px] text-right'>Validations</span>
-              <span className='w-[140px] text-right'>Expiration</span>
-              <span className='w-[140px] text-right'>Created</span>
+        {data?.licenses &&
+          (data.licenses.length === 0 ? (
+            <SettingsEmptyState variant='inline'>No licenses yet</SettingsEmptyState>
+          ) : (
+            <div className='-mx-2'>
+              <Table variant='list'>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope='col'>Name</TableHead>
+                    <TableHead scope='col' className='text-right'>
+                      Validations
+                    </TableHead>
+                    <TableHead scope='col' className='text-right'>
+                      Expiration
+                    </TableHead>
+                    <TableHead scope='col' className='text-right'>
+                      Created
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.licenses.map(
+                    (lic: {
+                      id: string
+                      name: string
+                      count: number
+                      expiration_date?: string
+                      created_at: string
+                    }) => (
+                      <TableRow key={lic.id}>
+                        <TableCell className='text-sm text-[var(--text-primary)]'>
+                          {lic.name}
+                        </TableCell>
+                        <TableCell className='text-right tabular-nums'>{lic.count}</TableCell>
+                        <TableCell className='text-right whitespace-nowrap'>
+                          {lic.expiration_date ? formatDate(lic.expiration_date) : 'Never'}
+                        </TableCell>
+                        <TableCell className='text-right whitespace-nowrap'>
+                          {formatDate(lic.created_at)}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  )}
+                </TableBody>
+              </Table>
             </div>
-            {data.licenses.length === 0 && (
-              <SettingsEmptyState variant='inline'>No licenses yet</SettingsEmptyState>
-            )}
-            {data.licenses.map(
-              (lic: {
-                id: string
-                name: string
-                count: number
-                expiration_date?: string
-                created_at: string
-              }) => (
-                <div
-                  key={lic.id}
-                  className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-sm last:border-b-0'
-                >
-                  <span className='flex-1 text-[var(--text-primary)]'>{lic.name}</span>
-                  <span className='w-[100px] text-right text-[var(--text-secondary)]'>
-                    {lic.count}
-                  </span>
-                  <span className='w-[140px] text-right text-caption text-[var(--text-tertiary)]'>
-                    {lic.expiration_date ? formatDate(lic.expiration_date) : 'Never'}
-                  </span>
-                  <span className='w-[140px] text-right text-caption text-[var(--text-tertiary)]'>
-                    {formatDate(lic.created_at)}
-                  </span>
-                </div>
-              )
-            )}
-          </div>
-        )}
+          ))}
       </SettingsSection>
     </>
   )
@@ -498,9 +523,11 @@ function StatCard({
   loading?: boolean
 }) {
   return (
-    <div className='rounded-md border border-[var(--border)] p-3'>
-      <p className='text-caption text-[var(--text-muted)]'>{label}</p>
-      <p className='mt-1 text-lg text-[var(--text-primary)]'>{loading ? '' : (value ?? '—')}</p>
+    <div className='flex flex-col gap-0.5 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5'>
+      <p className='text-caption leading-[18px] text-[var(--text-muted)]'>{label}</p>
+      <p className='text-2xl font-medium tracking-[-0.02em] text-[var(--text-primary)] tabular-nums'>
+        {loading ? '' : (value ?? '—')}
+      </p>
     </div>
   )
 }

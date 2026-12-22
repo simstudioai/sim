@@ -12,13 +12,20 @@ const { mockGenerate } = vi.hoisted(() => ({ mockGenerate: vi.fn() }))
 vi.mock('@sim/emcn', () => ({
   ...emcnMock,
   Badge: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
-  Chip: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
-  ChipLink: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
-  Button: ({ children, ...props }: { children?: ReactNode }) => (
-    <button type='button' {...props}>
+  Chip: ({
+    children,
+    onClick,
+    disabled,
+  }: {
+    children?: ReactNode
+    onClick?: () => void
+    disabled?: boolean
+  }) => (
+    <button type='button' onClick={onClick} disabled={disabled}>
       {children}
     </button>
   ),
+  ChipLink: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   ChipCopyInput: ({ value }: { value?: string }) => (
     <input data-testid='license-key' readOnly value={value ?? ''} />
   ),

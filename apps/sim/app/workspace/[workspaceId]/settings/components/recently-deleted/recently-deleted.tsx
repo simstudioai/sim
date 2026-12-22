@@ -30,6 +30,7 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useFolders, useRestoreFolder } from '@/hooks/queries/folders'
@@ -40,7 +41,6 @@ import { useRestoreTable } from '@/hooks/queries/tables'
 import { useRestoreWorkflow } from '@/hooks/queries/workflows'
 import { useRestoreWorkspaceFileFolder } from '@/hooks/queries/workspace-file-folders'
 import { useRestoreWorkspaceFile } from '@/hooks/queries/workspace-files'
-import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useUrlSort } from '@/hooks/use-url-sort'
 import { useFolderStore } from '@/stores/folders/store'
@@ -240,11 +240,6 @@ export function RecentlyDeleted() {
     error,
   } = deletedQuery
 
-  const loadMoreRef = useLoadMoreSentinel({
-    onLoadMore: fetchNextPage,
-    enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError && !isPlaceholderData,
-  })
-
   const filtered = useMemo(() => {
     const items: DeletedResource[] = (deletedQuery.data?.pages ?? []).flatMap((page) =>
       page.items.map((item) => ({
@@ -436,17 +431,14 @@ export function RecentlyDeleted() {
               )
             })}
           </SettingsList>
-          {isFetchNextPageError ? (
-            <SettingsQueryErrorState
-              error={error}
-              fallback='Failed to load more deleted items'
-              isRetrying={isFetchingNextPage}
-              onRetry={() => void fetchNextPage()}
-              variant='inline'
-            />
-          ) : (
-            <div ref={loadMoreRef} aria-hidden />
-          )}
+          <SettingsListPagination
+            hasNextPage={hasNextPage && !isPlaceholderData}
+            isFetchingNextPage={isFetchingNextPage}
+            isFetchNextPageError={isFetchNextPageError}
+            error={error}
+            fetchNextPage={fetchNextPage}
+            fallback='Failed to load more deleted items'
+          />
         </div>
       )}
     </SettingsPanel>

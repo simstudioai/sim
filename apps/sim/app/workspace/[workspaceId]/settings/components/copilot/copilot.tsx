@@ -11,12 +11,12 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  SecretReveal,
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatDate } from '@sim/utils/formatting'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
+import { ApiKeyCreatedModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
@@ -53,7 +53,6 @@ export function Copilot() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [newKeyName, setNewKeyName] = useState('')
   const [newKey, setNewKey] = useState<string | null>(null)
-  const [showNewKeyDialog, setShowNewKeyDialog] = useState(false)
   const [deleteKey, setDeleteKey] = useState<CopilotKey | null>(null)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [searchTerm, setSearchTerm] = useSettingsSearch()
@@ -83,7 +82,6 @@ export function Copilot() {
       const data = await generateKey.mutateAsync({ name: trimmedName })
       if (data?.key?.apiKey) {
         setNewKey(data.key.apiKey)
-        setShowNewKeyDialog(true)
         setNewKeyName('')
         setCreateError(null)
         setIsCreateDialogOpen(false)
@@ -206,40 +204,7 @@ export function Copilot() {
         />
       </ChipModal>
 
-      <ChipModal
-        open={showNewKeyDialog}
-        onOpenChange={(open) => {
-          setShowNewKeyDialog(open)
-          if (!open) {
-            setNewKey(null)
-          }
-        }}
-        srTitle='Chat key created'
-      >
-        <ChipModalHeader
-          onClose={() => {
-            setShowNewKeyDialog(false)
-            setNewKey(null)
-          }}
-        >
-          Chat key created
-        </ChipModalHeader>
-        <ChipModalBody>
-          <ChipModalField type='custom' title="Copy it now. You won't see it again.">
-            {newKey && <SecretReveal value={newKey} />}
-          </ChipModalField>
-        </ChipModalBody>
-        <ChipModalFooter
-          hideCancel
-          primaryAction={{
-            label: 'Done',
-            onClick: () => {
-              setShowNewKeyDialog(false)
-              setNewKey(null)
-            },
-          }}
-        />
-      </ChipModal>
+      <ApiKeyCreatedModal secret={newKey} onClose={() => setNewKey(null)} />
 
       <ChipConfirmModal
         open={showDeleteDialog}

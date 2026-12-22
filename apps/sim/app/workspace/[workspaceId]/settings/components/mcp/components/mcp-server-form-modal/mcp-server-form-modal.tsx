@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  Button,
+  Chip,
   ChipInput,
   ChipModal,
   ChipModalBody,
@@ -751,7 +751,7 @@ export function McpServerFormModal({
             </ChipModalField>
 
             <ChipModalField type='custom' title='Headers'>
-              <div className='flex max-h-[140px] flex-col gap-2 overflow-y-auto'>
+              <div className='flex max-h-80 flex-col gap-2 overflow-y-auto'>
                 {(formData.headers || []).map((header, index) => (
                   <HeaderRow
                     key={index}
@@ -774,19 +774,14 @@ export function McpServerFormModal({
               </div>
             </ChipModalField>
 
-            <Button
-              type='button'
-              variant='ghost'
+            <Chip
+              leftIcon={showAdvanced ? ChevronDown : ChevronRight}
+              aria-expanded={showAdvanced}
               onClick={() => setShowAdvanced((v) => !v)}
-              className='gap-1 self-start py-0 text-sm'
+              className='self-start'
             >
-              {showAdvanced ? (
-                <ChevronDown className='size-[14px]' />
-              ) : (
-                <ChevronRight className='size-[14px]' />
-              )}
               Advanced settings
-            </Button>
+            </Chip>
             {showAdvanced && (
               <>
                 <ChipModalField type='custom' title='Client ID'>

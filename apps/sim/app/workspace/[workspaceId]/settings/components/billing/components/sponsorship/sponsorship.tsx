@@ -162,9 +162,7 @@ export function SponsoredExplorePlansChip({ label }: SponsoredExplorePlansChipPr
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
         <span className='inline-flex'>
-          <Chip variant='border-shadow' disabled>
-            {label}
-          </Chip>
+          <Chip disabled>{label}</Chip>
         </span>
       </Tooltip.Trigger>
       <Tooltip.Content>

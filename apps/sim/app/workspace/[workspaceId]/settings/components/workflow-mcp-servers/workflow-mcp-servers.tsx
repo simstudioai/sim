@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityRow,
   Badge,
-  Button,
   Chip,
   ChipButtonGroup,
   ChipButtonGroupItem,
@@ -13,6 +12,7 @@ import {
   ChipInput,
   ChipModal,
   ChipModalBody,
+  ChipModalDescription,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
@@ -20,7 +20,6 @@ import {
   ChipModalTabs,
   Code,
   type ComboboxOption,
-  Label,
   useCopyToClipboard,
 } from '@sim/emcn'
 import { ArrowLeft, Check, Plus, Server } from '@sim/emcn/icons'
@@ -447,9 +446,9 @@ function ServerDetailView({
             onChange={(value) => void setActiveServerTab(value as 'workflows' | 'details')}
           />
 
-          <div className='min-h-[300px] pt-4'>
+          <div className='pt-4'>
             {activeServerTab === 'workflows' && (
-              <div className='flex flex-col gap-4.5'>
+              <div className='flex flex-col gap-4'>
                 <SettingsList title='Workflows' empty='No workflows added yet'>
                   {tools.map((tool) => (
                     <ActivityRow
@@ -477,7 +476,7 @@ function ServerDetailView({
                 </SettingsList>
 
                 {deployedWorkflows.length === 0 && !isLoadingWorkflows && (
-                  <p className='mt-1 text-caption text-[var(--text-muted)]'>
+                  <p className='text-caption text-[var(--text-muted)]'>
                     Deploy a workflow first to add it to this server.
                   </p>
                 )}
@@ -485,7 +484,7 @@ function ServerDetailView({
             )}
 
             {activeServerTab === 'details' && (
-              <div className='flex flex-col gap-4.5'>
+              <div className='flex flex-col gap-4'>
                 <div className='grid grid-cols-[1fr_1fr_1fr] gap-x-6 gap-y-3.5'>
                   <SettingsField label='Server name'>{server.name}</SettingsField>
                   <SettingsField label='Transport'>Streamable-HTTP</SettingsField>
@@ -519,11 +518,12 @@ function ServerDetailView({
                 {activeConfigTab === 'sim' ? (
                   <div className='rounded-2xl bg-[var(--surface-5)] px-4 py-2.5'>
                     <div className='flex flex-col gap-2'>
-                      <p className='text-caption text-[var(--text-secondary)]'>
+                      <p className='text-sm text-[var(--text-primary)]'>
                         Add this server to this workspace's MCP tools to use it in the MCP block.
                       </p>
-                      <Button
+                      <Chip
                         className='self-start'
+                        leftIcon={addedToWorkspace ? Check : Server}
                         disabled={addToWorkspaceMutation.isPending || addedToWorkspace}
                         onClick={async () => {
                           try {
@@ -551,20 +551,12 @@ function ServerDetailView({
                           }
                         }}
                       >
-                        {addToWorkspaceMutation.isPending ? (
-                          'Adding...'
-                        ) : addedToWorkspace ? (
-                          <>
-                            <Check className='mr-2 size-4' />
-                            Added to workspace
-                          </>
-                        ) : (
-                          <>
-                            <Server className='mr-2 size-4' />
-                            Add to workspace
-                          </>
-                        )}
-                      </Button>
+                        {addToWorkspaceMutation.isPending
+                          ? 'Adding...'
+                          : addedToWorkspace
+                            ? 'Added to workspace'
+                            : 'Add to workspace'}
+                      </Chip>
                       {addToWorkspaceMutation.isError && (
                         <p className='text-caption text-[var(--text-error)]'>
                           {addToWorkspaceMutation.error?.message || 'Failed to add server'}
@@ -590,7 +582,7 @@ function ServerDetailView({
                               : 'json'
                         }
                         wrapText
-                        className='min-h-0! rounded-sm border border-[var(--border-1)]'
+                        className='min-h-0! rounded-md'
                       />
                       {activeConfigTab === 'cursor' && (
                         <a
@@ -606,12 +598,12 @@ function ServerDetailView({
                       )}
                     </div>
                     {activeConfigTab === 'codex' && server.isPublic && (
-                      <p className='mt-2 text-caption text-[var(--text-muted)]'>
+                      <p className='text-caption text-[var(--text-muted)]'>
                         Add this to <span className='font-mono'>~/.codex/config.toml</span>.
                       </p>
                     )}
                     {!server.isPublic && (
-                      <p className='mt-2 text-caption text-[var(--text-muted)]'>
+                      <p className='text-caption text-[var(--text-muted)]'>
                         {activeConfigTab === 'codex' ? (
                           <>
                             Add this to <span className='font-mono'>~/.codex/config.toml</span> and
@@ -626,7 +618,7 @@ function ServerDetailView({
                             <button
                               type='button'
                               onClick={() => setShowCreateApiKeyModal(true)}
-                              className='underline hover-hover:text-[var(--text-secondary)]'
+                              className='underline hover-hover:text-[var(--text-primary)]'
                             >
                               create one now
                             </button>
@@ -694,35 +686,26 @@ function ServerDetailView({
                 const properties = schema?.properties
                 const hasParams = properties && Object.keys(properties).length > 0
                 return hasParams ? (
-                  <div className='flex flex-col gap-2'>
+                  <div className='flex flex-col gap-3'>
                     {Object.entries(properties).map(([name, prop]) => (
-                      <div
-                        key={name}
-                        className='overflow-hidden rounded-sm border border-[var(--border-1)]'
-                      >
-                        <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'>
-                          <div className='flex min-w-0 flex-1 items-center gap-2'>
-                            <span className='block truncate text-sm text-[var(--text-tertiary)]'>
-                              {name}
-                            </span>
-                            <Badge>{prop.type || 'any'}</Badge>
-                          </div>
+                      <div key={name} className='flex flex-col gap-2'>
+                        <div className='flex min-w-0 items-center gap-2'>
+                          <span className='truncate text-sm text-[var(--text-primary)]'>
+                            {name}
+                          </span>
+                          <Badge>{prop.type || 'any'}</Badge>
                         </div>
-                        <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
-                          <div className='flex flex-col gap-1.5'>
-                            <Label>Description</Label>
-                            <ChipInput
-                              value={editingParameterDescriptions[name] || ''}
-                              onChange={(e) =>
-                                setEditingParameterDescriptions((prev) => ({
-                                  ...prev,
-                                  [name]: e.target.value,
-                                }))
-                              }
-                              placeholder={`Enter description for ${name}`}
-                            />
-                          </div>
-                        </div>
+                        <ChipInput
+                          aria-label={`Description for ${name}`}
+                          value={editingParameterDescriptions[name] || ''}
+                          onChange={(e) =>
+                            setEditingParameterDescriptions((prev) => ({
+                              ...prev,
+                              [name]: e.target.value,
+                            }))
+                          }
+                          placeholder='Description'
+                        />
                       </div>
                     ))}
                   </div>

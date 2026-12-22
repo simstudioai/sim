@@ -41,7 +41,7 @@ type EventColumnWidth = keyof typeof EVENT_COLUMN_WIDTH_CLASS
 /** Trailing row-action column, wide enough for a chip without wrapping its label. */
 const TRAILING_COLUMN_WIDTH_CLASS = 'w-[100px]'
 
-const ROW_CLASS = 'flex w-full items-center gap-3 px-3 py-2 text-left'
+const ROW_CLASS = 'flex w-full items-center gap-3 p-2 text-left'
 
 function ActivityLogRow({
   entry,
@@ -57,7 +57,7 @@ function ActivityLogRow({
 
   const cells = (
     <>
-      <span className='w-[160px] shrink-0 text-caption text-[var(--text-secondary)]'>
+      <span className='w-[160px] shrink-0 text-caption text-[var(--text-muted)]'>
         {entry.timestamp}
       </span>
       <span className={cn(EVENT_COLUMN_WIDTH_CLASS[eventColumn], 'shrink-0')}>{entry.event}</span>
@@ -68,7 +68,7 @@ function ActivityLogRow({
           entry.description
         )}
       </span>
-      <span className='flex w-[160px] shrink-0 items-center justify-end gap-1.5 text-caption text-[var(--text-secondary)]'>
+      <span className='flex w-[160px] shrink-0 items-center justify-end gap-2 text-caption text-[var(--text-muted)]'>
         {typeof entry.actor === 'string' ? (
           <FloatingOverflowText label={entry.actor} className='block' />
         ) : (
@@ -77,7 +77,7 @@ function ActivityLogRow({
         {expandable && (
           <ChevronDown
             className={cn(
-              'size-[14px] shrink-0 text-[var(--text-muted)] transition-transform duration-200',
+              'size-[14px] shrink-0 text-[var(--text-icon)] transition-transform',
               expanded && 'rotate-180'
             )}
           />
@@ -90,8 +90,8 @@ function ActivityLogRow({
     <div
       className={cn(
         'rounded-md transition-colors',
-        expandable && 'hover-hover:bg-[var(--surface-2)]',
-        expanded && 'bg-[var(--surface-2)]'
+        expandable && !expanded && 'hover-hover:bg-[var(--surface-hover)]',
+        expanded && 'bg-[var(--surface-active)]'
       )}
     >
       {/*
@@ -99,7 +99,7 @@ function ActivityLogRow({
         or button nested inside another button is invalid, and the inner control's
         click would toggle the row on its way up.
       */}
-      <div className={cn('flex items-center', hasTrailingColumn && 'gap-3 pr-3')}>
+      <div className={cn('flex items-center', hasTrailingColumn && 'gap-3 pr-2')}>
         {expandable ? (
           <button
             type='button'
@@ -126,8 +126,8 @@ function ActivityLogRow({
         )}
       </div>
       {expandable && expanded && (
-        <div className='px-3 pb-2'>
-          <div className='flex flex-col gap-1.5 rounded-lg border border-[var(--border-1)] bg-[var(--surface-3)] p-3 text-sm'>
+        <div className='px-2 pb-2'>
+          <div className='flex flex-col gap-2 rounded-md bg-[var(--surface-5)] p-2 text-sm'>
             {entry.details}
           </div>
         </div>
@@ -152,7 +152,7 @@ export interface ActivityLogProps {
 
 /**
  * Canonical expandable activity/audit-log table: a four-column header
- * (Timestamp / event / description / Actor) over rows that expand to a bordered
+ * (Timestamp / event / description / Actor) over rows that expand to a tinted
  * detail box. Shared by the enterprise audit log and the fork Activity view so
  * both read identically — callers own data fetching and map their rows to
  * {@link ActivityLogEntry}.
@@ -182,7 +182,7 @@ export function ActivityLog({
             hasTrailingColumn ? 'min-w-[800px]' : 'min-w-[700px]'
           )}
         >
-          <div className='flex items-center gap-3 px-3 pb-1 text-caption text-[var(--text-tertiary)]'>
+          <div className='flex items-center gap-3 px-2 pb-1 text-caption text-[var(--text-muted)]'>
             <span className='w-[160px] shrink-0'>Timestamp</span>
             <span className={cn(EVENT_COLUMN_WIDTH_CLASS[eventColumn], 'shrink-0')}>
               {eventLabel}

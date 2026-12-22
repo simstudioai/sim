@@ -9,6 +9,7 @@ import {
   ChipInput,
   ChipModal,
   ChipModalBody,
+  ChipModalDescription,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
@@ -355,7 +356,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
   return (
     <>
       <div className='flex flex-col gap-8'>
-        {description && <p className='text-sm text-[var(--text-secondary)]'>{description}</p>}
+        {description && <p className='text-sm text-[var(--text-muted)]'>{description}</p>}
 
         {isLoading ? null : showNoResults ? (
           <SettingsEmptyState variant='inline'>
@@ -420,9 +421,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
         </ChipModalHeader>
         <ChipModalBody>
           {resolvedKeyUsageDescription && (
-            <p className='px-2 text-sm text-[var(--text-secondary)]'>
-              {resolvedKeyUsageDescription}
-            </p>
+            <ChipModalDescription>{resolvedKeyUsageDescription}</ChipModalDescription>
           )}
           {editingEndpoint && (
             <ChipModalField

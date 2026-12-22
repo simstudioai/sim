@@ -50,7 +50,7 @@ export function ShortcutRow<Shortcut extends string>({
       label={label}
       description={value && !available ? 'Another app is using this shortcut' : undefined}
     >
-      <div className='w-[240px]'>
+      <div className='w-60'>
         <ChipDropdown
           aria-label={label}
           align='start'

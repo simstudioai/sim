@@ -10,6 +10,7 @@ import {
   ChipLink,
   ChipModal,
   ChipModalBody,
+  ChipModalDescription,
   ChipModalError,
   ChipModalFooter,
   ChipModalHeader,
@@ -82,7 +83,7 @@ const TIMEZONE_OPTIONS = getTimezoneOptions()
  * to grid) so they line up as one column instead of three differently-sized
  * pills. Wide enough for the longest common timezone label.
  */
-const DROPDOWN_TRIGGER_CLASS = 'w-[240px]'
+const DROPDOWN_TRIGGER_CLASS = 'w-60'
 
 interface PreferenceHintProps {
   label: string
@@ -436,7 +437,7 @@ export function General() {
                       </div>
                       <Button
                         variant='ghost'
-                        className='size-[14px] shrink-0 p-0'
+                        size='icon-sm'
                         onClick={handleUpdateName}
                         disabled={updateProfile.isPending}
                         aria-label='Save name'
@@ -449,7 +450,7 @@ export function General() {
                       <h3 className='text-sm'>{profile?.name || ''}</h3>
                       <Button
                         variant='ghost'
-                        className='size-[14px] shrink-0 p-0'
+                        size='icon-sm'
                         onClick={() => setIsEditingName(true)}
                         aria-label='Edit name'
                       >
@@ -458,10 +459,12 @@ export function General() {
                     </>
                   )}
                 </div>
-                <p className='text-sm text-[var(--text-tertiary)]'>{profile?.email || ''}</p>
+                <p className='text-caption leading-[18px] text-[var(--text-muted)]'>
+                  {profile?.email || ''}
+                </p>
               </div>
             </div>
-            {uploadError && <p className='text-sm text-[var(--text-error)]'>{uploadError}</p>}
+            {uploadError && <p className='text-caption text-[var(--text-error)]'>{uploadError}</p>}
           </div>
         </SettingsSection>
 
@@ -651,10 +654,10 @@ export function General() {
           Reset password
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='px-2 text-sm text-[var(--text-secondary)]'>
+          <ChipModalDescription>
             We'll send a password reset link to{' '}
             <span className='text-[var(--text-primary)]'>{profile?.email}</span>.
-          </p>
+          </ChipModalDescription>
           <ChipModalError>{resetPassword.error?.message}</ChipModalError>
         </ChipModalBody>
         <ChipModalFooter

@@ -340,7 +340,7 @@ function BackupCodes({ codes }: { codes: string[] }) {
       }
       hint={BACKUP_CODES_HINT}
     >
-      <ul className='grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-[var(--border)] px-3 py-2 font-mono text-sm text-[var(--text-primary)]'>
+      <ul className='grid grid-cols-2 gap-x-4 gap-y-0.5 rounded-md bg-[var(--surface-5)] p-2 font-mono text-sm text-[var(--text-primary)]'>
         {codes.map((backupCode) => (
           <li key={backupCode}>{backupCode}</li>
         ))}
