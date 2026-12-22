@@ -123,6 +123,7 @@ beforeEach(async () => {
   drive = new FakeDrive(providers)
   confluence = new FakeConfluence(providers)
   organizationId = await addOrganization()
+  memory.organizationId = organizationId
   ada = await addPerson(organizationId)
   grace = await addPerson(organizationId)
 })
@@ -816,6 +817,51 @@ describe('refreshing one document', () => {
     const reads = linear.readsBy.length
     expect(await ask(grace, `linear:issue:${issue.id}`)).toMatchObject({ status: 'refreshed' })
     expect(linear.readsBy.slice(reads)).toEqual([theirs])
+  })
+
+  it('refreshes a Linear issue only in the workspace its link names', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(mine)
+    await refresh()
+    linear.change(issue, { description: 'Nine' })
+    /** The same key in another workspace is another issue. */
+    expect(await ask(ada, `https://linear.app/other/issue/${issue.identifier}/price`)).toEqual({
+      status: 'not_available',
+    })
+    expect(memory.readableBy(mine.token)[issue.id]).not.toContain('Nine')
+  })
+
+  it('has the copy of a pull request its link names looked at again once it is gone', async () => {
+    const mine = await bind(ada, 'github')
+    let isGone = false
+    const pull = {
+      number: 2,
+      title: 'Fix crash',
+      state: 'open',
+      body: 'About the fix',
+      html_url: 'https://github.com/Acme/app/pull/2',
+      updated_at: new Date(Date.now() - DAY_MS).toISOString(),
+      created_at: new Date(Date.now() - 2 * DAY_MS).toISOString(),
+    }
+    providers.on('api.github.com', ({ url: { pathname } }) => {
+      if (pathname === '/user/repos')
+        return [{ full_name: 'Acme/app', updated_at: pull.updated_at }]
+      if (pathname === '/repos/Acme/app/issues') return isGone ? [] : [pull]
+      if (pathname.endsWith('/issues/2'))
+        return isGone ? Response.json({ message: 'Not Found' }, { status: 404 }) : pull
+      return []
+    })
+    await list(mine)
+    await refresh()
+    expect(memory.saved('Acme/app#2')).toMatchObject({ type: 'pull-request' })
+    isGone = true
+    expect(await ask(ada, 'https://github.com/Acme/app/pull/2')).toEqual({
+      status: 'not_available',
+    })
+    await refresh()
+    expect(memory.saved('Acme/app#2')).toBeUndefined()
   })
 
   it('has a copy that may no longer be kept taken away soon', async () => {

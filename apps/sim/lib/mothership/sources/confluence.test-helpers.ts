@@ -68,9 +68,15 @@ export class FakeConfluence {
       }
     const opens = this.pages.filter(({ readers }) => readers.includes(token))
     const listed = url.pathname.match(/\/spaces\/([^/]+)\/pages$/)?.[1]
+    /** As Confluence does, only pages of the status asked for, where one is. */
+    const status = url.searchParams.get('status')
     if (listed)
       return {
-        results: opens.filter(({ space }) => space === listed).map((page) => this.shown(page)),
+        results: opens
+          .filter(
+            (page) => page.space === listed && (!status || (page.status ?? 'current') === status)
+          )
+          .map((page) => this.shown(page)),
       }
     const id = url.pathname.match(/\/pages\/([^/]+)$/)?.[1]
     const page = opens.find((candidate) => candidate.id === id)

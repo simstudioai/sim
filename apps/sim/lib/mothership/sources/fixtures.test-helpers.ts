@@ -117,6 +117,7 @@ export class FakeMemory {
     this.reject = undefined
     this.refuse = undefined
     this.omit = undefined
+    this.organizationId = undefined
     this.requests = []
     this.invalid = []
     this.freshUntil = null
@@ -230,11 +231,20 @@ export class FakeMemory {
     return before?.content === item.content && before.open === item.open ? 'unchanged' : 'applied'
   }
 
+  /** The organization the suite's assertions are about; the helpers below read only its state. */
+  organizationId?: string
+
+  private isOurs(id: string): boolean {
+    return !this.organizationId || id.startsWith(`${this.organizationId}|`)
+  }
+
   /** The documents a reader with these tokens finds, by name, with all their text. */
   readableBy(...tokens: string[]): Record<string, string> {
     return Object.fromEntries(
       [...this.documents.entries()]
-        .filter(([, held]) => held.access.some((token) => tokens.includes(token)))
+        .filter(
+          ([id, held]) => this.isOurs(id) && held.access.some((token) => tokens.includes(token))
+        )
         .map(([id, held]) => [
           id.split('|').slice(3).join('|'),
           [...held.parts.values()].map((part) => part.content).join(''),
@@ -244,15 +254,15 @@ export class FakeMemory {
   }
 
   placesOf(token: string): string[] {
-    return [...this.places.values()]
-      .filter(({ accounts }) => accounts.has(token))
-      .map(({ name }) => name)
+    return [...this.places.entries()]
+      .filter(([id, { accounts }]) => this.isOurs(id) && accounts.has(token))
+      .map(([, { name }]) => name)
       .sort()
   }
 
   saved(externalId: string): Save | undefined {
-    for (const held of this.documents.values()) {
-      const part = held.parts.get(externalId)
+    for (const [id, held] of this.documents) {
+      const part = this.isOurs(id) ? held.parts.get(externalId) : undefined
       if (part) return part
     }
     return undefined

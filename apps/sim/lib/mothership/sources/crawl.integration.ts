@@ -124,6 +124,7 @@ beforeEach(async () => {
   drive = new FakeDrive(providers)
   confluence = new FakeConfluence(providers)
   organizationId = await addOrganization()
+  memory.organizationId = organizationId
 })
 
 const addSlack = async (): Promise<Bound> => bind(await addPerson(organizationId), 'slack')
@@ -403,6 +404,35 @@ describe('a listing that finds less than before', () => {
     /** Fewer requests than pages, the last page alone and last. */
     expect(sent.length).toBeLessThan(pages.length)
     expect(sent.at(-1)).toHaveLength(1)
+  })
+
+  it('hands a long delivery on between its requests, not only between reads', async () => {
+    const ada = await addSlack()
+    /** Enough said about each that a read of pages goes in more than one request. */
+    for (let n = 0; n < 2_500; n++)
+      slack.add({ id: `C${n}`, name: `channel-${n}`, topic: `${n} `.padEnd(990, 'x') })
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    memory.reject = () => {
+      vi.setSystemTime(Date.now() + 60_000)
+      return undefined
+    }
+    try {
+      await list(ada)
+      for (let run = 0; run < 6; run++) await deliverEvents()
+    } finally {
+      memory.reject = undefined
+      vi.useRealTimers()
+    }
+    const pages = memory.requests.flatMap(({ items }) =>
+      items.filter(({ action }) => action === 'observe')
+    )
+    expect(new Set(pages.map(({ itemId }) => itemId)).size).toBe(pages.length)
+    expect(memory.placesOf(ada.token)).toHaveLength(2_500)
+    const handedOn = await db
+      .select()
+      .from(outboxEvent)
+      .where(sql`${outboxEvent.payload} ->> 'resume' IS NOT NULL`)
+    expect(handedOn.length).toBeGreaterThan(1)
   })
 
   it('hands what is left of a long delivery to another run, which sends each page once', async () => {

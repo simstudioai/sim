@@ -229,7 +229,7 @@ async function refreshBatch(
     const waitForDocuments = async () => {
       const changes = await (
         row.deliveredParts && row.deliveredVersion !== row.version
-          ? takeOutOldCopy(row)
+          ? takeOutOldCopy(row, batch.signal)
           : passOnAccessAlone(batch, row)
       ).catch((passing: unknown) => {
         if (isStop(batch, passing)) throw passing
@@ -286,10 +286,12 @@ async function refreshBatch(
 const observersOf = (batch: Batch, row: SourceItemRow) => batch.observers.get(row.id) ?? []
 
 /** Removes the memory's copy of a document that changed since, to be saved anew. */
-async function takeOutOldCopy(row: SourceItemRow): Promise<ItemChanges> {
-  const outcomes = await deliver(row.organizationId, [
-    { itemId: row.id, action: 'remove', ...addressOf(row), observedAt: new Date().toISOString() },
-  ])
+async function takeOutOldCopy(row: SourceItemRow, signal?: AbortSignal): Promise<ItemChanges> {
+  const outcomes = await deliver(
+    row.organizationId,
+    [{ itemId: row.id, action: 'remove', ...addressOf(row), observedAt: new Date().toISOString() }],
+    signal
+  )
   /** Not taken out, it is still the memory's, and is tried again when reading next waits. */
   return isTakenBack(outcomes.get(row.id)) ? UNDELIVERED : {}
 }
@@ -303,7 +305,9 @@ async function passOnAccessAlone(batch: Batch, row: SourceItemRow): Promise<Item
   const observers = observersOf(batch, row)
   if (!row.deliveredParts || !observers.length || row.deliveredAccess === accessHash(observers))
     return {}
-  const outcome = (await retag(row.organizationId, [row], observers, batch.observedAt)).get(row.id)
+  const outcome = (
+    await retag(row.organizationId, [row], observers, batch.observedAt, batch.signal)
+  ).get(row.id)
   if (outcome === 'missing') return UNDELIVERED
   /** Something newer was there, so this access is not what the memory holds, and goes again. */
   return outcome === 'stale' ? {} : { deliveredAccess: accessHash(observers) }
@@ -311,16 +315,19 @@ async function passOnAccessAlone(batch: Batch, row: SourceItemRow): Promise<Item
 
 async function deliver(
   organizationId: string,
-  items: SourceItem[]
+  items: SourceItem[],
+  signal?: AbortSignal
 ): Promise<Map<string, SourceOutcome>> {
   /**
    * Only a refusal of what was sent is the items' own; anything else, an outage, a timeout or a
    * missing endpoint, is the whole service's, and costs the items none of their attempts.
    */
-  const outcomes = await deliverSourceItems(organizationId, items).catch((error: unknown) => {
-    if (isRefusalOfItems(error)) throw error
-    throw new SourcePausedError()
-  })
+  const outcomes = await deliverSourceItems(organizationId, items, signal).catch(
+    (error: unknown) => {
+      if (isRefusalOfItems(error)) throw error
+      throw new SourcePausedError()
+    }
+  )
   if ([...outcomes.values()].includes('off')) throw new DocumentsOffError()
   return outcomes
 }
@@ -384,17 +391,18 @@ async function passOnAccess(batch: Batch, documents: SourceItemRow[]): Promise<S
   }
   await finishItems(settled, rereadOf, { attempts: 0 })
   try {
-    await removeDocuments(lost, batch.observedAt)
+    await removeDocuments(lost, batch.observedAt, batch.signal)
   } catch (error) {
     if (isStop(batch, error)) throw error
-    for (const row of lost) await alone(batch, row, () => removeDocuments([row], batch.observedAt))
+    for (const row of lost)
+      await alone(batch, row, () => removeDocuments([row], batch.observedAt, batch.signal))
   }
   for (const row of retagged)
     await alone(batch, row, async () => {
       const observers = observersOf(batch, row)
-      const outcome = (await retag(row.organizationId, [row], observers, batch.observedAt)).get(
-        row.id
-      )
+      const outcome = (
+        await retag(row.organizationId, [row], observers, batch.observedAt, batch.signal)
+      ).get(row.id)
       if (outcome === 'stale') return finishItems([row], new Date(Date.now() + MINUTE_MS))
       const isMissing = outcome === 'missing'
       await finishItems(
@@ -436,7 +444,8 @@ async function retag(
   organizationId: string,
   rows: SourceItemRow[],
   observers: readonly SourceObserver[],
-  observedAt: string
+  observedAt: string,
+  signal?: AbortSignal
 ): Promise<Map<string, SourceOutcome>> {
   const access = accessOf(observers)
   const outcomes = await deliver(
@@ -447,7 +456,8 @@ async function retag(
       ...addressOf(row),
       access,
       observedAt,
-    }))
+    })),
+    signal
   )
   const refused = rows.filter((row) => outcomes.get(row.id) === 'refused')
   if (refused.length) {
@@ -458,7 +468,8 @@ async function retag(
         action: 'remove',
         ...addressOf(row),
         observedAt,
-      }))
+      })),
+      signal
     )
     /**
      * Saved anew, it goes with the access it has now, whether or not the old copy went. A save the
@@ -477,7 +488,11 @@ function dropDocuments(rows: SourceItemRow[]): Promise<void> {
   return finishItems(rows, null, GONE)
 }
 
-async function removeDocuments(rows: SourceItemRow[], observedAt: string): Promise<void> {
+async function removeDocuments(
+  rows: SourceItemRow[],
+  observedAt: string,
+  signal?: AbortSignal
+): Promise<void> {
   const delivered = rows.filter((row) => row.deliveredParts)
   const outcomes = delivered.length
     ? await deliver(
@@ -487,7 +502,8 @@ async function removeDocuments(rows: SourceItemRow[], observedAt: string): Promi
           action: 'remove',
           ...addressOf(row),
           observedAt,
-        }))
+        })),
+        signal
       )
     : new Map<string, SourceOutcome>()
   /**
@@ -590,15 +606,15 @@ async function postpone(row: SourceItemRow, kind: string, changes: ItemChanges):
 }
 
 async function refreshDocument(batch: Batch, row: SourceItemRow): Promise<void> {
-  const { provider, observedAt } = batch
+  const { provider, observedAt, signal } = batch
   if (!keepsDocuments(provider)) return dropDocuments([row])
   const read = await borrow(batch, row, (session) => provider.read(session, row))
-  if (!read) return removeDocuments([row], observedAt)
+  if (!read) return removeDocuments([row], observedAt, signal)
   const { answer } = read
   /** A document that moved is under its new id from now on. */
   if (answer && answer.node.externalId !== row.externalId) {
     await recordNodes(db, { organizationId: row.organizationId, provider }, [answer.node])
-    return removeDocuments([row], observedAt)
+    return removeDocuments([row], observedAt, signal)
   }
   /** One that moved to another place takes that place's access, which is loaded when it is next due. */
   const parent = answer?.node.parent
@@ -611,13 +627,15 @@ async function refreshDocument(batch: Batch, row: SourceItemRow): Promise<void> 
     return finishItems([row], new Date())
   }
   const observers = observersOf(batch, row)
-  const saved = answer && (await saveDocument(provider, row, answer, observers, observedAt))
+  const saved = answer && (await saveDocument(provider, row, answer, observers, observedAt, signal))
   if (!saved) {
     /** What may not be kept is remembered as seen, so it is not read again until it changes. */
     const outcomes = row.deliveredParts
-      ? await deliver(row.organizationId, [
-          { itemId: row.id, action: 'remove', ...addressOf(row), observedAt },
-        ])
+      ? await deliver(
+          row.organizationId,
+          [{ itemId: row.id, action: 'remove', ...addressOf(row), observedAt }],
+          signal
+        )
       : undefined
     if (outcomes?.get(row.id) === 'stale')
       return finishItems([row], new Date(Date.now() + MINUTE_MS))
@@ -657,7 +675,8 @@ export async function saveDocument(
   row: SourceItemRow,
   { node, content, url, activeAt }: SourceDocument,
   observers: readonly SourceObserver[],
-  observedAt: string
+  observedAt: string,
+  signal?: AbortSignal
 ): Promise<SavedDocument | null> {
   if (!keepsDocuments(provider)) return null
   const parts = partsOf(content)
@@ -697,7 +716,7 @@ export async function saveDocument(
   const size = perRequest(parts[0].length + access.join('').length)
   const outcomes: SourceOutcome[] = []
   for (let sent = 0; sent < items.length; sent += size) {
-    const answered = await deliver(row.organizationId, items.slice(sent, sent + size))
+    const answered = await deliver(row.organizationId, items.slice(sent, sent + size), signal)
     outcomes.push(...answered.values())
   }
   const { rereadMs } = provider
@@ -723,7 +742,8 @@ export async function saveDocument(
         ...source,
         ...partId(externalId, index + 1),
         observedAt: removedAt,
-      }))
+      })),
+      signal
     )
     isLeft = [...removed.values()].some((outcome) => !isTakenBack(outcome))
   }
@@ -759,7 +779,7 @@ async function refreshPlace(batch: Batch, row: SourceItemRow): Promise<void> {
     return finishItems([row], null, GONE)
   }
   if (!inheritsAccess(provider)) return finishItems([row], null, { attempts: 0 })
-  if (!(await retagPlace(row, observers, batch.observedAt, stopAt)))
+  if (!(await retagPlace(row, observers, batch.observedAt, stopAt, batch.signal)))
     return finishItems([row], new Date())
   const passedOn = { deliveredAccess: accessHash(observers), attempts: 0 }
   const nextAt = row.progress?.nextAt ? new Date(row.progress.nextAt) : null
@@ -778,7 +798,8 @@ async function retagPlace(
   place: SourceItemRow,
   observers: readonly SourceObserver[],
   observedAt: string,
-  stopAt: number
+  stopAt: number,
+  signal?: AbortSignal
 ): Promise<boolean> {
   const hash = accessHash(observers)
   if (place.deliveredAccess === hash) return true
@@ -804,7 +825,7 @@ async function retagPlace(
       .orderBy(asc(assistantSourceItem.parentExternalId), asc(assistantSourceItem.id))
       .limit(size)
     if (!stale.length) return true
-    const outcomes = await retag(place.organizationId, stale, observers, observedAt)
+    const outcomes = await retag(place.organizationId, stale, observers, observedAt, signal)
     const ids = stale.map((row) => row.id)
     const missing = ids.filter((id) => outcomes.get(id) === 'missing')
     /** One the memory holds something newer of keeps its old access on record, and goes again. */

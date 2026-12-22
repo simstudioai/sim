@@ -27,6 +27,9 @@ const BINDING_UNTIL_MS = CLEARING_MS + 30_000
 const SWEEP_MS = 4 * 60_000
 /** How long one refresh worker works. Four overlap when one starts each minute. */
 export const REFRESH_WORK_MS = 4 * 60_000 - 10_000
+/** Refresh workers at once, which share the queue of due items, whichever organization they belong to. */
+export const CONCURRENT_REFRESHES = 4
+let refreshesRunning = 0
 
 /**
  * Listings at once across every organization, which bounds the database connections they hold: in
@@ -127,7 +130,16 @@ export async function sweepNodeRefreshes(): Promise<{ started: boolean }> {
     NODE_REFRESH_TASK_ID,
     {},
     {
-      runInProcess: () => refreshDueItems(Date.now() + REFRESH_WORK_MS),
+      /** As many at once in this process as the task queue would run; a minute's start past them is skipped. */
+      runInProcess: async () => {
+        if (refreshesRunning >= CONCURRENT_REFRESHES) return
+        refreshesRunning++
+        try {
+          await refreshDueItems(Date.now() + REFRESH_WORK_MS)
+        } finally {
+          refreshesRunning--
+        }
+      },
       trigger: {
         idempotencyKey: `${NODE_REFRESH_TASK_ID}:${minute}`,
         idempotencyKeyTTL: '5m',

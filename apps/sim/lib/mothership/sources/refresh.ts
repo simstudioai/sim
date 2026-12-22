@@ -44,6 +44,8 @@ export type SourceRefreshStatus = 'refreshed' | 'unchanged' | 'not_available'
 interface Named extends SourceRef {
   provider: SourceProvider
   tenant?: string
+  /** The workspace a link named, where an id repeats across them, as a Linear issue's key does. */
+  workspace?: string
 }
 
 /** A document that can be refreshed: one of a source that keeps documents. */
@@ -51,54 +53,73 @@ interface Target extends Named {
   provider: DocumentSource
 }
 
-/** The document a pasted link names. A Linear link has an issue's key, which Linear takes too. */
-function linkTarget(link: DocumentLink): Named | null {
-  if ('blob' in link) return null
+/**
+ * The documents a pasted link may name. A Linear link has an issue's key, which Linear takes too,
+ * and its workspace, which the issue read is checked against.
+ */
+function linkTargets(link: DocumentLink): Named[] {
+  if ('blob' in link) return []
   switch (link.provider) {
     case 'linear':
-      return {
-        provider: SOURCE_PROVIDERS.linear,
-        tenant: GLOBAL_TENANT,
-        type: 'issue',
-        externalId: link.issueKey,
-      }
+      return [
+        {
+          provider: SOURCE_PROVIDERS.linear,
+          tenant: GLOBAL_TENANT,
+          type: 'issue',
+          externalId: link.issueKey,
+          workspace: link.workspace,
+        },
+      ]
     case 'jira':
-      return {
-        provider: SOURCE_PROVIDERS.jira,
-        tenant: link.host,
-        type: 'issue',
-        externalId: link.reference.id,
-      }
+      return [
+        {
+          provider: SOURCE_PROVIDERS.jira,
+          tenant: link.host,
+          type: 'issue',
+          externalId: link.reference.id,
+        },
+      ]
     case 'confluence':
       return link.reference.kind === 'page'
-        ? {
-            provider: SOURCE_PROVIDERS.confluence,
-            tenant: link.host,
-            type: 'page',
-            externalId: link.reference.id,
-          }
-        : null
+        ? [
+            {
+              provider: SOURCE_PROVIDERS.confluence,
+              tenant: link.host,
+              type: 'page',
+              externalId: link.reference.id,
+            },
+          ]
+        : []
     case 'google_drive':
-      return {
-        provider: SOURCE_PROVIDERS['google-drive'],
-        tenant: GLOBAL_TENANT,
-        type: 'file',
-        externalId: link.reference.id,
-      }
-    /** GitHub numbers issues and pull requests together, and reads either by its number. */
+      return [
+        {
+          provider: SOURCE_PROVIDERS['google-drive'],
+          tenant: GLOBAL_TENANT,
+          type: 'file',
+          externalId: link.reference.id,
+        },
+      ]
+    /**
+     * GitHub numbers issues and pull requests together and reads either by its number, so a link
+     * names whichever of the two the crawler keeps.
+     */
     case 'github':
       return link.reference.kind === 'issues'
-        ? {
+        ? (['issue', 'pull-request'] as const).map((type) => ({
             provider: SOURCE_PROVIDERS.github,
             tenant: GLOBAL_TENANT,
-            type: 'issue',
+            type,
             externalId: `${link.reference.container}#${link.reference.id}`,
-          }
-        : null
+          }))
+        : []
     default:
-      return null
+      return []
   }
 }
+
+/** The workspace a Linear address is in, the first part of its path. */
+const workspaceOf = (url: string | undefined) =>
+  url && URL.canParse(url) ? new URL(url).pathname.split('/')[1]?.toLowerCase() : undefined
 
 /** A document named as `<provider>:<type>:<external id>`, or by its address at the provider. */
 function parseTargets(ref: string): Target[] {
@@ -106,7 +127,7 @@ function parseTargets(ref: string): Target[] {
   const [key, type, ...rest] = ref.split(':')
   const provider = sourceProvider(key)
   const named: Named[] = links
-    ? links.flatMap((link) => linkTarget(link) ?? [])
+    ? links.flatMap(linkTargets)
     : provider && rest.length
       ? [{ provider, type, externalId: rest.join(':') }]
       : []
@@ -169,7 +190,9 @@ export async function refreshDocumentFor(
           await recheck(account, target, read.unkept)
           continue
         }
-        const saved = await save(account, target.provider, read.document, observedAt)
+        /** The same key in another of the person's workspaces is another issue. */
+        if (target.workspace && workspaceOf(read.document.url) !== target.workspace) continue
+        const saved = await save(account, target.provider, read.document, observedAt, signal)
         if (saved) return saved
       }
     return 'not_available'
@@ -239,7 +262,8 @@ async function save(
   account: SourceAccountRow,
   provider: SourceProvider,
   document: SourceDocument,
-  observedAt: string
+  observedAt: string,
+  signal?: AbortSignal
 ): Promise<SourceRefreshStatus | null> {
   const { organizationId } = account
   const { node } = document
@@ -264,7 +288,7 @@ async function save(
   }
   try {
     const observers = (await loadObservers(provider, [row])).get(itemId) ?? []
-    const saved = await saveDocument(provider, row, document, observers, observedAt)
+    const saved = await saveDocument(provider, row, document, observers, observedAt, signal)
     /** Something newer was already there, so the crawler reads it again rather than take this. */
     if (saved?.outcomes.includes('stale')) {
       await finishItems([row], new Date())

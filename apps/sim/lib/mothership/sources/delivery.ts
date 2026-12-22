@@ -254,9 +254,17 @@ async function deliverPlaces(
     ...(isComplete && { complete: true }),
     nodes: places.map(nodeOf),
   })
-  /** Read a few pages at a time, the last page sent alone and last, since it says the others were all there is. */
+  /** Hands the rest to another run, which starts where this one stopped. */
+  const handOn = async (at: NonNullable<typeof resume>) => {
+    await enqueueOutboxEvent(db, SOURCE_DELIVERY_EVENT, { ...delivery, resume: at })
+  }
+  /**
+   * Read a few pages at a time, the last page sent alone and last, since it says the others were
+   * all there is. The time is looked at after every request, so a run never sends much past it.
+   */
   const perRead = NODES_PER_ITEM * PAGES_PER_READ
-  for (const tenant of tenants) {
+  for (const [index, tenant] of tenants.entries()) {
+    if (index > 0 && Date.now() > stopAt) return handOn({ tenant, after: '', page })
     let after = tenant === resume?.tenant ? resume.after : ''
     for (;;) {
       const read = await db
@@ -284,22 +292,26 @@ async function deliverPlaces(
       const places = read.slice(0, perRead)
       const pages = chunkArray(places, NODES_PER_ITEM)
       const final = isLast ? (pages.pop() ?? []) : undefined
-      for (const items of [
-        ...inRequests(pages.map((nodes) => observe(tenant, nodes, false))),
+      /** Where to start again after each page: past its last place, at the next page's number. */
+      const resumeAfter = new Map<string, NonNullable<typeof resume>>()
+      const items = pages.map((nodes) => {
+        const item = observe(tenant, nodes, false)
+        resumeAfter.set(item.itemId, { tenant, after: nodes[nodes.length - 1].id, page })
+        return item
+      })
+      const requests = [
+        ...inRequests(items),
         ...(final ? [[observe(tenant, final, complete === true)]] : []),
-      ]) {
-        const outcomes = await deliverSourceItems(organizationId, items, signal)
+      ]
+      for (const [at, request] of requests.entries()) {
+        const outcomes = await deliverSourceItems(organizationId, request, signal)
         if ([...outcomes.values()].includes('off')) return
+        const next = resumeAfter.get(request[request.length - 1].itemId)
+        const isTenantDone = isLast && at === requests.length - 1
+        if (next && !isTenantDone && Date.now() > stopAt) return handOn(next)
       }
       if (isLast) break
       after = places[places.length - 1].id
-      if (Date.now() > stopAt) {
-        await enqueueOutboxEvent(db, SOURCE_DELIVERY_EVENT, {
-          ...delivery,
-          resume: { tenant, after, page },
-        })
-        return
-      }
     }
   }
   if (settled) await renewFreshness(organizationId, signal)
