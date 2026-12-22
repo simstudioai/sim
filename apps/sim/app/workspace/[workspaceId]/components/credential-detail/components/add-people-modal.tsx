@@ -20,7 +20,10 @@ interface AddPeopleModalProps {
 
 /**
  * Share dialog for a credential: wires the shared modal to credential
- * membership. Active members count as already having access.
+ * membership. Active explicit members count as already having access. A workspace
+ * admin listed only through their inherited role can still be added, which Chat
+ * needs before it uses someone else's OAuth connection for them; they join as
+ * Admin, the only role a workspace admin can hold.
  */
 export function AddPeopleModal({
   credentialId,
@@ -32,21 +35,29 @@ export function AddPeopleModal({
   const { data: members = [] } = useWorkspaceCredentialMembers(credentialId)
   const { mutateAsync: upsertMemberAsync } = useUpsertWorkspaceCredentialMember()
 
-  const existingMemberEmails = useMemo(
-    () =>
-      new Set(
-        members
-          .filter((member) => member.status === 'active')
-          .map((member) => (member.userEmail ?? '').toLowerCase())
-          .filter(Boolean)
-      ),
-    [members]
-  )
+  const { existingMemberEmails, inheritedAdminIds } = useMemo(() => {
+    const existing = new Set<string>()
+    const inherited = new Set<string>()
+    for (const member of members) {
+      if (member.status !== 'active') continue
+      if (member.roleSource === 'workspace-admin' && !member.explicitAdmin) {
+        inherited.add(member.userId)
+        continue
+      }
+      const email = (member.userEmail ?? '').toLowerCase()
+      if (email) existing.add(email)
+    }
+    return { existingMemberEmails: existing, inheritedAdminIds: inherited }
+  }, [members])
 
   const addMember = useCallback(
     (target: AddPeopleTarget, role: MemberRole) =>
-      upsertMemberAsync({ credentialId, userId: target.userId, role }),
-    [upsertMemberAsync, credentialId]
+      upsertMemberAsync({
+        credentialId,
+        userId: target.userId,
+        role: inheritedAdminIds.has(target.userId) ? 'admin' : role,
+      }),
+    [upsertMemberAsync, credentialId, inheritedAdminIds]
   )
 
   return (
