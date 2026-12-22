@@ -13,7 +13,10 @@ interface StatusPageContentProps {
   detail?: ReactNode
 }
 
-/** Shared content for browser errors and the desktop's offline recovery pages. */
+/**
+ * Shared content for browser errors outside the app shell. Same heading, muted line and action
+ * rhythm as the workspace's `ErrorShell`, so a 404 reads the same with or without the sidebar.
+ */
 export function StatusPageContent({
   title,
   description,
@@ -22,12 +25,14 @@ export function StatusPageContent({
   detail,
 }: StatusPageContentProps) {
   return (
-    <div className='flex w-full max-w-sm flex-col items-center gap-2 text-center'>
-      <h1 id={titleId} className={pageHeadingClassName}>
-        {title}
-      </h1>
-      <p className='text-sm text-[var(--text-muted)]'>{description}</p>
-      <div className='mt-4 flex w-full flex-wrap items-center justify-center gap-2'>{children}</div>
+    <div className='flex w-full max-w-md flex-col items-center gap-3 text-center'>
+      <div className='flex flex-col items-center gap-0.5'>
+        <h1 id={titleId} className={pageHeadingClassName}>
+          {title}
+        </h1>
+        <p className='text-sm text-[var(--text-muted)]'>{description}</p>
+      </div>
+      <div className='flex w-full flex-wrap items-center justify-center gap-2 pt-1'>{children}</div>
       {detail}
     </div>
   )
