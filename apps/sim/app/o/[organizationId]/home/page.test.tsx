@@ -48,7 +48,7 @@ describe('organization Search page gates', () => {
 
   it.each([
     ['Home', () => OrganizationHomePage({ params })],
-    ['Search', () => OrganizationSearchPage({ params })],
+    ['Search', () => OrganizationSearchPage({ params, searchParams: Promise.resolve({}) })],
     ['chat', () => OrganizationChatPage({ params })],
     ['organization entry', () => OrganizationPage({ params })],
   ] as const)('denies %s to nonmembers before loading content', async (_name, open) => {

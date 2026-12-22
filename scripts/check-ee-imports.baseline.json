@@ -121,11 +121,10 @@
   "apps/sim/app/api/workspaces/[id]/fork/sync-default/route.ts": ["workspace-forking"],
   "apps/sim/app/api/workspaces/[id]/fork/unlink/route.ts": ["workspace-forking"],
   "apps/sim/app/o/[organizationId]/home/components/get-started/get-started.tsx": ["sim-search"],
+  "apps/sim/app/o/[organizationId]/home/home.tsx": ["sim-search (on demand)"],
   "apps/sim/app/o/[organizationId]/integrations/integrations.tsx": ["slack-search"],
   "apps/sim/app/o/[organizationId]/integrations/live-member-integrations.tsx": ["sim-search"],
   "apps/sim/app/o/[organizationId]/integrations/page.tsx": ["slack-search"],
-  "apps/sim/app/o/[organizationId]/search/chat/[chatId]/page.tsx": ["sim-search"],
-  "apps/sim/app/o/[organizationId]/search/page.tsx": ["sim-search"],
   "apps/sim/app/o/[organizationId]/settings/[section]/settings.tsx": [
     "access-control (on demand)",
     "access-grants (on demand)",
@@ -154,7 +153,7 @@
     "access-grants (on demand)"
   ],
   "apps/sim/app/o/[organizationId]/settings/usage/events/page.tsx": ["organization-usage"],
-  "apps/sim/app/o/[organizationId]/settings/workspaces/organization-workspaces.tsx": [
+  "apps/sim/app/o/[organizationId]/settings/workspaces/[workspaceId]/workspace-people.tsx": [
     "organization-usage (on demand)"
   ],
   "apps/sim/app/slack-search/connect/[token]/page.tsx": ["slack-search"],
