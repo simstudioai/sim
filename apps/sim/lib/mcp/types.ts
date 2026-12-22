@@ -1,4 +1,5 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
 import type { ResolvedSecretTraceProvenanceV1 } from '@/executor/utils/resolved-secret-trace-registry'
 
@@ -170,6 +171,26 @@ export class McpServerCooldownError extends McpConnectionError {
 }
 
 /**
+ * The server's stored URL is refused by the egress policy or the domain allowlist. The message is
+ * constant: the refusal it wraps can name a resolved address, and this one is stored on the shared
+ * server row. Refusals of URLs the server itself returns (OAuth hops, redirects) are not this.
+ */
+export class McpServerUrlRefusedError extends UserFailure {
+  constructor(options: { cause: unknown }) {
+    super('MCP server URL is not allowed by the egress policy', options)
+    this.name = 'McpServerUrlRefusedError'
+  }
+}
+
+/** The MCP server's authorization server did not answer an OAuth request before its deadline. */
+export class McpOauthTimeoutError extends McpError {
+  constructor(host: string, timeoutMs: number) {
+    super(`MCP authorization request to ${host} timed out after ${timeoutMs}ms`)
+    this.name = 'McpOauthTimeoutError'
+  }
+}
+
+/**
  * Thrown when an OAuth-protected MCP server is reachable but the current
  * user has not yet authorized Sim. This is a benign "pending" state, not a
  * connection failure — callers should surface a re-auth prompt rather than
@@ -182,6 +203,20 @@ export class McpOauthAuthorizationRequiredError extends McpError {
   ) {
     super(`OAuth authorization required for "${serverName}"`)
     this.name = 'McpOauthAuthorizationRequiredError'
+  }
+}
+
+/**
+ * The server's stored config references environment variables the workspace or its owner has not
+ * set. The author fixes it by setting them, so it is a {@link UserFailure}.
+ */
+export class McpMissingEnvVarsError extends UserFailure {
+  constructor(public readonly missingVars: string[]) {
+    super(
+      `Missing required environment variable${missingVars.length > 1 ? 's' : ''}: ${missingVars.join(', ')}. ` +
+        `Please set ${missingVars.length > 1 ? 'these variables' : 'this variable'} in your workspace or personal environment settings.`
+    )
+    this.name = 'McpMissingEnvVarsError'
   }
 }
 
