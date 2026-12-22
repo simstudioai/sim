@@ -14,7 +14,7 @@ interface SectionProps {
   /** The header's text size: `sm` in the sidebar, default on pages. */
   size?: 'sm' | 'default'
   /** The line shown where the first item would be when the section has none. */
-  empty: string
+  empty: ReactNode
   /**
    * Renders the items as a list (`<ul>`). Inferred when a child is an {@link ActivityRow};
    * set it when the rows come wrapped in a component of their own.
