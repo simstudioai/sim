@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
 import {
   auditLog,
@@ -26,6 +27,7 @@ import { generateId, generateShortId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { type AuditLogFilterParams, queryAuditLogs } from '@/lib/audit-logs/query'
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { ORGANIZATION_WEBHOOK_FANOUT_EVENT } from '@/lib/organization-webhooks/events'
 import {
@@ -598,6 +600,57 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
       },
     ])
     expect(rows.map((row) => row.actorEmail)).not.toContain('spoofed-cfo@sim.test')
+  })
+
+  it('leaves past audit entries with the source and gives the destination only what follows', async () => {
+    const source = await createOrganization()
+    const destination = await createOrganization()
+    const workspaceId = await createWorkspace({ ownerId: source.ownerId, organization: source })
+    const record = async () => {
+      const id = generateId()
+      await recordAuditOnce(id, {
+        workspaceId,
+        actorId: null,
+        action: AuditAction.WORKSPACE_UPDATED,
+        resourceType: AuditResourceType.WORKSPACE,
+        resourceId: workspaceId,
+      })
+      return id
+    }
+    const log = async (organizationId: string, filters: AuditLogFilterParams = {}) => {
+      const { data } = await queryAuditLogs(
+        { organizationId, orgMemberIds: [], includeDeparted: true },
+        filters,
+        50
+      )
+      return data
+    }
+    const before = await record()
+    const operationId = newOperationId()
+    await moveWorkspaceToOrganization({
+      workspaceId,
+      destinationOrganizationId: destination.id,
+      adminEmail: 'admin@example.test',
+      expectedOwnerId: source.ownerId,
+      auditOperationId: operationId,
+      operationCorrelationId: operationId,
+      durableOperationId: operationId,
+    })
+    const after = await record()
+
+    const sourceLog = await log(source.id)
+    expect(sourceLog.map((entry) => entry.id)).toContain(before)
+    expect(sourceLog.map((entry) => entry.id)).not.toContain(after)
+    expect(sourceLog.map((entry) => entry.description)).toContain(
+      'Workspace moved out of this organization'
+    )
+    expect((await log(source.id, { workspaceId })).map((entry) => entry.id)).toEqual([before])
+    const destinationLog = await log(destination.id)
+    expect(destinationLog.map((entry) => entry.id)).toContain(after)
+    expect(destinationLog.map((entry) => entry.id)).not.toContain(before)
+    expect(destinationLog.map((entry) => entry.description)).toContain(
+      'Moved workspace into an organization'
+    )
   })
 
   it('reports the source default as the cap that stops applying, unless a collaborator owns the source or has their own', async () => {

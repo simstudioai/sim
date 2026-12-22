@@ -1,5 +1,5 @@
 /**
- * Tests for GET /api/v1/audit-logs — verifies filters are validated against
+ * Tests for GET /api/v1/audit-logs — verifies an actor filter is validated against
  * the caller's organization and the scope is built from the org context.
  */
 import { createMockRequest } from '@sim/testing'
@@ -7,12 +7,10 @@ import { v1LogsMetaMock, v1LogsMetaMockFns } from '@sim/testing/mocks/v1-logs-me
 import { v1MiddlewareMock, v1MiddlewareMockFns } from '@sim/testing/mocks/v1-middleware.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockValidateV1EnterpriseAuditAccess, mockGetOrgWorkspaceIds, mockQueryAuditLogs } =
-  vi.hoisted(() => ({
-    mockValidateV1EnterpriseAuditAccess: vi.fn(),
-    mockGetOrgWorkspaceIds: vi.fn(),
-    mockQueryAuditLogs: vi.fn(),
-  }))
+const { mockValidateV1EnterpriseAuditAccess, mockQueryAuditLogs } = vi.hoisted(() => ({
+  mockValidateV1EnterpriseAuditAccess: vi.fn(),
+  mockQueryAuditLogs: vi.fn(),
+}))
 
 vi.mock('@/app/api/v1/middleware', () => v1MiddlewareMock)
 
@@ -21,7 +19,6 @@ vi.mock('@/app/api/v1/audit-logs/auth', () => ({
 }))
 
 vi.mock('@/lib/audit-logs/query', () => ({
-  getOrgWorkspaceIds: mockGetOrgWorkspaceIds,
   queryAuditLogs: mockQueryAuditLogs,
 }))
 
@@ -38,7 +35,6 @@ v1LogsMetaMockFns.mockCreateApiResponse.mockImplementation((body: unknown) => ({
 
 const ORG_ID = 'org-1'
 const MEMBER_IDS = ['admin-1', 'member-1']
-const ORG_WORKSPACE_IDS = ['ws-org-1', 'ws-org-2']
 
 function makeRequest(query: string) {
   return createMockRequest('GET', undefined, {}, `http://localhost:3000/api/v1/audit-logs${query}`)
@@ -52,7 +48,6 @@ describe('GET /api/v1/audit-logs', () => {
       userId: 'admin-1',
       context: { organizationId: ORG_ID, orgMemberIds: MEMBER_IDS },
     })
-    mockGetOrgWorkspaceIds.mockResolvedValue(ORG_WORKSPACE_IDS)
     mockQueryAuditLogs.mockResolvedValue({ data: [], nextCursor: undefined })
   })
 
@@ -65,13 +60,16 @@ describe('GET /api/v1/audit-logs', () => {
     expect(mockQueryAuditLogs).not.toHaveBeenCalled()
   })
 
-  it('rejects a workspaceId that does not belong to the organization', async () => {
-    const response = await GET(makeRequest('?workspaceId=ws-other-org'))
+  it('keeps a filter on any workspace inside the authorized organization', async () => {
+    const response = await GET(makeRequest('?workspaceId=ws-other-org'), undefined)
 
-    expect(response.status).toBe(400)
-    const body = await response.json()
-    expect(body.error).toBe('workspaceId does not belong to your organization')
-    expect(mockQueryAuditLogs).not.toHaveBeenCalled()
+    expect(response.status).toBe(200)
+    expect(mockQueryAuditLogs).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: ORG_ID }),
+      expect.objectContaining({ workspaceId: 'ws-other-org' }),
+      expect.anything(),
+      undefined
+    )
   })
 
   it('returns the refusal for a workspace key without querying', async () => {

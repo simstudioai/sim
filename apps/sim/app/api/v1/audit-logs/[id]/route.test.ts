@@ -2,27 +2,19 @@
  * Tests for GET /api/v1/audit-logs/[id] — verifies the lookup is constrained
  * by the organization scope and 404s for rows outside it.
  */
-import { createMockRequest, dbChainMockFns } from '@sim/testing'
+import { createMockRequest, dbChainMockFns, hasMockCondition, schemaMock } from '@sim/testing'
 import { v1LogsMetaMock, v1LogsMetaMockFns } from '@sim/testing/mocks/v1-logs-meta.mock'
 import { v1MiddlewareMock, v1MiddlewareMockFns } from '@sim/testing/mocks/v1-middleware.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockValidateV1EnterpriseAuditAccess, mockBuildOrgScopeCondition, mockGetOrgWorkspaceIds } =
-  vi.hoisted(() => ({
-    mockValidateV1EnterpriseAuditAccess: vi.fn(),
-    mockBuildOrgScopeCondition: vi.fn(),
-    mockGetOrgWorkspaceIds: vi.fn(),
-  }))
+const { mockValidateV1EnterpriseAuditAccess } = vi.hoisted(() => ({
+  mockValidateV1EnterpriseAuditAccess: vi.fn(),
+}))
 
 vi.mock('@/app/api/v1/middleware', () => v1MiddlewareMock)
 
 vi.mock('@/app/api/v1/audit-logs/auth', () => ({
   validateV1EnterpriseAuditAccess: mockValidateV1EnterpriseAuditAccess,
-}))
-
-vi.mock('@/lib/audit-logs/query', () => ({
-  buildOrgScopeCondition: mockBuildOrgScopeCondition,
-  getOrgWorkspaceIds: mockGetOrgWorkspaceIds,
 }))
 
 vi.mock('@/app/api/v1/logs/meta', () => v1LogsMetaMock)
@@ -38,8 +30,6 @@ v1LogsMetaMockFns.mockCreateApiResponse.mockImplementation((body: unknown) => ({
 
 const ORG_ID = 'org-1'
 const MEMBER_IDS = ['admin-1', 'member-1']
-const ORG_WORKSPACE_IDS = ['ws-org-1']
-const SCOPE_SENTINEL = { type: 'org-scope-sentinel' }
 
 const AUDIT_ROW = {
   id: 'log-1',
@@ -76,8 +66,6 @@ describe('GET /api/v1/audit-logs/[id]', () => {
       userId: 'admin-1',
       context: { organizationId: ORG_ID, orgMemberIds: MEMBER_IDS },
     })
-    mockGetOrgWorkspaceIds.mockResolvedValue(ORG_WORKSPACE_IDS)
-    mockBuildOrgScopeCondition.mockReturnValue(SCOPE_SENTINEL)
   })
 
   it('returns 404 when the row is outside the organization scope', async () => {
@@ -88,6 +76,14 @@ describe('GET /api/v1/audit-logs/[id]', () => {
     expect(response.status).toBe(404)
     const body = await response.json()
     expect(body.error).toBe('Audit log not found')
+    const [condition] = dbChainMockFns.where.mock.calls[0]
+    expect(
+      hasMockCondition(
+        condition,
+        ({ type, left, right }) =>
+          type === 'eq' && left === schemaMock.auditLog.organizationId && right === ORG_ID
+      )
+    ).toBe(true)
   })
 
   it('excludes ipAddress and userAgent from the response', async () => {

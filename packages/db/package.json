@@ -41,10 +41,6 @@
       "types": "./sealed-json.ts",
       "default": "./sealed-json.ts"
     },
-    "./audit-organization-backfill": {
-      "types": "./audit-organization-backfill.ts",
-      "default": "./audit-organization-backfill.ts"
-    },
     "./sealed-json-backfill": {
       "types": "./sealed-json-backfill.ts",
       "default": "./sealed-json-backfill.ts"
