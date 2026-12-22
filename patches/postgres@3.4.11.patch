@@ -59,10 +59,10 @@ index f4ee205eea..db872e9a7b 100644
  
      if (query)
 diff --git a/cf/src/index.js b/cf/src/index.js
-index c6ad64f7d9..84b7b16bea 100644
+index c6ad64f7d9..e2343994b6 100644
 --- a/cf/src/index.js
 +++ b/cf/src/index.js
-@@ -238,45 +238,54 @@ function Postgres(a, b) {
+@@ -238,45 +238,55 @@ function Postgres(a, b) {
      let savepoints = 0
        , connection
        , prepare = null
@@ -106,6 +106,7 @@ index c6ad64f7d9..84b7b16bea 100644
          if (uncaughtError)
            throw uncaughtError
        } catch (e) {
++        ended = true
          await (name
 -          ? sql`rollback to ${ sql(name) }`
 -          : sql`rollback`
@@ -124,7 +125,7 @@ index c6ad64f7d9..84b7b16bea 100644
        }
  
        return result
-@@ -286,11 +295,25 @@ function Postgres(a, b) {
+@@ -286,11 +296,25 @@ function Postgres(a, b) {
            return savepoint(sql => sql.apply(sql, arguments))
  
          arguments.length === 1 && (fn = name, name = null)
@@ -151,7 +152,7 @@ index c6ad64f7d9..84b7b16bea 100644
          c.queue === full
            ? queries.push(q)
            : c.execute(q) || move(c, full)
-@@ -459,6 +482,7 @@ function parseOptions(a, b) {
+@@ -459,6 +483,7 @@ function parseOptions(a, b) {
      prepare         : true,
      debug           : false,
      fetch_types     : true,
@@ -220,10 +221,10 @@ index ed8e9a8e8c..ffb39a66ef 100644
  
      if (query)
 diff --git a/cjs/src/index.js b/cjs/src/index.js
-index d331a4b912..15558df1a1 100644
+index d331a4b912..15bc7b7800 100644
 --- a/cjs/src/index.js
 +++ b/cjs/src/index.js
-@@ -237,45 +237,54 @@ function Postgres(a, b) {
+@@ -237,45 +237,55 @@ function Postgres(a, b) {
      let savepoints = 0
        , connection
        , prepare = null
@@ -267,6 +268,7 @@ index d331a4b912..15558df1a1 100644
          if (uncaughtError)
            throw uncaughtError
        } catch (e) {
++        ended = true
          await (name
 -          ? sql`rollback to ${ sql(name) }`
 -          : sql`rollback`
@@ -285,7 +287,7 @@ index d331a4b912..15558df1a1 100644
        }
  
        return result
-@@ -285,11 +294,25 @@ function Postgres(a, b) {
+@@ -285,11 +295,25 @@ function Postgres(a, b) {
            return savepoint(sql => sql.apply(sql, arguments))
  
          arguments.length === 1 && (fn = name, name = null)
@@ -312,7 +314,7 @@ index d331a4b912..15558df1a1 100644
          c.queue === full
            ? queries.push(q)
            : c.execute(q) || move(c, full)
-@@ -458,6 +481,7 @@ function parseOptions(a, b) {
+@@ -458,6 +482,7 @@ function parseOptions(a, b) {
      prepare         : true,
      debug           : false,
      fetch_types     : true,
@@ -381,10 +383,10 @@ index bceefe8627..5f038b3793 100644
  
      if (query)
 diff --git a/src/index.js b/src/index.js
-index 734c595ad6..d3b212ca22 100644
+index 734c595ad6..471d8d5150 100644
 --- a/src/index.js
 +++ b/src/index.js
-@@ -237,45 +237,54 @@ function Postgres(a, b) {
+@@ -237,45 +237,55 @@ function Postgres(a, b) {
      let savepoints = 0
        , connection
        , prepare = null
@@ -428,6 +430,7 @@ index 734c595ad6..d3b212ca22 100644
          if (uncaughtError)
            throw uncaughtError
        } catch (e) {
++        ended = true
          await (name
 -          ? sql`rollback to ${ sql(name) }`
 -          : sql`rollback`
@@ -446,7 +449,7 @@ index 734c595ad6..d3b212ca22 100644
        }
  
        return result
-@@ -285,11 +294,25 @@ function Postgres(a, b) {
+@@ -285,11 +295,25 @@ function Postgres(a, b) {
            return savepoint(sql => sql.apply(sql, arguments))
  
          arguments.length === 1 && (fn = name, name = null)
@@ -473,7 +476,7 @@ index 734c595ad6..d3b212ca22 100644
          c.queue === full
            ? queries.push(q)
            : c.execute(q) || move(c, full)
-@@ -458,6 +481,7 @@ function parseOptions(a, b) {
+@@ -458,6 +482,7 @@ function parseOptions(a, b) {
      prepare         : true,
      debug           : false,
      fetch_types     : true,

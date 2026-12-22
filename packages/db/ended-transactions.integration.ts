@@ -88,6 +88,22 @@ describe('queries through an ended transaction', () => {
     await expect(written()).resolves.toEqual([])
   })
 
+  it('refuses a query through a handle kept from a callback that threw synchronously', async () => {
+    let kept: postgres.TransactionSql | undefined
+    const begun = await outcome(
+      client.begin((tx) => {
+        kept = tx
+        throw new Error('abort')
+      })
+    )
+
+    expect(begun).toBeInstanceOf(Error)
+    expect(await outcome(kept?.unsafe('INSERT INTO written VALUES (1)'))).toMatchObject({
+      code: 'UNSAFE_TRANSACTION',
+    })
+    await expect(written()).resolves.toEqual([])
+  })
+
   it('refuses a query through a transaction handle kept after commit', async () => {
     let kept: Parameters<Parameters<typeof db.transaction>[0]>[0] | undefined
     await db.transaction(async (tx) => {
