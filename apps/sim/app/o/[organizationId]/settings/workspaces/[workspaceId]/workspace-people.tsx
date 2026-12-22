@@ -146,8 +146,8 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
                 invitation,
                 grant,
                 actions: grant
-                  ? workspaceInvitationActions(invitation.id, workspaceId)
-                  : organizationInvitationActions(invitation.id),
+                  ? workspaceInvitationActions.actions(invitation.id, workspaceId, invitation.email)
+                  : organizationInvitationActions.actions(invitation.id, invitation.email),
               })
             })}
           </SettingsList>
@@ -164,6 +164,8 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
         isOrganizationAdmin={viewer.isAdmin}
         canInvite={viewer.canInviteMembers}
       />
+      {workspaceInvitationActions.dialog}
+      {organizationInvitationActions.dialog}
       {budgeting && (
         <WorkspaceBudgetModal
           open

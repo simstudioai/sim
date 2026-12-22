@@ -5,6 +5,7 @@ import {
   ActivityRow,
   Badge,
   Chip,
+  ChipConfirmModal,
   ChipInput,
   ChipModal,
   ChipModalBody,
@@ -61,6 +62,7 @@ export function InboxSettingsTab() {
   const [editAddressError, setEditAddressError] = useState<string | null>(null)
 
   const [removeSenderError, setRemoveSenderError] = useState<string | null>(null)
+  const [removingSender, setRemovingSender] = useState<{ id: string; email: string } | null>(null)
   const { copied: copiedAddress, copy } = useCopyToClipboard()
   const { options: secretOptions, isPending: secretOptionsPending } =
     useRawMountableSecretOptions(workspaceId)
@@ -108,6 +110,8 @@ export function InboxSettingsTab() {
         await removeSender.mutateAsync({ workspaceId, senderId })
       } catch (error) {
         setRemoveSenderError(getErrorMessage(error, 'Failed to remove sender'))
+      } finally {
+        setRemovingSender(null)
       }
     },
     [workspaceId, removeSender.mutateAsync]
@@ -214,7 +218,7 @@ export function InboxSettingsTab() {
                   actions={
                     <Chip
                       className={DESTRUCTIVE_HOVER_CLASS}
-                      onClick={() => handleRemoveSender(sender.id)}
+                      onClick={() => setRemovingSender({ id: sender.id, email: sender.email })}
                     >
                       Remove
                     </Chip>
@@ -370,6 +374,28 @@ export function InboxSettingsTab() {
           }}
         />
       </ChipModal>
+
+      <ChipConfirmModal
+        open={removingSender !== null}
+        onOpenChange={(open) => {
+          if (!open && !removeSender.isPending) setRemovingSender(null)
+        }}
+        srTitle='Remove sender'
+        title='Remove sender'
+        text={[
+          'Remove ',
+          { text: removingSender?.email ?? 'this sender', bold: true },
+          '? Emails from this address stop creating tasks.',
+        ]}
+        confirm={{
+          label: 'Remove',
+          pending: removeSender.isPending,
+          pendingLabel: 'Removing...',
+          onClick: () => {
+            if (removingSender) void handleRemoveSender(removingSender.id)
+          },
+        }}
+      />
     </>
   )
 }
