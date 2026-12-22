@@ -7,7 +7,6 @@ import {
   requireTrustedOrganizationCopilotContext,
 } from '@/lib/mothership/auth/application-delegation'
 import { authorizeOrganizationChatDelegation } from '@/lib/mothership/chat/organization-chats'
-import { listMyChatHistory } from '@/ee/sim-search/application/chat-history'
 
 /**
  * Lists the conversation owner's own questions for the organization Assistant. The person and
@@ -24,6 +23,7 @@ export async function executeCopilotChatHistoryRead(
       'forbidden',
       'Chat history is available only in organization Assistant conversations'
     )
+  const { listMyChatHistory } = await import('@/ee/sim-search/application/chat-history')
   const principal = createTrustedOrganizationCopilotPrincipal(
     { ...trusted, delegationId: trusted.toolCallId },
     {

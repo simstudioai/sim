@@ -305,9 +305,6 @@
   "apps/sim/app/o/[organizationId]/integrations/account-connection-actions.tsx": [
     "sim-search"
   ],
-  "apps/sim/app/o/[organizationId]/integrations/integration-detail.tsx": [
-    "sim-search"
-  ],
   "apps/sim/app/o/[organizationId]/integrations/integrations.tsx": [
     "slack-search"
   ],
@@ -419,9 +416,6 @@
     "scim",
     "slack-search",
     "workspace-forking"
-  ],
-  "apps/sim/lib/credential-groups/member-integrations.ts": [
-    "sim-search"
   ],
   "apps/sim/lib/credentials/application/resolve-organization-personal-token.ts": [
     "sim-search"

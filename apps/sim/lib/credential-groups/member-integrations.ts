@@ -16,7 +16,7 @@ import {
   liveSearchMcpConnector,
   liveSearchMemberAccountProvider,
   liveSearchSavedMemberProvider,
-} from '@/ee/sim-search/live/source-catalog'
+} from '@/lib/knowledge/live/source-catalog'
 
 const SEARCH_ACCOUNT_PROVIDERS = new Set([
   'slack',
