@@ -36,7 +36,7 @@ import {
 import { annotateSearchDiagnostics, measureSearchStage } from '@/lib/knowledge/search/diagnostics'
 import type { WorkspaceSearchFilters } from '@/lib/knowledge/search/filters'
 import { keywordCandidateRankingQuery } from '@/lib/knowledge/search/keyword-ranking'
-import { applyRecencyBoost, RRF_K } from '@/lib/knowledge/search/recency'
+import { applyRecencyBoost, reciprocalRankScores } from '@/lib/knowledge/search/recency'
 import {
   getStructuredTagFilters,
   selectAuthorizedTagResults,
@@ -569,13 +569,12 @@ function documentRetrievalLegs(read: DocumentReadAccess): RetrievalLegs {
  * other leg cannot produce first.
  */
 export function fuseByReciprocalRank(rankedLists: SearchResult[][], topK: number): SearchResult[] {
-  const scores = new Map<string, number>()
+  const scores = reciprocalRankScores(rankedLists)
   const rowById = new Map<string, SearchResult>()
   const legsOfRow = new Map<string, number[]>()
 
   rankedLists.forEach((list, leg) => {
-    list.forEach((row, index) => {
-      scores.set(row.id, (scores.get(row.id) ?? 0) + 1 / (RRF_K + index + 1))
+    list.forEach((row) => {
       if (!rowById.has(row.id)) {
         rowById.set(row.id, row)
       }

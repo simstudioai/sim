@@ -242,6 +242,49 @@ describe('organization chat search', () => {
     expect((await search('budget')).chats[0]?.snippet?.text).toBe('Budget approved')
   })
 
+  it('promotes an exact title and close words beyond the first page without an empty follow-up page', async () => {
+    const exact = await chat({ title: 'Vendor renewal' })
+    const close = await chat()
+    await say(close, 'Vendor contract renewal')
+    const recent = []
+    for (let i = 0; i < 20; i++) {
+      const id = await chat()
+      await say(id, 'Vendor supporting our operations team until renewal')
+      recent.push(id)
+    }
+    const first = await search('vendor renewal')
+    expect(first.topMatches?.map(({ id }) => id)).toEqual([exact, close, recent[19]])
+    expect(ids(first)).toEqual([...recent.reverse(), close, exact])
+    expect(first.nextCursor).toBeNull()
+  })
+
+  it('combines independent visible matches and chooses the strongest snippet', async () => {
+    const both = await chat()
+    await say(both, 'Discuss vendor renewal tomorrow', { role: 'user' })
+    await say(both, 'Vendor contract renewal is due next week.')
+    const repeated = await chat()
+    for (let i = 0; i < 3; i++) await say(repeated, 'Vendor renewal')
+    const hidden = await chat()
+    await say(hidden, '<thinking>vendor renewal</thinking>Done.')
+    const page = await search('vendor renewal')
+    expect(page.topMatches?.map(({ id }) => id)).toEqual([both, repeated])
+    expect(page.topMatches?.[0].snippet?.text).toBe('Discuss vendor renewal tomorrow')
+  })
+
+  it('allows freshness to break a close rank gap but keeps an exact phrase ahead', async () => {
+    const older = await chat({ updatedAt: new Date(0) })
+    await say(older, 'Vendor contract renewal')
+    const fresh = await chat({ updatedAt: new Date(Date.now() - 60000) })
+    await say(fresh, 'Vendor contract terms for renewal')
+    const phrase = await chat({ updatedAt: new Date(0) })
+    await say(phrase, 'This vendor renewal is due')
+    expect((await search('vendor renewal')).topMatches?.map(({ id }) => id)).toEqual([
+      phrase,
+      fresh,
+      older,
+    ])
+  })
+
   it('pages through chats that share a timestamp without repeating or skipping one', async () => {
     const at = new Date('2026-11-20T10:00:00.123Z')
     const created: string[] = []
@@ -262,6 +305,7 @@ describe('organization chat search', () => {
     let pages = 0
     do {
       const page = await search('postmortem', { cursor })
+      if (cursor) expect(page.topMatches).toBeUndefined()
       seen.push(...ids(page))
       cursor = page.nextCursor ?? undefined
       pages++

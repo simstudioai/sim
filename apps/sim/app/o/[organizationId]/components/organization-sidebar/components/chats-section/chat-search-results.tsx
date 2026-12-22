@@ -69,14 +69,39 @@ export function ChatSearchResults({
   onFocusInput,
 }: ChatSearchResultsProps) {
   const search = useOrganizationChatSearch(organizationId, query)
-  const matches = search.data?.pages.flatMap((page) => page.chats) ?? []
+  const top = search.data?.pages[0]?.topMatches ?? []
+  const topIds = new Set(top.map((chat) => chat.id))
+  const recent =
+    search.data?.pages.flatMap((page) => page.chats.filter((chat) => !topIds.has(chat.id))) ?? []
+  const hasMatches = top.length > 0 || recent.length > 0
 
-  if (search.isError && !matches.length) {
+  if (search.isError && !hasMatches) {
     return <div className={STATUS_ROW_CLASS}>Search failed. Try again.</div>
   }
   if (search.isPending) return <div className={STATUS_ROW_CLASS}>Searching…</div>
-  if (!matches.length && !search.hasNextPage) {
+  if (!hasMatches && !search.hasNextPage) {
     return <div className={STATUS_ROW_CLASS}>No chats found</div>
+  }
+
+  function renderMatch(match: ChatSearchMatch) {
+    const href = chatSearchHref(organizationId, match)
+    const isCurrentRoute = pathname === href
+    return (
+      <ChatNavigationLink
+        key={match.id}
+        href={href}
+        chatId={match.id}
+        isCurrentRoute={isCurrentRoute}
+        data-chat-search-result
+        className={cn(
+          chipVariants({ active: isCurrentRoute, fullWidth: true }),
+          'h-auto min-h-[30px] flex-col items-stretch gap-0.5 py-1.5'
+        )}
+      >
+        <OverflowText label={match.title ?? 'New chat'} className='text-[var(--text-body)]' />
+        {match.snippet && <Snippet snippet={match.snippet} />}
+      </ChatNavigationLink>
+    )
   }
 
   return (
@@ -84,26 +109,10 @@ export function ChatSearchResults({
       className={cn(SIDEBAR_ITEM_GAP_CLASS, 'flex flex-col')}
       onKeyDown={(event) => moveFocus(event, onFocusInput)}
     >
-      {matches.map((match) => {
-        const href = chatSearchHref(organizationId, match)
-        const isCurrentRoute = pathname === href
-        return (
-          <ChatNavigationLink
-            key={match.id}
-            href={href}
-            chatId={match.id}
-            isCurrentRoute={isCurrentRoute}
-            data-chat-search-result
-            className={cn(
-              chipVariants({ active: isCurrentRoute, fullWidth: true }),
-              'h-auto min-h-[30px] flex-col items-stretch gap-0.5 py-1.5'
-            )}
-          >
-            <OverflowText label={match.title ?? 'New chat'} className='text-[var(--text-body)]' />
-            {match.snippet && <Snippet snippet={match.snippet} />}
-          </ChatNavigationLink>
-        )
-      })}
+      {top.length > 0 && <h3 className={STATUS_ROW_CLASS}>Top matches</h3>}
+      {top.map(renderMatch)}
+      {top.length > 0 && recent.length > 0 && <h3 className={STATUS_ROW_CLASS}>Recent</h3>}
+      {recent.map(renderMatch)}
       {search.hasNextPage && (
         <Chip
           fullWidth

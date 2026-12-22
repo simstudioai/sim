@@ -376,6 +376,7 @@ export const searchOrganizationChatsContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: z.object({
+      topMatches: z.array(chatSearchMatchSchema).optional(),
       chats: z.array(chatSearchMatchSchema),
       /** Continues the search past this page; null on the last page. */
       nextCursor: z.string().nullable(),
