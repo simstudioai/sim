@@ -981,10 +981,11 @@ func windowsFor(_ pid: pid_t) -> [[String: Any]] {
 func windowBounds(_ entry: [String: Any]) -> CGRect? {
     (entry[kCGWindowBounds as String] as? [String: Any]).flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) }
 }
-/// Whether the front window at a global point belongs to `pid`. The app's own windows count at every level; another
-/// app's count below the Dock level, above which the system keeps full-screen click-through windows, and as menus.
+/// Whether the front window at a global point belongs to `pid`. The app's own windows count at every level, Finder's
+/// desktop icons included; another app's count below the Dock level, above which the system keeps full-screen
+/// click-through windows, and as menus. Windows below level 0, such as the wallpaper, count only for their own app.
 func showsApp(_ pid: pid_t, at point: CGPoint) -> Bool {
-    guard let entries = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
+    guard let entries = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return false }
     let dockLevel = Int(CGWindowLevelForKey(.dockWindow)), menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
     let front = entries.first { entry in
         guard let owner = (entry[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, let layer = entry[kCGWindowLayer as String] as? Int,

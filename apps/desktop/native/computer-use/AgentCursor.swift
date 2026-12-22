@@ -10,7 +10,7 @@ import AppKit
     private static let linger: Duration = .seconds(10)
 
     private var panel: NSPanel?
-    /// Nested so each layer owns one kind of motion: travel, then the hover and press, both around the tip.
+    /// Nested so each layer owns one kind of motion: travel, then the press around the tip. Between moves it stays still.
     private let travel = CALayer(), hover = CALayer(), shell = CAShapeLayer()
     private var fade: Task<Void, Never>?
     private var visible = false
@@ -37,7 +37,6 @@ import AppKit
         let glides = visible && sameScreen && !still
         let arrival = glides ? glide(from: start, to: end) : 0
         if !visible { setOpacity(1, duration: 0.15) }
-        settleHover(still: still, after: arrival)
         if press, !still { dip(after: arrival) }
         panel.orderFrontRegardless()
         CATransaction.commit()
@@ -109,18 +108,6 @@ import AppKit
         return 3.9 / rate
     }
 
-    /// Returns the hover to rest, then floats gently until the cursor fades, so a thinking agent never looks stuck.
-    private func settleHover(still: Bool, after delay: CFTimeInterval) {
-        let offset = hover.presentation()?.position.y ?? 0
-        hover.removeAnimation(forKey: "float")
-        guard !still else { return }
-        if abs(offset) > 0.1 { hover.add(Self.basic("position.y", from: offset, to: 0, duration: 0.15), forKey: "rest") }
-        let float = Self.basic("position.y", from: 0, to: 4, duration: 1.2)
-        float.autoreverses = true
-        float.repeatCount = .infinity
-        float.beginTime = hover.convertTime(CACurrentMediaTime(), from: nil) + delay + 0.6
-        hover.add(float, forKey: "float")
-    }
 
     private func dip(after delay: CFTimeInterval) {
         let begin = hover.convertTime(CACurrentMediaTime(), from: nil) + delay
