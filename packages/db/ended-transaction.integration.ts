@@ -87,6 +87,22 @@ describe.each([
     await expect(savedIds()).resolves.toEqual(['a', 'b'])
   })
 
+  it('commits the queries sent before the callback returned, even when nothing awaits them', async () => {
+    // One query at a time on the wire, so the rest are still queued when the callback returns.
+    // The driver's types leave out `max_pipeline`, so it can't be written inline.
+    const options = { max: 1, max_pipeline: 1, prepare: false }
+    const oneAtATime = create(readTestDatabaseUrl(), options)
+    try {
+      await oneAtATime.begin(async (tx) => {
+        for (const id of ['a', 'b', 'c', 'd']) insert(tx, id).execute()
+      })
+    } finally {
+      await oneAtATime.end({ timeout: 1 })
+    }
+
+    await expect(savedIds()).resolves.toEqual(['a', 'b', 'c', 'd'])
+  })
+
   it('keeps a savepoint still running when its transaction rolls back from sending anything more', async () => {
     let nested: Promise<unknown> | undefined
     const failure = new Error('sibling failed')
