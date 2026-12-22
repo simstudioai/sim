@@ -7,6 +7,7 @@ import { createLogger } from '@sim/logger'
 import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
+import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { workspaceMemberRemovalLockReason } from '@/components/permissions'
 import {
@@ -39,11 +40,16 @@ import {
   SeatClassControl,
   WorkspaceRoleControl,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
-import { GrantRows } from '@/ee/access-grants/components/grant-rows'
 import { useAccessGrants } from '@/hooks/queries/access-grants'
 import { useRemoveWorkspaceMember } from '@/hooks/queries/invitations'
 import { useOrganizationRosterMember } from '@/hooks/queries/organization'
 import { useMemberWorkspaceLookup } from '@/hooks/queries/organization-workspaces'
+
+/** Loaded only where the grants section is available. */
+const GrantRows = dynamic(
+  () => import('@/ee/access-grants/components/grant-rows').then((m) => m.GrantRows),
+  { loading: () => null }
+)
 
 const logger = createLogger('OrganizationMemberDetail')
 
@@ -123,7 +129,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
     } catch (error) {
       logger.error('Failed to find member workspace', { error })
       toast.error("Couldn't open member workspace", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+        description: getErrorMessage(error, 'Try again in a moment.'),
       })
     }
   }
@@ -284,7 +290,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
                                             toast.error("Couldn't remove from workspace", {
                                               description: getErrorMessage(
                                                 error,
-                                                'Please try again in a moment.'
+                                                'Try again in a moment.'
                                               ),
                                             })
                                           }),

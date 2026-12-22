@@ -55,7 +55,7 @@ vi.mock('@/lib/chat-deployments/queries', () => ({
   updateChatDeploymentRow: vi.fn(),
 }))
 vi.mock('@/lib/workflows/orchestration', () => workflowsOrchestrationMock)
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 vi.mock('@/lib/api/server/routes/v2-api-key-auth', () => v2ApiKeyAuthModuleMock)
 vi.mock('@/lib/core/rate-limiter', () => v2RateLimiterModuleMock)
 

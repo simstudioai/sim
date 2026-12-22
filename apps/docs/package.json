@@ -53,7 +53,7 @@
     "unist-util-visit": "5.2.0",
     "@shikijs/rehype": "4.6.0",
     "server-only": "0.0.1",
-    "postgres": "3.4.9",
+    "postgres": "3.4.11",
     "remark-rehype": "11.1.2",
     "hast-util-to-jsx-runtime": "2.3.7",
     "clsx": "2.1.1",
@@ -63,7 +63,7 @@
     "vfile": "6.0.3"
   },
   "devDependencies": {
-    "@playwright/test": "1.64.1",
+    "@playwright/test": "1.66.1",
     "@sim/tsconfig": "workspace:*",
     "@tailwindcss/postcss": "^4.3.4",
     "@types/node": "24.19.2",

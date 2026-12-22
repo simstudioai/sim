@@ -57,6 +57,7 @@ import {
   QUEUED_DISPATCH_GRACE_MS,
 } from '@/lib/knowledge/documents/types'
 import { getRetryAfterMs, isRateLimitError } from '@/lib/knowledge/documents/utils'
+import { ConnectorSyncCapacityError } from '@/connectors/source-error'
 import type {
   ConnectorConfig,
   ExternalChange,
@@ -104,8 +105,6 @@ const PROCESSING_DISPATCH_BATCH_SIZE = 25
  * subsequent syncs.
  */
 export const STUCK_RETRY_MAX_CANDIDATES_PER_SYNC = 200
-
-export class ConnectorSyncCapacityError extends Error {}
 
 export function sourcePageFitsSyncWorkingSet(rowsAlreadyLoaded: number, pageRows: number): boolean {
   return rowsAlreadyLoaded + pageRows <= CONNECTOR_SYNC_MAX_CORPUS_DOCUMENTS

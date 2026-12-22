@@ -49,8 +49,9 @@ export async function rememberPasswordProof(
 /**
  * What proved an account's email the first time it is verified.
  * - `sign-in`: a new sign-in through `providerId`: a provider's callback, a code entered in the
- *   browser that proved the password (`credential`), or none for any other emailed code. The account may have been
- *   made by someone else under this address, so of its sign-in methods only that one stays.
+ *   browser that proved the password (`credential`), or none for any other emailed code. The
+ *   account may have been made by someone else under this address, so of its sign-in methods only
+ *   that one stays.
  * - `session`: a code or link used from the account's own session. An unverified account can only
  *   be entered by a method it was made with, so its sign-in methods are its own; its other
  *   sessions end.

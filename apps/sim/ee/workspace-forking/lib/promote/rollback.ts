@@ -10,7 +10,7 @@ import {
 } from '@/lib/workflows/deployment-outbox'
 import { getWorkflowDeploymentStatus } from '@/lib/workflows/persistence/deployment-operations'
 import { undeployWorkflow } from '@/lib/workflows/persistence/utils'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
+import { ForkError } from '@/lib/workspace-forking/authz'
 import {
   acquireForkEdgeLock,
   acquireForkTargetLock,

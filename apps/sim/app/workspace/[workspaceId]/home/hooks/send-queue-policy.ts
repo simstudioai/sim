@@ -12,7 +12,7 @@ import type { QueuedMothershipMessage, SendRetry } from '@/stores/mothership-que
  * - `busy`: the server refused it because another turn held the chat;
  * - `stop-failed`: the Stop it waited on did not settle, so it was not sent.
  */
-export type WithdrawalReason = 'withdrawn' | 'offline' | 'unreachable' | 'busy' | 'stop-failed'
+type WithdrawalReason = 'withdrawn' | 'offline' | 'unreachable' | 'busy' | 'stop-failed'
 
 /** A withdrawal, or `failed`: the send failed outright and the user decides what next. */
 export type RequeueReason = WithdrawalReason | 'failed'
@@ -37,7 +37,8 @@ export function sendRetry(attempt: number): SendRetry {
  * The one re-queue policy, for a message going back to its queue:
  * - `offline` waits for the browser to come back online (or the user);
  * - `unreachable` and `busy` retry on a growing delay after `previousAttempts`;
- * - `stop-failed` and `failed` wait for the user;
+ * - `stop-failed` waits for the user and keeps its place, since it answers the response it stops;
+ * - `failed` waits for the user without holding back later messages;
  * - `withdrawn` goes out again as soon as the queue drains.
  *
  * A message re-queued on a chatless surface carries that surface
@@ -58,8 +59,9 @@ export function requeuedFields(
     case 'busy':
       return { retry: sendRetry(previousAttempts + 1), ...surface }
     case 'stop-failed':
-    case 'failed':
       return { hold: 'user', ...surface }
+    case 'failed':
+      return { hold: 'refused', ...surface }
     case 'withdrawn':
       return {}
   }
@@ -73,6 +75,11 @@ export function requeuedFields(
 export function withoutRequeueFields(entry: QueuedMothershipMessage): QueuedMothershipMessage {
   const { hold: _hold, retry: _retry, heldSurface: _heldSurface, ...rest } = entry
   return rest
+}
+
+/** Whether a message holds back what was written after it: all do but one the server refused. */
+export function holdsPlace(message: QueuedMothershipMessage): boolean {
+  return message.hold !== 'refused'
 }
 
 /** The payload of a send, without fields it does not set. */

@@ -8,7 +8,7 @@ import {
   loadWorkflowDeploymentVersionState,
   materializeDeploymentState,
 } from '@/lib/workflows/persistence/utils'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
+import { ForkError } from '@/lib/workspace-forking/authz'
 import type { Variable, WorkflowState } from '@/stores/workflows/workflow/types'
 import { isInternalTriggerProvider, isPollingWebhookProvider } from '@/triggers/constants'
 

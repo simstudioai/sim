@@ -7,7 +7,7 @@ import {
   type OutboxHandlerRegistry,
   processOutboxEventById,
 } from '@/lib/core/outbox/service'
-import { SLACK_SEARCH_TURN_EVENT } from '@/ee/slack-search/application/turn-event'
+import { SLACK_SEARCH_TURN_EVENT } from '@/lib/slack-search/turn-event'
 import {
   readySlackSearchDispatches,
   slackSearchTurnOutboxId,

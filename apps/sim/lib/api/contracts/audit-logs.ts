@@ -12,10 +12,8 @@ const auditLogsQuerySchema = z.object({
   resourceType: z.string().optional(),
   actorId: z.string().optional(),
   /**
-   * Narrows the org-scoped feed to one workspace. The use case already refuses an
-   * id outside the caller's organization; this only opens the door the internal
-   * surface had left shut while `buildFilterConditions` and the v1 contract both
-   * supported it.
+   * Narrows the org-scoped feed to one workspace, which may since have left the organization. An id
+   * the organization never owned matches nothing.
    */
   workspaceId: workspaceIdSchema.optional(),
   startDate: z

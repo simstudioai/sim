@@ -287,7 +287,14 @@ Trigger workflow when an item is deleted from a Webflow CMS collection (requires
 | `collectionId` | string | The collection ID where the item was deleted |
 | `payload` | object |  |
 |   ↳ `id` | string | The ID of the deleted item |
-|   ↳ `deletedOn` | string | Timestamp when the item was deleted |
+|   ↳ `deletedOn` | string | Not sent by Webflow; always empty |
+|   ↳ `cmsLocaleId` | string | CMS locale ID |
+|   ↳ `lastPublished` | string | Last published timestamp |
+|   ↳ `lastUpdated` | string | Last updated timestamp |
+|   ↳ `createdOn` | string | Timestamp when the item was created |
+|   ↳ `isArchived` | boolean | Whether the item is archived |
+|   ↳ `isDraft` | boolean | Whether the item is a draft |
+|   ↳ `fieldData` | object | The field data of the deleted item |
 
 </ReferenceDetails>
 

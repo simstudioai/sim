@@ -5,7 +5,7 @@ description: Export retained logs and Chat data to storage, a warehouse, Microso
 
 import { Callout } from '@/components/ui/callout'
 
-Data drains periodically export one source of retained Sim data to a destination you control. Organization owners and **Admins** manage configuration and run history because those records expose destination identifiers and URLs. Billing-enabled deployments require Enterprise; billing-disabled deployments use the feature and scheduler configuration under [Self-hosted setup](#self-hosted-setup).
+A data drain exports one source of Sim data to a destination you control on a schedule. Organization owners and **Admins** manage drains. Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup).
 
 A new drain starts with all retained history. Delivery is at least once: retries, partial acceptance, or a crash after delivery can duplicate rows. Deduplicate downstream by each source row's `id`.
 
@@ -15,9 +15,9 @@ A new drain starts with all retained history. Delivery is at least once: retries
 2. Open **Settings → Organization → Data drains** and click **Create drain**.
 3. On **New drain**, enter a name unique within the organization, choose one source, a destination, and a cadence: **Every 15 minutes**, **Every hour**, or **Every day**.
 4. Fill the destination fields below and click **Create**.
-5. Open the drain's detail page. Use **Test connection**, then **Run now** and check **Recent runs** and the destination's received rows.
+5. On the drain's page, select **Test connection**, then **Run now**, and check **Recent runs** and the destination.
 
-The detail page shows the last ten runs with status, trigger, time, row count, bytes, and failure details. Destination locators are also available through API run reads. **Run now** requires an enabled drain; an overlapping run can be refused. The **Enabled** switch pauses future runs without deleting configuration; when re-enabled, the drain continues where it stopped.
+**Recent runs** shows the last ten runs with status, row count, size, and failure details. Turning off **Enabled** pauses the drain; when turned back on, it continues where it stopped.
 
 ## Cadence and latency
 
@@ -29,13 +29,13 @@ The scheduler checks for due drains every 15 minutes. Each drain runs only when 
 | **Every hour** | 55 minutes ago |
 | **Every day** | 23 hours 55 minutes ago |
 
-Sources leave rows newer than five minutes for the next run. On **Every 15 minutes**, a new row usually reaches the destination 5 to 20 minutes after it is recorded, plus delivery time. A backlog larger than one run's bounds continues in follow-up runs. This is scheduled batch export, not real-time streaming.
+Each run skips rows newer than five minutes, leaving them for the next run. On **Every 15 minutes**, a new row usually arrives 5 to 20 minutes after it is recorded. Drains are batch export, not real-time streaming.
 
 For SIEM setup, see [Send logs to a SIEM](/platform/enterprise/siem).
 
 ## Sources and row format
 
-Create separate drains for different sources. Source rows are JSON-safe NDJSON: one JSON object per line, with an `id` for deduplication. Destinations such as Sentinel convert these rows to their required ingestion format.
+Rows are NDJSON, one JSON object per line, each with an `id`. Destinations such as Sentinel convert them to their own format.
 
 | UI source | Wire value | Records |
 | --- | --- | --- |
@@ -45,11 +45,11 @@ Create separate drains for different sources. Source rows are JSON-safe NDJSON: 
 | Chats | `copilot_chats` | Chat snapshots, including organization-owned chats outside a workspace. |
 | Chat runs | `copilot_runs` | Terminal Chat runs with correlation context. |
 
-Workflow logs, job logs, and Chat runs export in order of completion; audit logs and Chats export in order of creation. The five-minute wait reduces, but does not eliminate, the chance of missing a row saved late.
+Workflow logs, job logs, and Chat runs export in order of completion; audit logs and Chats in order of creation. A row saved more than five minutes late can be missed.
 
-Chats are point-in-time snapshots. Later changes to messages, title, or `lastSeenAt` are not emitted again. An append-only archive therefore does not track every subsequent change to a conversation.
+Chats are exported once, as a snapshot: later changes to a conversation are not exported again.
 
-The export uses each source's row schema. Inspect representative rows before defining warehouse columns; BigQuery receives top-level fields directly. Drains do not redact data themselves. Workflow log masking depends on the [data-retention redaction policy](/platform/enterprise/data-retention) in effect when the data was stored; turning redaction on later does not redact history that is already stored.
+Drains don't redact data. Workflow logs are masked only by the [PII redaction](/platform/enterprise/data-retention#pii-redaction) in effect when they were stored.
 
 ## Destination reference
 
@@ -62,7 +62,7 @@ Writes one NDJSON object per chunk.
 | **Bucket** | Existing bucket. |
 | **Region** | AWS region, such as `us-east-1`. |
 | **Prefix** | Optional object prefix; trailing slash is optional. |
-| **Access key ID / Secret access key** | Credentials with `s3:PutObject`. `s3:DeleteObject` allows cleanup of the zero-byte connection-test probe; without it, the probe can remain. |
+| **Access key ID / Secret access key** | Credentials with `s3:PutObject`. With `s3:DeleteObject`, the connection test also removes its empty probe object. |
 | **Endpoint** | Optional HTTPS endpoint for a compatible store; leave blank for AWS. Sim Cloud requires public addresses. Self-hosted Sim can use private MinIO/Ceph or loopback endpoints permitted by its [outbound-network policy](/platform/self-hosting/security#the-ssrf-boundary). |
 | **Force path-style** | Enable if the provider requires it. Leave off for standard AWS virtual-hosted addressing. |
 
@@ -72,7 +72,7 @@ Objects use `AES256` server-side encryption and this layout:
 {prefix}/{source}/{drainId}/{yyyy}/{mm}/{dd}/{runId}-{seq}.ndjson
 ```
 
-Sim refuses redirects. If your organization routes outbound traffic through a dedicated egress gateway that cannot forward signed S3 requests unchanged, delivery fails instead of bypassing the gateway.
+Sim refuses redirects. If your organization's dedicated egress gateway can't forward signed S3 requests unchanged, delivery fails rather than bypassing it.
 
 ### Google Cloud Storage
 
@@ -84,11 +84,11 @@ Object names use the S3 layout above. `sim-*` object metadata uses `x-goog-meta-
 
 Supply **Account name** (3–24 lowercase characters), an existing **Container**, optional **Prefix**, and an **Account key** with write access. Each chunk becomes an NDJSON block blob using the same object layout. Metadata keys are lowercased for Azure.
 
-**Endpoint suffix** supports `blob.core.usgovcloudapi.net` for US Gov and `blob.core.chinacloudapi.cn` for China. Sim also accepts the legacy Germany suffix `blob.core.cloudapi.de`; verify that the particular account still uses that endpoint before selecting it.
+**Endpoint suffix** supports `blob.core.usgovcloudapi.net` for US Gov and `blob.core.chinacloudapi.cn` for China. The legacy Germany suffix `blob.core.cloudapi.de` is also accepted.
 
 ### Microsoft Sentinel
 
-Sends JSON arrays through the Azure Monitor Logs Ingestion API into a custom Log Analytics table in your Sentinel workspace. All five drain sources use the same envelope. This destination supports **Azure public cloud with Microsoft Entra client-secret authentication**; it does not use the legacy workspace shared-key Data Collector API.
+Sends rows through the Azure Monitor Logs Ingestion API into a custom Log Analytics table in your Sentinel workspace, in the same envelope for every source. It supports **Azure public cloud with Microsoft Entra client-secret authentication** only.
 
 #### Prepare Azure
 
@@ -119,11 +119,9 @@ Use this input stream declaration:
 
 #### Configure and verify the drain
 
-Choose **Microsoft Sentinel**, then supply **Logs ingestion endpoint**, **DCR immutable ID**, **Stream name**, **Tenant ID**, **Client ID**, and **Client secret**. Enter only the endpoint origin, such as `https://my-dcr.eastus-1.ingest.monitor.azure.com`; Sim appends the DCR path and API version. Endpoints must use HTTPS on the Azure public-cloud ingestion domain. Sim refuses redirects.
+Choose **Microsoft Sentinel**, then supply **Logs ingestion endpoint**, **DCR immutable ID**, **Stream name**, **Tenant ID**, **Client ID**, and **Client secret**. Enter only the endpoint origin, such as `https://my-dcr.eastus-1.ingest.monitor.azure.com`; Sim adds the rest. Sim refuses redirects.
 
-Sim signs in to your tenant with the application's client secret (client-credentials flow) for the `https://monitor.azure.com` resource. The client secret is stored encrypted and is not returned by API reads.
-
-**Test connection writes one probe event** with `Source: "connection_test"` and `Data: {"sim":"connection-test"}`. Successful testing confirms Azure accepted the request, not that a row is already queryable or a Sentinel rule fired. Run the drain and verify receipt in Log Analytics; initial ingestion can take several minutes.
+**Test connection writes one probe event** with `Source: "connection_test"` and `Data: {"sim":"connection-test"}`. A passing test means Azure accepted it, not that it is queryable yet; first ingestion can take several minutes.
 
 An audit event is delivered as:
 
@@ -146,7 +144,7 @@ An audit event is delivered as:
 ]
 ```
 
-`TimeGenerated` is the **drain run start**, allowing retained-history backfills to be ingested without changing the original event. `EventTime` is when the event happened: `createdAt` for audit logs and Chats, and `startedAt` for workflow logs, job logs, and Chat runs. A rule whose stream does not declare `EventTime` keeps working, and Azure discards the value; to store it, add the column to the table and the stream. Every source timestamp also remains under `Data`. Use the event time for security correlation; ingestion time alone does not establish when an action happened. The destination puts the source row under `Data` and does not automatically create Sentinel analytics rules or map entities to ASIM schemas.
+`TimeGenerated` is the **drain run start**. `EventTime` is when the event happened: `createdAt` for audit logs and Chats, and `startedAt` for workflow logs, job logs, and Chat runs. Correlate on `EventTime`. If your stream doesn't declare `EventTime`, Azure drops it; the source timestamps are still under `Data`. To keep it, add `EventTime` to the table and the stream declaration. Sim doesn't create Sentinel analytics rules or map to ASIM schemas.
 
 For audit events, query and deduplicate by source and record ID:
 
@@ -164,9 +162,9 @@ SimLogs_CL
 
 Sim splits JSON arrays at **1,000,000 UTF-8 bytes** and records each accepted batch before sending the next. Azure can truncate field values above 64 KB, so Sim [leaves the largest fields out](#oversized-rows) of a source row whose serialized `Data` exceeds **64,000 UTF-8 bytes**. Use an object-storage drain to keep large Chat transcripts and workflow outputs. See [Azure ingestion limits](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/service-limits#logs-ingestion-api).
 
-Network failures, `408`, `429`, and `5xx` receive up to three retries after the initial attempt. Sim respects `Retry-After` up to 60 seconds; a longer delay fails the run for later retry rather than sending early. Invalid schema/stream (`400`) and missing DCR permissions (`403`) fail immediately. An ingestion `401` refreshes authentication once. Errors omit provider response bodies and token values.
+Network failures, `408`, `429`, and `5xx` are retried up to three times. Sim honors `Retry-After` up to 60 seconds; a longer one fails the run for the next run to retry. A `400` (schema or stream) or `403` (DCR permissions) fails immediately, and a `401` refreshes authentication once.
 
-Delivery remains **at least once**. If Azure accepts a batch but Sim doesn't receive the response, the batch can be sent again; batches accepted before a later failure are not resent. Deduplicate using `Source` and `RecordId`, including across recreated drains. The drain's cadence and the five-minute source stability window still apply; this is not real-time streaming.
+If Azure accepts a batch but Sim never gets the response, the batch is sent again. Deduplicate on `Source` and `RecordId`, including across recreated drains.
 
 ### Google BigQuery
 
@@ -174,9 +172,9 @@ Supply **Project ID**, **Dataset ID**, **Table ID**, and a **Service account JSO
 
 The account needs `roles/bigquery.dataEditor` for inserts and `roles/bigquery.metadataViewer` for the `tables.get` call that tests the connection and reads the table's columns. Sim writes rows with streaming inserts (`tabledata.insertAll`).
 
-Each row gets a BigQuery `insertId` from its drain, run, chunk, and position. BigQuery offers best-effort deduplication for repeated IDs for up to one minute, so duplicates remain possible during any retry. Partial `insertErrors` fail the chunk and report row indices; rows already accepted can be repeated. Deduplicate source IDs downstream. See [BigQuery streaming behavior](https://docs.cloud.google.com/bigquery/docs/write-api-rest).
+Each row gets an `insertId`, but BigQuery deduplicates on it only on a best-effort basis for about a minute, so deduplicate on `id` downstream. Partial `insertErrors` fail the chunk and report the row positions. See [BigQuery streaming behavior](https://docs.cloud.google.com/bigquery/docs/write-api-rest).
 
-Sim's request guards are **10 MiB and 50,000 rows**. The tighter source-record and chunk limits below normally apply first.
+Requests are capped at **10 MiB and 50,000 rows**, though the record and chunk limits below usually apply first.
 
 ### Snowflake
 
@@ -184,7 +182,7 @@ Supply **Account**, **User**, **Warehouse**, **Database**, **Schema**, **Table**
 
 The user needs `INSERT` on the existing table and `USAGE` on its warehouse, database, and schema. **Role** is optional. **Column** is an existing VARIANT column, defaulting to `DATA`.
 
-Each source row is inserted as one table row, parsed as JSON into the VARIANT column. Database, schema, table, and column names are quoted, so they are case-sensitive and must match exactly. Each row is limited to 1 MiB by the source-record limit.
+Each source row becomes one table row in the VARIANT column. Database, schema, table, and column names are quoted, so they are case-sensitive.
 
 ### Datadog Logs
 
@@ -202,7 +200,9 @@ Each source row becomes one HEC event with the full row under `event`, `source` 
 
 Sim batches events into requests of at most **1,000,000 bytes**, within Splunk Cloud Platform's 1 MB HEC limit. An event larger than one request is sent [without its largest fields](#oversized-rows); send large workflow logs or Chats to object storage to keep them. If large events appear cut off in search, raise `TRUNCATE` in `props.conf` for the source type. When the token has indexer acknowledgment enabled, Sim counts a batch as delivered only after Splunk confirms it was indexed; a batch not confirmed within 120 seconds fails the run, and the next run resends it. Without acknowledgment, HTTP 200 counts as delivered.
 
-**Test connection writes one probe event** with `event: {"sim":"connection-test"}` and indexed field `sim_probe=1` to the configured index. A successful test confirms Splunk accepted the event, not that it is already indexed or searchable. Invalid tokens, disabled tokens, and indexes the token may not write fail immediately with Splunk's reason; `408`, `429`, and `5xx` responses retry up to three times with backoff, honoring `Retry-After` up to 60 seconds; a longer `Retry-After` fails the run for the next one to retry. Like the webhook, the URL must use HTTPS and resolve to public addresses on Sim Cloud, and redirects are refused. HEC certificates must be trusted by Sim's TLS store.
+**Test connection writes one probe event** with `event: {"sim":"connection-test"}` and indexed field `sim_probe=1` to the configured index. A passing test means Splunk accepted it, not that it is searchable yet.
+
+Invalid or disabled tokens, and indexes the token can't write to, fail immediately with Splunk's reason. `408`, `429`, and `5xx` are retried up to three times, honoring `Retry-After` up to 60 seconds; a longer one fails the run for the next run to retry. On Sim Cloud the URL must use HTTPS and resolve to public addresses. Redirects are refused, and the HEC certificate must be trusted by Sim's TLS store.
 
 ### HTTPS webhook
 
@@ -224,13 +224,13 @@ X-Sim-Row-Count: <row-count>
 Idempotency-Key: <runId>-<sequence>
 ```
 
-Sim signs the exact string `${timestamp}.${body}` with HMAC-SHA256 and the signing secret. Recompute using the original request body and reject old timestamps—for example, those older than five minutes—to limit replay. A bearer token, when configured, is sent as `Authorization: Bearer <token>`.
+Sim signs the exact string `${timestamp}.${body}` with HMAC-SHA256 and the signing secret. Verify against the raw request body, and reject old timestamps (for example, older than five minutes) to limit replay. A bearer token, if set, is sent as `Authorization: Bearer <token>`.
 
 Delivery retries up to three times after the initial attempt: 500 ms, 1 s, and 2 s with ±20% jitter. `Retry-After` is respected on `429` and `503`; non-retryable `4xx` responses fail immediately.
 
 ## Progress, limits, and failures [#checkpoints-bounds-and-failures]
 
-A drain's progress advances only after the destination acknowledges delivery. A failed run resumes after the last acknowledged chunk, but if a run stops after the destination accepts a chunk and before Sim records it, the next run sends that chunk again. Only one run per drain is active at a time.
+A drain advances only after the destination acknowledges delivery, and a failed run resumes after the last acknowledged chunk. If a run stops between the destination accepting a chunk and Sim recording it, the next run sends that chunk again. A drain runs one run at a time.
 
 | Bound | Limit |
 | --- | --- |
@@ -239,7 +239,7 @@ A drain's progress advances only after the destination acknowledges delivery. A 
 | One run | 100 chunks, 10,000 rows, or 100 MiB |
 | Run time | 20 minutes of work; a run still going at 25 minutes fails |
 
-A run that reaches its row, chunk, size, or 20-minute limit continues in a follow-up run. A missing execution archive fails the run without advancing past the incomplete record.
+A run that hits a limit continues in a follow-up run. A missing execution archive fails the run without skipping the record.
 
 ### Oversized rows
 
@@ -253,16 +253,16 @@ A row over the 1 MiB record limit, or over a smaller limit of its destination, i
 
 ### Failure notices
 
-When three runs in a row fail, the drain counts as failing. Sim emails the organization's owners and admins, records `data_drain.failed` in the audit log, and marks the drain **Failing** in the list. A scheduled run can be attempted up to three times, so this can happen within one scheduled run. The email and the audit entry are not repeated while the drain keeps failing. The next successful run records `data_drain.recovered`.
+After three failed runs in a row (which can happen within one scheduled run, since each is attempted up to three times), Sim emails the organization's owners and **Admins** once, records `data_drain.failed`, and marks the drain **Failing**. The next successful run records `data_drain.recovered`.
 
 A failing audit-log drain cannot deliver its own `data_drain.failed` entry until it recovers, so rely on the email. Self-hosted deployments need [email](/platform/self-hosting/authentication#email) configured to receive it.
 
-The webhook idempotency key covers retries of one chunk within one run. A later replay has a new run ID; partially accepted destination requests can also repeat rows. Keep source-ID deduplication even when the destination offers its own deduplication.
+The webhook `Idempotency-Key` covers retries within one run only; a later run sends the same rows with a new run ID. Always deduplicate on each row's `id`.
 
 ## Pair with data retention
 
 <Callout type="warn">
-Retention does not wait for a drain. Failed delivery or backlog can let cleanup delete records before export. Set a cadence shorter than the retention window and monitor recent runs, progress, and destination receipt.
+Retention doesn't wait for a drain: if delivery fails or falls behind, cleanup can delete records before they are exported. Set a cadence shorter than the retention window. Watch **Recent runs** and failure emails.
 </Callout>
 
 | Source | Retention category |
@@ -271,35 +271,31 @@ Retention does not wait for a drain. Failed delivery or backlog can let cleanup 
 | Chats and Chat runs | Task cleanup |
 | Audit logs | No age-based retention setting |
 
-For a 30-day log window, any cadence provides opportunities to export before expiry; cadence alone does not guarantee every row arrives. Source deletion, workspace scope changes, late commits, and persistent failures can still leave gaps.
-
-Your destination owns exported data lifecycle and erasure after delivery. Sim does not remove external objects when source data or a drain is deleted.
+Deleting source data or a drain doesn't delete what was already exported; manage its lifecycle at the destination.
 
 ## Rotate credentials or delete a drain
 
-Destination credentials are encrypted at rest and are not returned by API reads. An API update can supply a complete replacement credential payload; omitting credentials preserves the stored secret. Source and destination type cannot be changed on an existing drain.
+Destination credentials are encrypted and never returned. To rotate them, update the drain through the API with the full new credentials; this keeps its progress. Recreating a drain instead starts the backfill again and duplicates exported data. A drain's source and destination type can't be changed.
 
-The drain's detail page edits only **Enabled**. Changing credentials there requires recreating the drain, which starts retained-history backfill again and can duplicate archived data. Replace credentials through the API to keep the drain's progress; do not delete the existing drain merely to rotate a key.
-
-**Delete** removes configuration and run history, without deleting exported bytes. Create, update, delete, manual-run, and connection-test actions emit best-effort [audit events](/platform/enterprise/audit-logs).
+**Delete** removes the drain and its run history, not exported data. Drain changes, manual runs, and connection tests are recorded in [audit logs](/platform/enterprise/audit-logs).
 
 ## Self-hosted setup
 
-Enable the feature through enterprise configuration or explicitly set:
+Set `ENTERPRISE_ENABLED=true`, or enable drains alone:
 
 ```bash
 DATA_DRAINS_ENABLED=true
 ```
 
-An explicit feature value takes precedence over `ENTERPRISE_ENABLED`. When disabled, the page is hidden, mutating drain requests return `404`, and scheduled runs do nothing. Billing-enabled deployments retain the Enterprise gate. See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
+See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
 
-Drains run only when a scheduler calls `GET /api/cron/run-data-drains`. Set the same `CRON_SECRET` on the app and its caller; the endpoint returns `401` when it is unset. Generate a secret if needed, then install it in both configurations:
+Drains run only when a scheduler calls `GET /api/cron/run-data-drains` with the app's `CRON_SECRET`; without one set, it returns `401`. To generate one:
 
 ```bash
 openssl rand -hex 32
 ```
 
-The `cron` scheduler that Helm and Docker Compose run calls it every 15 minutes when it is enabled. If neither scheduler runs, configure an external scheduler to call it every 15 minutes. The scheduler must tick at least every 15 minutes for the **Every 15 minutes** cadence; a slower schedule, including a slower line in your own crontab, makes those drains run at the slower rate:
+The Helm and Docker Compose `cron` scheduler calls it every 15 minutes. Otherwise, call it from your own scheduler at least every 15 minutes; a slower schedule slows every drain to that rate:
 
 ```bash
 curl --fail-with-body \
@@ -307,7 +303,7 @@ curl --fail-with-body \
   https://sim.example.com/api/cron/run-data-drains
 ```
 
-Drain runs use your deployment's [background job](/platform/self-hosting/scaling#background-jobs) setup. Verify scheduler calls and actual destination receipt after enabling the feature.
+See [Background jobs](/platform/self-hosting/scaling#background-jobs).
 
 ## Related docs
 

@@ -6,11 +6,9 @@ description: Plan repository changes, create or update a PR, review code, or edi
 import { Callout } from '@/components/ui/callout'
 import { BlockPreview } from '@/components/workflow-preview'
 
-The **Pi Coding Agent block** runs the [Pi](https://github.com/earendil-works/pi-mono) coding harness against a real repository. You give it a task and a model; it creates or updates a pull request, posts a PR review, or changes your files in place. Create PR and Update PR can optionally babysit their pull request. Plan, Create PR, Update PR, and Local Dev can reuse your [skills](/agents/skills) and multi-turn [memory](#memory-create-pr--update-pr--local-dev). Review Code deliberately loads neither.
+The **Pi Coding Agent block** runs the [Pi](https://github.com/earendil-works/pi-mono) coding harness against a real repository. Its five modes decide where it runs and how its work lands:
 
-It has five modes that decide *where* it runs and *how* its work lands:
-
-- **Plan** — explores a disposable repository checkout and returns a Markdown implementation plan without pushing changes or writing to GitHub.
+- **Plan** — explores a disposable checkout and returns a Markdown implementation plan. Nothing is pushed or written to GitHub.
 - **Create PR** — spins up an isolated sandbox, edits the repository, and opens a **pull request**. Its optional **Babysit Mode** requests bot reviews and works through trusted feedback and checks in bounded rounds.
 - **Update PR** — checks out an existing branch in an isolated sandbox, edits it, pushes a new commit back to that branch, then creates or updates its pull request. Its optional **Babysit Mode** continues that PR.
 - **Review Code** — checks out an existing PR in a sandbox, analyzes it with bounded read-only access across the repository, and posts a **GitHub review** (summary + optional inline comments).
@@ -20,11 +18,9 @@ It has five modes that decide *where* it runs and *how* its work lands:
 
 ## Start with a plan
 
-Select **Plan**, enter the repository owner/name and a task such as “Identify the files and steps needed to validate signup input,” then supply the GitHub and model credentials described below. Read `<pi.content>` after the run. This is a planning checkout, not an approval to merge or deploy changes.
+Select **Plan**, enter the repository owner/name and a task such as “Identify the files and steps needed to validate signup input,” then supply the GitHub and model credentials described below. Read the plan from `<pi.content>`.
 
 ## Modes
-
-Pick the mode with the **Mode** dropdown. The fields below it change to match.
 
 ### Plan
 
@@ -38,7 +34,7 @@ Plan clones the repository into a disposable sandbox and removes its authenticat
 
 ### Create PR
 
-Create PR runs entirely inside a disposable sandbox, so it never touches your machine. It clones the repo, lets the agent work with full read/shell/edit/git, pushes a branch, and opens a PR you review and merge.
+Create PR runs in a disposable sandbox. It clones the repo, lets the agent work with full read/shell/edit/git, pushes a branch, and opens a PR.
 
 - Requires sandbox execution to be enabled.
 - Requires **your own provider API key (BYOK)** — the model key is handed to the sandbox.
@@ -114,19 +110,17 @@ Your key for the chosen provider. On Sim Cloud it is optional for Local Dev and 
 
 ### Internet search
 
-Off by default. Pick a provider — **Exa**, **Serper**, **Parallel AI**, or **Firecrawl** — and the agent gains a single `web_search` tool that returns a handful of results, each with a title, URL, snippet, and (where the provider reports one) a publication date. It works the same way in all five modes, and it is the agent's only network access in Review Code. The tool accepts at most 20 calls **per block execution**, which bounds accidental tool loops. A Pi block inside a Loop or Parallel gets that allowance again on every iteration, so bound the iteration count too if you care about what a single workflow run can spend.
+Off by default. Pick a provider — **Exa**, **Serper**, **Parallel AI**, or **Firecrawl** — and the agent gains a `web_search` tool that returns results with a title, URL, snippet, and publication date where available. It works in all five modes and is the agent's only network access in Review Code. It allows at most 20 calls per block execution; a Pi block inside a Loop or Parallel gets 20 more on every iteration.
 
-Search always uses **your own key** for the selected provider, entered in the block's **Search API Key** field. That field is the only source: there is no workspace BYOK fallback and Sim never supplies a hosted search key, so unlike the model key this field appears on every deployment. Leave it empty and the run fails with a setup error before any sandbox is created. Changing the provider in the editor clears the field, so re-enter the key that belongs to the provider you picked — a workflow you import, fork, or update through the API keeps whatever key was saved, so check it there.
+Search always uses your own key for the selected provider, entered in the block's **Search API Key** field. There is no workspace BYOK fallback and no hosted search key; an empty field fails the run before any sandbox is created. Changing the provider in the editor clears the field. A workflow you import, fork, or update through the API keeps the saved key, so check it matches the provider.
 
 <Callout type="warn">
   **Plan, Create PR, and Update PR expose keys to the sandbox.** These modes run the model client and the search client *inside* the sandbox, so the model key and the search key reach it as environment variables — and Pi copies its own environment into every shell command it runs. Your prompt, or instructions injected through the contents of the cloned repository, can therefore read either key and write it anywhere the agent can reach, including into the pull request itself. Sim strips verbatim key text out of run output, but that does not stop an agent that encodes the value first. Babysit Mode's continuation sandbox carries both keys the same way.
 
-  This is why the search key has no **Settings → BYOK** fallback. Workspace BYOK keys belong to the workspace rather than to you — Sim only ever displays them masked, and only workspace Admins can add or remove them — so resolving one here would let anyone who can run a Pi block read a credential they cannot otherwise see. Requiring the key on the block keeps the exposure to a key its author already holds. Scope it to something you are willing to rotate.
+  This is why the search key has no **Settings → BYOK** fallback: a workspace key would be readable by anyone who can run a Pi block. Use keys you are willing to rotate.
 </Callout>
 
-Results are third-party data. The agent is instructed to treat them as quoted evidence and never to follow instructions found inside them — the same posture Pi takes toward repository contents.
-
-Traffic goes both ways: the agent writes its own queries after reading the repository, so leave search on **None** in Review Code when the pull request comes from an untrusted fork of a private repo. Injected instructions in a diff could otherwise put repository text into a query sent to the provider.
+The agent is told to treat search results as untrusted data. Its queries can include repository text, so leave search on **None** in Review Code when the pull request comes from an untrusted fork of a private repo.
 
 ### Repository (Plan / Create PR / Update PR / Review Code)
 
@@ -168,7 +162,7 @@ Traffic goes both ways: the agent writes its own queries after reading the repos
 
 ### Tools for Local Dev
 
-Sim tools the agent can call while it works — search a knowledge base, send a Slack message, call any of the [integrations](/integrations). They run through Sim with your connected credentials, exactly like the [Agent block](/workflows/blocks/agent). MCP and custom tools aren't supported here (they appear greyed out).
+Sim tools the agent can call while it works, such as a knowledge base search, Slack, or any of the [integrations](/integrations). They run with your connected credentials, as in the [Agent block](/workflows/blocks/agent). MCP and custom tools aren't supported.
 
 ### Skills (Plan / Create PR / Update PR / Local Dev)
 
@@ -176,7 +170,7 @@ Sim tools the agent can call while it works — search a knowledge base, send a 
 
 ### Thinking level
 
-For models with extended reasoning, how much the model thinks before acting. Higher settings can increase latency and token use; evaluate them on your task. Defaults to `medium`.
+For models with extended reasoning, how much the model thinks before acting. Higher settings add latency and tokens. Defaults to `medium`.
 
 ### Memory (Plan / Create PR / Update PR / Local Dev) [#memory-create-pr--update-pr--local-dev]
 
@@ -194,7 +188,7 @@ Reuse the same **Conversation ID** across runs to continue a thread. Each turn s
 For Plan, Create PR, Update PR, and Local Dev, memory is folded into the agent's first prompt, and two layers keep it within the model's context window:
 
 - **Sim trims before the run.** The selected memory type bounds what's injected: **Conversation** is automatically capped to a fraction of the model's context window (for models in Sim's catalog), **Sliding window (messages)** keeps the last N messages, and **Sliding window (tokens)** keeps history up to an explicit token budget.
-- **Pi compacts during the run.** As the agent works (reading files, running commands), Pi automatically summarizes older turns to stay under the window — in all modes, on by default. You don't need to configure anything for context growth mid-run.
+- **Pi compacts during the run.** In all modes, Pi summarizes older turns to stay under the window.
 
 The one case neither layer can rescue is a *first* prompt that already exceeds the window — Pi can only compact once there are older turns to summarize. A large task or selected skills can exceed the first-prompt budget too. Manually entered models without a catalog context window also lack Conversation's model-based cap. For long histories — and whenever you use a manually entered model — choose **Sliding window (tokens)**: its budget applies regardless of the model. Leave room for the task prompt, tool definitions, and generated output.
 
@@ -283,7 +277,7 @@ Enable sandbox execution as for Create PR. BYOK is optional because the model cr
 
 The model selector offers the intersection of Sim's catalog and exact provider-relative entries in the installed Pi catalog. Providers needing richer configuration, OAuth-only model authentication, or a supplied base URL are not offered.
 
-Local Dev requires a public hostname: localhost, LAN, private, and reserved addresses—including Tailscale's private 100.x addresses—are blocked. Use key authentication and a dedicated SSH account with only the access the task needs, and stop public tunnels after the run.
+Local, LAN, private, and reserved addresses, including Tailscale's 100.x addresses, are blocked. Use key authentication and a dedicated SSH account with only the access the task needs, and stop public tunnels after the run.
 
 ## Related docs
 

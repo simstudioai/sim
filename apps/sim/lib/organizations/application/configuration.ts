@@ -213,7 +213,7 @@ export const updateOrganizationDataRetention = defineOrganizationConfigurationUs
     if (isBillingEnabled && !(await isOrganizationOnEnterprisePlan(input.organizationId))) {
       throw new OrchestrationError(
         'forbidden',
-        'Data Retention is available on Enterprise plans only'
+        'Data retention is available on Enterprise plans only'
       )
     }
     const meetingsEnabled = await isMeetingsEnabled(input.organizationId)

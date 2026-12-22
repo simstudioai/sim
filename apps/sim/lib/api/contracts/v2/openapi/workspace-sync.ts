@@ -29,8 +29,8 @@ import {
 import { defineOpenApiRoute } from '@/lib/api/openapi/types'
 import { selectorOperations } from '@/lib/selectors/application/operations'
 import { workflowOperations } from '@/lib/workflows/application/operations'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
 import { workspaceOperations } from '@/lib/workspaces/operations/operations'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
 
 const FORKING_REQUIREMENT =
   'Billing-enabled deployments require Enterprise. Billing-disabled deployments require forking to be enabled by deployment feature configuration, such as `FORKING_ENABLED`.'
@@ -749,7 +749,7 @@ export const workspaceSyncOpenApiRoutes = [
       applicationOperation: selectorOperations.execute,
       operationId: 'listSelector',
       summary: 'List selector options',
-      description: `List authorized workspace configuration choices using the selector key and context from an import or sync preview. Requires workspace read access. Missing OAuth connections require human authorization. Keep workspace, selector, context, and search unchanged while paging; a changed provider page returns \`409\` and requires restarting without a cursor. Provider pages above 8 MiB return \`413\`; narrow the search. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `List authorized workspace configuration choices using the selector key and context from an import or sync preview. Requires workspace read access. Missing OAuth connections require human authorization. Keep workspace, selector, context, and search unchanged while paging; a changed provider page returns \`409\` and requires restarting without a cursor. Provider pages above 8 MiB return \`413\`; narrow the search. A context or capability the selector does not support returns \`400\`; when the request itself is the cause, \`details.reason\` says why and \`details.fields\` names the fields. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Workspace Sync'],
       errors: [...RESOURCE_CONFLICT_ERRORS, 'PayloadTooLarge'],
       success: {
@@ -783,7 +783,7 @@ export const workspaceSyncOpenApiRoutes = [
       applicationOperation: selectorOperations.execute,
       operationId: 'getSelector',
       summary: 'Get selector option',
-      description: `Get an authorized configuration choice by provider ID and declared context with workspace read access. Returns \`data: null\` when the option is absent from complete results. Truncated results or pagination limits that prevent verification return \`413\`; a list-only lookup checks at most 100 pages or 10,000 options. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Get an authorized configuration choice by provider ID and declared context with workspace read access. Returns \`data: null\` when the option is absent from complete results. Truncated results or pagination limits that prevent verification return \`413\`; a list-only lookup checks at most 100 pages or 10,000 options. A context or capability the selector does not support returns \`400\`; when the request itself is the cause, \`details.reason\` says why and \`details.fields\` names the fields. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Workspace Sync'],
       errors: [...RESOURCE_CONFLICT_ERRORS, 'PayloadTooLarge'],
       success: {

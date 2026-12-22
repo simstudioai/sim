@@ -10,8 +10,8 @@ import { generateId, generateShortId } from '@sim/utils/id'
 import { escapeRegExp } from '@sim/utils/string'
 import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
+import { getAccessRequestTargetKey } from '@/lib/access-requests/targets'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
-import { getAccessRequestTargetKey } from '@/ee/access-requests/lib/targets'
 import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
 
 /**

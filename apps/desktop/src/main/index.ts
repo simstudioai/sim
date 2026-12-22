@@ -52,6 +52,7 @@ import {
 import {
   canReportPanelBounds,
   capturePanelSnapshot as captureBrowserAgentPanelSnapshot,
+  isPanelHeld as isBrowserPanelHeld,
   setPanelBounds as setBrowserAgentPanelBounds,
   setPanelOccluded as setBrowserAgentPanelOccluded,
 } from '@/main/browser-agent/panel'
@@ -790,7 +791,7 @@ function main(): void {
       if (!enabled) {
         void terminal.stopAgentCommands().then(() => {
           // Switched back on while the commands stopped: the shells opened since are the user's.
-          if (!desktopSettings.getPreferences().terminalEnabled) terminal.dispose()
+          if (!desktopSettings.getStoredPreferences().terminalEnabled) terminal.dispose()
         })
       }
       desktopExecutor.refreshRegistration()
@@ -829,12 +830,12 @@ function main(): void {
   })
 
   const sleepBlocker = createSleepBlocker({
-    enabled: () => desktopSettings.getPreferences().preventSleepWhileRunning ?? true,
+    enabled: () => desktopSettings.getStoredPreferences().preventSleepWhileRunning ?? true,
     powerSaveBlocker,
   })
 
   const approvalNotifier = createApprovalNotifier({
-    preferences: () => desktopSettings.getPreferences(),
+    preferences: () => desktopSettings.getStoredPreferences(),
     focusedChatId: () => {
       const win = focusedAppWindow()
       if (!win) return null
@@ -851,7 +852,7 @@ function main(): void {
     userDataPath,
     origin: appOrigin,
     appSession: ensureAppSession,
-    preferences: () => desktopSettings.getPreferences(),
+    preferences: () => desktopSettings.getStoredPreferences(),
     accountDataAvailable,
     onApprovals: (items) => approvalNotifier.update(items),
     onBusyChange: (busy) => {
@@ -865,7 +866,7 @@ function main(): void {
     // stopped, as the launch sweep stops a previous process's.
     onResultNotDelivered: (toolCallId) => void terminal.stopUndeliveredRun(toolCallId),
     runner: createDesktopToolRunner({
-      preferences: () => desktopSettings.getPreferences(),
+      preferences: () => desktopSettings.getStoredPreferences(),
       accountDataAvailable,
       browser: {
         executeTool: executeAgentBrowserTool,
@@ -943,7 +944,7 @@ function main(): void {
         openMainWindow: (route) => void openMainWindowAt(route),
         onTrayChanged: () => tray?.refreshMeeting(),
         onMenuChanged: () => refreshApplicationMenu(),
-        preferences: () => desktopSettings.getPreferences(),
+        preferences: () => desktopSettings.getStoredPreferences(),
         panelHost,
       })
     : undefined
@@ -1286,7 +1287,7 @@ function main(): void {
         },
       },
       {
-        getDirectory: () => desktopSettings.getPreferences().browserDownloadDirectory,
+        getDirectory: () => desktopSettings.getStoredPreferences().browserDownloadDirectory,
       },
       { origin: processOrigin, session: ensureAppSession() },
       localFilesystem
@@ -1331,22 +1332,30 @@ function main(): void {
         },
         setBounds: (sender, bounds, anchor, scopeId) => {
           const win = windowForContents(sender)
-          if (!win) return
+          if (!win) return false
           // A second window can keep reporting its old panel rect after this
           // task was soft-deleted elsewhere. Bounds are a heartbeat, not a
           // task-open signal, so they must never clear the suspension
           // tombstone and recreate the closed WebContents.
-          if (bounds !== null && isBrowserScopeSuspended(scopeId)) return
+          if (bounds !== null && isBrowserScopeSuspended(scopeId)) return false
           // A window may have become focused without its chat changing, so no
           // renderer activation effect reran. Its live bounds lease is the
-          // authoritative signal to move the singleton compositor now.
-          if (bounds !== null && focusedAppWindow() === win) {
+          // authoritative signal to move the singleton compositor now. A
+          // background window may take it too while no window holds it, so a
+          // second window that opened a chat without a browser does not leave
+          // this one blank. Once one window holds it the others are refused,
+          // so background windows cannot pass it back and forth.
+          const focused = focusedAppWindow() === win
+          if (bounds !== null && (focused || !isBrowserPanelHeld())) {
             activateAgentBrowserScope(scopeId)
           }
           if (bounds !== null && !canReportPanelBounds(win, focusedAppWindow(), scopeId)) {
-            return
+            // Another window holds the browser. A focused window always takes
+            // it, so only a background one is told it is displaced.
+            return !focused
           }
           setBrowserAgentPanelBounds(bounds, win, anchor, scopeId)
+          return false
         },
         setFocused: (sender, focused, scopeId) => {
           const win = windowForContents(sender)
@@ -1448,7 +1457,7 @@ function main(): void {
     })
     installDocumentationHelpSearch()
     setTrayEnabled(config.get('trayEnabled') ?? true)
-    quickChat.bindShortcut(desktopSettings.getPreferences().quickChatShortcut ?? null)
+    quickChat.bindShortcut(desktopSettings.getStoredPreferences().quickChatShortcut ?? null)
     updater = initUpdater({
       getWindow: getMainWindow,
       events,

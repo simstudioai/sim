@@ -4,7 +4,7 @@ import {
   revokeSlackBotAuthorization,
   validateSlackBotAuthorization,
 } from '@/lib/internal/slack/oauth'
-import { SLACK_SEARCH_SCOPES } from '@/ee/slack-search/lib/constants'
+import { SLACK_SEARCH_SCOPES } from '@/lib/slack-search/constants'
 
 const fetchMock = vi.fn()
 const input = {

@@ -387,12 +387,13 @@ export interface IpcDeps {
   browserPanel: {
     /** Activates the singleton compositor only for the foreground app window. */
     activateScope: (sender: WebContents, scopeId: string) => void
+    /** True when the report was refused because another window holds the browser. */
     setBounds: (
       sender: WebContents,
       bounds: BrowserPanelBounds | null,
       anchor: BrowserPanelAnchor | undefined,
       scopeId: string
-    ) => void
+    ) => boolean
     setFocused: (sender: WebContents, focused: boolean, scopeId: string) => void
     captureSnapshot: (
       sender: WebContents,
@@ -660,6 +661,22 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   const activeLocalFiles = new Map<string, Set<AbortController>>()
   let activeLocalFileCount = 0
   const browserScopeBySender = new WeakMap<WebContents, string>()
+  /** The scope each renderer was last told is showing in another window. */
+  const displacedPanelScopeBySender = new WeakMap<WebContents, string>()
+  /**
+   * Tells a renderer whose panel bounds were refused that another window holds
+   * the one native browser, so it can say so instead of leaving the panel blank.
+   * Repeated while refused, so a reloaded renderer learns it again; cleared once.
+   */
+  const reportPanelDisplaced = (contents: WebContents, scope: string, displaced: boolean) => {
+    const previous = displacedPanelScopeBySender.get(contents)
+    if (!displaced && previous === undefined) return
+    if (displaced) displacedPanelScopeBySender.set(contents, scope)
+    else displacedPanelScopeBySender.delete(contents)
+    if (!contents.isDestroyed()) {
+      contents.send('browser-agent:panel-displaced', displaced, displaced ? scope : previous)
+    }
+  }
   const terminalScopeBySender = new WeakMap<WebContents, string>()
   const browserPendingScopesBySender = new WeakMap<WebContents, Set<string>>()
   const terminalPendingScopesBySender = new WeakMap<WebContents, Set<string>>()
@@ -1452,7 +1469,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       requires: 'browser',
       denied: [],
       handler: (query) =>
-        deps.settings.getPreferences().browserSearchSuggestionsEnabled === false
+        deps.settings.getStoredPreferences().browserSearchSuggestionsEnabled === false
           ? []
           : getSearchSuggestions(query),
     },
@@ -1588,17 +1605,18 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       requires: 'browser',
       passSender: true,
       handler: (sender, raw, rawAnchor, rawScope) => {
-        const scope = activeRendererScope(browserScopeBySender, sender as WebContents, rawScope)
+        const contents = sender as WebContents
+        const scope = activeRendererScope(browserScopeBySender, contents, rawScope)
         if (!scope) return
         const bounds = parsePanelBounds(raw)
-        if (bounds !== undefined) {
-          deps.browserPanel.setBounds(
-            sender as WebContents,
-            bounds,
-            parsePanelAnchor(rawAnchor),
-            scope
-          )
-        }
+        if (bounds === undefined) return
+        const displaced = deps.browserPanel.setBounds(
+          contents,
+          bounds,
+          parsePanelAnchor(rawAnchor),
+          scope
+        )
+        reportPanelDisplaced(contents, scope, displaced)
       },
     },
     'browser-agent:capture-panel-snapshot': {
@@ -2578,7 +2596,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   const featureAllowed = (feature: ChannelFeature | undefined): boolean => {
     if (!feature) return true
     if (!deps.accountDataAvailable()) return false
-    const preferences = deps.settings.getPreferences()
+    const preferences = deps.settings.getStoredPreferences()
     return feature === 'browser' ? preferences.browserEnabled : preferences.terminalEnabled
   }
 

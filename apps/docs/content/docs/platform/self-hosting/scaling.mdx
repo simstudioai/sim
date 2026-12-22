@@ -5,8 +5,6 @@ description: Replicas and connection pooling, the scheduler and its jobs, and he
 
 import { Callout } from '@/components/ui/callout'
 
-This page covers running more than one replica, the scheduler that drives background jobs, and the health checks, logs, and traces to watch.
-
 ## Prerequisites before scaling past one replica
 
 Every replica must reach the same [Redis](/platform/self-hosting/storage#redis), and uploads need shared [object storage](/platform/self-hosting/storage#object-storage): local storage is per pod, and the chart [refuses to render](/platform/self-hosting/storage#more-than-one-app-replica) more than one app replica without it.
@@ -35,7 +33,7 @@ app:
       cpu: 1000m
 ```
 
-The `resources` shown are the chart's defaults; only `replicaCount` needs setting. CPU values may be strings such as `2000m` or plain numbers.
+The `resources` shown are the chart's defaults; only `replicaCount` needs setting.
 
 Local JavaScript workers and in-memory file parsing share the app pod's memory limit, and an OOMKill ends in-flight runs. Measure peak memory and CPU with representative files, concurrency, and sandbox providers, then raise the limit or reduce concurrent work.
 
@@ -91,13 +89,13 @@ A pooler such as **PgBouncer** can separate app replica count from database conn
 
 ### Read replicas
 
-Heavy read paths — log listing, audit logs, dashboard aggregations — can be offloaded:
+Log listing, audit logs, and dashboard aggregations can read from a replica:
 
 ```bash
 DATABASE_REPLICA_URL=postgresql://user:pass@replica-host:5432/simstudio
 ```
 
-Reads fall back to the primary when unset. Per-role overrides exist if different components should use different replicas:
+Unset, reads use the primary. To send components to different replicas, override per role:
 
 | Variable | Applies to |
 |---|---|
@@ -105,7 +103,7 @@ Reads fall back to the primary when unset. Per-role overrides exist if different
 | `DATABASE_REPLICA_URL_WEB` | The web app |
 | `DATABASE_REPLICA_URL_REALTIME` | Realtime |
 
-Read replicas can lag. Recently written logs may briefly be absent from reads routed to a replica. Monitor replication lag and use the primary where immediate visibility is required.
+Replicas can lag, so recently written logs may briefly be missing from replica reads. Monitor replication lag.
 
 ### Sizing
 

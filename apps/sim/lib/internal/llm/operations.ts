@@ -25,14 +25,14 @@ import { resolveVertexAccessToken } from '@/lib/internal/llm/credentials'
 import { LlmOperationError } from '@/lib/internal/llm/errors'
 import type { LlmProviderOperationInput } from '@/lib/internal/llm/input'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
-import type { ToolCallAuditContext } from '@/lib/tool-execution/audit-attribution'
-import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 import {
   assertPermissionsAllowed,
   IntegrationNotAllowedError,
   ModelNotAllowedError,
   ProviderNotAllowedError,
-} from '@/ee/access-control/utils/permission-check'
+} from '@/lib/permission-groups/permission-check'
+import type { ToolCallAuditContext } from '@/lib/tool-execution/audit-attribution'
+import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 import type { StreamingExecution } from '@/executor/types'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import { executeProviderRequest } from '@/providers'

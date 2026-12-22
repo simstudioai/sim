@@ -4,16 +4,15 @@ import { McpError as McpSdkError } from '@modelcontextprotocol/sdk/types.js'
 import { generateShortId } from '@sim/utils/id'
 import { NextResponse } from 'next/server'
 import { DEFAULT_EXECUTION_TIMEOUT_MS, isTimeoutError } from '@/lib/core/execution-limits'
-import {
-  McpDnsResolutionError,
-  McpDomainNotAllowedError,
-  McpSsrfError,
-} from '@/lib/mcp/domain-check'
+import { isMcpEgressRefusal, McpDnsResolutionError } from '@/lib/mcp/domain-check'
 import {
   type McpApiResponse,
   McpConnectionError,
+  McpMissingEnvVarsError,
   McpOauthAuthorizationRequiredError,
+  McpOauthTimeoutError,
   McpServerCooldownError,
+  McpServerUrlRefusedError,
 } from '@/lib/mcp/types'
 import { isMcpTool, MCP } from '@/executor/constants'
 
@@ -157,8 +156,17 @@ export function categorizeMcpServerError(
   if (error instanceof McpDnsResolutionError) {
     return { message: 'Server hostname could not be resolved', status: 502 }
   }
-  if (error instanceof McpSsrfError || error instanceof McpDomainNotAllowedError) {
+  if (isMcpEgressRefusal(error) || error instanceof McpServerUrlRefusedError) {
     return { message: 'Server URL is not allowed by egress policy', status: 403 }
+  }
+  if (error instanceof McpMissingEnvVarsError) {
+    return {
+      message: 'Server configuration references environment variables that are not set',
+      status: 400,
+    }
+  }
+  if (error instanceof McpOauthTimeoutError) {
+    return { message: 'Authorization server timed out', status: 504 }
   }
   return null
 }

@@ -10,7 +10,7 @@ import { walkModelCandidates } from '@/executor/utils/model-fallbacks'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import type { SerializedBlock } from '@/serializer/types'
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 vi.mock('@/providers/utils', () => providersUtilsMock)
 vi.mock('@/lib/internal/llm/bedrock-credential', () => llmBedrockCredentialMock)
 

@@ -46,7 +46,6 @@ import type {
 import {
   app,
   Menu,
-  nativeTheme,
   session as electronSession,
   shell,
   systemPreferences,
@@ -79,6 +78,7 @@ import {
   isPanelVisible,
   layout,
   migratePanelScope,
+  PAGE_CANVAS_COLOR,
   panelUpdateAllowed,
   panelWindow,
   setAgentView,
@@ -1367,7 +1367,6 @@ export function initSession(
       const scopeId = getActiveBrowserScopeId()
       return scopeId ? withBrowserScope(scopeId, activeTab) : null
     },
-    backgroundColor: browserBackgroundColor,
     restoreActiveScope: () => {
       const scopeId = getActiveBrowserScopeId()
       if (!scopeId) return
@@ -3045,7 +3044,7 @@ function initializeTabView(
   scopeId: string,
   appOrigin?: string
 ): WebContentsView {
-  view.setBackgroundColor(browserBackgroundColor())
+  view.setBackgroundColor(PAGE_CANVAS_COLOR)
   const contents = view.webContents
   registerAgentWebContents(contents, appOrigin, browserPermissions)
   if (appOrigin) {
@@ -3560,32 +3559,12 @@ function clearAutomationIndicatorsForTab(tabId: string): void {
   currentScope.automationNeedsAttention = false
 }
 
-function browserBackgroundColor(): string {
-  const dark =
-    browserTheme === 'dark' || (browserTheme === 'system' && nativeTheme.shouldUseDarkColors)
-  return dark ? '#0c0c0c' : '#ffffff'
-}
-
-function updateTabBackgrounds(): void {
-  const color = browserBackgroundColor()
-  for (const tab of tabs) {
-    if (!isViewClosed(tab.view)) {
-      tab.view.setBackgroundColor(color)
-    }
-  }
-}
-
-/**
- * Applies Sim's raw appearance preference to every current and future tab.
- * Page media-query emulation stays in the CDP layer; this module owns the
- * native view backdrop used before and between page paints.
- */
+/** Applies Sim's raw appearance preference to every current and future tab's `prefers-color-scheme`. */
 function setBrowserTheme(theme: BrowserTheme): void {
   if (browserTheme === theme) return
   browserTheme = theme
   for (const scopeId of browserScopeStates.keys()) {
     withBrowserScope(scopeId, () => {
-      updateTabBackgrounds()
       for (const tab of tabs) {
         if (!isViewClosed(tab.view)) {
           events?.onTabThemeChanged(tab.view.webContents, theme)
@@ -3636,14 +3615,6 @@ export function setBrowserDefaultZoom(zoom: DesktopZoomPercent): void {
 export function getBrowserTheme(): BrowserTheme {
   return browserTheme
 }
-
-nativeTheme.on('updated', () => {
-  if (browserTheme === 'system') {
-    for (const scopeId of browserScopeStates.keys()) {
-      withBrowserScope(scopeId, updateTabBackgrounds)
-    }
-  }
-})
 
 /** The active tab, creating the first tab when none exist. */
 export function ensureTab(): AgentTab {

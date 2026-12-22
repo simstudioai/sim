@@ -28,7 +28,7 @@ const { mockAssertWorkspaceAccessNotScimManaged } = vi.hoisted(() => ({
   mockAssertWorkspaceAccessNotScimManaged: vi.fn(),
 }))
 
-vi.mock('@/ee/scim/lib/managed-membership', () => ({
+vi.mock('@/lib/scim/managed-membership', () => ({
   assertWorkspaceAccessNotScimManaged: mockAssertWorkspaceAccessNotScimManaged,
 }))
 

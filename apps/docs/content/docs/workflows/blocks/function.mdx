@@ -35,13 +35,7 @@ JavaScript without imports runs inside Sim, unless it reads a file by path (see 
 | **HTTP requests** | `fetch()` built in | `requests` or `httpx` | `curl` or an installed CLI |
 | **Best for** | quick transforms and JSON | scripts, data science, charts, complex math | CLI workflows and system utilities |
 
-Python and Shell require a remote sandbox. They are available by default on Sim Cloud;
-on a self-hosted deployment, an operator configures a
-[sandbox provider](/platform/self-hosting/sandboxes) first. Python can return plots as images; you can also write image files under `/tmp/sim/outputs`.
-
-Without a sandbox provider, JavaScript without `import` or `require` still runs
-inside Sim. Code that needs a remote sandbox fails with a configuration error;
-Sim never runs Python or Shell as JavaScript.
+The remote sandbox is available by default on Sim Cloud; on a self-hosted deployment, an operator configures a [sandbox provider](/platform/self-hosting/sandboxes) first. Without one, code that needs the remote sandbox fails with a configuration error. Python can return plots as images, or write image files under `/tmp/sim/outputs`.
 
 With no sandbox selected, remote code runs on the Function base, which includes
 this data-science stack. Use a workspace sandbox when another dependency must be
@@ -65,12 +59,7 @@ the configured Debian repositories.
 
 ### Code
 
-JavaScript is the default. The language field is part of the saved workflow and is
-never removed when Sandbox configuration changes. Python remains available as a
-language choice; Shell appears when a remote Function sandbox provider is ready.
-The custom **Sandbox** selector also needs sandbox access (see
-[Sandboxes](#sandboxes)). Reference an earlier output directly, with no quotes
-around the tag, and read an environment variable with `{{VAR}}`:
+JavaScript is the default. Shell appears only when a remote sandbox provider is ready, and the **Sandbox** selector also needs sandbox access (see [Sandboxes](#sandboxes)). Reference an earlier output directly, with no quotes around the tag, and read an environment variable with `{{VAR}}`:
 
 <Tabs items={['JavaScript', 'Python', 'Shell']}>
   <Tab value="JavaScript">
@@ -171,8 +160,7 @@ frame.describe().to_csv('/tmp/sim/outputs/summary.csv')
 
 `.path` is a special Function reference, not a field stored on the file object. It resolves to the file's location on the sandbox filesystem, so any language
 can open it — pandas, ffmpeg, a CLI. It is the counterpart to `.base64`, which
-inlines the contents instead and works only in JavaScript. Both appear in the
-reference dropdown next to `.name` and `.size`.
+inlines the contents instead and works only in JavaScript.
 
 **Writing.** Anything your code writes to `/tmp/sim/outputs` comes back as
 `<function.files>`, a list of file objects any file-accepting block takes directly —
@@ -186,9 +174,7 @@ nested no more than 11 directories deep; a run that exceeds any of these fails
 rather than returning part of what your code wrote.
 
 <Callout type="warn">
-Returned files live with the execution rather than in your workspace, and a text
-file containing a resolved secret value is refused rather than returned — there is
-nowhere on an execution file to record that it carries one. Keep secrets out of execution-file exports. For an explicitly authorized persistent destination, use a compatible workspace File action.
+Returned files live with the execution, not in your workspace. A text file containing a resolved secret value is refused rather than returned. To keep a file, save it with a workspace File action.
 </Callout>
 
 ## Sandboxes
@@ -234,21 +220,7 @@ pandoc
 graphviz
 ```
 
-Then open the block's advanced options and choose the sandbox under **Sandbox**.
-
-The default and custom behavior is intentionally explicit:
-
-- **JavaScript without imports or file paths** runs inside Sim and ignores the sandbox selection.
-- **JavaScript with `import` or `require`** runs remotely. With no selection it
-  uses the Function base; with a sandbox it gets that sandbox's npm packages and
-  system packages and managed CLI tools.
-- **Python and Shell** always run remotely. With no selection they get only the
-  Function base; with a sandbox they get its dependencies, system packages, and
-  managed CLI tools.
-
-When a Function block next loads its sandbox options, a successful lookup that
-confirms its selected sandbox was deleted clears that selection. Fetch or auth
-failures leave the workflow unchanged.
+Then choose the sandbox under the block's advanced **Sandbox** field. JavaScript without imports or file paths runs inside Sim and ignores the selection; all other code gets the sandbox's dependencies, system packages, and managed CLI tools, or only the Function base when none is selected. If a successful lookup confirms the selected sandbox was deleted, the block clears the selection; a failed lookup leaves it unchanged.
 
 Two sandboxes with the same language, dependency list, system packages, and managed
 CLI tools share one build, so duplicating a set costs nothing. Editing any part of
@@ -263,11 +235,9 @@ install cost. The status row in Settings shows **Queued**, **Building**,
 does not exist, a version that has no match, a resolver conflict — with the
 installer log behind a disclosure.
 
-Running a block before its sandbox is **Ready** stops the run and shows you the
-status. A failed build is retried periodically on its own. To retry immediately,
-open the three-dot menu at the end of the failed status row and choose **Retry
-build**. Save or discard unsaved sandbox edits first so the retry always uses the
-visible spec.
+Running a block before its sandbox is **Ready** stops the run and shows the
+status. A failed build is retried periodically; **Retry build** on the failed
+status row retries it now, after you save or discard unsaved sandbox edits.
 
 On a self-hosted deployment using Daytona, dependencies, system packages, and
 managed CLI tools install inside the sandbox at the start of every run instead,
@@ -302,9 +272,7 @@ python -c "import humanize; print(humanize.intcomma(1234567))"
 ```
 
 Use a custom sandbox instead when reproducibility or startup time matters. Put
-ordinary Debian utilities in **System packages**; use the managed selector only
-for one of its specialized installers. Arbitrary install commands are not saved
-in a sandbox specification.
+ordinary Debian utilities in **System packages**. Arbitrary install commands are not saved in a sandbox specification.
 
 ### Dependency restrictions
 
@@ -415,6 +383,15 @@ Sim hands a Function block its code, parameters, and resolved references in one 
 
 Prefer a narrow reference over a whole large value: use `<api.data.id>` instead of `<api.data>`. If a JavaScript function without imports does reference a whole large value, Sim rewrites it to a lazy server-side read automatically.
 
+This covers Loop and Parallel `results` over 8 MiB: the reference loads every iteration, up to 32 MiB in total. Assign it once at the top level of your code, then use it like any array:
+
+```javascript
+const pages = <processpages.results>;
+return pages.map(([page]) => page.result.length);
+```
+
+Each large reference you write loads the value again with `await`, so do not repeat it in a loop or place it inside a callback that is not `async`. Data with many small values can fill the sandbox's 128 MB of memory before it reaches 32 MiB.
+
 Files are metadata-first: reading `<file.name>` or `<file.url>` does not load the file's contents. Read content on demand with the `sim.files` helpers (JavaScript without imports only):
 
 ```javascript
@@ -424,7 +401,7 @@ const chunk = await sim.files.readTextChunk(file, { offset: 0, length: 1024 * 10
 const bytes = await sim.files.readBase64Chunk(file, { offset: 0, length: 1024 * 1024 });
 ```
 
-`sim.files` reads a file of up to 64 MiB and returns at most 10 MiB per call, so read larger files in chunks. `sim.values.read(ref)` and `sim.values.readArray(ref)` read large value and array references. Chunk `offset` and `length` are byte-based, so for exact Unicode parsing prefer smaller structured references. For large generated data in a remote Function block, write files under `/tmp/sim/outputs` and pass them to a compatible File or Table action.
+`sim.files` reads a file of up to 64 MiB and returns at most 10 MiB per call, so read larger files in chunks. `sim.values.read(ref)` and `sim.values.readArray(ref)` read large value and array references, and `sim.values.readNested(value)` returns a value with every reference inside it loaded. Chunk `offset` and `length` are byte-based, so for exact Unicode parsing prefer smaller structured references. For large generated data in a remote Function block, write files under `/tmp/sim/outputs` and pass them to a compatible File or Table action.
 
 The lazy `sim.files` and `sim.values` helpers are available only in JavaScript functions without imports. JavaScript with imports, Python, and Shell do not support them. See [Large data](/workflows/large-data) for every size limit.
 

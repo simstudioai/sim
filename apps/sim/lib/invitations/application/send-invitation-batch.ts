@@ -11,6 +11,17 @@ import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { normalizeEmail } from '@sim/utils/string'
 import { eq } from 'drizzle-orm'
 import {
+  fileWorkspaceMembershipRequest,
+  findInvitee,
+  notInOrganizationRefusal,
+} from '@/lib/access-requests/application/membership-requests'
+import {
+  InvitationApprovalChangedError,
+  lockInvitationApprovalGroups,
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/lib/access-requests/invitation-approval'
+import {
   type ApplicationOperation,
   assertOperationPrincipal,
   defineAuthorizedWorkspaceUseCase,
@@ -51,6 +62,7 @@ import {
 import { createOrganizationInvitation } from '@/lib/organizations/application/invitations'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { InvitationsNotAllowedError } from '@/lib/permission-groups/permission-check'
 import {
   type ActiveWorkspaceApplicationContext,
   resolveActiveWorkspaceApplicationContext,
@@ -61,18 +73,6 @@ import {
   type WorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy } from '@/lib/workspaces/policy'
-import { InvitationsNotAllowedError } from '@/ee/access-control/utils/permission-check'
-import {
-  fileWorkspaceMembershipRequest,
-  findInvitee,
-  notInOrganizationRefusal,
-} from '@/ee/access-requests/lib/application/membership-requests'
-import {
-  InvitationApprovalChangedError,
-  lockInvitationApprovalGroups,
-  needsInvitationApproval,
-  readInvitationApproval,
-} from '@/ee/access-requests/lib/invitation-approval'
 
 const logger = createLogger('InvitationBatch')
 

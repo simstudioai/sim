@@ -28,6 +28,7 @@ vi.mock('@/lib/guardrails/mask-client', () => maskClientMock)
 
 import type { LargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest'
 import { isLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest-metadata'
+import { maskPIIBatchViaHttp } from '@/lib/guardrails/mask-client'
 import {
   redactLargeValueRefs,
   redactLargeValueRefsInValue,
@@ -318,6 +319,26 @@ describe('encoded file bodies inside large values', () => {
     )
 
     expect(result).toEqual({ 'block-1': { output: { file: `MASKED(${encodedFile})` } } })
+  })
+})
+
+describe('mask priority', () => {
+  it('masks large values in the execution log as background work and live ones as interactive work', async () => {
+    chunkData.set(REF.id, { note: 'contact bob' })
+
+    await redactLargeValueRefs(
+      { finalOutput: REF },
+      { entityTypes: [], language: 'en', store: STORE }
+    )
+    await redactLargeValueRefsInValue(
+      { 'block-1': { output: REF } },
+      { entityTypes: [], language: 'en', store: STORE, onFailure: 'throw' }
+    )
+
+    expect(vi.mocked(maskPIIBatchViaHttp).mock.calls.map((call) => call[4]?.priority)).toEqual([
+      'background',
+      'interactive',
+    ])
   })
 })
 

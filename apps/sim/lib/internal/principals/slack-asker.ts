@@ -7,7 +7,7 @@ import { getBaseUrl } from '@/lib/core/utils/urls'
 import { confirmSlackDirectAsk, type SlackDirectAskResult } from '@/lib/internal/slack/direct-ask'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { getSlackBotCredential } from '@/lib/oauth/credential-service'
-import { findLinkedSlackAccounts } from '@/ee/slack-search/application/identity'
+import { findLinkedSlackAccounts } from '@/lib/slack-search/application/identity'
 import type { SlackAsk } from '@/executor/types'
 
 const REFUSALS: Record<Exclude<SlackDirectAskResult, 'confirmed' | 'unavailable'>, string> = {

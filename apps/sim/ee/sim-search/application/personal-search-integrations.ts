@@ -22,12 +22,12 @@ import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { SEARCH_CONNECTORS } from '@/lib/knowledge/connectors/search-connectors'
 import { listSavedSearchCredentials } from '@/lib/knowledge/live/accounts'
 import { LIVE_SEARCH_SCOPE_FIELDS } from '@/lib/knowledge/live/policy-schema'
-import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
-import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 import {
   LIVE_SEARCH_SOURCE_TYPES,
   liveSearchSavedMemberProvider,
-} from '@/ee/sim-search/live/source-catalog'
+} from '@/lib/knowledge/live/source-catalog'
+import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
+import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 
 export interface ListPersonalSearchIntegrationsInput {
   organizationId: string

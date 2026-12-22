@@ -77,15 +77,15 @@ vi.mock('@/lib/billing/core/organization', () => billingOrganizationMock)
 
 vi.mock('@/lib/workspaces/policy', () => workspacesPolicyMock)
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 import {
   createWorkspaceInvitation,
   prepareWorkspaceInvitationContext,
 } from '@/lib/invitations/workspace-invitations'
+import { validateInvitationsAllowed } from '@/lib/permission-groups/permission-check'
 import { hasWorkspaceAdminAccess } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy } from '@/lib/workspaces/policy'
-import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
 
 const {
   mockAcquireOrganizationMutationLock,

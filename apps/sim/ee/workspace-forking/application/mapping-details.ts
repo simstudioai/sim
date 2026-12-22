@@ -1,8 +1,8 @@
 import {
   defineForkUseCase,
   type ForkApplicationContext,
-} from '@/ee/workspace-forking/application/authorized-fork-use-case'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
+} from '@/lib/workspace-forking/application/authorized-fork-use-case'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
 import { getForkMappingView } from '@/ee/workspace-forking/lib/mapping/mapping-service'
 
 interface MappingDetailsInput {

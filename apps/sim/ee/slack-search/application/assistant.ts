@@ -98,7 +98,7 @@ export async function runSlackSearchAssistant(
 ) {
   const { job, controller, turnId, leaseId } = input
   const context = await authorizeSlackSearchInstallation(principal, job)
-  if (!context) throw new OrchestrationError('forbidden', 'Slack Search is disabled')
+  if (!context) throw new OrchestrationError('forbidden', 'Sim Search in Slack is disabled')
   const { installation, secret } = context
   const sender = await getSlackSearchSender(
     secret.botToken,
@@ -152,7 +152,7 @@ export async function runSlackSearchAssistant(
     signal.throwIfAborted()
     await requireSlackSearchTurnLease(turnId, leaseId)
     if (!(await authorizeSlackSearchInstallation(principal, job)))
-      throw new OrchestrationError('forbidden', 'Slack Search is disabled')
+      throw new OrchestrationError('forbidden', 'Sim Search in Slack is disabled')
     if (
       (await resolveSlackSearchMember(
         installation.organizationId,

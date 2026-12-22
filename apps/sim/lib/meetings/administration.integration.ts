@@ -42,6 +42,7 @@ vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   return { ...original, isFeatureEnabled, isFeatureKnownEnabled }
 })
 
+import { discoverAccessRequests } from '@/lib/access-requests/application/requests'
 import { updateAdminOrganizationDataRetention } from '@/lib/admin/organizations/settings'
 import {
   appendMeetingLines,
@@ -77,7 +78,6 @@ import { POST as speechRoute } from '@/app/api/organizations/[id]/meetings/[meet
 import { POST as stopRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/stop/route'
 import { GET as readRecordingPolicy } from '@/app/api/organizations/[id]/meetings/recording-policy/route'
 import { GET as listRoute, POST as startRoute } from '@/app/api/organizations/[id]/meetings/route'
-import { discoverAccessRequests } from '@/ee/access-requests/lib/application/requests'
 
 const platformAdmin: AdminPrincipal = {
   kind: 'admin',

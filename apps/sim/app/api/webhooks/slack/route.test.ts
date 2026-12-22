@@ -32,10 +32,10 @@ vi.mock('@/lib/webhooks/providers/slack', () => ({
   resolveSlackEventKey: () => null,
 }))
 
-vi.mock('@/ee/slack-search/lib/app-configuration', () => ({
+vi.mock('@/lib/slack-search/app-configuration', () => ({
   loadSlackAppConfiguration: mockLoadApp,
 }))
-vi.mock('@/ee/slack-search/application/ingress', () => ({
+vi.mock('@/lib/slack-search/application/ingress', () => ({
   resolveSlackAppInstallation: { execute: mockResolveInstallation },
 }))
 vi.mock('@/ee/slack-search/lib/dispatcher', () => ({ dispatchSlackSearch: mockSearch }))

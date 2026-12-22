@@ -6,6 +6,7 @@ import {
   Button,
   Chip,
   ChipCombobox,
+  ChipLink,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -18,7 +19,7 @@ import {
   Switch,
   Tooltip,
 } from '@sim/emcn'
-import { Camera, Check, CircleInfo, Pencil } from '@sim/emcn/icons'
+import { ArrowUpRight, Camera, Check, CircleInfo, Pencil } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getBrowserTimezone, getTimezoneOptions } from '@sim/utils/timezone'
 import dynamic from 'next/dynamic'
@@ -29,6 +30,7 @@ import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { SIM_FOR_CHROME_URL } from '@/lib/navigation/browser-extension'
 import { DeleteAccountModal } from '@/app/workspace/[workspaceId]/settings/components/general/components/delete-account-modal'
 import { PrivacyView } from '@/app/workspace/[workspaceId]/settings/components/general/components/privacy-view'
 import { TwoFactorSettings } from '@/app/workspace/[workspaceId]/settings/components/general/components/two-factor-settings'
@@ -597,6 +599,35 @@ export function General() {
           </div>
         </SettingsSection>
 
+        {hosted && (
+          <SettingsSection label='Chrome'>
+            <div className='flex flex-col gap-4'>
+              <div className='flex items-center justify-between gap-3'>
+                <Label>Sim for Chrome</Label>
+                <ChipLink
+                  href={SIM_FOR_CHROME_URL}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  rightIcon={ArrowUpRight}
+                >
+                  Chrome Web Store
+                </ChipLink>
+              </div>
+              <div className='flex items-center justify-between gap-3'>
+                <Label>Sim Home in new tabs</Label>
+                <ChipLink
+                  href='https://docs.sim.ai/browser-extension#open-sim-home-in-new-tabs'
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  rightIcon={ArrowUpRight}
+                >
+                  Setup guide
+                </ChipLink>
+              </div>
+            </div>
+          </SettingsSection>
+        )}
+
         <SettingsSection label='Privacy'>
           <div className='flex items-center justify-between'>
             <Label>Privacy settings</Label>
@@ -628,16 +659,15 @@ export function General() {
       <ChipModal
         open={showResetPasswordModal}
         onOpenChange={setShowResetPasswordModal}
-        srTitle='Reset Password'
+        srTitle='Reset password'
       >
         <ChipModalHeader onClose={() => setShowResetPasswordModal(false)}>
-          Reset Password
+          Reset password
         </ChipModalHeader>
         <ChipModalBody>
           <p className='px-2 text-sm text-[var(--text-secondary)]'>
-            A password reset link will be sent to{' '}
-            <span className='text-[var(--text-primary)]'>{profile?.email}</span>. Click the link in
-            the email to create a new password.
+            We'll send a password reset link to{' '}
+            <span className='text-[var(--text-primary)]'>{profile?.email}</span>.
           </p>
           <ChipModalError>{resetPassword.error?.message}</ChipModalError>
         </ChipModalBody>
@@ -649,7 +679,7 @@ export function General() {
               ? 'Sending...'
               : resetPassword.isSuccess
                 ? 'Sent'
-                : 'Send Reset Email',
+                : 'Send reset email',
             onClick: handleResetPasswordConfirm,
             disabled: resetPassword.isPending || resetPassword.isSuccess,
           }}

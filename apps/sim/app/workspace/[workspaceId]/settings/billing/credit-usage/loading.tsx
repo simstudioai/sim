@@ -22,7 +22,7 @@ export function CreditUsageLoading({ backHref }: CreditUsageLoadingProps) {
         onSelect: () => router.push(backHref),
       }}
       title='Credit usage'
-      description='Every credit-consuming event behind your usage.'
+      description='Each event that used credits.'
     />
   )
 }

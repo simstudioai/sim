@@ -22,7 +22,7 @@ After your admin adds a source in **Settings → Sources**, connect your own acc
   variant="overview"
 />
 
-To connect another account of the same app, such as Google Drive for two different work accounts, open the app and choose **Add account**, then pick the other account when the provider asks. You can connect up to five accounts per app, and Search looks across all of them. Open an account to see its tool permissions when the app supports them; **Reconnect** and **Disconnect** appear beside each account.
+To connect another account of the same app, such as two Google Drive work accounts, open the app and choose **Add account**. You can connect up to five accounts per app, and Search looks across all of them.
 
 - Slack accounts must belong to your organization's connected workspace.
 - For another Confluence or Jira site on the same Atlassian login, choose **Add account** or **Reconnect** and pick the site. The site joins your existing account. Search reads up to four sites per Atlassian account in one search and notes when it leaves sites out.
@@ -30,7 +30,7 @@ To connect another account of the same app, such as Google Drive for two differe
 - Zoom, Lucid, and Databricks allow one account each.
 - If the provider signs you straight back into a connected account, sign in to the other account with the provider first, then choose **Add account** again.
 
-Reconnecting keeps the same account. To use a different one, add it as a new account or disconnect the old one first. If Sim asks you to reconnect before adding another account, it could not confirm which account an existing connection belongs to. Reconnect that one, then add the other. Your organization and the provider must allow each account to authorize Sim.
+Reconnecting keeps the same account. To use a different one, add it as a new account or disconnect the old one first. If Sim asks you to reconnect before adding another account, it couldn't confirm which account an existing connection belongs to: reconnect that one, then add the other. Your organization and the provider must allow each account to authorize Sim.
 
 The connection is usable as soon as authorization completes. If a provider is missing, ask an admin to add it in **Sources**. `Not configured` means its app or deployment setup needs an admin's attention.
 
@@ -54,7 +54,7 @@ Creating Jira sprints requires the Jira sprint permission. If creating a sprint 
 
 ## Tool permissions
 
-Open the app in **Integrations**. If you connected several accounts, select one. Tool permissions appear in its details when the app has supported Assistant tools available to you. Hover over or focus the info button beside a tool to read its description. Set a preference for each operation or use the **Read-only tools** and **Write tools** group controls:
+Open the app in **Integrations** and select an account. Apps with Assistant tools list a permission for each operation, with **Read-only tools** and **Write tools** controls to set a whole group:
 
 | Preference | Behavior |
 | --- | --- |
@@ -74,13 +74,13 @@ These preferences belong to your account. They cannot grant access to another pe
   variant="overview"
 />
 
-Search sources and apps used for actions share the same Integrations list. An admin makes the app available in organization source settings, then each member connects their own account. Configured apps remain visible when disabled; their connection actions are unavailable, and existing accounts can still be inspected or disconnected.
+An app an admin has turned off stays listed. You can't connect new accounts to it, but you can still inspect or disconnect existing ones.
 
 ## Reconnect or disconnect
 
 Open the app, then choose **Reconnect** beside the account when a grant expires, is revoked, or needs more scopes. Reconnect with the same provider account; switching identities on an existing connection is not supported, including after disconnecting. A temporary provider outage does not necessarily require reconnecting.
 
-Choose **Disconnect** beside the account to stop future use of the grant. This can affect workflows sharing the account. Review the confirmation before removing it. Disconnecting does not remove your Sim membership.
+Choose **Disconnect** beside the account to stop future use of the grant. This can affect workflows that use the same account. Disconnecting does not remove your Sim membership.
 
 For an account-connection request, sign in as the verified Sim user associated with the requested email, then authorize the provider. The request does not invite you into the organization; membership and Search access are still required.
 

@@ -22,13 +22,8 @@ async function fetchCopilotChats(
   workflowId: string,
   signal?: AbortSignal
 ): Promise<CopilotChatListItem[]> {
-  try {
-    const data = await requestJson(listCopilotChatsContract, { query: {}, signal })
-    return data.chats.filter((c) => c.workflowId === workflowId)
-  } catch (error) {
-    if (error instanceof ApiClientError) return []
-    throw error
-  }
+  const data = await requestJson(listCopilotChatsContract, { query: {}, signal })
+  return data.chats.filter((c) => c.workflowId === workflowId)
 }
 
 /**
@@ -41,6 +36,8 @@ export function useCopilotChats(workflowId?: string) {
     queryKey: copilotChatsKeys.list(workflowId),
     queryFn: workflowId ? ({ signal }) => fetchCopilotChats(workflowId, signal) : skipToken,
     staleTime: COPILOT_CHAT_LIST_STALE_TIME,
+    /** The panel opens on the latest chat, so a failed read must recover without a visit to history. */
+    retryOnMount: true,
   })
 }
 

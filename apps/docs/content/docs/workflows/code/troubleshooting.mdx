@@ -83,7 +83,7 @@ Ctrl-C. If the CLI says a write may have happened, `status` shows whether it did
 
 ## A command answers `403` [#forbidden]
 
-- **A workspace API key.** Saving a workflow acts as a person, so it needs a personal API key or an OAuth login. In a workspace directory, a workspace key can apply only some kinds and the rest are refused with `E_APPLY_FORBIDDEN`; see [Workspace API keys](/workflows/code/workspace#workspace-api-keys).
+Saving a workflow acts as a person, so a workspace API key is refused: use a personal API key or an OAuth login. In a workspace directory, a workspace key can apply only some kinds and the rest are refused with `E_APPLY_FORBIDDEN`; see [Workspace API keys](/workflows/code/workspace#workspace-api-keys).
 
 ## By diagnostic code
 

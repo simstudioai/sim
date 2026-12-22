@@ -123,7 +123,7 @@ export function UsageLimitField({
     const limitDollars = creditsToDollars(parsedCredits)
     const onError = (error: unknown) => {
       toast.error("Couldn't update usage limit", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+        description: getErrorMessage(error, 'Try again in a moment.'),
       })
     }
 
@@ -159,7 +159,7 @@ export function UsageLimitField({
           currentLimit == null
             ? 'Enter monthly usage limit'
             : currentLimit >= ON_DEMAND_UNLIMITED
-              ? 'No Usage Limit'
+              ? 'No usage limit'
               : String(dollarsToCredits(currentLimit))
         }
         disabled={!canEdit || pending}

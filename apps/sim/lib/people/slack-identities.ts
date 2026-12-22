@@ -14,7 +14,7 @@ import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { listSlackSearchMembers, type SlackSearchMember } from '@/lib/internal/slack/search-client'
 import { isPeopleEnabled } from '@/lib/people/feature-flag'
 import { directoryTimeZone } from '@/lib/people/validation'
-import { loadSlackSearchCredential } from '@/ee/slack-search/application/repository'
+import { loadSlackSearchCredential } from '@/lib/slack-search/application/repository'
 
 const logger = createLogger('PeopleSlackIdentities')
 const REFRESH_INTERVAL_MS = 24 * 60 * 60_000

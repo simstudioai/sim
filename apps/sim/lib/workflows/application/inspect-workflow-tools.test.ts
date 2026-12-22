@@ -41,17 +41,17 @@ vi.mock('@/lib/skills/application/use-cases', () => ({
   getSkillUseCase: { delegationAudience: 'sim:skills', execute: hoisted.skill },
 }))
 vi.mock('@/lib/mothership/chat/payload', () => mothershipChatPayloadMock)
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { runEngine } from '@/lib/mothership/agent-cli/engines'
 import type { AgentCliRuntime } from '@/lib/mothership/agent-cli/types'
 import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
+import { ToolNotAllowedError } from '@/lib/permission-groups/permission-check'
 import { inspectWorkflowTools } from '@/lib/workflows/application/inspect-workflow-tools'
 import { AgentBlock } from '@/blocks/blocks/agent'
 import { MothershipBlock } from '@/blocks/blocks/mothership'
 import { TableBlock } from '@/blocks/blocks/table'
-import { ToolNotAllowedError } from '@/ee/access-control/utils/permission-check'
 import { assignProviderToolIdentities } from '@/providers/tool-identity'
 import { tools } from '@/tools/registry'
 import { tableQueryRowsTool } from '@/tools/table/query_rows'

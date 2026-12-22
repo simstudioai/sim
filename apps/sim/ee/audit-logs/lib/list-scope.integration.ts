@@ -2,13 +2,11 @@ import { db } from '@sim/db'
 import { auditLog, user, workspace } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   type AuditLogFilterParams,
-  type AuditLogListScope,
-  buildFilterConditions,
-  buildOrgScopeCondition,
+  type AuditLogScope,
   queryAuditLogs,
 } from '@/lib/audit-logs/query'
 
@@ -16,76 +14,67 @@ const organizationId = generateId()
 const otherOrganizationId = generateId()
 const memberId = generateId()
 const departedId = generateId()
-const ownerId = generateId()
 const workspaceA = generateId()
 const workspaceB = generateId()
-const foreignWorkspace = generateId()
-const workspaceIds = [workspaceA, workspaceB, foreignWorkspace]
+const workspaceIds = [workspaceA, workspaceB]
 
-type Placement = { workspaceId: string | null; resourceId: string; metadata: object }
 /**
- * Organization-level rows reach the listing through two disjoint parts, so the placements cover
- * each part alone, a row both parts would match (it must be read once), a resource row whose
- * metadata names another organization (only the resource part matches it), and rows of another
- * organization that neither part may read.
+ * Where an entry was written: only the stored organization places it, whatever its workspace, its
+ * metadata or its resource say. Neither workspace is in an organization now, as if both had moved.
  */
-const PLACEMENTS: Placement[] = [
-  { workspaceId: workspaceA, resourceId: generateId(), metadata: {} },
-  { workspaceId: workspaceB, resourceId: generateId(), metadata: {} },
-  { workspaceId: foreignWorkspace, resourceId: generateId(), metadata: {} },
-  { workspaceId: null, resourceId: generateId(), metadata: { organizationId } },
-  { workspaceId: null, resourceId: organizationId, metadata: {} },
-  { workspaceId: null, resourceId: organizationId, metadata: { organizationId } },
-  {
-    workspaceId: null,
-    resourceId: organizationId,
-    metadata: { organizationId: otherOrganizationId },
-  },
-  {
-    workspaceId: null,
-    resourceId: generateId(),
-    metadata: { organizationId: otherOrganizationId },
-  },
-  { workspaceId: null, resourceId: otherOrganizationId, metadata: {} },
+const PLACEMENTS = [
+  { organizationId, workspaceId: workspaceA, resourceId: 'workflow-a' },
+  { organizationId, workspaceId: workspaceB, resourceId: 'workflow-b' },
+  { organizationId, workspaceId: null, resourceId: organizationId },
+  { organizationId: otherOrganizationId, workspaceId: workspaceA, resourceId: 'workflow-a' },
+  { organizationId: otherOrganizationId, workspaceId: null, resourceId: organizationId },
+  { organizationId: null, workspaceId: workspaceB, resourceId: 'workflow-b' },
 ]
 const ACTORS = [memberId, departedId, null]
 
-const rows = Array.from({ length: 81 }, (_, index) => {
+const idPrefix = generateId()
+const rows = Array.from({ length: 84 }, (_, index) => {
   const placement = PLACEMENTS[index % PLACEMENTS.length]
   return {
-    id: `${generateId()}-${String(index).padStart(2, '0')}`,
+    ...placement,
+    id: `${idPrefix}-${String(index).padStart(2, '0')}`,
     index,
-    workspaceId: placement.workspaceId,
     actorId: ACTORS[Math.floor(index / PLACEMENTS.length) % ACTORS.length],
     action: index % 4 === 0 ? 'workflow.deployed' : 'workflow.updated',
-    resourceType: [organizationId, otherOrganizationId].includes(placement.resourceId)
-      ? 'organization'
-      : 'workflow',
-    resourceId: placement.resourceId,
+    resourceType: placement.resourceId === organizationId ? 'organization' : 'workflow',
     resourceName: index % 5 === 0 ? 'Quarterly report' : 'Fixture resource',
-    metadata: { ...placement.metadata, fixture: 'x'.repeat(200) },
+    metadata: { organizationId, fixture: 'x'.repeat(200) },
   }
 })
+type Row = (typeof rows)[number]
 const fixtureIds = rows.map((row) => row.id)
 
-/** The fixture clock: row `index` is written at `millisecond(floor(index / 4))` plus `index % 4` × 100µs. */
+/**
+ * The fixture clock: four rows per millisecond, 100µs apart and written in descending id order, so
+ * a listing that ordered by the stored time instead of the millisecond and the id would differ.
+ */
+const millisecondOf = (row: Row) => Math.floor(row.index / 4)
+const microsecondsOf = (row: Row) => (3 - (row.index % 4)) * 100
 const millisecond = (offset: number) =>
   new Date(Date.UTC(2026, 0, 1, 12, 0, 0, offset)).toISOString()
 
-const auditLogTimestamp = sql`date_trunc('milliseconds', ${auditLog.createdAt})`
-
-/** The listing's contract as the single scope predicate: every matching row in scope, newest first. */
-async function referenceOrder(scope: AuditLogListScope, filters: AuditLogFilterParams) {
-  const matching = await db
-    .select({ id: auditLog.id })
-    .from(auditLog)
-    .where(and(buildOrgScopeCondition(scope), ...buildFilterConditions(filters)))
-    .orderBy(desc(auditLogTimestamp), desc(auditLog.id))
-  return matching.map((row) => row.id)
+/** The listing's contract: the matching rows stored with the organization, newest first. */
+function expectedIds(scope: AuditLogScope, matches: (row: Row) => boolean) {
+  return rows
+    .filter(
+      (row) =>
+        row.organizationId === scope.organizationId &&
+        (scope.includeDeparted ||
+          row.actorId === null ||
+          scope.orgMemberIds.includes(row.actorId)) &&
+        matches(row)
+    )
+    .map((row) => row.id)
+    .reverse()
 }
 
 async function paginate(
-  scope: AuditLogListScope,
+  scope: AuditLogScope,
   filters: AuditLogFilterParams,
   limit: number,
   maxBytes?: number
@@ -105,7 +94,7 @@ async function paginate(
 beforeAll(async () => {
   const now = new Date()
   await db.insert(user).values(
-    [memberId, departedId, ownerId].map((id) => ({
+    [memberId, departedId].map((id) => ({
       id,
       name: 'Audit scope fixture',
       email: `${id}@audit-scope.test`,
@@ -119,17 +108,16 @@ beforeAll(async () => {
     workspaceIds.map((id) => ({
       id,
       name: 'Audit scope fixture',
-      ownerId,
-      billedAccountUserId: ownerId,
+      ownerId: memberId,
+      billedAccountUserId: memberId,
     }))
   )
   await db.insert(auditLog).values(rows.map(({ index: _index, ...row }) => row))
   for (const row of rows) {
-    // Four rows per PostgreSQL millisecond, 100µs apart, so ties are broken by id alone.
     await db
       .update(auditLog)
       .set({
-        createdAt: sql`timestamp '2026-01-01 12:00:00' + ${Math.floor(row.index / 4)} * interval '1 millisecond' + ${row.index % 4} * interval '100 microseconds'`,
+        createdAt: sql`timestamp '2026-01-01 12:00:00' + ${millisecondOf(row)} * interval '1 millisecond' + ${microsecondsOf(row)} * interval '1 microsecond'`,
       })
       .where(eq(auditLog.id, row.id))
   }
@@ -138,125 +126,81 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.delete(auditLog).where(inArray(auditLog.id, fixtureIds))
   await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
-  await db.delete(user).where(inArray(user.id, [memberId, departedId, ownerId]))
+  await db.delete(user).where(inArray(user.id, [memberId, departedId]))
   await db.$client.end()
 })
 
-/**
- * A time range alone is read per workspace through the keyset index; any other filter keeps the
- * single predicate. Bounds fall inside a millisecond holding four rows, so a bound on the sort key
- * that admitted the whole millisecond would show up as extra rows.
- */
-const FILTERS: [string, AuditLogFilterParams][] = [
-  ['no filter', {}],
-  ['a start date', { startDate: millisecond(8) }],
-  ['an end date inside a millisecond', { endDate: millisecond(15) }],
-  ['a date range', { startDate: millisecond(3), endDate: millisecond(15) }],
-  ['a start date near the newest rows', { startDate: millisecond(19) }],
-  ['an action', { action: 'workflow.deployed' }],
-  ['an action and a start date', { action: 'workflow.deployed', startDate: millisecond(8) }],
-  ['a resource type', { resourceType: 'organization' }],
+const startsAt = (offset: number) => (row: Row) => millisecondOf(row) >= offset
+/** An end bound is an instant: of its own millisecond, only the row at exactly that time counts. */
+const endsAt = (offset: number) => (row: Row) =>
+  millisecondOf(row) < offset || (millisecondOf(row) === offset && microsecondsOf(row) === 0)
+
+const FILTERS: { label: string; filters: AuditLogFilterParams; matches: (row: Row) => boolean }[] =
   [
-    'resource types and an end date',
-    { resourceType: 'workflow, organization', endDate: millisecond(15) },
-  ],
-  ['a resource', { resourceId: organizationId }],
-  ['an actor', { actorId: memberId }],
-  ['a workspace', { workspaceId: workspaceB }],
-  ['a search', { search: 'quarterly' }],
-]
+    { label: 'no filter', filters: {}, matches: () => true },
+    { label: 'a start date', filters: { startDate: millisecond(8) }, matches: startsAt(8) },
+    { label: 'an end date', filters: { endDate: millisecond(13) }, matches: endsAt(13) },
+    {
+      label: 'a date range',
+      filters: { startDate: millisecond(3), endDate: millisecond(13) },
+      matches: (row) => startsAt(3)(row) && endsAt(13)(row),
+    },
+    {
+      label: 'an action and a start date',
+      filters: { action: 'workflow.deployed', startDate: millisecond(8) },
+      matches: (row) => row.action === 'workflow.deployed' && startsAt(8)(row),
+    },
+    {
+      label: 'a resource type',
+      filters: { resourceType: 'organization' },
+      matches: (row) => row.resourceType === 'organization',
+    },
+    {
+      label: 'a resource',
+      filters: { resourceId: 'workflow-a' },
+      matches: (row) => row.resourceId === 'workflow-a',
+    },
+    {
+      label: 'an actor',
+      filters: { actorId: memberId },
+      matches: (row) => row.actorId === memberId,
+    },
+    {
+      label: 'a workspace',
+      filters: { workspaceId: workspaceA },
+      matches: (row) => row.workspaceId === workspaceA,
+    },
+    {
+      label: 'a search',
+      filters: { search: 'quarterly' },
+      matches: (row) => row.resourceName === 'Quarterly report',
+    },
+  ]
 
 describe('queryAuditLogs scope against real Postgres', () => {
   it.each(
-    FILTERS.flatMap(([label, filters]) => [
-      { label, includeDeparted: false, filters },
-      { label, includeDeparted: true, filters },
+    FILTERS.flatMap((filter) => [
+      { ...filter, includeDeparted: false },
+      { ...filter, includeDeparted: true },
     ])
   )(
-    'pages through exactly the single-predicate result ($label, departed included: $includeDeparted)',
-    async ({ includeDeparted, filters }) => {
-      const scope: AuditLogListScope = {
-        organizationId,
-        orgWorkspaceIds: [workspaceA, workspaceB, workspaceA],
-        orgMemberIds: [memberId],
-        includeDeparted,
-      }
-      const expected = await referenceOrder(scope, filters)
+    'pages through exactly the entries stored with the organization ($label, departed included: $includeDeparted)',
+    async ({ includeDeparted, filters, matches }) => {
+      const scope = { organizationId, orgMemberIds: [memberId], includeDeparted }
+      const expected = expectedIds(scope, matches)
       expect(expected.length).toBeGreaterThan(0)
 
-      for (const limit of [1, 3, 7, 100]) {
+      for (const limit of [1, 3, 100]) {
         expect(await paginate(scope, filters, limit)).toEqual(expected)
         expect(await paginate(scope, filters, limit, 1_000_000)).toEqual(expected)
       }
     }
   )
 
-  it('keeps an end bound to the instant, not its whole millisecond', async () => {
-    const scope: AuditLogListScope = {
-      organizationId,
-      orgWorkspaceIds: [workspaceA, workspaceB],
-      orgMemberIds: [],
-      includeDeparted: true,
-    }
-    const ids = await paginate(scope, { endDate: millisecond(15) }, 100)
-    const inScope = rows.filter((row) => ids.includes(row.id))
-    expect(Math.max(...inScope.map((row) => row.index))).toBeLessThanOrEqual(60)
-    expect(inScope.some((row) => row.index === 60)).toBe(true)
-  })
-
-  it('reads only organization-level rows when the organization has no workspaces', async () => {
-    const scope: AuditLogListScope = {
-      organizationId,
-      orgWorkspaceIds: [],
-      orgMemberIds: [],
-      includeDeparted: true,
-    }
-    const expected = await referenceOrder(scope, {})
-    const ids = await paginate(scope, {}, 5)
-
-    expect(ids).toEqual(expected)
-    expect(
-      new Set(rows.filter((row) => ids.includes(row.id)).map((row) => row.workspaceId))
-    ).toEqual(new Set([null]))
-    expect(
-      new Set(
-        rows.filter((row) => ids.includes(row.id)).map((row) => row.index % PLACEMENTS.length)
-      )
-    ).toEqual(new Set([3, 4, 5, 6]))
-  })
-
-  it('leaves out a workspace the organization no longer holds', async () => {
-    const scope: AuditLogListScope = {
-      organizationId,
-      orgWorkspaceIds: [workspaceB],
-      orgMemberIds: [],
-      includeDeparted: true,
-    }
-    const ids = await paginate(scope, {}, 4)
-
-    expect(ids).toEqual(await referenceOrder(scope, {}))
-    const workspaces = new Set(
-      rows.filter((row) => ids.includes(row.id)).map((row) => row.workspaceId)
-    )
-    expect(workspaces).toEqual(new Set([workspaceB, null]))
-  })
-
-  it('narrows to one workspace when the filter names it', async () => {
-    const scope: AuditLogListScope = {
-      organizationId,
-      orgWorkspaceIds: [workspaceA, workspaceB],
-      orgMemberIds: [memberId],
-      includeDeparted: true,
-    }
-    const filters = { workspaceId: workspaceB }
-    const expected = await referenceOrder(scope, filters)
-
-    expect(await paginate(scope, filters, 4)).toEqual(expected)
-    expect(expected).toEqual(
-      rows
-        .filter((row) => row.workspaceId === workspaceB)
-        .sort((left, right) => right.index - left.index)
-        .map((row) => row.id)
-    )
+  it('lists only actor-less entries when the organization has no current members', async () => {
+    const scope = { organizationId, orgMemberIds: [], includeDeparted: false }
+    const expected = expectedIds(scope, () => true)
+    expect(expected.length).toBeGreaterThan(0)
+    expect(await paginate(scope, {}, 100)).toEqual(expected)
   })
 })

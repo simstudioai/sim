@@ -99,6 +99,7 @@ describe('BYOK resolution across database failures', () => {
       isBYOK: true,
       scope: 'workspace',
       baseUrl: null,
+      source: 'workspace',
     })
     expect(await attempts()).toBe(2)
   })
@@ -131,6 +132,10 @@ describe('BYOK resolution across database failures', () => {
 
   it('permits a platform credential after successfully confirming customer keys are absent', async () => {
     await admin`TRUNCATE stored_keys`
-    await expect(resolve()).resolves.toEqual({ apiKey: 'platform-fixture-key', isBYOK: false })
+    await expect(resolve()).resolves.toEqual({
+      apiKey: 'platform-fixture-key',
+      isBYOK: false,
+      source: 'hosted',
+    })
   })
 })

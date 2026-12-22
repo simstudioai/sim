@@ -1,4 +1,10 @@
 import { z } from 'zod'
+import { listOrganizationAccessRequests } from '@/lib/access-requests/application/requests'
+import {
+  previewAccessRequest,
+  resolveAccessRequest,
+} from '@/lib/access-requests/application/review'
+import type { ResolveAccessRequestDecision } from '@/lib/access-requests/types'
 import {
   ACCESS_REQUEST_STATUSES,
   accessRequestParamsSchema,
@@ -11,12 +17,6 @@ import {
   settingsOperation,
   settingsOrganizationId,
 } from '@/lib/mothership/tools/server/settings-operation'
-import { listOrganizationAccessRequests } from '@/ee/access-requests/lib/application/requests'
-import {
-  previewAccessRequest,
-  resolveAccessRequest,
-} from '@/ee/access-requests/lib/application/review'
-import type { ResolveAccessRequestDecision } from '@/ee/access-requests/lib/types'
 
 const requestTarget = { requestId: accessRequestParamsSchema.shape.requestId }
 const [applyDecisionSchema, declineDecisionSchema] = v2ResolveAccessRequestBodySchema.options

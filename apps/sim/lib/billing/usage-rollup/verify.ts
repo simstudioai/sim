@@ -37,8 +37,8 @@ const DRIFT_STATEMENT_TIMEOUT_MS = 5_000
 
 /**
  * The `to_char` format that prints a `timestamp` as an ISO-8601 UTC string. Spelled out rather than
- * cast with `::text`, which follows the session's DateStyle: the driver does not pin it, and under
- * some styles JavaScript could not parse the result.
+ * cast with `::text`, whose output follows the session's DateStyle and carries no UTC marker, so
+ * JavaScript would read it as local time.
  */
 const ISO_TIMESTAMP_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
 

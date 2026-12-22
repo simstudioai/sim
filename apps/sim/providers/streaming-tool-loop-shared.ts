@@ -11,7 +11,7 @@ import { findCause, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { APIUserAbortError as GroqUserAbortError } from 'groq-sdk/error'
 import { APIUserAbortError as OpenAIUserAbortError } from 'openai/error'
-import { classifyFailure } from '@/lib/core/errors/failure-log'
+import { failureLogLevel } from '@/lib/core/errors/failure-log'
 import { isTimeoutAbortReason } from '@/lib/core/execution-limits/types'
 import type { NormalizedBlockOutput } from '@/executor/types'
 import type { AgentStreamEvent, ToolCallEndStatus } from '@/providers/stream-events'
@@ -74,9 +74,9 @@ export function isRunAbortError(error: unknown, abortSignal: AbortSignal | undef
 
 /**
  * The severity a provider logs its own request failure at, on the `failure-log` scale: a run
- * the user stopped or a failure {@link classifyFailure} attributes to the user is routine
- * (info), one the run's time limit cut off is expected but worth seeing (warn), and anything
- * else is an unattributed failure (error).
+ * the user stopped is routine (info), one the run's time limit cut off is expected but worth
+ * seeing (warn), and any other failure takes the level its attribution earns
+ * ({@link failureLogLevel}).
  */
 export function providerFailureLogLevel(
   error: unknown,
@@ -85,7 +85,7 @@ export function providerFailureLogLevel(
   if (isRunAbortError(error, abortSignal)) {
     return isTimeoutAbortReason(abortSignal?.reason) ? 'warn' : 'info'
   }
-  return classifyFailure(error) === 'user' ? 'info' : 'error'
+  return failureLogLevel(error)
 }
 
 /** Parse provider-supplied tool arguments without accepting non-object JSON values. */

@@ -15,6 +15,7 @@ import { requireOrganizationMembership } from '@/lib/core/application/organizati
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { isUnavailableFailure, OrchestrationError } from '@/lib/core/orchestration/types'
 import { type CredentialAuditRequest, recordCredentialAccess } from '@/lib/oauth/token-resolution'
+import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import {
   SELECTOR_DELEGATION_AUDIENCE,
   selectorOperations,
@@ -24,7 +25,11 @@ import {
   type SelectorApplicationContext,
   type WorkspaceSelectorApplicationContext,
 } from '@/lib/selectors/application/resolve-scope'
-import { isSelectorReady, type ServerSelectorKey } from '@/lib/selectors/manifest'
+import {
+  getMissingSelectorReadiness,
+  isSelectorReady,
+  type ServerSelectorKey,
+} from '@/lib/selectors/manifest'
 import { authorizeSelectorCredential } from '@/lib/selectors/server/credentials'
 import {
   SelectorConnectionUnavailableError,
@@ -45,7 +50,6 @@ import type {
   SelectorExecutionResult,
   SelectorRequest,
 } from '@/lib/selectors/types'
-import { IntegrationNotAllowedError } from '@/ee/access-control/utils/permission-check'
 
 const logger = createLogger('ExecuteSelector')
 
@@ -67,26 +71,32 @@ function validateAuthorizedInput(
 ): void {
   const manifest = context.selectorManifest
   if (!manifest.scopeKinds.includes(input.scope.kind)) {
-    throw new SelectorContextUnavailableError()
+    throw new SelectorContextUnavailableError('scope_not_supported')
   }
 
   if (input.request.kind !== 'list' && !manifest.supportsDetail) {
-    throw new SelectorContextUnavailableError()
+    throw new SelectorContextUnavailableError('detail_not_supported')
   }
-  if (
-    input.request.kind === 'list' &&
-    ((input.request.search !== undefined && !manifest.supportsSearch) ||
-      (input.request.cursor !== undefined && manifest.listMode !== 'paginated'))
-  ) {
-    throw new SelectorContextUnavailableError()
+  if (input.request.kind === 'list') {
+    if (input.request.search !== undefined && !manifest.supportsSearch) {
+      throw new SelectorContextUnavailableError('search_not_supported')
+    }
+    if (input.request.cursor !== undefined && manifest.listMode !== 'paginated') {
+      throw new SelectorContextUnavailableError('cursor_not_supported')
+    }
   }
 
   const allowedContext = new Set<string>(manifest.context.allowed)
-  if (Object.keys(input.context).some((field) => !allowedContext.has(field))) {
-    throw new SelectorContextUnavailableError()
+  const unknownFields = Object.keys(input.context).filter((field) => !allowedContext.has(field))
+  if (unknownFields.length > 0) {
+    throw new SelectorContextUnavailableError('context_field_not_allowed', unknownFields)
   }
-  if (!isSelectorReady(input.selectorKey, input.context)) {
-    throw new SelectorContextUnavailableError()
+  const missing = getMissingSelectorReadiness(input.selectorKey, input.context)
+  if (missing.required.length > 0) {
+    throw new SelectorContextUnavailableError('context_field_required', missing.required)
+  }
+  if (missing.oneOf.length > 0) {
+    throw new SelectorContextUnavailableError('context_field_one_of_required', missing.oneOf)
   }
 }
 

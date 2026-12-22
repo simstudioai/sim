@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/api/server/routes/v2-api-key-auth', () => v2ApiKeyAuthModuleMock)
 vi.mock('@/lib/core/rate-limiter', () => v2RateLimiterModuleMock)
-vi.mock('@/ee/access-requests/lib/application/requests', () => ({
+vi.mock('@/lib/access-requests/application/requests', () => ({
   discoverAccessRequests: {
     operation: { id: 'access_requests.discover' },
     execute: mocks.discover,

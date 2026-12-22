@@ -61,6 +61,7 @@ const mockResolvePermissionGroupConfig =
 
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import { executeSelector } from '@/lib/selectors/application/execute-selector'
 import { SELECTOR_DELEGATION_AUDIENCE } from '@/lib/selectors/application/operations'
 import { getSelectorManifestEntry } from '@/lib/selectors/manifest'
@@ -70,7 +71,6 @@ import {
   SelectorOptionsUnavailableError,
 } from '@/lib/selectors/server/errors'
 import type { ExecuteServerSelectorArgs } from '@/lib/selectors/server/types'
-import { IntegrationNotAllowedError } from '@/ee/access-control/utils/permission-check'
 
 const mocks = {
   logger: getMockLogger('ExecuteSelector'),
@@ -396,12 +396,31 @@ describe('executeSelector', () => {
         context: { oauthCredential: 'credential-1', domain: 'tenant.example.com' },
         request: { kind: 'list', search: 'private query' },
       })
-    ).rejects.toEqual(new SelectorContextUnavailableError())
+    ).rejects.toEqual(new SelectorContextUnavailableError('search_not_supported'))
 
     expect(mocks.events).toEqual(['canonical-scope', 'workspace-authorization'])
     expect(mocks.resolveReferences).not.toHaveBeenCalled()
     expect(mocks.authorizeCredential).not.toHaveBeenCalled()
     expect(mocks.executeAttachment).not.toHaveBeenCalled()
+  })
+
+  it('names the required context field a request left out', async () => {
+    const error = await execute({ context: {} }).catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({
+      reason: 'context_field_required',
+      fields: ['oauthCredential'],
+    })
+  })
+
+  it('names the context field a selector does not accept, never its value', async () => {
+    const error = await execute({
+      context: { oauthCredential: 'credential-1', domain: 'tenant.example.com' },
+    }).catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ reason: 'context_field_not_allowed', fields: ['domain'] })
+    expect((error as Error).message).not.toContain('tenant.example.com')
+    expect(mocks.resolveReferences).not.toHaveBeenCalled()
   })
 
   it('rejects oversized resolved context before credentials, destinations, or providers', async () => {
@@ -732,7 +751,7 @@ describe('executeSelector', () => {
       })
 
       await expect(executeDetails(['label-a', 'label-b'], 'gmail.labels')).rejects.toEqual(
-        new SelectorContextUnavailableError()
+        new SelectorContextUnavailableError('detail_not_supported')
       )
       expect(mocks.resolveReferences).not.toHaveBeenCalled()
     })

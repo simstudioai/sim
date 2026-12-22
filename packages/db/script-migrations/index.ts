@@ -21,6 +21,7 @@ import { encryptLegacyDeploymentPasswordsMigration } from '@sim/db/script-migrat
 import { sealIdTokensAndInboxSecretsMigration } from '@sim/db/script-migrations/0040_seal_id_tokens_and_inbox_secrets'
 import { sealWebhookConfigsMigration } from '@sim/db/script-migrations/0041_seal_webhook_configs'
 import { sealMcpHeadersAndSsoConfigsMigration } from '@sim/db/script-migrations/0042_seal_mcp_headers_and_sso_configs'
+import { fillAuditOrganizationsMigration } from '@sim/db/script-migrations/0043_fill_audit_organizations'
 import { createLogger } from '@sim/logger'
 import type { Sql } from 'postgres'
 import { backfillTableOrderKeys } from './0001_backfill_table_order_keys'
@@ -90,6 +91,8 @@ export const scriptMigrations: readonly ScriptMigration[] = [
   sealWebhookConfigsMigration,
   /** Seals SSO OIDC configs and MCP headers within a time budget; defers like 0041. */
   sealMcpHeadersAndSsoConfigsMigration,
+  /** Never defers: the release that ships it reads the organization stored with each entry. */
+  fillAuditOrganizationsMigration,
 ]
 
 /**

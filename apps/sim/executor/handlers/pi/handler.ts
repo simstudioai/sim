@@ -9,15 +9,15 @@
 import { createLogger } from '@sim/logger'
 import { projectResolvedModelInput } from '@/lib/execution/model-input-provenance'
 import type { SandboxCostSink } from '@/lib/execution/remote-sandbox/types'
-import { getBlockTypesByToolName } from '@/blocks/registry'
-import type { BlockOutput } from '@/blocks/types'
-import { parseOptionalNumberInput } from '@/blocks/utils'
 import {
   assertPermissionsAllowed,
   IntegrationNotAllowedError,
   ToolNotAllowedError,
   validateModelProvider,
-} from '@/ee/access-control/utils/permission-check'
+} from '@/lib/permission-groups/permission-check'
+import { getBlockTypesByToolName } from '@/blocks/registry'
+import type { BlockOutput } from '@/blocks/types'
+import { parseOptionalNumberInput } from '@/blocks/utils'
 import { BlockType } from '@/executor/constants'
 import { runCloudBranchPi, runCloudPi } from '@/executor/handlers/pi/cloud/authoring/backend'
 import { runCloudPlanPi } from '@/executor/handlers/pi/cloud/plan/backend'

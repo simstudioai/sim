@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SLACK_SHARED_SEARCH_BOT_SCOPES } from '@/ee/slack-search/lib/constants'
 
 const m = vi.hoisted(() => ({ app: vi.fn(), exchange: vi.fn() }))
-vi.mock('@/ee/slack-search/lib/shared-app-env', () => ({
+vi.mock('@/lib/slack-search/shared-app-env', () => ({
   getSharedSlackSearchAppConfiguration: m.app,
 }))
 vi.mock('@/lib/internal/slack/oauth', async (importOriginal) => ({

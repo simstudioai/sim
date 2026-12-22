@@ -202,7 +202,7 @@ const organizationUsageLimitApiResponseSchema = z
   })
   .passthrough()
 
-export const billingPortalBodySchema = z.object({
+const billingPortalBodySchema = z.object({
   context: z.enum(['user', 'organization']).optional().default('user'),
   organizationId: z.string().min(1).optional(),
   returnUrl: z.string().min(1).optional(),

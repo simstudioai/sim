@@ -6,6 +6,10 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import {
+  RequestMoreAccess,
+  useCanRequestMore,
+} from '@/components/access-requests/request-more-access'
+import {
   AnthropicIcon,
   BasetenIcon,
   BrandfetchIcon,
@@ -71,10 +75,6 @@ import {
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
-import {
-  RequestMoreAccess,
-  useCanRequestMore,
-} from '@/ee/access-requests/components/request-more-access'
 import {
   useBYOKKeys,
   useDeleteBYOKKey,
@@ -619,7 +619,7 @@ export function BYOK() {
 
   const description = isOrganizationScope
     ? organizationKeys.data?.entitled === false
-      ? 'Not in use without an active organization plan. Adding or updating keys needs a plan; existing keys can still be deleted.'
+      ? 'Organization keys need an active organization plan. Without one, they are not used and can only be deleted.'
       : 'Used by every workspace without its own key.'
     : inheritedStatus.isError
       ? 'Inherited key status unavailable. Refresh to try again.'

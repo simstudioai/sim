@@ -69,6 +69,20 @@ function inspectSelectedModelInputRecord(
   return { record: selected, entries }
 }
 
+/**
+ * The projection step in progress when a refusal happened: selecting the model-visible params,
+ * projecting their resolved secrets, re-selecting the projected copy, serializing it, applying it
+ * back, or verifying the result. A refusal at `select` with no secret involved is a malformed
+ * call, not a secret the projection caught.
+ */
+type ModelInputProjectionCheck =
+  | 'select'
+  | 'projection'
+  | 'projected-selection'
+  | 'serialization'
+  | 'apply-projected'
+  | 'verification'
+
 export function projectToolModelInputParams(
   tool: ExecutableToolConfig,
   params: Record<string, any>,
@@ -79,18 +93,23 @@ export function projectToolModelInputParams(
     : tool.request.modelInput
   if (!registry || modelInput?.mode !== 'project') return params
 
+  let check: ModelInputProjectionCheck = 'select'
+  let selectedEntries: Array<[string, unknown]> | undefined
   try {
     const selection = inspectSelectedModelInputRecord(tool, modelInput.select(params))
     if (!selection) throw new Error(MODEL_INPUT_PROJECTION_ERROR_MESSAGE)
 
     const { record: selected, entries } = selection
+    selectedEntries = entries
     const originalSelectedParams: Record<string, unknown> = {}
     for (const [key] of entries) originalSelectedParams[key] = params[key]
+    check = 'projection'
     const projection = registry.projectResolvedInputSelection(originalSelectedParams)
     if (!projection.complete) {
       throw new Error(MODEL_INPUT_PROJECTION_ERROR_MESSAGE)
     }
 
+    check = 'projected-selection'
     const projectedParams = { ...params, ...projection.value }
     const projectedSelection = inspectSelectedModelInputRecord(
       tool,
@@ -99,10 +118,12 @@ export function projectToolModelInputParams(
     if (!projectedSelection || !haveExactOwnKeys(selected, projectedSelection.record)) {
       throw new Error(MODEL_INPUT_PROJECTION_ERROR_MESSAGE)
     }
+    check = 'serialization'
     JSON.stringify(projectedSelection.record)
 
     if (!modelInput.applyProjected) return projectedParams
 
+    check = 'apply-projected'
     const selectedParamsClone = structuredClone(originalSelectedParams)
     const patch = inspectSelectedModelInputRecord(
       tool,
@@ -112,6 +133,7 @@ export function projectToolModelInputParams(
       throw new Error(MODEL_INPUT_PROJECTION_ERROR_MESSAGE)
     }
 
+    check = 'verification'
     const patchedParams = { ...projectedParams, ...patch.record }
     const verification = inspectSelectedModelInputRecord(tool, modelInput.select(patchedParams))
     if (
@@ -128,6 +150,9 @@ export function projectToolModelInputParams(
       site: 'tools.requestTransportModelInput',
       message: MODEL_INPUT_PROJECTION_ERROR_MESSAGE,
       registry,
+      check,
+      toolId: tool.id,
+      paramKeys: selectedEntries?.map(([key]) => key),
     })
   }
 }

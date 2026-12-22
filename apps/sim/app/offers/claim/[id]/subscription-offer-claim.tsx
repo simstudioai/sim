@@ -44,7 +44,6 @@ const ACCEPT_ERROR_MESSAGES: Record<string, string> = {
   revoked: 'This offer has been revoked.',
   expired: 'This offer has expired.',
   'workspace-invitation-limit': 'Bring fewer workspaces to send this offer’s teammate invitations.',
-  unavailable: 'This offer can’t be accepted yet. Try again later.',
 }
 
 /** Refusals that end the offer for this account; any other is fixable on the form. */

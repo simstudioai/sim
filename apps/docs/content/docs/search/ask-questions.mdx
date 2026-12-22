@@ -5,9 +5,9 @@ description: Get answers from your connected apps, check the sources, and ask fo
 
 import { Image } from '@/components/ui/image'
 
-Ask Sim a question when you want an explanation, a summary, or an answer drawn from your connected apps. Keep the conversation open as you check the sources and ask follow-ups.
+Ask Sim for an explanation, a summary, or an answer drawn from your connected apps, then check the sources and ask follow-ups in the same conversation.
 
-Your organization must enable Search and make a source available to you. [Connect your account](/search/connect-your-account) if that source requires a personal connection.
+Your organization must add a source first, and you may need to [connect your account](/search/connect-your-account).
 
 ## Ask your first question
 
@@ -38,13 +38,9 @@ You can also ask it to [draft content from the findings](/search/ask-questions#d
 
 ## Check the sources
 
-Select an inline citation to open the supporting document. To review the conversation's references together:
+Select an inline citation to open its document. To see every source in the conversation, select the source count beneath the answer, then **View all sources**.
 
-1. Select the book icon and source count beneath the answer.
-2. Select **View all sources** to open the **Sources** panel beside the conversation.
-3. Select a source title to open the original.
-
-Check the source's date and context before relying on a detail. If documents disagree, ask Sim to compare them and identify the difference. If the answer is incomplete, narrow the question or name another source to check.
+Check a source's date and context before relying on a detail. If documents disagree, ask Sim to compare them and identify the difference. If the answer is incomplete, narrow the question or name another source to check.
 
 ## Follow up in the same conversation
 
@@ -56,7 +52,7 @@ You don't need to repeat the original question. Ask for the next useful detail:
 
 > Which parts are filled in, and which are still placeholders?
 
-Review the cited material for each answer. A summary can miss context, and an unavailable source can leave a gap. Sim can only retrieve content allowed by your account and the organization's source settings.
+Sim can only retrieve content your account and the organization's source settings allow, so an unavailable source can leave a gap.
 
 ## Summarize and compare
 
@@ -75,7 +71,7 @@ Specify what you want extracted, rather than just “summarize this.”
 
 Follow up with “Which decisions changed an earlier plan?” or “Turn the gaps into questions for our review.”
 
-If the sources don't assign an owner or confirm a date, ask Sim to say so. Include the timeframe you care about, and distinguish a document's update date from the event it describes. A live search is still subject to provider freshness and retrieval limits.
+If the sources don't assign an owner or confirm a date, ask Sim to say so. Include the timeframe you care about, and distinguish a document's update date from the event it describes.
 
 ## Prepare for a meeting
 
@@ -83,9 +79,9 @@ Connect Google Calendar and the apps that hold your team's documents, such as Co
 
 > Find the Atlas readiness review on November 16, 2026 in my calendar. Use the Atlas project pages in Confluence and the readiness update and pilot feedback in Google Drive to prepare a brief: meeting time, decisions needed, open questions, and what I should read beforehand. Cite the sources.
 
-Use your own meeting name and date. Naming the meeting and its related documents helps Sim find the right context. If you need a particular time zone, include it in the request.
+Naming the meeting and its related documents helps Sim find the right context. Include a time zone if you need a particular one.
 
-Follow up with “Turn the open questions into a proposed agenda” or “Which items need an update from each owner?” Check the event citation for scheduling details and the document citations for project facts. The proposed agenda is a draft; it doesn't change the calendar event.
+Follow up with “Turn the open questions into a proposed agenda” or “Which items need an update from each owner?” The agenda is a draft; it doesn't change the calendar event.
 
 <Image
   src="/static/search/atlas-readiness-brief.webp"
@@ -121,15 +117,15 @@ Continue with specific revisions:
 - “Turn this product overview into an FAQ for customer-facing teams. Cite each answer and list questions the overview doesn't resolve.”
 - “Turn this into a six-slide outline with a title, three key points, and supporting sources for each slide.”
 
-Provide a style example or brand guidance when consistency matters. Check names, numbers, dates, links, and commitments against the sources. For an external audience, include only information intended for that audience and keep internal supporting material separate for your review.
+Check names, numbers, dates, links, and commitments against the sources. For an external audience, include only information meant for that audience.
 
-Copy the reviewed draft into another app, or ask Assistant to create it using your connected account when that operation is available.
+Copy the reviewed draft into another app, or ask Assistant to create it there with your connected account when that action is available.
 
 ## Review actions
 
 Assistant can answer questions and take supported actions in the same conversation. For example, ask it to draft an email in Gmail or create a Jira issue using your own connected account.
 
-Reads run without a prompt by default. Writes wait for review by default. Each proposal appears inline in the conversation with its app, account, destination, and proposed content. Select **Edit** to change supported fields, then choose **Allow** or **Cancel** for each action. After several proposals, **Allow N shown** or **Cancel N shown** applies your choice to that displayed batch. You can approve individual actions first, then cancel the remaining batch.
+By default, reads run without a prompt and writes wait for review. Each proposal shows its app, account, destination, and proposed content. **Edit** changes supported fields; **Allow** or **Cancel** decides it. With several proposals, **Allow N shown** or **Cancel N shown** applies to all those still shown.
 
 <Image
   src="/static/search/assistant-action-review.png"
@@ -139,15 +135,15 @@ Reads run without a prompt by default. Writes wait for review by default. Each p
   variant="detail"
 />
 
-Decisions remain in the conversation as expandable receipts after reload. **Approved** means review is complete; the status changes to **Running**, **Completed**, or **Failed** as execution proceeds. **Cancelled** records a skipped proposal. **Outcome unknown** means you should check the original app before repeating the action.
+Each decision stays in the conversation. **Approved** moves to **Running**, then **Completed** or **Failed**; **Cancelled** records a skipped proposal. **Outcome unknown** means you should check the original app before repeating the action.
 
-Each decision applies to that proposal. Changing its account or destination requires a new proposal. An action can still fail if your account is disconnected or an administrator changes access before execution. If the provider outcome is unknown, check the original app before asking Assistant to repeat a write.
+A decision applies only to that proposal; changing its account or destination needs a new one. An approved action can still fail if your account is disconnected or an administrator changes access before it runs.
 
 Configure persistent **Allow**, **Ask**, or **Block** preferences under **Integrations → app → account**. See [tool permissions](/search/connect-your-account#tool-permissions).
 
 ## Start from a document
 
-If you already found the right document in **Search**, open its **…** menu and select **Summarize**. Sim starts a conversation focused on that result. Continue with questions about its decisions, dates, or next steps.
+If you already found the right document in **Search**, choose **… → Summarize** to start a conversation focused on it.
 
 You can also paste a relevant excerpt or attach an image to add context. Search conversations accept images; retrieve PDF or spreadsheet content through connected sources.
 

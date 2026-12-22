@@ -17,7 +17,7 @@ Open a Markdown document beside [Chat](/chat/files) or from **Files** to read or
 
 ## Formatting text
 
-Select text to open the formatting toolbar for bold, italic, strikethrough, inline code, and links. You can also type Markdown, such as `**bold**` and `*italic*`. A link's hover card lets you open, copy, edit, or remove it.
+Select text to open the formatting toolbar for bold, italic, strikethrough, inline code, and links. You can also type Markdown, such as `**bold**` and `*italic*`.
 
 | Action | Shortcut or Markdown |
 | --- | --- |
@@ -40,7 +40,7 @@ Insert a table from the slash menu. Select a cell to open the table toolbar, the
 
 ## Code blocks
 
-Fenced code blocks have syntax highlighting, a language picker, line wrapping, and a copy button. Hover over the block or focus a control to reveal its toolbar.
+Fenced code blocks have syntax highlighting, a language picker, line wrapping, and a copy button.
 
 Choose `mermaid` to render a diagram. Select **Show source** when you need to edit its definition.
 
@@ -52,7 +52,7 @@ Paste or drag an image into the document, or insert one from the slash menu. Dra
 
 Rich editing can normalize Markdown syntax, such as changing `_italic_` to `*italic*` or a setext heading to a `#` heading. It does not promise byte-for-byte preservation of the entire document.
 
-YAML frontmatter is kept separately and restored when the document is saved. Footnotes, HTML comments, and raw HTML constructs retain their source text. Preserving that source does not mean every HTML construct renders as a visual editing control.
+YAML frontmatter is kept separately and restored when the document is saved. Footnotes, HTML comments, and raw HTML keep their source text, though not every HTML construct gets a visual editing control.
 
 If a document cannot safely round-trip through rich editing, it opens with a read-only rich preview and an **Edit source** action for members with edit access. Examples include hard line breaks inside headings, non-canonical HTML entities such as `&copy;`, and some reference or image constructs.
 
@@ -62,7 +62,7 @@ A file may also be temporarily read-only while Sim is writing it or the collabor
 
 ## Download a document
 
-Select **Download** in the viewer. For an open Markdown document, the download can use the visible snapshot without saving it or advancing the collaborative file. Downloading a snapshot is separate from saving changes to the workspace.
+Select **Download** in the viewer. For an open Markdown document, the download can use the visible version without saving it to the workspace.
 
 When a Markdown export includes eligible stored images, Sim downloads a ZIP containing the document and an `assets/` folder, with image references rewritten to those assets. An export without bundled assets is a Markdown file. Missing or oversized assets can retain their original links, so check the exported document before sharing it elsewhere.
 

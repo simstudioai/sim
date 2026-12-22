@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { Chip, ChipConfirmModal, ChipModalError } from '@sim/emcn'
-import { useRemovePersonalSearchCredential } from '@/ee/sim-search/hooks/personal-search-integrations'
 import { useDisconnectPersonalOrganizationAccount } from '@/hooks/queries/organization-accounts'
+import { useRemovePersonalSearchCredential } from '@/hooks/queries/personal-search-integrations'
 
 interface AccountConnectionActionsProps {
   organizationId: string

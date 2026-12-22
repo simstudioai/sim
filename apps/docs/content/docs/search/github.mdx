@@ -9,7 +9,7 @@ GitHub Search reads repositories, code, issues, pull request discussions, and co
 
 An admin adds **GitHub** in **Settings → Sources**, chooses **Member accounts**, and saves. Each member connects GitHub in **Integrations**. There is no admin repository selection in this mode.
 
-Search a known issue or file, read the result, and follow its GitHub link. Native qualifiers such as `repo:`, `org:`, and `user:` narrow a query. Without explicit scope, discovery is bounded to the account's first 100 affiliated repositories. Search and pagination limits still apply.
+Native qualifiers such as `repo:`, `org:`, and `user:` narrow a query. Without them, Search covers the account's first 100 affiliated repositories.
 
 ## Add a repository
 
@@ -45,11 +45,11 @@ Each discussion category is limited to three pages of 50 entries and 120,000 cha
 
 ## Access and source changes
 
-Search and reads use your connected token. App mode also checks the installation's current repository access, verifies repository and owner identities under both tokens, and applies code filters. Personal repositories outside the selected sources are excluded. Revoking member access or removing installation access blocks later requests once GitHub reflects the change.
+Search and reads use your connected token. App mode also checks the installation's current repository access and applies code filters; repositories outside the selected sources are excluded. Revoking member or installation access blocks later requests once GitHub reflects it.
 
 Open **Settings → Sources → GitHub** to edit repositories. A replacement connection must access the same configured repository; use **Add repository** for another. Removing a source stops later access through it.
 
-Provider freshness, API limits, and supported search types determine coverage. Live code search is not an inventory of every file and does not run a crawl, Office/PDF extraction, or embedding job.
+Code search is live: it doesn't list every file or extract Office and PDF content.
 
 ## Troubleshooting
 

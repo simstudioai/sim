@@ -14,6 +14,7 @@ import type {
 } from 'openai/resources/chat/completions'
 import type { ReasoningEffort } from 'openai/resources/shared'
 import { env } from '@/lib/core/config/env'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { createPinnedFetch, validateUrlWithDNS } from '@/lib/core/security/input-validation.server'
 import type { StreamingExecution } from '@/executor/types'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
@@ -744,7 +745,7 @@ export const azureOpenAIProvider: ProviderConfig = {
 
     const apiKey = request.apiKey
     if (!apiKey) {
-      throw new Error('API key is required for Azure OpenAI.')
+      throw new UserFailure('API key is required for Azure OpenAI.')
     }
 
     // Check if the endpoint is a full chat completions URL

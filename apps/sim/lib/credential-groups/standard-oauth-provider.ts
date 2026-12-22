@@ -325,7 +325,7 @@ export function createStandardOAuthCredentialGroupProviderAdapter(
         // An egress outage is classified once, by asOrchestrationError, not as a provider failure.
         if (isUnavailableFailure(error)) throw error
         throw new CredentialGroupOAuthError(
-          `${service.name} could not complete authorization. Please try again.`,
+          `${service.name} could not complete authorization. Try again.`,
           502
         )
       }

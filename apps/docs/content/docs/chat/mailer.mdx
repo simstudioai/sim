@@ -5,50 +5,39 @@ description: Submit tasks by email to an enabled workspace inbox and follow the 
 
 import { Callout } from '@/components/ui/callout'
 
-Sim Mailer gives an enabled workspace an email address. Send or forward a message to submit a task; its subject, body, and successfully prepared attachments become the prompt. Sim normally replies in the email thread with the result and a link to the conversation.
+Sim Mailer gives a workspace an email address. Send or forward a message to submit a task: its subject, body, and attachments become the prompt, and Sim replies in the thread with the result and a link to the conversation.
 
 ## Requirements
 
-A workspace **Admin** configures the inbox. On Sim Cloud, availability follows the workspace's Max or Enterprise plan and active billing, rather than the sender's individual plan.
+A workspace **Admin** configures the inbox. On Sim Cloud, the workspace needs a Max or Enterprise plan; the sender's own plan doesn't matter.
 
-On self-hosted deployments without billing, the inbox is on by default. Set `INBOX_ENABLED=false` to turn it off; that closes it on the server and removes it from the interface. It appears in **Settings** only once `COPILOT_API_KEY` and `AGENTMAIL_API_KEY` are both set. See [self-hosted environment variables](/platform/self-hosting/environment-variables).
+On self-hosted deployments without billing, the inbox is on by default; set `INBOX_ENABLED=false` to turn it off. It appears in **Settings** only once `COPILOT_API_KEY` and `AGENTMAIL_API_KEY` are both set. See [self-hosted environment variables](/platform/self-hosting/environment-variables).
 
-Members keep their own workspace permissions when submitting email tasks. An allowed external email sender can submit read-only tasks; allowlisting does not grant workspace membership, workflow execution, write access, or access to secret values.
+Members' email tasks run with their own workspace permissions. An allowed external sender can submit read-only tasks only: no workflow runs, writes, or secret values.
 
 ## Enable the inbox [#getting-started]
 
-1. Open **Settings → Sim Mailer**.
-2. Switch the inbox to **On** and choose **Enable**. You can supply an **Email prefix** or leave it blank to generate one.
-3. Copy the address shown under **Sim's email**.
-4. Configure allowed senders and secret access before submitting tasks that need workspace context.
-5. Send a test message, then inspect its status and conversation on the same page.
-
-The prefix is customizable. The domain comes from the deployment's email configuration and is not selected in this control; use the address shown under **Sim's email**.
+1. Open **Settings → Sim Mailer** and turn the inbox on. Enter an **Email prefix**, or leave it blank to generate one.
+2. Copy the address shown under **Sim's email**.
+3. Configure allowed senders and secret access.
 
 <Callout type="info">
-  Changing the address creates a new inbox. The old address stops accepting tasks immediately. Update any forwarding rules or saved contacts that use it.
+  Changing the address creates a new inbox, and the old address stops accepting tasks immediately. Update any forwarding rules that use it.
 </Callout>
 
-Use **Off** to disable the inbox. Existing conversations and task history are preserved.
+Turning the inbox off keeps existing conversations and task history.
 
 ## Configure allowed senders [#allowed-senders]
 
-Manage **Allowed senders** in **Settings → Sim Mailer**:
+Workspace members are allowed by default. An Admin can add external addresses under **Allowed senders**. An external sender is not a workspace member and gets no workspace access.
 
-- Workspace members are allowed by default.
-- An Admin can add an external email address with an optional label, or remove it from the allowlist.
-
-An external email sender is different from an external workspace member. The latter has access to Sim according to their workspace role without joining the organization; an email-only sender has no such membership.
-
-Emails from unauthorized senders are rejected. A member or allowed address is only recognized when the message passes SPF, DKIM, or DMARC for that address's domain, so mail from a domain that publishes none of these is rejected. Automated senders, rate limits, or loss of plan entitlement can also prevent a task from being accepted.
+Mail from anyone else is rejected. A sender is recognized only when the message passes SPF, DKIM, or DMARC for their domain, so mail from a domain that publishes none of these is rejected. Automated senders, rate limits, and a lapsed plan can also stop a task from being accepted.
 
 ## Select secret access
 
-Under **Secrets**, **Secret access** defaults to **All secrets**. Choose **Selected secrets** to limit which secret values tasks can read, then choose the permitted names in the **Secrets** selector. Selecting none lets tasks read no secret values.
+**Secret access** defaults to **All secrets**. Choose **Selected secrets** to limit which secrets tasks can read; selecting none allows no secrets. This only narrows access: a sender never reads a secret they couldn't otherwise use.
 
-This setting narrows which secrets member tasks can read; it does not grant access to secrets the sender cannot otherwise use. External email-only senders cannot read secret values. Configure workflow credentials separately according to their access rules.
-
-Mailer runs without an interactive approval card. Restrict allowed senders and secret access according to the actions members should be able to request; their underlying permissions and organization policies still apply.
+Mailer tasks run without approval prompts, so limit senders and secrets to what members should be able to request by email.
 
 ## Send a task [#what-you-can-send]
 
@@ -60,17 +49,11 @@ Write the subject and body as a specific request:
 | "What is shown in this image?" | An attached image |
 | "Draft a reply to this forwarded thread." | The forwarded email body |
 
-The per-attachment hard limit is **10 MiB**. Supported images, PDFs, and documents are attached to the Chat conversation; images can display as previews. If an attachment cannot be prepared, the conversation identifies it as unavailable and keeps any successfully prepared attachments.
-
-Attachments stay with the conversation. Ask Sim to save a copy to workspace **Files** when you need a reusable workspace file, using a member account with the required write access.
+Each attachment can be up to **10 MiB**. An attachment that can't be read is marked unavailable in the conversation; the rest are kept. Attachments stay with the conversation; a member can ask Sim to save a copy to workspace **Files**.
 
 ## Track tasks [#tracking-tasks]
 
-Open **Settings → Sim Mailer** to inspect received messages:
-
-1. Use **Search tasks...** to match a subject, sender, or body preview in the displayed tasks.
-2. Choose a status from **All statuses** to filter the list.
-3. Select a completed or failed task with a linked chat to open its full conversation.
+Received tasks are listed in **Settings → Sim Mailer**, with search and a status filter. Select a task to open its conversation.
 
 ### Task statuses
 
@@ -82,11 +65,11 @@ Open **Settings → Sim Mailer** to inspect received messages:
 | **Failed** | The task encountered an execution error |
 | **Rejected** | The message was blocked; inspect its rejection reason |
 
-A completed task does not prove an email reply was delivered. If a reply is missing, inspect the linked conversation and task result. Failed tasks can also have an email response describing the error.
+A completed task doesn't guarantee the reply email was delivered; check the linked conversation. Failed tasks may also get an email describing the error.
 
 ## Continue the conversation [#conversations]
 
-A new email task creates a workspace conversation. You can continue it in Chat. Replies linked to an earlier email task continue its conversation when that chat is still available in the same workspace; otherwise, processing starts a new conversation.
+Each new email task creates a conversation you can continue in Chat. Replying to Sim's email continues the same conversation if it still exists; otherwise a new one starts.
 
 ## Related docs
 

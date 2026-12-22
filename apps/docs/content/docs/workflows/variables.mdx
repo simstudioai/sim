@@ -31,9 +31,9 @@ Name matching ignores case and whitespace. `My Counter` resolves as `<variable.m
 
 Each run starts with the saved initial values. The [Variables block](/workflows/blocks/variables) changes values for that run; it does not update the saved values used by later runs.
 
-Workflow variables are shared across all branches, including Parallel instances. Item/index context and block outputs are branch-specific. Avoid writing the same variable concurrently; collect branch outputs and combine them after Parallel instead.
+Workflow variables are shared across all branches, including Parallel instances. Avoid writing one variable from parallel branches; combine branch outputs after the Parallel instead.
 
-Variables assigns typed values and references. To increment a counter or perform another calculation, use Function first, then assign its result in Variables.
+The Variables block assigns values but doesn't calculate. To increment a counter, compute it in a Function block, then assign the result.
 
 ## Reference sources [#one-syntax-named-sources]
 
@@ -45,13 +45,11 @@ Variables assigns typed values and references. To increment a counter or perform
 | `<parallel.field>` | Current enclosing Parallel context | `<parallel.index>` |
 | `{{KEY}}` | A saved environment variable | `{{OPENAI_API_KEY}}` |
 
-`variable`, `loop`, and `parallel` are reserved prefixes; a new block cannot use one as its normalized name. Loop and Parallel context resolve before workflow variables and block outputs. Environment variables use a separate syntax and cannot collide with angle-bracket references.
-
-An unknown reference can remain unsubstituted. A reference to a known block that did not run resolves empty; see [connection syntax](/workflows/connections) for the distinction.
+`variable`, `loop`, and `parallel` are reserved; a new block can't use one as its name. Loop and Parallel context resolve before workflow variables and block outputs. See [connection syntax](/workflows/connections) for how unresolved references behave.
 
 ## Environment variables
 
-Create key-value pairs under **Settings → Secrets**, then type `{{` in a supported input to choose an available key:
+Create them under **Settings → Secrets**, then type `{{` in an input to pick one:
 
 ```text
 {{API_KEY}}
@@ -59,7 +57,7 @@ Create key-value pairs under **Settings → Secrets**, then type `{{` in a suppo
 
 Names can contain only letters, numbers, and underscores. The Settings editor also requires the first character to be a letter or underscore.
 
-Most fields resolve secrets before their block runs. Function and Custom Tool code bind secret values separately at execution, preserving their exact string contents without inserting them into saved source code. Inside that code, `{{KEY}}` evaluates to a **string**: use `Number()`, compare with `'true'`, or use `JSON.parse()` when another type is needed. See [secret placeholders in code](/workflows/blocks/function#placeholders-are-always-strings).
+Function and custom tool code receive secret values at run time, without writing them into the saved code. There, `{{KEY}}` is always a **string**: use `Number()`, compare with `'true'`, or use `JSON.parse()` when another type is needed. See [secret placeholders in code](/workflows/blocks/function#placeholders-are-always-strings).
 
 ### Personal vs. workspace
 
@@ -68,12 +66,10 @@ Most fields resolve secrets before their block runs. Function and Custom Tool co
 | **Workspace** | Workspace-owned; available according to secret grants and workspace Admin access |
 | **Personal** | Owned by a person; workspace Admin access alone does not grant access to another person's personal secret |
 
-Existing explicit personal-secret grants can be honored during workflow resolution. This does not mean the current personal-secret UI offers a sharing action. See [Secrets](/platform/credentials) for current ownership and access controls.
-
-When an accessible workspace key and personal key share a name, the workspace value wins. The acting principal and execution surface determine which values may resolve.
+When a workspace secret and a personal secret share a name, the workspace value wins. Explicit grants of a personal secret made earlier still apply when a workflow resolves it. See [Secrets](/platform/credentials) for ownership and access.
 
 <Callout type="warn">
-Protected secrets successfully resolved through `{{KEY}}` have exact-value masking in live block logs and stored traces, and exact values are projected back to placeholders before model input. Workspace secrets marked **Unredacted** opt out of that protection. This is not a general filter for sensitive data or transformed secret values; read [execution log protection](/platform/credentials#execution-log-protection) for its scope.
+Sim masks exact secret values in block logs and traces, and replaces them with their placeholders before they reach a model. Workspace secrets marked **Unredacted** are exempt, and transformed values are not masked. See [execution log protection](/platform/credentials#execution-log-protection).
 </Callout>
 
 Use a secret for a raw API key or configuration value. Use a [connected account](/platform/connected-accounts) or supported credential for OAuth and managed token refresh.

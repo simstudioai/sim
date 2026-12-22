@@ -49,7 +49,7 @@ These providers sign members in to Sim itself. Integration account connections u
 | GitHub | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | `https://<host>/api/auth/callback/github` |
 | Microsoft | `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | `https://<host>/api/auth/callback/microsoft` |
 
-Set both credentials to make a provider available on the login page. Microsoft is registered only when both values are present. With `MICROSOFT_TENANT_ID` set, Microsoft login signs in at that tenant, so only its accounts can sign in; see [single-tenant apps](/platform/self-hosting/integrations-oauth#microsoft-single-tenant). Microsoft login is available only in Microsoft's global cloud: when `MICROSOFT_CLOUD` names a national cloud, it is turned off and members sign in with [SSO](/platform/enterprise/sso) or another method.
+Set both credentials to make a provider available on the login page. With `MICROSOFT_TENANT_ID` set, Microsoft login signs in at that tenant, so only its accounts can sign in; see [single-tenant apps](/platform/self-hosting/integrations-oauth#microsoft-single-tenant). Microsoft login is available only in Microsoft's global cloud: when `MICROSOFT_CLOUD` names a national cloud, it is turned off and members sign in with [SSO](/platform/enterprise/sso) or another method.
 
 To keep credentials for integrations while disabling the corresponding login method:
 
@@ -96,10 +96,10 @@ The other sign-in controls:
 | `BLOCKED_EMAIL_MX_HOSTS` | MX-host substrings to reject when MX validation is enabled. |
 
 <Callout type="warn">
-  The allowlists are checked when an account is created and at each sign-in. Adding or narrowing one does not end sessions that are already open. Include the email domains of your SSO users, or they cannot sign in. The check trusts the address the sign-in method reports, so turn on email verification for password signup, and disable Microsoft login unless your app registration is limited to your own tenant and `MICROSOFT_TENANT_ID` names it. MX validation applies only to email/password signup, not sign-in or email OTP.
+  The allowlists are checked at account creation and at each sign-in; narrowing one does not end open sessions. Include the email domains of your SSO users, or they cannot sign in. The check trusts the address the sign-in method reports, so turn on email verification for password signup, and disable Microsoft login unless your app registration is limited to your own tenant and `MICROSOFT_TENANT_ID` names it. MX validation applies only to email/password signup, not sign-in or email OTP.
 </Callout>
 
-For example, an installation using SSO while allowing existing company email accounts to sign in can set:
+For example, to create new accounts only through SSO or social login while existing `acme.com` password accounts keep signing in:
 
 ```bash
 ALLOWED_LOGIN_DOMAINS=acme.com
@@ -284,7 +284,7 @@ For Compose, use `docker compose logs simstudio`.
 
 Sim also acts as an OAuth 2.0 authorization server, using authorization code with PKCE. It supports API authorization rather than OpenID Connect identity: it does not issue ID tokens. See [CLI authentication](/cli/authentication).
 
-Access tokens are opaque and last one hour. Refresh tokens rotate on use, and each login has a fixed thirty-day lifetime that refresh does not extend. Validation checks current grants: revoking access under **Settings → General → Authorized apps** stops the app on its next request. Scheduled token cleanup runs independently of sign-in activity.
+Access tokens are opaque and last one hour. Refresh tokens rotate on use, and each login has a fixed thirty-day lifetime that refresh does not extend. Validation checks current grants: revoking access under **Settings → General → Authorized apps** stops the app on its next request.
 
 `DISABLE_AUTH=true` disables OAuth sign-in and discovery because these require a real member session.
 
@@ -338,7 +338,7 @@ Requests use a shared anonymous session.
 
 ## Verify authentication
 
-Test each enabled login method at the public origin. If verification is required, create a test account and confirm the message arrives and verification succeeds. For the rest, see [Go to production](/platform/self-hosting/production).
+Test each enabled login method at the public origin, and email as in [Verify delivery](#verifying). For the rest, see [Go to production](/platform/self-hosting/production).
 
 ## Related docs
 

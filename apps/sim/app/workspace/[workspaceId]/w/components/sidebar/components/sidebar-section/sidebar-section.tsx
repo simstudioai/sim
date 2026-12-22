@@ -15,7 +15,7 @@ const TITLE_ROW_CLASS = 'flex h-full min-w-0 flex-1 items-center gap-2 px-4'
 interface SidebarSectionProps {
   title: string
   /** Controls pinned to the right of the title (e.g. the Workflows create/more buttons). */
-  action?: ReactNode
+  action?: ReactNode | ((section: { expanded: boolean; expand: () => void }) => ReactNode)
   /**
    * True while the rail is collapsed. Only icons are visible there, so the title
    * renders as a static label — no chevron, nothing focusable — and the content
@@ -89,7 +89,13 @@ export function SidebarSection({
           </button>
         )}
         {/* Carries the gutter the row gave up so the toggle can reach the rail's edge. */}
-        {action ? <div className='flex shrink-0 items-center pr-4'>{action}</div> : null}
+        {action ? (
+          <div className='flex shrink-0 items-center pr-4'>
+            {typeof action === 'function'
+              ? action({ expanded, expand: () => setExpanded(true) })
+              : action}
+          </div>
+        ) : null}
       </div>
       {/* `animate-none!`: the disclosure opens and closes in one frame, like every
           other change of the rail's shape. */}

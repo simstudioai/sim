@@ -8,6 +8,7 @@ import { createRequire } from 'node:module'
 import type { db } from '@sim/db'
 import * as schema from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
+import { withUtcTimestamps } from '@sim/db/timestamps'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
@@ -267,6 +268,41 @@ describe('Cumulative billing with PostgreSQL', () => {
     },
     12_000
   )
+
+  it('tops up a request on a database whose default DateStyle is not ISO', async () => {
+    const [{ name }] = await connection<{ name: string }[]>`select current_database() as name`
+    const params: RecordCumulativeUsageParams = {
+      ...usage(1),
+      billingPeriod: {
+        start: new Date('2026-12-01T00:00:00.000Z'),
+        end: new Date('2027-01-01T00:00:00.000Z'),
+      },
+    }
+    await connection.unsafe(`ALTER DATABASE "${name}" SET DateStyle = 'SQL, DMY'`)
+    const pool = postgres(
+      databaseUrl,
+      withUtcTimestamps({
+        max: 1,
+        prepare: false,
+        fetch_types: false,
+        connection: { search_path: schemaName },
+      })
+    )
+    const pooled = drizzle(pool, { schema })
+    const onPool = (callback: (tx: Transaction) => Promise<unknown>) => pooled.transaction(callback)
+    try {
+      transaction.mockImplementationOnce(onPool).mockImplementationOnce(onPool)
+      await recordCumulativeUsage(params)
+      await expect(recordCumulativeUsage({ ...params, cost: 3 })).resolves.toMatchObject({
+        billed: true,
+        total: 3,
+        billingPeriod: params.billingPeriod,
+      })
+    } finally {
+      await connection.unsafe(`ALTER DATABASE "${name}" RESET DateStyle`)
+      await pool.end({ timeout: 0 })
+    }
+  })
 
   it('converges concurrent out-of-order callbacks and independent events to their exact totals', async () => {
     const costs = [0.4, 0.1, 0.8, 0.3, 0.8, 0.6]

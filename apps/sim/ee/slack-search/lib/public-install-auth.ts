@@ -5,8 +5,8 @@ import {
   exchangeSlackBotAuthorization,
   validateSlackBotAuthorization,
 } from '@/lib/internal/slack/oauth'
+import { getSharedSlackSearchAppConfiguration } from '@/lib/slack-search/shared-app-env'
 import { SLACK_SHARED_SEARCH_BOT_SCOPES } from '@/ee/slack-search/lib/constants'
-import { getSharedSlackSearchAppConfiguration } from '@/ee/slack-search/lib/shared-app-env'
 
 /**
  * Completes installation in Slack without binding it to Sim or retaining tokens.

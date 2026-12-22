@@ -99,6 +99,7 @@ vi.mock('@/executor/utils/resolved-secret-content-projection', () => ({
 
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
 import {
+  createLiveReadBatch,
   matchesLiveFilters,
   readLiveDocument,
   searchLiveKnowledge,
@@ -107,7 +108,7 @@ import { readDrive } from '@/lib/knowledge/live/google'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { createPolicyVerifier } from '@/lib/knowledge/live/policy'
 import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
-import { livePolicyFor } from '@/lib/knowledge/live/policy-store'
+import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
 import { withSearchDiagnostics } from '@/lib/knowledge/search/diagnostics'
 import {
   decodeLiveReference,
@@ -649,7 +650,8 @@ describe('authorized live retrieval', () => {
       expect.anything(),
       'reader',
       'gitlab-source:b',
-      expect.anything()
+      expect.anything(),
+      undefined
     )
     expect(mocks.adminRead).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'src/a.ts', container: '42', kind: 'code' })
@@ -729,6 +731,15 @@ describe('authorized live retrieval', () => {
     })
     expect(result.live?.accounts[0]).toMatchObject({ status: 'ok' })
     expect(result.live?.accounts[0]?.message).toBeUndefined()
+  })
+  it('reports more matches without a cursor as more results, not incomplete coverage', async () => {
+    mocks.search.mockResolvedValue({ documents: [document], hasMore: true })
+    const result = await searchLiveKnowledge.execute({ principal, input })
+    expect(result.retrieval.status).toBe('complete')
+    expect(result.live?.accounts[0]).toMatchObject({
+      status: 'ok',
+      message: expect.stringContaining('More matches exist'),
+    })
   })
   it('drops the cursor only for the account whose results were cut from the merge', async () => {
     const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
@@ -1822,6 +1833,43 @@ describe('authorized live retrieval', () => {
     })
   })
 
+  describe('reads batched in one call', () => {
+    it('lists the accounts and loads the policies once, and a failed read leaves the others', async () => {
+      const [result] = (await searchLiveKnowledge.execute({ principal, input })).results
+      if (!result) throw new Error('Expected the search fixture to return a result')
+      mocks.accounts.mockClear()
+      vi.mocked(loadLiveSearchPolicies).mockClear()
+      mocks.read
+        .mockReset()
+        .mockRejectedValueOnce(new NativeSearchError('unavailable', 'Gone', undefined, 404))
+        .mockResolvedValue(document)
+      const batch = createLiveReadBatch()
+      const outcomes = await Promise.allSettled(
+        [1, 2, 3].map(() =>
+          readLiveDocument.execute({
+            principal,
+            input: {
+              workspaceId: 'workspace',
+              documentId: result.documentId,
+              limit: 1,
+              batch,
+              resultSecretRegistry: new ResolvedSecretTraceRegistry([]),
+            },
+          })
+        )
+      )
+      expect(outcomes.map(({ status }) => status).sort()).toEqual([
+        'fulfilled',
+        'fulfilled',
+        'rejected',
+      ])
+      expect(mocks.read).toHaveBeenCalledTimes(3)
+      expect(mocks.accounts).toHaveBeenCalledOnce()
+      // Once for the batch, then once more for each read's fresh check after it returns.
+      expect(loadLiveSearchPolicies).toHaveBeenCalledTimes(3)
+    })
+  })
+
   describe('read window', () => {
     const content = 'x'.repeat(30_000)
     async function readWindow(extra: Record<string, unknown>, text = content) {
@@ -2069,7 +2117,8 @@ describe('authorized live retrieval', () => {
         expect.objectContaining({ workspaceId: 'workspace' }),
         'reader',
         'account',
-        expect.anything()
+        expect.anything(),
+        undefined
       )
     })
     it("refuses another member's personal account through the reader's own account list", async () => {
@@ -2084,7 +2133,8 @@ describe('authorized live retrieval', () => {
         expect.anything(),
         'reader',
         'their-account',
-        expect.anything()
+        expect.anything(),
+        undefined
       )
       expect(mocks.read).not.toHaveBeenCalled()
     })

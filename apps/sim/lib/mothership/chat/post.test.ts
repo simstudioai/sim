@@ -873,7 +873,7 @@ describe('handleUnifiedChatPost', () => {
 
   const solSelection = { model: 'gpt-6-sol', fastMode: false } as const
   it.each([
-    { stored: null, sent: undefined, runs: 'high', modelSelection: undefined },
+    { stored: null, sent: undefined, runs: 'medium', modelSelection: undefined },
     { stored: 'medium', sent: undefined, runs: 'medium', modelSelection: undefined },
     { stored: 'low', sent: undefined, runs: 'low', modelSelection: undefined },
     { stored: 'high', sent: 'low', runs: 'low', modelSelection: undefined },

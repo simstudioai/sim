@@ -441,10 +441,7 @@ function ServerDetailView({
             {activeServerTab === 'workflows' && (
               <div className='flex flex-col gap-4.5'>
                 {tools.length === 0 ? (
-                  <p className='text-sm text-[var(--text-muted)]'>
-                    No workflows added yet. Click &quot;Add Workflow&quot; to add a deployed
-                    workflow.
-                  </p>
+                  <p className='text-sm text-[var(--text-muted)]'>No workflows added yet</p>
                 ) : (
                   <div className={RESOURCE_LIST_STACK}>
                     {tools.map((tool) => (
@@ -484,7 +481,7 @@ function ServerDetailView({
             {activeServerTab === 'details' && (
               <div className='flex flex-col gap-4.5'>
                 <div className='grid grid-cols-[1fr_1fr_1fr] gap-x-6 gap-y-3.5'>
-                  <SettingsField label='Server Name'>{server.name}</SettingsField>
+                  <SettingsField label='Server name'>{server.name}</SettingsField>
                   <SettingsField label='Transport'>Streamable-HTTP</SettingsField>
                   <SettingsField label='Access'>
                     {server.isPublic ? 'Public' : 'Private'}
@@ -502,7 +499,7 @@ function ServerDetailView({
                 <div>
                   <div className='mb-[6.5px] flex items-center justify-between'>
                     <span className='block pl-0.5 text-small text-[var(--text-muted)]'>
-                      MCP Client
+                      MCP client
                     </span>
                   </div>
                   <ChipButtonGroup
@@ -522,8 +519,7 @@ function ServerDetailView({
                   <div className='rounded-lg border border-[var(--border-1)] p-4'>
                     <div className='flex flex-col gap-3'>
                       <p className='text-small text-[var(--text-secondary)]'>
-                        Add this MCP server to your workspace so you can use its tools in other
-                        workflows via the MCP block.
+                        Add this server to this workspace's MCP tools to use it in the MCP block.
                       </p>
                       <Button
                         variant='primary'
@@ -560,12 +556,12 @@ function ServerDetailView({
                         ) : addedToWorkspace ? (
                           <>
                             <Check className='mr-1.5 size-[14px]' />
-                            Added to Workspace
+                            Added to workspace
                           </>
                         ) : (
                           <>
                             <Server className='mr-1.5 size-[14px]' />
-                            Add to Workspace
+                            Add to workspace
                           </>
                         )}
                       </Button>
@@ -632,10 +628,10 @@ function ServerDetailView({
                         {activeConfigTab === 'codex' ? (
                           <>
                             Add this to <span className='font-mono'>~/.codex/config.toml</span> and
-                            set the SIM_API_KEY environment variable with an existing API key
+                            set the SIM_API_KEY environment variable to a Sim API key
                           </>
                         ) : (
-                          'Replace $SIM_API_KEY with your API key'
+                          'Replace $SIM_API_KEY with a Sim API key'
                         )}
                         {canManage && (
                           <>
@@ -663,12 +659,12 @@ function ServerDetailView({
         <ChipConfirmModal
           open={!!toolToDelete}
           onOpenChange={(open) => !open && setToolToDelete(null)}
-          srTitle='Remove Workflow'
-          title='Remove Workflow'
+          srTitle='Remove workflow'
+          title='Remove workflow'
           text={[
             'Remove ',
             { text: toolToDelete?.toolName ?? 'this workflow', bold: true },
-            ' from this server? The workflow will remain deployed and can be added back later.',
+            ' from this server? It stays deployed, and you can add it back later.',
           ]}
           confirm={{
             label: 'Remove',
@@ -688,7 +684,7 @@ function ServerDetailView({
               setEditingParameterDescriptions({})
             }
           }}
-          srTitle={toolToView?.toolName ?? 'Edit Tool'}
+          srTitle={toolToView?.toolName ?? 'Edit tool'}
         >
           <ChipModalHeader onClose={() => setToolToView(null)}>
             {toolToView?.toolName}
@@ -772,7 +768,7 @@ function ServerDetailView({
               setSelectedWorkflowId(null)
             }
           }}
-          srTitle='Add Workflow'
+          srTitle='Add workflow'
         >
           <ChipModalHeader
             onClose={() => {
@@ -780,14 +776,10 @@ function ServerDetailView({
               setSelectedWorkflowId(null)
             }}
           >
-            Add Workflow
+            Add workflow
           </ChipModalHeader>
           <ChipModalBody>
-            <p className='px-2 text-sm text-[var(--text-secondary)]'>
-              Select a deployed workflow to add to this MCP server. The workflow will be available
-              as a tool.
-            </p>
-            <ChipModalField type='custom' title='Select Workflow'>
+            <ChipModalField type='custom' title='Workflow'>
               <ChipSelect
                 options={workflowOptions}
                 value={selectedWorkflowId || undefined}
@@ -814,7 +806,7 @@ function ServerDetailView({
               setSelectedWorkflowId(null)
             }}
             primaryAction={{
-              label: addToolMutation.isPending ? 'Adding...' : 'Add Workflow',
+              label: addToolMutation.isPending ? 'Adding...' : 'Add workflow',
               onClick: handleAddWorkflow,
               disabled: !selectedWorkflowId || addToolMutation.isPending,
             }}
@@ -829,9 +821,9 @@ function ServerDetailView({
               setShowEditServer(false)
             }
           }}
-          srTitle='Edit Server'
+          srTitle='Edit server'
         >
-          <ChipModalHeader onClose={() => setShowEditServer(false)}>Edit Server</ChipModalHeader>
+          <ChipModalHeader onClose={() => setShowEditServer(false)}>Edit server</ChipModalHeader>
           <ChipModalBody>
             <ChipModalField
               type='input'
@@ -839,7 +831,7 @@ function ServerDetailView({
               required
               value={editServerName}
               onChange={setEditServerName}
-              placeholder='e.g., My MCP Server'
+              placeholder='e.g., My MCP server'
             />
             <ChipModalField
               type='textarea'
@@ -987,8 +979,8 @@ export function WorkflowMcpServers() {
     <ChipConfirmModal
       open={!!serverToDelete}
       onOpenChange={(open) => !open && setServerToDelete(null)}
-      srTitle='Delete MCP Server'
-      title='Delete MCP Server'
+      srTitle='Delete MCP server'
+      title='Delete MCP server'
       text={[
         'Delete ',
         { text: serverToDelete?.name ?? 'this server', bold: true },

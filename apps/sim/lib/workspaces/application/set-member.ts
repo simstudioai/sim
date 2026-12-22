@@ -1,11 +1,11 @@
 import type { PermissionType } from '@sim/platform-authz/workspace'
+import { resolveActor } from '@/lib/access-requests/application/principal'
 import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrganizationAdminRequiredError } from '@/lib/core/application/organization-role'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { workspaceMemberOperations } from '@/lib/workspaces/application/operations'
 import { setWorkspaceMembership } from '@/lib/workspaces/permissions/membership-store'
-import { resolveActor } from '@/ee/access-requests/lib/application/principal'
 
 export interface SetWorkspaceMemberInput {
   workspaceId: string

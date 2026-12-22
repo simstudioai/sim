@@ -1,8 +1,8 @@
 'use client'
 
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { memo } from 'react'
-import { OverflowText } from '@sim/emcn'
+import { cn, OverflowText } from '@sim/emcn'
 import { File, Workflow } from '@sim/emcn/icons'
 import { Command } from 'cmdk'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
@@ -226,19 +226,33 @@ export const MemoizedTaskItem = memo(
     onSelect,
     name,
     meta,
+    children,
   }: {
     value: string
     onSelect: () => void
     name: string
+    children?: ReactNode
   } & ResultMetaProps) {
     return (
-      <Command.Item value={value} onSelect={onSelect} className={COMMAND_ITEM_CLASSNAME}>
+      <Command.Item
+        value={value}
+        onSelect={onSelect}
+        className={cn(
+          COMMAND_ITEM_CLASSNAME,
+          children && 'h-auto flex-col items-stretch gap-0.5 py-1.5'
+        )}
+      >
         <OverflowText label={name} className='text-[var(--text-body)]' />
+        {children}
         {meta && <ItemMeta meta={meta} />}
       </Command.Item>
     )
   },
-  (prev, next) => prev.value === next.value && prev.name === next.name && prev.meta === next.meta
+  (prev, next) =>
+    prev.value === next.value &&
+    prev.name === next.name &&
+    prev.meta === next.meta &&
+    prev.children === next.children
 )
 
 export const MemoizedWorkspaceItem = memo(

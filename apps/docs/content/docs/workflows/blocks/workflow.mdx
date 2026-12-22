@@ -60,7 +60,7 @@ Deploy the child before deploying its parent. Editing a child draft does not upd
 
 ## Nested calls
 
-A workflow can't select itself. Nested calls can go at most 25 levels deep; a call past that depth is rejected with `409`. Keep reusable child workflows focused and avoid cycles.
+A workflow can't select itself. Nested calls can go at most 25 levels deep; a call past that depth, including one caused by a cycle, is rejected with `409`.
 
 ## Related docs
 

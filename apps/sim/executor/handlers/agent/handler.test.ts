@@ -37,7 +37,6 @@ import {
   vi,
 } from 'vitest'
 import { resetDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { classifyFailure } from '@/lib/core/errors/failure-log'
 import type { AgentTurnSession } from '@/lib/memory/agent-turn-session'
 import { SIM_AUTO_SYSTEM_PREAMBLE } from '@/lib/model-router/resolve'
 import * as userFileBase64 from '@/lib/uploads/utils/user-file-base64.server'
@@ -76,7 +75,6 @@ const mockResolveBedrockCredentialSession =
   llmBedrockCredentialMockFns.mockResolveBedrockCredentialSession
 mockImportWorkspaceFileSecretProvenanceForModelView.mockResolvedValue(true)
 providersUtilsMockFns.mockGetProviderFromModel.mockReturnValue('mock-provider')
-providersUtilsMockFns.mockGetApiKey.mockReturnValue('mock-api-key')
 
 process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
 
@@ -95,7 +93,7 @@ vi.mock('@/lib/internal/mcp/discover-tools', () => ({
   discoverMcpToolsForOperation: mockDiscoverMcpToolsForOperation,
 }))
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 vi.mock(
   '@/lib/uploads/contexts/workspace/file-secret-provenance',
@@ -3317,27 +3315,6 @@ describe('AgentBlockHandler', () => {
       expect(error.message).toContain('Provider request timed out')
       expect(error.message).toContain('phase=reading-response-body')
       expect(error.message).toContain('status=200')
-    })
-
-    it.each([
-      [
-        'wraps it as the cause',
-        Object.assign(
-          new Error('Invalid API key', {
-            cause: Object.assign(new Error('Invalid API key'), { status: 401 }),
-          }),
-          { name: 'ProviderError' }
-        ),
-      ],
-      ['throws a plain status record', { status: 401, message: 'Invalid API key' }],
-    ])("logs a rejected provider key as Sim's failure when the provider %s", async (_, thrown) => {
-      const inputs = { model: 'gpt-4o', userPrompt: 'hi', apiKey: 'test-api-key' }
-      mockGetProviderFromModel.mockReturnValue('openai')
-      mockExecuteProviderRequest.mockRejectedValueOnce(thrown)
-
-      const error = await handler.execute(mockContext, mockBlock, inputs).catch((e) => e)
-
-      expect(classifyFailure(error)).toBe('internal')
     })
 
     /**

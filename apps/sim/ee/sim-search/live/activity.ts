@@ -190,6 +190,7 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
   resolveContext: ({ input }: { input: ListMyActivityInput }) =>
     resolveKnowledgeOrganizationContext({ organizationId: input.organizationId }),
   async execute({ principal, input }): Promise<ListMyActivityResult> {
+    // actorless-unsupported: the activity listed is the person's own; a workflow run without a person is refused before it gets an organization principal.
     const userId = requirePrincipalSubjectUserId(principal)
     const { organizationId } = input
     await Promise.all([

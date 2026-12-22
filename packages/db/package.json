@@ -45,10 +45,6 @@
       "types": "./self-registering-trigger.ts",
       "default": "./self-registering-trigger.ts"
     },
-    "./audit-organization-backfill": {
-      "types": "./audit-organization-backfill.ts",
-      "default": "./audit-organization-backfill.ts"
-    },
     "./sealed-json-backfill": {
       "types": "./sealed-json-backfill.ts",
       "default": "./sealed-json-backfill.ts"

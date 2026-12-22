@@ -6,6 +6,7 @@ import { readDiscussionSection } from '@/lib/knowledge/live/discussion'
 import {
   array,
   isCommitSha,
+  NativeRefusal,
   NativeSearchError,
   object,
   segment,
@@ -123,16 +124,16 @@ export async function resolveGitLabPerson(
     })
   )
   if (rows.length && rows.every((row) => !('email' in row)))
-    throw new NativeSearchError(
-      'unavailable',
+    throw new NativeRefusal(
+      'person_filter_needs_admin',
       'GitLab person filters need an administrator token for this source.'
     )
   const matches = rows.filter((row) => verifiedGitLabEmail(row) === target)
   const [match] = matches
   const id = Number(match?.id)
   if (matches.length !== 1 || !Number.isSafeInteger(id))
-    throw new NativeSearchError(
-      'unavailable',
+    throw new NativeRefusal(
+      'person_not_found',
       'No single active GitLab user has this verified email. Search without involving.'
     )
   const secondary = array(await client.json(`/api/v4/users/${id}/emails`, { memo: true }))
@@ -177,7 +178,7 @@ async function mergedListings(
         .map((part) => (part === 'x' ? null : Number(part)))
     : variants.map(() => 0)
   if (offsets.length !== variants.length)
-    throw new NativeSearchError('unavailable', 'GitLab search options changed. Restart the search.')
+    throw new NativeRefusal('cursor_stale', 'GitLab search options changed. Restart the search.')
   let capped = false
   const lists = await Promise.all(
     variants.map(async (variant, index) => {
@@ -192,7 +193,7 @@ async function mergedListings(
         query: { ...query, ...variant, per_page: String(limit), page: String(page) },
       })
       if (!Array.isArray(response) || response.length > limit)
-        throw new NativeSearchError('unavailable', 'GitLab returned an invalid listing.')
+        throw new NativeRefusal('invalid_response', 'GitLab returned an invalid listing.')
       return {
         offset,
         rows: array(response).slice(offset % limit),
@@ -306,7 +307,7 @@ export function gitLabProjectPath(project: string): string {
   try {
     return `/api/v4/projects/${encodeGitLabResourceId(project)}`
   } catch {
-    throw new NativeSearchError('unavailable', 'Invalid GitLab project reference.')
+    throw new NativeRefusal('invalid_reference', 'Invalid GitLab project reference.')
   }
 }
 
@@ -452,7 +453,7 @@ async function listGitLabCommits(
       },
     })
     if (!Array.isArray(response) || response.length > input.limit)
-      throw new NativeSearchError('unavailable', 'GitLab returned an invalid commit listing.')
+      throw new NativeRefusal('invalid_response', 'GitLab returned an invalid commit listing.')
     const rows = array(response)
     for (const row of rows)
       if (termCoverage(string(row.message), terms) === terms.length)
@@ -530,20 +531,19 @@ async function commitListingProject(
   person?: GitLabPerson
 ): Promise<string | undefined> {
   if (dateSortDirection(input.filters) === 'asc')
-    throw new NativeSearchError(
-      'unavailable',
+    throw new NativeRefusal(
+      'unsupported_sort',
       'GitLab lists commits newest first; sort by newest or omit the sort.'
     )
   const listed =
     hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters)) || Boolean(person)
   if (project) return listed ? project : undefined
   if (!listed && (await gitLabAdvancedSearch(client)) !== false) return undefined
-  throw new NativeSearchError(
-    'unavailable',
+  throw new NativeRefusal(
+    'commits_unsupported',
     listed
       ? 'GitLab filters commits by date or author only within a project. Set project to list its commits.'
       : GITLAB_COMMITS_NEED_ADVANCED_SEARCH,
-    undefined,
     400
   )
 }
@@ -665,8 +665,8 @@ export async function searchGitLab(
     ? GITLAB_SCOPES[kind as GitLabSearchKind]
     : undefined
   if (!scope)
-    throw new NativeSearchError(
-      'unavailable',
+    throw new NativeRefusal(
+      'unsupported_kind',
       `GitLab supports ${Object.keys(GITLAB_SCOPES).join(', ')} search.`
     )
   const cursor = input.native?.cursor
@@ -679,14 +679,14 @@ export async function searchGitLab(
     Number(page) < 1 ||
     Number(page) > 10_000
   )
-    throw new NativeSearchError('unavailable', 'Invalid GitLab page.')
+    throw new NativeRefusal('invalid_cursor', 'Invalid GitLab page.')
   if (['code', 'wiki'].includes(kind) && hasDateBounds(input.filters))
-    throw new NativeSearchError(
-      'unavailable',
+    throw new NativeRefusal(
+      'date_filter_unsupported',
       'GitLab code/wiki search does not provide modification dates. Use issues or merge_requests for date-filtered search.'
     )
   if (person && !GITLAB_AUTHORED_KINDS.has(kind))
-    throw new NativeSearchError('unavailable', GITLAB_NO_AUTHOR)
+    throw new NativeRefusal('person_filter_unsupported', GITLAB_NO_AUTHOR)
   const project = wide ? undefined : input.native?.project
   const listed =
     kind === 'commits' ? await commitListingProject(client, input, project, person) : undefined
@@ -710,8 +710,8 @@ export async function searchGitLab(
     )
   const groupPageLimit = Math.floor(10_000 / input.limit)
   if (wide && Number(page) > groupPageLimit)
-    throw new NativeSearchError(
-      'unavailable',
+    throw new NativeRefusal(
+      'result_window',
       `GitLab ${wide === 'instance' ? 'instance-wide' : 'group'} search reached its result window. Narrow the query or target a project.`
     )
   const dates = nativeDateBounds(input)
@@ -758,14 +758,13 @@ export async function searchGitLab(
       (error.httpStatus === 400 || error.httpStatus === 422)
     ) {
       if (project) return listGitLabCommits(client, input, project, Number(page), ref)
-      throw new NativeSearchError(
-        'unavailable',
+      throw new NativeRefusal(
+        'commits_unsupported',
         GITLAB_COMMITS_NEED_ADVANCED_SEARCH,
-        undefined,
         error.httpStatus
       )
     }
-    if (error instanceof NativeSearchError)
+    if (error instanceof NativeSearchError && !(error instanceof NativeRefusal))
       throw new NativeSearchError(
         error.status,
         `GitLab ${kind} search: ${error.message}`,
@@ -776,7 +775,7 @@ export async function searchGitLab(
     throw error
   }
   if (!Array.isArray(response) || response.length > input.limit)
-    throw new NativeSearchError('unavailable', 'GitLab returned an invalid search response.')
+    throw new NativeRefusal('invalid_response', 'GitLab returned an invalid search response.')
   const data = array(response)
   const documents = data.map((row) =>
     kind === 'commits'
@@ -792,7 +791,9 @@ export async function searchGitLab(
     if (!wide && !item.url && item.container) {
       let url = projects.get(item.container)
       if (!url) {
-        url = string(object(await client.json(gitLabProjectPath(item.container))).web_url)
+        url = string(
+          object(await client.json(gitLabProjectPath(item.container), { memo: true })).web_url
+        )
         projects.set(item.container, url)
       }
       item.url = gitLabDocumentUrl(url, kind, item.id, item.revision)
@@ -985,11 +986,11 @@ export async function readGitLab(
   revision?: string,
   codeScope?: GitLabCodeScope | null
 ): Promise<NativeDocument> {
-  if (!project) throw new NativeSearchError('unavailable', 'Missing GitLab project reference.')
+  if (!project) throw new NativeRefusal('invalid_reference', 'Missing GitLab project reference.')
   const path = gitLabProjectPath(project)
   if (kind === 'code') {
     const [metadata, row] = await Promise.all([
-      client.json(path).then(object),
+      client.json(path, { memo: true }).then(object),
       client
         .json(`${path}/repository/files/${segment(id)}`, { query: { ref: revision || 'HEAD' } })
         .then(object),
@@ -1011,7 +1012,7 @@ export async function readGitLab(
   }
   if (kind === 'wiki') {
     const [metadata, row] = await Promise.all([
-      client.json(path).then(object),
+      client.json(path, { memo: true }).then(object),
       client.json(`${path}/wikis/${segment(id.replace(/\.md$/, ''))}`).then(object),
     ])
     return {
@@ -1025,7 +1026,7 @@ export async function readGitLab(
   }
   if (kind === 'commits') {
     if (!isCommitSha(id))
-      throw new NativeSearchError('unavailable', 'Invalid GitLab commit reference.')
+      throw new NativeRefusal('invalid_reference', 'Invalid GitLab commit reference.')
     const commitPath = `${path}/repository/commits/${segment(id)}`
     const [row, changes] = await Promise.all([
       client.json(commitPath).then(object),
@@ -1050,11 +1051,21 @@ export async function readGitLab(
     }
   }
   if (!/^\d+$/.test(id))
-    throw new NativeSearchError('unavailable', 'Invalid GitLab issue reference.')
+    throw new NativeRefusal('invalid_reference', 'Invalid GitLab issue reference.')
   const mergeRequest = kind === 'merge_requests'
   const collection = mergeRequest ? 'merge_requests' : 'issues'
   const itemPath = `${path}/${collection}/${id}`
-  const row = object(await client.json(itemPath))
+  const discussionIn = (scope: GitLabCodeScope | null | undefined) =>
+    readGitLabDiscussion(
+      client,
+      `${itemPath}/discussions`,
+      mergeRequest ? 'Merge request discussion' : 'Issue discussion',
+      scope
+    )
+  /** An issue's discussion does not depend on the issue, so it is read alongside it. */
+  const issueDiscussion = mergeRequest ? undefined : discussionIn(codeScope)
+  // Memoized: a check that fetched the item just before the read shares its response.
+  const row = object(await client.json(itemPath, { memo: true }))
   /**
    * A source limited to a ref shows the code of merge requests into that ref only: their diffs
    * and diff-line threads. Ordinary comments are kept either way.
@@ -1062,12 +1073,7 @@ export async function readGitLab(
   const itemScope =
     mergeRequest && codeScope?.ref && string(row.target_branch) !== codeScope.ref ? null : codeScope
   const [discussion, changes] = await Promise.all([
-    readGitLabDiscussion(
-      client,
-      `${itemPath}/discussions`,
-      mergeRequest ? 'Merge request discussion' : 'Issue discussion',
-      itemScope
-    ),
+    issueDiscussion ?? discussionIn(itemScope),
     mergeRequest && itemScope !== null
       ? readGitLabDiffs(client, `${itemPath}/diffs`, `${itemPath}/changes`, itemScope)
       : undefined,

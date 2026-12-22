@@ -54,7 +54,6 @@ const IDLE = {
   messages: [],
   messageQueue: [],
   isSending: false,
-  isReconnecting: false,
   error: null,
   sendMessage: noop,
 }

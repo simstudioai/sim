@@ -213,10 +213,7 @@ export const slackCredentialGroupProviderAdapter: CredentialGroupProviderAdapter
       })
     } catch (error) {
       if (isUnavailableFailure(error)) throw error
-      throw new CredentialGroupOAuthError(
-        'Slack could not complete authorization. Please try again.',
-        502
-      )
+      throw new CredentialGroupOAuthError('Slack could not complete authorization. Try again.', 502)
     }
 
     if (grant.expiresIn !== undefined || grant.refreshToken) {

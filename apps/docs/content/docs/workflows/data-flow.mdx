@@ -5,7 +5,7 @@ description: Read earlier block outputs by name and choose the values a workflow
 
 import { WorkflowPreview, OutputBundle, CLASSIFY_REPLY_WORKFLOW } from '@/components/workflow-preview'
 
-Blocks read earlier results through references. A connection determines when a block runs; a reference determines which value it reads.
+A connection decides when a block runs; a reference decides which earlier value it reads.
 
 <WorkflowPreview workflow={CLASSIFY_REPLY_WORKFLOW} height={180} />
 
@@ -34,17 +34,11 @@ Sim stores each block's result for the run. An output usually contains several n
   ]}
 />
 
-Different blocks produce different fields. An [API](/workflows/blocks/api) returns its successful response body under `data`; a [Function](/workflows/blocks/function) returns its value under `result`; a Table query returns rows and `rowCount`.
+Each block type has its own fields. An [API](/workflows/blocks/api) returns its response body under `data`, a [Function](/workflows/blocks/function) its value under `result`, and a Table query its rows and `rowCount`.
 
 ## How a block references an output
 
-Insert a **connection tag** into a supported input field, such as an Agent message or API request body. Type `<` to browse available references, or drag an output into the field.
-
-A referenced output must exist when the receiving block runs. A connection from the source ensures that dependency; when several sources feed one block, it waits for their active paths. A block on an unselected branch produces no output.
-
-For a known block that did not run, references resolve empty: usually an empty string, or `null` in Function code. An unknown name can remain unsubstituted, while an invalid field can fail resolution. Inspect the source output rather than assuming every reference failure has the same result.
-
-See [connection syntax](/workflows/connections) for name normalization, nested fields, and arrays.
+Insert a **connection tag** into an input field, such as an Agent message or API request body; type `<` to pick one. Connect the source block so its output exists when the receiving block runs. A block on an unselected branch produces no output, so references to it resolve empty. See [connection syntax](/workflows/connections) for names, nested fields, arrays, and unresolved references.
 
 ## Data types
 
@@ -59,17 +53,13 @@ The output panel shows each value's type:
 | `array` | `["billing", "urgent"]` | Index or iterate |
 | `null` | `null` | Handle an absent value |
 
-Files appear as metadata objects, including their name and URL. Table row cells are nested under each row's `data`. Check the actual output before choosing a path.
-
-Use a Function block to reshape or convert a value, then reference its `result` downstream. Text fields stringify objects; Function code can use the referenced value as its original type.
+Files appear as metadata objects with their name and URL. Table row cells are nested under each row's `data`. To reshape or convert a value, use a Function block and reference its `result`.
 
 ## Choose the workflow result
 
-Block output and workflow output are different. A simple chain returns its last block's output. With several terminal branches, the last terminal block to finish supplies the default result, so its identity can vary between runs.
+A simple chain returns its last block's output. With several branches that end separately, the last one to finish supplies the result, so it can vary between runs. Join the branches into one final block, or add a [Response block](/workflows/blocks/response), to choose it.
 
-Join branches into one final block or add a [Response block](/workflows/blocks/response) when a caller needs a deliberate result. Chat deployments and table workflow columns select the fields they consume. API `selectedOutputs` projects block values separately from the default result; synchronous v2 calls expose that projection in `data.blockOutputs`.
-
-The v2 API returns the workflow result in `data.output`. A Response block does not replace that API's HTTP status, headers, or envelope.
+Chat deployments and table workflow columns pick the block fields they show. The v2 API returns the workflow result in `data.output`; a Response block does not change its HTTP status, headers, or envelope. API `selectedOutputs` returns chosen block fields in `data.blockOutputs` for synchronous calls.
 
 ## Related docs
 

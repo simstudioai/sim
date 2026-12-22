@@ -1,8 +1,8 @@
 import { createLogger } from '@sim/logger'
 import { type NextRequest, NextResponse } from 'next/server'
+import { expirePendingAccessRequests } from '@/lib/access-requests/expiry'
 import { verifyCronAuth } from '@/lib/auth/internal'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { expirePendingAccessRequests } from '@/ee/access-requests/lib/expiry'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120

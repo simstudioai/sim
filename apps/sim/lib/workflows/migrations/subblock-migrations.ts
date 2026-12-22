@@ -363,6 +363,32 @@ export const SUBBLOCK_ID_MIGRATIONS: Record<string, readonly SubblockIdMigration
     { from: 'clientSecret', to: '_removed_clientSecret' },
     { from: 'region', to: '_removed_region' },
   ],
+  /**
+   * The triggers' `siteId` and `collectionId` fields became `triggerSiteId` and
+   * `triggerCollectionId`. The action fields used the same IDs, so only blocks running a trigger are
+   * renamed.
+   */
+  webflow: [
+    {
+      from: 'siteId',
+      to: 'triggerSiteId',
+      whenTrigger: [
+        'webflow_collection_item_created',
+        'webflow_collection_item_changed',
+        'webflow_collection_item_deleted',
+        'webflow_form_submission',
+      ],
+    },
+    {
+      from: 'collectionId',
+      to: 'triggerCollectionId',
+      whenTrigger: [
+        'webflow_collection_item_created',
+        'webflow_collection_item_changed',
+        'webflow_collection_item_deleted',
+      ],
+    },
+  ],
   /** Parallel's V1 Extract always returns excerpts; the opt-out toggle has no replacement. */
   parallel_ai: [{ from: 'excerpts', to: '_removed_excerpts' }],
   /**

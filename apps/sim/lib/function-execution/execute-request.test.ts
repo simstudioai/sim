@@ -2955,6 +2955,38 @@ describe('Function execution request', () => {
     })
   })
 
+  it('refuses a batch of stored values larger than the sandbox reader sends', async () => {
+    const refs = Array.from({ length: 251 }, () => ({
+      __simLargeValueRef: true,
+      version: 1,
+      id: 'lv_loopresult01',
+      kind: 'array',
+      size: 100,
+      key: 'execution/workspace-1/workflow-1/execution-1/large-value-lv_loopresult01.json',
+      executionId: 'execution-1',
+    }))
+    mockExecuteInIsolatedVM.mockImplementationOnce(async (_input, options) => ({
+      result: await options.brokers['sim.values.readMany']({ refs }).catch(
+        (error: Error) => error.message
+      ),
+      stdout: '',
+    }))
+
+    const response = await POST(
+      createMockRequest('POST', {
+        code: 'return 1',
+        language: 'javascript',
+        workspaceId: 'workspace-1',
+        workflowId: 'workflow-1',
+        executionId: 'execution-1',
+      })
+    )
+
+    expect((await response.json()).output.result).toBe(
+      'Cannot read more than 250 large execution values at once.'
+    )
+  })
+
   describe('Template Variable Resolution', () => {
     it.each([
       { code: ' '.repeat(1024 * 1024 + 1), reason: 'source length' },

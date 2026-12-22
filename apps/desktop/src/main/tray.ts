@@ -9,7 +9,7 @@ import { CHANNEL_IDENTITIES, type DesktopChannel } from '@/shared/channel-identi
 
 const logger = createLogger('DesktopTray')
 
-/** Chat status dot colors, mirroring the sidebar's ConversationListItem. */
+/** Chat status dot colors. A native menu cannot animate the sidebar's loading ring. */
 const ACTIVE_DOT_COLOR = { r: 0xea, g: 0xb3, b: 0x08 } // yellow: stream in progress
 const UNREAD_DOT_COLOR = { r: 0x33, g: 0xc4, b: 0x82 } // green: finished, not yet seen
 

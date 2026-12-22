@@ -5,11 +5,13 @@ import { chipActiveSurfaceClass, chipHoverSurfaceClass, cn, Tooltip } from '@sim
 import { ArrowUp, ChevronDown, ChevronRight, Paperclip, Pencil, Trash, X } from '@sim/emcn/icons'
 import { UserMessageContent } from '@/app/workspace/[workspaceId]/home/components/user-message-content'
 import type { QueuedMessage } from '@/app/workspace/[workspaceId]/home/types'
+import type { QueuedMothershipMessage } from '@/stores/mothership-queue/types'
 
 const NARROW_WIDTH_PX = 320
 
 interface QueuedMessagesProps {
-  messageQueue: QueuedMessage[]
+  /** `hold` marks a message the server refused, which waits for the user to resend or remove it. */
+  messageQueue: Array<QueuedMessage & Pick<QueuedMothershipMessage, 'hold'>>
   editingQueuedId: string | null
   dispatchingHeadId: string | null
   onRemove: (id: string) => void
@@ -100,6 +102,11 @@ export function QueuedMessages({
 
                 <div className='min-w-0 flex-1 overflow-hidden'>
                   <UserMessageContent content={msg.content} contexts={msg.contexts} compact />
+                  {msg.hold === 'refused' && (
+                    <span className='block text-caption text-[var(--text-error)]'>
+                      Not delivered
+                    </span>
+                  )}
                 </div>
 
                 {msg.fileAttachments && msg.fileAttachments.length > 0 && (

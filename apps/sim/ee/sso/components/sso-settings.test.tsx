@@ -465,6 +465,6 @@ describe('SSO client secret preservation', () => {
     })
 
     expect(mutateAsync).not.toHaveBeenCalled()
-    expect(container).toHaveTextContent('Client Secret is required.')
+    expect(container).toHaveTextContent('Client secret is required.')
   })
 })

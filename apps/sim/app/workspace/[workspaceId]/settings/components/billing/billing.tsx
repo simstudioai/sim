@@ -362,7 +362,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     } catch (error) {
       logger.error('Failed to toggle on-demand billing', { error })
       toast.error("Couldn't update on-demand usage", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+        description: getErrorMessage(error, 'Try again in a moment.'),
       })
     }
   }
@@ -398,7 +398,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           portalWindow?.close()
           logger.error('Failed to open billing portal', { error })
           toast.error("Couldn't open billing portal", {
-            description: getErrorMessage(error, 'Please try again in a moment.'),
+            description: getErrorMessage(error, 'Try again in a moment.'),
           })
         },
       }
@@ -426,7 +426,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     } catch (error) {
       logger.error('Failed to cancel subscription', { error })
       toast.error("Couldn't cancel subscription", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+        description: getErrorMessage(error, 'Try again in a moment.'),
       })
     }
   }
@@ -450,7 +450,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     } catch (error) {
       logger.error('Failed to restore subscription', { error })
       toast.error("Couldn't restore subscription", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+        description: getErrorMessage(error, 'Try again in a moment.'),
       })
     }
   }
@@ -595,9 +595,9 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       )}
 
       {showOnDemand && (
-        <SettingsSection label='Enable on-demand usage'>
+        <SettingsSection label='On-demand usage'>
           <div className='flex items-center justify-between'>
-            <Label htmlFor='on-demand-usage'>Allow usage to go past included usage</Label>
+            <Label htmlFor='on-demand-usage'>Allow usage beyond your plan's included amount</Label>
             {onDemandLockedOn ? (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
@@ -700,7 +700,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                       onSuccess: () => toast.success('Your paid plan has started'),
                       onError: (error) =>
                         toast.error("Couldn't start your paid plan", {
-                          description: getErrorMessage(error, 'Please try again.'),
+                          description: getErrorMessage(error, 'Try again.'),
                         }),
                     })
                   }

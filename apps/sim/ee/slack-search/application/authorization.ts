@@ -5,14 +5,10 @@ import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { findSlackSearchInstallation } from '@/lib/credentials/slack-search-installation'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
-import {
-  loadSlackSearchCredential,
-  type SlackSearchInstallation,
-} from '@/ee/slack-search/application/repository'
-import {
-  findSharedSlackSearchInstallation,
-  requireSlackSearchAppAvailable,
-} from '@/ee/slack-search/lib/shared-app'
+import { loadSlackSearchCredential } from '@/lib/slack-search/application/repository'
+import { requireSlackSearchAppAvailable } from '@/lib/slack-search/shared-app'
+import type { SlackSearchInstallation } from '@/ee/slack-search/application/repository'
+import { findSharedSlackSearchInstallation } from '@/ee/slack-search/lib/shared-app'
 
 export function requireSlackInstallationPrincipal(
   principal: Principal
