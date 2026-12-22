@@ -43,7 +43,7 @@ export function SourceChip({ source }: SourceChipProps) {
         onClick={navigate}
         onAuxClick={navigate}
         className={cn(
-          'inline-flex h-[20px] max-w-[160px] shrink-0 items-center gap-1 rounded-[6px] bg-[var(--surface-5)] px-1.5 align-middle text-caption leading-[18px] font-normal no-underline transition-colors hover-hover:bg-[var(--surface-hover)] hover-hover:text-[var(--text-primary)]',
+          'inline-flex h-[20px] max-w-[160px] shrink-0 items-center gap-1 rounded-[6px] bg-[var(--surface-5)] px-1.5 align-middle text-caption leading-[18px] font-normal no-underline transition-colors dark:bg-[var(--surface-4)] hover-hover:bg-[var(--surface-hover)] hover-hover:text-[var(--text-primary)]',
           QUIET_TEXT_CLASS
         )}
       >

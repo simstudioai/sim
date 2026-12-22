@@ -34,7 +34,7 @@ const TAG_INTENT_CLASS: Record<ActivityStatusTag['intent'], string> = {
   info: 'text-[var(--brand-blue)] bg-[color-mix(in_srgb,var(--brand-blue)_10%,transparent)]',
   danger: 'text-[var(--text-error)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)]',
   warning: 'text-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)]',
-  neutral: 'text-[var(--text-muted)] bg-[var(--surface-5)]',
+  neutral: `${QUIET_TEXT_CLASS} bg-[var(--surface-5)]`,
 }
 
 export interface ActivityStatusProps {

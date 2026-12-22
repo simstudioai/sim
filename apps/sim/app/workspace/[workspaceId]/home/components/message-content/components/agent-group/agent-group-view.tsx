@@ -1,6 +1,6 @@
 'use client'
 
-import { type ComponentType, type ReactNode, useState } from 'react'
+import { type ComponentType, Fragment, type ReactNode, useState } from 'react'
 import { cn } from '@sim/emcn'
 import { ActivityTextColumn, QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import { InlineNotice } from '@/components/ui/inline-notice'
@@ -263,12 +263,14 @@ export function AgentGroupView({
       )
     }
     if (!item.content.trim()) return null
-    return (
-      <NarrationText
-        key={`text-${idx}`}
-        content={item.content}
-        isStreaming={isStreaming && idx === items.length - 1}
-      />
+    const narration = (
+      <NarrationText content={item.content} isStreaming={isStreaming && idx === items.length - 1} />
+    )
+    /** Only the browser's lane has a header icon, so only its narration sits in the text column. */
+    return agentIcon ? (
+      <ActivityTextColumn key={`text-${idx}`}>{narration}</ActivityTextColumn>
+    ) : (
+      <Fragment key={`text-${idx}`}>{narration}</Fragment>
     )
   }
 

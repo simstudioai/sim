@@ -25,7 +25,7 @@ const CHIP_FACE =
 const CHIP_GLYPH =
   'flex size-[16px] shrink-0 items-center justify-center overflow-hidden text-[var(--text-icon)]'
 const CHIP_GLYPH_REMOVABLE =
-  '[@media(hover:hover)]:group-hover/chip:invisible group-has-[:focus-visible]/chip:invisible max-md:pointer-coarse:invisible'
+  '[@media(hover:hover)]:group-hover/chip:invisible group-has-[:focus-visible]/chip:invisible pointer-coarse:invisible'
 
 interface AttachedFilesListProps {
   additionalAttachments?: React.ReactNode
@@ -51,7 +51,7 @@ function ChipRemoveButton({ label, onRemove }: ChipRemoveButtonProps) {
         onRemove()
       }}
       aria-label={label}
-      className='absolute top-[3px] left-1 flex size-6 items-center justify-center rounded-[4px] text-[var(--text-icon)] opacity-0 transition-colors group-has-[:focus-visible]/chip:opacity-100 max-md:pointer-coarse:opacity-100 max-md:pointer-coarse:after:absolute max-md:pointer-coarse:after:-inset-[10px] max-md:pointer-coarse:after:content-[""] hover-hover:bg-[var(--surface-active)] [@media(hover:hover)]:group-hover/chip:opacity-100'
+      className='absolute top-[3px] left-1 flex size-6 items-center justify-center rounded-[4px] text-[var(--text-icon)] opacity-0 transition-colors group-has-[:focus-visible]/chip:opacity-100 pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-[10px] pointer-coarse:after:content-[""] hover-hover:bg-[var(--surface-active)] [@media(hover:hover)]:group-hover/chip:opacity-100'
     >
       <X className='size-[14px]' />
     </button>
@@ -142,7 +142,10 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
 
 const EMPTY_QUOTES: ChatQuoteContext[] = []
 
-/** The composer's attachments, wrapping above the draft; on touch screens they scroll past two rows. */
+/**
+ * The composer's attachments, wrapping above the draft; on touch screens they scroll past two rows.
+ * The vertical padding holds the scroll-edge fade, so a fully visible chip is never dimmed.
+ */
 export const AttachedFilesList = React.memo(function AttachedFilesList({
   attachedFiles,
   additionalAttachments,
@@ -160,7 +163,7 @@ export const AttachedFilesList = React.memo(function AttachedFilesList({
     <div
       ref={scrollRef}
       className={cn(
-        'max-md:pointer-coarse:max-h-[62px] max-md:pointer-coarse:overflow-y-auto max-md:pointer-coarse:overscroll-contain',
+        '-my-1.5 py-1.5 max-md:pointer-coarse:box-content max-md:pointer-coarse:max-h-[62px] max-md:pointer-coarse:overflow-y-auto max-md:pointer-coarse:overscroll-contain',
         (edges.top || edges.bottom) && scrollFadeClass
       )}
       {...scrollFadeAttributes(edges)}

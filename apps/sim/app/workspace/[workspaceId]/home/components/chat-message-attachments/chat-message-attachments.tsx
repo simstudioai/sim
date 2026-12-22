@@ -6,7 +6,7 @@ import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/t
 function FileAttachmentPill(props: { mediaType: string; filename: string }) {
   const Icon = getDocumentIcon(props.mediaType, props.filename)
   return (
-    <span className='inline-flex h-[30px] max-w-[220px] min-w-0 items-center gap-1.5 rounded-[6px] bg-[var(--surface-5)] px-2 text-sm text-[var(--text-primary)]'>
+    <span className='inline-flex h-[30px] max-w-[220px] min-w-0 items-center gap-1.5 rounded-[6px] bg-[var(--surface-5)] px-2 text-sm text-[var(--text-primary)] dark:bg-[var(--surface-4)]'>
       <Icon className='size-[16px] shrink-0 text-[var(--text-icon)]' />
       <OverflowText label={props.filename} />
     </span>
