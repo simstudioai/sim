@@ -150,7 +150,7 @@ describe('organization data drain application boundary', () => {
     setEnvFlags({ isBillingEnabled: false, isDataDrainsEnabled: false })
     await expect(getDataDrain.execute({ principal, input })).rejects.toMatchObject({
       code: 'not_found',
-      message: 'Data Drains are not enabled on this deployment',
+      message: 'Data drains are not enabled on this deployment',
     })
   })
   it('refuses non-enterprise cloud organizations before drain reads', async () => {

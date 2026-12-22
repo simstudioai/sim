@@ -58,7 +58,7 @@ export function defineAuthorizedPermissionGroupUseCase<
       if (!(await isOrganizationPermissionRegimeActive(context.organizationId)))
         throw new ForbiddenOperationError(
           'ENTERPRISE_PLAN_REQUIRED',
-          'Access Control is an Enterprise feature'
+          'Permission groups are an Enterprise feature'
         )
       const result = await definition
         .execute({ input, context })

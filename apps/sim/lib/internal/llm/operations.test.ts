@@ -39,7 +39,7 @@ vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@/executor/utils/resolved-secret-content-projection', () => ({
   projectResolvedSecretModelContent: vi.fn(),
 }))
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 const { mockRequireBillingAttributionHeader } = billingAttributionMockFns
 const { mockResolveAuthorizedAwsCredential } = internalAwsCredentialsMockFns

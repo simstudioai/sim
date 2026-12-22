@@ -7,7 +7,7 @@ import { Callout } from '@/components/ui/callout'
 
 Model Context Protocol (MCP) lets an assistant discover and call tools. A Sim workflow MCP server groups deployed workflows into tools an external client can invoke.
 
-You need workspace **Admin** access to create or change workflow MCP servers and add or remove workflow tools. Organization permission groups can also restrict MCP deployment. Read access lets members view servers.
+You need workspace **Admin** access to manage workflow MCP servers and their tools; see [Permission requirements](#permission-requirements). Organization permission groups can also restrict MCP deployment.
 
 ## Create an MCP server [#creating-and-managing-mcp-servers]
 
@@ -15,7 +15,7 @@ You need workspace **Admin** access to create or change workflow MCP servers and
 2. Enter a name and optional description.
 3. Choose **API Key** or **Public** access.
 4. Optionally select already-deployed workflows to add immediately.
-5. Click **Add Server**, then open **Details** and copy its URL.
+5. Click **Add server**, then open **Details** and copy its URL.
 
 Private clients send `X-API-Key` when connecting. For public servers, omit that header.
 
@@ -40,7 +40,7 @@ Tools execute the workflow's active deployment, like ordinary API calls. Deploy 
 
 ### Tool name
 
-Use lowercase letters, numbers, and underscores, such as `search_documents`. Choose a name that distinguishes the action from other tools on the server.
+Use lowercase letters, numbers, and underscores, such as `search_documents`.
 
 ### Description
 
@@ -50,11 +50,11 @@ Describe what the workflow does and when it should be called. A blank descriptio
 
 The workflow's deployed input fields become tool parameters. Their descriptions default to the descriptions on Start's **Inputs**. Set a per-tool override only when that tool needs different wording; it does not edit Start.
 
-Redeploy to make changes to Start fields and default descriptions available to the tool. Preserve meaningful descriptions so the client knows what values to supply.
+Redeploy after changing Start fields or their descriptions.
 
 ## Connect an MCP client [#connecting-mcp-clients]
 
-Open your server's **Details**, copy its URL, and choose a client under **MCP Client**. The UI offers client presets, but check the current client documentation when its configuration differs from a generated example.
+Open your server's **Details**, copy its URL, and choose a client under **MCP client** for a generated configuration.
 
 The examples below connect directly over HTTP. Replace `YOUR_SERVER_URL`; private servers also require a valid Sim API key. For public servers, remove the authentication header settings.
 
@@ -134,9 +134,9 @@ Choose **Sim** in the server's client picker to use the supported Sim connection
 
 ## Server management
 
-From **Settings → MCP Servers**, open the server to view its URL and tools, add deployed workflows, or remove tools. Removing a tool removes that exposure; it does not delete the workflow.
+From **Settings → MCP Servers**, open the server to view its URL and tools, add deployed workflows, or remove tools. Removing a tool does not delete the workflow.
 
-Deleting a server removes the server and its configured tools. Disconnect clients that used its URL, or point them at a replacement server.
+Deleting a server also removes its tools. Update any client that used its URL.
 
 ### Permission requirements
 

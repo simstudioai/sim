@@ -143,7 +143,7 @@ function WizardModal({ blockId, open, onOpenChange, isPreview, disabled }: Wizar
       <Wizard.Step title='Create the app in Slack' canAdvance={canCopy}>
         <StepCreate manifestJson={manifestJson} canCopy={canCopy} isLoading={isLoading} />
       </Wizard.Step>
-      <Wizard.Step title='Install and paste your Bot Token' canAdvance={Boolean(botToken?.trim())}>
+      <Wizard.Step title='Install and paste your bot token' canAdvance={Boolean(botToken?.trim())}>
         <StepToken
           value={botToken ?? ''}
           onChange={(v) => {
@@ -152,7 +152,7 @@ function WizardModal({ blockId, open, onOpenChange, isPreview, disabled }: Wizar
           disabled={controlsDisabled}
         />
       </Wizard.Step>
-      <Wizard.Step title='Paste your Signing Secret' canAdvance={Boolean(signingSecret?.trim())}>
+      <Wizard.Step title='Paste your signing secret' canAdvance={Boolean(signingSecret?.trim())}>
         <StepSecret
           value={signingSecret ?? ''}
           onChange={(v) => {
@@ -294,7 +294,7 @@ function StepSecret({ value, onChange, disabled }: StepSecretProps) {
         <SubStep n={3}>Paste it into the field below.</SubStep>
       </SubStepList>
       <SecretField
-        label='Signing Secret'
+        label='Signing secret'
         value={value}
         onChange={onChange}
         disabled={disabled}
@@ -324,7 +324,7 @@ function StepToken({ value, onChange, disabled }: StepTokenProps) {
         <SubStep n={3}>Paste it into the field below.</SubStep>
       </SubStepList>
       <SecretField
-        label='Bot Token'
+        label='Bot token'
         value={value}
         onChange={onChange}
         disabled={disabled}
@@ -370,8 +370,8 @@ function StepDone({ hasSigningSecret, hasBotToken }: StepDoneProps) {
         Request URL before using the trigger.
       </p>
       <div className='flex flex-col gap-2'>
-        <StatusRow label='Signing Secret' ok={hasSigningSecret} />
-        <StatusRow label='Bot Token' ok={hasBotToken} />
+        <StatusRow label='Signing secret' ok={hasSigningSecret} />
+        <StatusRow label='Bot token' ok={hasBotToken} />
       </div>
     </div>
   )

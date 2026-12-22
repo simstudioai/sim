@@ -198,7 +198,7 @@ function LoadedSetup({
             </SetupRow>
             <SetupRow
               title='How often'
-              detail='New and changed items come over by themselves. Members can also sync when they want to.'
+              detail='New and changed items come over automatically. Members can also sync any time.'
             >
               <ChipDropdown
                 matchTriggerWidth={false}
@@ -262,7 +262,7 @@ function LoadedSetup({
         open={dialog === 'off'}
         onOpenChange={closeDialog}
         title='Turn off importing'
-        text='Every import stops where it is, and nobody can start one. What came over stays in Sim, and imports carry on if you turn it back on. Nobody is signed out of Glean. To sign everyone out, remove the Glean connection.'
+        text='Every import stops, and nobody can start one. What came over stays in Sim, and imports resume when you turn it back on. Members stay signed in to Glean; remove the Glean connection to sign them out.'
         confirm={{
           label: 'Turn off',
           pendingLabel: 'Turning off...',

@@ -682,6 +682,7 @@ function mailText(value: unknown): GmailBodyText {
 
 /** Eight messages leave room for fresh per-message scope checks in the member request budget. */
 const GMAIL_CONVERSATION_MESSAGE_LIMIT = 8
+const GMAIL_CONVERSATION_READ_CONCURRENCY = 4
 /** Per-message bounds retain the anchor even when earlier messages contain large bodies. */
 const GMAIL_MESSAGE_CHARACTER_LIMIT = 24_000
 
@@ -766,39 +767,43 @@ export async function readGmail(
     return document
   }
   const document = append(anchor)
-  for (const candidate of latest) {
-    options.signal.throwIfAborted()
-    const candidateId = string(candidate.id)
-    let row: Record<string, unknown>
-    try {
-      if (
-        !(await options.verify({
-          id: candidateId,
-          accessMetadata: { id: candidateId, labelIds: candidate.labelIds },
-        }))
-      ) {
-        warnings.add('messages outside the source search scope were omitted')
-        continue
-      }
-      row = object(
-        await client.json(`/gmail/v1/users/me/messages/${segment(candidateId)}`, {
-          query: { format: 'full' },
-        })
-      )
-    } catch (error) {
+  const siblings = await mapWithConcurrency(
+    latest,
+    GMAIL_CONVERSATION_READ_CONCURRENCY,
+    async (candidate): Promise<{ row: Record<string, unknown> } | { omitted: string }> => {
       options.signal.throwIfAborted()
-      if (error instanceof NativeSearchError && error.httpStatus === 404) {
-        warnings.add('some messages are no longer available')
-        continue
+      const candidateId = string(candidate.id)
+      let row: Record<string, unknown>
+      try {
+        if (
+          !(await options.verify({
+            id: candidateId,
+            accessMetadata: { id: candidateId, labelIds: candidate.labelIds },
+          }))
+        )
+          return { omitted: 'messages outside the source search scope were omitted' }
+        row = object(
+          await client.json(`/gmail/v1/users/me/messages/${segment(candidateId)}`, {
+            query: { format: 'full' },
+          })
+        )
+      } catch (error) {
+        options.signal.throwIfAborted()
+        if (error instanceof NativeSearchError && error.httpStatus === 404)
+          return { omitted: 'some messages are no longer available' }
+        throw error
       }
-      throw error
+      if (row.id !== candidateId || row.threadId !== threadId)
+        throw new NativeSearchError(
+          'unavailable',
+          'Gmail returned inconsistent conversation membership.'
+        )
+      return { row }
     }
-    if (row.id !== candidateId || row.threadId !== threadId)
-      throw new NativeSearchError(
-        'unavailable',
-        'Gmail returned inconsistent conversation membership.'
-      )
-    append(row)
+  )
+  for (const sibling of siblings) {
+    if ('row' in sibling) append(sibling.row)
+    else warnings.add(sibling.omitted)
   }
   options.signal.throwIfAborted()
   documents.sort(

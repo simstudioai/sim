@@ -91,6 +91,7 @@ import { createSimAuthAdapter } from '@/lib/auth/sim-auth-adapter'
 import { admitSsoUser } from '@/lib/auth/sso/application/admit-sso-user'
 import { refuseSsoCallbackEmailOutsideProviderDomain } from '@/lib/auth/sso/callback-email-domain'
 import { isSsoCallbackPath, resolveSsoCallbackProviderId } from '@/lib/auth/sso/callback-provider'
+import { SSO_TRUSTED_PROVIDERS } from '@/lib/auth/sso/constants'
 import { configuredSsoPlugin } from '@/lib/auth/sso/plugin'
 import { pendingSecondFactor, twoFactorGuardPlugin } from '@/lib/auth/two-factor/guard'
 import {
@@ -215,7 +216,6 @@ import {
 } from '@/lib/permission-groups/user-scope.server'
 import { captureServerEvent, getPostHogClient } from '@/lib/posthog/server'
 import { disableUserResources } from '@/lib/workflows/lifecycle'
-import { SSO_TRUSTED_PROVIDERS } from '@/ee/sso/constants'
 
 const logger = createLogger('Auth')
 

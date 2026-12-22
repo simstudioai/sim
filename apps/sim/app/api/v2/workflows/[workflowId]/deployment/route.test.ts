@@ -40,7 +40,7 @@ const { mocks } = vi.hoisted(() => {
 })
 
 vi.mock('@sim/audit', () => auditMock)
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 vi.mock('@/lib/realtime/notify', () => realtimeNotifyMock)
 
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)

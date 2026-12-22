@@ -1,12 +1,21 @@
 'use client'
 
+import dynamic from 'next/dynamic'
+import { CreditLimitRequestAction } from '@/components/access-requests/credit-limit-request-action'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { CreditLimitRequestAction } from '@/ee/access-requests/components/credit-limit-request-action'
-import { WorkspaceBudgetMeter } from '@/ee/organization-usage/components/workspace-budget-meter'
 import { useWorkspaceBudget } from '@/hooks/queries/workspace-budgets'
+
+/** Loaded only for a workspace that has a budget, which only an Enterprise organization sets. */
+const WorkspaceBudgetMeter = dynamic(
+  () =>
+    import('@/ee/organization-usage/components/workspace-budget-meter').then(
+      (m) => m.WorkspaceBudgetMeter
+    ),
+  { loading: () => null }
+)
 
 interface CurrentWorkspaceBudgetProps {
   workspaceId: string

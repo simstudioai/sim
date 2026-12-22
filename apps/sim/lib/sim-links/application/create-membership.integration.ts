@@ -91,7 +91,10 @@ it('refuses a link whose creator is removed after authorization but before the i
   ).toBe(true)
   proceed.resolve()
 
-  expect(await settled).toMatchObject({ message: 'Organization not found' })
+  expect(await settled).toMatchObject({
+    message:
+      'Organization not found for this account. Switch to an account that belongs to the organization.',
+  })
   expect(
     await db
       .select({ id: simLink.id })

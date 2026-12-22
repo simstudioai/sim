@@ -201,7 +201,55 @@ export function loadModule(file: string): Module {
       module.declarations.set(statement.name.text, statement)
     }
   }
+  collectOnDemandImports(source, module)
   return module
+}
+
+/**
+ * Names bound by `const { fn } = await import('...')` anywhere in the file, which is how code loads
+ * a module only when a gate passes. They count as imports, so a call reached that way is followed
+ * like a static one. The map is file-wide, so a name two functions bind to different modules is
+ * followed in neither: the audit reports it rather than credit one function with the other's
+ * record. A top-level name of the same spelling wins.
+ */
+function collectOnDemandImports(source: ts.SourceFile, module: Module): void {
+  const bound = new Map<string, { specifier: string; name: string } | null>()
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isObjectBindingPattern(node.name) &&
+      node.initializer &&
+      ts.isAwaitExpression(node.initializer)
+    ) {
+      const loaded = unwrap(node.initializer.expression)
+      const [argument] = ts.isCallExpression(loaded) ? loaded.arguments : []
+      if (
+        ts.isCallExpression(loaded) &&
+        loaded.expression.kind === ts.SyntaxKind.ImportKeyword &&
+        argument &&
+        ts.isStringLiteral(argument)
+      ) {
+        for (const element of node.name.elements) {
+          if (!ts.isIdentifier(element.name)) continue
+          const local = element.name.text
+          const property = element.propertyName
+          const name = property && ts.isIdentifier(property) ? property.text : local
+          const previous = bound.get(local)
+          const same = previous?.specifier === argument.text && previous.name === name
+          bound.set(
+            local,
+            previous === undefined || same ? { specifier: argument.text, name } : null
+          )
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  ts.forEachChild(source, visit)
+  for (const [local, target] of bound) {
+    if (target && !module.declarations.has(local) && !module.imports.has(local))
+      module.imports.set(local, target)
+  }
 }
 
 function boundNames(name: ts.BindingName): string[] {

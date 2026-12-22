@@ -28,7 +28,7 @@ import { resolveOrganizationSeatPolicyTx } from '@/lib/billing/organizations/sea
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { assertOperationPrincipal, type OperationUseCase } from '@/lib/core/application/operation'
 import { captureServerEvent } from '@/lib/posthog/server'
-import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
+import { isScimEntitledForOrganization } from '@/lib/scim/entitlement'
 
 const logger = createLogger('SsoJitAdmission')
 

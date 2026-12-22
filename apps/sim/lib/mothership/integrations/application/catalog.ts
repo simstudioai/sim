@@ -39,11 +39,11 @@ import type {
 } from '@/lib/mothership/generated/integration-catalog'
 import { buildMcpToolSchemas } from '@/lib/mothership/mcp-tools'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
-import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import {
   assertPermissionsAllowed,
   McpToolsNotAllowedError,
-} from '@/ee/access-control/utils/permission-check'
+} from '@/lib/permission-groups/permission-check'
+import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 const logger = createLogger('IntegrationCatalog')
 

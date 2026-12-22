@@ -14,7 +14,7 @@ The **API block** calls an HTTP endpoint. Use it to fetch data, create a record,
 
 <WorkflowPreview workflow={API_FETCH_WORKFLOW} />
 
-Set **URL** to `https://api.example.com/users/<start.input>` and **Method** to **GET**. The next Agent reads `<api.data>`. Replace the example endpoint and supply its required authentication.
+Set **URL** to `https://api.example.com/users/<start.input>` and **Method** to **GET**. The next Agent reads `<api.data>`.
 
 ## Configuration
 
@@ -58,7 +58,7 @@ Use narrow references such as `<api.data.id>` when a later step needs only one f
 
 Non-2xx responses, network failures, and timeouts fail the API block. Connect its error port to handle them. Without an error path, an unhandled failure stops the run.
 
-A normal downstream Condition on `<api.status>` can distinguish successful responses, such as `200` and `201`; it does not receive a failed `404` response on the normal path.
+A downstream Condition on `<api.status>` sees only successful statuses, such as `200` or `201`; a `404` goes to the error port.
 
 ## Related docs
 

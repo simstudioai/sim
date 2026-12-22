@@ -19,6 +19,7 @@ import {
 import { ArrowLeft, Plus, Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { EndDateField } from '@/components/access-grants/end-date-field'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import {
@@ -26,6 +27,7 @@ import {
   MAX_ACCESS_GRANT_ITEMS,
   MAX_ACCESS_GRANT_MEMBERS_PER_CALL,
 } from '@/lib/access-grants/constants'
+import { describeEnd, hasEnded } from '@/lib/access-grants/end-date'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-list'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
@@ -45,20 +47,17 @@ import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select
 import { useAccessItemCatalog } from '@/ee/access-control/hooks/access-catalog'
 import {
   type PermissionGroupWorkspaceRef,
-  useOrganizationWorkspacesByIds,
   usePermissionGroups,
 } from '@/ee/access-control/hooks/permission-groups'
 import {
   AddMembersModal,
   type OrganizationMemberOption,
 } from '@/ee/access-grants/components/add-members-modal'
-import { EndDateField } from '@/ee/access-grants/components/end-date-field'
 import { GrantItemPicker } from '@/ee/access-grants/components/grant-item-picker'
 import { formatPeople, plural } from '@/ee/access-grants/lib/counts'
-import { describeEnd, hasEnded } from '@/ee/access-grants/lib/end-date'
 import { describeGrantItem, planGrantItems } from '@/ee/access-grants/lib/items'
 import { SettingRow } from '@/ee/components/setting-row'
-import { useScimConnection, useScimGroupMappings } from '@/ee/scim/hooks/scim'
+import { useScimGroupMappings } from '@/ee/scim/hooks/scim'
 import {
   type AccessGrantDetail,
   useAccessGrant,
@@ -70,6 +69,8 @@ import {
   useUpdateAccessGrant,
   useUpdateAccessGrantMember,
 } from '@/hooks/queries/access-grants'
+import { useOrganizationWorkspacesByIds } from '@/hooks/queries/permission-groups'
+import { useScimConnection } from '@/hooks/queries/scim'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const logger = createLogger('AccessGrantEditor')
@@ -516,8 +517,7 @@ function GrantForm({
         >
           <div className='flex flex-col gap-3'>
             <p className='text-small text-[var(--text-muted)]'>
-              A grant only turns on items the person's permission group marks Can request. Items it
-              marks Unavailable stay off.
+              Grants unlock only items a permission group marks Can request.
             </p>
             {access.blacklistedProviders.isPending && planned.length > 0 ? (
               <SettingsEmptyState variant='inline'>Loading items...</SettingsEmptyState>

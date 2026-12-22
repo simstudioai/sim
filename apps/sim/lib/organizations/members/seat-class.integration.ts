@@ -106,6 +106,7 @@ import {
 } from '@/lib/organizations/application/members'
 import { organizationOperations } from '@/lib/organizations/application/operations'
 import { assertCanHoldWorkspaceAccess } from '@/lib/organizations/members/seat-class'
+import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/lib/scim/projection/events'
 import { ensureMemberWorkspace } from '@/lib/workspaces/member-workspaces/provision'
 import { archiveExpiredRetiredWorkspaces } from '@/lib/workspaces/member-workspaces/retired'
 import { attachOwnedWorkspacesToOrganization } from '@/lib/workspaces/organization-workspaces'
@@ -115,7 +116,6 @@ import {
 } from '@/lib/workspaces/permissions/membership-store'
 import { getWorkspaceCreationPolicy } from '@/lib/workspaces/policy'
 import { findRetiredWorkspaceSummary } from '@/lib/workspaces/retirement/report'
-import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
 import { reconcileUsersProjection } from '@/ee/scim/lib/projection/reconcile-user'
 import { buildOrderKey } from '@/ee/scim/lib/repository/users'
 

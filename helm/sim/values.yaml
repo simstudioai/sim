@@ -910,8 +910,12 @@ pii:
   podSecurityContext: {}
   securityContext: {}
 
-  # Environment variables for the service container
-  env: {}
+  # Environment variables for the service container. PII_ANALYSIS_BUDGET_SECONDS is
+  # the most seconds one request may spend on analysis, including waiting for a busy
+  # worker; a longer request fails and its strings are scrubbed to [REDACTION_FAILED].
+  # Keep it below the timeout of any proxy or load balancer in front of the service.
+  env:
+    PII_ANALYSIS_BUDGET_SECONDS: "240"
 
   # Node scheduling. nodeSelector pins the (memory-heavy, ~4Gi) service to a
   # node pool; tolerations are inherited from the top-level `tolerations` key

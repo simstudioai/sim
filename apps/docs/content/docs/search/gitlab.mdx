@@ -41,7 +41,7 @@ Use **Add connection** again for another project. There is no initial sync. Orga
 | Issue labels | Every configured label must match. |
 | Milestone | Exact issue milestone title. |
 
-Sim checks returned content against these restrictions independently of the query. Available search APIs depend on the GitLab version and enabled search capabilities. Unsupported searches are reported explicitly.
+Sim checks returned content against these restrictions regardless of the query. Available search APIs depend on the GitLab version and enabled search features; unsupported searches are reported.
 
 ## Add a group
 
@@ -95,7 +95,7 @@ Use the full namespace path even if **Project** contains a numeric ID. Include i
 
 In this example, Alice can search `engineering/platform` because the files link GitLab user `123` to both that project and `alice@example.com`. Sim checks that Alice is a current organization member and that her verified Sim email uniquely matches the grant. It checks again when she opens a result. GitLab receives the request under the source's read-only service account; Alice does not sign in to GitLab or authorize Sim individually.
 
-Saving the CSVs grants the access listed in them. Changing a membership in GitLab alone does not change these grants. Replace the CSVs to add or revoke access; the change applies to the next search or read without re-indexing.
+The CSVs are the only source of access in this mode: a membership change in GitLab changes nothing until you replace them. Replacements apply to the next search or read.
 
 ### Export both CSVs from GitLab
 
@@ -130,7 +130,7 @@ For a group, replace `--project engineering/platform` with `--group engineering`
 
 This creates `gitlab-permissions/users.csv` and `gitlab-permissions/project-permissions.csv`. Numeric project IDs are also accepted. The output directory must not already exist. Both files are published together after the export completes and passes validation.
 
-The export includes active, unlocked human members with Reporter access or higher. It excludes Guests, Planners, bots, and memberships expiring today or earlier in UTC. It does not infer access from public/internal visibility, administrator or Auditor privileges, or custom permissions below Reporter. GitLab policies such as SSO or external authorization are not represented by these CSVs. Review the grants against your organization's access requirements before uploading them.
+The export includes active, unlocked human members with Reporter access or higher. It excludes Guests, Planners, bots, and memberships expiring today or earlier in UTC. It does not infer access from public/internal visibility, administrator or Auditor privileges, or custom permissions below Reporter. GitLab policies such as SSO or external authorization are not represented in these CSVs.
 
 Requests run serially, paced at 60 per minute by default. Set `--requests-per-minute` to change this export-job ceiling; it does not configure live Search traffic. Group exports reuse project identities from the listing and fetch each distinct candidate reader's profile once.
 
@@ -325,7 +325,7 @@ sim organizations search sources permissions upload "$SIM_SOURCE_ID" \
   --user-mapping users.csv --project-permissions project-permissions.csv --yes
 ```
 
-This uses the same staged-import limits, revision checks, and atomic activation as the Python uploader. A conflict requires a new export; the command never fetches a newer revision to overwrite it. Personal OAuth consent and GitLab token issuance still happen in their respective services.
+This uses the same staged-import limits, revision checks, and atomic activation as the Python uploader. A conflict requires a new export; the command never fetches a newer revision to overwrite it.
 
 ## Troubleshooting
 

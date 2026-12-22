@@ -76,9 +76,9 @@ export async function authorizeDataDrainOperation(
     else throw error
   }
   if (!isBillingEnabled && !isDataDrainsEnabled)
-    throw new OrchestrationError('not_found', 'Data Drains are not enabled on this deployment')
+    throw new OrchestrationError('not_found', 'Data drains are not enabled on this deployment')
   if (isBillingEnabled && !(await isOrganizationOnEnterprisePlan(input.organizationId)))
-    throw new OrchestrationError('forbidden', 'Data Drains are available on Enterprise plans only')
+    throw new OrchestrationError('forbidden', 'Data drains are available on Enterprise plans only')
   if (roleError) {
     const read =
       operation === dataDrainOperations.list ||

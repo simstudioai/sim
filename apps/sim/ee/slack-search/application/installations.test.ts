@@ -29,7 +29,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
-vi.mock('@/ee/slack-search/application/repository', () => ({
+vi.mock('@/lib/slack-search/application/repository', () => ({
   loadSlackSearchCredential: mocks.credential,
 }))
 vi.mock('@/lib/internal/slack/search-client', () => ({

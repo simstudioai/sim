@@ -10,10 +10,10 @@ import type {
   OutboxHandlerRegistry,
 } from '@/lib/core/outbox/service'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/lib/data-drains/failure-notice-event'
 import { hasEmailService } from '@/lib/messaging/email/mailer'
 import { sendOrganizationAdminNotice } from '@/lib/organizations/admin-notice'
 import { dataDrainIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/ee/data-drains/lib/failure-notice-event'
 
 const logger = createLogger('DataDrainFailingNotice')
 

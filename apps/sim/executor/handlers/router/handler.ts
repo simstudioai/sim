@@ -7,9 +7,9 @@ import {
   resolveAutoModel,
   SIM_AUTO_SYSTEM_PREAMBLE,
 } from '@/lib/model-router/resolve'
+import { validateModelProvider } from '@/lib/permission-groups/permission-check'
 import { generateRouterPrompt, generateRouterV2Prompt } from '@/blocks/blocks/router'
 import type { BlockOutput } from '@/blocks/types'
-import { validateModelProvider } from '@/ee/access-control/utils/permission-check'
 import {
   BlockType,
   DEFAULTS,
@@ -119,103 +119,96 @@ export class RouterBlockHandler implements BlockHandler {
       bedrockAuthMode: inputs.bedrockAuthMode,
     }
 
-    try {
-      const messages = [{ role: 'user', content: routerConfig.prompt }]
-      const systemPrompt = generateRouterPrompt(routerConfig.prompt, targetBlocks)
-      const resolved = await this.resolveModel(
-        ctx,
-        block.id,
-        routerConfig.model,
-        systemPrompt,
-        routerConfig.prompt,
-        false
-      )
+    const messages = [{ role: 'user', content: routerConfig.prompt }]
+    const systemPrompt = generateRouterPrompt(routerConfig.prompt, targetBlocks)
+    const resolved = await this.resolveModel(
+      ctx,
+      block.id,
+      routerConfig.model,
+      systemPrompt,
+      routerConfig.prompt,
+      false
+    )
 
-      await validateModelProvider(ctx.userId, ctx.workspaceId, resolved.model, ctx)
-      const providerId = getProviderFromModel(resolved.model)
+    await validateModelProvider(ctx.userId, ctx.workspaceId, resolved.model, ctx)
+    const providerId = getProviderFromModel(resolved.model)
 
-      const providerRequest: ProviderRequest = {
-        model: resolved.model,
-        systemPrompt: resolved.systemPrompt,
-        context: JSON.stringify(messages),
-        temperature: ROUTER.INFERENCE_TEMPERATURE,
-        apiKey: routerConfig.apiKey,
-        azureEndpoint: inputs.azureEndpoint,
-        azureApiVersion: inputs.azureApiVersion,
-        vertexProject: routerConfig.vertexProject,
-        vertexLocation: routerConfig.vertexLocation,
-        bedrockAccessKeyId: routerConfig.bedrockAccessKeyId,
-        bedrockSecretKey: routerConfig.bedrockSecretKey,
-        bedrockRegion: routerConfig.bedrockRegion,
-        workflowId: ctx.workflowId,
-        workspaceId: ctx.workspaceId,
-      }
-
-      const { result, usedFallback } = await executeModelRequestWithFallbacks({
-        block,
-        configuredModel: routerConfig.model,
-        fallbackModels: inputs.fallbackModels,
-        fallbackSystemPrompt: systemPrompt,
-        autoBackups: resolved.autoRouting?.backups,
-        retry: nodeMetadata?.retry,
-        ctx,
-        providerId,
-        request: providerRequest,
-        resolvedSecretTraceRegistry: modelInputProjection.registry,
-        credentials: { inputs: routerConfig, callerLabel: 'vertex-router' },
-      })
-
-      const chosenBlockId = result.content.trim().toLowerCase()
-      const chosenBlock = targetBlocks?.find((b) => b.id === chosenBlockId)
-
-      if (!chosenBlock) {
-        logger.error('Invalid routing decision', {
-          responseContentType: typeof result.content,
-          responseContentLength:
-            typeof result.content === 'string' ? result.content.length : undefined,
-          availableBlockCount: targetBlocks?.length ?? 0,
-        })
-        throw new Error(`Invalid routing decision: ${chosenBlockId}`)
-      }
-
-      const tokens = result.tokens || {
-        input: DEFAULTS.TOKENS.PROMPT,
-        output: DEFAULTS.TOKENS.COMPLETION,
-        total: DEFAULTS.TOKENS.TOTAL,
-      }
-
-      const cost = addAutoRoutingCost(
-        resolveProxiedModelCost(result.cost),
-        resolved.autoRouting?.billableRoutingCost ?? 0
-      )
-
-      return {
-        prompt: inputs.prompt,
-        model: resolved.autoRouting && !usedFallback ? SIM_AUTO_MODEL_ID : result.model,
-        tokens: {
-          input: tokens.input || DEFAULTS.TOKENS.PROMPT,
-          output: tokens.output || DEFAULTS.TOKENS.COMPLETION,
-          total: tokens.total || DEFAULTS.TOKENS.TOTAL,
-        },
-        cost: {
-          input: cost.input,
-          output: cost.output,
-          total: cost.total,
-          ...(cost.routing === undefined ? {} : { routing: cost.routing }),
-        },
-        selectedPath: {
-          blockId: chosenBlock.id,
-          blockType: chosenBlock.type || DEFAULTS.BLOCK_TYPE,
-          blockTitle: chosenBlock.title || DEFAULTS.BLOCK_TITLE,
-        },
-        selectedRoute: String(chosenBlock.id),
-      } as BlockOutput
-    } catch (error) {
-      logger.error('Router execution failed', {
-        errorName: error instanceof Error ? error.name : 'UnknownError',
-      })
-      throw error
+    const providerRequest: ProviderRequest = {
+      model: resolved.model,
+      systemPrompt: resolved.systemPrompt,
+      context: JSON.stringify(messages),
+      temperature: ROUTER.INFERENCE_TEMPERATURE,
+      apiKey: routerConfig.apiKey,
+      azureEndpoint: inputs.azureEndpoint,
+      azureApiVersion: inputs.azureApiVersion,
+      vertexProject: routerConfig.vertexProject,
+      vertexLocation: routerConfig.vertexLocation,
+      bedrockAccessKeyId: routerConfig.bedrockAccessKeyId,
+      bedrockSecretKey: routerConfig.bedrockSecretKey,
+      bedrockRegion: routerConfig.bedrockRegion,
+      workflowId: ctx.workflowId,
+      workspaceId: ctx.workspaceId,
     }
+
+    const { result, usedFallback } = await executeModelRequestWithFallbacks({
+      block,
+      configuredModel: routerConfig.model,
+      fallbackModels: inputs.fallbackModels,
+      fallbackSystemPrompt: systemPrompt,
+      autoBackups: resolved.autoRouting?.backups,
+      retry: nodeMetadata?.retry,
+      ctx,
+      providerId,
+      request: providerRequest,
+      resolvedSecretTraceRegistry: modelInputProjection.registry,
+      credentials: { inputs: routerConfig, callerLabel: 'vertex-router' },
+    })
+
+    const chosenBlockId = result.content.trim().toLowerCase()
+    const chosenBlock = targetBlocks?.find((b) => b.id === chosenBlockId)
+
+    if (!chosenBlock) {
+      logger.error('Invalid routing decision', {
+        responseContentType: typeof result.content,
+        responseContentLength:
+          typeof result.content === 'string' ? result.content.length : undefined,
+        availableBlockCount: targetBlocks?.length ?? 0,
+      })
+      throw new Error(`Invalid routing decision: ${chosenBlockId}`)
+    }
+
+    const tokens = result.tokens || {
+      input: DEFAULTS.TOKENS.PROMPT,
+      output: DEFAULTS.TOKENS.COMPLETION,
+      total: DEFAULTS.TOKENS.TOTAL,
+    }
+
+    const cost = addAutoRoutingCost(
+      resolveProxiedModelCost(result.cost),
+      resolved.autoRouting?.billableRoutingCost ?? 0
+    )
+
+    return {
+      prompt: inputs.prompt,
+      model: resolved.autoRouting && !usedFallback ? SIM_AUTO_MODEL_ID : result.model,
+      tokens: {
+        input: tokens.input || DEFAULTS.TOKENS.PROMPT,
+        output: tokens.output || DEFAULTS.TOKENS.COMPLETION,
+        total: tokens.total || DEFAULTS.TOKENS.TOTAL,
+      },
+      cost: {
+        input: cost.input,
+        output: cost.output,
+        total: cost.total,
+        ...(cost.routing === undefined ? {} : { routing: cost.routing }),
+      },
+      selectedPath: {
+        blockId: chosenBlock.id,
+        blockType: chosenBlock.type || DEFAULTS.BLOCK_TYPE,
+        blockTitle: chosenBlock.title || DEFAULTS.BLOCK_TITLE,
+      },
+      selectedRoute: String(chosenBlock.id),
+    } as BlockOutput
   }
 
   /**
@@ -282,171 +275,164 @@ export class RouterBlockHandler implements BlockHandler {
       bedrockAuthMode: inputs.bedrockAuthMode,
     }
 
-    try {
-      const isDecision = isEvaluationModel(routerConfig.model)
-      const messages = [{ role: 'user', content: routerConfig.context }]
-      const systemPrompt = generateRouterV2Prompt(routerConfig.context, modelRoutes)
-      const resolved = await this.resolveModel(
-        ctx,
-        block.id,
-        routerConfig.model,
-        systemPrompt,
-        routerConfig.context,
-        true
-      )
+    const isDecision = isEvaluationModel(routerConfig.model)
+    const messages = [{ role: 'user', content: routerConfig.context }]
+    const systemPrompt = generateRouterV2Prompt(routerConfig.context, modelRoutes)
+    const resolved = await this.resolveModel(
+      ctx,
+      block.id,
+      routerConfig.model,
+      systemPrompt,
+      routerConfig.context,
+      true
+    )
 
-      await validateModelProvider(ctx.userId, ctx.workspaceId, resolved.model, ctx)
-      const providerId = getProviderFromModel(resolved.model)
-      const files = isDecision
-        ? await prepareEvaluationFiles(
-            ctx,
-            inputs.files,
-            resolved.model,
-            modelInputProjection.value.files
-          )
-        : undefined
-
-      const providerRequest: ProviderRequest = {
-        model: resolved.model,
-        apiKey: routerConfig.apiKey,
-        azureEndpoint: inputs.azureEndpoint,
-        azureApiVersion: inputs.azureApiVersion,
-        vertexProject: routerConfig.vertexProject,
-        vertexLocation: routerConfig.vertexLocation,
-        bedrockAccessKeyId: routerConfig.bedrockAccessKeyId,
-        bedrockSecretKey: routerConfig.bedrockSecretKey,
-        bedrockRegion: routerConfig.bedrockRegion,
-        workflowId: ctx.workflowId,
-        workspaceId: ctx.workspaceId,
-        ...(isDecision
-          ? {
-              evaluation: {
-                state: toDecisionState(routerConfig.context),
-                questions: buildRouteQuestion(modelRoutes),
-                ...(files && { files }),
-              },
-            }
-          : {
-              systemPrompt: resolved.systemPrompt,
-              context: JSON.stringify(messages),
-              temperature: ROUTER.INFERENCE_TEMPERATURE,
-              responseFormat: {
-                name: 'router_response',
-                schema: {
-                  type: 'object',
-                  properties: {
-                    route: {
-                      type: 'string',
-                      description: 'The selected route ID or NO_MATCH',
-                    },
-                    reasoning: {
-                      type: 'string',
-                      description: 'Brief explanation of why this route was chosen',
-                    },
-                  },
-                  required: ['route', 'reasoning'],
-                  additionalProperties: false,
-                },
-                strict: true,
-              },
-            }),
-      }
-
-      const { result, usedFallback } = await executeModelRequestWithFallbacks({
-        block,
-        configuredModel: routerConfig.model,
-        fallbackModels: isDecision ? undefined : inputs.fallbackModels,
-        fallbackSystemPrompt: systemPrompt,
-        autoBackups: resolved.autoRouting?.backups,
-        retry: nodeMetadata?.retry,
-        ctx,
-        providerId,
-        request: providerRequest,
-        resolvedSecretTraceRegistry: modelInputProjection.registry,
-        credentials: { inputs: routerConfig, callerLabel: 'vertex-router' },
-      })
-
-      const { chosenRouteId, reasoning, confidence } = isDecision
-        ? readRouteDecision(result, routes)
-        : this.readChatRoute(result)
-
-      if (chosenRouteId === 'NO_MATCH' || chosenRouteId.toUpperCase() === 'NO_MATCH') {
-        logger.info('Router determined no route matches the context, routing to error path')
-        throw new Error(
-          reasoning
-            ? `Router could not determine a matching route: ${reasoning}`
-            : 'Router could not determine a matching route for the given context'
+    await validateModelProvider(ctx.userId, ctx.workspaceId, resolved.model, ctx)
+    const providerId = getProviderFromModel(resolved.model)
+    const files = isDecision
+      ? await prepareEvaluationFiles(
+          ctx,
+          inputs.files,
+          resolved.model,
+          modelInputProjection.value.files
         )
-      }
+      : undefined
 
-      const chosenRoute = routes.find((r) => r.id === chosenRouteId)
-
-      if (!chosenRoute) {
-        logger.error('Invalid routing decision', {
-          responseContentType: typeof result.content,
-          responseContentLength:
-            typeof result.content === 'string' ? result.content.length : undefined,
-          availableRouteCount: routes.length,
-        })
-        throw new Error(
-          `Router could not determine a valid route. LLM response: "${result.content}". Available route IDs: ${routes.map((r) => r.id).join(', ')}`
-        )
-      }
-
-      const connection = ctx.workflow?.connections.find(
-        (conn) => conn.source === block.id && conn.sourceHandle === `router-${chosenRoute.id}`
-      )
-
-      const targetBlock = connection
-        ? ctx.workflow?.blocks.find((b) => b.id === connection.target)
-        : null
-
-      const tokens = result.tokens || {
-        input: DEFAULTS.TOKENS.PROMPT,
-        output: DEFAULTS.TOKENS.COMPLETION,
-        total: DEFAULTS.TOKENS.TOTAL,
-      }
-
-      const cost = addAutoRoutingCost(
-        resolveProxiedModelCost(result.cost),
-        resolved.autoRouting?.billableRoutingCost ?? 0
-      )
-
-      return {
-        context: inputs.context,
-        model: resolved.autoRouting && !usedFallback ? SIM_AUTO_MODEL_ID : result.model,
-        tokens: {
-          input: tokens.input || DEFAULTS.TOKENS.PROMPT,
-          output: tokens.output || DEFAULTS.TOKENS.COMPLETION,
-          total: tokens.total || DEFAULTS.TOKENS.TOTAL,
-        },
-        cost: {
-          input: cost.input,
-          output: cost.output,
-          total: cost.total,
-          ...(cost.routing === undefined ? {} : { routing: cost.routing }),
-        },
-        selectedRoute: chosenRoute.id,
-        reasoning,
-        ...(confidence !== undefined && { confidence }),
-        selectedPath: targetBlock
-          ? {
-              blockId: targetBlock.id,
-              blockType: targetBlock.metadata?.id || DEFAULTS.BLOCK_TYPE,
-              blockTitle: targetBlock.metadata?.name || DEFAULTS.BLOCK_TITLE,
-            }
-          : {
-              blockId: '',
-              blockType: DEFAULTS.BLOCK_TYPE,
-              blockTitle: chosenRoute.title,
+    const providerRequest: ProviderRequest = {
+      model: resolved.model,
+      apiKey: routerConfig.apiKey,
+      azureEndpoint: inputs.azureEndpoint,
+      azureApiVersion: inputs.azureApiVersion,
+      vertexProject: routerConfig.vertexProject,
+      vertexLocation: routerConfig.vertexLocation,
+      bedrockAccessKeyId: routerConfig.bedrockAccessKeyId,
+      bedrockSecretKey: routerConfig.bedrockSecretKey,
+      bedrockRegion: routerConfig.bedrockRegion,
+      workflowId: ctx.workflowId,
+      workspaceId: ctx.workspaceId,
+      ...(isDecision
+        ? {
+            evaluation: {
+              state: toDecisionState(routerConfig.context),
+              questions: buildRouteQuestion(modelRoutes),
+              ...(files && { files }),
             },
-      } as BlockOutput
-    } catch (error) {
-      logger.error('Router V2 execution failed', {
-        errorName: error instanceof Error ? error.name : 'UnknownError',
-      })
-      throw error
+          }
+        : {
+            systemPrompt: resolved.systemPrompt,
+            context: JSON.stringify(messages),
+            temperature: ROUTER.INFERENCE_TEMPERATURE,
+            responseFormat: {
+              name: 'router_response',
+              schema: {
+                type: 'object',
+                properties: {
+                  route: {
+                    type: 'string',
+                    description: 'The selected route ID or NO_MATCH',
+                  },
+                  reasoning: {
+                    type: 'string',
+                    description: 'Brief explanation of why this route was chosen',
+                  },
+                },
+                required: ['route', 'reasoning'],
+                additionalProperties: false,
+              },
+              strict: true,
+            },
+          }),
     }
+
+    const { result, usedFallback } = await executeModelRequestWithFallbacks({
+      block,
+      configuredModel: routerConfig.model,
+      fallbackModels: isDecision ? undefined : inputs.fallbackModels,
+      fallbackSystemPrompt: systemPrompt,
+      autoBackups: resolved.autoRouting?.backups,
+      retry: nodeMetadata?.retry,
+      ctx,
+      providerId,
+      request: providerRequest,
+      resolvedSecretTraceRegistry: modelInputProjection.registry,
+      credentials: { inputs: routerConfig, callerLabel: 'vertex-router' },
+    })
+
+    const { chosenRouteId, reasoning, confidence } = isDecision
+      ? readRouteDecision(result, routes)
+      : this.readChatRoute(result)
+
+    if (chosenRouteId === 'NO_MATCH' || chosenRouteId.toUpperCase() === 'NO_MATCH') {
+      logger.info('Router determined no route matches the context, routing to error path')
+      throw new Error(
+        reasoning
+          ? `Router could not determine a matching route: ${reasoning}`
+          : 'Router could not determine a matching route for the given context'
+      )
+    }
+
+    const chosenRoute = routes.find((r) => r.id === chosenRouteId)
+
+    if (!chosenRoute) {
+      logger.error('Invalid routing decision', {
+        responseContentType: typeof result.content,
+        responseContentLength:
+          typeof result.content === 'string' ? result.content.length : undefined,
+        availableRouteCount: routes.length,
+      })
+      throw new Error(
+        `Router could not determine a valid route. LLM response: "${result.content}". Available route IDs: ${routes.map((r) => r.id).join(', ')}`
+      )
+    }
+
+    const connection = ctx.workflow?.connections.find(
+      (conn) => conn.source === block.id && conn.sourceHandle === `router-${chosenRoute.id}`
+    )
+
+    const targetBlock = connection
+      ? ctx.workflow?.blocks.find((b) => b.id === connection.target)
+      : null
+
+    const tokens = result.tokens || {
+      input: DEFAULTS.TOKENS.PROMPT,
+      output: DEFAULTS.TOKENS.COMPLETION,
+      total: DEFAULTS.TOKENS.TOTAL,
+    }
+
+    const cost = addAutoRoutingCost(
+      resolveProxiedModelCost(result.cost),
+      resolved.autoRouting?.billableRoutingCost ?? 0
+    )
+
+    return {
+      context: inputs.context,
+      model: resolved.autoRouting && !usedFallback ? SIM_AUTO_MODEL_ID : result.model,
+      tokens: {
+        input: tokens.input || DEFAULTS.TOKENS.PROMPT,
+        output: tokens.output || DEFAULTS.TOKENS.COMPLETION,
+        total: tokens.total || DEFAULTS.TOKENS.TOTAL,
+      },
+      cost: {
+        input: cost.input,
+        output: cost.output,
+        total: cost.total,
+        ...(cost.routing === undefined ? {} : { routing: cost.routing }),
+      },
+      selectedRoute: chosenRoute.id,
+      reasoning,
+      ...(confidence !== undefined && { confidence }),
+      selectedPath: targetBlock
+        ? {
+            blockId: targetBlock.id,
+            blockType: targetBlock.metadata?.id || DEFAULTS.BLOCK_TYPE,
+            blockTitle: targetBlock.metadata?.name || DEFAULTS.BLOCK_TITLE,
+          }
+        : {
+            blockId: '',
+            blockType: DEFAULTS.BLOCK_TYPE,
+            blockTitle: chosenRoute.title,
+          },
+    } as BlockOutput
   }
 
   /** Reads the route a chat model returned as JSON. */

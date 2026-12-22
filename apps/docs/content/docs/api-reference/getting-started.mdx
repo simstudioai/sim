@@ -12,7 +12,7 @@ Use the v2 API to run workflows and manage resources you can access. This guide 
 
 Sim Cloud uses `https://www.sim.ai`, with API paths under `/api/v2`. There is no `api.sim.ai` host. For self-hosted Sim, replace the origin with your deployment URL.
 
-Download the [OpenAPI 3.1 specification](/openapi.json) for client generation, request validation, and API tooling.
+Download the [OpenAPI 3.1 specification](/openapi.json) to generate clients or validate requests.
 
 The [CLI](/cli) (`bun add -g sim`) runs workflows and manages resources from a terminal.
 
@@ -239,7 +239,7 @@ Some endpoints return their whole list in one response, up to a fixed maximum, o
 
 ## Rate limits
 
-V2 request limits apply to the credential and its user or workspace. Workflow execution has separate limits for synchronous and asynchronous runs, plus usage and concurrency limits. Workflow source has its own limits, the same on every plan:
+V2 request limits apply to the credential and its user or workspace. Workflow execution has separate limits for synchronous and asynchronous runs, plus usage and concurrency limits. Workflow source has its own limits, the same on every plan; your plan and deployment configuration set the rest:
 
 | Request | Limit |
 | --- | --- |
@@ -248,8 +248,6 @@ V2 request limits apply to the credential and its user or workspace. Workflow ex
 | Read a workspace as source | 5 a minute, bursts of up to 10 |
 
 Reading workspace source counts once per request. A workspace source apply or dry run counts once for each workflow folder it sends with changes, plus once per 2 MB of other source text and per 5,000 listed files, and at least once.
-
-Your plan and deployment configuration determine the other limits.
 
 A rate-limited request returns `429`; `Retry-After` gives seconds to wait. Inspect [Billing status](/api-reference/billing/getBillingStatus) for a workspace's current credits and storage. Async mode does not bypass rate or usage limits.
 

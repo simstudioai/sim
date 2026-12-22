@@ -29,7 +29,7 @@ vi.mock('@/lib/auth/active-organization', () => ({
 }))
 vi.mock('@/lib/posthog/server', () => posthogServerMock)
 vi.mock('@sim/audit', () => auditMock)
-vi.mock('@/ee/scim/lib/managed-membership', () => ({ assertMembershipNotScimManaged: vi.fn() }))
+vi.mock('@/lib/scim/managed-membership', () => ({ assertMembershipNotScimManaged: vi.fn() }))
 
 import {
   previewOrganizationMemberRemoval,

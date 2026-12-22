@@ -92,7 +92,6 @@ export function ActivitySummary({ summary, loading, error, onRetry }: ActivitySu
     {
       label: 'Chat runs',
       value: totals?.chatRuns.toLocaleString(),
-      description: 'Chat runs in this period.',
     },
     {
       label: 'Chat members',
@@ -115,7 +114,7 @@ export function ActivitySummary({ summary, loading, error, onRetry }: ActivitySu
       description: 'Completed and failed workflows with a recorded duration.',
     },
   ]
-  const chartState = { loading, error: error ? "Couldn't load activity." : undefined, onRetry }
+  const chartState = { loading, error: error ? 'Failed to load activity' : undefined, onRetry }
 
   return (
     <div className={cn('flex flex-col gap-5', USAGE_PALETTE_CLASS)}>
@@ -133,7 +132,7 @@ export function ActivitySummary({ summary, loading, error, onRetry }: ActivitySu
         <div className='flex min-w-0 flex-col gap-2'>
           <ChartFrame
             title='Workflow runs'
-            description='Other includes cancelled, paused, and unfinished runs.'
+            description='Other includes canceled, paused, and unfinished runs.'
             height={CHART_HEIGHT}
             {...chartState}
           >

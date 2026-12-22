@@ -3,6 +3,7 @@ import { db } from '@sim/db'
 import { member, permissions, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, eq } from 'drizzle-orm'
+import type { AccessRequestActor } from '@/lib/access-requests/application/principal'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -19,7 +20,6 @@ import {
 } from '@/lib/workspaces/permissions/management-store'
 import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
-import type { AccessRequestActor } from '@/ee/access-requests/lib/application/principal'
 
 const logger = createLogger('WorkspaceMemberRemoval')
 

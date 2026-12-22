@@ -91,10 +91,7 @@ export default function SSOAuth({ identifier }: SSOAuthProps) {
   return (
     <AuthShell>
       <AuthStack>
-        <AuthHeader
-          title='SSO authentication'
-          description='This chat requires SSO authentication'
-        />
+        <AuthHeader title='Sign in with SSO' description='This chat requires single sign-on.' />
         <form
           onSubmit={(event) => {
             event.preventDefault()

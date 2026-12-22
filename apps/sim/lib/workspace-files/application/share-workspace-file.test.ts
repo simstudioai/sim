@@ -22,7 +22,7 @@ vi.mock('@/lib/public-shares/manager', () => publicSharesMock)
 
 vi.mock('@/lib/uploads/contexts/workspace/file-manager', () => workspaceFileManagerMock)
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 vi.mock(
   '@/lib/uploads/contexts/workspace/file-secret-provenance',

@@ -30,12 +30,12 @@ import { ForkActivityPanel } from '@/ee/workspace-forking/components/fork-activi
 import { ForkSyncDefaultToggle } from '@/ee/workspace-forking/components/fork-sync-default-toggle/fork-sync-default-toggle'
 import { ForkSyncedWorkflows } from '@/ee/workspace-forking/components/fork-synced-workflows/fork-synced-workflows'
 import { ForkWorkspaceModal } from '@/ee/workspace-forking/components/fork-workspace-modal/fork-workspace-modal'
-import { useForkingAvailability } from '@/ee/workspace-forking/hooks/use-forking-available'
 import {
   useForkLineage,
   useRollbackFork,
   useUnlinkFork,
 } from '@/ee/workspace-forking/hooks/workspace-fork'
+import { useForkingAvailability } from '@/hooks/queries/fork-availability'
 import { useWorkspaceCreationPolicy, useWorkspacesQuery } from '@/hooks/queries/workspace'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
@@ -108,7 +108,7 @@ function ForkActivityDetailView({
 }: ForkActivityDetailViewProps) {
   return (
     <SettingsPanel
-      back={{ text: 'Workspace Forks', icon: ArrowLeft, onSelect: onBack }}
+      back={{ text: 'Workspace forks', icon: ArrowLeft, onSelect: onBack }}
       title='Activity'
       actions={actions}
     >
@@ -279,7 +279,7 @@ export function Forks() {
                     variant: 'destructive',
                     onSelect: () => setConfirmRollbackOpen(true),
                     disabled: rollback.isPending,
-                    tooltip: `The last sync into this workspace (from ${undoableRun.otherName}) can be undone — it restores each workflow's prior deployed version.`,
+                    tooltip: `Undo the last sync from ${undoableRun.otherName}`,
                   },
                 ]
               : undefined
@@ -430,7 +430,7 @@ export function Forks() {
         text={[
           'This restores each affected workflow to its ',
           { text: 'prior deployed version', bold: true },
-          ' and removes workflows the sync created. Continue?',
+          ' and removes workflows the sync created.',
         ]}
         confirm={{
           label: 'Rollback',

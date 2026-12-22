@@ -279,6 +279,7 @@ describe('Drain source coverage and payload safety in PostgreSQL', () => {
     await runtime.db.insert(runtime.schema.auditLog).values(
       eventIds.map((id) => ({
         id,
+        organizationId: scope,
         actorId: null,
         action: 'organization.updated',
         resourceType: 'organization',
@@ -308,6 +309,7 @@ describe('Drain source coverage and payload safety in PostgreSQL', () => {
   it('reads an oversized database record without its largest column', async () => {
     await runtime.db.insert(runtime.schema.auditLog).values({
       id: oversizedEventId,
+      organizationId,
       actorId: null,
       action: 'organization.updated',
       resourceType: 'organization',

@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import type { PiiMaskPriority } from '@/lib/api/contracts'
 import { isLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest-metadata'
 import { isLargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 import { maskPIIBatchViaHttp, type PiiMaskMemo } from '@/lib/guardrails/mask-client'
@@ -103,6 +104,11 @@ export interface PiiRedactionOptions {
   replaceEncodedBinary?: boolean
   /** Results of the same run's earlier redaction calls (see {@link PiiMaskMemo}). */
   maskMemo?: PiiMaskMemo
+  /**
+   * How Presidio schedules this masking. Defaults to `interactive`; the execution
+   * log is masked after the run, so its entry points pass `background`.
+   */
+  priority?: PiiMaskPriority
 }
 
 /** Thrown when in-flight redaction (`onFailure: 'throw'`) cannot mask safely. */
@@ -303,6 +309,7 @@ async function maskCollected(
       {
         ...(onFailure === 'scrub' ? { failedChunkPlaceholder: REDACTION_FAILED_MARKER } : {}),
         memo: options.maskMemo,
+        priority: options.priority ?? 'interactive',
       }
     )
   } catch (error) {
@@ -367,7 +374,11 @@ export async function redactPIIFromExecution(
   }, true)
   if (found.collected.length === 0 && found.encodedBinaryCount === 0) return payload
 
-  const { visit, scrubbedCount } = await substitutionVisitor(found.collected, options, true)
+  const { visit, scrubbedCount } = await substitutionVisitor(
+    found.collected,
+    { ...options, priority: 'background' },
+    true
+  )
   const result: RedactablePayload = { ...payload }
   for (const unit of units) {
     result[unit.key] = transformUnit(unit.key, unit.value, visit)

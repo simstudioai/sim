@@ -22,14 +22,14 @@ import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { slackBotCredentialVersion } from '@/lib/oauth/slack-bot-credential-version'
 import { SLACK_CUSTOM_BOT_PROVIDER_ID } from '@/lib/oauth/types'
-import { loadSlackSearchCredential } from '@/ee/slack-search/application/repository'
-import { resolveSlackAppCredentials } from '@/ee/slack-search/lib/app-configuration'
-import { SLACK_SHARED_SEARCH_BOT_SCOPES } from '@/ee/slack-search/lib/constants'
+import { resolveSlackAppCredentials } from '@/lib/slack-search/app-configuration'
+import { loadSlackSearchCredential } from '@/lib/slack-search/application/repository'
 import {
   readSharedSlackSearchApp,
   requireSlackSearchAppAvailable,
-} from '@/ee/slack-search/lib/shared-app'
-import { getSharedSlackSearchAppConfiguration } from '@/ee/slack-search/lib/shared-app-env'
+} from '@/lib/slack-search/shared-app'
+import { getSharedSlackSearchAppConfiguration } from '@/lib/slack-search/shared-app-env'
+import { SLACK_SHARED_SEARCH_BOT_SCOPES } from '@/ee/slack-search/lib/constants'
 
 interface OrganizationInput {
   organizationId: string
@@ -97,7 +97,7 @@ export const listSlackSearchInstallations = defineAuthorizedKnowledgeUseCase({
     if (installations.length > 100 || bots.length > 100)
       throw new OrchestrationError(
         'validation',
-        'Slack Search supports up to 100 bots per organization'
+        'Sim Search in Slack supports up to 100 bots per organization'
       )
     return {
       sharedAppAvailable: Boolean(sharedApp),
@@ -199,7 +199,7 @@ export const configureSlackSearchInstallation = defineAuthorizedKnowledgeUseCase
       )
         throw new OrchestrationError(
           'conflict',
-          'Reconnect the same Slack app and workspace, or remove this Search binding first'
+          'Reconnect the same Slack app and workspace, or remove this Slack connection first'
         )
       if (identity) {
         const [active] = await tx
@@ -216,7 +216,7 @@ export const configureSlackSearchInstallation = defineAuthorizedKnowledgeUseCase
         if (active)
           throw new OrchestrationError(
             'conflict',
-            'This Slack workspace already has an active Search installation'
+            'This Slack workspace already has an active connection'
           )
       }
       const changes = {
@@ -238,7 +238,7 @@ export const configureSlackSearchInstallation = defineAuthorizedKnowledgeUseCase
         return updated
       }
       if (!identity || !secret)
-        throw new OrchestrationError('not_found', 'Slack Search installation not found')
+        throw new OrchestrationError('not_found', 'Slack connection not found')
       const member = await resolveOrganizationSlackMemberApp(context.organizationId, tx)
       requireSearchBotMatchesMemberApp(member.app, identity, app?.kind === 'shared')
       const [created] = await tx
@@ -286,7 +286,7 @@ export const removeSlackSearchInstallation = defineAuthorizedKnowledgeUseCase({
         .returning({ id: slackSearchInstallation.id })
       return row
     })
-    if (!removed) throw new OrchestrationError('not_found', 'Slack Search installation not found')
+    if (!removed) throw new OrchestrationError('not_found', 'Slack connection not found')
     return removed
   },
   projectAudit: ({ context, result }) => ({

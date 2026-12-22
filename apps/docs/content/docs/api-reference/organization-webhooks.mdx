@@ -3,7 +3,7 @@ title: Organization webhooks
 description: Receive signed events when access requests, workspace memberships and departed members' workspaces change.
 ---
 
-Register an endpoint and Sim sends it a signed `POST` whenever an access request is created or decided, or a workspace member is added or removed. Your approval or provisioning automation reacts to the event instead of polling.
+Register an endpoint and Sim sends it a signed `POST` when access grants or requests change, a workspace member is added or removed, or a departed member's workspace is retired, so your automation can react without polling.
 
 ## Set up an endpoint [#set-up]
 
@@ -69,7 +69,7 @@ Changing an existing member's permission sends no event. A change that is rolled
 
 ## Headers [#headers]
 
-The same headers, and the same signature format, that [data drain webhooks](/platform/enterprise/data-drains) send.
+These match the headers and signature format of [data drain webhooks](/platform/enterprise/data-drains).
 
 | Header | Value |
 | --- | --- |

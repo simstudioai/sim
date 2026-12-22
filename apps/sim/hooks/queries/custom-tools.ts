@@ -15,7 +15,7 @@ import {
   upsertCustomToolsContract,
 } from '@/lib/api/contracts/tools/custom'
 import { createCapabilityGate } from '@/lib/permission-groups/capabilities'
-import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
+import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import { customToolsKeys } from '@/hooks/queries/utils/custom-tool-keys'
 
 const logger = createLogger('CustomToolsQueries')

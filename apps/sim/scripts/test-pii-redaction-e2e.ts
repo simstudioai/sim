@@ -37,7 +37,7 @@ if (!reportPath) throw new Error('PII_E2E_REPORT_PATH must be explicitly provide
 /** spaCy's default `max_length`, the per-text ceiling of one NER pass. */
 const SPACY_MAX_LENGTH = 1_000_000
 /** Where Presidio's first NER window ends (`NER_WINDOW_CHARS` in apps/pii/server.py). */
-const FIRST_NER_WINDOW_END = 100_000
+const FIRST_NER_WINDOW_END = 50_000
 /** Matches in one text: past the pairwise-comparison cost of Presidio before 2.2.365. */
 const MANY_MATCHES = 15_000
 

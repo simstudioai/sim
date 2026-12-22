@@ -20,16 +20,16 @@ import { ApiClientError } from '@/lib/api/client/errors'
 import { resourceScopeKey } from '@/lib/core/resource-scope'
 import { credentialGroupOAuthCompletionChannel } from '@/lib/credential-groups/oauth-completion'
 import {
-  useRemovePersonalSearchCredential,
-  useSavePersonalSearchCredential,
-} from '@/ee/sim-search/hooks/personal-search-integrations'
-import {
   refreshConnectedAccounts,
   useConnectOrganizationAccount,
   useDisconnectPersonalOrganizationAccount,
   useOrganizationAccountPeople,
   useRemoveOrganizationAccountMcpProvider,
 } from '@/hooks/queries/organization-accounts'
+import {
+  useRemovePersonalSearchCredential,
+  useSavePersonalSearchCredential,
+} from '@/hooks/queries/personal-search-integrations'
 import { gleanImportKeys } from '@/hooks/queries/utils/glean-import-keys'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 

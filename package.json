@@ -107,6 +107,7 @@
     "check:unused-exports": "bun run scripts/check-unused-exports.ts",
     "check:explicit-any": "bun run scripts/check-explicit-any.ts",
     "check:mapper-operation": "bun run scripts/check-mapper-operation.ts",
+    "check:ee-imports": "bun run scripts/check-ee-imports.ts",
     "check:file-names": "bun run scripts/check-file-names.ts",
     "check:source-conventions": "bun run scripts/check-source-conventions.ts",
     "check:test-types": "bun run scripts/check-test-types.ts",
@@ -178,6 +179,7 @@
     "fast-xml-parser": "5.12.1",
     "follow-redirects": "1.16.2",
     "hono": "4.13.18",
+    "http-cache-semantics": "4.3.0",
     "image-size": "2.0.4",
     "ip-address": "10.7.4",
     "katex": "0.18.2",
@@ -195,6 +197,7 @@
     "systeminformation": "5.33.16",
     "tar": "7.5.24",
     "tedious": "20.4.4",
+    "vite": "8.3.8",
     "ws": "8.23.1"
   },
   "optionalDependencies": {

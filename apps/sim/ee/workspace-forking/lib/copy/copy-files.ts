@@ -25,6 +25,10 @@ import {
 import { getWorkspaceFileSize, type StorageContext } from '@/lib/uploads/shared/types'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
 import { activeWorkspaceFileConditions } from '@/lib/workspace-files/query-scope'
+import {
+  type ForkContentRefMaps,
+  rewriteForkContentRefs,
+} from '@/lib/workspace-forking/remap-content-refs'
 import { resolveForkFolderMapping } from '@/ee/workspace-forking/lib/copy/copy-workflows'
 import {
   assertForkCopyActive,
@@ -32,10 +36,6 @@ import {
   type ForkCopyControl,
   rethrowForkCopyInterruption,
 } from '@/ee/workspace-forking/lib/copy/progress'
-import {
-  type ForkContentRefMaps,
-  rewriteForkContentRefs,
-} from '@/ee/workspace-forking/lib/remap/remap-content-refs'
 
 const logger = createLogger('WorkspaceForkCopyFiles')
 

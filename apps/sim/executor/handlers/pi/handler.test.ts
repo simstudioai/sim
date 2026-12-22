@@ -58,7 +58,7 @@ vi.mock('@/executor/handlers/pi/core/keys', () => ({
 vi.mock('@/executor/handlers/pi/search/tool', () => ({
   buildPiSearchToolSpec: mockBuildSearchTool,
 }))
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 vi.mock('@/executor/handlers/pi/core/context', () => ({
   resolvePiSkills: mockResolveSkills,
   loadPiMemory: mockLoadMemory,
@@ -608,8 +608,8 @@ describe('PiBlockHandler', () => {
     it('refuses Plan before the run when the allowlist leaves out GitHub', async () => {
       /** The real check throws its own error class, not the mock's, so its message reaches the run. */
       const actual = await vi.importActual<
-        typeof import('@/ee/access-control/utils/permission-check')
-      >('@/ee/access-control/utils/permission-check')
+        typeof import('@/lib/permission-groups/permission-check')
+      >('@/lib/permission-groups/permission-check')
       mockAssertPermissionsAllowed.mockImplementation(actual.assertPermissionsAllowed)
       envFlagsMockFns.getAllowedIntegrationsFromEnv.mockReturnValue(['exa'])
 

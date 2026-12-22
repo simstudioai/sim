@@ -16,7 +16,7 @@ FROM oven/bun:1.5.0-slim AS base
 # provides `nodejs` at the same version numbers. build-base and deps inherit
 # this stage, so isolated-vm's node-gyp build targets the same Node (and ABI)
 # the runner executes it with.
-ARG NODE_VERSION=24.22.3
+ARG NODE_VERSION=24.24.0
 #
 # Only what the running container needs belongs here. ffmpeg backs the media
 # subprocess adapter; python3 is the node-gyp interpreter and is kept because

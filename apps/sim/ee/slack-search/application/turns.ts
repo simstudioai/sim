@@ -4,12 +4,12 @@ import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
+import { SLACK_SEARCH_TURN_EVENT } from '@/lib/slack-search/turn-event'
 import {
   findSlackSearchChatRecord,
   requireSlackSearchConversationSender,
   resolveSlackSearchChatRecord,
 } from '@/ee/slack-search/application/chat'
-import { SLACK_SEARCH_TURN_EVENT } from '@/ee/slack-search/application/turn-event'
 import {
   SLACK_SEARCH_CONCURRENCY,
   SLACK_SEARCH_MAX_DURATION_SECONDS,

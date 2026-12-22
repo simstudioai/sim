@@ -1,4 +1,9 @@
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import {
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/lib/access-requests/invitation-approval'
+import { isAccessRequestEnabled } from '@/lib/access-requests/settings'
 import { managesOwnPersonalKeys } from '@/lib/api-key/application/own-keys'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application/authorized-workspace-use-case'
 import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
@@ -11,11 +16,6 @@ import {
 } from '@/lib/permission-groups/resolve.server'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
-import {
-  needsInvitationApproval,
-  readInvitationApproval,
-} from '@/ee/access-requests/lib/invitation-approval'
-import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 
 export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
   operation: permissionGroupWorkspaceOperations.readUserConfig,

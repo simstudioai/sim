@@ -3,7 +3,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import { z } from 'zod'
 import { readGleanPage } from '@/lib/glean/artifacts'
-import { GleanUnreadableError } from '@/lib/glean/errors'
+import { GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
 import { checkGleanAnswer, type GleanMcp } from '@/lib/glean/mcp'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import { gleanListingPositionSchema, searchGleanStep } from '@/lib/glean/search'
@@ -220,6 +220,8 @@ export function createChatReader(mcp: GleanMcp): GleanReader<'chat'> {
       }
       const chat = parseChat(snippets[0])
       if (chat.session_id !== ref.externalId) refuse('session_id')
+      // Glean keeps a chat that was opened and never asked anything, which has nothing to bring.
+      if (chat.messages.length === 0) throw new GleanGoneError()
       const messages = conversationIn(chat)
       // Every chat starts with a question, so one that does not has lost its start. What was left
       // out before it does not count, since a type not known here may come before a question.

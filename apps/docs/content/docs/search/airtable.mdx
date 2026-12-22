@@ -3,13 +3,13 @@ title: Airtable
 description: Find records in the Airtable bases you granted Sim
 ---
 
-Airtable Search finds records using your own Airtable account. It uses **Member accounts** and needs the `data.records:read` and `schema.bases:read` permissions that the Airtable connection already requests. Sim searches only the bases you granted when you connected Airtable.
+Airtable Search finds records in the bases you granted when you connected Airtable. It uses **Member accounts** and the connection's `data.records:read` and `schema.bases:read` permissions.
 
 ## Connect and search
 
-An admin adds **Airtable** in **Settings → Sources**, then each member connects Airtable in **Integrations** and picks the bases to share. Search a name, an email address, or a few distinctive words from a record. Read the result for all of its fields and follow its Airtable link.
+An admin adds **Airtable** in **Settings → Sources**, then each member connects Airtable in **Integrations** and picks the bases to share. Search a name, an email address, or a few distinctive words from a record.
 
-Search finds records whose text fields contain every query word, ignoring case. Text fields are single line text, long text, rich text, email, URL, phone number, and single select; Sim checks up to 20 of them per table and up to six query words. Quotes, parentheses, `|`, AND and OR are ignored, and words after `-` or NOT are left out. Search returns only records containing every word, so use fewer, distinctive words. Numbers, dates, linked records, and other field types are not matched, though reads include them.
+Search finds records whose text fields contain every query word, ignoring case. Text fields are single line text, long text, rich text, email, URL, phone number, and single select; Sim checks up to 20 of them per table and up to six query words. Quotes, parentheses, `|`, AND and OR are ignored, and words after `-` or NOT are left out. Use fewer, distinctive words. Numbers, dates, linked records, and other field types are not matched, though reads include them.
 
 ## Coverage and scope
 
@@ -23,7 +23,7 @@ Airtable records report when they were created, not when they last changed, so d
 
 A read fetches the record again with your account and returns each field as text, titled by the table's primary field. Attachments appear by file name; Airtable's download links expire, so Sim leaves them out. Record text is capped at 120,000 characters.
 
-If Airtable rate-limits a base, Sim stops searching that base for the rest of the search and reports it; Airtable asks callers to wait 30 seconds before trying again. Sim also reports revoked access and missing records instead of returning empty results.
+If Airtable rate-limits a base, Sim stops searching that base for the rest of the search and reports it; Airtable asks callers to wait 30 seconds. Revoked access and missing records are reported, not returned as empty results.
 
 You can also paste an Airtable record link, such as `https://airtable.com/appXXX/tblXXX/recXXX`, and Sim reads that record.
 

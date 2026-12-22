@@ -1,7 +1,8 @@
 import type { WorkflowExecutionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike, omit } from '@sim/utils/object'
+import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import { createTimeoutAbortController, getTimeoutErrorMessage } from '@/lib/core/execution-limits'
 import {
   extractBlockIdFromOutputId,
@@ -975,8 +976,10 @@ export async function createStreamingResponse(
 
         if (!streamCancelled) controller.close()
       } catch (error) {
-        logger.error('Stream error', projectResolvedSecretDiagnosticError(error, undefined), {
-          requestId,
+        /** The name only: without the run's registry the message may still hold a resolved secret. */
+        logFailureOnce(logger, 'Stream error', error, {
+          executionId,
+          metadata: () => ({ requestId, errorName: toError(error).name }),
         })
         const errorMessage =
           streamConfig.selectedOutputs?.length && isExecutionResourceLimitError(error)

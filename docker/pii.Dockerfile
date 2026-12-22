@@ -37,7 +37,7 @@ RUN groupadd -g 1001 pii && \
     useradd -u 1001 -g pii pii && \
     chown -R pii:pii /app
 
-COPY --chown=pii:pii apps/pii/server.py ./
+COPY --chown=pii:pii apps/pii/server.py apps/pii/pool.py apps/pii/engine.py ./
 COPY --chown=pii:pii --chmod=755 docker/pii-entrypoint.sh ./
 
 # Read-only root filesystem prep. Python skips writing __pycache__ next to
@@ -60,9 +60,9 @@ USER pii
 # 5001 avoids colliding with the app's 3000 in local/compose runs on one host.
 EXPOSE 5001
 
-# glibc gives each threadpool thread its own malloc arena and rarely returns their
-# memory, so a worker's footprint ratchets up to one NER pass's peak per thread
-# that ran one. Two arenas keep it near a single pass.
+# By default glibc opens more malloc arenas as threads allocate at once (up to eight per
+# core) and rarely returns their memory, so a process's footprint ratchets up with its
+# threads. Capping each process at two arenas keeps an NER worker near its largest pass.
 ENV MALLOC_ARENA_MAX=2
 
 # Per-pattern regex match timeout (Presidio's `regex`-module `finditer(timeout=...)`),
@@ -80,6 +80,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=300s --retries=3 \
     CMD curl -fsS http://localhost:5001/health || exit 1
 
 # Worker count is env-driven so ONE image scales per task size: set PII_WORKERS to
-# the task's vCPU count (each worker loads the models independently, ~3 GB each, so
-# size task memory ≈ PII_WORKERS × 3 GB + overhead). Defaults to 1 for local/small.
+# the task's vCPU count (each worker process loads the models independently, about
+# 3.3 GB each, so size task memory ≈ PII_WORKERS × 3.3 GB + overhead). Defaults to 1
+# for local/small.
 CMD ["./pii-entrypoint.sh"]

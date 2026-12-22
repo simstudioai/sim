@@ -1,8 +1,7 @@
 import { auditLog } from '@sim/db/schema'
 import { toStringOrNull } from '@sim/utils/coerce'
 import { toRecord } from '@sim/utils/object'
-import { and, inArray } from 'drizzle-orm'
-import { buildOrgScopeCondition } from '@/lib/audit-logs/query'
+import { and, eq, inArray } from 'drizzle-orm'
 import { auditOutcome } from '@/ee/audit-logs/lib/outcome'
 import { DATA_DRAIN_LIMITS } from '@/ee/data-drains/lib/limits'
 import {
@@ -19,17 +18,10 @@ import type { Cursor, DrainRow, DrainSource, SourcePageInput } from '@/ee/data-d
 type AuditLogRow = typeof auditLog.$inferSelect & DrainRow & { organizationId: string }
 
 /**
- * Drains audit events scoped to the organization: rows from any of the org's
- * workspaces, plus organization-level rows using the same tenant predicate as
- * the audit viewer. Departed actors remain part of the exported security trail.
+ * Drains the entries stored with the organization, the audit viewer's tenant boundary. Departed
+ * actors remain part of the exported security trail.
  */
 async function* pages(input: SourcePageInput): AsyncIterable<AuditLogRow[]> {
-  const scopeClause = buildOrgScopeCondition({
-    organizationId: input.organizationId,
-    orgMemberIds: [],
-    includeDeparted: true,
-  })
-
   let cursor = decodeTimeCursor(input.cursor)
   while (!input.signal.aborted) {
     const cursorClause = timeCursorPredicate(auditLog.createdAt, auditLog.id, cursor)
@@ -38,7 +30,11 @@ async function* pages(input: SourcePageInput): AsyncIterable<AuditLogRow[]> {
     const rows = await readBoundedSourcePage({
       table: auditLog,
       idColumn: auditLog.id,
-      condition: and(scopeClause, timeCursorStabilityBound(auditLog.createdAt), cursorClause),
+      condition: and(
+        eq(auditLog.organizationId, input.organizationId),
+        timeCursorStabilityBound(auditLog.createdAt),
+        cursorClause
+      ),
       orderBy,
       chunkSize: input.chunkSize,
       read: (tx, ids) =>

@@ -8,7 +8,6 @@ import {
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
 import { authorizeOrganizationChatDelegation } from '@/lib/mothership/chat/organization-chats'
-import { listPersonalSearchIntegrations } from '@/ee/sim-search/application/personal-search-integrations'
 
 const MAX_INVENTORY_BYTES = 256 * 1024
 const logger = createLogger('CopilotSearchIntegrations')
@@ -48,6 +47,8 @@ export async function loadCopilotSearchIntegrations(
     }
   )
   await authorizeOrganizationChatDelegation.execute({ principal })
+  const { listPersonalSearchIntegrations } =
+    await import('@/ee/sim-search/application/personal-search-integrations')
 
   const [inventory, connections, accountWorkspaces] = await Promise.all([
     listLiveSearchAccounts.execute({

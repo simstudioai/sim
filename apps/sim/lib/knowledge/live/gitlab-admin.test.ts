@@ -12,7 +12,7 @@ import {
   listAdminGitLabAccounts,
   resolveAdminGitLabAccount,
 } from '@/lib/knowledge/live/gitlab-admin'
-import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { NativeSearchError, withJsonMemo } from '@/lib/knowledge/live/http'
 import {
   withSearchDiagnostics,
   withSearchProviderDiagnostics,
@@ -517,6 +517,94 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     (await session(groupConfig)).search({ query: 'atlas', limit: 10, scopes: [] })
   const kindOf = (input: unknown) => (input as { native: { kind: string } }).native.kind
   const hit = (kind: string) => ({ documents: [{ id: `${kind}-1`, container: '42', kind }] })
+  describe('opening a project for a read', () => {
+    const issue = { id: '7', container: '42', kind: 'issues' }
+    const issuePath = '/api/v4/projects/42/issues/7'
+    beforeEach(() => {
+      mocks.acl.mockImplementation(async (_token, _config, docs) =>
+        Object.fromEntries(
+          docs.map((doc: { externalId: string }) => [
+            doc.externalId,
+            [gitLabCsvGroupToken('source-a')],
+          ])
+        )
+      )
+    })
+    it('asks GitLab about the group alongside the project, not one round trip before', async () => {
+      const answers = createDeferred<void>()
+      const started: string[] = []
+      client.json.mockImplementation(async (path: string) => {
+        started.push(path)
+        await answers.promise
+        return path === '/api/v4/groups/7'
+          ? { id: 7, full_path: 'team' }
+          : path === '/api/v4/user'
+            ? tokenUser
+            : project
+      })
+      const verifying = session(groupConfig).then((current) => current.verify(file))
+      await flushMacrotask()
+      expect(started).toEqual(['/api/v4/groups/7', '/api/v4/user', '/api/v4/projects/42'])
+      answers.resolve()
+      expect(await verifying).toBe(true)
+    })
+    it('sends GitLab nothing for a project the viewer is no longer granted', async () => {
+      mocks.grant.mockResolvedValue(false)
+      await expect((await session(groupConfig)).read(issue)).rejects.toThrow('not available')
+      expect(client.json).not.toHaveBeenCalled()
+    })
+    it('still refuses reads, searches and activity once GitLab has moved the group', async () => {
+      client.json.mockImplementation(async (path: string) =>
+        path === '/api/v4/groups/7'
+          ? { id: 7, full_path: 'elsewhere' }
+          : path === '/api/v4/user'
+            ? tokenUser
+            : project
+      )
+      type Session = Awaited<ReturnType<typeof session>>
+      const operations: Array<(current: Session) => Promise<unknown>> = [
+        (current) => current.read(issue),
+        (current) => current.verify(file),
+        (current) => current.search({ query: 'atlas', limit: 10, scopes: [] }),
+        (current) =>
+          current.activity({
+            start: '2026-11-01T00:00:00.000Z',
+            end: '2026-11-03T00:00:00.000Z',
+            windowEnd: '2026-11-03T00:00:00.000Z',
+            limit: 10,
+            scopes: [],
+          }),
+      ]
+      for (const operation of operations)
+        await expect(session(groupConfig).then(operation)).rejects.toThrow('refresh')
+      expect(mocks.search).not.toHaveBeenCalled()
+    })
+    it('fetches an issue once for the check before a read, the read, and the check after it', async () => {
+      const { readGitLab } = await vi.importActual<typeof import('@/lib/knowledge/live/gitlab')>(
+        '@/lib/knowledge/live/gitlab'
+      )
+      mocks.read.mockImplementation(readGitLab)
+      client.json.mockImplementation(async (path: string) => {
+        if (path === '/api/v4/groups/7') return { id: 7, full_path: 'team' }
+        if (path === '/api/v4/user') return tokenUser
+        if (path === issuePath)
+          return { project_id: 42, iid: 7, title: 'Launch', confidential: false, author: { id: 8 } }
+        if (path === `${issuePath}/discussions`) return []
+        return project
+      })
+      const current = await createAdminGitLabSession({
+        owner: { organizationId: 'org' },
+        userId: 'reader',
+        source: { ...source, config: groupConfig },
+        token: 'admin-token',
+        client: withJsonMemo(client),
+        signal: AbortSignal.timeout(5000),
+      })
+      expect(await current.verify(issue)).toBe(true)
+      expect((await current.read(issue)).title).toBe('Launch')
+      expect(client.json.mock.calls.filter(([path]) => path === issuePath)).toHaveLength(1)
+    })
+  })
   describe('a search naming a project', () => {
     const named = async (project: string, config: Record<string, unknown> = groupConfig) =>
       signalsOf(async () =>

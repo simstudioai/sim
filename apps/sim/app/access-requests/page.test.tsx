@@ -10,7 +10,7 @@ vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/organizations/surface', () => ({
   getOrganizationSurfaceContext: organizationContext,
 }))
-vi.mock('@/ee/access-requests/components/access-requests-settings', () => ({
+vi.mock('@/components/access-requests/access-requests-settings', () => ({
   AccessRequestsSettings: () => null,
 }))
 vi.mock('@/lib/organizations/settings-access', () => ({

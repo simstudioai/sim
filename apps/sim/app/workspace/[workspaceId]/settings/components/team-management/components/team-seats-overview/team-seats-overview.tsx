@@ -44,9 +44,11 @@ export function TeamSeatsOverview({
       <SettingsSection label='Seats'>
         <div className='flex items-center justify-between gap-3'>
           <div className='flex min-w-0 flex-col'>
-            <span className='text-small text-[var(--text-body)]'>No active Team subscription</span>
+            <span className='text-small text-[var(--text-body)]'>
+              No active organization subscription
+            </span>
             <span className='text-small text-[var(--text-muted)]'>
-              Purchase a Team plan to invite teammates to this organization.
+              Choose an organization plan to invite members.
             </span>
           </div>
           {billingHref && (
@@ -115,8 +117,8 @@ export function TeamSeatsOverview({
 
         <p className='text-small text-[var(--text-muted)]'>
           {isOverLimit
-            ? 'You have more teammates than seats. Contact support to adjust your enterprise seat count.'
-            : 'Contact support for enterprise seat changes.'}
+            ? 'You have more members than seats. Contact support to add seats.'
+            : 'Contact support to change your seat count.'}
         </p>
       </div>
     </SettingsSection>

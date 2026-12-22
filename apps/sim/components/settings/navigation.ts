@@ -368,7 +368,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: PanelLeft,
     unified: {
       id: 'desktop',
-      description: 'Manage notifications, startup, local folders, and updates.',
+      description: 'Manage notifications, startup, local files, and updates.',
       group: 'account',
       order: 2,
       requiresDesktopSurface: 'settings',
@@ -688,7 +688,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     },
   },
   {
-    label: 'Self hosting',
+    label: 'Self-hosting',
     icon: Sprout,
     unified: {
       id: 'self-host',

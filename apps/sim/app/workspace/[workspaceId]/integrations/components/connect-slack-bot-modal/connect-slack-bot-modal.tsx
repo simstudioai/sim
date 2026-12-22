@@ -309,10 +309,10 @@ export function ConnectSlackBotModal({
           reconnect={isReconnect}
         />
       </Wizard.Step>
-      <Wizard.Step title='Install and paste your Bot Token' canAdvance={botToken.trim().length > 0}>
+      <Wizard.Step title='Install and paste your bot token' canAdvance={botToken.trim().length > 0}>
         <StepToken value={botToken} onChange={setBotToken} reconnect={isReconnect} />
       </Wizard.Step>
-      <Wizard.Step title='Paste your Signing Secret' canAdvance={signingSecret.trim().length > 0}>
+      <Wizard.Step title='Paste your signing secret' canAdvance={signingSecret.trim().length > 0}>
         <StepSecret value={signingSecret} onChange={setSigningSecret} />
       </Wizard.Step>
       <Wizard.Step title='All set'>
@@ -571,7 +571,7 @@ function StepSecret({ value, onChange }: SecretStepProps) {
         <SubStep n={3}>Paste it into the field below.</SubStep>
       </SubStepList>
       <SecretField
-        label='Signing Secret'
+        label='Signing secret'
         value={value}
         onChange={onChange}
         placeholder='Paste your signing secret'
@@ -602,7 +602,7 @@ function StepToken({ value, onChange, reconnect }: SecretStepProps & { reconnect
         </SubStep>
         <SubStep n={3}>Paste it into the field below, then click Next.</SubStep>
       </SubStepList>
-      <SecretField label='Bot Token' value={value} onChange={onChange} placeholder='xoxb-...' />
+      <SecretField label='Bot token' value={value} onChange={onChange} placeholder='xoxb-...' />
     </div>
   )
 }

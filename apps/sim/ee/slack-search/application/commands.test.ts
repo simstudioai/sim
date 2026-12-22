@@ -17,8 +17,8 @@ vi.mock('@/lib/knowledge/connectors/search-connectors', () => ({
   SEARCH_CONNECTORS: [{ type: 'slack', providerId: 'slack' }],
 }))
 
+import { slackSearchCommandEventId } from '@/lib/slack-search/commands'
 import { receiveSlackSearchCommand } from '@/ee/slack-search/application/commands'
-import { slackSearchCommandEventId } from '@/ee/slack-search/lib/commands'
 
 urlsMockFns.mockGetBaseUrl.mockReturnValue('https://www.sim.ai')
 

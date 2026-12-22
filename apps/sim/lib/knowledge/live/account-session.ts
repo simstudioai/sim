@@ -186,8 +186,8 @@ export async function openLiveAccountSession(
       )
     return createManagedSearchMcpClient(owner, userId, account.id, provider, signal, {
       searches: input.searches,
-      // Lucid's server is slow per call, and its arguments don't depend on the advertised schemas.
-      callWhileListing: provider === 'lucid',
+      // Their arguments don't depend on the advertised schemas, and their adapters check every field used.
+      callWhileListing: provider === 'lucid' || provider === 'zoom',
     })
   }
   const memberPolicy = livePolicyFor(input.policies, provider)

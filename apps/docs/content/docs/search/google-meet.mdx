@@ -9,7 +9,7 @@ Google Meet Search finds recent finalized transcripts and generated-note links. 
 
 1. An admin adds **Google Meet → Member accounts** in **Settings → Sources**.
 2. Open **Integrations → Google Meet → Connect** and authorize your Google account. Your Workspace administrator may need to approve the app.
-3. Return to Sim, confirm the account appears, then search a phrase from a recent meeting and read the result.
+3. Search a phrase from a recent meeting.
 
 No service account is required. Search only reads conference records and artifacts, using the connection's `meetings.space.readonly` scope. Its `meetings.space.created` scope supports workflow actions.
 
@@ -30,7 +30,7 @@ Dates use actual conference start, with an exclusive upper bound. Boolean operat
 
 ## Read transcripts and saved documents
 
-Reads retrieve complete finalized transcripts within request, entry, and byte limits. Speaker attribution and timestamps are preserved. Incomplete reads are rejected rather than presented as complete transcripts. Sim does not process recording audio or generate missing artifacts.
+Reads return complete finalized transcripts with speakers and timestamps, within size limits; incomplete reads fail instead. Sim doesn't process recording audio or generate missing artifacts.
 
 Conference records and transcript entries expire 30 days after the conference ends. Transcription or note-taking must have been enabled. [Meet conference records](https://developers.google.com/workspace/meet/api/reference/rest/v2/conferenceRecords), [artifact retention](https://developers.google.com/workspace/meet/api/guides/artifacts).
 
@@ -40,7 +40,7 @@ Connect **Google Calendar** for scheduled meetings and invitations. A calendar e
 
 ## Disconnect and troubleshoot
 
-Open **Integrations → Google Meet**, choose **Disconnect** beside your account, and confirm. Workflows using the connection lose access too. This does not delete Drive transcripts or notes.
+Disconnecting Google Meet in **Integrations** also removes access for workflows using that connection. It doesn't delete Drive transcripts or notes.
 
 | Problem | Check |
 | --- | --- |
@@ -56,7 +56,7 @@ Follow [Google OAuth setup](/platform/self-hosting/integrations-oauth#google), e
 https://<your-sim-domain>/api/auth/oauth2/callback/google-meet
 ```
 
-The Meet scopes are sensitive. External OAuth apps may require Google verification; see [Meet authorization](https://developers.google.com/workspace/meet/api/guides/authenticate-authorize). The canonical setup guide contains the full member scope list and consent steps.
+The Meet scopes are sensitive, so external OAuth apps may need Google verification; see [Meet authorization](https://developers.google.com/workspace/meet/api/guides/authenticate-authorize). The setup guide above lists every member scope.
 
 ## Related docs
 
