@@ -6,6 +6,7 @@ import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useParams } from 'next/navigation'
+import { HomeHeader } from '@/components/home/home-header'
 import { LandingPromptStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import {
   addMothershipContexts,
@@ -405,9 +406,7 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
         {showEmptyState ? (
           <div className='h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto px-3 pt-14 pb-8 md:px-12 md:py-[54px]'>
             <div className='mx-auto flex w-full max-w-[81rem] flex-col'>
-              <h1 className='mb-8 text-2xl font-medium tracking-[-0.02em] text-[var(--text-primary)]'>
-                What should we get done{firstName ? `, ${firstName}` : ''}?
-              </h1>
+              <HomeHeader firstName={firstName || undefined} wordmark />
               <ChatPlanNotice />
               <div
                 ref={initialViewInputRef}
