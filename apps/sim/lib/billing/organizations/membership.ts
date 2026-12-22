@@ -217,9 +217,8 @@ export async function acquireOrgMembershipLock(
  * blocks. If transfer wins, credential creation re-reads access after the
  * transfer and refuses the insert.
  *
- * The sequence is one statement under one `lock_timeout` (every lock in it waits at most 5s), so
- * a caller already holding the organization lock, such as a batch projecting many people under
- * it, adds two round trips per person to its hold.
+ * Every lock is taken in one statement, each waiting at most 5s, so a batch that projects many
+ * people under the organization lock holds it for as few round trips as possible.
  */
 export async function acquireOrganizationUserMutationLocks(
   tx: DbTransaction,

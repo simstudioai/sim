@@ -439,7 +439,7 @@ describe('cross-organization access mutation lock ordering', () => {
       async () => undefined
     )
 
-    /** In the order PostgreSQL takes them, across statements and within one statement's set. */
+    // Ordered as PostgreSQL takes them, across statements and within one statement's set.
     const executedSql = dbChainMockFns.execute.mock.calls
       .map(([query]) => JSON.stringify(query))
       .join('\n')

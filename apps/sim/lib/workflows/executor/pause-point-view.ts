@@ -41,6 +41,7 @@ export function scrubbedPauseDisplay(
   }
 }
 
+/** A pause point's block id without its loop-iteration digest, so every iteration maps to one block. */
 export function normalizePauseBlockId(id?: string | null): string {
   if (!id) {
     return ''
@@ -106,6 +107,7 @@ export function mapPausePoints(
   })
 }
 
+/** Each pause context's 1-based position among pending resumes, oldest queued first. */
 export function computeQueuePositions(
   queueEntries: Pick<ResumeQueueEntrySummary, 'contextId' | 'status' | 'queuedAt'>[]
 ): Map<string, number | null> {
