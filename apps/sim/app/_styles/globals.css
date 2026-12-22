@@ -560,7 +560,9 @@ html[data-sim-desktop-title-bar="inset"]
     /* A switch's tracks. The unchecked track holds 3:1 against the page and bands
        (WCAG non-text contrast), so an off switch still reads as a control. */
     --switch-checked: #0066cc;
-    --switch-unchecked: #8c8c8c;
+    --switch-unchecked: #858585;
+    /* A destructive action's fill, under white text at AA (4.5:1) in both themes. */
+    --destructive-fill: #c83232;
 
     /* Shadow scale: the platform's elevations. A popup's or dialog's edge is its
        border, so these are the drop alone. Layered with the colors (not on the
@@ -711,6 +713,7 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-primary-hover: #ffffff;
     --switch-checked: #8abeff;
     --switch-unchecked: #787878;
+    --destructive-fill: #d13b3b;
 
     --workflow-edge: #454545; /* workflow handles/edges */
 
@@ -942,7 +945,7 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-primary: #1a1a1a;
     --surface-primary-hover: #434343;
     --switch-checked: #1a1a1a;
-    --switch-unchecked: #8c8c8c;
+    --switch-unchecked: #858585;
   }
   .dark :is(.workflow-container, .preview-mode, .workflow-palette) {
     --bg: #1b1b1b;

@@ -42,7 +42,7 @@ import {
  * `filled` (`--surface-5` light / `--surface-4` dark fill, `--surface-hover` layered over it on hover) — a borderless surface reserved for
  * chip FIELDS/TRIGGERS ({@link ChipInput}/{@link ChipDropdown}/{@link ChipDatePicker}), **never `Chip`
  * itself**; those triggers add the `--border` outline themselves via `TRIGGER_BORDER_CLASS`;
- * `primary` (`--surface-primary` fill), `destructive` (error-token surface), `border-shadow` (raised card-like surface),
+ * `primary` (`--surface-primary` fill), `destructive` (`--destructive-fill` under white text, AA in both themes), `border-shadow` (raised card-like surface),
  * `border` (the `border-shadow` shadow ring on a transparent surface — an outline drawn purely via box-shadow,
  * no CSS border, no fill); outline (a true border with no shadow or hover fill).
  * `active` renders the default/filled chip in its selected state — `--surface-active` (layered over the filled fill), held through hover.
@@ -72,7 +72,7 @@ const chipVariants = cva(
         default: '',
         filled: chipFilledFillTokens,
         primary: `${chipPrimaryFillTokens} hover-hover:bg-[var(--surface-primary-hover)]`,
-        destructive: 'bg-[var(--text-error)] text-[var(--text-inverse)] hover-hover:brightness-106',
+        destructive: 'bg-[var(--destructive-fill)] text-[var(--white)] hover-hover:brightness-106',
         'border-shadow': `bg-[var(--surface-2)] ${chipBorderShadowRing} hover-hover:bg-[var(--surface-hover)]`,
         border: `${chipBorderShadowRing} ${chipHoverSurfaceClass}`,
         outline:
