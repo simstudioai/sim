@@ -1,0 +1,72 @@
+---
+title: Humanless
+description: Create a test email inbox or check its status
+integration:
+  type: "humanless"
+  color: "#F7F8F8"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Humanless](https://usehumanless.com/) provides temporary email inboxes for staging tests.
+
+## Connect an account
+
+Create an API key in the [Humanless dashboard](https://app.usehumanless.com/?via=sim). Save it under **Humanless Account**. The key needs read access to validate the connection and create access to provision an inbox.
+
+## Run a staging test
+
+Use **Create Inbox** once per test. Pass the returned email address to the app you control. Save the identity ID and use **Get Inbox Status** before reusing the address. Creating an inbox uses plan allowance or prepaid credits. The status check reads no messages.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Give each staging test its own email address. Create a one-hour Humanless inbox and check its status before reusing it.
+
+## Actions
+
+### Humanless Create Inbox
+
+Create a one-hour email inbox for a staging test. Uses plan allowance or prepaid credits.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `identityId` | string | Inbox UUID |
+| `email` | string | Email address for the test |
+| `expiresAt` | string | Expiration time in ISO 8601 format |
+
+</ReferenceDetails>
+
+### Humanless Get Inbox Status
+
+Check whether a test inbox is still active before reusing it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `identityId` | string | Yes | Inbox UUID from Create Inbox |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `status` | string | Inbox status \(active, expired, or deleted\) |
+| `expiresAt` | string | Expiration time, or null for a persistent inbox |
+
+</ReferenceDetails>
+
+

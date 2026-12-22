@@ -3130,6 +3130,7 @@ import {
   hubspotUpdateTicketTool,
 } from '@/tools/hubspot'
 import { huggingfaceChatTool } from '@/tools/huggingface'
+import { humanlessCreateInboxTool, humanlessGetInboxTool } from '@/tools/humanless'
 import {
   hunterCompaniesFindTool,
   hunterDiscoverTool,
@@ -13955,6 +13956,8 @@ export const tools: Record<string, ExecutableToolConfig> = {
   ramp_list_users: rampListUsersTool,
   ramp_list_vendors: rampListVendorsTool,
   ramp_list_virtual_cards: rampListVirtualCardsTool,
+  humanless_create_inbox: humanlessCreateInboxTool,
+  humanless_get_inbox: humanlessGetInboxTool,
   hunter_discover: hunterDiscoverTool,
   hunter_domain_search: hunterDomainSearchTool,
   hunter_email_finder: hunterEmailFinderTool,

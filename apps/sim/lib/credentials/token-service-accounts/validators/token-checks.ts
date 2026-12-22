@@ -145,6 +145,14 @@ export const validateAgentPhoneServiceAccount = tokenCheckValidator({
   }),
 })
 
+export const validateHumanlessServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Humanless',
+  request: ({ apiToken }) => ({
+    url: 'https://api.usehumanless.com/v1/identities?limit=1',
+    headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
+  }),
+})
+
 /** Ahrefs' limits-and-usage endpoint is free, answers 200 for a valid key and 401 otherwise. */
 export const validateAhrefsServiceAccount = tokenCheckValidator({
   serviceLabel: 'Ahrefs',

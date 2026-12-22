@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2026-12-22",
   "integrations": [
     {
       "type": "onepassword",
@@ -15256,6 +15256,35 @@
       "integrationType": "ai",
       "tags": ["llm", "agentic"],
       "updatedAt": "2026-11-10"
+    },
+    {
+      "type": "humanless",
+      "slug": "humanless",
+      "name": "Humanless",
+      "description": "Create a test email inbox or check its status",
+      "longDescription": "Give each staging test its own email address. Create a one-hour Humanless inbox and check its status before reusing it.",
+      "bgColor": "#F7F8F8",
+      "iconName": "HumanlessIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/humanless",
+      "operations": [
+        {
+          "name": "Create Inbox",
+          "description": "Create a one-hour email inbox for a staging test. Uses plan allowance or prepaid credits."
+        },
+        {
+          "name": "Get Inbox Status",
+          "description": "Check whether a test inbox is still active before reusing it."
+        }
+      ],
+      "operationCount": 2,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "api-key",
+      "oauthServiceId": "humanless",
+      "category": "tools",
+      "integrationType": "devops",
+      "tags": ["automation", "monitoring"],
+      "updatedAt": "2026-12-22"
     },
     {
       "type": "hunter",

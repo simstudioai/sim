@@ -149,6 +149,7 @@ import {
   HubspotIcon,
   HuggingFaceIcon,
   HumanInTheLoopIcon,
+  HumanlessIcon,
   HunterIOIcon,
   IAMIcon,
   IcypeasIcon,
@@ -1945,6 +1946,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#10B981',
     icon: HumanInTheLoopIcon,
     hideFromToolbar: false,
+  },
+  humanless: {
+    type: 'humanless',
+    name: 'Humanless',
+    category: 'tools',
+    bgColor: '#F7F8F8',
+    icon: HumanlessIcon,
   },
   hunter: {
     type: 'hunter',
