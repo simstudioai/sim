@@ -6,11 +6,12 @@ import { auth } from '@/lib/auth'
 import {
   buildDelegatedOAuthRequest,
   isValidOAuthCodeVerifier,
+  logOAuthRefusal,
   missingOAuthParameterResponse,
   normalizeDelegatedOAuthTokenResponse,
   oauthErrorResponse,
-  type OAuthFormRefusalReason,
   oauthProtocolErrorResponse,
+  type OAuthRefusalError,
   parseOAuthFormRequest,
   parseRequestedScopes,
   unsupportedGrantResponse,
@@ -22,8 +23,6 @@ import {
   withOAuthResourceIssuance,
 } from '@/lib/auth/oauth-resource'
 import {
-  type OAuthProtocolErrorCode,
-  type OAuthRefusalReason,
   rotateOAuthRefreshToken,
   validateOAuthClientCredentials,
 } from '@/lib/auth/oauth-token-family'
@@ -53,42 +52,8 @@ const DELEGATED_ERRORS = [
   'unsupported_grant_type',
 ] as const
 
-type LoggedOAuthError =
-  OAuthProtocolErrorCode | 'invalid_request' | 'unsupported_grant_type' | 'server_error' | 'unknown'
-
-type OAuthTokenRefusalReason =
-  | OAuthRefusalReason
-  | OAuthFormRefusalReason
-  | 'missing_grant_type'
-  | 'unsupported_grant'
-  | 'invalid_code_verifier'
-  | 'missing_client_auth'
-  | 'missing_refresh_token'
-  | 'invalid_resource'
-  | 'code_exchange_refused'
-  | 'code_exchange_failed'
-
-/**
- * Records why a token request was refused. Only static codes are logged: never the
- * request body, a token, a secret, or a description that may echo client input.
- */
-function logRefusal(
-  grantType: string | null,
-  error: LoggedOAuthError,
-  reason: OAuthTokenRefusalReason
-) {
-  logger.warn('OAuth token request refused', {
-    grantType:
-      grantType === null || grantType === 'authorization_code' || grantType === 'refresh_token'
-        ? grantType
-        : 'unsupported',
-    error,
-    reason,
-  })
-}
-
 /** Reads the OAuth error code of a refused delegated exchange without consuming its body. */
-async function delegatedErrorCode(response: Response): Promise<LoggedOAuthError> {
+async function delegatedErrorCode(response: Response): Promise<OAuthRefusalError> {
   try {
     const payload = (await response.clone().json()) as { error?: unknown } | null
     return DELEGATED_ERRORS.find((code) => code === payload?.error) ?? 'unknown'
@@ -120,32 +85,52 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     }
     const parsed = await parseOAuthFormRequest(request)
     if (!parsed.success) {
-      logRefusal(null, parsed.error, parsed.reason)
+      logOAuthRefusal(logger, { grantType: null, error: parsed.error, reason: parsed.reason })
       return parsed.response
     }
     grantType = parsed.value.form.get('grant_type')
     if (!grantType) {
-      logRefusal(null, 'invalid_request', 'missing_grant_type')
+      logOAuthRefusal(logger, {
+        grantType: null,
+        error: 'invalid_request',
+        reason: 'missing_grant_type',
+      })
       return missingOAuthParameterResponse('grant_type')
     }
     if (grantType !== 'authorization_code' && grantType !== 'refresh_token') {
-      logRefusal(grantType, 'unsupported_grant_type', 'unsupported_grant')
+      logOAuthRefusal(logger, {
+        grantType,
+        error: 'unsupported_grant_type',
+        reason: 'unsupported_grant',
+      })
       return unsupportedGrantResponse(grantType)
     }
     const resource = parseOAuthResource(parsed.value.form.get('resource'))?.url ?? null
     if (grantType === 'authorization_code') {
       const codeVerifier = parsed.value.form.get('code_verifier')
       if (codeVerifier !== null && !isValidOAuthCodeVerifier(codeVerifier)) {
-        logRefusal(grantType, 'invalid_grant', 'invalid_code_verifier')
+        logOAuthRefusal(logger, {
+          grantType,
+          error: 'invalid_grant',
+          reason: 'invalid_code_verifier',
+        })
         return oauthErrorResponse('invalid_grant', 'Code verifier is invalid.')
       }
       if (!parsed.value.credentials) {
-        logRefusal(grantType, 'invalid_client', 'missing_client_auth')
+        logOAuthRefusal(logger, {
+          grantType,
+          error: 'invalid_client',
+          reason: 'missing_client_auth',
+        })
         return oauthErrorResponse('invalid_client', 'Client authentication is required.')
       }
       const authenticated = await validateOAuthClientCredentials(parsed.value.credentials)
       if (!authenticated.success) {
-        logRefusal(grantType, authenticated.error, authenticated.reason)
+        logOAuthRefusal(logger, {
+          grantType,
+          error: authenticated.error,
+          reason: authenticated.reason,
+        })
         return oauthProtocolErrorResponse(
           authenticated.error,
           authenticated.description,
@@ -169,20 +154,33 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         response,
         parsed.value.credentials.method
       )
-      if (normalized.status >= 500) logRefusal(grantType, 'server_error', 'code_exchange_failed')
+      if (normalized.status >= 500)
+        logOAuthRefusal(logger, {
+          grantType,
+          error: 'server_error',
+          reason: 'code_exchange_failed',
+        })
       else if (normalized.status >= 400) {
-        logRefusal(grantType, await delegatedErrorCode(normalized), 'code_exchange_refused')
+        logOAuthRefusal(logger, {
+          grantType,
+          error: await delegatedErrorCode(normalized),
+          reason: 'code_exchange_refused',
+        })
       }
       return normalized
     }
 
     if (!parsed.value.credentials) {
-      logRefusal(grantType, 'invalid_client', 'missing_client_auth')
+      logOAuthRefusal(logger, { grantType, error: 'invalid_client', reason: 'missing_client_auth' })
       return oauthErrorResponse('invalid_client', 'Client authentication is required.')
     }
     const refreshToken = parsed.value.form.get('refresh_token')
     if (!refreshToken) {
-      logRefusal(grantType, 'invalid_request', 'missing_refresh_token')
+      logOAuthRefusal(logger, {
+        grantType,
+        error: 'invalid_request',
+        reason: 'missing_refresh_token',
+      })
       return missingOAuthParameterResponse('refresh_token')
     }
 
@@ -194,7 +192,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       request,
     })
     if (!result.success) {
-      logRefusal(grantType, result.error, result.reason)
+      logOAuthRefusal(logger, { grantType, error: result.error, reason: result.reason })
       return oauthProtocolErrorResponse(
         result.error,
         result.description,
@@ -215,7 +213,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     )
   } catch (error) {
     if (error instanceof InvalidOAuthResourceError) {
-      logRefusal(grantType, 'invalid_target', 'invalid_resource')
+      logOAuthRefusal(logger, { grantType, error: 'invalid_target', reason: 'invalid_resource' })
       return oauthErrorResponse('invalid_target', error.message)
     }
     logger.error('OAuth token endpoint failed', { error: toError(error) })

@@ -17,7 +17,7 @@ import { symmetricDecrypt } from 'better-auth/crypto'
 import { and, eq, isNull } from 'drizzle-orm'
 import { isAccountBlocked } from '@/lib/auth/ban'
 import { recordOAuthGrantAudit } from '@/lib/auth/lifecycle-audit'
-import { hashOAuthToken } from '@/lib/auth/oauth-access-token'
+import { hashOAuthToken, type InvalidOAuthAccessTokenReason } from '@/lib/auth/oauth-access-token'
 import {
   OAUTH_ACCESS_TOKEN_PREFIX,
   OAUTH_ACCESS_TOKEN_TTL_SECONDS,
@@ -63,30 +63,28 @@ export interface RotateOAuthRefreshTokenInput {
 export type OAuthProtocolErrorCode =
   'invalid_client' | 'invalid_grant' | 'invalid_scope' | 'unauthorized_client' | 'invalid_target'
 
-/** Why a client authentication or refresh was refused, for operator logs only, never for clients. */
+/**
+ * Why a client authentication or refresh was refused, for operator logs only, never for clients.
+ * Causes an access token can also be refused for keep that check's names.
+ */
 export type OAuthRefusalReason =
+  | InvalidOAuthAccessTokenReason
   | 'client_unknown'
-  | 'client_disabled'
   | 'client_misconfigured'
   | 'wrong_auth_method'
   | 'bad_secret'
   | 'secret_unreadable'
   | 'refresh_not_allowed'
-  | 'malformed_token'
-  | 'unknown_token'
   /** Another rotation consumed this token first; no replay audit is written. */
   | 'consume_race'
   | 'client_mismatch'
-  | 'wrong_resource'
   | 'resource_unsupported'
   | 'membership_changed'
-  | 'user_inactive'
   | 'session_ended'
   | 'consent_missing'
   | 'consent_withdrawn'
   | 'family_missing'
   | 'token_reused'
-  | 'grant_expired'
   | 'token_mismatch'
   | 'scope_withdrawn'
   | 'rotation_limit'
@@ -321,7 +319,7 @@ export async function rotateOAuthRefreshToken(
 ): Promise<OAuthProtocolResult<OAuthTokenPair>> {
   const rawRefreshToken = stripTokenPrefix(input.refreshToken, OAUTH_REFRESH_TOKEN_PREFIX)
   if (!rawRefreshToken) {
-    return protocolError('invalid_grant', 'Refresh token is invalid.', 'malformed_token')
+    return protocolError('invalid_grant', 'Refresh token is invalid.', 'malformed')
   }
 
   const clientAuthentication = await authenticateClient(
@@ -340,7 +338,7 @@ export async function rotateOAuthRefreshToken(
   const tokenHash = hashOAuthToken(rawRefreshToken)
   const provisionalToken = await readRefreshToken(database, tokenHash)
   if (!provisionalToken) {
-    return protocolError('invalid_grant', 'Refresh token is invalid.', 'unknown_token')
+    return protocolError('invalid_grant', 'Refresh token is invalid.', 'unknown')
   }
   if (provisionalToken.clientId !== input.credentials.clientId) {
     return protocolError('invalid_grant', 'Refresh token is invalid.', 'client_mismatch')
@@ -397,8 +395,11 @@ export async function rotateOAuthRefreshToken(
       .where(eq(user.id, provisionalToken.userId))
       .for('share')
       .limit(1)
-    if (!activeUser || isAccountBlocked(activeUser)) {
-      return protocolError('invalid_grant', 'Refresh token is invalid.', 'user_inactive')
+    if (!activeUser) {
+      return protocolError('invalid_grant', 'Refresh token is invalid.', 'user_missing')
+    }
+    if (isAccountBlocked(activeUser)) {
+      return protocolError('invalid_grant', 'Refresh token is invalid.', 'user_banned')
     }
 
     if (provisionalToken.sessionId) {
@@ -503,9 +504,9 @@ export async function rotateOAuthRefreshToken(
         replay.token
           ? 'token_reused'
           : !currentToken
-            ? 'unknown_token'
+            ? 'unknown'
             : currentToken.expiresAt <= rotationTime || family.expiresAt <= rotationTime
-              ? 'grant_expired'
+              ? 'expired'
               : 'token_mismatch'
       )
     }

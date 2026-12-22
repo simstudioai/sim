@@ -1,4 +1,4 @@
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { getAllLoggedCalls, getMockLogger, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { rateLimiterMock } from '@sim/testing/mocks/rate-limiter.mock'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -41,17 +41,23 @@ describe('OAuth revocation route', () => {
     })
   })
 
-  it('returns a Basic challenge for Basic client-authentication failure', async () => {
+  it('returns a Basic challenge for a client-authentication failure and logs why without the credentials', async () => {
     mocks.revoke.mockResolvedValue({
       success: false,
       error: 'invalid_client',
       description: 'Client authentication failed.',
+      reason: 'bad_secret',
     })
-    const basic = Buffer.from('client:wrong').toString('base64')
-    const request = revokeRequest('token=sim_ort_current')
+    const basic = Buffer.from('client:leak-marker-secret').toString('base64')
+    const request = revokeRequest('token=sim_ort_leak-marker')
     request.headers.set('authorization', `Basic ${basic}`)
     const response = await POST(request)
     expect(response.status).toBe(401)
     expect(response.headers.get('www-authenticate')).toContain('Basic')
+    expect(getMockLogger('OAuthRevocationEndpoint').warn).toHaveBeenCalledWith(
+      'OAuth request refused',
+      { error: 'invalid_client', reason: 'bad_secret' }
+    )
+    expect(JSON.stringify(getAllLoggedCalls())).not.toContain('leak-marker')
   })
 })

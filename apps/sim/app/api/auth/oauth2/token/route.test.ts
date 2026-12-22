@@ -392,7 +392,7 @@ describe('OAuth token route', () => {
       await expect(response.json()).resolves.toMatchObject({ error: logged.error })
       const { warn } = getMockLogger('OAuthTokenEndpoint')
       expect(warn).toHaveBeenCalledTimes(1)
-      expect(warn).toHaveBeenCalledWith('OAuth token request refused', logged)
+      expect(warn).toHaveBeenCalledWith('OAuth request refused', logged)
       expect(JSON.stringify(getAllLoggedCalls())).not.toContain(LEAK)
     }
   )

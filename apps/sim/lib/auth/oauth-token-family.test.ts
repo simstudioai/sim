@@ -203,13 +203,13 @@ describe('OAuth refresh token reuse', () => {
       presented: 'an expired token',
       token: { expiresAt: past },
       recorded: 0,
-      reason: 'grant_expired',
+      reason: 'expired',
     },
     {
       presented: 'a used token whose grant has expired',
       token: { revoked: past, expiresAt: past },
       recorded: 0,
-      reason: 'grant_expired',
+      reason: 'expired',
     },
   ])(
     'reports $presented $recorded time(s), against its owner, as $reason',

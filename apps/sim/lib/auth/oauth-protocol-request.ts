@@ -1,6 +1,11 @@
+import type { Logger } from '@sim/logger'
 import { truncate } from '@sim/utils/string'
 import { NextRequest, NextResponse } from 'next/server'
-import type { OAuthClientCredentials, OAuthProtocolErrorCode } from '@/lib/auth/oauth-token-family'
+import type {
+  OAuthClientCredentials,
+  OAuthProtocolErrorCode,
+  OAuthRefusalReason,
+} from '@/lib/auth/oauth-token-family'
 
 export interface ParsedOAuthForm {
   form: URLSearchParams
@@ -13,7 +18,7 @@ const PKCE_CODE_VERIFIER_PATTERN = /^[A-Za-z0-9._~-]{43,128}$/
 const PKCE_S256_CODE_CHALLENGE_PATTERN = /^[A-Za-z0-9_-]{43}$/
 
 /** Why a token or revocation request was refused before its grant was read, for operator logs only. */
-export type OAuthFormRefusalReason =
+type OAuthFormRefusalReason =
   | 'unsupported_content_type'
   | 'body_too_large'
   | 'invalid_encoding'
@@ -388,4 +393,48 @@ export function missingOAuthParameterResponse(name: string): NextResponse {
 
 export function unsupportedGrantResponse(grantType: string): NextResponse {
   return oauthErrorResponse('unsupported_grant_type', `Unsupported grant type ${grantType}.`)
+}
+
+/** The OAuth error codes Sim's token and revocation endpoints answer with. */
+export type OAuthRefusalError =
+  OAuthProtocolErrorCode | 'invalid_request' | 'unsupported_grant_type' | 'server_error' | 'unknown'
+
+/** Why the token or revocation endpoint refused a request, for operator logs only. */
+type OAuthEndpointRefusalReason =
+  | OAuthRefusalReason
+  | OAuthFormRefusalReason
+  | 'missing_grant_type'
+  | 'unsupported_grant'
+  | 'invalid_code_verifier'
+  | 'missing_client_auth'
+  | 'missing_refresh_token'
+  | 'missing_token'
+  | 'invalid_resource'
+  | 'code_exchange_refused'
+  | 'code_exchange_failed'
+
+/**
+ * Records why an OAuth endpoint refused a request. Only static codes are logged, never the request
+ * body, a token, a secret, or a description that may echo client input. A grant type other than
+ * the two Sim serves is logged as `unsupported`.
+ */
+export function logOAuthRefusal(
+  logger: Logger,
+  refusal: {
+    error: OAuthRefusalError
+    reason: OAuthEndpointRefusalReason
+    grantType?: string | null
+  }
+): void {
+  const { error, reason, grantType } = refusal
+  logger.warn('OAuth request refused', {
+    ...(grantType !== undefined && {
+      grantType:
+        grantType === null || grantType === 'authorization_code' || grantType === 'refresh_token'
+          ? grantType
+          : 'unsupported',
+    }),
+    error,
+    reason,
+  })
 }
