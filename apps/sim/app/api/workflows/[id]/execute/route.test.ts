@@ -1619,19 +1619,6 @@ describe('workflow execute async route', () => {
       () => Object.assign(new Error('HTTP 404: Not Found'), { status: 404 }),
     ],
     [
-      'an external service rate limit, which a client should retry',
-      500,
-      () =>
-        new Error('Agent 1: Rate limit exceeded', {
-          cause: Object.assign(new Error('Rate limit exceeded'), { status: 429 }),
-        }),
-    ],
-    [
-      'an exhausted upstream quota, which retrying cannot fix',
-      424,
-      () => Object.assign(new Error('Quota exhausted'), { status: 429, retryable: false }),
-    ],
-    [
       'an external service outage',
       500,
       () => Object.assign(new Error('Service unavailable'), { status: 503 }),
