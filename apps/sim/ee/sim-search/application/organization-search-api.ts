@@ -53,6 +53,7 @@ export const searchOrganization: OperationUseCase<
             ).value
         )
         recordMemberActivity({
+          // actorless-unsupported: only the public search endpoint calls this, and the operation refuses any key or token that is not a person's; no workflow run reaches it.
           userId: requirePrincipalSubjectUserId(principal),
           surface: 'api',
           scope: { kind: 'organization', organizationId },
