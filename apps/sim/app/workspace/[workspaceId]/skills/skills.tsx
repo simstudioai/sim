@@ -1,12 +1,13 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { Chip, ChipInput, Search } from '@sim/emcn'
+import { Chip } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { AgentSkillsIcon } from '@/components/icons'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
+import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { ShowcaseWithExplore } from '@/app/workspace/[workspaceId]/integrations/components/showcase-with-explore'
 import {
   SettingsEmptyState,
@@ -75,12 +76,7 @@ export function Skills() {
   const showNoResults = searchTerm.trim() && filteredSkills.length === 0
 
   const addButton = (
-    <Chip
-      variant='primary'
-      onClick={() => router.push(`${skillsHref}/new`)}
-      disabled={isLoading}
-      leftIcon={Plus}
-    >
+    <Chip onClick={() => router.push(`${skillsHref}/new`)} disabled={isLoading} leftIcon={Plus}>
       Add to Sim
     </Chip>
   )
@@ -88,20 +84,12 @@ export function Skills() {
   return (
     <div className='flex h-full flex-col bg-[var(--bg)]'>
       <IntegrationTabsHeader active='skills' workspaceId={workspaceId} rightSlot={addButton} />
+      <ResourceOptions
+        search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search skills…' }}
+      />
       <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'>
-        <div className='mx-auto flex w-full max-w-page flex-col gap-8 pb-page-block'>
+        <div className='mx-auto flex w-full max-w-page flex-col gap-8 pt-6 pb-page-block'>
           <ShowcaseWithExplore prompt='Explain the skills in Sim and which ones I should add to my agents.' />
-          <div className='flex items-center gap-2'>
-            <ChipInput
-              icon={Search}
-              placeholder='Search skills…'
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              disabled={isLoading}
-              className='min-w-0 flex-1'
-            />
-          </div>
-
           <div className='flex flex-col gap-8'>
             {error ? (
               <SettingsQueryErrorState

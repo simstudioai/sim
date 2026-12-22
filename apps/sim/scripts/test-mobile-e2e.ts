@@ -321,7 +321,7 @@ async function visit(page: Page, route: string) {
       exact: true,
     }),
     logs: page.getByRole('row').filter({ hasText: 'Mobile E2E workflow' }),
-    integrations: page.getByPlaceholder('Search integrations...', { exact: true }),
+    integrations: page.getByPlaceholder('Search integrations…', { exact: true }),
     'settings/general': page.getByRole('button', { name: 'Theme', exact: true }),
   }
   const content = contentByRoute[route]

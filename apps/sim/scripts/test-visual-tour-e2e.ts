@@ -855,7 +855,7 @@ function buildSteps(editorWorkflowId: string | undefined, personPath: string | u
       path: `${ws}/integrations`,
       ready: workspaceReady,
       act: async (page) => {
-        await page.getByPlaceholder('Search integrations...', { exact: true }).fill('zzqx no match')
+        await page.getByPlaceholder('Search integrations…', { exact: true }).fill('zzqx no match')
       },
     },
     {

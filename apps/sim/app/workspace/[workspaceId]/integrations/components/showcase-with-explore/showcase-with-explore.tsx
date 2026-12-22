@@ -1,7 +1,6 @@
 'use client'
 
 import { Chip } from '@sim/emcn'
-import { ArrowRight } from '@sim/emcn/icons'
 import { useParams, useRouter } from 'next/navigation'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { isIntegrationUsable } from '@/lib/integrations/access'
@@ -39,7 +38,6 @@ export function ShowcaseWithExplore({ prompt }: ShowcaseWithExploreProps) {
       {chatEnabled && (
         <Chip
           active
-          rightIcon={ArrowRight}
           onClick={() => {
             storeCuratedPrompt(prompt)
             router.push(`/workspace/${workspaceId}/home`)

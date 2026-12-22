@@ -1,17 +1,7 @@
 'use client'
 
 import { type ComponentType, useCallback, useMemo, useRef, useState } from 'react'
-import {
-  Badge,
-  ChevronDown,
-  ChipInput,
-  chipVariants,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Search,
-} from '@sim/emcn'
+import { Badge, ChipDropdown } from '@sim/emcn'
 import { Lock } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -29,6 +19,7 @@ import {
 } from '@/lib/integrations'
 import { isIntegrationPermitted } from '@/lib/integrations/access'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
+import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
 import { ShowcaseWithExplore } from '@/app/workspace/[workspaceId]/integrations/components/showcase-with-explore'
 import { useSavedTokenExpiryLabel } from '@/app/workspace/[workspaceId]/integrations/hooks/use-saved-token-expiry-label'
@@ -408,41 +399,34 @@ function IntegrationsContent() {
           onClose={() => setRequestedIntegration(null)}
         />
       )}
+      <ResourceOptions
+        search={{
+          value: urlSearchTerm,
+          onChange: setSearchTerm,
+          placeholder: 'Search integrations…',
+        }}
+        asideEnd={
+          <ChipDropdown
+            variant='ghost'
+            align='end'
+            options={(categoryOptions.includes(selectedCategory)
+              ? categoryOptions
+              : [...categoryOptions, selectedCategory]
+            ).map((category) => ({
+              value: category,
+              label: category === ALL_CATEGORY ? category : formatIntegrationType(category),
+            }))}
+            value={selectedCategory}
+            onChange={setSelectedCategory}
+          />
+        }
+      />
       <div
         ref={scrollContainerRef}
         className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'
       >
-        <div className='mx-auto flex w-full max-w-page flex-col gap-8 pb-page-block'>
+        <div className='mx-auto flex w-full max-w-page flex-col gap-8 pt-6 pb-page-block'>
           <ShowcaseWithExplore prompt='Explain the integrations in Sim and what I should connect.' />
-          <div className='flex items-center gap-2'>
-            <ChipInput
-              icon={Search}
-              className='min-w-0 flex-1'
-              placeholder='Search integrations…'
-              value={urlSearchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              disabled={credentialsLoading}
-            />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type='button' className={chipVariants({ variant: 'filled' })}>
-                  <span className='text-[var(--text-body)]'>
-                    {selectedCategory === ALL_CATEGORY
-                      ? selectedCategory
-                      : formatIntegrationType(selectedCategory)}
-                  </span>
-                  <ChevronDown className='size-[14px] text-[var(--text-icon)]' />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end' className='min-w-[160px]'>
-                {categoryOptions.map((category) => (
-                  <DropdownMenuItem key={category} onSelect={() => setSelectedCategory(category)}>
-                    {category === ALL_CATEGORY ? category : formatIntegrationType(category)}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
 
           <div className='flex flex-col gap-8'>
             {visibleConnectedItems.length > 0 && (
