@@ -261,6 +261,10 @@ describe('a deployment with a login allowlist that can send codes', () => {
 
   it('answers an address outside the allowlist the same, and neither creates nor mails it', async () => {
     const outsider = person('elsewhere.test')
+    const proof = async (who: Person) => {
+      const { response } = await signInWithProvider('microsoft', who)
+      return /sign_in_proof=([^;]+)/.exec(cookiesOf(response))?.[1]
+    }
     const cookieShape = ({ response }: { response: Response }) =>
       response.headers
         .getSetCookie()
@@ -273,6 +277,12 @@ describe('a deployment with a login allowlist that can send codes', () => {
     expect(cookieShape(refused)).toEqual(
       cookieShape(await signInWithProvider('microsoft', person()))
     )
+    const allowed = person()
+    for (const who of [outsider, allowed]) {
+      const first = await proof(who)
+      expect(decodeURIComponent(first ?? '')).toMatch(/^[a-zA-Z0-9]{32}:microsoft\./)
+      expect(await proof(who)).toBe(first)
+    }
     expect(await accountOf(outsider)).toBeUndefined()
     const requested = await post('/email-otp/send-verification-otp', {
       email: outsider.email,

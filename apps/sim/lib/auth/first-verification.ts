@@ -96,7 +96,7 @@ export async function revokeAccessBeforeFirstVerification(
     await revokeUserSessionsTx(tx, { userId, spareSessionId: proof.sessionId ?? undefined })
     return true
   }
-  /** The row this sign-in just linked or refreshed, not an older one of the same provider. */
+  /** The provider's latest row: the one a sign-in links or refreshes, not an older one. */
   const [proving] = proof.providerId
     ? await tx
         .select({ id: account.id })

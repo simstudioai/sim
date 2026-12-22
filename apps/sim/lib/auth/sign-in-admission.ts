@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
-import { generateId } from '@sim/utils/id'
+import { hmacSha256Base64 } from '@sim/security/hmac'
+import { normalizeEmail } from '@sim/utils/string'
 import type { BetterAuthPlugin } from 'better-auth'
 import { APIError, createAuthMiddleware, getOAuthState, isAPIError } from 'better-auth/api'
 import {
@@ -168,6 +169,17 @@ export function assertSessionAdmitted(
 }
 
 /**
+ * A user id for an address the allowlist refuses, which has no account. The browser can read the id
+ * in its proof, so this one looks like a real id and, like one, is the same at every sign-in.
+ */
+function standInUserId(email: string, secret: string): string {
+  const digest = ['a', 'b']
+    .map((part) => hmacSha256Base64(`refused-sign-in:${part}:${normalizeEmail(email)}`, secret))
+    .join('')
+  return digest.replace(/[^a-zA-Z0-9]/g, '').slice(0, 32)
+}
+
+/**
  * Finishes the answers to people who still have to verify their email.
  *
  * A provider sign-in continues at the verify page, which sends the code and then goes on to where
@@ -187,8 +199,7 @@ export function signInAdmissionPlugin() {
             const account = verifyFirst.get(ctx.context)
             const providerId = ctx.params?.id
             if (!account || !providerId) return
-            /** An address the allowlist refuses has no account; the cookie must not say so. */
-            const userId = account.id ?? (ctx.context.generateId({ model: 'user' }) || generateId())
+            const userId = account.id ?? standInUserId(account.email, ctx.context.secret)
             await rememberSignInProof(ctx, userId, providerId)
             const destination = (await getOAuthState())?.callbackURL ?? DEFAULT_POST_AUTH_ROUTE
             throw ctx.redirect(`${getBaseUrl()}${buildVerifyEmailPath(destination, account.email)}`)
