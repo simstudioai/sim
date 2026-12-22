@@ -18,6 +18,8 @@ interface ChatPanelLayoutProps {
   header?: ReactNode
   panel: ReactNode
   collapsed: boolean
+  /** The panel holds nothing; on a phone, where the navigation toggle already sits above, its own toggle hides. */
+  empty?: boolean
   label: string
   activityCount?: number
   onToggle: () => void
@@ -39,6 +41,7 @@ export function ChatPanelLayout({
   header,
   panel,
   collapsed,
+  empty = false,
   label,
   activityCount = 0,
   onToggle,
@@ -87,7 +90,8 @@ export function ChatPanelLayout({
         className={cn(
           'z-30 max-md:w-[var(--resource-header-toggle-hit-size)] max-md:justify-center',
           RESOURCE_HEADER_CLASSES.overlay,
-          RESOURCE_HEADER_CLASSES.endPosition
+          RESOURCE_HEADER_CLASSES.endPosition,
+          collapsed && empty && 'max-md:hidden'
         )}
       >
         <Button

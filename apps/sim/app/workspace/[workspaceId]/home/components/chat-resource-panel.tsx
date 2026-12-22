@@ -77,6 +77,7 @@ export function ChatResourcePanel({
       ref={chatAreaRef}
       header={header}
       collapsed={isResourceCollapsed}
+      empty={resources.length === 0}
       label='resource view'
       activityCount={resourceActivityIds.size}
       onToggle={isResourceCollapsed ? expandResource : collapseResource}
