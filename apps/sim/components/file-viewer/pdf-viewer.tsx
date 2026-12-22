@@ -118,6 +118,7 @@ function Drawing({ page, width }: DrawingProps) {
         drawnRef.current = canvas
       },
       (error) => {
+        release(canvas)
         if (!(error instanceof pdfjs.RenderingCancelledException))
           logger.error('PDF page failed to draw', {
             page: page.pageNumber,

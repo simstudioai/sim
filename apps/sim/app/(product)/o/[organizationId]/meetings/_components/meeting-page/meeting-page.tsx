@@ -115,7 +115,7 @@ function MeetingDetails({ organizationId, meeting }: MeetingDetailsProps) {
                   />
                 )}
                 {resume && (
-                  <Button iconLeft='I083' onClick={() => void resume()}>
+                  <Button iconLeft='play' onClick={() => void resume()}>
                     Resume
                   </Button>
                 )}

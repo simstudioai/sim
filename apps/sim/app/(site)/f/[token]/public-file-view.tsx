@@ -65,7 +65,7 @@ function PublicFileHeader({ name, provenance, contentUrl }: PublicFileHeaderProp
         <div
           data-emcn=''
           data-theme='light'
-          className='flex shrink-0 items-center max-sm:order-1 max-sm:w-full'
+          className='flex max-w-full shrink-0 flex-wrap items-center max-sm:order-1 max-sm:w-full'
         >
           <FileControlsSlot side='start' />
         </div>

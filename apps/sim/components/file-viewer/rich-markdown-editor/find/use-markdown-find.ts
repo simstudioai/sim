@@ -53,6 +53,8 @@ interface UseMarkdownFindOptions {
   editor: Editor | null
   /** Whether this editor claims Cmd/Ctrl+F. */
   enabled: boolean
+  /** Holds the document: a press while it is hidden is not its own. */
+  surfaceRef: React.RefObject<HTMLElement | null>
 }
 
 /**
@@ -62,6 +64,7 @@ interface UseMarkdownFindOptions {
 export function useMarkdownFind({
   editor,
   enabled,
+  surfaceRef,
 }: UseMarkdownFindOptions): MarkdownFindController {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQueryState] = useState('')
@@ -162,7 +165,7 @@ export function useMarkdownFind({
   }, [])
 
   const open = useCallback(() => setIsOpen(true), [])
-  useFindShortcut({ enabled, inputRef, onOpen: open })
+  useFindShortcut({ enabled, inputRef, surfaceRef, onOpen: open })
   const onOpen = useCallback(() => {
     open()
     focusFindInput(inputRef)

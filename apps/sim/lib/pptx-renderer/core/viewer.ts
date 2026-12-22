@@ -265,16 +265,10 @@ export class PptxViewer extends EventTarget {
     }
   }
 
-  /** Listed slides are scaled in place, so a pinch's every step shows at once and draws nothing anew. */
-  setZoom(percent: number): void {
-    const nextFactor = this.normalizeZoomPercent(percent) / 100
-    if (nextFactor === this.zoomFactor) return
-    this.zoomFactor = nextFactor
-    if (this.activeRenderMode === 'slide') void this.queueRender()
-    else this.fitListSlides()
-  }
-
-  /** Fits the slides to `width` from here on, in place of the container's own. */
+  /**
+   * Fits the slides to `width` from here on, in place of the container's own. Listed slides are scaled
+   * in place, so a pinch's every step shows at once and draws nothing anew.
+   */
   setWidth(width: number): void {
     if (width === this.viewerOptions.width) return
     this.viewerOptions.width = width

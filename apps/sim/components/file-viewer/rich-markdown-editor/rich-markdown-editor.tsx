@@ -1255,7 +1255,11 @@ function LoadedRichMarkdownEditor({
   useSelectionCopyBridge(containerRef, buildSelectionContext, workspaceId, !showPlaceholder)
 
   /** Find waits for the seed: the placeholder's text is not in the live editor yet. */
-  const find = useMarkdownFind({ editor, enabled: enableFind && !showPlaceholder })
+  const find = useMarkdownFind({
+    editor,
+    enabled: enableFind && !showPlaceholder,
+    surfaceRef: containerRef,
+  })
 
   const needsSource = canEdit && !isStreaming && settled?.verdict === false
   return (

@@ -13,6 +13,7 @@ import {
 import {
   type CodeViewFileItem,
   canUseWASM,
+  DIFFS_TAG_NAME,
   type HighlighterTypes,
   registerCustomCSSVariableTheme,
   type SupportedLanguages,
@@ -296,11 +297,14 @@ function endOf(text: string): Position {
 /** The find shortcut on a Mac and elsewhere. */
 const FIND_SHORTCUTS: readonly KeyboardEventInit[] = [{ metaKey: true }, { ctrlKey: true }]
 
-/** Pierre opens its search from its own shortcut alone, so a button presses that in the editor. */
-function pressFindShortcut(editor: Editor<'file'> | null) {
-  editor?.focus({ preventScroll: true })
-  let target = document.activeElement
-  while (target?.shadowRoot?.activeElement) target = target.shadowRoot.activeElement
+/**
+ * Pierre opens its search from its own shortcut alone, so a button presses that on the editor's text,
+ * which need not hold focus: focus waits for the caret's line to be drawn.
+ */
+function pressFindShortcut(scroller: HTMLElement | null) {
+  const target = scroller
+    ?.querySelector(DIFFS_TAG_NAME)
+    ?.shadowRoot?.querySelector('[contenteditable="true"]')
   for (const modifier of FIND_SHORTCUTS) {
     const press = new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', ...modifier })
     if (resolveEditorCommandFromKeyboardEvent(press) === 'openSearchPanel')
@@ -456,7 +460,7 @@ export function CodeEditor({
         ])
       },
       focus: () => editorRef.current?.focus({ preventScroll: true }),
-      openFind: () => pressFindShortcut(editorRef.current),
+      openFind: () => pressFindShortcut(scrollerRef.current),
     }),
     [editorText]
   )

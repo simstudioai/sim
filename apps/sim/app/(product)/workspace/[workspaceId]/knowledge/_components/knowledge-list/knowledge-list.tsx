@@ -515,7 +515,6 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
               onSelect: () => downloadKnowledgeBaseExport(base.id),
             },
           ]),
-      { id: 'tags', label: 'View tags', icon: 'tag', onSelect: () => setTagsFor(base.id) },
       {
         id: 'edit',
         label: 'Edit',
@@ -523,6 +522,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
         disabled: !canEdit,
         onSelect: () => setEditing(base),
       },
+      { id: 'tags', label: 'View tags', icon: 'tag', onSelect: () => setTagsFor(base.id) },
       ...(canEdit
         ? [
             {

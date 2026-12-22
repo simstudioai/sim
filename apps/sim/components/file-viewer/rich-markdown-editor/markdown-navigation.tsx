@@ -1,6 +1,7 @@
 'use client'
 
 import type { Editor } from '@tiptap/core'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { useEditorState } from '@tiptap/react'
 import {
   CONTENTS_DEPTH,
@@ -10,15 +11,32 @@ import {
 import { FileControls } from '@/components/file-viewer/file-controls'
 import { FindButton } from '@/components/file-viewer/file-find'
 
-/** The document's headings that say anything, each scrolling the editor to itself. */
+/** Whether a node is a heading Contents lists: one that says something. */
+function isListed(node: ProseMirrorNode): boolean {
+  return (
+    node.type.name === 'heading' &&
+    node.attrs.level <= CONTENTS_DEPTH &&
+    node.textContent.trim() !== ''
+  )
+}
+
+/** Asked on every edit, so it stops at the first. */
+function hasHeading({ state }: Editor): boolean {
+  let found = false
+  state.doc.descendants((node) => {
+    found ||= isListed(node)
+    return !found && !node.isTextblock
+  })
+  return found
+}
+
+/** The document's headings, each scrolling the editor to itself. */
 function readHeadings({ state, view }: Editor): FileHeading[] {
   const headings: FileHeading[] = []
   state.doc.descendants((node, pos) => {
-    if (node.type.name !== 'heading') return !node.isTextblock
-    const title = node.textContent.trim()
-    if (title && node.attrs.level <= CONTENTS_DEPTH)
+    if (isListed(node))
       headings.push({
-        title,
+        title: node.textContent.trim(),
         level: node.attrs.level,
         onSelect: () => {
           const heading = view.nodeDOM(pos)
@@ -26,7 +44,7 @@ function readHeadings({ state, view }: Editor): FileHeading[] {
             heading.scrollIntoView({ behavior: 'smooth', block: 'start' })
         },
       })
-    return false
+    return !node.isTextblock
   })
   return headings
 }
@@ -40,7 +58,7 @@ interface MarkdownNavigationProps {
 export function MarkdownNavigation({ editor, onFind }: MarkdownNavigationProps) {
   const hasHeadings = useEditorState({
     editor,
-    selector: ({ editor: current }) => !current.isDestroyed && readHeadings(current).length > 0,
+    selector: ({ editor: current }) => !current.isDestroyed && hasHeading(current),
   })
   return (
     <FileControls side='start'>

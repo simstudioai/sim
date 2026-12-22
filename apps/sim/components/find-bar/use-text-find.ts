@@ -124,6 +124,20 @@ function changesText(record: MutationRecord, { root, excluded }: FindText): bool
   )
 }
 
+/**
+ * A range's box on the screen. A browser without `currentCSSZoom` (Safari before 26.4) measures text
+ * inside a CSS zoom, as a document's page is, in that zoom's own units.
+ */
+function screenRect(range: Range): DOMRect {
+  const { x, y, width, height } = range.getBoundingClientRect()
+  let zoom = 1
+  if (!('currentCSSZoom' in Element.prototype)) {
+    for (let node = range.startContainer.parentElement; node; node = node.parentElement)
+      zoom *= Number.parseFloat(getComputedStyle(node).zoom) || 1
+  }
+  return new DOMRect(x * zoom, y * zoom, width * zoom, height * zoom)
+}
+
 interface UseTextFindOptions {
   /** Describes the text; one constant per kind of content. */
   find: FindText
@@ -180,7 +194,13 @@ export function useTextFind({
     }
     setIsOpen(true)
   }, [])
-  const onKeyDown = useFindShortcut({ enabled, inputRef, containerRef, onOpen: open })
+  const onKeyDown = useFindShortcut({
+    enabled,
+    inputRef,
+    containerRef,
+    surfaceRef: viewportRef,
+    onOpen: open,
+  })
 
   const restoreFocus = useCallback(() => {
     const target = restoreFocusRef.current
@@ -254,7 +274,7 @@ export function useTextFind({
         return
       }
       if (revealed) return
-      const rect = target.range.getBoundingClientRect()
+      const rect = screenRect(target.range)
       if (!rect.height) return
       const bounds = scroller.getBoundingClientRect()
       scroller.scrollTop += rect.top - bounds.top - scroller.clientHeight / 2 + rect.height / 2

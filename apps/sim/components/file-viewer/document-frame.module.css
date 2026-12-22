@@ -8,6 +8,8 @@
   min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  /* A page, a heading or a match scrolled to lands clear of the faded edge, as the first page does. */
+  scroll-padding-block: var(--gap-block);
   /* A page's height follows its width, so a scrollbar that took room as it came would come and go. */
   scrollbar-gutter: stable;
   padding-block: var(--gap-block) var(--padding-page-block);
@@ -27,7 +29,6 @@
   overflow: clip;
   border-radius: var(--radius-popup);
   box-shadow: var(--shadow-outline);
-  scroll-margin-block-start: var(--gap-block);
 }
 /* What is on it, laid out at the size it was made and scaled to the document's width. */
 .sheet {

@@ -74,7 +74,7 @@ function RecordingControls({ recording, meetings, openMeeting, pageHref }: Recor
               Pause
             </Button>
           ) : (
-            <Button iconLeft='I083' onClick={() => void resume()}>
+            <Button iconLeft='play' onClick={() => void resume()}>
               Resume
             </Button>
           )}
@@ -89,7 +89,7 @@ function RecordingControls({ recording, meetings, openMeeting, pageHref }: Recor
       {status}
       <span className={styles.actions}>
         {recording.resumableUntil && (
-          <Button iconLeft='I083' onClick={() => void resume()}>
+          <Button iconLeft='play' onClick={() => void resume()}>
             Resume
           </Button>
         )}
