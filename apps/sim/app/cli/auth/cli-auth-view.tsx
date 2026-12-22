@@ -4,8 +4,8 @@ import { useMemo, useState } from 'react'
 import {
   AuthLabel as Label,
   AuthReadonlyInput,
-  AuthSelect as ChipSelect,
-  type AuthSelectOption as ChipSelectOption,
+  AuthSelect,
+  type AuthSelectOption,
 } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
@@ -40,8 +40,8 @@ export function CliAuthView() {
 
   const workspaces = useWorkspacesWithMetadata(isPlatform)
 
-  const options = useMemo<ChipSelectOption[]>(() => {
-    const rows: ChipSelectOption[] = (workspaces.data?.workspaces ?? []).map((workspace) => ({
+  const options = useMemo<AuthSelectOption[]>(() => {
+    const rows: AuthSelectOption[] = (workspaces.data?.workspaces ?? []).map((workspace) => ({
       label: workspace.name,
       value: workspace.id,
     }))
@@ -121,7 +121,7 @@ export function CliAuthView() {
             >
               Default workspace
             </Label>
-            <ChipSelect
+            <AuthSelect
               id='terminal-workspace'
               aria-label='Default workspace'
               options={options}

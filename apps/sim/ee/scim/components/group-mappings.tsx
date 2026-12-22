@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, Chip, ChipConfirmModal, ChipSelect, toast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipConfirmModal, ChipDropdown, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { PERMISSION_OPTIONS } from '@/components/permissions'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
@@ -90,7 +90,7 @@ function AddMapping({ organizationId, groupId }: AddMappingProps) {
   return (
     <div className='flex flex-col gap-2'>
       <div className='flex flex-wrap items-center gap-2'>
-        <ChipSelect
+        <ChipDropdown
           disabled={upsertMapping.isPending}
           aria-label='Mapping target type'
           align='start'
@@ -100,6 +100,7 @@ function AddMapping({ organizationId, groupId }: AddMappingProps) {
             setTargetKind(next as MappingTargetKind)
           }}
           options={[...TARGET_KIND_OPTIONS]}
+          matchTriggerWidth={false}
         />
         {targetKind === 'workspace' && (
           <>
@@ -111,13 +112,14 @@ function AddMapping({ organizationId, groupId }: AddMappingProps) {
               selected={workspace}
               onChange={setWorkspace}
             />
-            <ChipSelect
+            <ChipDropdown
               disabled={upsertMapping.isPending}
               aria-label='Workspace permission'
               align='start'
               value={permission}
               onChange={(next) => setPermission(next as WorkspacePermission)}
               options={[...PERMISSION_OPTIONS]}
+              matchTriggerWidth={false}
             />
           </>
         )}

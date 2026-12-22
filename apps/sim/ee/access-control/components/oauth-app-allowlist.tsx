@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Checkbox, ChipSelect, cn, TagInput } from '@sim/emcn'
+import { Checkbox, ChipDropdown, cn, TagInput } from '@sim/emcn'
 import {
   COMMAND_LINE_APP_IDS,
   isCommandLineAppId,
@@ -88,7 +88,7 @@ export function OAuthAppAllowlist({
   return (
     <div className='flex flex-col gap-2'>
       <div className='w-[240px]'>
-        <ChipSelect
+        <ChipDropdown
           value={value === null ? 'any' : 'listed'}
           onChange={(mode) => {
             setError(null)
@@ -100,7 +100,6 @@ export function OAuthAppAllowlist({
           disabled={disabled}
           align='start'
           fullWidth
-          dropdownWidth='trigger'
         />
       </div>
       {value !== null && (

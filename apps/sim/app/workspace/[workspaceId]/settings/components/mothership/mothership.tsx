@@ -6,9 +6,9 @@ import {
   Button,
   Chip,
   ChipCopyInput,
+  ChipDropdown,
   ChipInput,
   ChipModalTabs,
-  ChipSelect,
   Label,
   Skeleton,
 } from '@sim/emcn'
@@ -93,9 +93,9 @@ export function Mothership() {
       <div className='flex flex-col gap-6'>
         <div className='flex items-center gap-2'>
           <Label className='text-sm text-[var(--text-primary)]'>Environment</Label>
-          <ChipSelect
+          <ChipDropdown
             align='start'
-            dropdownWidth={160}
+            matchTriggerWidth={false}
             value={environment}
             onChange={(value) => {
               if (value !== environment)

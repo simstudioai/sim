@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { ActivityRow, Badge, ChipInput, ChipSelect, Search } from '@sim/emcn'
+import { ActivityRow, Badge, ChipDropdown, ChipInput, Search } from '@sim/emcn'
 import { Paperclip } from '@sim/emcn/icons'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import Link from 'next/link'
@@ -84,7 +84,7 @@ export function InboxTaskList() {
           onChange={(e) => setSearchTerm(e.target.value)}
           className='min-w-0 flex-1'
         />
-        <ChipSelect
+        <ChipDropdown
           align='start'
           value={statusFilter}
           onChange={(value) => {
@@ -93,6 +93,7 @@ export function InboxTaskList() {
             }
           }}
           options={STATUS_OPTIONS.map((opt) => ({ label: opt.label, value: opt.value }))}
+          matchTriggerWidth={false}
         />
       </div>
 

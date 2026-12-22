@@ -6,10 +6,10 @@ import {
   Button,
   Chip,
   ChipConfirmModal,
+  ChipDropdown,
   ChipInput,
   ChipModalError,
   ChipModalField,
-  ChipSelect,
   Label,
   OverflowText,
   Search,
@@ -363,9 +363,9 @@ export function Admin() {
                   Default uses the configured Sim agent URL.
                 </p>
               </div>
-              <ChipSelect
+              <ChipDropdown
                 align='start'
-                dropdownWidth={160}
+                matchTriggerWidth={false}
                 value={settings?.mothershipEnvironment ?? 'default'}
                 onChange={(value) =>
                   handleMothershipEnvironmentChange(value as MothershipEnvironment)

@@ -111,7 +111,6 @@ export function SandboxEditor({
           value={draft.cliTools}
           onChange={(cliTools) => onChange({ ...draft, cliTools })}
           disabled={disabled}
-          stayBelow
         />
       </SettingsSection>
 

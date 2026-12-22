@@ -6,6 +6,7 @@ import {
   Badge,
   Chip,
   ChipConfirmModal,
+  ChipDropdown,
   ChipInput,
   ChipModal,
   ChipModalBody,
@@ -13,7 +14,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSelect,
   Label,
   Tooltip,
   useCopyToClipboard,
@@ -241,11 +241,10 @@ export function InboxSettingsTab() {
             <div className='flex items-center justify-between'>
               <Label>Secret access</Label>
               <div className={DROPDOWN_TRIGGER_CLASS}>
-                <ChipSelect
+                <ChipDropdown
                   aria-label='Secret access'
                   align='start'
                   fullWidth
-                  dropdownWidth='trigger'
                   value={secretScope}
                   onChange={(value) =>
                     updateSecretPolicy.mutate({
@@ -264,18 +263,17 @@ export function InboxSettingsTab() {
               <div className='flex items-center justify-between gap-4'>
                 <Label>Secrets</Label>
                 <div className={DROPDOWN_TRIGGER_CLASS}>
-                  <ChipSelect
+                  <ChipDropdown
                     aria-label='Secrets'
                     align='start'
                     fullWidth
-                    dropdownWidth='trigger'
-                    multiSelect
+                    multiple
                     searchable
                     searchPlaceholder='Search secrets'
-                    placeholder='Select secrets'
+                    allLabel='Select secrets'
                     options={secretOptions}
-                    multiSelectValues={mountedSecrets}
-                    onMultiSelectChange={(values) =>
+                    value={mountedSecrets}
+                    onChange={(values) =>
                       updateSecretPolicy.mutate({
                         workspaceId,
                         secretScope: 'selected',
@@ -283,6 +281,7 @@ export function InboxSettingsTab() {
                       })
                     }
                     disabled={secretOptionsPending || updateSecretPolicy.isPending}
+                    showAllOption={false}
                   />
                 </div>
               </div>

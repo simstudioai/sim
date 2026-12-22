@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipInput, ChipLink, ChipSelect, ChipSwitch, Info, toast } from '@sim/emcn'
+import { ChipDropdown, ChipInput, ChipLink, ChipSwitch, Info, toast } from '@sim/emcn'
 import { ArrowLeft, Search } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import type {
@@ -190,7 +190,7 @@ function ToolPermissionGroup({
     <SettingsSection
       label={`${label} (${tools.length})`}
       action={
-        <ChipSelect
+        <ChipDropdown
           options={options}
           value={groupValue}
           placeholder='Mixed'
@@ -200,6 +200,7 @@ function ToolPermissionGroup({
             const option = POLICY_OPTIONS.find((entry) => entry.value === value)
             if (option) onChange({ kind: 'group', effect, policy: option.value })
           }}
+          matchTriggerWidth={false}
         />
       }
     >

@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipSelect, Label } from '@sim/emcn'
+import { ChipDropdown, Label } from '@sim/emcn'
 import { isMacPlatform } from '@/lib/core/utils/platform'
 
 const OFF = 'off'
@@ -55,11 +55,10 @@ export function ShortcutRow<Shortcut extends string>({
         )}
       </div>
       <div className='w-[240px] max-w-[55%] shrink-0 md:max-w-none'>
-        <ChipSelect
+        <ChipDropdown
           aria-label={label}
           align='start'
           fullWidth
-          dropdownWidth='trigger'
           value={value ?? OFF}
           onChange={(next) => onChange(options.find((option) => option === next) ?? null)}
           disabled={disabled}

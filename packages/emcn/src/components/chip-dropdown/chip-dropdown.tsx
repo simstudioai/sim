@@ -4,6 +4,7 @@ import {
   type AriaAttributes,
   type ComponentType,
   forwardRef,
+  Fragment,
   type ReactNode,
   useContext,
   useId,
@@ -21,6 +22,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuItemLabel,
+  DropdownMenuLabel,
   DropdownMenuSearchInput,
   DropdownMenuTrigger,
 } from '../dropdown-menu/dropdown-menu'
@@ -45,6 +47,32 @@ interface ChipDropdownOption {
   icon?: ChipIcon
   /** Pre-rendered leading element (e.g. an avatar) — takes precedence over `icon`. */
   iconElement?: ReactNode
+  /** Extra search-only terms; never rendered. */
+  searchTerms?: readonly string[]
+  /** Renders the option but blocks selecting it. */
+  disabled?: boolean
+}
+
+/**
+ * A labeled section of options in a {@link ChipDropdown}.
+ */
+interface ChipDropdownOptionGroup {
+  /** Header rendered above the group's options. */
+  section?: string
+  options: ReadonlyArray<ChipDropdownOption>
+}
+
+/** Matches an option's string label or one of its search-only terms. */
+export function chipDropdownOptionMatchesSearch(
+  option: ChipDropdownOption,
+  query: string
+): boolean {
+  const normalizedQuery = query.trim().toLowerCase()
+  if (!normalizedQuery) return true
+  const terms = typeof option.label === 'string' ? [option.label] : []
+  return [...terms, ...(option.searchTerms ?? [])].some((term) =>
+    term.toLowerCase().includes(normalizedQuery)
+  )
 }
 
 /**
@@ -62,10 +90,18 @@ interface ChipDropdownBaseProps extends Omit<VariantProps<typeof chipVariants>, 
    * (e.g. `primary` for an inverse call-to-action trigger).
    */
   variant?: VariantProps<typeof chipVariants>['variant'] | 'ghost'
-  /** Options to render in the menu. */
-  options: ReadonlyArray<ChipDropdownOption>
+  /** Options to render in the menu. Ignored when `groups` is set. */
+  options?: ReadonlyArray<ChipDropdownOption>
+  /** Options split into sections with headers. Takes precedence over `options`. */
+  groups?: ReadonlyArray<ChipDropdownOptionGroup>
   /** Shown in the trigger when nothing is selected. */
   placeholder?: string
+  /** Overrides the computed trigger label (e.g. a loading state or a custom count). */
+  displayLabel?: ReactNode
+  /** Renders a search field at the top of the menu that filters options by label and `searchTerms`. */
+  searchable?: boolean
+  /** Placeholder for the search field. */
+  searchPlaceholder?: string
   /** Aligns the dropdown popover relative to the trigger. */
   align?: 'start' | 'center' | 'end'
   /**
@@ -150,10 +186,6 @@ interface ChipDropdownMultiProps extends ChipDropdownBaseProps {
    * selected" state rather than an "all" shortcut.
    */
   showAllOption?: boolean
-  /** Renders a search field at the top of the menu that filters options by label. */
-  searchable?: boolean
-  /** Placeholder for the search field. */
-  searchPlaceholder?: string
 }
 
 type ChipDropdownProps = ChipDropdownSingleProps | ChipDropdownMultiProps
@@ -162,7 +194,10 @@ type ChipDropdownProps = ChipDropdownSingleProps | ChipDropdownMultiProps
  * Dropdown counterpart to {@link Chip} — a 30px pill that opens a menu of
  * options. In single mode (the default) it reports the picked value; in
  * `multiple` mode it toggles values, keeps the menu open across selections,
- * and optionally renders an "all" reset row and a search field.
+ * and optionally renders an "all" reset row. Either mode can add a search
+ * field (`searchable`) and section headers (`groups`). This is the one
+ * picker and filter control: use it for every select-one or select-many
+ * field.
  *
  * The trigger reuses `chipVariants` for visual parity with `Chip` — the
  * default `filled` variant with the trigger border, or the bare toolbar pill
@@ -198,7 +233,11 @@ const ChipDropdown = forwardRef<HTMLButtonElement, ChipDropdownProps>(
   function ChipDropdown(props, ref) {
     const {
       options,
+      groups,
       placeholder,
+      displayLabel: displayLabelOverride,
+      searchable = false,
+      searchPlaceholder = 'Search...',
       align = 'end',
       matchTriggerWidth = true,
       contentClassName,
@@ -244,37 +283,48 @@ const ChipDropdown = forwardRef<HTMLButtonElement, ChipDropdownProps>(
 
     const [open, setOpen] = useState(false)
     const [search, setSearch] = useState('')
-    const searchable = isMultiple && props.searchable === true
-    const searchPlaceholder = isMultiple ? (props.searchPlaceholder ?? 'Search...') : 'Search...'
     const allLabel = isMultiple ? (props.allLabel ?? 'All') : ''
     const showAllOption = isMultiple ? props.showAllOption !== false : false
     const showSelectedCheck = isMultiple || props.showSelectedCheck !== false
 
-    const filteredOptions = useMemo(() => {
-      const query = search.trim().toLowerCase()
-      if (!searchable || !query) return options
-      return options.filter(
-        (option) => typeof option.label === 'string' && option.label.toLowerCase().includes(query)
-      )
-    }, [options, searchable, search])
+    const sections = useMemo<ReadonlyArray<ChipDropdownOptionGroup>>(
+      () => groups ?? [{ options: options ?? [] }],
+      [groups, options]
+    )
+    const allOptions = useMemo(() => sections.flatMap((group) => group.options), [sections])
+
+    const filteredSections = useMemo(() => {
+      if (!searchable || !search.trim()) return sections
+      return sections
+        .map((group) => ({
+          ...group,
+          options: group.options.filter((option) =>
+            chipDropdownOptionMatchesSearch(option, search)
+          ),
+        }))
+        .filter((group) => group.options.length > 0)
+    }, [sections, searchable, search])
+    const hasResults = filteredSections.some((group) => group.options.length > 0)
 
     const isGhost = variant === 'ghost'
     const isInverse = variant === 'primary' || variant === 'destructive'
     const hasTriggerBorder = !isGhost && !isInverse
 
-    const selectedOption = options.find((option) => option.value === selectedValues[0])
+    const selectedOption = allOptions.find((option) => option.value === selectedValues[0])
     let displayLabel: ReactNode
-    if (isMultiple) {
+    if (displayLabelOverride != null) {
+      displayLabel = displayLabelOverride
+    } else if (isMultiple) {
       displayLabel =
         selectedValues.length === 0
           ? allLabel
           : selectedValues.length === 1
-            ? (options.find((option) => option.value === selectedValues[0])?.label ?? allLabel)
+            ? (selectedOption?.label ?? allLabel)
             : `${selectedValues.length} selected`
     } else {
       displayLabel = selectedOption?.label ?? placeholder ?? 'Select...'
     }
-    const isPlaceholder = !isMultiple && selectedValues.length === 0
+    const isPlaceholder = !isMultiple && !selectedOption && displayLabelOverride == null
 
     const iconClass = cn('size-[16px] shrink-0', !isInverse && 'text-[var(--text-icon)]')
     const iconOnly = !isMultiple && props.iconOnly === true && Boolean(LeftIcon)
@@ -327,6 +377,9 @@ const ChipDropdown = forwardRef<HTMLButtonElement, ChipDropdownProps>(
       return (
         <DropdownMenuItem
           key={option.value}
+          role={isMultiple ? 'menuitemcheckbox' : 'menuitemradio'}
+          aria-checked={isSelected}
+          disabled={option.disabled}
           onSelect={(event) => {
             if (isMultiple) {
               event.preventDefault()
@@ -418,6 +471,8 @@ const ChipDropdown = forwardRef<HTMLButtonElement, ChipDropdownProps>(
           )}
           {showAllOption && (
             <DropdownMenuItem
+              role='menuitemcheckbox'
+              aria-checked={selectedValues.length === 0}
               onSelect={(event) => {
                 event.preventDefault()
                 if (isMultiple) props.onChange?.([])
@@ -429,7 +484,16 @@ const ChipDropdown = forwardRef<HTMLButtonElement, ChipDropdownProps>(
               ) : null}
             </DropdownMenuItem>
           )}
-          {filteredOptions.map(renderItem)}
+          {hasResults ? (
+            filteredSections.map((group, index) => (
+              <Fragment key={group.section ?? index}>
+                {group.section && <DropdownMenuLabel>{group.section}</DropdownMenuLabel>}
+                {group.options.map(renderItem)}
+              </Fragment>
+            ))
+          ) : (
+            <div className={MENU_STYLES.heading}>No results</div>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     )

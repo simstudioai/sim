@@ -50,7 +50,7 @@ vi.mock('@sim/emcn', () => ({
       ))}
     </div>
   ),
-  ChipSelect: ({
+  ChipDropdown: ({
     options,
     onChange,
   }: {

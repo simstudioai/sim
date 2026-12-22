@@ -5,6 +5,7 @@ import {
   Checkbox,
   Chip,
   ChipCombobox,
+  ChipDropdown,
   ChipInput,
   ChipModal,
   ChipModalBody,
@@ -12,7 +13,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSelect,
   type ComboboxOption,
   OverflowText,
 } from '@sim/emcn'
@@ -1120,9 +1120,8 @@ export function AddConnectorModal({
                             )
                       }
                     >
-                      <ChipSelect
+                      <ChipDropdown
                         fullWidth
-                        dropdownWidth='trigger'
                         aria-label='Sync frequency'
                         value={String(syncInterval)}
                         onChange={(value) => setSyncInterval(Number(value))}

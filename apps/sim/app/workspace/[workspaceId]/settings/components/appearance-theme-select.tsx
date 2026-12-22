@@ -1,7 +1,7 @@
 'use client'
 
 import type { DesktopAppearanceTheme } from '@sim/desktop-bridge'
-import { ChipSelect } from '@sim/emcn'
+import { ChipDropdown } from '@sim/emcn'
 
 const OPTIONS = [
   { label: 'Sim', value: 'app' },
@@ -25,11 +25,10 @@ export function AppearanceThemeSelect({
 }: AppearanceThemeSelectProps) {
   return (
     <div className='w-[240px] max-w-[55%] shrink-0 md:max-w-none'>
-      <ChipSelect
+      <ChipDropdown
         aria-label={ariaLabel}
         align='start'
         fullWidth
-        dropdownWidth='trigger'
         value={value}
         onChange={(next) => onChange(next as DesktopAppearanceTheme)}
         disabled={disabled}

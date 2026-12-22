@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import {
   Chip,
+  ChipDropdown,
   ChipLink,
   ChipModal,
   ChipModalBody,
@@ -10,7 +11,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSelect,
   ChipSwitch,
   toast,
 } from '@sim/emcn'
@@ -235,7 +235,7 @@ function ServiceAccountSource({
     <ChipModalField type='custom' title='Service account connection'>
       <div className='flex flex-col items-start gap-2'>
         {(sourceId || options.length > 0 || sources.isPending) && (
-          <ChipSelect
+          <ChipDropdown
             aria-label='Service account connection'
             options={options}
             value={sourceId}
@@ -249,7 +249,6 @@ function ServiceAccountSource({
             disabled={disabled || sources.isPending || sources.isError || !options.length}
             searchable
             fullWidth
-            dropdownWidth='trigger'
             align='start'
           />
         )}

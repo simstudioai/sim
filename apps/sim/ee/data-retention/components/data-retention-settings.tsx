@@ -8,7 +8,6 @@ import {
   ChipConfirmModal,
   ChipDropdown,
   ChipInput,
-  ChipSelect,
   ChipSwitch,
   ChipTag,
   Info,
@@ -267,7 +266,15 @@ function RetentionSelect({
     ? withInherit
     : [...withInherit, { value, label: `${value} days (custom)` }]
 
-  return <ChipSelect value={value} onChange={onChange} options={options} align='start' />
+  return (
+    <ChipDropdown
+      value={value}
+      onChange={onChange}
+      options={options}
+      align='start'
+      matchTriggerWidth={false}
+    />
+  )
 }
 
 interface EntityCheckboxGridProps {
@@ -352,11 +359,12 @@ interface PiiLanguageSelectProps {
 
 function PiiLanguageSelect({ value, onChange }: PiiLanguageSelectProps) {
   return (
-    <ChipSelect
+    <ChipDropdown
       value={value}
       onChange={(language) => onChange(language as PIILanguage)}
       options={PII_LANGUAGES.map((l) => ({ value: l.value, label: l.label }))}
       align='start'
+      matchTriggerWidth={false}
     />
   )
 }

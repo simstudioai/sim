@@ -5,8 +5,8 @@ import {
   Badge,
   Button,
   Chip,
+  ChipDropdown,
   ChipInput,
-  ChipSelect,
   ChipTextarea,
   cn,
   Code,
@@ -351,7 +351,7 @@ export default function ResumeExecutionPage({
         case 'boolean': {
           const selectValue = value === 'true' || value === 'false' ? value : '__unset__'
           return (
-            <ChipSelect
+            <ChipDropdown
               value={selectValue}
               onChange={(val) => handleFormFieldChange(field.name, val)}
               placeholder={field.required ? 'Select true or false' : 'Select...'}
@@ -360,6 +360,7 @@ export default function ResumeExecutionPage({
                 { label: 'True', value: 'true' },
                 { label: 'False', value: 'false' },
               ]}
+              matchTriggerWidth={false}
             />
           )
         }
