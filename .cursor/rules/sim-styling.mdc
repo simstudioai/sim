@@ -38,6 +38,7 @@ The style system is the tokens in `apps/sim/app/_styles/globals.css` and the com
 | Home | one frame for every mode: organization Home renders Agent, Assistant, Search and Search results in `OrganizationLanding` (mode `ChipTabs`, header, full-width composer, top-aligned); workspace Home's greeting sits at the same place |
 | Chat composer | `UserInput` (one form, no variant) with its one `ComposerSubmitButton`; Search mode's field is `SearchInputBar`; attachments through `AttachedFilesList` (composer) and `ChatMessageAttachments` (transcript) |
 | Find in view | `FindBar` (`docked` inside the browser panel) |
+| Command palette (⌘K) | `SearchModal` (`…/sidebar/components/search-modal`), one palette for the workspace and the organization: 680px (`max-w-chat`), the field on top, 36px rows (`COMMAND_ITEM_CLASSNAME`) under caption group labels (`GROUP_HEADING_CLASSNAME`), and the key-hint footer. Destinations come first with Home leading, Settings last; Tab switches to the `alternate` (Sim Search, or Ask Sim without Search). The canvas block selector keeps `CommandSearch` / `CommandFadedList` |
 | Overflowing label / scroll region | `OverflowText` / `useScrollEdges` + `scrollFadeClass` (below) |
 
 **Never:**
