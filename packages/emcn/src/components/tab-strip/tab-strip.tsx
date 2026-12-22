@@ -378,7 +378,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       tabIndex={focusable ? 0 : -1}
       className={cn(
         'h-[var(--tab-strip-band,30px)] w-full bg-transparent py-0 text-caption select-none',
-        tab.pinned ? 'justify-center px-0' : 'justify-start gap-1.5 px-2',
+        tab.pinned ? 'justify-center px-0' : 'justify-start gap-2 px-2',
         closeable && 'pr-8',
         closeable &&
           (variant === 'floating' || (tab.attention && !tab.active)) &&

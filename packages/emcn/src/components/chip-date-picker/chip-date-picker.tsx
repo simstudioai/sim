@@ -137,7 +137,7 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
             />
             {variant === 'filled' && (
               <span aria-hidden className={cn(chipIconSlotClass, 'text-[var(--text-icon)]')}>
-                <ChevronDown className='size-[14px]' />
+                <ChevronDown className='size-[16px]' />
               </span>
             )}
           </button>

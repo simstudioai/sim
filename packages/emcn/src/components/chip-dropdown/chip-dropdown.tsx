@@ -39,7 +39,7 @@ interface ChipDropdownOption {
   label: ReactNode
   /**
    * Optional leading icon rendered inside the menu item. Auto-sized to
-   * `size-[14px]` and tinted with `--text-icon` via the item's base classes
+   * `size-[16px]` and tinted with `--text-icon` via the item's base classes
    * (see {@link dropdownMenuRowClass}).
    */
   icon?: ChipIcon
@@ -168,8 +168,7 @@ type ChipDropdownProps = ChipDropdownSingleProps | ChipDropdownMultiProps
  * default `filled` variant with the trigger border, or the bare toolbar pill
  * via `variant='ghost'` (see the prop doc). The label
  * is `flex-1`, so the trailing chevron is pushed flush right. The chevron is
- * owned by the component and rendered at `size-[14px]` (matching the
- * workspace-header chevron) — there is intentionally no `rightIcon` prop. The
+ * owned by the component and rendered at `size-[16px]` — there is intentionally no `rightIcon` prop. The
  * trigger and menu shell are identical across modes; only the selection
  * semantics (label, item handlers, open state, search) branch on `multiple`.
  *
@@ -389,7 +388,7 @@ const ChipDropdown = forwardRef<HTMLButtonElement, ChipDropdownProps>(
             {LeftIcon ? <LeftIcon className={iconClass} /> : null}
             {!iconOnly && renderLabel(displayLabel)}
             <span aria-hidden className={chevronSlotClass}>
-              <ChevronDown className='size-[14px]' />
+              <ChevronDown className='size-[16px]' />
             </span>
           </button>
         </DropdownMenuTrigger>
