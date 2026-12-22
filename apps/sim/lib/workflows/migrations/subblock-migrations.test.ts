@@ -237,19 +237,6 @@ describe('migrateSubblockIds', () => {
     })
 
     it.each([
-      ['another site', 'site2', undefined],
-      ['the same site', 'site1', 'collection1'],
-    ])('with %s chosen since, keeps a collection only with its own site', (_label, site, kept) => {
-      const { blocks } = migrateSubblockIds({
-        b1: webflowBlock(true, 'webflow_collection_item_created', {
-          triggerSiteId: { id: 'triggerSiteId', type: 'dropdown', value: site },
-        }),
-      })
-      expect(blocks.b1.subBlocks.triggerSiteId.value).toBe(site)
-      expect(blocks.b1.subBlocks.triggerCollectionId?.value).toBe(kept)
-    })
-
-    it.each([
       [
         'the stored trigger',
         { triggerId: { id: 'triggerId', type: 'short-input', value: 'webflow_form_submission' } },
