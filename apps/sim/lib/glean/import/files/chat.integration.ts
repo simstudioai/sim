@@ -150,6 +150,12 @@ it('tells of a chat Glean gives only in part, and never puts one in place of a w
   const [part] = await importNow(partOf('c1', 1))
   expect(part.text).toContain('This chat starts with an answer.')
   expect(await inPart()).toEqual([{ retryable: true }])
+  const chats = async () => (await readReport(person)).sections.find((s) => s.section === 'chat')
+  expect(await chats()).toMatchObject({
+    retryable: 1,
+    retryableLeftOut: 0,
+    retryableInPart: 1,
+  })
 
   // Glean gives it whole at the same date, which only a retry finds out.
   expect(await importNow(chat('c1', 1))).toEqual([part])
