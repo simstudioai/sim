@@ -56,9 +56,18 @@ export function formatDay(iso: string): string {
   )
 }
 
+function isToday(date: Date): boolean {
+  return date.toDateString() === new Date().toDateString()
+}
+
 /** `today at 6:00 AM`, or the day and time. */
 export function formatMoment(iso: string): string {
   const date = new Date(iso)
-  const day = date.toDateString() === new Date().toDateString() ? 'today' : formatDay(iso)
-  return `${day} at ${timeFormat.format(date)}`
+  return `${isToday(date) ? 'today' : formatDay(iso)} at ${timeFormat.format(date)}`
+}
+
+/** `6:00 AM` for today, or the day and time. */
+export function formatMomentShort(iso: string): string {
+  const date = new Date(iso)
+  return isToday(date) ? timeFormat.format(date) : formatMoment(iso)
 }

@@ -359,7 +359,6 @@ export async function uploadOneDriveFile(
   input: OneDriveUploadInput,
   context: OneDriveOperationContext & {
     workspaceId: string | undefined
-    /** Who a file this one embeds is read as. */
     fileReader: FileReader
   }
 ) {

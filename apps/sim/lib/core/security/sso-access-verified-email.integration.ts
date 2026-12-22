@@ -68,7 +68,12 @@ function authRequest(path: string, body: object) {
   return auth.handler(
     new Request(`http://localhost:3000/api/auth${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost:3000',
+        /** The browser's own session, as the verify page sends it. */
+        cookie: requestHeaders.current.get('cookie') ?? '',
+      },
       body: JSON.stringify(body),
     })
   )
@@ -139,15 +144,15 @@ async function enterEmailedCode() {
   return { status: response.status, code: (await response.json()).code }
 }
 
-/** An identity provider that can sign in the visitor's domain. */
-async function addIdentityProvider(organizationId?: string) {
+/** An identity provider on a verified domain, by default the visitor's. */
+async function addIdentityProvider(organizationId?: string, domain = 'sso-access.test') {
   await db.insert(ssoProvider).values({
     id: generateId(),
     providerId: `sso-access-${generateId()}`,
     userId: ownerId,
     organizationId,
-    issuer: 'https://idp.sso-access.test',
-    domain: 'sso-access.test',
+    issuer: `https://idp.${domain}`,
+    domain,
     domainVerified: true,
   })
 }
@@ -338,7 +343,10 @@ describe('SSO access for a signed-in visitor on the allow-list', () => {
         )
       )
       expect((await read.json()).user).toMatchObject({ email: visitorEmail, emailVerified: true })
-      expect(await openSessions()).toEqual(before)
+      /** The open session stays as it was; only the visitor's other sessions end. */
+      const after = await openSessions()
+      expect(after).toHaveLength(1)
+      expect(before).toContainEqual(after[0])
       expect(await chatAccess()).toMatchObject({ authorized: true })
     } finally {
       await db.delete(organization).where(eq(organization.id, organizationId))
@@ -363,6 +371,21 @@ describe('SSO access for a signed-in visitor on the allow-list', () => {
           route: { kind: 'sign_in', providers: 'SSO' },
         },
       })
+    })
+
+    it('still refuses them when their identity provider stores its domain in another spelling', async () => {
+      await addIdentityProvider(undefined, '*.SSO-Access.test')
+
+      expect(await chatAccess()).toMatchObject({
+        authorized: false,
+        emailVerification: { route: { kind: 'sign_in', providers: 'SSO' } },
+      })
+    })
+
+    it('admits them without an identity when the only identity provider is for another domain', async () => {
+      await addIdentityProvider(undefined, 'elsewhere.test')
+
+      expect(await chatAccess()).toEqual({ authorized: true })
     })
 
     it('still opens the chat page, and refuses them, when identity providers cannot be read', async () => {

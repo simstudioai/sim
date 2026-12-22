@@ -211,6 +211,7 @@ export function toDisplayMessage(msg: PersistedMessage): ChatMessage {
     ...(msg.origin ? { origin: msg.origin } : {}),
     content: msg.content,
     ...(msg.requestMode ? { requestMode: msg.requestMode } : {}),
+    ...(msg.timestamp ? { timestamp: msg.timestamp } : {}),
   }
 
   if (msg.requestId) {

@@ -212,6 +212,8 @@ export interface ChatMessage {
   fileAttachments?: FileAttachmentForApi[]
   contexts?: ChatMessageContext[]
   requestId?: string
+  /** ISO instant the message was sent, or a reply was stored, which is when it finished. */
+  timestamp?: string
 }
 
 export const SUBAGENT_LABELS: Record<string, string> = {

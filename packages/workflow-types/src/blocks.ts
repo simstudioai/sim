@@ -118,14 +118,16 @@ export const CUSTOM_BLOCK_RESERVED_PARAMS: ReadonlySet<string> = new Set([
 ])
 
 /**
- * Trigger subBlocks that are UI infrastructure (credentials, instructions, the webhook URL, sample
- * payloads, setup scripts, schedule status) rather than configuration: never aggregated into
- * `triggerConfig`, copied into a webhook provider config, or validated as user fields.
+ * Trigger subBlocks that are UI infrastructure (credentials, instructions, the webhook URL and the
+ * app key a provider-wide one is built from, sample payloads, setup scripts, schedule status) rather
+ * than configuration: never aggregated into `triggerConfig`, copied into a webhook provider config,
+ * or validated as user fields.
  */
 export const SYSTEM_SUBBLOCK_IDS: readonly string[] = [
   'triggerCredentials',
   'triggerInstructions',
   'webhookUrlDisplay',
+  'quickBooksWebhookAppKey',
   'samplePayload',
   'setupScript',
   'scheduleInfo',

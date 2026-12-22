@@ -41,8 +41,10 @@ import { captureEvent } from '@/lib/posthog/client'
 import { generateWorkflowJson } from '@/lib/workflows/operations/import-export'
 import { ConversationListItem } from '@/app/workspace/[workspaceId]/components/conversation-list-item'
 import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
+import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
 import { getWorkflowCopilotUseChatOptions, useChat } from '@/app/workspace/[workspaceId]/home/hooks'
+import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import type { FileAttachmentForApi } from '@/app/workspace/[workspaceId]/home/types'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -56,6 +58,7 @@ import {
   Toolbar,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components'
 import {
+  useCopilotChatSync,
   usePanelResize,
   useUsageLimits,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/hooks'
@@ -354,9 +357,13 @@ export const Panel = memo(function Panel() {
   const copilotDraftWorkflowId = activeWorkflowId ?? scopedWorkflowId ?? undefined
   const copilotDraftScopeKey = copilotDraftKey(workspaceId, copilotDraftWorkflowId, copilotChatId)
 
-  const { data: copilotChatList = EMPTY_COPILOT_CHATS } = useCopilotChats(
-    isCopilotTabAvailable ? (activeWorkflowId ?? undefined) : undefined
-  )
+  const {
+    data: copilotChatsRead,
+    isLoading: isCopilotChatListLoading,
+    isLoadingError: isCopilotChatListFailed,
+    refetch: refetchCopilotChatList,
+  } = useCopilotChats(isCopilotTabAvailable ? (activeWorkflowId ?? undefined) : undefined)
+  const copilotChatList = copilotChatsRead ?? EMPTY_COPILOT_CHATS
   const [isCopilotHistoryOpen, setIsCopilotHistoryOpen] = useState(false)
 
   const copilotChatTitle = useMemo(
@@ -371,29 +378,6 @@ export const Panel = memo(function Panel() {
     queryClient.invalidateQueries({ queryKey: copilotChatsKeys.list(activeWorkflowId) })
   }, [activeWorkflowId, queryClient])
 
-  // Auto-select most recent on first list arrival per workflow, and drop a
-  // selection that no longer matches anything in the current list (e.g. the
-  // chat was deleted in another tab).
-  const autoSelectAttemptedForRef = useRef<Set<string> | null>(null)
-  const autoSelectAttemptedFor = (autoSelectAttemptedForRef.current ??= new Set())
-  useEffect(() => {
-    // The list query is skipped when the tab is unavailable, so an empty list
-    // there means "not fetched", not "deleted elsewhere" — clearing on it would
-    // discard the selection and latch the ref against ever restoring it.
-    if (!activeWorkflowId || !isCopilotTabAvailable) return
-
-    if (copilotChatId && !copilotChatList.find((c) => c.id === copilotChatId)) {
-      setCopilotChatId(undefined)
-      return
-    }
-
-    if (copilotChatId) return
-    if (autoSelectAttemptedFor.has(activeWorkflowId)) return
-    if (copilotChatList.length === 0) return
-    autoSelectAttemptedFor.add(activeWorkflowId)
-    setCopilotChatId(copilotChatList[0].id)
-  }, [copilotChatList, copilotChatId, activeWorkflowId, isCopilotTabAvailable, setCopilotChatId])
-
   useEffect(() => {
     posthogRef.current = posthog
   }, [posthog])
@@ -406,48 +390,11 @@ export const Panel = memo(function Panel() {
     [setCopilotChatId]
   )
 
-  const { mutate: deleteCopilotChat, isPending: isDeletingCopilotChat } = useDeleteCopilotChat()
-  const handleCopilotDeleteChat = useCallback(
-    (chatId: string) => {
-      // Leave the chat first: its deleted event drops the open transcript, which would refetch.
-      // Auto-select must not reopen it from the list while the delete is in flight.
-      const wasOpen = copilotChatId === chatId
-      if (wasOpen) {
-        if (activeWorkflowId) autoSelectAttemptedFor.add(activeWorkflowId)
-        setCopilotChatId(undefined)
-      }
-      deleteCopilotChat(
-        {
-          chatId,
-          workflowId: activeWorkflowId ?? undefined,
-          draftKey: copilotDraftKey(workspaceId, copilotDraftWorkflowId, chatId),
-        },
-        {
-          onError: (err) => {
-            logger.error('Failed to delete copilot chat', { error: toError(err).message, chatId })
-            // The chat still exists: reopen it only while the panel shows no other chat or conversation.
-            if (wasOpen && !peekCopilotChatId() && copilotPanelIdleRef.current)
-              setCopilotChatId(chatId)
-          },
-        }
-      )
-    },
-    [
-      activeWorkflowId,
-      autoSelectAttemptedFor,
-      copilotChatId,
-      copilotDraftWorkflowId,
-      deleteCopilotChat,
-      peekCopilotChatId,
-      setCopilotChatId,
-      workspaceId,
-    ]
-  )
-
   const {
     messages: copilotMessages,
+    retryChatHistory: retryCopilotChatHistory,
+    error: copilotError,
     isSending: copilotIsSending,
-    isReconnecting: copilotIsReconnecting,
     sendMessage: copilotSendMessage,
     stopGeneration: copilotStopGeneration,
     resolvedChatId: copilotResolvedChatId,
@@ -474,6 +421,54 @@ export const Panel = memo(function Panel() {
       },
     })
   )
+  useChatErrorToast({ error: copilotError })
+
+  const { listChat, skipAutoSelect } = useCopilotChatSync({
+    workflowId: activeWorkflowId ?? undefined,
+    enabled: isCopilotTabAvailable,
+    chats: copilotChatsRead,
+    chatId: copilotChatId,
+    resolvedChatId: copilotResolvedChatId,
+    setChatId: setCopilotChatId,
+  })
+
+  const { mutate: deleteCopilotChat, isPending: isDeletingCopilotChat } = useDeleteCopilotChat()
+  const handleCopilotDeleteChat = useCallback(
+    (chatId: string) => {
+      // Leave the chat first: its deleted event drops the open transcript, which would refetch.
+      // Auto-select must not reopen it from the list while the delete is in flight.
+      const wasOpen = copilotChatId === chatId
+      if (wasOpen) {
+        skipAutoSelect()
+        setCopilotChatId(undefined)
+      }
+      deleteCopilotChat(
+        {
+          chatId,
+          workflowId: activeWorkflowId ?? undefined,
+          draftKey: copilotDraftKey(workspaceId, copilotDraftWorkflowId, chatId),
+        },
+        {
+          onError: (err) => {
+            logger.error('Failed to delete copilot chat', { error: toError(err).message, chatId })
+            // The chat still exists: reopen it only while the panel shows no other chat or conversation.
+            if (wasOpen && !peekCopilotChatId() && copilotPanelIdleRef.current)
+              setCopilotChatId(chatId)
+          },
+        }
+      )
+    },
+    [
+      activeWorkflowId,
+      skipAutoSelect,
+      copilotChatId,
+      copilotDraftWorkflowId,
+      deleteCopilotChat,
+      peekCopilotChatId,
+      setCopilotChatId,
+      workspaceId,
+    ]
+  )
 
   const handleCopilotNewChat = useCallback(() => {
     if (!activeWorkflowId || !workspaceId) return
@@ -481,44 +476,13 @@ export const Panel = memo(function Panel() {
       body: { workspaceId, workflowId: activeWorkflowId },
     })
       .then((data) => {
-        // Seed the new chat into the list cache before selecting it. Without this, the
-        // auto-select effect sees a selected id that isn't in the (still-stale) list and
-        // deselects it, which leaves the panel detached from the freshly created row.
-        queryClient.setQueryData<CopilotChatListItem[]>(
-          copilotChatsKeys.list(activeWorkflowId),
-          (prev) => [
-            {
-              id: data.id,
-              title: null,
-              workflowId: activeWorkflowId,
-              updatedAt: new Date().toISOString(),
-              activeStreamId: null,
-            },
-            ...(prev ?? []),
-          ]
-        )
+        listChat(data.id)
         setCopilotChatId(data.id)
-        loadCopilotChats()
       })
       .catch((err) => {
         logger.error('Failed to create copilot chat', { error: toError(err).message })
       })
-  }, [activeWorkflowId, workspaceId, loadCopilotChats, setCopilotChatId, queryClient])
-
-  const prevResolvedRef = useRef<string | undefined>(undefined)
-  useEffect(() => {
-    if (
-      copilotResolvedChatId &&
-      copilotResolvedChatId !== prevResolvedRef.current &&
-      !copilotChatId
-    ) {
-      prevResolvedRef.current = copilotResolvedChatId
-      setCopilotChatId(copilotResolvedChatId)
-      loadCopilotChats()
-    } else {
-      prevResolvedRef.current = copilotResolvedChatId
-    }
-  }, [copilotResolvedChatId, copilotChatId, loadCopilotChats, setCopilotChatId])
+  }, [activeWorkflowId, workspaceId, listChat, setCopilotChatId])
 
   useEffect(() => {
     copilotPanelIdleRef.current = !copilotIsSending && copilotMessages.length === 0
@@ -1095,8 +1059,15 @@ export const Panel = memo(function Panel() {
                         sideOffset={8}
                         className='max-h-[280px] w-[220px]'
                       >
-                        {copilotChatList.length === 0 ? (
-                          <DropdownMenuItem disabled>No chats yet</DropdownMenuItem>
+                        {isCopilotChatListLoading ? (
+                          <DropdownMenuItem disabled>Loading chats…</DropdownMenuItem>
+                        ) : copilotChatList.length === 0 ? (
+                          <SectionPlaceholder
+                            noun='chats'
+                            failed={isCopilotChatListFailed}
+                            onRetry={refetchCopilotChatList}
+                            inMenu
+                          />
                         ) : (
                           <>
                             <DropdownMenuLabel>Recent</DropdownMenuLabel>
@@ -1135,7 +1106,7 @@ export const Panel = memo(function Panel() {
                   workspaceId={workspaceId}
                   messages={copilotMessages}
                   isSending={copilotIsSending}
-                  isReconnecting={copilotIsReconnecting}
+                  onRetryLoad={retryCopilotChatHistory}
                   onSubmit={handleCopilotSubmit}
                   onStopGeneration={handleCopilotStopGeneration}
                   messageQueue={copilotMessageQueue}

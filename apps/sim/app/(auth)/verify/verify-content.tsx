@@ -24,6 +24,7 @@ export function VerifyContent({
     resendCountdown,
     errorMessage,
     hasAccount,
+    skipTo,
     verifyCode,
     resendCode,
     handleOtpChange,
@@ -69,6 +70,17 @@ export function VerifyContent({
                   : 'Check your spam folder, or sign up with a different email address.'
             }
           />
+
+          {skipTo && (
+            <AuthNavPrompt
+              href={skipTo}
+              linkLabel='Skip for now'
+              onNavigate={() => {
+                sessionStorage.removeItem('verificationEmail')
+                sessionStorage.removeItem(POST_AUTH_REDIRECT_STORAGE_KEY)
+              }}
+            />
+          )}
 
           {!hasAccount && (
             <AuthNavPrompt

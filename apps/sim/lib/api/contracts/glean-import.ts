@@ -286,6 +286,10 @@ const reportSectionSchema = sectionCountsSchema.extend({
    * taken in Sim, or are chats that came over only in part. All are picked and still listed by Glean.
    */
   retryable: count,
+  /** Of those, the ones the report lists as failed or skipped. */
+  retryableLeftOut: count,
+  /** Of those, the chats that came over only in part, which the report lists apart. */
+  retryableInPart: count,
   /**
    * Items the person picked that no import has got to yet and Glean still lists. One it got to is in
    * `imported`, `skipped`, `waiting` or `failed` instead.

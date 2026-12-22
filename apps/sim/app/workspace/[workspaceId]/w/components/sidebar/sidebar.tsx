@@ -19,6 +19,8 @@ import {
   rowActionsGroupClass,
   scrollFadeAttributes,
   scrollFadeClass,
+  Spinner,
+  toast,
   Tooltip,
   Upload,
   useScrollEdges,
@@ -31,7 +33,6 @@ import {
   Integration,
   MoreHorizontal,
   PanelLeft,
-  Pin,
   Plus,
   Rss,
   Search,
@@ -56,6 +57,8 @@ import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { captureEvent } from '@/lib/posthog/client'
 import { LOGO_ACCEPT_ATTRIBUTE } from '@/lib/uploads/client/logo-file'
+import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
+import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import { useSidebarChrome } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
 import { CONNECT_MODE } from '@/app/workspace/[workspaceId]/integrations/connect-route'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
@@ -188,8 +191,10 @@ const SEARCH_MODAL_DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
   minute: '2-digit',
 })
 
-const DESKTOP_ACTIVITY_COLOR_CLASS: Record<DesktopChatActivity['state'], string> = {
-  running: 'bg-[#EAB308]',
+const DESKTOP_ACTIVITY_COLOR_CLASS: Record<
+  Exclude<DesktopChatActivity['state'], 'running'>,
+  string
+> = {
   needs_input: 'bg-[var(--warning)]',
   blocked: 'bg-[var(--text-error)]',
 }
@@ -200,7 +205,7 @@ function desktopActivityLabel({ state, deviceName }: DesktopChatActivity): strin
   return `Running on ${deviceName}`
 }
 
-interface DesktopActivityDotProps {
+interface DesktopActivityIndicatorProps {
   activity: DesktopChatActivity
 }
 
@@ -209,7 +214,14 @@ interface DesktopActivityDotProps {
  * indicator slot is pointer-inert and gives way to the row's actions on hover, so the label is
  * read out here and shown in the row's own tooltip.
  */
-function DesktopActivityDot({ activity }: DesktopActivityDotProps) {
+function DesktopActivityIndicator({ activity }: DesktopActivityIndicatorProps) {
+  if (activity.state === 'running') {
+    return (
+      <span role='img' aria-label={desktopActivityLabel(activity)}>
+        <Spinner />
+      </span>
+    )
+  }
   return (
     <span
       role='img'
@@ -250,13 +262,6 @@ const SidebarChatItem = memo(function SidebarChatItem({
   onMoreClick: (e: React.MouseEvent<HTMLButtonElement>, chatId: string) => void
 }) {
   const dragGhostRef = useRef<HTMLElement | null>(null)
-
-  /**
-   * The trailing slot fits one glyph, and the dot wins over the pin: it reports
-   * transient state (a run in progress, or an unread reply elsewhere), while pinning
-   * is persistent and already conveyed by the row sorting to the top of the list.
-   */
-  const showStatusDot = Boolean(desktopActivity) || isActive || (!isCurrentRoute && isUnread)
 
   function handleDragStart(e: React.DragEvent) {
     e.dataTransfer.effectAllowed = 'copyMove'
@@ -307,16 +312,10 @@ const SidebarChatItem = memo(function SidebarChatItem({
             open={isMenuOpen}
             indicator={
               desktopActivity ? (
-                <DesktopActivityDot activity={desktopActivity} />
-              ) : showStatusDot ? (
-                <span
-                  aria-hidden='true'
-                  className='size-[6px] rounded-full'
-                  style={{ backgroundColor: isActive ? '#EAB308' : 'var(--brand-accent)' }}
-                />
-              ) : isPinned ? (
-                <Pin aria-hidden='true' className='size-[12px] text-[var(--text-icon)]' />
-              ) : undefined
+                <DesktopActivityIndicator activity={desktopActivity} />
+              ) : (
+                chatStatusIndicator({ isActive, isUnread: isUnread && !isCurrentRoute, isPinned })
+              )
             }
           >
             <SidebarRowAction
@@ -899,10 +898,14 @@ export const Sidebar = memo(function Sidebar({
     })
   }
 
-  const { data: fetchedChats = EMPTY_CHATS, isLoading: chatsLoading } = useMothershipChats(
-    workspaceId,
-    { enabled: chatEnabled && !permissionConfig.hideCopilot }
-  )
+  const {
+    data: fetchedChats = EMPTY_CHATS,
+    isLoading: chatsLoading,
+    isLoadingError: chatsFailed,
+    refetch: refetchChats,
+  } = useMothershipChats(workspaceId, {
+    enabled: chatEnabled && !permissionConfig.hideCopilot,
+  })
 
   const desktopActivityWatched = watchesDesktopActivity(desktopExecutorRegistered)
   useMothershipChatEvents(
@@ -971,7 +974,10 @@ export const Sidebar = memo(function Sidebar({
     }
 
     if (chatIdsToDelete.length === 1) {
-      deleteChatMutation.mutate(chatIdsToDelete[0], { onSuccess: onDeleteSuccess })
+      deleteChatMutation.mutate(chatIdsToDelete[0], {
+        onSuccess: onDeleteSuccess,
+        onError: (error) => toast.error(error.message),
+      })
     } else {
       deleteChatsMutation.mutate(chatIdsToDelete, {
         onSuccess: onDeleteSuccess,
@@ -984,6 +990,7 @@ export const Sidebar = memo(function Sidebar({
           ) {
             router.push(`/workspace/${workspaceId}/home`)
           }
+          toast.error(error.message)
         },
       })
     }
@@ -1546,7 +1553,12 @@ export const Sidebar = memo(function Sidebar({
                               isEditing={!!chatFlyoutRename.editingId}
                             >
                               {chatsLoading ? null : chats.length === 0 ? (
-                                <DropdownMenuItem disabled>No chats yet</DropdownMenuItem>
+                                <SectionPlaceholder
+                                  noun='chats'
+                                  failed={chatsFailed}
+                                  onRetry={refetchChats}
+                                  inMenu
+                                />
                               ) : (
                                 chats.map((chat) => (
                                   <CollapsedChatFlyoutItem
@@ -1576,9 +1588,11 @@ export const Sidebar = memo(function Sidebar({
                             {!chatsLoading && (
                               <>
                                 {chats.length === 0 ? (
-                                  <div className='flex h-[30px] items-center px-2 text-small text-[var(--text-muted)]'>
-                                    No chats yet
-                                  </div>
+                                  <SectionPlaceholder
+                                    noun='chats'
+                                    failed={chatsFailed}
+                                    onRetry={refetchChats}
+                                  />
                                 ) : null}
                                 {/* `selectChatOnly` populates `selectedChats` on every click, so
                                     a single entry just means "last clicked" — already conveyed by

@@ -41,7 +41,7 @@ export interface MeetingReader extends MeetingActor {
 
 /**
  * Checks the membership again and holds it until commit, for a write that would otherwise survive
- * the person leaving at the same moment.
+ * the person leaving, or becoming Search-only, at the same moment.
  */
 export async function holdMembership(
   tx: DbTransaction,
@@ -57,6 +57,7 @@ export async function holdMembership(
     {
       executor: tx,
       forShare: true,
+      requiresSeat: true,
     }
   )
 }

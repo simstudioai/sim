@@ -15,8 +15,9 @@ import { serveSignedIn } from './session-fixture'
 /**
  * Captures Sim's browser chrome in light and dark for visual review: the address field idle and
  * with suggestions, a load with Stop, a page issue, the find bar, the downloads menu, the tab strip
- * (loading, audible, unloaded and agent tabs), Ask about this page, and the agent's wait card. The
- * screenshots are uploaded as `desktop-visual-review-*`; nothing is compared against a baseline.
+ * (loading, audible, unloaded and agent tabs), Ask about this page, the agent's wait card, and the
+ * narrowest panel, whose toolbar and divider geometry are also measured. The screenshots are
+ * uploaded as `desktop-visual-review-*`; nothing is compared against a baseline.
  */
 
 const FIXTURE = fileURLToPath(
@@ -33,6 +34,8 @@ const BROWSER_BUFFER = fileURLToPath(new URL('./fixtures/browser-buffer.ts', imp
 const EMPTY_MODULE = fileURLToPath(new URL('./fixtures/empty-module.cjs', import.meta.url))
 const SCOPE = 'browser-visual-review'
 const IS_MAC = process.platform === 'darwin'
+/** Roughly 11 characters of the 14px address text: a whole typical host name. */
+const MIN_NARROW_ADDRESS_WIDTH = 80
 
 const SHELL_PAGE =
   '<!doctype html><html><head><link rel="stylesheet" href="/fixture.css"></head><body style="margin:0"><div id="root"></div><script src="/fixture.js"></script></body></html>'
@@ -179,6 +182,7 @@ test('browser chrome visual review captures', async ({ desktop }) => {
     for (const theme of ['light', 'dark'] as const) {
       await test.step(`${theme} captures`, () => captureTheme(browser, authorizer, theme))
     }
+    await test.step('the narrowest panel', () => checkNarrowPanel(browser))
   } finally {
     for (const response of held) response.end()
     await server.close()
@@ -531,4 +535,73 @@ async function captureTheme(
     await expect(shell.getByRole('button', { name: 'Reload', exact: true })).toBeVisible()
     await browser.capture(`${theme}-page-issue`, { page: false })
   })
+}
+
+/**
+ * The panel at its narrowest (280px), with the widest toolbar (downloads beside the address):
+ * the address keeps a readable width, the controls stay inside the toolbar without overlapping,
+ * and the native page leaves the whole divider handle grabbable. Measured, not only captured.
+ */
+async function checkNarrowPanel(browser: VisualBrowser): Promise<void> {
+  const { app, shell, site } = browser
+  const notes = `${site}/notes`
+  await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
+  await expect(shell.getByRole('button', { name: /^Downloads/ })).toBeVisible()
+  const panel = shell.locator('[data-mothership-panel]')
+  const divider = shell.getByRole('separator', { name: 'Resize resource view' })
+  await divider.focus()
+  await shell.keyboard.press('Home')
+  await expect
+    .poll(() => panel.evaluate((element) => element.getBoundingClientRect().width))
+    .toBeCloseTo(280, 0)
+  await browser.capture('narrow-panel')
+
+  const address = await shell
+    .getByRole('combobox', { name: /Search Google or enter a URL/ })
+    .boundingBox()
+  expect(address?.width ?? 0).toBeGreaterThanOrEqual(MIN_NARROW_ADDRESS_WIDTH)
+
+  const toolbar = await shell
+    .getByRole('button', { name: 'Back', exact: true })
+    .locator('..')
+    .evaluate((row) => {
+      const bounds = row.getBoundingClientRect()
+      const controls = [...row.children]
+        .map((child) => child.getBoundingClientRect())
+        .filter((rect) => rect.width > 0)
+        .map(({ left, right }) => ({ left, right }))
+      return { left: bounds.left, right: bounds.right, controls }
+    })
+  expect(toolbar.controls.length).toBeGreaterThanOrEqual(6)
+  for (const [index, control] of toolbar.controls.entries()) {
+    expect(control.left).toBeGreaterThanOrEqual(toolbar.left)
+    expect(control.right).toBeLessThanOrEqual(toolbar.right)
+    const next = toolbar.controls[index + 1]
+    if (next) expect(next.left).toBeGreaterThanOrEqual(control.right)
+  }
+
+  await expect(shell.getByRole('button', { name: 'Ask about this page' })).toBeHidden()
+  await shell.getByRole('button', { name: 'Browser menu' }).click()
+  await expect(shell.getByRole('menuitem', { name: /Ask About This Page/ })).toBeVisible()
+  await shell.keyboard.press('Escape')
+
+  const handle = await divider.boundingBox()
+  const panelBox = await panel.boundingBox()
+  if (!handle || !panelBox) throw new Error('Missing divider or panel bounds')
+  const nativeBounds = () =>
+    app.evaluate(({ BrowserWindow, WebContentsView }, url) => {
+      const view = BrowserWindow.getAllWindows()[0].contentView.children.find(
+        (child) => child instanceof WebContentsView && child.webContents.getURL() === url
+      )
+      return view?.getVisible() ? view.getBounds() : null
+    }, notes)
+  // The page starts exactly where the handle ends.
+  await expect
+    .poll(async () => (await nativeBounds())?.x ?? Number.NaN)
+    .toBeCloseTo(handle.x + handle.width, 0)
+  // The page still ends at the panel's right edge: moved clear of the handle, not shrunk away.
+  const page = await nativeBounds()
+  expect(
+    Math.abs((page?.x ?? 0) + (page?.width ?? 0) - (panelBox.x + panelBox.width))
+  ).toBeLessThanOrEqual(1)
 }

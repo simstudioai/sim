@@ -794,6 +794,42 @@ describe('Slack channels', () => {
     expect(result.message).not.toContain('C1')
   })
 
+  it.each([
+    ['names', { query: 'launch', modifiers: 'in:#announcements in:#release' }],
+    ['an ID and a name', { query: 'launch in:<#C1>', modifiers: 'in:#release' }],
+    ['a name without #', { query: 'launch', modifiers: 'in:#release in:general' }],
+    ['a direct message', { query: 'launch in:<#C1>', modifiers: 'in:<@U1>' }],
+    ['a comma between them', { query: 'launch', modifiers: 'in:#release,in:#announcements' }],
+  ])(
+    'draws no conclusion about any one channel when a search has several in: filters: %s',
+    async (_case, native) => {
+      const api = client()
+      api.json
+        .mockResolvedValueOnce(rts([]))
+        .mockResolvedValue({ ok: false, error: 'channel_not_found' })
+      const result = await searchSlack(api, {
+        ...input,
+        scopes,
+        native: { provider: 'slack', ...native },
+      })
+      expect(api.json).toHaveBeenCalledTimes(1)
+      expect(result.message).toContain('Search one channel at a time')
+    }
+  )
+
+  it('explains a channel filter repeated in the query and the modifiers', async () => {
+    const api = client()
+    api.json
+      .mockResolvedValueOnce(rts([]))
+      .mockResolvedValueOnce({ ok: true, channel: { id: 'C1', name: 'release' } })
+    const result = await searchSlack(api, {
+      ...input,
+      scopes,
+      native: { provider: 'slack', query: 'launch in:<#C1>', modifiers: 'in:<#C1|release>' },
+    })
+    expect(result.message).toContain('#release (in:<#C1>) exists')
+  })
+
   it('looks up no channel for a source limited to selected channels', async () => {
     const api = client()
     api.json.mockResolvedValue(rts([]))

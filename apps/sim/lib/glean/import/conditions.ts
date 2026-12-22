@@ -175,12 +175,18 @@ const itemFileUntouched = stillIn(
 const hasNote = (note: string) => sql`${sourceImportItem.notes} ? ${note}`
 
 /**
- * The person may have it tried again: it failed, was left out for a reason they can put right, or is
- * a chat Glean gave only in part, which it may give whole later without showing a change.
+ * A chat in Sim that Glean gave only in part, which it may give whole later without showing a
+ * change.
+ */
+export const itemCameInPart = and(hasNote(GAVE_IN_PART), itemNotedInSim)
+
+/**
+ * The person may have it tried again: it failed, was left out for a reason they can put right, or
+ * came over only in part.
  */
 export const itemMayBeRetried = or(
   itemFailed,
-  and(hasNote(GAVE_IN_PART), itemNotedInSim),
+  itemCameInPart,
   inArray(sourceImportItem.reason, [...GLEAN_FIXABLE_SKIP_REASONS])
 )
 

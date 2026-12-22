@@ -122,6 +122,14 @@ function ownerOf(person: z.infer<typeof personSchema> | undefined): GleanOwner |
   return { email: person.email, name: person.name }
 }
 
+/** A problem Glean names by code, as `DOC_FETCH_BY_ID_FAILED`; anything else may be text. */
+const PROBLEM_CODE = /^[A-Z][A-Z0-9_]{0,63}$/
+
+/** What may be logged of a page's problem: its code, so that one never seen before is noticed. */
+export function documentProblemForLog(problemType: string): string {
+  return PROBLEM_CODE.test(problemType) ? problemType : 'not_a_code'
+}
+
 /**
  * Whether `read_document` says it no longer has the item, rather than that it failed. Glean cannot
  * fetch a chat or transcript that its retention settings deleted, though search still lists it.
@@ -156,7 +164,9 @@ export async function readGleanPage(mcp: GleanMcp, url: string | undefined) {
     if (isLastingProblem(document.problemType)) {
       throw new GleanUnreadableError('missing_scope', 'read_document: Glean refused this page')
     }
-    logger.warn('Glean gave a problem in place of a page', { problemType: document.problemType })
+    logger.warn('Glean gave a problem in place of a page', {
+      problemType: documentProblemForLog(document.problemType),
+    })
     throw new GleanToolError('read_document', 'provider_unavailable')
   }
   return document

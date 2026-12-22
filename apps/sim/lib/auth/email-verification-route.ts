@@ -1,4 +1,4 @@
-import { hasAnySignInCapableSsoProvider } from '@/lib/auth/sso/verified-provider'
+import { hasSignInCapableSsoProviderForEmail } from '@/lib/auth/sso/verified-provider'
 import { isEmailPasswordAuthEnabled, isSsoEnabled } from '@/lib/core/config/env-flags'
 import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import { getOAuthProviderStatus } from '@/app/(auth)/components/oauth-provider-checker'
@@ -23,15 +23,23 @@ export interface EmailVerificationStep {
 
 const providerList = new Intl.ListFormat('en', { type: 'disjunction' })
 
+/** Whether a signed-in person here can verify their email with an emailed code. */
+export function canVerifyEmailWithCode(): boolean {
+  return isEmailPasswordAuthEnabled && isEmailVerificationEffectivelyEnabled()
+}
+
 /**
- * Resolves on the server which {@link EmailVerificationRoute} this deployment offers. Codes go
- * through the email sign-in endpoints, so turning email sign-in off turns them off too.
+ * Resolves on the server which {@link EmailVerificationRoute} this deployment offers `email`. Codes go
+ * through the email sign-in endpoints, so turning email sign-in off turns them off too. SSO counts
+ * only for an address on a provider's verified domain: signing in elsewhere verifies nothing.
  */
-export async function resolveEmailVerificationRoute(): Promise<EmailVerificationRoute> {
-  if (isEmailPasswordAuthEnabled && isEmailVerificationEffectivelyEnabled()) return { kind: 'code' }
+export async function resolveEmailVerificationRoute(
+  email: string
+): Promise<EmailVerificationRoute> {
+  if (canVerifyEmailWithCode()) return { kind: 'code' }
   const [{ googleAvailable, githubAvailable }, ssoAvailable] = await Promise.all([
     getOAuthProviderStatus(),
-    isSsoEnabled && hasAnySignInCapableSsoProvider(),
+    isSsoEnabled && hasSignInCapableSsoProviderForEmail(email),
   ])
   const providers = [
     ...(ssoAvailable ? ['SSO'] : []),

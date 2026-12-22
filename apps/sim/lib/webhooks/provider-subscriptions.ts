@@ -78,6 +78,7 @@ const SYSTEM_MANAGED_FIELDS = new Set([
   'secretToken',
   'historyId',
   'partialRecord',
+  'handledEmails',
   'lastCheckedTimestamp',
   'lastSeenGuids',
   'etag',

@@ -11,6 +11,7 @@ Sim stores block outputs larger than 8 MiB with the run and loads them only when
 | --- | --- |
 | One stored value | 64 MiB |
 | One stored value loaded by a block at once | 16 MiB |
+| Loop or Parallel `results`, or another value holding several stored values, loaded by one reference in Function code | 32 MiB |
 | One file read by Function code | 64 MiB |
 | One `sim.files` read or chunk | 10 MiB |
 
@@ -20,7 +21,7 @@ Sim stores large fields and array chunks as separate values, so a whole block ou
 
 Use `<api.data.items[0].id>` instead of `<api.data>`. Sim stores large arrays in chunks, so an indexed path loads only the chunk it reads. A field inside a large object still loads that whole object, so the object must fit the 16 MiB limit; when it does not, have the block that produces it return less.
 
-Only JavaScript Function code without imports can receive a whole large value; Sim loads it when the code runs, up to 16 MiB. Agent, API, and other block inputs, Python and Shell code, and JavaScript with imports must reference a smaller field. A reference to an object that contains a large value fails with `contains nested large values`; reference the nested field instead.
+Only JavaScript Function code without imports can receive a whole large value; Sim loads it when the code runs, up to 16 MiB. Agent, API, and other block inputs, Python and Shell code, and JavaScript with imports must reference a smaller field. Outside such a function, a reference to a value that contains large values, such as Loop results over 8 MiB, fails with `contains nested large values`; reference the nested field instead.
 
 An Agent prompt is also bound by its model's context window. Pass a summary or the fields the model needs, not a full dataset.
 
@@ -29,6 +30,7 @@ An Agent prompt is also bound by its model's context window. Pass a summary or t
 A Loop or Parallel `results` value holds every block output from every iteration. It grows with both the iteration count and the number of blocks inside, so a loop that reads a table on each pass stores a copy of those rows for every iteration.
 
 - Read data that does not change between iterations once, before the loop.
+- To read results over 8 MiB as a whole, reference them in a JavaScript Function block without imports. See [large inputs](/workflows/blocks/function#large-inputs).
 - Read one entry with an indexed path, such as `<processreviews.results[0][0].content>`. Indexed paths load only that entry.
 - To collect a summary from a Loop, have its last block return a compact record and append it to a [workflow variable](/workflows/variables) or a Table row. Read that after the loop instead of `results`. In a Parallel, write each branch's record to a Table rather than a shared variable.
 

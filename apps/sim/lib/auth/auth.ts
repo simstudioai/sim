@@ -13,6 +13,7 @@ import {
   createAuthMiddleware,
   getOAuthState,
   getSessionFromCtx,
+  isAPIError,
   setShouldSkipSessionRefresh,
 } from 'better-auth/api'
 import { deleteSessionCookie, setSessionCookie } from 'better-auth/cookies'
@@ -54,6 +55,7 @@ import {
 } from '@/lib/auth/constants'
 import { getAuthDatabase } from '@/lib/auth/database-context'
 import { refuseDisposableAccountEmail } from '@/lib/auth/disposable-email-gate'
+import { rememberPasswordProof } from '@/lib/auth/first-verification'
 import {
   type AuthenticationSecurityAuditSnapshot,
   captureAuthenticationSecurityAudit,
@@ -65,6 +67,7 @@ import {
   recordTwoFactorSignOutAudit,
 } from '@/lib/auth/lifecycle-audit'
 import { hashOAuthToken, revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
+import { oauthAttemptPurposePlugin } from '@/lib/auth/oauth-attempt-purpose'
 import {
   consentRequestClientIds,
   consentRequestNamesClient,
@@ -1355,6 +1358,31 @@ export const auth = betterAuth({
         await clearFailedSignIns(ctx.context.newSession.user.email)
       }
 
+      /**
+       * A new account's password was just set in this browser. A sign-up for a registered address
+       * returns a stand-in user whose id names no one, so both get the same cookie.
+       */
+      const returned = ctx.context.returned
+      if (
+        ctx.path === '/sign-up/email' &&
+        isRecordLike(returned) &&
+        isRecordLike(returned.user) &&
+        typeof returned.user.id === 'string'
+      ) {
+        await rememberPasswordProof(ctx, returned.user.id)
+      }
+
+      /** Better Auth refuses an unverified account only once its password matched. */
+      if (
+        ctx.path === '/sign-in/email' &&
+        isAPIError(returned) &&
+        returned.body?.code === 'EMAIL_NOT_VERIFIED' &&
+        typeof ctx.body?.email === 'string'
+      ) {
+        const found = await ctx.context.internalAdapter.findUserByEmail(ctx.body.email)
+        if (found) await rememberPasswordProof(ctx, found.user.id)
+      }
+
       if (
         ctx.path === '/change-password' &&
         ctx.body?.revokeOtherSessions === true &&
@@ -1634,6 +1662,7 @@ export const auth = betterAuth({
     genericOAuth({
       config: buildConnectorProviders().map(withConnectDraftOutboundScope),
     }),
+    oauthAttemptPurposePlugin(),
     /**
      * Sim as an OAuth 2.0 authorization server (auth-code + PKCE, refresh
      * rotation). Tokens are opaque and stored hashed, so revoking an app in

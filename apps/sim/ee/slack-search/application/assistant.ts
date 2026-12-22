@@ -401,24 +401,23 @@ export async function runSlackSearchAssistant(
         ? new AggregateError([failure, error], 'Slack turn and history persistence failed')
         : toError(error)
     } finally {
-      let cancelled = false
+      /** Any failure, including a failed save, is an error unless its user stopped the turn. */
+      let cancelled = failed && isExplicitStopReason(controller.signal.reason)
+      if (failed && !cancelled) {
+        try {
+          cancelled = await wasSlackSearchTurnStopped(turnId, leaseId)
+        } catch (error) {
+          logger.warn('Slack turn Stop could not be read; recording it as an error', {
+            turnId,
+            error: getErrorMessage(error),
+          })
+        }
+      }
       if (runId) {
         /**
          * This turn admitted its own run, so it records the one terminal status no other
-         * path will, after its outcome and response were saved: any failure, including
-         * a failed save, ends it as an error unless its user stopped it.
+         * path will, after its outcome and response were saved.
          */
-        cancelled = failed && isExplicitStopReason(controller.signal.reason)
-        if (failed && !cancelled) {
-          try {
-            cancelled = await wasSlackSearchTurnStopped(turnId, leaseId)
-          } catch (error) {
-            logger.warn('Slack turn Stop could not be read; recording its run as an error', {
-              turnId,
-              error: getErrorMessage(error),
-            })
-          }
-        }
         try {
           await updateRunStatus(runId, !failure ? 'complete' : cancelled ? 'cancelled' : 'error')
         } catch (error) {

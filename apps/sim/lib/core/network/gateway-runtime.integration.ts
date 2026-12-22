@@ -31,6 +31,7 @@ describe('organization gateways under the Bun runtime', () => {
         fileURLToPath(new URL('./fixtures/gateway-runtime.fixture.ts', import.meta.url)),
         String(fixture.proxyPort),
         fixture.certificatePath,
+        fixture.expiredCertificatePath,
       ],
       {
         timeout: 25_000,

@@ -55,7 +55,7 @@ export function AssistantActionReceipt({ receipt }: AssistantActionReceiptProps)
           </Chip>
         }
       >
-        <div className='flex min-w-0 flex-col gap-2 px-2 pb-2'>
+        <div className='flex min-w-0 flex-col gap-2'>
           {!expanded && presentation.primary[0] && (
             <OverflowText
               label={presentation.primary[0].value}

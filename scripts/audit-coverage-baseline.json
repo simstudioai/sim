@@ -15,7 +15,6 @@
   "POST /api/[[...segments]]",
   "POST /api/admin/mothership",
   "POST /api/auth/sso/resolve",
-  "POST /api/billing/portal",
   "POST /api/billing/update-cost",
   "POST /api/chat/[identifier]",
   "POST /api/chat/[identifier]/otp",

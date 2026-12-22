@@ -15,7 +15,6 @@ export {
   chipDropTargetSurfaceClass,
   chipFieldSurfaceClass,
   chipFieldTextClass,
-  chipFilledFillTokens,
   chipGeometryClass,
   chipHoverSurfaceClass,
   chipIconSlotClass,
@@ -129,6 +128,7 @@ export { WORDMARK_PATHS, WORDMARK_VIEW_BOX } from './sim-wordmark/paths'
 export { SimWordmark } from './sim-wordmark/sim-wordmark'
 export { Skeleton } from './skeleton/skeleton'
 export { Slider } from './slider/slider'
+export { Spinner } from './spinner/spinner'
 export { LogoPage, StatusPageContent } from './status-page/status-page'
 export { Switch } from './switch/switch'
 export { TabStripAction } from './tab-strip/action'

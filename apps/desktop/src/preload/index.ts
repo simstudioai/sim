@@ -470,6 +470,14 @@ const api: SimDesktopApi = {
         ipcRenderer.removeListener('browser-agent:scope-suspended', listener)
       }
     },
+    onPanelDisplaced: (callback: (displaced: boolean, scopeId: string) => void): (() => void) => {
+      const listener = (_event: unknown, displaced: boolean, scopeId: string) =>
+        callback(displaced, scopeId)
+      ipcRenderer.on('browser-agent:panel-displaced', listener)
+      return () => {
+        ipcRenderer.removeListener('browser-agent:panel-displaced', listener)
+      }
+    },
   },
   ...(features.terminalThemes
     ? {

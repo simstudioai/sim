@@ -29,7 +29,7 @@ export function searchRequester(principal: Principal) {
 }
 
 /** How a failed request ended. A refusal is one Sim made before doing the work asked for. */
-function searchFailureResult(error: unknown, signal?: AbortSignal): SearchRequestResult {
+export function searchFailureResult(error: unknown, signal?: AbortSignal): SearchRequestResult {
   if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) return 'cancelled'
   if (error instanceof KnowledgeUsageLimitExceededError) return 'refused'
   if (

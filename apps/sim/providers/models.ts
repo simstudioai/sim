@@ -2535,7 +2535,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     id: 'azure-anthropic',
     name: 'Azure Anthropic',
     description: 'Anthropic Claude models via Azure AI Foundry',
-    defaultModel: 'azure-anthropic/claude-sonnet-5-6',
+    defaultModel: 'azure-anthropic/claude-sonnet-5-5',
     modelPatterns: [/^azure-anthropic\//],
     icon: AzureIcon,
     isReseller: true,

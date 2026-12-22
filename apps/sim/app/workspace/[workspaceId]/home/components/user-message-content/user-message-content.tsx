@@ -5,12 +5,11 @@ import { cn } from '@sim/emcn'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 import { ContextMentionIcon } from '@/app/workspace/[workspaceId]/home/components/context-mention-icon'
 import { PageContext } from '@/app/workspace/[workspaceId]/home/components/message-content/components/page-context'
-import { ResourceMention } from '@/app/workspace/[workspaceId]/home/components/message-content/components/resource-mention'
 import { computeMentionRanges } from '@/app/workspace/[workspaceId]/home/components/user-message-content/utils'
 import type { ChatMessageContext } from '@/app/workspace/[workspaceId]/home/types'
 
 const USER_MESSAGE_CLASSES =
-  'whitespace-pre-wrap [overflow-wrap:anywhere] text-base text-[var(--text-primary)] leading-[23px] tracking-[0] antialiased'
+  'whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-5 text-[var(--text-primary)] tracking-[0] antialiased'
 
 const COMPACT_CLASSES =
   'truncate text-small leading-[20px] text-[var(--text-primary)] tracking-[0] antialiased'
@@ -34,15 +33,13 @@ function MentionHighlight({ context }: MentionHighlightProps) {
     return <PageContext snapshot={context.snapshot} label={context.label} />
   }
   return (
-    <ResourceMention
-      title={context.label ?? ''}
-      icon={
-        <ContextMentionIcon
-          context={context}
-          className='size-[12px] shrink-0 text-[var(--text-icon)]'
-        />
-      }
-    />
+    <span className='text-[var(--brand-blue)]'>
+      <ContextMentionIcon
+        context={context}
+        className='mr-[3px] inline-block size-[12px] align-[-1px]'
+      />
+      {context.label}
+    </span>
   )
 }
 

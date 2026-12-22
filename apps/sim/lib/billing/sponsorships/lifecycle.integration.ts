@@ -2060,7 +2060,10 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
 
   it('refuses the Stripe billing portal, which can cancel or change the plan', async () => {
     const team = await activeSponsoredTeam()
-    authMockFns.mockGetSession.mockResolvedValueOnce({ user: { id: team.ownerId } })
+    authMockFns.mockGetSession.mockResolvedValueOnce({
+      user: { id: team.ownerId },
+      session: { id: `session-${team.ownerId}` },
+    })
     const response = await billingPortalRoute(
       new NextRequest('http://localhost/api/billing/portal', {
         method: 'POST',
@@ -2089,7 +2092,10 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
     await expect(runIssueOperation(issued.operationId)).rejects.toThrow('Stripe unavailable')
     expect(stripeFake.state.subscriptions).toHaveLength(1)
     expect((await readRow(issued.subscriptionId)).stripeSubscriptionId).toBeNull()
-    authMockFns.mockGetSession.mockResolvedValueOnce({ user: { id: ownerId } })
+    authMockFns.mockGetSession.mockResolvedValueOnce({
+      user: { id: ownerId },
+      session: { id: `session-${ownerId}` },
+    })
     const response = await billingPortalRoute(
       new NextRequest('http://localhost/api/billing/portal', {
         method: 'POST',
@@ -2117,7 +2123,10 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
       requestedByUserId: null,
     })
     organizationIds.push(issued.organizationId)
-    authMockFns.mockGetSession.mockResolvedValueOnce({ user: { id: ownerId } })
+    authMockFns.mockGetSession.mockResolvedValueOnce({
+      user: { id: ownerId },
+      session: { id: `session-${ownerId}` },
+    })
     const response = await billingPortalRoute(
       new NextRequest('http://localhost/api/billing/portal', {
         method: 'POST',
@@ -2131,7 +2140,10 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
 
   it("refuses the owner's personal billing portal, whose customer holds the sponsorship", async () => {
     const team = await activeSponsoredTeam()
-    authMockFns.mockGetSession.mockResolvedValueOnce({ user: { id: team.ownerId } })
+    authMockFns.mockGetSession.mockResolvedValueOnce({
+      user: { id: team.ownerId },
+      session: { id: `session-${team.ownerId}` },
+    })
     const response = await billingPortalRoute(
       new NextRequest('http://localhost/api/billing/portal', {
         method: 'POST',

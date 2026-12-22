@@ -29,8 +29,12 @@ export const idempotencyServiceMockFns = {
     async (_provider: string, _identifier: string, operation: () => Promise<unknown>) => operation()
   ),
   mockExecuteOrSkipInProgress: vi.fn(
-    async (_provider: string, _identifier: string, operation: () => Promise<unknown>) => ({
-      outcome: 'resolved' as const,
+    async (
+      _provider: string,
+      _identifier: string,
+      operation: () => Promise<unknown>
+    ): Promise<{ outcome: 'resolved'; result: unknown } | { outcome: 'in-progress' }> => ({
+      outcome: 'resolved',
       result: await operation(),
     })
   ),
