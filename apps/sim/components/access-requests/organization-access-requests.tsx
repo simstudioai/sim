@@ -13,9 +13,9 @@ import type { SettingsAction } from '@/components/settings/settings-header'
 import { ACCESS_REQUEST_MAX_SEARCH_LENGTH } from '@/lib/access-requests/constants'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
   ACCESS_REQUEST_PAGE_SIZE,
   useAccessRequestSettings,

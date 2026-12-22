@@ -36,9 +36,7 @@ export function SlackSearchOnboarding({ token, userId }: SlackSearchOnboardingPr
     </Chip>
   )
   if (status.isPending)
-    return (
-      <p className='au:text-[var(--auth-secondary)] au:text-body'>Checking your connection…</p>
-    )
+    return <p className='au:text-[var(--auth-secondary)] au:text-body'>Checking your connection…</p>
   if (status.isError)
     return (
       <div className='au:flex au:flex-col au:gap-4'>

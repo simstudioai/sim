@@ -133,10 +133,7 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
         {term && rowCount === 0 ? (
           <SettingsEmptyState variant='inline'>No people matching “{term}”</SettingsEmptyState>
         ) : (
-          <SettingsList
-            title='People'
-            empty='No one is in this workspace'
-          >
+          <SettingsList title='People' empty='No one is in this workspace'>
             {members.map((member) =>
               personRow({
                 member,

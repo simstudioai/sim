@@ -25,6 +25,7 @@ import {
 import { TwoFactorQrCode } from '@/components/two-factor/qr-code'
 import { useSession } from '@/lib/auth/client'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
   useConfirmTwoFactorSetup,
   useDisableTwoFactor,
@@ -34,7 +35,6 @@ import {
   useReplaceAuthenticatorApp,
   useStartTwoFactorSetup,
 } from '@/hooks/queries/two-factor'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 
 type Dialog = 'setup' | 'regenerate' | 'replace' | 'disable'
 
@@ -89,42 +89,42 @@ export function TwoFactorSettings() {
         label='Two-factor authentication'
         accessory={enabled && <span className='text-caption text-[var(--text-muted)]'>On</span>}
       >
-          {passwordAccount.isError ? (
-            <>
-              <span role='alert' className='text-caption text-[var(--text-error)]'>
-                Couldn’t load your sign-in methods
-              </span>
-              <Chip onClick={() => void passwordAccount.refetch()}>
-                {passwordAccount.isFetching ? 'Retrying…' : 'Try again'}
-              </Chip>
-            </>
-          ) : enabled ? (
-            <>
-              <Chip onClick={() => setDialog('replace')} disabled={passwordUnknown}>
-                Change authenticator app
-              </Chip>
-              <Chip onClick={() => setDialog('regenerate')} disabled={passwordUnknown}>
-                Regenerate backup codes
-              </Chip>
-              {policy.isError && !policy.data ? (
-                <Chip onClick={() => void policy.refetch()}>
-                  {policy.isFetching ? 'Retrying…' : 'Retry policy check'}
-                </Chip>
-              ) : policyPending ? null : requiredByOrganization ? (
-                <span className='text-caption text-[var(--text-muted)]'>
-                  Required by your organization
-                </span>
-              ) : (
-                <Chip onClick={() => setDialog('disable')} disabled={passwordUnknown}>
-                  Turn off
-                </Chip>
-              )}
-            </>
-          ) : (
-            <Chip onClick={handleSetUp} disabled={passwordUnknown || startSetup.isPending}>
-              {startSetup.isPending && !dialog ? 'Setting up…' : 'Set up'}
+        {passwordAccount.isError ? (
+          <>
+            <span role='alert' className='text-caption text-[var(--text-error)]'>
+              Couldn’t load your sign-in methods
+            </span>
+            <Chip onClick={() => void passwordAccount.refetch()}>
+              {passwordAccount.isFetching ? 'Retrying…' : 'Try again'}
             </Chip>
-          )}
+          </>
+        ) : enabled ? (
+          <>
+            <Chip onClick={() => setDialog('replace')} disabled={passwordUnknown}>
+              Change authenticator app
+            </Chip>
+            <Chip onClick={() => setDialog('regenerate')} disabled={passwordUnknown}>
+              Regenerate backup codes
+            </Chip>
+            {policy.isError && !policy.data ? (
+              <Chip onClick={() => void policy.refetch()}>
+                {policy.isFetching ? 'Retrying…' : 'Retry policy check'}
+              </Chip>
+            ) : policyPending ? null : requiredByOrganization ? (
+              <span className='text-caption text-[var(--text-muted)]'>
+                Required by your organization
+              </span>
+            ) : (
+              <Chip onClick={() => setDialog('disable')} disabled={passwordUnknown}>
+                Turn off
+              </Chip>
+            )}
+          </>
+        ) : (
+          <Chip onClick={handleSetUp} disabled={passwordUnknown || startSetup.isPending}>
+            {startSetup.isPending && !dialog ? 'Setting up…' : 'Set up'}
+          </Chip>
+        )}
       </SettingsRow>
 
       {dialog === 'setup' && (

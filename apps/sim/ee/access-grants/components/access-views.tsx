@@ -194,10 +194,7 @@ export function MemberAccess({
             />
           ) : personalGrants.isPending ? null : (
             otherPersonalGrants.length > 0 && (
-              <SettingsList
-                title='Other personal grants'
-                empty='No other personal grants'
-              >
+              <SettingsList title='Other personal grants' empty='No other personal grants'>
                 {otherPersonalGrants.map((grant) => grantRow(grant, onOpenGrant))}
               </SettingsList>
             )

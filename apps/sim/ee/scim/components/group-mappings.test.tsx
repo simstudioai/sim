@@ -75,9 +75,7 @@ function trigger(label: string) {
 }
 
 async function type(value: string) {
-  const field = document.querySelector<HTMLInputElement>(
-    'input[placeholder="Search workspaces…"]'
-  )
+  const field = document.querySelector<HTMLInputElement>('input[placeholder="Search workspaces…"]')
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
   if (!field || !setter) throw new Error('Missing workspace search')
   act(() => {

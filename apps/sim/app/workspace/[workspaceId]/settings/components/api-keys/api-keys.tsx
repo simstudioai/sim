@@ -2,7 +2,16 @@
 
 import { useMemo, useState } from 'react'
 import { isGeneralApiScope, type PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
-import { ActivityRow, Badge, Chip, ChipConfirmModal, OverflowText, Switch, toast, Tooltip } from '@sim/emcn'
+import {
+  ActivityRow,
+  Badge,
+  Chip,
+  ChipConfirmModal,
+  OverflowText,
+  Switch,
+  toast,
+  Tooltip,
+} from '@sim/emcn'
 import { CircleInfo, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'

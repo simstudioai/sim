@@ -5,10 +5,10 @@ import {
   Badge,
   Chip,
   ChipCopyInput,
+  ChipDatePicker,
   ChipDropdown,
   ChipInput,
   ChipLink,
-  ChipDatePicker,
   ChipTabs,
   ChipTimePicker,
   Table,
@@ -155,10 +155,7 @@ function DateTimeRow({ label, value, onChange }: DateTimeRowProps) {
   const [date, time] = value.split('T')
   return (
     <SettingsRow label={label}>
-      <ChipDatePicker
-        value={date}
-        onChange={(nextDate) => onChange(`${nextDate}T${time}`)}
-      />
+      <ChipDatePicker value={date} onChange={(nextDate) => onChange(`${nextDate}T${time}`)} />
       <ChipTimePicker value={time} onChange={(nextTime) => onChange(`${date}T${nextTime}`)} />
     </SettingsRow>
   )
