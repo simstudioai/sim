@@ -181,6 +181,18 @@ describe('meetings', () => {
       })
     })
 
+    it('keeps the typed notes when Glean has long had no transcript for the recording', async () => {
+      glean.artifacts = [notes({ text: SUMMARY_TEXT })]
+      const { refs } = await openSession().discover('meeting', {})
+      glean.transcripts[0].problem = 'NO_INDEXED_CONTENT'
+
+      const result = await openSession().read(refs[0])
+      expect(result).toMatchObject({
+        status: 'ok',
+        item: { parts: { notes: { markdown: `${TYPED}\n\n${SUMMARY_TEXT}` } } },
+      })
+    })
+
     it('keeps what was typed before and between each of them', async () => {
       glean.chats = [{ id: 'ff', updated: '2026-03-02T10:50:00Z' }]
       const at = (minute: number) => `2026-03-02T10:${minute}:00Z`
