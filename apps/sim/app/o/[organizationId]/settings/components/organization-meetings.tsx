@@ -57,30 +57,28 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
         </SettingsRow>
       </SettingsSection>
       <SettingsSection label='Recording'>
-        <div className='flex flex-col gap-4'>
-          <SettingsRow
-            label='Remind people to let others know before recording'
-            htmlFor='meeting-consent-reminder'
-          >
-            <Switch
-              id='meeting-consent-reminder'
-              checked={settings.consentReminder}
-              onCheckedChange={(consentReminder) => void save({ consentReminder })}
-              disabled={update.isPending}
-            />
-          </SettingsRow>
-          <SettingsRow
-            label='Transcribe meetings again after they end, for a more accurate transcript'
-            htmlFor='meeting-transcript-refinement'
-          >
-            <Switch
-              id='meeting-transcript-refinement'
-              checked={settings.transcriptRefinement}
-              onCheckedChange={(transcriptRefinement) => void save({ transcriptRefinement })}
-              disabled={update.isPending}
-            />
-          </SettingsRow>
-        </div>
+        <SettingsRow
+          label='Remind people to let others know before recording'
+          htmlFor='meeting-consent-reminder'
+        >
+          <Switch
+            id='meeting-consent-reminder'
+            checked={settings.consentReminder}
+            onCheckedChange={(consentReminder) => void save({ consentReminder })}
+            disabled={update.isPending}
+          />
+        </SettingsRow>
+        <SettingsRow
+          label='Transcribe meetings again after they end, for a more accurate transcript'
+          htmlFor='meeting-transcript-refinement'
+        >
+          <Switch
+            id='meeting-transcript-refinement'
+            checked={settings.transcriptRefinement}
+            onCheckedChange={(transcriptRefinement) => void save({ transcriptRefinement })}
+            disabled={update.isPending}
+          />
+        </SettingsRow>
       </SettingsSection>
     </SettingsPanel>
   )

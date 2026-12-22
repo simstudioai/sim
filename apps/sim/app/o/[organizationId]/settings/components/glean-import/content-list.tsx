@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Checkbox, ChipLink, cn, Expandable, ExpandableContent, Label, Switch } from '@sim/emcn'
+import { Checkbox, ChipLink, cn, Expandable, ExpandableContent, Switch } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
 import type {
   GleanImport,
@@ -23,6 +23,8 @@ import {
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { SectionItems } from '@/app/o/[organizationId]/settings/components/glean-import/section-items'
 import { folderedResourceListHref } from '@/app/workspace/[workspaceId]/components/folders'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUpdateGleanImportSelection } from '@/hooks/queries/glean-import'
 
 interface DestinationProps {
@@ -116,9 +118,9 @@ function SectionRow({
   }
 
   return (
-    <li className='border-b border-[var(--border)] last:border-b-0'>
+    <li>
       <Expandable expanded={open && canChoose}>
-        <div className='flex items-start gap-2.5 px-3 py-3'>
+        <div className='flex items-start gap-2.5'>
           <Checkbox
             className='mt-0.5'
             aria-label={`Import ${label}`}
@@ -192,7 +194,7 @@ function SectionRow({
           </button>
         </div>
         {canOpen && (
-          <div className='pb-2 pl-[30px] sm:hidden'>
+          <div className='pt-2 pl-6 sm:hidden'>
             <Destination organizationId={organizationId} destination={destination}>
               {landsIn}
             </Destination>
@@ -226,7 +228,7 @@ interface ContentListProps {
 export function ContentList({ organizationId, state, report, asOf }: ContentListProps) {
   const update = useUpdateGleanImportSelection(organizationId)
   return (
-    <ul className='overflow-hidden rounded-lg border border-[var(--border)]'>
+    <ul className='flex flex-col gap-6'>
       {sectionsOf(state).map((section) => {
         const counts = report.sections.find((row) => row.section === section)
         if (!counts) return null
@@ -265,20 +267,18 @@ interface KeepImportingProps {
 export function KeepImporting({ organizationId, state }: KeepImportingProps) {
   const update = useUpdateGleanImportSelection(organizationId)
   return (
-    <div className='flex items-center justify-between gap-4 rounded-lg border border-[var(--border)] px-3 py-3'>
-      <div className='flex flex-col gap-1'>
-        <Label htmlFor='glean-keep-importing'>Keep importing</Label>
-        <p className='text-caption text-pretty text-[var(--text-muted)]'>
-          New and changed items come over{' '}
-          {describeInterval(state.syncIntervalMinutes).toLowerCase()}. Anything you deselect stays
-          out.
-        </p>
-      </div>
-      <Switch
-        id='glean-keep-importing'
-        checked={state.keepImporting}
-        onCheckedChange={(checked) => update.mutate({ body: { keepImporting: checked } })}
-      />
-    </div>
+    <SettingsSection label='Updates'>
+      <SettingsRow
+        label='Keep importing'
+        htmlFor='glean-keep-importing'
+        description={`New and changed items come over ${describeInterval(state.syncIntervalMinutes).toLowerCase()}. Anything you deselect stays out.`}
+      >
+        <Switch
+          id='glean-keep-importing'
+          checked={state.keepImporting}
+          onCheckedChange={(checked) => update.mutate({ body: { keepImporting: checked } })}
+        />
+      </SettingsRow>
+    </SettingsSection>
   )
 }

@@ -39,7 +39,7 @@ export function OrganizationSecuritySettings({
 }: OrganizationSecuritySettingsProps) {
   const { hosted, features } = useDeploymentShape()
   const sections = (
-    <div className='flex flex-col gap-8'>
+    <div className='flex flex-col gap-6'>
       {hosted || features.sessionPolicies ? (
         <SessionPolicySettings key={organizationId} organizationId={organizationId} />
       ) : null}

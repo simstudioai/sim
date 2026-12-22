@@ -1,15 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import {
-  Chip,
-  ChipConfirmModal,
-  ChipDropdown,
-  ChipModalError,
-  Label,
-  Switch,
-  toast,
-} from '@sim/emcn'
+import { Chip, ChipConfirmModal, ChipDropdown, ChipModalError, Switch, toast } from '@sim/emcn'
 import { CircleAlert } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
@@ -29,6 +21,7 @@ import {
 } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import { OrganizationContent } from '@/app/o/[organizationId]/settings/components/glean-import/organization-content'
 import { RegistrationModal } from '@/app/o/[organizationId]/settings/components/glean-import/registration-modal'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useGleanImportSettings,
@@ -70,27 +63,6 @@ export function SetupView({ organizationId, tabs, onOpenOwnImport }: SetupViewPr
         />
       ) : null}
     </SettingsPanel>
-  )
-}
-
-interface SetupRowProps {
-  title: string
-  /** The control's ID, where pressing the title should work it. */
-  htmlFor?: string
-  detail: string
-  children: ReactNode
-}
-
-/** One thing to set about Glean, with its control at the end. */
-function SetupRow({ title, htmlFor, detail, children }: SetupRowProps) {
-  return (
-    <li className='flex items-center justify-between gap-4 border-b border-[var(--border)] px-3 py-3 last:border-b-0'>
-      <div className='flex min-w-0 flex-col gap-1'>
-        <Label htmlFor={htmlFor}>{title}</Label>
-        <p className='text-caption text-pretty text-[var(--text-muted)]'>{detail}</p>
-      </div>
-      <div className='shrink-0'>{children}</div>
-    </li>
   )
 }
 
@@ -153,78 +125,74 @@ function LoadedSetup({
         {tabs}
         <RefreshFailed queries={[query, organizationImport]} />
         <SettingsSection label='Glean'>
-          <ul className='rounded-lg border border-[var(--border)]'>
-            <SetupRow
-              title='Connection'
-              detail={
-                registered
-                  ? 'Glean is set up. Members can sign in with their own account.'
-                  : "Add your company's Glean. Members can't sign in until you do."
-              }
-            >
-              {registered ? (
-                <Chip
-                  onClick={() => {
-                    remove.reset()
-                    setDialog('remove')
-                  }}
-                >
-                  Remove
-                </Chip>
-              ) : (
-                <Chip variant='primary' onClick={() => setDialog('register')}>
-                  Set up Glean
-                </Chip>
-              )}
-            </SetupRow>
-            <SetupRow
-              title='Import into Sim'
-              htmlFor='glean-import-enabled'
-              detail={describeImporting()}
-            >
-              <Switch
-                id='glean-import-enabled'
-                checked={enabled}
-                disabled={update.isPending || (!registered && !enabled)}
-                onCheckedChange={(checked) => {
-                  if (checked) return save({ enabled: true })
-                  update.reset()
-                  setDialog('off')
+          <SettingsRow
+            label='Connection'
+            description={
+              registered
+                ? 'Glean is set up. Members can sign in with their own account.'
+                : "Add your company's Glean. Members can't sign in until you do."
+            }
+          >
+            {registered ? (
+              <Chip
+                onClick={() => {
+                  remove.reset()
+                  setDialog('remove')
                 }}
-              />
-            </SetupRow>
-            <SetupRow
-              title='How often'
-              detail='New and changed items come over automatically. Members can also sync any time.'
-            >
-              <ChipDropdown
-                matchTriggerWidth={false}
-                align='end'
-                options={
-                  isOffered
-                    ? intervals
-                    : [
-                        { value: interval, label: describeInterval(syncIntervalMinutes) },
-                        ...intervals,
-                      ]
-                }
-                value={interval}
-                disabled={update.isPending}
-                onChange={(value) => save({ syncIntervalMinutes: Number(value) })}
-                aria-label='How often to import'
-              />
-            </SetupRow>
-          </ul>
-          {enabled && !personalWorkspacesEnabled && (
-            <div className='mt-3'>
-              <Notice tone='warning' icon={CircleAlert}>
-                Personal workspaces are turned off for your organization, so documents, project
-                files, agents, chats and projects only come over for members who already have one.
-                Contact support to turn them on. Everything else comes over for everyone.
-              </Notice>
-            </div>
-          )}
+              >
+                Remove
+              </Chip>
+            ) : (
+              <Chip variant='primary' onClick={() => setDialog('register')}>
+                Set up Glean
+              </Chip>
+            )}
+          </SettingsRow>
+          <SettingsRow
+            label='Import into Sim'
+            htmlFor='glean-import-enabled'
+            description={describeImporting()}
+          >
+            <Switch
+              id='glean-import-enabled'
+              checked={enabled}
+              disabled={update.isPending || (!registered && !enabled)}
+              onCheckedChange={(checked) => {
+                if (checked) return save({ enabled: true })
+                update.reset()
+                setDialog('off')
+              }}
+            />
+          </SettingsRow>
+          <SettingsRow
+            label='How often'
+            description='New and changed items come over automatically. Members can also sync any time.'
+          >
+            <ChipDropdown
+              matchTriggerWidth={false}
+              align='end'
+              options={
+                isOffered
+                  ? intervals
+                  : [
+                      { value: interval, label: describeInterval(syncIntervalMinutes) },
+                      ...intervals,
+                    ]
+              }
+              value={interval}
+              disabled={update.isPending}
+              onChange={(value) => save({ syncIntervalMinutes: Number(value) })}
+              aria-label='How often to import'
+            />
+          </SettingsRow>
         </SettingsSection>
+        {enabled && !personalWorkspacesEnabled && (
+          <Notice tone='warning' icon={CircleAlert}>
+            Personal workspaces are turned off for your organization, so documents, project files,
+            agents, chats and projects only come over for members who already have one. Contact
+            support to turn them on. Everything else comes over for everyone.
+          </Notice>
+        )}
         {/* Otherwise the notice above already says that the page did not load. */}
         {!(query.isError && organizationImport.isLoadingError) && (
           <OrganizationContent

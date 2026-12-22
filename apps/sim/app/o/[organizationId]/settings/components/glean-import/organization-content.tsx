@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipLink, Label, Spinner } from '@sim/emcn'
+import { Chip, ChipLink, Spinner } from '@sim/emcn'
 import type { GleanOrganizationImport } from '@/lib/api/contracts/glean-import'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { AddLinksModal } from '@/app/o/[organizationId]/settings/components/glean-import/add-links-modal'
@@ -13,6 +13,7 @@ import {
   describeLastRun,
   describeOutcomes,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type useGleanOrganizationImport,
@@ -35,13 +36,11 @@ export function OrganizationContent({
   return (
     <SettingsSection label='For the whole organization'>
       {query.data ? (
-        <ul className='rounded-lg border border-[var(--border)]'>
-          <GoLinksRow
-            organizationId={organizationId}
-            state={query.data}
-            onOpenOwnImport={onOpenOwnImport}
-          />
-        </ul>
+        <GoLinksRow
+          organizationId={organizationId}
+          state={query.data}
+          onOpenOwnImport={onOpenOwnImport}
+        />
       ) : query.isError ? (
         <LoadFailed
           message="Couldn't load what your organization can bring"
@@ -108,16 +107,12 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
   }
 
   return (
-    <li className='flex flex-col gap-3 border-b border-[var(--border)] px-3 py-3 last:border-b-0'>
-      <div className='flex items-center justify-between gap-4'>
-        <div className='flex min-w-0 flex-col gap-1'>
-          <Label>Go links</Label>
-          <p className='text-caption text-pretty text-[var(--text-muted)]'>{detail()}</p>
-        </div>
-        <div className='shrink-0'>{control()}</div>
-      </div>
+    <div className='flex flex-col gap-3'>
+      <SettingsRow label='Go links' description={detail()}>
+        {control()}
+      </SettingsRow>
       {last && !adding && (last.outcomes.length > 0 || last.done < last.total) && (
-        <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--border)] pt-3'>
+        <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
           <p className='text-caption text-pretty text-[var(--text-body)]'>
             {/* Otherwise the row above says it. */}
             {blocked && `${describeLastRun(last)} `}
@@ -149,6 +144,6 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
           onClose={() => setResultsOf(null)}
         />
       )}
-    </li>
+    </div>
   )
 }

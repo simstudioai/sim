@@ -25,6 +25,7 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { useSearchIntegrations } from '@/ee/sim-search/hooks/search-integrations'
 import {
@@ -208,6 +209,7 @@ function SourceDetailContent({
       {integrations.data?.find((item) => item.connectorType === connector.connectorType)
         ?.approved === false && (
         <SettingsResourceRow
+          flush
           title={`${meta?.name ?? 'This integration'} is deactivated`}
           description='Its content is unavailable in Search, Assistant, and MCP.'
         />
@@ -359,16 +361,19 @@ function SourceSettingsForm({
       {queryError}
       {connector.connectorType === 'gitlab' && (
         <SettingsResourceRow
+          flush
           title='Organization-managed GitLab'
           description='Tokens without admin access need the CSV mappings below.'
         />
       )}
-      <div className='-mx-2 flex flex-col gap-4'>
-        <ConnectorSettingsFields {...form.fieldsProps} />
-      </div>
-      <SettingsField label='Source ID'>
-        <ChipCopyInput value={connector.id} aria-label='Source ID' copyLabel='Copy source ID' />
-      </SettingsField>
+      <SettingsSection label='Configuration'>
+        <div className='-mx-2 flex flex-col gap-4'>
+          <ConnectorSettingsFields {...form.fieldsProps} />
+        </div>
+        <SettingsField label='Source ID'>
+          <ChipCopyInput value={connector.id} aria-label='Source ID' copyLabel='Copy source ID' />
+        </SettingsField>
+      </SettingsSection>
     </SourcePanel>
   )
 }

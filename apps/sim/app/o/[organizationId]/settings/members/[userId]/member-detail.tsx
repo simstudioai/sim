@@ -29,7 +29,7 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
@@ -184,39 +184,33 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
     <>
       <SettingsPanel back={back} title={displayName} description={member.email} actions={actions}>
         <SettingsSection label='Organization'>
-          <div className='grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2'>
-            <SettingsField label='Role'>
-              <div className='flex'>
-                <OrganizationRoleControl
-                  organizationId={organizationId}
-                  member={member}
-                  canManage={canManage}
-                  isSelf={isSelf}
-                />
-              </div>
-            </SettingsField>
-            {!isExternal && (
-              <SettingsField label='Access'>
-                <div className='flex'>
-                  <SeatClassControl
-                    organizationId={organizationId}
-                    member={member}
-                    canManage={canManage}
-                  />
-                </div>
-              </SettingsField>
-            )}
-            <SettingsField label={isExternal ? 'First access' : 'Joined'}>
+          <SettingsRow label='Role'>
+            <OrganizationRoleControl
+              organizationId={organizationId}
+              member={member}
+              canManage={canManage}
+              isSelf={isSelf}
+            />
+          </SettingsRow>
+          {!isExternal && (
+            <SettingsRow label='Access'>
+              <SeatClassControl
+                organizationId={organizationId}
+                member={member}
+                canManage={canManage}
+              />
+            </SettingsRow>
+          )}
+          <SettingsRow label={isExternal ? 'First access' : 'Joined'}>
+            <span className='text-sm text-[var(--text-muted)]'>
               {formatDate(new Date(member.createdAt))}
-            </SettingsField>
-            {member.suspendedAt && (
-              <SettingsField label='Status'>
-                <div className='flex'>
-                  <Badge>Deactivated by your directory</Badge>
-                </div>
-              </SettingsField>
-            )}
-          </div>
+            </span>
+          </SettingsRow>
+          {member.suspendedAt && (
+            <SettingsRow label='Status'>
+              <Badge>Deactivated by your directory</Badge>
+            </SettingsRow>
+          )}
         </SettingsSection>
 
         {canManage && (

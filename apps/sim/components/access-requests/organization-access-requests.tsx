@@ -16,6 +16,7 @@ import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   ACCESS_REQUEST_PAGE_SIZE,
   useAccessRequestSettings,
@@ -57,36 +58,40 @@ export function OrganizationAccessRequests({
     status === 'all' ? 'Requests' : `${ACCESS_REQUEST_STATUS_LABELS[status]} requests`
 
   const content = (
-    <div className='flex flex-col gap-8'>
-      {settings.isPending ? null : settings.isError ? (
-        <SettingsQueryErrorState
-          variant='inline'
-          error={settings.error}
-          fallback='Failed to load request settings'
-          isRetrying={settings.isFetching}
-          onRetry={() => void settings.refetch()}
-        />
-      ) : (
-        <SettingsRow
-          label='Allow requests'
-          htmlFor='allow-access-requests'
-          description={
-            settings.data.allowRequests === false
-              ? 'New requests and approvals are paused. You can still decline pending requests.'
-              : undefined
-          }
-        >
-          <Switch
-            id='allow-access-requests'
-            checked={settings.data.allowRequests}
-            onCheckedChange={(checked) =>
-              updateSettings.mutate(checked, {
-                onError: (error) => toast.error(error.message),
-              })
-            }
-            disabled={updateSettings.isPending}
-          />
-        </SettingsRow>
+    <div className='flex flex-col gap-6'>
+      {settings.isPending ? null : (
+        <SettingsSection label='Settings'>
+          {settings.isError ? (
+            <SettingsQueryErrorState
+              variant='inline'
+              error={settings.error}
+              fallback='Failed to load request settings'
+              isRetrying={settings.isFetching}
+              onRetry={() => void settings.refetch()}
+            />
+          ) : (
+            <SettingsRow
+              label='Allow requests'
+              htmlFor='allow-access-requests'
+              description={
+                settings.data.allowRequests === false
+                  ? 'New requests and approvals are paused. You can still decline pending requests.'
+                  : undefined
+              }
+            >
+              <Switch
+                id='allow-access-requests'
+                checked={settings.data.allowRequests}
+                onCheckedChange={(checked) =>
+                  updateSettings.mutate(checked, {
+                    onError: (error) => toast.error(error.message),
+                  })
+                }
+                disabled={updateSettings.isPending}
+              />
+            </SettingsRow>
+          )}
+        </SettingsSection>
       )}
       <div className='flex flex-col gap-4'>
         <SettingsList

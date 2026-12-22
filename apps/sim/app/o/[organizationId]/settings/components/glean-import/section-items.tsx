@@ -58,7 +58,7 @@ export function SectionItems({
   }
 
   return (
-    <div className='flex flex-col gap-2 border-t border-[var(--border)] bg-[var(--surface-2)] px-3 py-3 sm:pl-[38px]'>
+    <div className='flex flex-col gap-2 pt-3 sm:pl-6'>
       {found > FIRST_SHOWN && (
         <ChipInput
           icon={Search}

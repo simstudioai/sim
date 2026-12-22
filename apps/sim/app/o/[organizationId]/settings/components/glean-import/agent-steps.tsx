@@ -133,7 +133,7 @@ function StepList({ how, asOf, onLast, ...itemProps }: StepListProps) {
   }
 
   return (
-    <div className='flex flex-col gap-2 border-t border-[var(--border)] bg-[var(--surface-2)] px-3 py-3'>
+    <div className='flex flex-col gap-2 pt-3'>
       <p className='text-caption text-pretty text-[var(--text-muted)]'>{how}</p>
       {lists.every(({ list }) => list.isPending) ? null : (
         <ul ref={listRef} className='flex flex-col'>
@@ -184,13 +184,13 @@ function StepRow({ count, onDone, onGone, ...listProps }: StepRowProps) {
   const [open, setOpen] = useState(false)
   const { title, detail, how, done } = describeAgentStep(listProps.step, count)
   return (
-    <li ref={rowRef} className='border-b border-[var(--border)] last:border-b-0'>
+    <li ref={rowRef}>
       <Expandable expanded={open}>
         <button
           ref={toggleRef}
           type='button'
           data-step-toggle
-          className='flex w-full items-start gap-3 px-3 py-3 text-left text-sm'
+          className='flex w-full items-start gap-3 text-left text-sm'
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
@@ -252,7 +252,7 @@ export function AgentSteps({ organizationId, workspaceId, report, asOf }: AgentS
       </p>
       {steps.length > 0 && (
         <SettingsSection label='Left to do'>
-          <ul ref={listRef} className='overflow-hidden rounded-lg border border-[var(--border)]'>
+          <ul ref={listRef} className='flex flex-col gap-6'>
             {steps.map(({ step, count }) => (
               <StepRow
                 key={step}
