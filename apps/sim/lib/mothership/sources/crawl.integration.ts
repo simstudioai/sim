@@ -552,6 +552,24 @@ describe('a listing that finds less than before', () => {
     expect(row.nextSyncAt.getTime()).toBeLessThanOrEqual(confirmedAt.getTime() + 12 * HOUR_MS)
   })
 
+  it('sends a listing that finds nothing as an empty last page, once a second one agrees', async () => {
+    const ada = await addSlack()
+    slack.add({ id: 'C1', name: 'general' })
+    await list(ada)
+    expect(memory.placesOf(ada.token)).toHaveLength(1)
+    slack.channels = []
+    await list(ada)
+    expect(memory.placesOf(ada.token)).toHaveLength(1)
+    memory.requests = []
+    await list(ada)
+    const last = memory.requests
+      .flatMap(({ items }) => items)
+      .filter((item) => item.action === 'observe')
+      .at(-1)
+    expect(last).toMatchObject({ nodes: [], complete: true })
+    expect(memory.placesOf(ada.token)).toEqual([])
+  })
+
   it('takes away only what two short listings both missed', async () => {
     const ada = await addDrive()
     const every = Array.from({ length: 24 }, (_, n) =>
