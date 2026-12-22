@@ -10,7 +10,7 @@ CREATE TABLE "assistant_source_account" (
 	"next_sync_at" timestamp DEFAULT now() NOT NULL,
 	"confirmed_at" timestamp,
 	"sync_state" jsonb,
-	"removals_held" boolean DEFAULT false NOT NULL,
+	"held_run_id" text,
 	"lease_token" text,
 	"lease_expires_at" timestamp,
 	"last_used_at" timestamp,

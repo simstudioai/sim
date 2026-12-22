@@ -92,7 +92,7 @@ export async function withdrawAccount(
       epoch: generateId(),
       confirmedAt: null,
       syncState: null,
-      removalsHeld: false,
+      heldRunId: null,
     })
     .where(
       and(

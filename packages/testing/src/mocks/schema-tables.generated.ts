@@ -2853,7 +2853,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'nextSyncAt',
     'confirmedAt',
     'syncState',
-    'removalsHeld',
+    'heldRunId',
     'leaseToken',
     'leaseExpiresAt',
     'lastUsedAt',

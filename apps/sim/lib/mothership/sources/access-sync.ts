@@ -331,8 +331,12 @@ async function finishListing(
     const isOld =
       mine.confirmedAt !== null && mine.confirmedAt.getTime() < Date.now() - MAX_SYNC_INTERVAL_MS
     const keepsLeftOut = partial && !isOld
-    /** However old the evidence, most of it going waits for a second listing that agrees. */
-    const awaitsAgreement = collapsed && !mine.removalsHeld
+    /**
+     * However old the evidence, most of it going waits for a second listing: what both missed goes,
+     * and what only the first found waits on the next.
+     */
+    const agreesWith = collapsed ? mine.heldRunId : null
+    const awaitsAgreement = collapsed && !agreesWith
     const hold = missing > 0 && (keepsLeftOut || awaitsAgreement)
     if (hold)
       logger.warn('Kept what a listing did not find', {
@@ -346,19 +350,21 @@ async function finishListing(
       hold || !missing
         ? 0
         : await dropObservations(tx, row.id, {
-            notSeenIn: runId,
+            notSeenIn: agreesWith ? [runId, agreesWith] : [runId],
             limit: MAX_REMOVALS,
           })
     const settled = removed === missing
+    /** Removals too many for one listing go on in the next at once. */
+    const isCut = removed === MAX_REMOVALS
     await tx
       .update(account)
       .set({
         syncState: null,
         failureCount: 0,
-        nextSyncAt: hold || settled ? nextAfter(mine.confirmedAt, settled) : new Date(),
+        nextSyncAt: isCut ? new Date() : nextAfter(mine.confirmedAt, settled),
         ...(settled && { confirmedAt: new Date(startedAt) }),
-        /** Agreed removals too many for one listing go on in the next without waiting again. */
-        removalsHeld: hold ? awaitsAgreement && !keepsLeftOut : !settled && mine.removalsHeld,
+        /** What this listing missed and kept waits on the next, unless a partial one kept it. */
+        heldRunId: settled || (hold && keepsLeftOut) ? null : runId,
         leaseToken: null,
         leaseExpiresAt: null,
       })

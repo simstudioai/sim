@@ -11898,8 +11898,11 @@ export const assistantSourceAccount = pgTable(
     confirmedAt: timestamp('confirmed_at'),
     /** The listing in progress, resumed by the next worker. */
     syncState: jsonb('sync_state').$type<AssistantSourceSyncState>(),
-    /** The last listing lost most of what the account had, and waits for the next to agree. */
-    removalsHeld: boolean('removals_held').notNull().default(false),
+    /**
+     * The listing whose removals wait for the next to agree: one that lost most of what the account
+     * had, or whose agreed removals were too many to finish. What both miss goes.
+     */
+    heldRunId: text('held_run_id'),
     leaseToken: text('lease_token'),
     leaseExpiresAt: timestamp('lease_expires_at'),
     /** When the refresh last borrowed this account; the least recently used goes next. */

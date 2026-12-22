@@ -1592,12 +1592,11 @@
           "primaryKey": false,
           "notNull": false
         },
-        "removals_held": {
-          "name": "removals_held",
-          "type": "boolean",
+        "held_run_id": {
+          "name": "held_run_id",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": false
         },
         "lease_token": {
           "name": "lease_token",

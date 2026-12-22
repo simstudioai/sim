@@ -517,8 +517,38 @@ describe('a listing that finds less than before', () => {
     drive.files = []
     await list(ada)
     const [row] = await db.select().from(assistantSourceAccount)
-    expect(row.removalsHeld).toBe(true)
+    expect(row.heldRunId).toEqual(expect.any(String))
     expect(row.nextSyncAt.getTime()).toBeLessThanOrEqual(confirmedAt.getTime() + 12 * HOUR_MS)
+  })
+
+  it('takes away only what two short listings both missed', async () => {
+    const ada = await addDrive()
+    const every = Array.from({ length: 12 }, (_, n) =>
+      drive.addFolder({ id: `folder-${n}`, readers: [ada.credentialId] })
+    )
+    const seen = async () =>
+      (
+        await db
+          .select({ id: assistantSourceItem.externalId })
+          .from(assistantSourceObservation)
+          .innerJoin(
+            assistantSourceItem,
+            eq(assistantSourceItem.id, assistantSourceObservation.itemId)
+          )
+          .where(eq(assistantSourceObservation.accountId, ada.accountId))
+      )
+        .map(({ id }) => id)
+        .sort()
+    await list(ada)
+    drive.files = every.slice(0, 2)
+    await list(ada)
+    expect(await seen()).toHaveLength(12)
+    drive.files = every.slice(2, 4)
+    await list(ada)
+    expect(await seen()).toEqual(['folder-0', 'folder-1', 'folder-2', 'folder-3'])
+    /** What only the first found waits on the next, which misses it too. */
+    await list(ada)
+    expect(await seen()).toEqual(['folder-2', 'folder-3'])
   })
 
   it('goes on taking away what a second listing agreed on, more than one listing can', async () => {

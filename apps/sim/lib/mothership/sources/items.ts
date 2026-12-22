@@ -26,7 +26,7 @@ import {
   isNull,
   lt,
   lte,
-  ne,
+  notInArray,
   or,
   type SQL,
   sql,
@@ -317,7 +317,7 @@ export async function dropObservations(
   tx: DbOrTx,
   accountId: string,
   which:
-    { itemId: string } | { notSeenIn: string; limit: number } | { forgotten: true; limit: number }
+    { itemId: string } | { notSeenIn: string[]; limit: number } | { forgotten: true; limit: number }
 ): Promise<number> {
   const mine = eq(observation.accountId, accountId)
   const chosen =
@@ -331,7 +331,10 @@ export async function dropObservations(
               .select({ itemId: observation.itemId })
               .from(observation)
               .where(
-                and(mine, 'notSeenIn' in which ? ne(observation.runId, which.notSeenIn) : undefined)
+                and(
+                  mine,
+                  'notSeenIn' in which ? notInArray(observation.runId, which.notSeenIn) : undefined
+                )
               )
               .limit(which.limit)
           )
