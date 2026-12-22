@@ -14117,19 +14117,6 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "knowledge_connector_credential_id_credential_id_fk": {
-          "name": "knowledge_connector_credential_id_credential_id_fk",
-          "tableFrom": "knowledge_connector",
-          "tableTo": "credential",
-          "columnsFrom": [
-            "credential_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "knowledge_connector_credential_group_id_credential_group_id_fk": {
           "name": "knowledge_connector_credential_group_id_credential_group_id_fk",
           "tableFrom": "knowledge_connector",

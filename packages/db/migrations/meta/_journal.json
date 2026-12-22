@@ -3793,7 +3793,7 @@
       "idx": 542,
       "version": "7",
       "when": 1797911188333,
-      "tag": "0542_finish_permission_group_and_connector_contracts",
+      "tag": "0542_drop_permission_group_legacy_columns",
       "breakpoints": true
     }
   ]
