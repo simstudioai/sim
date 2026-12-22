@@ -7,7 +7,7 @@ import { describeError } from '@sim/utils/errors'
 import { randomInt } from '@sim/utils/random'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { compareStrings, sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
-import { and, asc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { sortAccessTokens } from '@/lib/knowledge/access/tokens'
 import type { SourceItem } from '@/lib/mothership/generated/memory-sources'
@@ -717,17 +717,23 @@ export async function saveDocument(
    * The memory may hold what is sent before its answer is back, or when none comes: kept on record
    * first, so that the document's removal goes when it does, whatever became of this save.
    */
-  if (parts.length > row.deliveredParts)
-    await db
-      .update(assistantSourceItem)
-      .set({
-        deliveredParts: sql`greatest(${assistantSourceItem.deliveredParts}, ${parts.length})`,
-      })
-      .where(eq(assistantSourceItem.id, row.id))
+  const isRaised = parts.length > row.deliveredParts
+  const keepParts = (deliveredParts: SQL | number) =>
+    db.update(assistantSourceItem).set({ deliveredParts }).where(eq(assistantSourceItem.id, row.id))
+  if (isRaised)
+    await keepParts(sql`greatest(${assistantSourceItem.deliveredParts}, ${parts.length})`)
   const size = perRequest(parts[0].length + access.join('').length)
   const outcomes: SourceOutcome[] = []
   for (let sent = 0; sent < items.length; sent += size) {
-    const answered = await deliver(row.organizationId, items.slice(sent, sent + size), signal)
+    const answered = await deliver(
+      row.organizationId,
+      items.slice(sent, sent + size),
+      signal
+    ).catch(async (error: unknown) => {
+      /** Refused outright, the first request left nothing there to take away. */
+      if (sent === 0 && isRaised && isRefusalOfItems(error)) await keepParts(row.deliveredParts)
+      throw error
+    })
     outcomes.push(...answered.values())
   }
   const { rereadMs } = provider

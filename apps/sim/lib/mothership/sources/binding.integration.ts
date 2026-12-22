@@ -6,6 +6,7 @@
 import { db } from '@sim/db'
 import {
   assistantSourceAccount,
+  assistantSourceItem,
   assistantSourceObservation,
   copilotChats,
   credential,
@@ -871,6 +872,21 @@ describe('refreshing one document', () => {
       status: 'not_available',
     })
     expect(await observations()).toEqual([])
+  })
+
+  it('keeps nothing on record of a first save the memory refused outright', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(mine)
+    memory.reject = ({ action }) => (action === 'save' ? 400 : undefined)
+    await refresh()
+    memory.reject = undefined
+    const [row] = await db
+      .select()
+      .from(assistantSourceItem)
+      .where(eq(assistantSourceItem.externalId, issue.id))
+    expect(row.deliveredParts).toBe(0)
   })
 
   it('takes away a document once it is gone though the answer to its first save was lost', async () => {
