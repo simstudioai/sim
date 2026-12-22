@@ -9,8 +9,15 @@
   font-display: block;
 }
 
+@font-face {
+  font-family: "Geist Mono";
+  src: url("./geist-mono.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 /* The web app sets these on <body> through next/font; the side panel shell sets them here. */
 :root {
   --font-geist: "Geist", ui-sans-serif, system-ui, sans-serif;
-  --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-geist-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
