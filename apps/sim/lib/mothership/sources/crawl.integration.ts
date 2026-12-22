@@ -1861,6 +1861,22 @@ describe('provider limits', () => {
     expect(wait).toBeLessThanOrEqual(120_000)
   })
 
+  it('hold off the other accounts drawing on a workspace allowance a listing was refused, and no others', async () => {
+    const [ada, bob] = [await addSlack(), await addSlack()]
+    const grace = await bind(await addPerson(organizationId), 'slack', 'T2')
+    const [one, two] = [await addDrive(), await addDrive()]
+    slack.add({ id: 'C1', name: 'general' })
+    await db.update(assistantSourceAccount).set({ nextSyncAt: new Date(0) })
+    slack.refuse = ({ url, token }) =>
+      token === ada.credentialId && url.pathname.endsWith('list') ? busy() : undefined
+    drive.refuse = ({ token }) => (token === one.credentialId ? busy() : undefined)
+    await list(ada, one)
+    const rows = await db.select().from(assistantSourceAccount)
+    const isHeld = ({ accountId }: Bound) =>
+      (rows.find(({ id }) => id === accountId)?.nextSyncAt.getTime() ?? 0) > Date.now() + 100_000
+    expect([ada, bob, grace, one, two].map(isHeld)).toEqual([true, true, false, true, false])
+  })
+
   it('stop a source at its first refusal and cost it none of its attempts', async () => {
     const people = [1, 2].map(() => addPerson(organizationId))
     const [ada, grace] = await Promise.all(

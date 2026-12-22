@@ -9,7 +9,7 @@ import { describeError } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { randomInt } from '@sim/utils/random'
-import { and, asc, count, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import {
   accountStanding,
@@ -28,6 +28,7 @@ import { dropObservations, recordNodes } from '@/lib/mothership/sources/items'
 import { SOURCE_PROVIDERS, sourceProvider } from '@/lib/mothership/sources/providers'
 import { openSourceSession } from '@/lib/mothership/sources/session'
 import {
+  sharesAllowance,
   SourceCallError,
   type SourceListing,
   type SourceProvider,
@@ -208,10 +209,12 @@ export async function syncAccountAccess(accountId: string, signal?: AbortSignal)
       provider: row.provider,
       ...(refusal ? { kind: refusal.kind, error: refusal.message } : describeError(error)),
     })
-    if (refusal?.kind === 'rate_limited')
-      return leaveUnfinished(row, {
-        nextSyncAt: new Date(Date.now() + (refusal.retryAfterMs ?? RETRY_MS)),
-      })
+    if (refusal?.kind === 'rate_limited') {
+      const nextSyncAt = new Date(Date.now() + (refusal.retryAfterMs ?? RETRY_MS))
+      /** Where accounts draw on one allowance, the others would be told the same. */
+      if (sharesAllowance(provider)) await holdOffSharing(row, nextSyncAt)
+      return leaveUnfinished(row, { nextSyncAt })
+    }
     const failureCount = row.failureCount + 1
     if (refusal?.kind === 'unauthorized' && failureCount >= MAX_FAILURES) return disconnect(row)
     await leaveUnfinished(row, {
@@ -221,6 +224,28 @@ export async function syncAccountAccess(accountId: string, signal?: AbortSignal)
       nextSyncAt: new Date(Date.now() + RETRY_MS),
     })
   }
+}
+
+/**
+ * Holds off, until the provider may be asked again, the organization's other accounts at the same
+ * provider and tenant, those no worker has now.
+ */
+async function holdOffSharing(row: SourceAccountRow, until: Date): Promise<void> {
+  const [kind, providerId, tenant] = row.accountToken.split(':')
+  await db
+    .update(account)
+    .set({ nextSyncAt: until })
+    .where(
+      and(
+        eq(account.organizationId, row.organizationId),
+        eq(account.provider, row.provider),
+        sql`starts_with(${account.accountToken}, ${`${kind}:${providerId}:${tenant}:`})`,
+        ne(account.id, row.id),
+        eq(account.status, 'active'),
+        lt(account.nextSyncAt, until),
+        or(isNull(account.leaseExpiresAt), lt(account.leaseExpiresAt, new Date()))
+      )
+    )
 }
 
 async function disconnect(row: SourceAccountRow): Promise<void> {

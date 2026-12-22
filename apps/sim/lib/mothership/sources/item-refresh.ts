@@ -46,6 +46,7 @@ import { openSourceSession } from '@/lib/mothership/sources/session'
 import {
   inheritsAccess,
   keepsDocuments,
+  sharesAllowance,
   SourceCallError,
   type SourceDocument,
   type SourceProvider,
@@ -413,10 +414,6 @@ async function passOnAccess(batch: Batch, documents: SourceItemRow[]): Promise<S
     })
   return unread
 }
-
-/** Whether a provider's connections spend allowances they share, as one workspace's or the app's. */
-const sharesAllowance = ({ budgets }: SourceProvider) =>
-  budgets.some(({ scope }) => scope !== 'account')
 
 /** What ends a whole batch rather than one item of it. */
 const isStop = (batch: Batch, error: unknown) =>
