@@ -37,9 +37,9 @@ if (webkitEndpoint !== undefined) {
     throw new Error('A remote endpoint requires explicit WebKit selection and a loopback URL')
   new URL(webkitEndpoint)
   if (
-    toRecord(createRequire(import.meta.url)('@playwright/test/package.json')).version !== '1.64.1'
+    toRecord(createRequire(import.meta.url)('@playwright/test/package.json')).version !== '1.66.1'
   )
-    throw new Error('The remote WebKit image requires Playwright 1.64.1')
+    throw new Error('The remote WebKit image requires Playwright 1.66.1')
 }
 const results: Array<{
   name: string
