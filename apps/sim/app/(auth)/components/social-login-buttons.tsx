@@ -86,12 +86,13 @@ export function SocialLoginButtons({
           ({ provider, label, icon }) => (
             <Chip
               key={provider}
+              variant='provider'
               fullWidth
               leftIcon={icon}
               disabled={disabled || loadingProvider !== null}
               onClick={() => signIn(provider, label)}
             >
-              {loadingProvider === provider ? 'Connecting...' : label}
+              {loadingProvider === provider ? 'Connecting…' : label}
             </Chip>
           )
         )}
