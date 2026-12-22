@@ -334,7 +334,7 @@ func contactValues(_ command: AppCommand) throws -> (emails: [String], phones: [
     guard emails.allSatisfy({ $0.contains("@") }) else { throw invalidCommand("Each email needs an @.") }
     return (emails, phones)
 }
-func runAppCommand(_ command: AppCommand, expected: Expectation?) throws -> [String: Any] {
+func runAppCommand(_ command: AppCommand, expected: Expectation? = nil) throws -> [String: Any] {
     switch command.name {
     case "update_reminder":
         let id = try commandText(command.id, "id", max: 256)
@@ -901,6 +901,19 @@ func focusedElement(pid: pid_t) throws -> AXUIElement {
     }
     try requireNonSecure(element)
     return element
+}
+/// The element holding keyboard focus for typing without an elementId. A key that just opened a sheet or panel, such as
+/// Go to Folder, leaves focus on its way to the new field for a moment, so this waits up to 500 ms for a text control;
+/// a secure field fails at once.
+@MainActor func focusedTextTarget(pid: pid_t) async throws -> AXUIElement {
+    for _ in 0..<10 {
+        do {
+            let focused = try focusedElement(pid: pid)
+            if takesText(focused) { return focused }
+        } catch let error as ComputerError where error.code == "element_unavailable" {}
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    return try focusedElement(pid: pid)
 }
 func axActions(_ element: AXUIElement) -> [String] {
     var names: CFArray?
@@ -2143,14 +2156,7 @@ final class Driver {
             if !pressed { try await pointerClick(p, app: app, snapshot: snapshot, button: button, count: count) }
         case "type_text", "input_sequence":
             // Without an elementId, text goes to whatever field holds keyboard focus, as a typing user's would.
-            var element = try p.elementId == nil ? focusedElement(pid: pid) : snapshot.element(p.elementId)
-            // A key that just opened a sheet or panel, such as Go to Folder, can leave focus on its way to the new field.
-            if p.elementId == nil {
-                for _ in 0..<10 where !takesText(element) {
-                    try await Task.sleep(for: .milliseconds(50))
-                    do { element = try focusedElement(pid: pid) } catch let error as ComputerError where error.code == "element_unavailable" {}
-                }
-            }
+            let element = try await p.elementId == nil ? focusedTextTarget(pid: pid) : snapshot.element(p.elementId)
             let steps = request.method == "type_text" ? [Parameters(action: "type_text", text: try required(p.text, "text"))] : try required(p.steps, "steps")
             try validateInputSteps(steps)
             let root = AXUIElementCreateApplication(pid)
