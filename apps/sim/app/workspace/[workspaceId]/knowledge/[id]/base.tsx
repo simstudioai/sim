@@ -242,7 +242,7 @@ function DocumentTagsCell({ tags }: { tags: TagValue[] }) {
         <div className='flex flex-col gap-0.5'>
           {tags.map((tag) => (
             <div key={tag.slot} className='truncate text-xs'>
-              <span className='text-[var(--text-muted)]'>{tag.displayName}:</span> {tag.value}
+              <span className='opacity-70'>{tag.displayName}:</span> {tag.value}
             </div>
           ))}
         </div>

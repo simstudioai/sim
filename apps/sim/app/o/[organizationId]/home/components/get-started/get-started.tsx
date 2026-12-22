@@ -58,7 +58,7 @@ function StepMark({ complete }: { complete: boolean }) {
           strokeWidth='1.2'
           strokeLinecap='round'
           strokeLinejoin='round'
-          className='size-[14px] text-white'
+          className='size-[14px] text-[var(--text-inverse)]'
         >
           <path d='M4.5 8.1L7 10.6L11.5 5.4' />
         </svg>
