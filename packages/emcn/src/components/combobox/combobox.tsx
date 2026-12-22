@@ -26,7 +26,7 @@ import { OverflowText } from '../overflow-text/overflow-text'
 import { Popover, PopoverAnchor, PopoverContent, PopoverScrollArea } from '../popover/popover'
 
 const comboboxVariants = cva(
-  'flex w-full rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 font-sans text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 max-md:pointer-coarse:min-h-11',
+  'flex w-full rounded-md border border-[var(--border)] bg-[var(--surface-5)] px-2 font-sans text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 max-md:pointer-coarse:min-h-11',
   {
     variants: {
       variant: {

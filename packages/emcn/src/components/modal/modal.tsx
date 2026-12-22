@@ -418,7 +418,7 @@ const ModalOverlay = React.forwardRef<
       <DialogPrimitive.Overlay
         ref={ref}
         className={cn(
-          'fixed inset-0 z-[var(--z-modal)] bg-black/10 backdrop-blur-[2px]',
+          'fixed inset-0 z-[var(--z-modal)] bg-black/20 backdrop-blur-[2px] dark:bg-black/50',
           ANIMATION_CLASSES,
           !nativeSurfaceReady && 'data-[state=open]:[animation-play-state:paused]',
           className
@@ -626,7 +626,7 @@ const ModalContent = React.forwardRef<
             className={cn(
               'pointer-events-auto flex max-h-[84vh] flex-col text-small max-md:max-h-[calc(var(--modal-viewport-height,100dvh)_-_2rem)]',
               !bare &&
-                'overflow-hidden rounded-xl bg-[var(--bg)] ring-[length:var(--border-width)] ring-foreground/10',
+                'overflow-hidden rounded-2xl bg-[var(--surface-3)] shadow-overlay ring-[length:var(--border-width)] ring-[var(--border)]',
               ANIMATION_CLASSES,
               // Times only the open/close animation. `duration-200` would also set a transition
               // duration, turning the readiness `visibility` flip into a transition that keeps the

@@ -73,6 +73,8 @@ export function ChipModalSeparator({ className }: { className?: string }) {
  * sit outside any field and therefore manage their own `mt-1 px-2`.
  */
 const CHIP_MODAL_FIELD_ERROR_CLASS = 'text-[var(--text-error)] text-caption'
+/** A dialog title: the large step at the medium weight, tracked tight as large type is. */
+const CHIP_MODAL_TITLE_CLASS = 'text-lg font-medium tracking-[-0.02em]'
 
 const CHIP_MODAL_DEFAULT_ACTION_SELECTOR =
   '[data-chip-modal-default-action]:not([disabled]):not([aria-disabled="true"])'
@@ -242,7 +244,7 @@ export const ChipModalSurface = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      'flex min-h-0 w-full flex-col rounded-xl border border-[var(--border-muted)] bg-[var(--surface-4)] p-[3px] text-small dark:bg-[var(--surface-5)]',
+      'flex min-h-0 w-full flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface-3)] text-small shadow-overlay',
       className
     )}
     onKeyDown={(event) => {
@@ -251,9 +253,7 @@ export const ChipModalSurface = React.forwardRef<
     }}
     {...props}
   >
-    <div className='flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--border-1)] bg-[var(--bg)]'>
-      {children}
-    </div>
+    <div className='flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]'>{children}</div>
   </div>
 ))
 
@@ -345,13 +345,16 @@ const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
     const dismissDisabled = useModalDismissDisabled()
     return (
       <div ref={ref} className={cn('flex flex-col', className)} {...props}>
-        <div className='flex min-w-0 items-center justify-between gap-2 px-4 pt-3'>
+        <div className='flex min-w-0 items-center justify-between gap-2 px-4 pt-4'>
           <div className='flex min-w-0 items-center gap-2'>
             {Icon ? <Icon className={chipContentIconClass} /> : null}
             {typeof children === 'string' || typeof children === 'number' ? (
-              <OverflowText label={String(children)} className={chipContentLabelClass} />
+              <OverflowText
+                label={String(children)}
+                className={cn(chipContentLabelClass, CHIP_MODAL_TITLE_CLASS)}
+              />
             ) : (
-              <span className={chipContentLabelClass}>{children}</span>
+              <span className={cn(chipContentLabelClass, CHIP_MODAL_TITLE_CLASS)}>{children}</span>
             )}
           </div>
           <Button
@@ -741,7 +744,7 @@ function ChipModalField(props: ChipModalFieldProps) {
     props.type === 'file' ||
     props.type === 'emails'
   const label = (
-    <Label htmlFor={associatesLabel ? id : undefined} className='pl-0.5 text-[var(--text-muted)]'>
+    <Label htmlFor={associatesLabel ? id : undefined} className='pl-0.5'>
       {title}
       {required && (
         <span aria-hidden className='ml-0.5 text-[var(--text-error)]'>
