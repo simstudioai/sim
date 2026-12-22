@@ -76,10 +76,12 @@ import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 import type { ChatContext } from '@/stores/panel'
 
 /** Search's onboarding list, loaded only in assistant mode, which needs Search. */
-const GetStarted = dynamic(() =>
-  import('@/app/o/[organizationId]/home/components/get-started/get-started').then(
-    (m) => m.GetStarted
-  )
+const GetStarted = dynamic(
+  () =>
+    import('@/app/o/[organizationId]/home/components/get-started/get-started').then(
+      (m) => m.GetStarted
+    ),
+  { loading: () => null }
 )
 
 export interface OrganizationSummaryRequest {

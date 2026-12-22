@@ -21,10 +21,12 @@ import {
 } from '@/hooks/queries/two-factor'
 
 /** Loaded only where session policies are offered. */
-const SessionPolicySettings = dynamic(() =>
-  import('@/ee/session-policy/components/session-policy-settings').then(
-    (m) => m.SessionPolicySettings
-  )
+const SessionPolicySettings = dynamic(
+  () =>
+    import('@/ee/session-policy/components/session-policy-settings').then(
+      (m) => m.SessionPolicySettings
+    ),
+  { loading: () => null }
 )
 
 interface OrganizationSecuritySettingsProps {

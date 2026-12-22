@@ -6,8 +6,8 @@ import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-hi
 import { isLiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
 import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
 import { SourceHistoryContext } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
-import { useRecordSearchOpen } from '@/ee/sim-search/hooks/search-activity'
-import { useRecordSearchHistory } from '@/ee/sim-search/hooks/search-history'
+import { useRecordSearchOpen } from '@/hooks/queries/search-activity'
+import { useRecordSearchHistory } from '@/hooks/queries/search-history'
 
 interface SourceHistoryProviderProps {
   organizationId: string

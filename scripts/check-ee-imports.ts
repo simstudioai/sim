@@ -17,8 +17,14 @@
  * review. A listed entry that no longer matches an import also fails, so the list can't keep
  * allowing an import that was removed.
  *
- * Type-only imports are not counted: they are erased at build time and never run. Tests, their
- * helpers and fixtures, and the app's own scripts are not counted either, since they don't ship.
+ * An entry records how the file loads the feature: `<feature>` for a static import, which runs
+ * whenever the file loads, and `<feature> (on demand)` for `import()`, which runs only when that
+ * call is reached. So turning an on-demand load into a static one changes the list and needs
+ * review too.
+ *
+ * Type-only imports are not counted, whether the whole declaration or every name in it is marked
+ * `type`: they are erased at build time and never run. Comments are ignored. Tests, their helpers
+ * and fixtures, and the app's own scripts are not counted either, since they don't ship.
  */
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
@@ -31,12 +37,25 @@ const NOT_SHIPPED =
   /(?:\.test\.|\.spec\.|\.integration\.|\.test-helpers\.|\/__tests__\/|\/__integration__\/|\/e2e\/|^apps\/sim\/scripts\/)/
 const INSIDE_EE = /^apps\/sim\/ee\//
 
-/**
- * Value imports of `@/ee/<feature>`: static imports and re-exports that are not type-only,
- * dynamic `import()` and `require()`. A `type`-only clause is filtered out below.
- */
-const EE_IMPORT =
-  /(?:\b(?:import|export)\s+(type\s+)?(?:[\w*{}\s,$]+?\s+from\s+)?|\bimport\s*\(\s*|\brequire\s*\(\s*)['"]@\/ee\/([\w-]+)[^'"]*['"]/g
+/** Static imports and re-exports, with their clause (group 1) and the feature (group 2). */
+const STATIC_IMPORT =
+  /\b(?:import|export)\s+([^;'"()]*?)\s*(?:\bfrom\s+)?['"]@\/ee\/([\w-]+)[^'"]*['"]/g
+/** `import()` and `require()` of a feature. */
+const ON_DEMAND_IMPORT = /\b(?:import|require)\s*\(\s*['"]@\/ee\/([\w-]+)[^'"]*['"]/g
+/** Block comments, and line comments that start a line or follow whitespace (not `https://`). */
+const COMMENT = /\/\*[\s\S]*?\*\/|(?:^|(?<=\s))\/\/[^\n]*/g
+
+/** Whether a static clause is erased at build time: `type ...`, or braces naming only types. */
+function isTypeOnly(clause: string): boolean {
+  if (/^type\b/.test(clause)) return true
+  const names = /^\{([^}]*)\}$/.exec(clause)?.[1]
+  if (!names) return false
+  const items = names
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+  return items.length > 0 && items.every((name) => name.startsWith('type '))
+}
 
 /** Each file outside `ee/` mapped to the enterprise features it may load, both sorted. */
 type Baseline = Record<string, string[]>
@@ -62,10 +81,13 @@ async function currentImports(): Promise<Baseline> {
     trackedSources().map(async (file) => {
       const text = await Bun.file(path.join(ROOT, file)).text()
       if (!text.includes('@/ee/')) return
+      const code = text.replace(COMMENT, '')
       const features = new Set<string>()
-      for (const match of text.matchAll(EE_IMPORT)) {
-        if (!match[1]) features.add(match[2])
+      for (const [, clause, feature] of code.matchAll(STATIC_IMPORT)) {
+        if (!isTypeOnly(clause.trim())) features.add(feature)
       }
+      for (const [, feature] of code.matchAll(ON_DEMAND_IMPORT))
+        features.add(`${feature} (on demand)`)
       if (features.size > 0) found[file] = [...features].sort()
     })
   )
@@ -82,6 +104,7 @@ const current = await currentImports()
 
 if (process.argv.includes('--update')) {
   await Bun.write(BASELINE_PATH, `${JSON.stringify(current, null, 2)}\n`)
+  spawnSync('bun', ['fmt', BASELINE_PATH], { cwd: ROOT, stdio: 'ignore' })
   console.log(`ee import baseline rewritten (${pairs(current).size} allowed imports).`)
   process.exit(0)
 }

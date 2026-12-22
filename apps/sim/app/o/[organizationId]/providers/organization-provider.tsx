@@ -1,17 +1,12 @@
 'use client'
 
 import { createContext, type ReactNode, useContext } from 'react'
-import dynamic from 'next/dynamic'
 import { useSession } from '@/lib/auth/client'
 import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
+import { SourceHistoryProvider } from '@/app/o/[organizationId]/providers/source-history-provider'
 import { SocketProvider } from '@/app/workspace/providers/socket-provider'
 import { useMothershipChatEvents } from '@/hooks/use-mothership-chat-events'
 import { useSeedDeploymentShape } from '@/hooks/use-seed-deployment-shape'
-
-/** Search's history recorder, loaded only for an organization with Search. */
-const SourceHistoryProvider = dynamic(() =>
-  import('@/ee/sim-search/components/source-history-provider').then((m) => m.SourceHistoryProvider)
-)
 
 const OrganizationContextValue = createContext<OrganizationSurfaceContext | null>(null)
 
