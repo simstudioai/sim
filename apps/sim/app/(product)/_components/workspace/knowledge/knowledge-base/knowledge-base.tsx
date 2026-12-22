@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
@@ -18,7 +18,6 @@ import {
   usePageCommands,
 } from '@/app/(product)/_components/command-menu/page-commands'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
-import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
 import { AddConnectorModal } from '@/app/(product)/_components/workspace/knowledge/add-connector-modal/add-connector-modal'
 import { AddDocumentsModal } from '@/app/(product)/_components/workspace/knowledge/add-documents-modal/add-documents-modal'
 import { BaseTagsModal } from '@/app/(product)/_components/workspace/knowledge/base-tags-modal/base-tags-modal'
@@ -41,6 +40,7 @@ import {
   TagFilter,
   type TagFilterEntry,
 } from '@/app/(product)/_components/workspace/knowledge/tag-filter/tag-filter'
+import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
   type ResourceColumn,
   type ResourceRow,
@@ -52,7 +52,7 @@ import {
   WorkspaceEmpty,
   WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
-import { useResourceListAccess } from '@/app/(product)/_lib/data/folders'
+import { useFolderMap, useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 import {
   addConnectorParser,
   type DocumentData,
@@ -86,8 +86,8 @@ import {
   useConnectorList,
   useOAuthReturnForKBConnectors,
 } from '@/app/(product)/_lib/data/knowledge/connectors'
+import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
-import { plural } from '@/app/(product)/_lib/shared/plural'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 const DOCUMENTS_PER_PAGE = 50
@@ -178,6 +178,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   const base = useKnowledgeBase(knowledgeBaseId)
   const record = useKnowledgeBaseRecord(knowledgeBaseId)
   const knowledgeBase = base.knowledgeBase
+  const folders = useFolderMap(workspaceId, 'knowledge_base').data
   useCaptureWhenReady(
     'knowledge_base_opened',
     knowledgeBase
@@ -375,38 +376,55 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         ? 'Disable'
         : 'Enable'
     const actions: MenuAction[] = []
+    const sourceUrl = document.sourceUrl
     if (!multiple) {
-      actions.push({ id: 'open', label: 'Open in new tab', onSelect: () => openInNewTab(document) })
-      const sourceUrl = document.sourceUrl
-      if (sourceUrl)
-        actions.push({
-          id: 'source',
-          label: 'Open source',
-          onSelect: () => window.open(sourceUrl, '_blank', 'noopener,noreferrer'),
-        })
       actions.push({
         id: 'rename',
         label: 'Rename',
+        icon: 'I036',
         disabled: !canEdit,
         onSelect: () => setRenaming(document),
       })
       if (canEdit)
-        actions.push({ id: 'tags', label: 'Tags', onSelect: () => setTaggingId(document.id) })
+        actions.push({
+          id: 'tags',
+          label: 'Tags',
+          icon: 'tag',
+          onSelect: () => setTaggingId(document.id),
+        })
+      if (canEdit && getDocumentIndexingStatus(document) === 'failed')
+        actions.push({ id: 'retry', label: 'Retry', icon: 'I055', onSelect: () => retry(document) })
     }
+    const enables = multiple ? disabledCount > 0 : !document.enabled
     actions.push({
       id: 'toggle',
       label: toggleLabel,
+      icon: enables ? 'eye' : 'eye-off',
       disabled: !canEdit || (!multiple && busy),
       onSelect: () => {
         if (!multiple) toggleEnabled(document)
-        else void runBulk(disabledCount > 0 ? 'enable' : 'disable')
+        else void runBulk(enables ? 'enable' : 'disable')
       },
     })
-    if (!multiple && canEdit && getDocumentIndexingStatus(document) === 'failed')
-      actions.push({ id: 'retry', label: 'Retry', onSelect: () => retry(document) })
+    if (!multiple) {
+      if (sourceUrl)
+        actions.push({
+          id: 'source',
+          label: 'Open source',
+          icon: 'I041',
+          onSelect: () => window.open(sourceUrl, '_blank', 'noopener,noreferrer'),
+        })
+      actions.push({
+        id: 'open',
+        label: 'Open in new tab',
+        icon: 'I030',
+        onSelect: () => openInNewTab(document),
+      })
+    }
     actions.push({
       id: 'delete',
       label: multiple ? `Delete ${selectedCount.toLocaleString(LOCALE)} items` : 'Delete',
+      icon: 'trash',
       destructive: true,
       separatorBefore: true,
       disabled: !canEdit || (!multiple && document.processingStatus === 'processing'),
@@ -500,14 +518,15 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   const baseActions: MenuAction[] = []
   if (canEdit) {
     baseActions.push(
-      { id: 'rename', label: 'Rename', onSelect: () => setRenamingBase(true) },
-      { id: 'tags', label: 'Edit tags', onSelect: () => setTagsOpen(true) }
+      { id: 'rename', label: 'Rename', icon: 'I036', onSelect: () => setRenamingBase(true) },
+      { id: 'tags', label: 'Edit tags', icon: 'tag', onSelect: () => setTagsOpen(true) }
     )
   }
   if (canDeleteBase)
     baseActions.push({
       id: 'delete',
       label: 'Delete',
+      icon: 'trash',
       destructive: true,
       separatorBefore: true,
       onSelect: () => setDeletingBase(true),
@@ -518,6 +537,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
       (direction, index) => ({
         id: `${group.column}-${direction}`,
         label: group[direction],
+        icon: direction === 'asc' ? 'I023' : 'I102',
         headingBefore: index === 0 ? group.heading : undefined,
         checked: sort.sort === group.column && sort.dir === direction,
         onSelect: () => {
@@ -526,6 +546,20 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         },
       })
     )
+  )
+
+  const trail = (
+    <Breadcrumbs
+      label='Location'
+      items={[
+        ...folderTrail({
+          rootLabel: 'Knowledge bases',
+          chain: folderChain(folders, knowledgeBase?.folderId),
+          hrefFor: (folderId) => knowledgeListHref(workspaceId, folderId, hrefFor),
+        }),
+        ...(knowledgeBase ? [{ id: knowledgeBaseId, label: knowledgeBase.name }] : []),
+      ]}
+    />
   )
 
   const controls = (
@@ -564,50 +598,40 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
           }}
         />
       )}
-      <Menu label='Sort documents' icon='I050' triggerSize='default' actions={sortActions} />
+      <Menu
+        label='Sort documents'
+        icon='I050'
+        triggerSize='default'
+        triggerText='Sort'
+        actions={sortActions}
+      />
+      {baseActions.length > 0 && (
+        <Menu
+          label='Knowledge base options'
+          icon='I108'
+          triggerSize='default'
+          actions={baseActions}
+        />
+      )}
+      {canExport && (
+        <Button iconLeft='I049' onClick={() => downloadKnowledgeBaseExport(knowledgeBaseId)}>
+          Export
+        </Button>
+      )}
+      {canAddConnector && canEdit && (
+        <Button
+          iconLeft='I074'
+          onClick={() => void setAddConnector('', { history: 'replace', scroll: false })}
+        >
+          New connector
+        </Button>
+      )}
+      {canUploadDocuments && canEdit && (
+        <Button iconLeft='I117' onClick={() => setUploading(true)}>
+          New documents
+        </Button>
+      )}
     </ControlBar>
-  )
-
-  const subject = knowledgeBase && (
-    <DirectorySubject
-      leading={<Icon name='I082' />}
-      title={knowledgeBase.name}
-      detail={
-        knowledgeBase.docCount === undefined
-          ? undefined
-          : plural(knowledgeBase.docCount, 'document')
-      }
-      actions={
-        <>
-          {canExport && (
-            <Button iconLeft='I049' onClick={() => downloadKnowledgeBaseExport(knowledgeBaseId)}>
-              Export
-            </Button>
-          )}
-          {canAddConnector && canEdit && (
-            <Button
-              iconLeft='I074'
-              onClick={() => void setAddConnector('', { history: 'replace', scroll: false })}
-            >
-              New connector
-            </Button>
-          )}
-          {canUploadDocuments && canEdit && (
-            <Button iconLeft='I117' onClick={() => setUploading(true)}>
-              New documents
-            </Button>
-          )}
-          {baseActions.length > 0 && (
-            <Menu
-              label='Knowledge base options'
-              icon='I108'
-              triggerSize='default'
-              actions={baseActions}
-            />
-          )}
-        </>
-      }
-    />
   )
 
   const documentsRead = list.error ? (
@@ -635,13 +659,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
 
   return (
     <>
-      <WorkspaceRecordPage
-        back={{ href: knowledgeListHref(workspaceId, knowledgeBase?.folderId ?? null, hrefFor) }}
-        subject={subject}
-        controls={controls}
-        read={record.read}
-        layout='fill'
-      >
+      <WorkspaceRecordPage trail={trail} controls={controls} read={record.read} layout='fill'>
         <div className={styles.frame}>
           <div className={styles.split}>
             <div

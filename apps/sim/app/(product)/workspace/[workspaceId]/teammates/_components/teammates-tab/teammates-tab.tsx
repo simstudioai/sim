@@ -218,23 +218,29 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
 
   const rowActions = (teammate: Teammate): MenuAction[] => {
     const { invitationId, token, userId } = teammate
-    const actions: MenuAction[] = [
-      { id: 'copy-email', label: 'Copy email', onSelect: () => void copy(teammate.email) },
-    ]
-    if (canManage && invitationId) {
-      actions.push(
+    const copyEmail: MenuAction = {
+      id: 'copy-email',
+      label: 'Copy email',
+      icon: 'I006',
+      onSelect: () => void copy(teammate.email),
+    }
+    if (canManage && invitationId)
+      return [
         {
           id: 'resend',
           label: 'Resend invite',
+          icon: 'I065',
           onSelect: () =>
             void reportFailure(
               resendInvitation.mutateAsync({ invitationId, workspaceId }),
               "Couldn't resend the invite"
             ),
         },
+        copyEmail,
         {
           id: 'copy-link',
           label: 'Copy invite link',
+          icon: 'I006',
           disabled: !token,
           onSelect: () => {
             if (token) void copy(`${window.location.origin}/invite/${invitationId}?token=${token}`)
@@ -243,24 +249,27 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
         {
           id: 'revoke',
           label: 'Revoke invite',
+          icon: 'I105',
           destructive: true,
           separatorBefore: true,
           onSelect: () => setRemoving([teammate]),
-        }
-      )
-    }
-    if (canManage && userId && userId !== viewerId) {
-      actions.push({
-        id: 'remove',
-        label: 'Remove',
-        destructive: true,
-        separatorBefore: true,
-        disabled: teammate.removalLockReason !== null,
-        disabledReason: teammate.removalLockReason ?? undefined,
-        onSelect: () => setRemoving([teammate]),
-      })
-    }
-    return actions
+        },
+      ]
+    if (canManage && userId && userId !== viewerId)
+      return [
+        copyEmail,
+        {
+          id: 'remove',
+          label: 'Remove',
+          icon: 'I105',
+          destructive: true,
+          separatorBefore: true,
+          disabled: teammate.removalLockReason !== null,
+          disabledReason: teammate.removalLockReason ?? undefined,
+          onSelect: () => setRemoving([teammate]),
+        },
+      ]
+    return [copyEmail]
   }
 
   // Invite says plainly when it cannot run; where a plan limit closes it, the plans take its place.
@@ -295,6 +304,7 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
       <DataTable
         title='Teammates'
         titleHidden
+        bounded
         rowActions
         virtualized
         loadMore={list.loadMore}

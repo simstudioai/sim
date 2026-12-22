@@ -6,6 +6,13 @@
   min-inline-size: 0;
   border-radius: var(--radius-control);
 }
+/* A bounded list fills the page below its line, and only its rows scroll. */
+.area[data-bounded] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
 /* A drag over the list's background files into the open folder. */
 .area[data-drop-target] {
   background: var(--color-subtle);

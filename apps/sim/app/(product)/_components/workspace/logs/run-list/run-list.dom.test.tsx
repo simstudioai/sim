@@ -41,7 +41,9 @@ let root: Root
 
 beforeEach(() => {
   stubResizeObserver()
-  // jsdom lays nothing out; a mounted row measures as a real control-height run row does.
+  // jsdom lays nothing out: the rows' scroller measures as the page height it fills, and a mounted
+  // row as a real control-height run row does.
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(960)
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
     this: HTMLElement
   ) {

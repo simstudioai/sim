@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
@@ -13,7 +14,6 @@ import { usePageCommands } from '@/app/(product)/_components/command-menu/page-c
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import {
   descendantIndex,
-  folderHoldings,
   folderLocation,
   folderPath,
   folderRowId,
@@ -27,6 +27,7 @@ import {
 } from '@/app/(product)/_components/workspace/resource-table/folder-tree'
 import {
   folderHref,
+  folderTrail,
   sortActions,
 } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
@@ -50,7 +51,7 @@ import {
 import {
   LiveWorkspacePage,
   useWorkspaceNavigation,
-  WorkspaceFolderPage,
+  WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
@@ -84,6 +85,7 @@ import {
 } from '@/app/(product)/_lib/data/workflows'
 import { useDownloadWorkflowCode } from '@/app/(product)/_lib/data/workflows/code'
 import { platformHref } from '@/app/(product)/_lib/navigation'
+import { copyIdAction, openInNewTabAction, pinAction } from '@/app/(product)/_lib/shared/row-links'
 import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 
 const ROOT_LABEL = 'Workflows'
@@ -469,10 +471,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   const togglePin = (resourceType: 'workflow' | 'folder', id: string, pinned: boolean) =>
     (pinned ? unpinItem : pinItem).mutate({ workspaceId, resourceType, resourceId: id })
 
-  const copyId = (id: string) => {
-    void navigator.clipboard.writeText(id).catch(() => toast.error('Failed to copy ID'))
-  }
-
   const toggleWorkflowLock = (workflow: WorkflowMetadata) => {
     if (isFolderOrAncestorLocked(workflow.folderId, folderMap)) return
     updateWorkflow.mutate(
@@ -528,7 +526,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     return {
       id: 'delete',
       label,
-      icon: 'I061',
+      icon: 'trash',
       destructive: true,
       separatorBefore: true,
       disabled: !canEdit || blocked !== undefined || options.pending,
@@ -541,7 +539,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     ({
       id: 'move',
       label: selectionAction('Move', folderIds.length + workflowIds.length, 'Move to'),
-      icon: 'I100',
+      icon: 'arrow-right',
       children: moveDestinations({
         folders,
         rootLabel: ROOT_LABEL,
@@ -557,7 +555,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     const count = selection.selected.size
     const exportable = hasExportable(resourceIds, folderIds)
     return [
-      ...(canEdit ? [selectionMove(folderIds, resourceIds)] : []),
       {
         id: 'duplicate',
         label: selectionAction('Duplicate', count),
@@ -570,6 +567,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
             : undefined,
         onSelect: () => void ops.duplicate(resourceIds, folderIds),
       },
+      ...(canEdit ? [selectionMove(folderIds, resourceIds)] : []),
       {
         id: 'export',
         label: selectionAction('Export', count),
@@ -587,13 +585,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     const locked = isWorkflowEffectivelyLocked(workflow, folderMap)
     const inherited = isFolderOrAncestorLocked(workflow.folderId, folderMap)
     return [
-      {
-        id: 'open-new-tab',
-        label: 'Open in new tab',
-        icon: 'I030',
-        // A new window takes the URL as written, so it needs the base path the router adds.
-        onSelect: () => void window.open(editorHref(workflow.id), '_blank'),
-      },
+      pinAction(pinned, () => togglePin('workflow', workflow.id, pinned)),
       {
         id: 'rename',
         label: 'Rename',
@@ -602,12 +594,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         disabledReason: canEdit && locked ? 'Unlock it to rename it' : undefined,
         onSelect: () => listRename.startRename(workflow.id, workflow.name),
       },
-      lockActions({
-        locked,
-        inherited,
-        noun: 'workflow',
-        onToggle: () => toggleWorkflowLock(workflow),
-      }),
       {
         id: 'duplicate',
         label: 'Duplicate',
@@ -619,6 +605,13 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
             : undefined,
         onSelect: () => void ops.duplicate([workflow.id], []),
       },
+      ...(canEdit && !locked ? [selectionMove([], [workflow.id])] : []),
+      lockActions({
+        locked,
+        inherited,
+        noun: 'workflow',
+        onToggle: () => toggleWorkflowLock(workflow),
+      }),
       {
         id: 'export',
         label: 'Export',
@@ -633,14 +626,8 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         disabled: downloadCode.isDownloading,
         onSelect: () => void downloadCode.downloadWorkflowCode(workflow),
       },
-      ...(canEdit && !locked ? [selectionMove([], [workflow.id])] : []),
-      {
-        id: 'pin',
-        label: pinned ? 'Unpin' : 'Pin',
-        icon: 'I131',
-        onSelect: () => togglePin('workflow', workflow.id, pinned),
-      },
-      { id: 'copy-id', label: 'Copy ID', icon: 'I006', onSelect: () => copyId(workflow.id) },
+      copyIdAction(workflow.id),
+      openInNewTabAction(editorHref(workflow.id)),
       deleteAction([workflow.id], [], 'Delete'),
     ]
   }
@@ -654,16 +641,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     const exportable = nonEmptyFolders.has(folder.id)
     const lockedReason = canEdit && locked ? 'Unlock the folder first' : undefined
     return [
-      ...(inList
-        ? [
-            {
-              id: 'open',
-              label: 'Open',
-              icon: 'eye' as const,
-              onSelect: () => openFolder(folder.id),
-            },
-          ]
-        : []),
+      pinAction(pinned, () => togglePin('folder', folder.id, pinned)),
       {
         id: 'rename',
         label: 'Rename',
@@ -695,7 +673,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
             },
           ]
         : []),
-      lockActions({ locked, inherited, noun: 'folder', onToggle: () => toggleFolderLock(folder) }),
       {
         id: 'duplicate',
         label: 'Duplicate',
@@ -710,6 +687,8 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
               : undefined,
         onSelect: () => void ops.duplicate([], [folder.id]),
       },
+      ...(inList && canEdit && !locked ? [selectionMove([folder.id], [])] : []),
+      lockActions({ locked, inherited, noun: 'folder', onToggle: () => toggleFolderLock(folder) }),
       {
         id: 'export',
         label: 'Export',
@@ -718,14 +697,8 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         disabledReason: canEdit && !exportable ? 'This folder has no workflows' : undefined,
         onSelect: () => void exportWorkflows([], [folder.id]),
       },
-      ...(inList && canEdit && !locked ? [selectionMove([folder.id], [])] : []),
-      {
-        id: 'pin',
-        label: pinned ? 'Unpin' : 'Pin',
-        icon: 'I131',
-        onSelect: () => togglePin('folder', folder.id, pinned),
-      },
-      { id: 'copy-id', label: 'Copy ID', icon: 'I006', onSelect: () => copyId(folder.id) },
+      copyIdAction(folder.id),
+      ...(inList ? [openInNewTabAction(hrefFor(folder.id))] : []),
       deleteAction([], [folder.id], 'Delete', { openFolder: inList ? undefined : folder }),
     ]
   }
@@ -832,6 +805,14 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort })}
       />
+      {currentFolder && (
+        <Menu
+          label='Folder options'
+          icon='I108'
+          triggerSize='default'
+          actions={folderActions(currentFolder, false)}
+        />
+      )}
       {canEdit && (
         <Button
           disabled={currentLocked || ops.isImporting}
@@ -886,6 +867,17 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   const nameMax = editingKind === 'folder' ? FOLDER_NAME_MAX : WORKFLOW_NAME_MAX
   const bulk = splitRowIds(selection.selected)
 
+  const trail = currentFolder && (
+    <Breadcrumbs
+      label='Location'
+      items={folderTrail({
+        rootLabel: ROOT_LABEL,
+        chain: folderPath(folderById, currentFolder.id),
+        hrefFor,
+        drop: drag.crumb,
+      })}
+    />
+  )
   const listPage = (
     <>
       <GlobalCommandsProvider>
@@ -896,6 +888,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         />
       </GlobalCommandsProvider>
       <ResourceTable
+        bounded
         label='Workflows'
         columns={columns}
         rows={rows}
@@ -991,22 +984,9 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     </>
   )
   return currentFolder ? (
-    <WorkspaceFolderPage
-      folder={{ name: currentFolder.name, actions: folderActions(currentFolder, false) }}
-      detail={folderHoldings({
-        folderId: currentFolder.id,
-        folders,
-        items: workflows,
-        noun: 'workflow',
-      })}
-      back={{
-        href: hrefFor(currentFolder.parentId ?? null),
-        drop: drag.crumb(currentFolder.parentId ?? null),
-      }}
-      read={read}
-    >
+    <WorkspaceRecordPage trail={trail} controls={null} read={read} layout='fill'>
       {listPage}
-    </WorkspaceFolderPage>
+    </WorkspaceRecordPage>
   ) : (
     <LiveWorkspacePage
       workspaceId={workspaceId}

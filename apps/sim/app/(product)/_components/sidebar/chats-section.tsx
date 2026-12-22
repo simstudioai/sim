@@ -8,12 +8,12 @@ import { Section } from '@sim/emcn/section'
 import { FailureNotice } from '@sim/emcn/status'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { SidebarSortMenu } from '@/app/(product)/_components/sidebar/collection-order'
-import { linkMenuActions, pinAction } from '@/app/(product)/_components/sidebar/row-links'
 import styles from '@/app/(product)/_components/sidebar/sidebar.module.css'
 import { useSidebarLayout } from '@/app/(product)/_components/sidebar/sidebar-layout'
 import type { ShellActions, ShellChat } from '@/app/(product)/_lib/data/models/shell'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { openInNewTabAction, pinAction } from '@/app/(product)/_lib/shared/row-links'
 import type { ShellQueryStatus } from '@/app/(product)/_lib/shared/shell'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
@@ -39,7 +39,7 @@ type ChatEdit = { kind: 'rename' | 'archive'; chat: ShellChat }
 
 /**
  * The sidebar's Chats (docs/platform-brief.md L169, L185–197): every chat as a full-width button
- * with Pin, Rename, Mark unread, Copy link, Open in new tab and Archive behind its options.
+ * with Pin, Rename, Mark unread, Open in new tab and Archive behind its options.
  */
 export function ChatsSection({ chats, status, activeChat, actions, navigate }: ChatsSectionProps) {
   const hrefFor = usePlatformHref()
@@ -51,7 +51,7 @@ export function ChatsSection({ chats, status, activeChat, actions, navigate }: C
   function options(chat: ShellChat, href: string): MenuAction[] {
     const { setPinned, setRead } = actions
     return [
-      pinAction(chat, setPinned),
+      pinAction(Boolean(chat.isPinned), () => setPinned(chat.id, !chat.isPinned)),
       {
         id: 'rename',
         label: 'Rename',
@@ -68,7 +68,7 @@ export function ChatsSection({ chats, status, activeChat, actions, navigate }: C
             } satisfies MenuAction,
           ]
         : []),
-      ...linkMenuActions(href),
+      openInNewTabAction(href),
       {
         id: 'archive',
         destructive: true,

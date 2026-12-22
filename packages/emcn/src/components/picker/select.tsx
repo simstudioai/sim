@@ -114,7 +114,7 @@ export function Select<Value extends string = string>({
               data-elevation='menu'
             >
               <BaseSelect.List ref={scrollRef} className={popup.list}>
-                {options.map(({ value, label: text, disabled, disabledReason }) => {
+                {options.map(({ value, label: text, leading, disabled, disabledReason }) => {
                   const item = (
                     <BaseSelect.Item
                       key={value}
@@ -123,6 +123,7 @@ export function Select<Value extends string = string>({
                       className={popup.item}
                       data-type='T043'
                     >
+                      {leading}
                       <BaseSelect.ItemText className={popup.label}>
                         <OverflowText text={text} />
                       </BaseSelect.ItemText>

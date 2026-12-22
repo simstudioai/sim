@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { DataTable } from '@sim/emcn/data-display'
-import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { DateRangePicker } from '@sim/emcn/picker/date-picker'
@@ -31,6 +30,7 @@ import {
   useRevealRow,
 } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
 import { platformHref } from '@/app/(product)/_lib/navigation'
+import { copyIdAction, copyLinkAction } from '@/app/(product)/_lib/shared/row-links'
 import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 import type { RunSummary, TabWorkspace } from '@/app/(product)/_lib/shared/workspace-records'
 import {
@@ -67,12 +67,11 @@ export interface RunFilterOption {
   label: string
 }
 
-/** A row's own commands, around the copy actions every row has. */
+/** What one run offers beyond the filter and copy actions every row has. */
 export interface RunRowActions {
-  /** Retry or stop the run, first in the menu. */
-  commands: readonly MenuAction[]
-  /** Open its workflow or snapshot, after the copy actions. */
-  links: readonly MenuAction[]
+  retry?: MenuAction
+  openWorkflow?: MenuAction
+  stop?: MenuAction
 }
 
 interface RunListProps {
@@ -117,7 +116,6 @@ export function RunList({
   costHidden = false,
 }: RunListProps) {
   const { search } = useWorkspaceNavigation()
-  const { copy } = useClipboard()
   /** Custom range was chosen: its picker shows, and stays until another period replaces it. */
   const [customChosen, setCustomChosen] = useState(false)
   const [choosingRange, setChoosingRange] = useState(false)
@@ -149,26 +147,12 @@ export function RunList({
     })
   }
 
-  /** Legacy's row menu: the run's commands, its ID and link, where it opens, then the page's filters. */
+  /** In every row menu's order: the run's commands, its copies, where it opens, then what ends it. */
   function rowMenu(run: RunSummary): readonly MenuAction[] {
-    const own = rowActions?.(run)
+    const { retry, openWorkflow, stop } = rowActions?.(run) ?? {}
     const filteredByThis = view.workflow.length === 1 && view.workflow[0] === run.workflow.id
     return [
-      ...(own?.commands ?? []),
-      {
-        id: 'copy-id',
-        label: 'Copy run ID',
-        icon: 'I006',
-        separatorBefore: Boolean(own?.commands.length),
-        onSelect: () => void copy(run.id),
-      },
-      {
-        id: 'copy-link',
-        label: 'Copy link',
-        icon: 'link',
-        onSelect: () => void copy(new URL(runPath(run.id), window.location.origin).href),
-      },
-      ...(own?.links ?? []),
+      ...(retry ? [retry] : []),
       ...(filteredByThis
         ? []
         : [
@@ -176,7 +160,6 @@ export function RunList({
               id: 'filter-workflow',
               label: 'Filter by workflow',
               icon: 'filter' as const,
-              separatorBefore: true,
               disabled: !run.workflow.id,
               onSelect: () => void setView({ workflow: [run.workflow.id] }),
             },
@@ -187,16 +170,25 @@ export function RunList({
               id: 'clear-filters',
               label: 'Clear filters',
               icon: 'I105' as const,
-              separatorBefore: filteredByThis,
               onSelect: clearFilters,
             },
           ]
         : []),
+      copyIdAction(run.id, 'Copy run ID'),
+      copyLinkAction(runPath(run.id)),
+      ...(openWorkflow ? [openWorkflow] : []),
+      ...(stop ? [{ ...stop, separatorBefore: true }] : []),
     ]
   }
 
   const selectedRun = runs.find((run) => run.id === selectedIds[0])
   const selectedActions = selectedRun && rowActions?.(selectedRun)
+  /** A toolbar runs from the most destructive on the left, so Stop leads (L586). */
+  const toolbarActions = [
+    selectedActions?.stop,
+    selectedActions?.retry,
+    selectedActions?.openWorkflow,
+  ].filter((action) => action !== undefined)
 
   const filters = (
     <div className={styles.filters}>
@@ -300,6 +292,7 @@ export function RunList({
       <DataTable
         title='Runs'
         titleHidden
+        bounded
         empty={read?.status === 'pending' ? '' : filtered ? 'No matching runs' : 'No runs yet'}
         toolbarEnd={controls}
         virtualized={{ keepRowId: revealedRun, onRowsInView }}
@@ -312,9 +305,9 @@ export function RunList({
                 selectedIds: selectedRun ? [selectedRun.id] : [],
                 onChange: setSelectedIds,
                 rowLabel: (row) => `the ${String(row.values.workflow ?? '')} run`,
-                actions: selectedActions && (
+                actions: toolbarActions.length > 0 && (
                   <>
-                    {[...selectedActions.commands, ...selectedActions.links].map((action) =>
+                    {toolbarActions.map((action) =>
                       action.children ? null : (
                         <Button
                           key={action.id}

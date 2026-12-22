@@ -72,7 +72,7 @@ test('navigation lists what the surface grants, and leaves for legacy routes in 
 
   await nav.getByRole('link', { name: 'Home', exact: true }).click({ button: 'right' })
   await expect(page.getByRole('menuitem', { name: 'Open in new tab' })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: 'Copy link' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Copy link' })).toHaveCount(0)
   await page.keyboard.press('Escape')
 })
 

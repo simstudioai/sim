@@ -1,21 +1,14 @@
 'use client'
 
-import { type ComponentProps, createContext, type ReactNode, useContext, useMemo } from 'react'
+import { createContext, type ReactNode, useContext, useMemo } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { Icon } from '@sim/emcn/icon'
-import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
 import { DestinationTabs } from '@sim/emcn-platform/destination-tabs'
-import { PageColumn } from '@sim/emcn-platform/page-column'
+import { PageColumn, PageOverflow } from '@sim/emcn-platform/page-column'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
-import {
-  DirectoryBack,
-  type DirectoryBackDrop,
-  DirectoryHeading,
-  DirectorySubject,
-} from '@/app/(product)/_components/resource-directory/resource-directory'
+import { DirectoryHeading } from '@/app/(product)/_components/resource-directory/resource-directory'
 import styles from '@/app/(product)/_components/workspace/workspace-page/workspace-page.module.css'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import {
@@ -106,8 +99,9 @@ interface WorkspacePageProps {
    */
   layout?: 'page' | 'fill' | 'canvas'
   /**
-   * The content is a DataTable whose toolbar is the tab's control bar, so it follows the tabs at the
-   * control bar's gap rather than a section's.
+   * The content is a `bounded` DataTable whose toolbar is the tab's control bar: it follows the tabs
+   * at the control bar's gap rather than a section's, and the page holds still while the table
+   * scrolls its own rows.
    */
   table?: boolean
   /** The tab's content; a tab whose sections are still to come has none. */
@@ -129,6 +123,7 @@ export function WorkspacePage({
 }: WorkspacePageProps) {
   const hrefFor = usePlatformHref()
   const scrollMemory = useScrollMemory<HTMLElement>()
+  const tableScrollMemory = useScrollMemory<HTMLDivElement>({ ready: read.status === 'ready' })
   const embedded = useEmbeddedWorkspacePage()
   const destinations = workspaceTabs(useWorkspaceDataMode()).map((tab) => ({
     section: tab.section,
@@ -179,14 +174,16 @@ export function WorkspacePage({
         <div className={styles.canvasContent}>{content}</div>
       </main>
     )
-  if (layout === 'fill')
+  if (layout === 'fill' || table)
     return (
       <PageColumn>
         <main className={styles.page} data-bounded=''>
           {heading}
           <div className={styles.body} data-table={table ? '' : undefined}>
             {toolbar}
-            <div className={styles.fillContent}>{content}</div>
+            <div ref={table ? tableScrollMemory : undefined} className={styles.fillContent}>
+              {content}
+            </div>
           </div>
         </main>
       </PageColumn>
@@ -205,47 +202,42 @@ export function WorkspacePage({
 }
 
 interface WorkspaceRecordPageProps {
+  /** Where the record sits, its `Breadcrumbs`, on the line a tab's heading takes. */
+  trail: ReactNode
   /**
-   * Where Back goes, the list or folder holding the record, and what runs first, such as asking
-   * before unsaved changes are lost. A chat panel tab draws no Back.
-   */
-  back: Extract<ComponentProps<typeof DirectoryBack>, { href: string }>
-  /** The record as a read-only `DirectorySubject`, its actions on the right. */
-  subject: ReactNode
-  /**
-   * The record's control bar, beneath the subject: filters, sort and the content's own actions.
-   * Content that is a DataTable brings its own toolbar as the control bar and passes none.
+   * The record's control bar beneath its trail: its search and chips, then every control and action
+   * on the right. A folder's list brings its own toolbar there and passes none.
    */
   controls: ReactNode
-  /** The record's read; the subject, controls and content paint together once it is ready. */
+  /** The record's read; the trail, the controls and the content paint together once it is ready. */
   read: WorkspaceRead
   /**
-   * `page` scrolls with the shell. `fill` bounds the content to the space below the controls, in
-   * the column; `canvas` does the same across the pane's full width, for a working surface such as
-   * a table grid.
+   * The page never scrolls: `fill` bounds the content to the column below the controls, for a view
+   * that scrolls itself, and `canvas` does the same across the pane's full width, for a working
+   * surface such as a table grid or the workflow canvas.
    */
-  layout: 'page' | 'fill' | 'canvas'
+  layout: 'fill' | 'canvas'
   children: ReactNode
 }
 
 /**
- * A workspace record (a table, a knowledge base, a document, a folder) as a details page, as Connect's are
- * (docs/platform-brief.md L405–407): Back at page-y where a tab's heading sits, so nothing above
- * the content moves between a list and its record, then the record's subject row and its control
- * bar, `--gap-block` apart, then its content. The subject, controls and content paint together
- * when the read settles, so the controls never shift down under a late subject.
+ * A workspace record (a table, a knowledge base, a document, a file, a folder, a workflow) opened
+ * from its list (docs/platform-brief.md L405–407): its trail at page-y where a details page's Back
+ * sits, `--gap-block` above its controls as Back is above what follows it, then the record filling
+ * the rest of the window. Only the record's own view scrolls, so the trail and controls hold their
+ * place.
  */
 export function WorkspaceRecordPage({
-  back,
-  subject,
+  trail,
   controls,
   read,
   layout,
   children,
 }: WorkspaceRecordPageProps) {
-  const scrollMemory = useScrollMemory<HTMLElement>()
   const embedded = useEmbeddedWorkspacePage()
   const ready = read.status === 'ready'
+  const scrollMemory = useScrollMemory<HTMLDivElement>({ ready })
+  const location = ready && <PageOverflow>{trail}</PageOverflow>
   const content =
     read.status === 'error' ? (
       <FailureNotice message={read.message} retrying={read.retrying} onRetry={read.onRetry} />
@@ -257,7 +249,7 @@ export function WorkspaceRecordPage({
       <div className={styles.embedded}>
         {ready && (
           <div className={styles.embeddedControls}>
-            {subject}
+            {location}
             {controls}
           </div>
         )}
@@ -265,98 +257,37 @@ export function WorkspaceRecordPage({
           className={
             layout === 'canvas'
               ? styles.embeddedContent
-              : `${styles.embeddedContent} ${layout === 'page' ? styles.embeddedScroll : styles.embeddedInset}`
+              : `${styles.embeddedContent} ${styles.embeddedInset}`
           }
         >
           {content}
         </div>
       </div>
     )
-  const chrome = (
-    <>
-      <DirectoryBack href={back.href} onNavigate={back.onNavigate} drop={back.drop} />
-      {ready && subject}
-      {ready && controls}
-    </>
-  )
   if (layout === 'canvas')
     return (
       <main className={styles.canvasPage}>
         <PageColumn>
-          <div className={styles.canvasChrome}>{chrome}</div>
+          <div className={styles.canvasChrome}>
+            {location}
+            {ready && controls}
+          </div>
         </PageColumn>
         <div className={styles.canvasContent}>{content}</div>
       </main>
     )
-  if (layout === 'fill')
-    return (
-      <PageColumn>
-        <main className={styles.page} data-bounded=''>
-          {chrome}
-          <div className={styles.fillContent}>{content}</div>
-        </main>
-      </PageColumn>
-    )
   return (
     <PageColumn>
-      <main ref={scrollMemory} className={styles.page}>
-        {chrome}
-        {content}
+      <main className={styles.page} data-bounded=''>
+        {location}
+        <div className={styles.record}>
+          {ready && controls}
+          <div ref={scrollMemory} className={styles.fillContent}>
+            {content}
+          </div>
+        </div>
       </main>
     </PageColumn>
-  )
-}
-
-interface WorkspaceFolderPageProps {
-  /** The open folder, with its commands (Rename, Delete, Copy ID, Pin) for its "…" menu. */
-  folder: { name: string; actions: readonly MenuAction[] }
-  /** What the folder holds, such as `2 folders · 5 tables`, under its name. */
-  detail: string
-  /** Where Back goes, the folder's parent, and the drop that moves dragged rows up into it. */
-  back: { href: string; drop: DirectoryBackDrop | undefined }
-  read: WorkspaceRead
-  /** The folder's list, a DataTable whose toolbar is its control bar. */
-  children: ReactNode
-}
-
-/**
- * An open folder of a workspace list as a record (docs/platform-brief.md L405–407): Back to its
- * parent, the folder as the subject row with its count and "…" menu, then its list, so a folder
- * and a record open from it share one frame and no control bar carries a breadcrumb trail.
- */
-export function WorkspaceFolderPage({
-  folder,
-  detail,
-  back,
-  read,
-  children,
-}: WorkspaceFolderPageProps) {
-  return (
-    <WorkspaceRecordPage
-      back={back}
-      subject={
-        <DirectorySubject
-          leading={<Icon name='I100' />}
-          title={folder.name}
-          detail={detail}
-          actions={
-            folder.actions.length > 0 && (
-              <Menu
-                label='Folder options'
-                icon='I108'
-                triggerSize='default'
-                actions={folder.actions}
-              />
-            )
-          }
-        />
-      }
-      controls={null}
-      read={read}
-      layout='page'
-    >
-      {children}
-    </WorkspaceRecordPage>
   )
 }
 

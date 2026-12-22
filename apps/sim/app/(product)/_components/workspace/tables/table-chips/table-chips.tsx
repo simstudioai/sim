@@ -48,8 +48,9 @@ function ruleText(rule: FilterRule, column: ColumnDefinition | undefined, first:
 
 /**
  * The table's applied filter rules and sort as chips on the control bar's leading edge, scrolling
- * sideways with the shared edge fade when they outgrow it. A chip's icon turns into × on hover to
- * remove it; a rule's chip opens the builder, and the sort's flips its direction.
+ * sideways with the shared edge fade when they outgrow it. Each is a button as tall as the bar's,
+ * its × at its end as a chat panel tab's is; a rule's chip opens the Filter panel, and the sort's
+ * flips its direction.
  */
 export function TableChips({
   columns,
@@ -85,6 +86,7 @@ export function TableChips({
               iconLeft={column ? columnTypeGlyph(column.type) : 'filter'}
               onClick={onEditFilter}
               onRemove={() => removeRule(index)}
+              removeAt='end'
             >
               {ruleText(rule, column, index === 0)}
             </Button>
@@ -93,9 +95,10 @@ export function TableChips({
         {sort && sortColumn && (
           <Button
             width='wrap'
-            iconLeft='I050'
+            iconLeft={sort.direction === 'asc' ? 'I023' : 'I102'}
             onClick={() => onSortChange(sort.column, sort.direction === 'asc' ? 'desc' : 'asc')}
             onRemove={onClearSort}
+            removeAt='end'
           >
             {`${sortColumn.name} ${sort.direction === 'asc' ? 'ascending' : 'descending'}`}
           </Button>

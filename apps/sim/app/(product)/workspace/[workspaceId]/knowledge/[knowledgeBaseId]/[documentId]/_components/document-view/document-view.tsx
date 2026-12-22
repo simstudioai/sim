@@ -2,8 +2,8 @@
 
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
@@ -15,13 +15,14 @@ import { notFound, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { toast } from '@/lib/toast/sink'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
-import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
 import { DocumentTagsModal } from '@/app/(product)/_components/workspace/knowledge/document-tags-modal/document-tags-modal'
 import {
   documentHref,
   formatTokenCount,
   knowledgeBaseHref,
+  knowledgeListHref,
 } from '@/app/(product)/_components/workspace/knowledge/knowledge-base/model'
+import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
   type ResourceColumn,
   type ResourceRow,
@@ -29,7 +30,7 @@ import {
 } from '@/app/(product)/_components/workspace/resource-table/resource-table'
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
 import { WorkspaceRecordPage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
-import { useResourceListAccess } from '@/app/(product)/_lib/data/folders'
+import { useFolderMap, useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 import {
   type ChunkData,
   chunkListParsers,
@@ -51,7 +52,9 @@ import {
   useUpdateDocument,
   useUrlSort,
 } from '@/app/(product)/_lib/data/knowledge'
+import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { openInNewTabAction } from '@/app/(product)/_lib/shared/row-links'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 import {
   ChunkEditor,
@@ -139,6 +142,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
 
   const base = useKnowledgeBase(knowledgeBaseId)
   const knowledgeBase = base.knowledgeBase
+  const folders = useFolderMap(workspaceId, 'knowledge_base').data
   const document = useDocument(knowledgeBaseId, documentId).document
   const record = useDocumentRecord(knowledgeBaseId, documentId)
   const list = useDocumentChunks(
@@ -345,64 +349,57 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
 
   function rowActions(target: ChunkData): readonly MenuAction[] {
     const multiple = selected.size > 1 && selected.has(target.id)
+    const enables = multiple ? disabledCount > 0 : !target.enabled
     const actions: MenuAction[] = []
-    if (!multiple) {
+    if (!multiple)
+      actions.push({
+        id: 'edit',
+        label: connectorDocument ? 'View' : 'Edit',
+        icon: connectorDocument ? 'I075' : 'I036',
+        disabled: !canEdit && !connectorDocument,
+        onSelect: () => setOpenChunk(target.id),
+      })
+    actions.push({
+      id: 'toggle',
+      label: multiple
+        ? enables
+          ? `Enable ${disabledCount.toLocaleString(LOCALE)} items`
+          : `Disable ${enabledCount.toLocaleString(LOCALE)} items`
+        : enables
+          ? 'Enable'
+          : 'Disable',
+      icon: enables ? 'eye' : 'eye-off',
+      disabled: !editable,
+      onSelect: () => {
+        if (!multiple) toggleEnabled(target)
+        else
+          void runBulk(
+            enables ? 'enable' : 'disable',
+            selectedChunks.filter((item) => item.enabled !== enables)
+          )
+      },
+    })
+    if (!multiple)
       actions.push(
-        {
-          id: 'open',
-          label: 'Open in new tab',
-          onSelect: () =>
-            window.open(
-              documentHref(workspaceId, knowledgeBaseId, documentId, hrefFor, target.id),
-              '_blank',
-              'noopener'
-            ),
-        },
-        {
-          id: 'edit',
-          label: connectorDocument ? 'View' : 'Edit',
-          disabled: !canEdit && !connectorDocument,
-          onSelect: () => setOpenChunk(target.id),
-        },
         {
           id: 'copy',
           label: 'Copy content',
+          icon: 'I006',
           onSelect: () => {
             void navigator.clipboard
               .writeText(target.content)
               .then(() => toast.success('Copied chunk content'))
               .catch(() => toast.error('Could not copy the chunk content'))
           },
-        }
+        },
+        openInNewTabAction(
+          documentHref(workspaceId, knowledgeBaseId, documentId, hrefFor, target.id)
+        )
       )
-    }
-    actions.push({
-      id: 'toggle',
-      label: multiple
-        ? disabledCount > 0
-          ? `Enable ${disabledCount.toLocaleString(LOCALE)} items`
-          : `Disable ${enabledCount.toLocaleString(LOCALE)} items`
-        : target.enabled
-          ? 'Disable'
-          : 'Enable',
-      disabled: !editable,
-      onSelect: () => {
-        if (!multiple) toggleEnabled(target)
-        else if (disabledCount > 0)
-          void runBulk(
-            'enable',
-            selectedChunks.filter((item) => !item.enabled)
-          )
-        else
-          void runBulk(
-            'disable',
-            selectedChunks.filter((item) => item.enabled)
-          )
-      },
-    })
     actions.push({
       id: 'delete',
       label: multiple ? `Delete ${selected.size.toLocaleString(LOCALE)} items` : 'Delete',
+      icon: 'trash',
       destructive: true,
       separatorBefore: true,
       disabled: !editable,
@@ -444,6 +441,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
         (direction, index): MenuAction => ({
           id: `${group.column}-${direction}`,
           label: group[direction],
+          icon: direction === 'asc' ? 'I023' : 'I102',
           headingBefore: index === 0 ? group.heading : undefined,
           checked: sort.sort === group.column && sort.dir === direction,
           onSelect: () => {
@@ -455,14 +453,63 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
     ),
   ]
 
+  const name = document?.filename
+  const trail = (
+    <Breadcrumbs
+      label='Location'
+      items={[
+        ...folderTrail({
+          rootLabel: 'Knowledge bases',
+          chain: folderChain(folders, knowledgeBase?.folderId),
+          hrefFor: (folderId) => knowledgeListHref(workspaceId, folderId, hrefFor),
+        }),
+        ...(knowledgeBase
+          ? [
+              {
+                id: knowledgeBaseId,
+                label: knowledgeBase.name,
+                href: knowledgeBaseHref(workspaceId, knowledgeBaseId, hrefFor),
+              },
+            ]
+          : []),
+        ...(name
+          ? [
+              {
+                id: documentId,
+                label: name,
+                href: editing
+                  ? documentHref(workspaceId, knowledgeBaseId, documentId, hrefFor)
+                  : undefined,
+              },
+            ]
+          : []),
+        ...(editing && name
+          ? [
+              {
+                id: 'chunk',
+                label: creating ? 'New chunk' : openChunk ? `Chunk #${openChunk.chunkIndex}` : '…',
+              },
+            ]
+          : []),
+      ]}
+    />
+  )
+
   /**
-   * Back from an open or new chunk closes the editor in place; with unsaved edits it asks first, so
-   * the chunk is never lost to a click.
+   * A crumb that leaves an open chunk takes its unsaved edits with it, so it asks first: the guard
+   * catches clicks on the trail's links before Next navigates, and the document's crumb closes the
+   * editor in place.
    */
-  const closeEditorBack = (event: MouseEvent<HTMLButtonElement>) => {
-    if (!editing) return
+  const trailGuard = (event: MouseEvent) => {
+    if (!editing || !dirty) return
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null
+    if (!link) return
     event.preventDefault()
-    guard(closeEditor)
+    const href = link.getAttribute('href') ?? ''
+    guard(() => {
+      if (href === documentHref(workspaceId, knowledgeBaseId, documentId, hrefFor)) closeEditor()
+      else router.push(href)
+    })
   }
 
   const controls = (
@@ -521,53 +568,43 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
               })
             }}
           />
-          <Menu label='Sort chunks' icon='I050' triggerSize='default' actions={sortActions} />
+          <Menu
+            label='Sort chunks'
+            icon='I050'
+            triggerSize='default'
+            triggerText='Sort'
+            actions={sortActions}
+          />
+          {canEdit && (
+            <Menu
+              label='Document options'
+              icon='I108'
+              triggerSize='default'
+              actions={[
+                {
+                  id: 'rename',
+                  label: 'Rename',
+                  icon: 'I036',
+                  onSelect: () => setRenaming(true),
+                },
+                { id: 'tags', label: 'Tags', icon: 'tag', onSelect: () => setTagging(true) },
+                {
+                  id: 'delete',
+                  label: 'Delete',
+                  icon: 'trash',
+                  destructive: true,
+                  separatorBefore: true,
+                  onSelect: () => setDeletingDocument(true),
+                },
+              ]}
+            />
+          )}
+          <Button iconLeft='I074' disabled={newChunkDisabled} onClick={startNewChunk}>
+            New chunk
+          </Button>
         </>
       )}
     </ControlBar>
-  )
-
-  const subject = document && (
-    <DirectorySubject
-      leading={<Icon name='I015' />}
-      title={document.filename}
-      detail={
-        editing
-          ? creating
-            ? 'New chunk'
-            : openChunk
-              ? `Chunk #${openChunk.chunkIndex}`
-              : undefined
-          : chunks(document.chunkCount)
-      }
-      actions={
-        !editing && (
-          <>
-            <Button iconLeft='I074' disabled={newChunkDisabled} onClick={startNewChunk}>
-              New chunk
-            </Button>
-            {canEdit && (
-              <Menu
-                label='Document options'
-                icon='I108'
-                triggerSize='default'
-                actions={[
-                  { id: 'rename', label: 'Rename', onSelect: () => setRenaming(true) },
-                  { id: 'tags', label: 'Tags', onSelect: () => setTagging(true) },
-                  {
-                    id: 'delete',
-                    label: 'Delete',
-                    destructive: true,
-                    separatorBefore: true,
-                    onSelect: () => setDeletingDocument(true),
-                  },
-                ]}
-              />
-            )}
-          </>
-        )
-      }
-    />
   )
 
   const listViewport = useRef<HTMLDivElement | null>(null)
@@ -731,13 +768,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
   return (
     <>
       <WorkspaceRecordPage
-        back={{
-          href: editing
-            ? documentHref(workspaceId, knowledgeBaseId, documentId, hrefFor)
-            : knowledgeBaseHref(workspaceId, knowledgeBaseId, hrefFor),
-          onNavigate: closeEditorBack,
-        }}
-        subject={subject}
+        trail={<div onClickCapture={trailGuard}>{trail}</div>}
         controls={controls}
         read={record.read}
         layout='fill'

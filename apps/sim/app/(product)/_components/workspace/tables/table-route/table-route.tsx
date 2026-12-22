@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { AvatarGroup } from '@sim/emcn/avatar'
+import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import dynamic from 'next/dynamic'
@@ -14,7 +14,7 @@ import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
-import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
+import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
   type ColumnConfig,
   ColumnConfigPanel,
@@ -47,7 +47,7 @@ import {
   WorkspaceEmpty,
   WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
-import { useResourceListAccess } from '@/app/(product)/_lib/data/folders'
+import { useFolderMap, useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { useSocket } from '@/app/(product)/_lib/data/realtime'
 import {
@@ -85,8 +85,8 @@ import {
   withCellValueFilter,
 } from '@/app/(product)/_lib/data/tables'
 import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
+import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
-import { plural } from '@/app/(product)/_lib/shared/plural'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
@@ -169,9 +169,10 @@ interface TableRouteProps {
 }
 
 /**
- * The table's page: the workspace heading and tabs, the control bar (trail, collaborators, runs,
- * filter, sort, columns, export, new column), and the grid on the canvas below, with its panels,
- * dialogs and floating action bar. Live data only; the workspace's shared socket carries presence.
+ * The table's page: its trail, its controls (the applied filters and sort as chips, then
+ * collaborators, Filter, Sort, Columns, the table's options, Stop all and Export CSV) and the grid
+ * on the canvas below, with its panels, dialogs and floating action bar. Live data only; the workspace's
+ * shared socket carries presence.
  */
 export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
   const router = useRouter()
@@ -607,6 +608,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
     blockedToastIdRef.current = null
   }, [canAdmin])
 
+  const { data: folderMap } = useFolderMap(workspaceId, 'table')
   const tablesHref = (folderId: string | null) =>
     hrefFor(
       folderId
@@ -675,6 +677,22 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
       ...(active
         ? [
             {
+              id: 'asc',
+              label: 'Ascending',
+              icon: 'I023' as const,
+              headingBefore: 'Order',
+              separatorBefore: true,
+              checked: active.direction === 'asc',
+              onSelect: () => handleSortColumn(active.column, 'asc'),
+            },
+            {
+              id: 'desc',
+              label: 'Descending',
+              icon: 'I102' as const,
+              checked: active.direction === 'desc',
+              onSelect: () => handleSortColumn(active.column, 'desc'),
+            },
+            {
               id: 'clear-sort',
               label: 'Clear sort',
               icon: 'I105' as const,
@@ -686,38 +704,17 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
     ]
   }
 
-  const runStatus =
-    running && (selection.hasRunningCell ? `${selection.totalRunning} running` : 'Queueing')
-
-  const subject = tableData && (
-    <DirectorySubject
-      leading={<Icon name='I033' />}
-      title={tableData.name}
-      detail={[plural(tableData.rowCount, 'row'), runStatus].filter(Boolean).join(' · ')}
-      actions={
-        <>
-          {presenceUsers.length > 0 && (
-            <AvatarGroup
-              label='Viewing this table'
-              people={presenceUsers.map((user) => ({
-                name: user.userName,
-                src: user.avatarUrl ?? undefined,
-              }))}
-            />
-          )}
-          {running && canEdit && (
-            <Button iconLeft='I035' disabled={cancelRunsMutation.isPending} onClick={onStopAll}>
-              {cancelRunsMutation.isPending ? 'Stopping…' : 'Stop all'}
-            </Button>
-          )}
-          {canExport && (
-            <Button iconLeft='I049' disabled={tableData.rowCount === 0} onClick={exportTableCsv}>
-              Export CSV
-            </Button>
-          )}
-          <Menu label='Table options' icon='I108' triggerSize='default' actions={tableActions} />
-        </>
-      }
+  const trail = (
+    <Breadcrumbs
+      label='Location'
+      items={[
+        ...folderTrail({
+          rootLabel: 'Tables',
+          chain: folderChain(folderMap, tableData?.folderId),
+          hrefFor: tablesHref,
+        }),
+        ...(tableData ? [{ id: tableData.id, label: tableData.name }] : []),
+      ]}
     />
   )
 
@@ -737,20 +734,47 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
         )
       }
     >
-      <Button
-        iconLeft='filter'
-        selected={filterOpen}
-        onClick={() => setFilterOpen((open) => !open)}
-      >
-        Filter
-      </Button>
+      {presenceUsers.length > 0 && (
+        <AvatarGroup
+          label='Viewing this table'
+          people={presenceUsers.map((user) => ({
+            name: user.userName,
+            src: user.avatarUrl ?? undefined,
+          }))}
+        />
+      )}
+      <TableFilter
+        key={filterSeed}
+        columns={columns}
+        filter={effectiveFilter}
+        onChange={setFilter}
+        open={filterOpen}
+        onOpenChange={setFilterOpen}
+      />
+      <Menu
+        label='Sort'
+        icon='I050'
+        triggerSize='default'
+        triggerText='Sort'
+        actions={sortActions}
+      />
       <ColumnsMenu
         columns={columns}
         workflowGroups={tableWorkflowGroups}
         hiddenColumns={effectiveHiddenColumns}
         onChange={handleHiddenColumnsChange}
       />
-      <Menu label='Sort' icon='I050' triggerSize='default' actions={sortActions} />
+      <Menu label='Table options' icon='I108' triggerSize='default' actions={tableActions} />
+      {running && canEdit && (
+        <Button iconLeft='I035' disabled={cancelRunsMutation.isPending} onClick={onStopAll}>
+          {cancelRunsMutation.isPending ? 'Stopping…' : 'Stop all'}
+        </Button>
+      )}
+      {canExport && (
+        <Button iconLeft='I049' disabled={!tableData?.rowCount} onClick={exportTableCsv}>
+          Export CSV
+        </Button>
+      )}
     </ControlBar>
   )
 
@@ -772,25 +796,9 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
     )
 
   return (
-    <WorkspaceRecordPage
-      back={{ href: tablesHref(tableData?.folderId ?? null) }}
-      subject={subject}
-      controls={controls}
-      read={record.read}
-      layout='canvas'
-    >
+    <WorkspaceRecordPage trail={trail} controls={controls} read={record.read} layout='canvas'>
       <div className={styles.workspace}>
         <div className={styles.main}>
-          {filterOpen && (
-            <div className={styles.filter}>
-              <TableFilter
-                key={filterSeed}
-                columns={columns}
-                filter={effectiveFilter}
-                onChange={setFilter}
-              />
-            </div>
-          )}
           <TableGrid
             workspaceId={workspaceId}
             tableId={tableId}

@@ -1,12 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
-import { Icon, type IconName } from '@sim/emcn/icon'
-import { FailureNotice } from '@sim/emcn/status'
-import { Tabs } from '@sim/emcn/tabs'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
+import { SidePanel } from '@sim/emcn/side-panel'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { notFound, useRouter } from 'next/navigation'
@@ -26,29 +26,23 @@ import type { FileStreamProps, PreviewMode } from '@/components/file-viewer/type
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
-import {
-  DirectoryBack,
-  DirectoryPage,
-  DirectorySubject,
-} from '@/app/(product)/_components/resource-directory/resource-directory'
 import { FileAccess } from '@/app/(product)/_components/workspace/files/file-access/file-access'
 import styles from '@/app/(product)/_components/workspace/files/file-view/file-view.module.css'
 import { ShareModal } from '@/app/(product)/_components/workspace/files/share-modal/share-modal'
+import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
   useEmbeddedWorkspacePage,
   WorkspaceEmpty,
   WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import {
   type FileDownloadSource,
   fileAbsoluteHref,
-  fileBrowserTypeLabel,
   filesParsers,
   filesUrlKeys,
   fileViewParams,
   fileViewUrlKeys,
-  formatFileSize,
-  isArchiveFileName,
   type SaveStatus,
   SIM_PAGE_CONTENT_TYPE,
   triggerFileDownload,
@@ -62,8 +56,9 @@ import {
   type WorkspaceFileRecord,
   workspaceFileRecordState,
 } from '@/app/(product)/_lib/data/files'
-import { useResourceListAccess } from '@/app/(product)/_lib/data/folders'
+import { useResourceListAccess, useWorkspaceFileFolders } from '@/app/(product)/_lib/data/folders'
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
+import { folderChain } from '@/app/(product)/_lib/folder-chain'
 
 interface FileViewProps {
   workspaceId: string
@@ -76,20 +71,6 @@ interface FileViewProps {
 function filesListHref(workspaceId: string, folderId: string | null | undefined) {
   const base = workspacePath(workspaceId, 'files')
   return folderId ? `${base}?folderId=${encodeURIComponent(folderId)}` : base
-}
-
-/** The file's kind as its subject row's mark. */
-function fileIcon(file: WorkspaceFileRecord): IconName {
-  if (isArchiveFileName(file.name)) return 'I061'
-  if (file.type.startsWith('image/')) return 'I059'
-  if (file.type.startsWith('audio/')) return 'I083'
-  if (file.type.startsWith('text/') || /\.(md|txt|csv|json)$/i.test(file.name)) return 'I075'
-  return 'I015'
-}
-
-/** The file's kind and size, under its name in the subject row. */
-function fileDetail(file: WorkspaceFileRecord) {
-  return `${fileBrowserTypeLabel(file.type, file.name)} · ${formatFileSize(file.size, { includeBytes: true })}`
 }
 
 /** Edit → Split → Preview for a previewable text file, a two-way toggle otherwise. */
@@ -113,10 +94,10 @@ function nextModeAction(file: WorkspaceFileRecord, mode: PreviewMode) {
 }
 
 /**
- * A workspace file opened from Files (docs/platform-brief.md L635–639): Back, the file as its
- * subject with its actions and Invite on the right, then Details (the viewer or editor, with the
- * mode toggle beside the tabs) and Access (who its share reaches). In a chat panel tab the viewer
- * keeps its location trail and actions in a control bar.
+ * A workspace file opened from Files (docs/platform-brief.md L635–639): its trail, its controls
+ * (collaborators, its options, Access, Invite, Download and the mode toggle), then the viewer or
+ * editor filling the page and scrolling itself, with Access (who its share reaches) docked beside it
+ * as a side panel. A chat panel tab shows the same without Access.
  */
 export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   const router = useRouter()
@@ -125,6 +106,11 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   // A `workspace-files-changed` broadcast refetches this file and its folder trail, as on the list.
   useWorkspaceFilesRoom(workspaceId)
   const record = useWorkspaceFileRecord(workspaceId, fileId)
+  const { data: folders } = useWorkspaceFileFolders(workspaceId)
+  const folderById = useMemo(
+    () => Object.fromEntries((folders ?? []).map((folder) => [folder.id, folder])),
+    [folders]
+  )
   const recordState = workspaceFileRecordState(record)
   const file = record.data ?? null
   const shareOffered = useCanOpenFileShare(workspaceId, file?.id, access.isCapabilityAllowed)
@@ -137,7 +123,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   const addToChat = useAddToChat()
   const deleteFile = useDeleteWorkspaceFile()
   const { mutateAsync: renameFile } = useRenameWorkspaceFile()
-  const { copied: linkCopied, copy } = useClipboard()
+  const { copy } = useClipboard()
 
   const saveRef = useRef<(() => Promise<void>) | null>(null)
   const discardRef = useRef<(() => void) | null>(null)
@@ -210,10 +196,6 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
     }
   }, [file])
 
-  const copyLink = useCallback(() => {
-    void copy(fileAbsoluteHref(workspaceId, fileId))
-  }, [copy, workspaceId, fileId])
-
   const modeAction = file ? nextModeAction(file, previewMode) : null
 
   if (recordState === 'missing' && !embedded && !leaving) notFound()
@@ -252,110 +234,110 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
     />
   )
 
-  const subjectActions = file && (
-    <>
-      {access.canEdit && (
-        <Button variant='destructive' onClick={() => setDialog('delete')}>
-          Delete
-        </Button>
-      )}
-      {access.canEdit && <Button onClick={() => setDialog('rename')}>Rename</Button>}
-      <Button onClick={() => void download()}>Download</Button>
-      <Button onClick={copyLink}>{linkCopied ? 'Copied' : 'Copy link'}</Button>
-      {canShare && <Button onClick={() => setDialog('share')}>Invite</Button>}
-    </>
+  const fileActions: MenuAction[] = [
+    ...(access.canEdit
+      ? [
+          {
+            id: 'rename',
+            label: 'Rename',
+            icon: 'I036' as const,
+            onSelect: () => setDialog('rename'),
+          },
+        ]
+      : []),
+    {
+      id: 'copy-link',
+      label: 'Copy link',
+      icon: 'I006',
+      onSelect: () =>
+        void copy(fileAbsoluteHref(workspaceId, fileId)).then((copied) =>
+          copied ? toast.success('Copied link to clipboard') : toast.error('Failed to copy')
+        ),
+    },
+    ...(access.canEdit
+      ? [
+          {
+            id: 'delete',
+            label: 'Delete',
+            icon: 'trash' as const,
+            destructive: true,
+            separatorBefore: true,
+            onSelect: () => setDialog('delete'),
+          },
+        ]
+      : []),
+  ]
+
+  const trail = (
+    <Breadcrumbs
+      label='Location'
+      items={[
+        ...folderTrail({
+          rootLabel: 'Files',
+          chain: folderChain(folderById, file?.folderId),
+          hrefFor: (folderId) => filesListHref(workspaceId, folderId),
+        }),
+        ...(file ? [{ id: file.id, label: file.name }] : []),
+      ]}
+    />
   )
 
   const modeButton = modeAction && (
     <Button onClick={() => setChosenMode(modeAction.next)}>{modeAction.label}</Button>
   )
 
+  const read: WorkspaceRead =
+    recordState === 'failed'
+      ? {
+          status: 'error',
+          message: getErrorMessage(record.error, 'This file could not be loaded.'),
+          retrying: record.isFetching,
+          onRetry: () => void record.refetch(),
+        }
+      : recordState === 'found'
+        ? { status: 'ready' }
+        : { status: 'pending' }
+
+  const accessOpen = !embedded && fileTab === 'access'
+  const setAccessOpen = (open: boolean) => void setFileView({ fileTab: open ? 'access' : null })
+
   return (
     <FileDocRoomProvider>
-      {embedded ? (
-        <WorkspaceRecordPage
-          back={{ href: filesListHref(workspaceId, file?.folderId) }}
-          subject={
-            file && (
-              <DirectorySubject
-                leading={<Icon name={fileIcon(file)} />}
-                title={file.name}
-                detail={fileDetail(file)}
-                actions={
-                  <>
-                    <FileDocAvatars />
-                    {subjectActions}
-                  </>
-                }
-              />
-            )
-          }
-          controls={modeButton && <ControlBar>{modeButton}</ControlBar>}
-          layout='fill'
-          read={
-            recordState === 'failed'
-              ? {
-                  status: 'error',
-                  message: getErrorMessage(record.error, 'This file could not be loaded.'),
-                  retrying: record.isFetching,
-                  onRetry: () => void record.refetch(),
-                }
-              : recordState === 'found'
-                ? { status: 'ready' }
-                : { status: 'pending' }
-          }
-        >
-          {viewer}
-        </WorkspaceRecordPage>
-      ) : (
-        <DirectoryPage>
-          <DirectoryBack href={filesListHref(workspaceId, file?.folderId)} />
-          {recordState === 'failed' && (
-            <FailureNotice
-              message={getErrorMessage(record.error, 'This file could not be loaded.')}
-              retrying={record.isFetching}
-              onRetry={() => void record.refetch()}
-            />
+      <WorkspaceRecordPage
+        trail={trail}
+        controls={
+          <ControlBar>
+            <FileDocAvatars />
+            <Menu label='File options' icon='I108' triggerSize='default' actions={fileActions} />
+            {!embedded && (
+              <Button selected={accessOpen} onClick={() => setAccessOpen(!accessOpen)}>
+                Access
+              </Button>
+            )}
+            {canShare && <Button onClick={() => setDialog('share')}>Invite</Button>}
+            <Button iconLeft='I049' onClick={() => void download()}>
+              Download
+            </Button>
+            {modeButton}
+          </ControlBar>
+        }
+        layout='fill'
+        read={read}
+      >
+        <div className={styles.workspace}>
+          <div className={styles.viewer}>{viewer}</div>
+          {accessOpen && file && (
+            <SidePanel
+              title='Access'
+              width='rail'
+              storageKey='file-access'
+              onClose={() => setAccessOpen(false)}
+            >
+              <FileAccess workspaceId={workspaceId} file={file} canEdit={access.canEdit} />
+            </SidePanel>
           )}
-          {file && (
-            <>
-              <DirectorySubject
-                leading={<Icon name={fileIcon(file)} />}
-                title={file.name}
-                detail={fileDetail(file)}
-                actions={subjectActions}
-              />
-              <Tabs
-                label='File'
-                current={fileTab}
-                onSelect={(id) => void setFileView({ fileTab: id === 'access' ? 'access' : null })}
-                actions={
-                  fileTab === 'details' && (
-                    <>
-                      <FileDocAvatars />
-                      {modeButton}
-                    </>
-                  )
-                }
-                items={[
-                  {
-                    id: 'details',
-                    label: 'Details',
-                    content: <div className={styles.viewer}>{viewer}</div>,
-                  },
-                  {
-                    id: 'access',
-                    label: 'Access',
-                    content: (
-                      <FileAccess workspaceId={workspaceId} file={file} canEdit={access.canEdit} />
-                    ),
-                  },
-                ]}
-              />
-            </>
-          )}
-        </DirectoryPage>
-      )}
+        </div>
+      </WorkspaceRecordPage>
       <RenameDialog
         target={file && dialog === 'rename' ? file : null}
         noun='file'

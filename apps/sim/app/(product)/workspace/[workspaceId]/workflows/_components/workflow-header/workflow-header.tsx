@@ -2,16 +2,17 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
+import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { useShallow } from 'zustand/react/shallow'
 import { toast } from '@/lib/toast/sink'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
-import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
+import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import { CANVAS_VIEWPORT_OPTIONS } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/workflow-canvas-constants'
 import { useRegisterGlobalCommands } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
@@ -43,6 +44,7 @@ import {
   useWorkspaceUsageGate,
 } from '@/app/(product)/_lib/data/workflows'
 import { useDownloadWorkflowCode } from '@/app/(product)/_lib/data/workflows/code'
+import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { DeployButton } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/deploy-button/deploy-button'
@@ -53,7 +55,7 @@ const logger = createLogger('WorkflowHeader')
 const FOLDER_PARAM = 'folderId'
 
 /** The Workflows list, or the folder holding a workflow. */
-export function workflowListHref(workspaceId: string, folderId?: string) {
+function workflowListHref(workspaceId: string, folderId?: string) {
   const path = `/workspace/${encodeURIComponent(workspaceId)}/workflows`
   return folderId ? `${path}?${FOLDER_PARAM}=${encodeURIComponent(folderId)}` : path
 }
@@ -63,13 +65,34 @@ interface WorkflowHeaderProps {
   workflowId: string
 }
 
+/** Where the open workflow sits: Workflows, its folders, then the workflow. */
+export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) {
+  const hrefFor = usePlatformHref()
+  const { data: workflows } = useWorkflowMap(workspaceId)
+  const { data: folders } = useFolderMap(workspaceId)
+  const workflow = workflows?.[workflowId]
+  return (
+    <Breadcrumbs
+      label='Location'
+      items={[
+        ...folderTrail({
+          rootLabel: 'Workflows',
+          chain: folderChain(folders, workflow?.folderId),
+          hrefFor: (folderId) => hrefFor(workflowListHref(workspaceId, folderId ?? undefined)),
+        }),
+        ...(workflow ? [{ id: workflowId, label: workflow.name }] : []),
+      ]}
+    />
+  )
+}
+
 /**
- * The workflow as the editor's subject row (docs/platform-brief.md L407): its name and description,
- * then the legacy panel header's commands as Platform chrome. The editor's actions (auto layout,
- * Variables, the lock) and the workflow's own commands (rename, duplicate, export, download as
- * code, delete) share its one "…" menu, then Deploy and Run end the row.
+ * The editor's control bar (docs/platform-brief.md L407): the legacy panel header's commands as
+ * Platform chrome, on the right. The editor's actions (auto layout, Variables, the lock) and the
+ * workflow's own commands (rename, duplicate, export, download as code, delete) share its one "…"
+ * menu, then Deploy and Run end the bar.
  */
-export function WorkflowSubject({ workspaceId, workflowId }: WorkflowHeaderProps) {
+export function WorkflowControls({ workspaceId, workflowId }: WorkflowHeaderProps) {
   const router = useRouter()
   const hrefFor = usePlatformHref()
   const { data: workflows = {} } = useWorkflowMap(workspaceId)
@@ -133,7 +156,7 @@ export function WorkflowSubject({ workspaceId, workflowId }: WorkflowHeaderProps
     {
       id: 'duplicate',
       label: 'Duplicate workflow',
-      icon: 'I006',
+      icon: 'duplicate',
       disabled: !userPermissions.canEdit || duplicateWorkflow.isPending || isInLockedFolder,
       disabledReason: isInLockedFolder ? 'Unlock the containing folder to duplicate' : undefined,
       onSelect: () => void duplicate(),
@@ -157,7 +180,7 @@ export function WorkflowSubject({ workspaceId, workflowId }: WorkflowHeaderProps
     {
       id: 'delete',
       label: 'Delete workflow',
-      icon: 'I061',
+      icon: 'trash',
       separatorBefore: true,
       destructive: true,
       disabled: !canMutateWorkflow || Object.keys(workflows).length <= 1,
@@ -167,20 +190,9 @@ export function WorkflowSubject({ workspaceId, workflowId }: WorkflowHeaderProps
 
   return (
     <>
-      {workflow && (
-        <DirectorySubject
-          leading={<Icon name='I118' />}
-          title={workflow.name}
-          detail={workflow.description || undefined}
-          actions={
-            <WorkflowActions
-              workspaceId={workspaceId}
-              workflowId={workflowId}
-              commands={commands}
-            />
-          }
-        />
-      )}
+      <ControlBar>
+        <WorkflowActions workspaceId={workspaceId} workflowId={workflowId} commands={commands} />
+      </ControlBar>
       <RenameDialog
         target={renaming && workflow ? { id: workflowId, name: workflow.name } : null}
         noun='workflow'

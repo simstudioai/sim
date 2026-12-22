@@ -104,15 +104,22 @@ export function useRevealedCount(key: string, pageSize: number) {
 
 /**
  * A page's reading position in the shell's scroller: recorded while the page shows, restored when
- * Back, Forward or a record's Back link returns to it. A new visit starts at the top.
+ * Back, Forward or a link back returns to it. A new visit starts at the top. With `content`, the
+ * page holds still and the scroller is the one its content brings, such as a bounded table's rows,
+ * found once that content is ready.
  */
-export function useScrollMemory<T extends HTMLElement>() {
+export function useScrollMemory<T extends HTMLElement>(content?: { ready: boolean }) {
   const { scrolled, historyTarget, lastLeft, reveal } = useSession()
   const node = useRef<T>(null)
+  const within = content !== undefined
+  const ready = content?.ready ?? true
   useLayoutEffect(() => {
     const path = window.location.pathname
-    const viewport = node.current?.closest<HTMLElement>('[data-scroll-axis="vertical"]')
-    if (!viewport) return
+    const scroller = '[data-scroll-axis="vertical"]'
+    const viewport = within
+      ? node.current?.querySelector<HTMLElement>(scroller)
+      : node.current?.closest<HTMLElement>(scroller)
+    if (!viewport || !ready) return
     const target = reveal.current?.list === path ? reveal.current : null
     if (target) reveal.current = null
     // The router renders a Back or Forward inside the popstate dispatch, before later listeners run.
@@ -137,7 +144,7 @@ export function useScrollMemory<T extends HTMLElement>() {
       viewport.removeEventListener('scroll', record)
       lastLeft.current = path
     }
-  }, [historyTarget, lastLeft, reveal, scrolled])
+  }, [historyTarget, lastLeft, reveal, scrolled, within, ready])
   return node
 }
 

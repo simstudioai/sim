@@ -92,10 +92,8 @@ export const interfaceGlyphs = {
     viewBox: '0 0 24 24',
     draw: (): ReactNode => (
       <>
-        <path
-          d='m10 13 4-4m-6 7-1 1a4.24 4.24 0 0 1-6-6l4-4a4.24 4.24 0 0 1 6 0m2 1 1-1a4.24 4.24 0 0 1 6 6l-4 4a4.24 4.24 0 0 1-6 0'
-          transform='translate(1 1)'
-        />
+        <path d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71' />
+        <path d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71' />
       </>
     ),
   },
@@ -256,6 +254,7 @@ export const interfaceGlyphs = {
       <>
         <path d='M14.25 0.75H2.75C1.65 0.75 0.75 1.65 0.75 2.75V14.25' />
         <rect x='5.25' y='5.25' width='14' height='14' rx='2' />
+        <path d='M12.25 9.25V15.25M9.25 12.25H15.25' />
       </>
     ),
   },
@@ -313,6 +312,112 @@ export const interfaceGlyphs = {
         <path d='M7 16.33 9 12.87Q9.69 11.67 8.54 9.67A4 4 0 1 1 15.63 5.98' />
         <path d='M12 7.66 14 11.13Q14.69 12.32 17 12.33A4 4 0 1 1 16.65 20.31' />
         <path d='M17 16.33 13 16.33Q11.62 16.33 10.47 18.33A4 4 0 1 1 3.73 14.03' />
+      </>
+    ),
+  },
+  /**
+   * A filter's comparisons, drawn as their mathematical notation so each operator leads its row
+   * with a mark, as a menu's icon does (decision of 2026-12-21).
+   */
+  equals: {
+    label: 'Equals',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => <path d='M4.25 7.25H16.25M4.25 12.25H16.25' />,
+  },
+  'not-equals': {
+    label: 'Not equals',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => <path d='M4.25 7.25H16.25M4.25 12.25H16.25M13.25 3.25L7.25 16.25' />,
+  },
+  'greater-than': {
+    label: 'Greater than',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => <path d='M5.75 3.75L14.75 9.75L5.75 15.75' />,
+  },
+  'greater-or-equal': {
+    label: 'Greater or equal',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => <path d='M5.75 2.75L14.75 7.25L5.75 11.75M5.75 15.75H14.75' />,
+  },
+  'less-than': {
+    label: 'Less than',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => <path d='M14.75 3.75L5.75 9.75L14.75 15.75' />,
+  },
+  'less-or-equal': {
+    label: 'Less or equal',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => <path d='M14.75 2.75L5.75 7.25L14.75 11.75M5.75 15.75H14.75' />,
+  },
+  /** ∋: the value holds the text. */
+  contains: {
+    label: 'Contains',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => (
+      <path d='M4.75 4.25H9.25A5.5 5.5 0 0 1 9.25 15.25H4.75M4.75 9.75H14.75' />
+    ),
+  },
+  /** ∌: the value does not hold the text. */
+  'not-contains': {
+    label: 'Does not contain',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => (
+      <path d='M4.75 4.25H9.25A5.5 5.5 0 0 1 9.25 15.25H4.75M4.75 9.75H14.75M13.25 2.25L6.75 17.25' />
+    ),
+  },
+  /** ∈: the value is one of a set. */
+  'element-of': {
+    label: 'Element of',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => (
+      <path d='M15.75 4.25H11.25A5.5 5.5 0 0 0 11.25 15.25H15.75M5.75 9.75H15.75' />
+    ),
+  },
+  /** ∉: the value is none of a set. */
+  'not-element-of': {
+    label: 'Not element of',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => (
+      <path d='M15.75 4.25H11.25A5.5 5.5 0 0 0 11.25 15.25H15.75M5.75 9.75H15.75M13.75 2.25L7.25 17.25' />
+    ),
+  },
+  /** ⊏: the value begins with the text. */
+  prefix: {
+    label: 'Starts with',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => <path d='M15.25 4.25H5.75V15.25H15.25' />,
+  },
+  /** ⊐: the value ends with the text. */
+  suffix: {
+    label: 'Ends with',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => <path d='M5.25 4.25H14.75V15.25H5.25' />,
+  },
+  /** ∅: the value is empty. */
+  'empty-set': {
+    label: 'Is empty',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => (
+      <>
+        <circle cx='10.25' cy='9.75' r='5.25' />
+        <path d='M14.75 2.75L5.75 16.75' />
+      </>
+    ),
+  },
+  /** ∃: the value is not empty. */
+  exists: {
+    label: 'Is not empty',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => <path d='M5.75 3.75H14.75V15.75H5.75M7.25 9.75H14.75' />,
+  },
+  /** [·]: the value lies within a range. */
+  interval: {
+    label: 'Between',
+    viewBox: '-1 -2 24 24',
+    draw: (): ReactNode => (
+      <>
+        <path d='M7.25 3.75H4.75V15.75H7.25M13.25 3.75H15.75V15.75H13.25' />
+        <circle cx='10.25' cy='9.75' r='1' fill='currentColor' stroke='none' />
       </>
     ),
   },

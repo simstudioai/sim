@@ -1,13 +1,15 @@
 'use client'
 
-import { useRef, useState } from 'react'
-import { Button } from '@sim/emcn/button'
+import { useState } from 'react'
 import { Input } from '@sim/emcn/field/inputs'
+import { Icon } from '@sim/emcn/icon'
 import { DatePicker } from '@sim/emcn/picker/date-picker'
-import { Popover } from '@sim/emcn/popover'
-import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { Select } from '@sim/emcn/select'
 import { generateId } from '@sim/utils/id'
+import {
+  FilterPanel,
+  FilterPanelRule,
+} from '@/app/(product)/_components/workspace/filter-panel/filter-panel'
 import styles from '@/app/(product)/_components/workspace/knowledge/tag-filter/tag-filter.module.css'
 import {
   type DocumentTagFilter,
@@ -15,6 +17,7 @@ import {
   getOperatorsForFieldType,
   type TagDefinitionData,
 } from '@/app/(product)/_lib/data/knowledge'
+import { operatorGlyph } from '@/app/(product)/_lib/shared/comparison'
 
 /** One rule: a tag, how its value compares, and the value (a range's upper bound in `valueTo`). */
 export interface TagFilterEntry {
@@ -160,14 +163,12 @@ interface TagFilterProps {
 }
 
 /**
- * Filters a base's documents by tag values: each rule names a tag, an operator for its type (text,
- * number, date or yes/no) and a value or range, and every rule must hold.
+ * Filters a base's documents by tag values, the control bar's Filter and its panel: each rule names
+ * a tag, an operator for its type (text, number, date or yes/no) and a value or range, and every
+ * rule must hold.
  */
 export function TagFilter({ definitions, entries, onChange }: TagFilterProps) {
-  const anchor = useRef<HTMLSpanElement>(null)
-  const rulesEdges = useScrollEdges<HTMLOListElement>()
   const [open, setOpen] = useState(false)
-  const active = activeTagFilters(entries).length
   const shown = entries.length > 0 ? entries : [emptyEntry()]
 
   function update(id: string, patch: Partial<TagFilterEntry>) {
@@ -188,75 +189,52 @@ export function TagFilter({ definitions, entries, onChange }: TagFilterProps) {
   }
 
   return (
-    <span ref={anchor} className={styles.anchor}>
-      <Popover
-        label='Filter by tags'
-        presentation='panel'
-        anchor={anchor}
-        open={open}
-        onOpenChange={setOpen}
-        trigger={{ label: active > 0 ? `Tags ${active}` : 'Tags' }}
-      >
-        <div className={styles.panel}>
-          <div className={styles.heading}>
-            <h2 data-type='T043'>Filter by tags</h2>
-            {active > 0 && (
-              <Button size='sm' onClick={() => onChange([])}>
-                Clear all
-              </Button>
-            )}
-          </div>
-          <ol ref={rulesEdges} className={styles.rules}>
-            {shown.map((entry, index) => (
-              <li key={entry.id} className={styles.rule}>
-                {index > 0 && (
-                  <span className={styles.joiner} data-type='T052'>
-                    and
-                  </span>
-                )}
-                <div className={styles.choices}>
-                  <Select
-                    label='Tag'
-                    value={entry.tagName || undefined}
-                    onValueChange={(value) => chooseTag(entry.id, value)}
-                    options={definitions.map((definition) => ({
-                      value: definition.displayName,
-                      label: definition.displayName,
-                    }))}
-                  />
-                  {entry.tagSlot && (
-                    <Select
-                      label='Operator'
-                      value={entry.operator}
-                      onValueChange={(operator) => update(entry.id, { operator, valueTo: '' })}
-                      options={getOperatorsForFieldType(entry.fieldType).map((operator) => ({
-                        value: operator.value,
-                        label: operator.label,
-                      }))}
-                    />
-                  )}
-                  <Button
-                    label='Remove tag filter'
-                    iconLeft='I105'
-                    onClick={() => onChange(shown.filter((item) => item.id !== entry.id))}
-                  />
-                </div>
-                {entry.tagSlot && (
-                  <ValueControl entry={entry} onChange={(patch) => update(entry.id, patch)} />
-                )}
-              </li>
-            ))}
-          </ol>
-          <Button
-            variant='outline'
-            size='sm'
-            iconLeft='I074'
-            onClick={() => onChange([...shown, emptyEntry()])}
-          >
-            Add filter
-          </Button>
-        </div>
-      </Popover>
-    </span>
+    <FilterPanel
+      label='Filter by tags'
+      applied={activeTagFilters(entries).length}
+      open={open}
+      onOpenChange={setOpen}
+      onAdd={() => onChange([...shown, emptyEntry()])}
+      onClear={() => onChange([])}
+    >
+      {shown.map((entry, index) => (
+        <FilterPanelRule
+          key={entry.id}
+          join={index === 0 ? { first: true } : { first: false, value: 'and' }}
+          field={
+            <Select
+              label='Tag'
+              placeholder='Select a tag'
+              value={entry.tagName || undefined}
+              onValueChange={(value) => chooseTag(entry.id, value)}
+              options={definitions.map((definition) => ({
+                value: definition.displayName,
+                label: definition.displayName,
+              }))}
+            />
+          }
+          operator={
+            entry.tagSlot ? (
+              <Select
+                label='Operator'
+                value={entry.operator}
+                onValueChange={(operator) => update(entry.id, { operator, valueTo: '' })}
+                options={getOperatorsForFieldType(entry.fieldType).map((operator) => ({
+                  value: operator.value,
+                  label: operator.label,
+                  leading: <Icon name={operatorGlyph(operator.value)} />,
+                }))}
+              />
+            ) : null
+          }
+          value={
+            entry.tagSlot ? (
+              <ValueControl entry={entry} onChange={(patch) => update(entry.id, patch)} />
+            ) : null
+          }
+          onRemove={() => onChange(shown.filter((item) => item.id !== entry.id))}
+        />
+      ))}
+    </FilterPanel>
   )
 }

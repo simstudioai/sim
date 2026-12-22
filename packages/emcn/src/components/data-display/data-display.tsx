@@ -25,6 +25,7 @@ import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 import { LoadMoreFooter } from '#emcn/components/scroll-area/load-more-footer'
 import { ScrollArea } from '#emcn/components/scroll-area/scroll-area'
 import type { LoadMoreState } from '#emcn/components/scroll-area/use-load-more'
+import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 import { Tabs } from '#emcn/components/tabs/tabs'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
 import { registry } from '#emcn/styles/registry'
@@ -198,6 +199,11 @@ interface DataTableProps {
   loadMore?: LoadMoreState
   /** Window a long list in the page's own scroller, keeping the column headers in view. */
   virtualized?: boolean | TableWindow
+  /**
+   * Fill the height it is given, for a page that never scrolls: the toolbar and the column headers
+   * hold their place and only the rows scroll beneath them.
+   */
+  bounded?: boolean
   /** Mark rows that open a destination with a trailing chevron, at every width. */
   rowChevron?: boolean
   /** Keep the trailing action column present when filtering removes every row. */
@@ -633,10 +639,12 @@ export function DataTable({
   onSortChange,
   loadMore,
   virtualized,
+  bounded,
   rowChevron,
   rowActions,
   empty = 'No rows',
 }: DataTableProps) {
+  const rowsScroller = useScrollEdges<HTMLDivElement>('vertical', { tabStop: true })
   const fields = columns.map((column) => ({ ...column, format: columnFormat(column, locale) }))
   const actionColumn =
     Boolean(rowActions || rowChevron) || rows.some((row) => row.action || row.menu)
@@ -672,8 +680,59 @@ export function DataTable({
       }}
     />
   ) : undefined
+  const staticTable = (
+    <table
+      className={styles.table}
+      aria-label={title}
+      data-columns={fields.length}
+      data-sized-columns={fields.some((field) => field.share) || undefined}
+      data-sticky-head={bounded || undefined}
+    >
+      <TableHead
+        fields={fields}
+        actionColumn={actionColumn}
+        sort={sort}
+        onSortChange={onSortChange}
+        selectionControl={selectionControl}
+      />
+      <tbody>
+        {!rows.length && (
+          <tr>
+            {selection && <td data-kind='selection' />}
+            <td
+              data-kind='empty'
+              colSpan={Math.max(
+                1,
+                fields.filter((column) => !column.showFrom).length + (actionColumn ? 1 : 0)
+              )}
+            >
+              {empty}
+            </td>
+            {/* A column the width hides takes its own cell, so the empty row adds no column. */}
+            {fields
+              .filter((column) => column.showFrom)
+              .map((column) => (
+                <td key={column.key} data-from={column.showFrom} />
+              ))}
+          </tr>
+        )}
+        {rows.map((row) => (
+          <TableRowView
+            key={row.id}
+            row={row}
+            fields={fields}
+            actionColumn={actionColumn}
+            rowChevron={rowChevron}
+            selection={selection}
+            selected={selectedIds.has(row.id)}
+            onRowMenu={onRowMenu}
+          />
+        ))}
+      </tbody>
+    </table>
+  )
   const content = (
-    <div className={styles.body}>
+    <div className={styles.body} data-bounded={bounded || undefined}>
       {(search || toolbarEnd || selection) && (
         <div className={styles.toolbar}>
           {search && (
@@ -708,7 +767,16 @@ export function DataTable({
           )}
         </div>
       )}
-      <div className={styles.tableViewport}>
+      <div
+        ref={bounded ? rowsScroller : undefined}
+        className={styles.tableViewport}
+        data-bounded={bounded || undefined}
+        // Set as it renders: a windowed table finds its scroller before this element's ref attaches.
+        data-scroll-axis={bounded ? 'vertical' : undefined}
+        data-sticky-head={bounded || undefined}
+        role={bounded ? 'region' : undefined}
+        aria-label={bounded ? title : undefined}
+      >
         {virtualized && rows.length > 0 ? (
           <>
             <VirtualTable
@@ -730,57 +798,13 @@ export function DataTable({
           </>
         ) : (
           <>
-            <ScrollArea label={title} axis='horizontal'>
-              <table
-                className={styles.table}
-                aria-label={title}
-                data-columns={fields.length}
-                data-sized-columns={fields.some((field) => field.share) || undefined}
-              >
-                <TableHead
-                  fields={fields}
-                  actionColumn={actionColumn}
-                  sort={sort}
-                  onSortChange={onSortChange}
-                  selectionControl={selectionControl}
-                />
-                <tbody>
-                  {!rows.length && (
-                    <tr>
-                      {selection && <td data-kind='selection' />}
-                      <td
-                        data-kind='empty'
-                        colSpan={Math.max(
-                          1,
-                          fields.filter((column) => !column.showFrom).length +
-                            (actionColumn ? 1 : 0)
-                        )}
-                      >
-                        {empty}
-                      </td>
-                      {/* A column the width hides takes its own cell, so the empty row adds no column. */}
-                      {fields
-                        .filter((column) => column.showFrom)
-                        .map((column) => (
-                          <td key={column.key} data-from={column.showFrom} />
-                        ))}
-                    </tr>
-                  )}
-                  {rows.map((row) => (
-                    <TableRowView
-                      key={row.id}
-                      row={row}
-                      fields={fields}
-                      actionColumn={actionColumn}
-                      rowChevron={rowChevron}
-                      selection={selection}
-                      selected={selectedIds.has(row.id)}
-                      onRowMenu={onRowMenu}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </ScrollArea>
+            {bounded ? (
+              staticTable
+            ) : (
+              <ScrollArea label={title} axis='horizontal'>
+                {staticTable}
+              </ScrollArea>
+            )}
             {loadMore && <LoadMoreFooter state={loadMore} />}
           </>
         )}
@@ -799,7 +823,7 @@ export function DataTable({
     </div>
   )
   return (
-    <section className={styles.section}>
+    <section className={styles.section} data-bounded={bounded || undefined}>
       {(!titleHidden || control) && (
         <header className={styles.header}>
           {!titleHidden && <h2>{title}</h2>}

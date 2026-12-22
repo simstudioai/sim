@@ -1,0 +1,42 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The filter panel (L459–469): rules one per
+ * line in shared lanes, `--gap-icon` apart, then Add filter and Clear all on the panel's last line. */
+.anchor {
+  display: inline-flex;
+}
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-icon);
+  inline-size: var(--size-dialog);
+  max-inline-size: 100%;
+}
+/* The join, what is compared, how, with what, and the ×: every rule's controls in one lane each. The
+ * join and operator lanes fit their longest choice, so and, or and does not contain read whole. */
+.rules {
+  display: grid;
+  grid-template-columns:
+    max-content minmax(var(--width-sm), 1fr) max-content minmax(var(--width-sm), 1.5fr)
+    var(--size-control);
+  align-items: center;
+  gap: var(--gap-icon);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rule {
+  display: contents;
+}
+.cell {
+  display: grid;
+  min-inline-size: 0;
+}
+.where {
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
+}
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-item);
+}

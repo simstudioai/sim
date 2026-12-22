@@ -18,6 +18,10 @@ export async function copyLink(href: string, copiedNote?: string) {
   if (copiedNote) toast.success('Link copied', { description: copiedNote })
 }
 
+export function pinAction(isPinned: boolean, onToggle: () => void): MenuAction {
+  return { id: 'pin', label: isPinned ? 'Unpin' : 'Pin', icon: 'I131', onSelect: onToggle }
+}
+
 export function openInNewTabAction(href: string): MenuAction {
   return {
     id: 'open-new-tab',
@@ -33,6 +37,17 @@ export function copyLinkAction(href: string): MenuAction {
     label: 'Copy link',
     icon: 'I006',
     onSelect: () => void copyLink(href),
+  }
+}
+
+export function copyIdAction(id: string, label = 'Copy ID'): MenuAction {
+  return {
+    id: 'copy-id',
+    label,
+    icon: 'I006',
+    onSelect: () => {
+      void navigator.clipboard.writeText(id).catch(() => toast.error('Failed to copy ID'))
+    },
   }
 }
 

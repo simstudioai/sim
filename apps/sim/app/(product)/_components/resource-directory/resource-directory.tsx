@@ -1,6 +1,4 @@
-'use client'
-
-import { type DragEvent, type MouseEventHandler, type ReactNode, type Ref, useState } from 'react'
+import type { MouseEventHandler, ReactNode, Ref } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { PageColumn, PageOverflow } from '@sim/emcn-platform/page-column'
@@ -57,58 +55,26 @@ export function DirectoryHeading({
   )
 }
 
-/** Lets dragged items land on where Back goes, such as rows moved up into a folder's parent. */
-export interface DirectoryBackDrop {
-  accepts: (event: DragEvent<HTMLElement>) => boolean
-  onDrop: (event: DragEvent<HTMLElement>) => void
-}
-
 type DirectoryBackProps =
   | {
       href: string
       /** Runs before the link navigates; `event.preventDefault()` keeps the page in place. */
       onNavigate?: MouseEventHandler<HTMLButtonElement>
-      drop?: DirectoryBackDrop
       onBack?: never
     }
-  | { onBack: () => void; href?: never; onNavigate?: never; drop?: never }
+  | { onBack: () => void; href?: never; onNavigate?: never }
 
 /**
  * A details page's way back (L405): a button reading "Back" at the page's top left, its icon on the
- * text edge as a button beside text is (L161). With `drop`, rows dragged onto it move to where it
- * goes, as they did onto that location's breadcrumb.
+ * text edge as a button beside text is (L161).
  */
-export function DirectoryBack({ href, onNavigate, onBack, drop }: DirectoryBackProps) {
-  const [dropTarget, setDropTarget] = useState(false)
+export function DirectoryBack({ href, onNavigate, onBack }: DirectoryBackProps) {
   return (
     <PageOverflow>
       <nav aria-label='Back' className={styles.back}>
-        <span
-          className={styles.backDrop}
-          data-drop-target={dropTarget || undefined}
-          onDragOver={
-            drop &&
-            ((event) => {
-              if (!drop.accepts(event)) return
-              event.preventDefault()
-              setDropTarget(true)
-            })
-          }
-          onDragLeave={drop && (() => setDropTarget(false))}
-          onDrop={
-            drop &&
-            ((event) => {
-              setDropTarget(false)
-              if (!drop.accepts(event)) return
-              event.preventDefault()
-              drop.onDrop(event)
-            })
-          }
-        >
-          <Button href={href} iconLeft='I093' onClick={onNavigate ?? onBack}>
-            Back
-          </Button>
-        </span>
+        <Button href={href} iconLeft='I093' onClick={onNavigate ?? onBack}>
+          Back
+        </Button>
       </nav>
     </PageOverflow>
   )

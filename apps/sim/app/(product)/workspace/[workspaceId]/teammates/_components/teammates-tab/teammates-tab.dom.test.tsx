@@ -101,6 +101,8 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   stubResizeObserver()
   stubDialog()
+  // jsdom lays nothing out, and the rows' scroller mounts only the rows its height reaches.
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(960)
   seam.removeMember.mockClear()
   seam.cancelInvitation.mockClear()
   container = document.createElement('div')

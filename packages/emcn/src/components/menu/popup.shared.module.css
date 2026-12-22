@@ -3,9 +3,13 @@
   max-inline-size: var(--available-width);
 }
 
+/* A picker's popup is at least its trigger's width and grows to fit its rows, up to a popover's, so
+ * a short trigger never cuts a row off (and, or, does not contain). */
 .anchorWidth {
   composes: positioner;
-  inline-size: min(var(--anchor-width), var(--available-width));
+  min-inline-size: min(var(--anchor-width), var(--available-width));
+  inline-size: max-content;
+  max-inline-size: min(var(--size-popover), var(--available-width));
 }
 
 /* The popup surface; its glass comes from `data-material`. Rows sit `--padding-popup` inside its

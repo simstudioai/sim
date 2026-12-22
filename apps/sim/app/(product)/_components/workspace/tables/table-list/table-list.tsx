@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
@@ -15,8 +16,8 @@ import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-d
 import { AccessRequired } from '@/app/(product)/_components/workspace/access-required/access-required'
 import {
   descendantIndex,
-  folderHoldings,
   folderLocation,
+  folderPath,
   folderRowId,
   moveDestinations,
   nextFolderName,
@@ -31,6 +32,7 @@ import {
 } from '@/app/(product)/_components/workspace/resource-table/folder-tree'
 import {
   folderHref,
+  folderTrail,
   type ListPreference,
   sortActions,
 } from '@/app/(product)/_components/workspace/resource-table/list-menus'
@@ -48,7 +50,7 @@ import { useResourceSelection } from '@/app/(product)/_components/workspace/reso
 import {
   LiveWorkspacePage,
   useWorkspaceNavigation,
-  WorkspaceFolderPage,
+  WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
@@ -87,6 +89,7 @@ import {
   useWorkspaceTablesRoom,
 } from '@/app/(product)/_lib/data/tables'
 import { platformHref } from '@/app/(product)/_lib/navigation'
+import { copyIdAction, openInNewTabAction, pinAction } from '@/app/(product)/_lib/shared/row-links'
 import { formatRelativeTime, LOCALE } from '@/app/(product)/_lib/shared/time'
 
 const ROOT_LABEL = 'Tables'
@@ -430,16 +433,12 @@ export function TableList({ workspaceId }: TableListProps) {
   const togglePin = (resourceType: 'table' | 'folder', id: string, pinned: boolean) =>
     (pinned ? unpinItem : pinItem).mutate({ workspaceId, resourceType, resourceId: id })
 
-  const copyId = (id: string) => {
-    void navigator.clipboard.writeText(id).catch(() => toast.error('Failed to copy ID'))
-  }
-
   const selectionMove = (excludeFolders: readonly string[]): MenuAction => {
     const { folderIds, resourceIds } = splitRowIds(selection.selected)
     return {
       id: 'move',
       label: selectionAction('Move', selection.selected.size, 'Move to'),
-      icon: 'I100',
+      icon: 'arrow-right',
       children: moveDestinations({
         folders,
         rootLabel: ROOT_LABEL,
@@ -458,7 +457,7 @@ export function TableList({ workspaceId }: TableListProps) {
       {
         id: 'delete',
         label: selectionAction('Delete', count),
-        icon: 'I061',
+        icon: 'trash',
         destructive: true,
         separatorBefore: true,
         onSelect: requestBulkDelete,
@@ -470,6 +469,7 @@ export function TableList({ workspaceId }: TableListProps) {
     if (selection.selected.size > 1 && selection.selected.has(table.id)) return multiActions()
     const pinned = pinnedTables.has(table.id)
     return [
+      pinAction(pinned, () => togglePin('table', table.id, pinned)),
       {
         id: 'rename',
         label: 'Rename',
@@ -477,6 +477,20 @@ export function TableList({ workspaceId }: TableListProps) {
         disabled: !canEdit,
         onSelect: () => listRename.startRename(table.id, table.name),
       },
+      ...(canEdit
+        ? [
+            {
+              id: 'move',
+              label: 'Move to',
+              icon: 'arrow-right' as const,
+              children: moveDestinations({
+                folders,
+                rootLabel: ROOT_LABEL,
+                onMove: (target) => moveRows({ folderIds: [], resourceIds: [table.id] }, target),
+              }),
+            },
+          ]
+        : []),
       ...(canExportTable
         ? [
             {
@@ -488,31 +502,12 @@ export function TableList({ workspaceId }: TableListProps) {
             },
           ]
         : []),
-      ...(canEdit
-        ? [
-            {
-              id: 'move',
-              label: 'Move to',
-              icon: 'I100' as const,
-              children: moveDestinations({
-                folders,
-                rootLabel: ROOT_LABEL,
-                onMove: (target) => moveRows({ folderIds: [], resourceIds: [table.id] }, target),
-              }),
-            },
-          ]
-        : []),
-      {
-        id: 'pin',
-        label: pinned ? 'Unpin' : 'Pin',
-        icon: 'I131',
-        onSelect: () => togglePin('table', table.id, pinned),
-      },
-      { id: 'copy-id', label: 'Copy ID', icon: 'I006', onSelect: () => copyId(table.id) },
+      copyIdAction(table.id),
+      openInNewTabAction(tableHref(table.id)),
       {
         id: 'delete',
         label: 'Delete',
-        icon: 'I061',
+        icon: 'trash',
         destructive: true,
         separatorBefore: true,
         disabled: !canEdit,
@@ -526,23 +521,7 @@ export function TableList({ workspaceId }: TableListProps) {
       return multiActions()
     const pinned = pinnedFolders.has(folder.id)
     return [
-      ...(inList
-        ? [
-            {
-              id: 'open',
-              label: 'Open',
-              icon: 'eye' as const,
-              onSelect: () => openFolder(folder.id),
-            },
-          ]
-        : []),
-      {
-        id: 'pin',
-        label: pinned ? 'Unpin' : 'Pin',
-        icon: 'I131',
-        onSelect: () => togglePin('folder', folder.id, pinned),
-      },
-      { id: 'copy-id', label: 'Copy ID', icon: 'I006', onSelect: () => copyId(folder.id) },
+      pinAction(pinned, () => togglePin('folder', folder.id, pinned)),
       ...(canEdit
         ? [
             {
@@ -559,7 +538,7 @@ export function TableList({ workspaceId }: TableListProps) {
                   {
                     id: 'move',
                     label: 'Move to',
-                    icon: 'I100' as const,
+                    icon: 'arrow-right' as const,
                     children: moveDestinations({
                       folders,
                       rootLabel: ROOT_LABEL,
@@ -571,10 +550,16 @@ export function TableList({ workspaceId }: TableListProps) {
                   },
                 ]
               : []),
+          ]
+        : []),
+      copyIdAction(folder.id),
+      ...(inList ? [openInNewTabAction(hrefFor(folder.id))] : []),
+      ...(canEdit
+        ? [
             {
               id: 'delete',
               label: 'Delete',
-              icon: 'I061' as const,
+              icon: 'trash' as const,
               destructive: true,
               separatorBefore: true,
               onSelect: () => setConfirm({ kind: 'folder', folder }),
@@ -717,6 +702,14 @@ export function TableList({ workspaceId }: TableListProps) {
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort: preferences.setSort })}
       />
+      {currentFolder && !access.hidden && (
+        <Menu
+          label='Folder options'
+          icon='I108'
+          triggerSize='default'
+          actions={folderActions(currentFolder, false)}
+        />
+      )}
       {canEdit && (
         <Button disabled={createFolder.isPending} onClick={() => void handleCreateFolder()}>
           New folder
@@ -765,6 +758,17 @@ export function TableList({ workspaceId }: TableListProps) {
         ? 'This folder is empty'
         : 'No tables yet'
 
+  const trail = currentFolder && (
+    <Breadcrumbs
+      label='Location'
+      items={folderTrail({
+        rootLabel: ROOT_LABEL,
+        chain: folderPath(folderById, currentFolder.id),
+        hrefFor,
+        drop: drag.crumb,
+      })}
+    />
+  )
   const listPage = (
     <>
       {access.hidden ? (
@@ -775,6 +779,7 @@ export function TableList({ workspaceId }: TableListProps) {
         />
       ) : (
         <ResourceTable
+          bounded
           label='Tables'
           columns={searching ? SEARCH_COLUMNS : COLUMNS}
           rows={rows}
@@ -799,7 +804,7 @@ export function TableList({ workspaceId }: TableListProps) {
                   {
                     id: 'delete',
                     label: 'Delete',
-                    icon: 'I061',
+                    icon: 'trash',
                     destructive: true,
                     disabled: bulkMove.isPending || bulkDelete.isPending,
                     onSelect: requestBulkDelete,
@@ -883,17 +888,9 @@ export function TableList({ workspaceId }: TableListProps) {
     </>
   )
   return currentFolder && !access.hidden ? (
-    <WorkspaceFolderPage
-      folder={{ name: currentFolder.name, actions: folderActions(currentFolder, false) }}
-      detail={folderHoldings({ folderId: currentFolder.id, folders, items: tables, noun: 'table' })}
-      back={{
-        href: hrefFor(currentFolder.parentId ?? null),
-        drop: drag.crumb(currentFolder.parentId ?? null),
-      }}
-      read={read}
-    >
+    <WorkspaceRecordPage trail={trail} controls={null} read={read} layout='fill'>
       {listPage}
-    </WorkspaceFolderPage>
+    </WorkspaceRecordPage>
   ) : (
     <LiveWorkspacePage
       workspaceId={workspaceId}

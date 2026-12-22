@@ -76,6 +76,8 @@ interface ResourceTableProps {
   nameLabel?: string
   columns: readonly ResourceColumn[]
   rows: readonly ResourceRow[]
+  /** Fill a page that never scrolls: the toolbar and column headers hold still as the rows scroll. */
+  bounded?: boolean
   /** The tab's search, leading the table's toolbar. */
   search?: ReactNode
   /** Filters, sort and the page's main action, ending the toolbar in that order (L585). */
@@ -116,6 +118,7 @@ export function ResourceTable({
   nameLabel = 'Name',
   columns,
   rows,
+  bounded,
   search,
   controls,
   rowActions,
@@ -228,6 +231,7 @@ export function ResourceTable({
     <div
       ref={area}
       className={styles.area}
+      data-bounded={bounded || undefined}
       data-drop-target={drag?.bodyActive || undefined}
       onClickCapture={(event) => {
         extend.current = event.shiftKey
@@ -240,6 +244,7 @@ export function ResourceTable({
         title={label}
         titleHidden
         empty={pending ? '' : empty}
+        bounded={bounded}
         search={search}
         toolbarEnd={controls}
         rowActions={Boolean(rowActions)}

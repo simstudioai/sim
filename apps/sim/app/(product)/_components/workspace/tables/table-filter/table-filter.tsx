@@ -1,11 +1,16 @@
 'use client'
 
-import { memo, useCallback, useMemo, useRef, useState } from 'react'
-import { Button } from '@sim/emcn/button'
+import { memo, type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 import { Combobox } from '@sim/emcn/combobox'
 import { Input } from '@sim/emcn/field/inputs'
-import { Menu } from '@sim/emcn/menu'
+import { Icon } from '@sim/emcn/icon'
+import { Select } from '@sim/emcn/select'
 import { generateShortId } from '@sim/utils/id'
+import {
+  FilterPanel,
+  FilterPanelRule,
+} from '@/app/(product)/_components/workspace/filter-panel/filter-panel'
+import { columnTypeGlyph } from '@/app/(product)/_components/workspace/tables/column-types/column-types'
 import styles from '@/app/(product)/_components/workspace/tables/table-filter/table-filter.module.css'
 import {
   COMPARISON_OPERATORS,
@@ -19,6 +24,7 @@ import {
   type TablePredicate,
   VALUELESS_OPS,
 } from '@/app/(product)/_lib/data/tables'
+import { operatorGlyph } from '@/app/(product)/_lib/shared/comparison'
 
 const SINGLE_SELECT_COMPARISON_OPERATORS = COMPARISON_OPERATORS.filter((operator) =>
   SINGLE_SELECT_FILTER_OPERATORS.has(operator.value)
@@ -67,16 +73,18 @@ interface TableFilterProps {
   columns: ColumnDefinition[]
   filter: TablePredicate | null
   onChange: (filter: TablePredicate | null) => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }
 
 /**
- * The table's filter builder, an inline panel above the grid: a "Where" rule followed by AND/OR
+ * The table's filter, the control bar's Filter and its panel: a "Where" rule followed by and/or
  * rules, each a column, an operator for that column's type and a value. Incomplete rules are held
- * back from the applied filter. Every complete edit applies at once, a rule whose
- * operator change left it incomplete keeps applying its previous complete form until the new one
- * is finished, and nothing is applied that matches what is already applied.
+ * back from the applied filter and kept while the panel is closed. Every complete edit applies at
+ * once, a rule whose operator change left it incomplete keeps applying its previous complete form
+ * until the new one is finished, and nothing is applied that matches what is already applied.
  */
-export function TableFilter({ columns, filter, onChange }: TableFilterProps) {
+export function TableFilter({ columns, filter, onChange, open, onOpenChange }: TableFilterProps) {
   const lastAppliedFilterRef = useRef<string | undefined>(undefined)
   const deferredAppliedRulesRef = useRef<Map<string, FilterRule> | null>(null)
   const deferredAppliedRules = (deferredAppliedRulesRef.current ??= new Map())
@@ -135,7 +143,12 @@ export function TableFilter({ columns, filter, onChange }: TableFilterProps) {
 
   // `value` is the filter's field key (the column id); `label` is what the reader sees.
   const columnOptions = useMemo(
-    () => columns.map((column) => ({ value: getColumnId(column), label: column.name })),
+    () =>
+      columns.map((column) => ({
+        value: getColumnId(column),
+        label: column.name,
+        leading: <Icon name={columnTypeGlyph(column.type)} />,
+      })),
     [columns]
   )
   const columnById = useMemo(
@@ -172,18 +185,18 @@ export function TableFilter({ columns, filter, onChange }: TableFilterProps) {
     [applyRules]
   )
 
-  const handleToggleLogical = useCallback(
-    (id: string) => {
+  const handleJoin = useCallback(
+    (id: string, logicalOperator: FilterRule['logicalOperator']) => {
       applyRules((current) =>
-        current.map((rule) =>
-          rule.id === id
-            ? { ...rule, logicalOperator: rule.logicalOperator === 'and' ? 'or' : 'and' }
-            : rule
-        )
+        current.map((rule) => (rule.id === id ? { ...rule, logicalOperator } : rule))
       )
     },
     [applyRules]
   )
+
+  const handleClear = useCallback(() => {
+    applyRules(() => [createRule(columns)])
+  }, [applyRules, columns])
 
   // Switching a rule's column across the select boundary changes which values and operators are
   // valid, so the value clears and an unsupported operator falls back; otherwise a stale free-text
@@ -213,40 +226,40 @@ export function TableFilter({ columns, filter, onChange }: TableFilterProps) {
   )
 
   return (
-    <div className={styles.filter}>
-      <div className={styles.rules}>
-        {rules.map((rule, index) => (
-          <FilterRuleRow
-            key={rule.id}
-            rule={rule}
-            isFirst={index === 0}
-            columns={columnOptions}
-            columnById={columnById}
-            onUpdate={handleUpdate}
-            onColumnChange={handleColumnChange}
-            onRemove={handleRemove}
-            onToggleLogical={handleToggleLogical}
-          />
-        ))}
-      </div>
-      <div className={styles.actions}>
-        <Button size='sm' iconLeft='I074' onClick={handleAdd}>
-          Add filter
-        </Button>
-      </div>
-    </div>
+    <FilterPanel
+      label='Filter rows'
+      applied={rules.filter(isCompleteRule).length}
+      open={open}
+      onOpenChange={onOpenChange}
+      onAdd={handleAdd}
+      onClear={handleClear}
+    >
+      {rules.map((rule, index) => (
+        <FilterRuleRow
+          key={rule.id}
+          rule={rule}
+          isFirst={index === 0}
+          columns={columnOptions}
+          columnById={columnById}
+          onUpdate={handleUpdate}
+          onColumnChange={handleColumnChange}
+          onRemove={handleRemove}
+          onJoin={handleJoin}
+        />
+      ))}
+    </FilterPanel>
   )
 }
 
 interface FilterRuleRowProps {
   rule: FilterRule
   isFirst: boolean
-  columns: ReadonlyArray<{ value: string; label: string }>
+  columns: ReadonlyArray<{ value: string; label: string; leading?: ReactNode }>
   columnById: ReadonlyMap<string, ColumnDefinition>
   onUpdate: (id: string, field: keyof FilterRule, value: string) => void
   onColumnChange: (id: string, columnId: string) => void
   onRemove: (id: string) => void
-  onToggleLogical: (id: string) => void
+  onJoin: (id: string, join: FilterRule['logicalOperator']) => void
 }
 
 const FilterRuleRow = memo(function FilterRuleRow({
@@ -257,7 +270,7 @@ const FilterRuleRow = memo(function FilterRuleRow({
   onUpdate,
   onColumnChange,
   onRemove,
-  onToggleLogical,
+  onJoin,
 }: FilterRuleRowProps) {
   // A column id no longer in the table (removed since) stays selectable and visible while the rule
   // still filters on it, instead of falling back to the first column.
@@ -275,9 +288,15 @@ const FilterRuleRow = memo(function FilterRuleRow({
       : SINGLE_SELECT_COMPARISON_OPERATORS
   // A saved operator the picker does not offer (a null check written through the API) stays
   // visible as itself, rather than reading as the first operator while it still applies.
-  const operatorOptions = typeOperators.some((operator) => operator.value === rule.operator)
-    ? typeOperators
-    : [...typeOperators, { value: rule.operator, label: rule.operator }]
+  const operatorOptions = (
+    typeOperators.some((operator) => operator.value === rule.operator)
+      ? typeOperators
+      : [...typeOperators, { value: rule.operator, label: rule.operator }]
+  ).map((operator) => ({
+    value: operator.value,
+    label: operator.label,
+    leading: <Icon name={operatorGlyph(operator.value)} />,
+  }))
 
   // An option id since deleted stays selectable, so the rule still shows what it filters on.
   const selectValueOptions = (selectedColumn?.options ?? []).map((option) => ({
@@ -287,61 +306,52 @@ const FilterRuleRow = memo(function FilterRuleRow({
   if (isSelect && rule.value && !selectValueOptions.some((option) => option.value === rule.value))
     selectValueOptions.push({ value: rule.value, label: rule.value })
 
-  const otherOperator = rule.logicalOperator === 'and' ? 'or' : 'and'
-
   return (
-    <div className={styles.rule}>
-      {isFirst ? (
-        <span className={styles.lead} data-type='T043'>
-          Where
-        </span>
-      ) : (
-        <span className={styles.logical}>
-          <Button
-            size='sm'
-            aria-label={`Joined by ${rule.logicalOperator}; switch to ${otherOperator}`}
-            onClick={() => onToggleLogical(rule.id)}
-          >
-            {rule.logicalOperator}
-          </Button>
-        </span>
-      )}
-
-      <Menu
-        label='Column'
-        options={columnOptions}
-        value={rule.column}
-        onValueChange={(value) => onColumnChange(rule.id, value)}
-      />
-
-      <Menu
-        label='Operator'
-        options={operatorOptions}
-        value={rule.operator}
-        onValueChange={(value) => onUpdate(rule.id, 'operator', value)}
-      />
-
-      {VALUELESS_OPS.has(rule.operator) ? (
-        <span />
-      ) : isSelect ? (
-        <Combobox
-          variant='text'
-          label='Value'
-          options={selectValueOptions}
-          value={rule.value || null}
-          onValueChange={(value) => onUpdate(rule.id, 'value', value ?? '')}
-          placeholder='Select a value'
-          searchLabel='Search options'
+    <FilterPanelRule
+      join={
+        isFirst
+          ? { first: true }
+          : {
+              first: false,
+              value: rule.logicalOperator,
+              onChange: (join) => onJoin(rule.id, join),
+            }
+      }
+      field={
+        <Select
+          label='Column'
+          options={columnOptions}
+          value={rule.column}
+          onValueChange={(value) => onColumnChange(rule.id, value)}
         />
-      ) : (
-        <FilterValueInput
-          value={rule.value}
-          onCommit={(value) => onUpdate(rule.id, 'value', value)}
+      }
+      operator={
+        <Select
+          label='Operator'
+          options={operatorOptions}
+          value={rule.operator}
+          onValueChange={(value) => onUpdate(rule.id, 'operator', value)}
         />
-      )}
-
-      <Button label='Remove filter' iconLeft='I105' onClick={() => onRemove(rule.id)} />
-    </div>
+      }
+      value={
+        VALUELESS_OPS.has(rule.operator) ? null : isSelect ? (
+          <Combobox
+            label='Value'
+            options={selectValueOptions}
+            value={rule.value || null}
+            onValueChange={(value) => onUpdate(rule.id, 'value', value ?? '')}
+            placeholder='Select a value'
+            searchLabel='Search options'
+          />
+        ) : (
+          <FilterValueInput
+            value={rule.value}
+            onCommit={(value) => onUpdate(rule.id, 'value', value)}
+          />
+        )
+      }
+      onRemove={() => onRemove(rule.id)}
+    />
   )
 })
 

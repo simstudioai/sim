@@ -2,6 +2,7 @@
 
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
@@ -21,6 +22,7 @@ import { ShareModal } from '@/app/(product)/_components/workspace/files/share-mo
 import {
   descendantIndex,
   folderLocation,
+  folderPath,
   folderRowId,
   moveDestinations,
   parseRowId,
@@ -30,6 +32,7 @@ import {
 } from '@/app/(product)/_components/workspace/resource-table/folder-tree'
 import {
   folderHref,
+  folderTrail,
   type ListPreference,
   sortActions,
 } from '@/app/(product)/_components/workspace/resource-table/list-menus'
@@ -47,7 +50,7 @@ import { useResourceSelection } from '@/app/(product)/_components/workspace/reso
 import {
   LiveWorkspacePage,
   useWorkspaceNavigation,
-  WorkspaceFolderPage,
+  WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
@@ -102,7 +105,7 @@ import {
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { usePinItem, usePinnedIds, useUnpinItem } from '@/app/(product)/_lib/data/pins'
 import { platformHref } from '@/app/(product)/_lib/navigation'
-import { plural } from '@/app/(product)/_lib/shared/plural'
+import { copyIdAction, openInNewTabAction, pinAction } from '@/app/(product)/_lib/shared/row-links'
 import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
@@ -302,14 +305,9 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
       ? folders.filter((folder) => folder.name.toLowerCase().includes(needle))
       : folders.filter((folder) => (folder.parentId ?? null) === folderId)
   }, [folders, folderId, search])
-  /** An open folder's own count and size come from its parent's stats, read in the same request. */
-  const openParentId = folderId ? [folderById.get(folderId)?.parentId ?? null] : []
   const sizes = useWorkspaceFileFolderSizes(
     workspaceId,
-    [
-      ...(searching ? visibleFolders.map((folder) => folder.parentId ?? null) : [folderId]),
-      ...openParentId,
-    ],
+    searching ? visibleFolders.map((folder) => folder.parentId ?? null) : [folderId],
     { enabled: listOpen }
   )
 
@@ -706,7 +704,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
     return {
       id: 'move',
       label: selectionAction('Move', count, 'Move to'),
-      icon: 'I100',
+      icon: 'arrow-right',
       children: moveDestinations({
         folders,
         rootLabel: ROOT_LABEL,
@@ -729,60 +727,11 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
     return [
       ...(single
         ? [
-            {
-              id: 'open',
-              label: 'Open',
-              icon: 'eye' as const,
-              onSelect: () => {
-                if (folder) openFolder(folder.id)
-                else if (file) push(fileHref(file))
-              },
-            },
-          ]
-        : []),
-      ...(single && file
-        ? [
-            {
-              id: 'copy-link',
-              label: 'Copy link',
-              icon: 'link' as const,
-              onSelect: () =>
-                copy(fileAbsoluteHref(workspaceId, file.id), 'Copied link to clipboard'),
-            },
-          ]
-        : []),
-      ...(canDownloadArchive || (single && file)
-        ? [
-            {
-              id: 'download',
-              label: selectionAction('Download', count),
-              icon: 'I049' as const,
-              disabled: downloading,
-              onSelect: () => downloadRows(targets),
-            },
-          ]
-        : []),
-      ...(single
-        ? [
-            {
-              id: 'pin',
-              label: pinned ? 'Unpin' : 'Pin',
-              icon: 'I131' as const,
-              onSelect: () =>
-                file
-                  ? togglePin('file', file.id, pinned)
-                  : folder && togglePin('folder', folder.id, pinned),
-            },
-          ]
-        : []),
-      ...(single && folder
-        ? [
-            {
-              id: 'copy-id',
-              label: 'Copy ID',
-              icon: 'I006' as const,
-              onSelect: () => copy(folder.id),
-            },
+            pinAction(pinned, () =>
+              file
+                ? togglePin('file', file.id, pinned)
+                : folder && togglePin('folder', folder.id, pinned)
+            ),
           ]
         : []),
       ...(canEdit
@@ -802,16 +751,46 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
                   {
                     id: 'share',
                     label: 'Share',
-                    icon: 'I030' as const,
+                    icon: 'I133' as const,
                     onSelect: () => setShareTarget(file),
                   },
                 ]
               : []),
             moveAction(targets),
+          ]
+        : []),
+      ...(canDownloadArchive || (single && file)
+        ? [
+            {
+              id: 'download',
+              label: selectionAction('Download', count),
+              icon: 'I049' as const,
+              disabled: downloading,
+              onSelect: () => downloadRows(targets),
+            },
+          ]
+        : []),
+      ...(single && file
+        ? [
+            {
+              id: 'copy-link',
+              label: 'Copy link',
+              icon: 'I006' as const,
+              onSelect: () =>
+                copy(fileAbsoluteHref(workspaceId, file.id), 'Copied link to clipboard'),
+            },
+            openInNewTabAction(fileHref(file)),
+          ]
+        : []),
+      ...(single && folder
+        ? [copyIdAction(folder.id), openInNewTabAction(hrefFor(folder.id))]
+        : []),
+      ...(canEdit
+        ? [
             {
               id: 'delete',
               label: selectionAction('Delete', count),
-              icon: 'I061' as const,
+              icon: 'trash' as const,
               destructive: true,
               separatorBefore: true,
               onSelect: () => {
@@ -825,17 +804,10 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
   }
 
   const currentFolder = folderId ? folderById.get(folderId) : undefined
-  const folderStat = currentFolder && sizes.get(currentFolder.id)
   const crumbActions = (folder: WorkspaceFileFolderApi): MenuAction[] => {
     const pinned = pinnedFolders.has(folder.id)
     return [
-      {
-        id: 'pin',
-        label: pinned ? 'Unpin' : 'Pin',
-        icon: 'I131',
-        onSelect: () => togglePin('folder', folder.id, pinned),
-      },
-      { id: 'copy-id', label: 'Copy ID', icon: 'I006', onSelect: () => copy(folder.id) },
+      pinAction(pinned, () => togglePin('folder', folder.id, pinned)),
       ...(canEdit
         ? [
             {
@@ -844,6 +816,11 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
               icon: 'I036' as const,
               onSelect: () => setRenamingFolder(folder),
             },
+          ]
+        : []),
+      copyIdAction(folder.id),
+      ...(canEdit
+        ? [
             {
               id: 'delete',
               label: 'Delete',
@@ -981,6 +958,14 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort: preferences.setSort })}
       />
+      {currentFolder && !access.hidden && (
+        <Menu
+          label='Folder options'
+          icon='I108'
+          triggerSize='default'
+          actions={crumbActions(currentFolder)}
+        />
+      )}
       {canEdit && (
         <Button disabled={uploading} onClick={chooseFiles}>
           {uploadLabel}
@@ -1030,6 +1015,17 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
   const empty =
     searching || filtered ? 'No matching files' : folderId ? 'This folder is empty' : 'No files yet'
 
+  const trail = currentFolder && (
+    <Breadcrumbs
+      label='Location'
+      items={folderTrail({
+        rootLabel: ROOT_LABEL,
+        chain: folderPath(folderById, currentFolder.id),
+        hrefFor,
+        drop: drag.crumb,
+      })}
+    />
+  )
   const listPage = (
     <>
       {access.hidden ? (
@@ -1066,6 +1062,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
             </div>
           )}
           <ResourceTable
+            bounded
             label='Files'
             columns={searching ? SEARCH_COLUMNS : COLUMNS}
             rows={rows}
@@ -1238,21 +1235,9 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
     </>
   )
   return currentFolder && !access.hidden ? (
-    <WorkspaceFolderPage
-      folder={{ name: currentFolder.name, actions: crumbActions(currentFolder) }}
-      detail={
-        folderStat
-          ? `${plural(folderStat.fileCount, 'file')} · ${formatFileSize(folderStat.sizeBytes, { includeBytes: true })}`
-          : 'Folder'
-      }
-      back={{
-        href: hrefFor(currentFolder.parentId ?? null),
-        drop: drag.crumb(currentFolder.parentId ?? null),
-      }}
-      read={read}
-    >
+    <WorkspaceRecordPage trail={trail} controls={null} read={read} layout='fill'>
       {listPage}
-    </WorkspaceFolderPage>
+    </WorkspaceRecordPage>
   ) : (
     <LiveWorkspacePage
       workspaceId={workspaceId}

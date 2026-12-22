@@ -16,7 +16,6 @@ import {
   useWorkflowMap,
   WorkflowScopeProvider,
 } from '@/app/(product)/_lib/data/workflows'
-import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import {
   RightPanel,
   useRightPanelTab,
@@ -30,8 +29,8 @@ import {
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-editor/editor-commands'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-editor/workflow-editor.module.css'
 import {
-  WorkflowSubject,
-  workflowListHref,
+  WorkflowControls,
+  WorkflowTrail,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-header/workflow-header'
 
 interface WorkflowEditorProps {
@@ -71,15 +70,13 @@ function EditorCommands({ workspaceId }: { workspaceId: string }) {
 }
 
 /**
- * The Workflows tab's editor, a details page: Back to the workflow's folder, the workflow as its
- * subject row (its commands, Deploy, Run), then the canvas across the pane with the right panel
+ * The Workflows tab's editor: its trail, its control bar (its commands, Deploy, Run), then
+ * the canvas across the pane with the right panel
  * beside it. The terminal's slot is beneath the canvas in `.stage`.
  */
 export function WorkflowEditor({ workspaceId, workflowId }: WorkflowEditorProps) {
   const toolbarRef = useRef<ToolbarRef>(null)
-  const hrefFor = usePlatformHref()
   const workflows = useWorkflowMap(workspaceId)
-  const folderId = workflows.data?.[workflowId]?.folderId ?? undefined
   const read: WorkspaceRead =
     workflows.status === 'error'
       ? {
@@ -99,9 +96,8 @@ export function WorkflowEditor({ workspaceId, workflowId }: WorkflowEditorProps)
           <EditorCommands workspaceId={workspaceId} />
           <BlockErrorChatHandoff />
           <WorkspaceRecordPage
-            back={{ href: hrefFor(workflowListHref(workspaceId, folderId)) }}
-            subject={<WorkflowSubject workspaceId={workspaceId} workflowId={workflowId} />}
-            controls={null}
+            trail={<WorkflowTrail workspaceId={workspaceId} workflowId={workflowId} />}
+            controls={<WorkflowControls workspaceId={workspaceId} workflowId={workflowId} />}
             read={read}
             layout='canvas'
           >

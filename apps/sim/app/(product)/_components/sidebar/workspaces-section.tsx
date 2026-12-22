@@ -10,7 +10,6 @@ import { FailureNotice } from '@sim/emcn/status'
 import { workspaceEntry } from '@/lib/navigation/paths'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { SidebarSortMenu } from '@/app/(product)/_components/sidebar/collection-order'
-import { linkMenuActions, pinAction } from '@/app/(product)/_components/sidebar/row-links'
 import { useSidebarLayout } from '@/app/(product)/_components/sidebar/sidebar-layout'
 import type {
   ShellActions,
@@ -18,7 +17,7 @@ import type {
   ShellWorkspace,
 } from '@/app/(product)/_lib/data/models/shell'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
-import { readFormText } from '@/app/(product)/_lib/shared/row-links'
+import { openInNewTabAction, pinAction, readFormText } from '@/app/(product)/_lib/shared/row-links'
 
 const WORKSPACE_NAME_MAX_LENGTH = 100
 const CREATE_UNAVAILABLE = 'Workspace creation is unavailable.'
@@ -33,8 +32,8 @@ interface WorkspacesSectionProps {
 
 /**
  * The sidebar's Workspaces (docs/platform-brief.md L169, L185–193): every workspace as a full-width
- * button in the order the shell sorted them (pinned first), with Pin, Rename, Copy link and Open in
- * new tab behind its options.
+ * button in the order the shell sorted them (pinned first), with Pin, Rename and Open in new tab
+ * behind its options.
  */
 export function WorkspacesSection({
   data,
@@ -55,7 +54,7 @@ export function WorkspacesSection({
 
   function options(item: ShellWorkspace, href: string): MenuAction[] {
     return [
-      pinAction(item, setPinned),
+      pinAction(Boolean(item.isPinned), () => setPinned(item.id, !item.isPinned)),
       ...(rename && item.permissions === 'admin'
         ? [
             {
@@ -66,7 +65,7 @@ export function WorkspacesSection({
             } satisfies MenuAction,
           ]
         : []),
-      ...linkMenuActions(href),
+      openInNewTabAction(href),
     ]
   }
 

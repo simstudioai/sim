@@ -104,7 +104,7 @@ function MeetingDetails({ organizationId, meeting }: MeetingDetailsProps) {
                             {
                               id: 'delete',
                               label: 'Delete',
-                              icon: 'I061' as const,
+                              icon: 'trash' as const,
                               destructive: true,
                               separatorBefore: true,
                               onSelect: () => setDeleting(true),

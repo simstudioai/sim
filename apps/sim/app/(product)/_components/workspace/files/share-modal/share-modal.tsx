@@ -93,7 +93,7 @@ function useSimLinkAction(url: string | undefined, title: string) {
       : existing
         ? {
             label: copied ? 'Copied' : `Copy sim/${existing.name}`,
-            icon: copied ? ('I072' as const) : ('link' as const),
+            icon: copied ? ('I072' as const) : ('I006' as const),
             onClick: () => void copy(simLinkUrl(window.location.origin, existing.name)),
           }
         : {

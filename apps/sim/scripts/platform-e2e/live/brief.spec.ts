@@ -259,15 +259,13 @@ test.describe('Sidebar (L103–250)', () => {
     await expect(sidebar(page).getByRole('link', { name: 'Search', exact: true })).toHaveCount(0)
   })
 
-  test('L185–187: a workspace row offers Pin, Rename, Copy link and Open in new tab', async ({
-    page,
-  }) => {
+  test('L185–187: a workspace row offers Pin, Rename and Open in new tab', async ({ page }) => {
     await open(page, liveRoute('/home'))
     await rowActions(sidebar(page).getByRole('link', { name: 'Operations', exact: true })).click()
-    await expectMenu(page, 'Actions', ['Pin', 'Rename', 'Copy link', 'Open in new tab'])
+    await expectMenu(page, 'Actions', ['Pin', 'Rename', 'Open in new tab'])
   })
 
-  test('L111, L123, L189–195: a chat row offers its six actions and archives, never deletes', async ({
+  test('L111, L123, L189–195: a chat row offers its five actions and archives, never deletes', async ({
     page,
   }) => {
     await open(page, liveRoute('/home'))
@@ -278,7 +276,6 @@ test.describe('Sidebar (L103–250)', () => {
       'Pin',
       'Rename',
       'Mark unread',
-      'Copy link',
       'Open in new tab',
       'Archive',
     ])

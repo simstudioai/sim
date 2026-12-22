@@ -46,45 +46,39 @@ export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
 
   function rowActions(run: RunSummary): RunRowActions {
     const target = live.commands.get(run.id)
-    if (!target) return { commands: [], links: [] }
+    if (!target) return {}
     const { workflowId, openWorkflowId } = target
     const stopping = target.stopping || commands.stopping(target.executionId)
     return {
-      commands: [
-        ...(target.retryable && workflowId
-          ? [
-              {
-                id: 'retry',
-                label: commands.retrying ? 'Retrying…' : 'Retry',
-                icon: 'I055' as const,
-                disabled: commands.retrying,
-                onSelect: () => void commands.retry(workflowId, target.executionId),
-              },
-            ]
-          : []),
-        ...(target.stoppable && workflowId && commands.canStop
-          ? [
-              {
-                id: 'stop',
-                label: stopping ? 'Stopping…' : 'Stop run',
-                icon: 'I035' as const,
-                disabled: stopping,
-                onSelect: () => void commands.stop(workflowId, target.executionId),
-              },
-            ]
-          : []),
-      ],
-      links: [
-        {
-          id: 'open-workflow',
-          label: 'Open workflow',
-          icon: 'I030',
-          disabled: !openWorkflowId,
-          onSelect: () => {
-            if (openWorkflowId) openWorkflow(openWorkflowId)
-          },
+      retry:
+        target.retryable && workflowId
+          ? {
+              id: 'retry',
+              label: commands.retrying ? 'Retrying…' : 'Retry',
+              icon: 'I055',
+              disabled: commands.retrying,
+              onSelect: () => void commands.retry(workflowId, target.executionId),
+            }
+          : undefined,
+      openWorkflow: {
+        id: 'open-workflow',
+        label: 'Open workflow',
+        icon: 'I030',
+        disabled: !openWorkflowId,
+        onSelect: () => {
+          if (openWorkflowId) openWorkflow(openWorkflowId)
         },
-      ],
+      },
+      stop:
+        target.stoppable && workflowId && commands.canStop
+          ? {
+              id: 'stop',
+              label: stopping ? 'Stopping…' : 'Stop run',
+              icon: 'I035',
+              disabled: stopping,
+              onSelect: () => void commands.stop(workflowId, target.executionId),
+            }
+          : undefined,
     }
   }
 

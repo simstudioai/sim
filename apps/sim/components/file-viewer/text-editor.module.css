@@ -5,15 +5,13 @@
   min-block-size: 0;
   min-inline-size: 0;
 }
+/* The text sits on the page itself, flush with its edges: the page is its frame. */
 .panes {
   position: relative;
   display: flex;
   flex: 1;
   min-block-size: 0;
   overflow: hidden;
-  border: var(--spacing-stroke-default) solid var(--ui-divider);
-  border-radius: var(--radius-panel);
-  background: var(--ui-reading);
 }
 .source {
   flex: 1;

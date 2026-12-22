@@ -19,7 +19,7 @@ export function linkActions(
           {
             id: 'delete',
             label: 'Delete',
-            icon: 'I061',
+            icon: 'trash',
             destructive: true,
             separatorBefore: true,
             onSelect: () => onDelete(link),

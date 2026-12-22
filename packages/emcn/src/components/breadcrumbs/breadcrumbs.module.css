@@ -38,12 +38,14 @@
 .crumb[data-drop-target] {
   background: var(--color-subtle);
 }
-/* The current location reads at a compact button's height and inset, so it lines up with its ancestors. */
+/* The current location reads at a regular button's height, inset and text, so it lines up with its
+ * ancestors. */
 .current {
   display: inline-flex;
   align-items: center;
   min-inline-size: 0;
-  min-block-size: var(--size-control-sm);
+  min-block-size: var(--size-control);
   padding-inline: var(--padding-control);
   color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }

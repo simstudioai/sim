@@ -1,10 +1,17 @@
-/* Registry tokens (packages/emcn/src/styles/system.css). A file's Details tab: its viewer or editor
- * takes the viewport below the page's top inset, so the whole file is in view once the tabs scroll
- * past, and scrolls itself. */
+/* Registry tokens (packages/emcn/src/styles/system.css). A file fills the page below its line, flush
+ * with the column's edges, and only its viewer or editor scrolls; Access docks beside it as a side
+ * panel, which the viewer narrows for. */
+.workspace {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+  gap: var(--gap-section);
+}
 .viewer {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-block-size: 0;
   min-inline-size: 0;
-  block-size: calc(100dvh - var(--padding-page-block));
-  min-block-size: var(--size-popover);
 }

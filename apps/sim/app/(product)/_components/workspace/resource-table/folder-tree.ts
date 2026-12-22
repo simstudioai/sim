@@ -1,6 +1,5 @@
 import type { MenuAction } from '@sim/emcn/menu'
 import { toast } from '@/lib/toast/sink'
-import { plural } from '@/app/(product)/_lib/shared/plural'
 import { compareText } from '@/app/(product)/_lib/shared/time'
 
 /** The part of a folder the list's helpers read; every resource tree's folder has it. */
@@ -95,24 +94,6 @@ export function folderLocation(
   if (!folderId) return rootLabel
   const chain = folderPath(folderById, folderId)
   return chain.length ? chain.map((folder) => folder.name).join(' / ') : 'Unknown'
-}
-
-/**
- * What an open folder directly holds, as its subject row's detail: `2 folders · 5 tables`, or
- * `5 tables` when it holds no folders.
- */
-export function folderHoldings(options: {
-  folderId: string
-  folders: readonly TreeFolder[]
-  items: readonly { folderId?: string | null }[]
-  noun: string
-}) {
-  const items = plural(
-    options.items.filter((item) => item.folderId === options.folderId).length,
-    options.noun
-  )
-  const folders = options.folders.filter((folder) => folder.parentId === options.folderId).length
-  return folders > 0 ? `${plural(folders, 'folder')} · ${items}` : items
 }
 
 /** The first `New folder` / `New folder (n)` not taken by a sibling under `parentId`. */

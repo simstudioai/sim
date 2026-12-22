@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
@@ -19,8 +20,8 @@ import { AccessRequired } from '@/app/(product)/_components/workspace/access-req
 import { BaseTagsModal } from '@/app/(product)/_components/workspace/knowledge/base-tags-modal/base-tags-modal'
 import {
   descendantIndex,
-  folderHoldings,
   folderLocation,
+  folderPath,
   folderRowId,
   moveDestinations,
   nextFolderName,
@@ -35,6 +36,7 @@ import {
 } from '@/app/(product)/_components/workspace/resource-table/folder-tree'
 import {
   folderHref,
+  folderTrail,
   type ListPreference,
   sortActions,
 } from '@/app/(product)/_components/workspace/resource-table/list-menus'
@@ -51,7 +53,7 @@ import {
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
 import {
   LiveWorkspacePage,
-  WorkspaceFolderPage,
+  WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
@@ -87,7 +89,7 @@ import {
 } from '@/app/(product)/_lib/data/knowledge'
 import { usePinItem, usePinnedIds, useUnpinItem } from '@/app/(product)/_lib/data/pins'
 import { platformHref } from '@/app/(product)/_lib/navigation'
-import { openInNewTabAction } from '@/app/(product)/_lib/shared/row-links'
+import { copyIdAction, openInNewTabAction, pinAction } from '@/app/(product)/_lib/shared/row-links'
 import { formatRelativeTime, LOCALE } from '@/app/(product)/_lib/shared/time'
 import { CreateBaseModal } from '@/app/(product)/workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal'
 import { DeleteBaseModal } from '@/app/(product)/workspace/[workspaceId]/knowledge/_components/delete-base-modal/delete-base-modal'
@@ -464,16 +466,13 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
     )
   const togglePin = (resourceType: 'knowledge_base' | 'folder', id: string, pinned: boolean) =>
     (pinned ? unpinItem : pinItem).mutate({ workspaceId, resourceType, resourceId: id })
-  const copyId = (id: string) => {
-    void navigator.clipboard.writeText(id).catch(() => toast.error('Failed to copy ID'))
-  }
 
   const selectionMove = (): MenuAction => {
     const { folderIds, resourceIds } = splitRowIds(selection.selected)
     return {
       id: 'move',
       label: selectionAction('Move', selection.selected.size, 'Move to'),
-      icon: 'I100',
+      icon: 'arrow-right',
       children: moveDestinations({
         folders,
         rootLabel: ROOT_LABEL,
@@ -490,7 +489,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
           {
             id: 'delete',
             label: selectionAction('Delete', selection.selected.size),
-            icon: 'I061' as const,
+            icon: 'trash' as const,
             destructive: true,
             separatorBefore: canEdit,
             onSelect: requestBulkDelete,
@@ -503,9 +502,29 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
     if (selection.selected.size > 1 && selection.selected.has(base.id)) return multiActions()
     const pinned = pinnedBases.has(base.id)
     return [
-      openInNewTabAction(baseHref(base.id)),
-      { id: 'tags', label: 'View tags', icon: 'I075', onSelect: () => setTagsFor(base.id) },
-      { id: 'copy-id', label: 'Copy ID', icon: 'I006', onSelect: () => copyId(base.id) },
+      pinAction(pinned, () => togglePin('knowledge_base', base.id, pinned)),
+      {
+        id: 'edit',
+        label: 'Edit',
+        icon: 'I036',
+        disabled: !canEdit,
+        onSelect: () => setEditing(base),
+      },
+      { id: 'tags', label: 'View tags', icon: 'tag', onSelect: () => setTagsFor(base.id) },
+      ...(canEdit
+        ? [
+            {
+              id: 'move',
+              label: 'Move to',
+              icon: 'arrow-right' as const,
+              children: moveDestinations({
+                folders,
+                rootLabel: ROOT_LABEL,
+                onMove: (target) => moveRows({ folderIds: [], resourceIds: [base.id] }, target),
+              }),
+            },
+          ]
+        : []),
       ...(!access.isCapabilityAllowed('knowledge.export')
         ? []
         : [
@@ -516,33 +535,8 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
               onSelect: () => downloadKnowledgeBaseExport(base.id),
             },
           ]),
-      {
-        id: 'pin',
-        label: pinned ? 'Unpin' : 'Pin',
-        icon: 'I131',
-        onSelect: () => togglePin('knowledge_base', base.id, pinned),
-      },
-      {
-        id: 'edit',
-        label: 'Edit',
-        icon: 'I036',
-        disabled: !canEdit,
-        onSelect: () => setEditing(base),
-      },
-      ...(canEdit
-        ? [
-            {
-              id: 'move',
-              label: 'Move to',
-              icon: 'I100' as const,
-              children: moveDestinations({
-                folders,
-                rootLabel: ROOT_LABEL,
-                onMove: (target) => moveRows({ folderIds: [], resourceIds: [base.id] }, target),
-              }),
-            },
-          ]
-        : []),
+      copyIdAction(base.id),
+      openInNewTabAction(baseHref(base.id)),
       ...(!base.isSearchIndex || canDeleteBase(base)
         ? [
             {
@@ -565,23 +559,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
     const pinned = pinnedFolders.has(folder.id)
     const holdsIndex = searchIndexFolders.has(folder.id)
     return [
-      ...(inList
-        ? [
-            {
-              id: 'open',
-              label: 'Open',
-              icon: 'eye' as const,
-              onSelect: () => openFolder(folder.id),
-            },
-          ]
-        : []),
-      {
-        id: 'pin',
-        label: pinned ? 'Unpin' : 'Pin',
-        icon: 'I131',
-        onSelect: () => togglePin('folder', folder.id, pinned),
-      },
-      { id: 'copy-id', label: 'Copy ID', icon: 'I006', onSelect: () => copyId(folder.id) },
+      pinAction(pinned, () => togglePin('folder', folder.id, pinned)),
       ...(canEdit
         ? [
             {
@@ -598,7 +576,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
                   {
                     id: 'move',
                     label: 'Move to',
-                    icon: 'I100' as const,
+                    icon: 'arrow-right' as const,
                     children: moveDestinations({
                       folders,
                       rootLabel: ROOT_LABEL,
@@ -610,6 +588,12 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
                   },
                 ]
               : []),
+          ]
+        : []),
+      copyIdAction(folder.id),
+      ...(inList ? [openInNewTabAction(hrefFor(folder.id))] : []),
+      ...(canEdit
+        ? [
             {
               id: 'delete',
               label: 'Delete',
@@ -741,6 +725,14 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort: preferences.setSort })}
       />
+      {currentFolder && !access.hidden && (
+        <Menu
+          label='Folder options'
+          icon='I108'
+          triggerSize='default'
+          actions={folderActions(currentFolder, false)}
+        />
+      )}
       {canEdit && (
         <Button disabled={createFolder.isPending} onClick={() => void handleCreateFolder()}>
           New folder
@@ -787,6 +779,17 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
 
   const deletableSelection = selectionDeletable(selection.selected)
 
+  const trail = currentFolder && (
+    <Breadcrumbs
+      label='Location'
+      items={folderTrail({
+        rootLabel: ROOT_LABEL,
+        chain: folderPath(folderById, currentFolder.id),
+        hrefFor,
+        drop: drag.crumb,
+      })}
+    />
+  )
   const listPage = (
     <>
       {access.hidden ? (
@@ -797,6 +800,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
         />
       ) : (
         <ResourceTable
+          bounded
           label='Knowledge bases'
           columns={searching ? SEARCH_COLUMNS : COLUMNS}
           rows={rows}
@@ -938,22 +942,9 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
     </>
   )
   return currentFolder && !access.hidden ? (
-    <WorkspaceFolderPage
-      folder={{ name: currentFolder.name, actions: folderActions(currentFolder, false) }}
-      detail={folderHoldings({
-        folderId: currentFolder.id,
-        folders,
-        items: bases,
-        noun: 'knowledge base',
-      })}
-      back={{
-        href: hrefFor(currentFolder.parentId ?? null),
-        drop: drag.crumb(currentFolder.parentId ?? null),
-      }}
-      read={read}
-    >
+    <WorkspaceRecordPage trail={trail} controls={null} read={read} layout='fill'>
       {listPage}
-    </WorkspaceFolderPage>
+    </WorkspaceRecordPage>
   ) : (
     <LiveWorkspacePage
       workspaceId={workspaceId}

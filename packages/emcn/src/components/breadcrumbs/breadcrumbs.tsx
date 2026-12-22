@@ -7,7 +7,7 @@ import { Icon } from '#emcn/components/icon/icon'
 import { Menu, type MenuAction } from '#emcn/components/menu/menu'
 import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 
-interface BreadcrumbItem {
+export interface BreadcrumbItem {
   id: string
   label: string
   /** Where an ancestor leads. The last item is the current location and never links. */
@@ -52,8 +52,9 @@ function trailEntries(items: readonly BreadcrumbItem[]): TrailEntry[] {
 }
 
 /**
- * Where the reader is and the way back up: each ancestor is a compact quiet button, the current
- * location reads in place or opens its commands, and a deep path folds its middle into a menu.
+ * Where the reader is and the way back up: each ancestor is a quiet button at the regular size, the
+ * current location reads in place in a button's text or opens its commands, and a deep path folds
+ * its middle into a menu. Each separator is a regular button's icon.
  */
 export function Breadcrumbs({ label, items }: BreadcrumbsProps) {
   const [dropTarget, setDropTarget] = useState<string | null>(null)
@@ -73,7 +74,7 @@ export function Breadcrumbs({ label, items }: BreadcrumbsProps) {
               aria-current={current ? 'page' : undefined}
             >
               {index > 0 && (
-                <span className={styles.separator} data-type='T043' aria-hidden='true'>
+                <span className={styles.separator} aria-hidden='true'>
                   <Icon name='I032' />
                 </span>
               )}
@@ -103,6 +104,7 @@ export function Breadcrumbs({ label, items }: BreadcrumbsProps) {
                   {entry.kind === 'more' ? (
                     <Menu
                       label={`${entry.hidden.length} more locations`}
+                      triggerSize='default'
                       triggerText='…'
                       actions={entry.hidden.map((item) => ({
                         id: item.id,
@@ -113,17 +115,16 @@ export function Breadcrumbs({ label, items }: BreadcrumbsProps) {
                   ) : current && entry.item.actions?.length ? (
                     <Menu
                       label={`${entry.item.label} options`}
+                      triggerSize='default'
                       triggerText={entry.item.label}
                       actions={entry.item.actions}
                     />
                   ) : current || !entry.item.href ? (
-                    <span className={styles.current} data-type='T043'>
+                    <span className={styles.current}>
                       <OverflowText text={entry.item.label}>{entry.item.label}</OverflowText>
                     </span>
                   ) : (
-                    <Button size='sm' href={entry.item.href}>
-                      {entry.item.label}
-                    </Button>
+                    <Button href={entry.item.href}>{entry.item.label}</Button>
                   )}
                 </Fragment>
               </span>

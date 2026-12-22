@@ -15,12 +15,6 @@
   min-block-size: 0;
   min-inline-size: 0;
 }
-/* The filter sits on the column's text edge, above the grid that spans the pane. */
-.filter {
-  padding-block: var(--spacing-8);
-  padding-inline: var(--ui-page-inline-gutter);
-  border-block-end: var(--spacing-stroke-default) solid var(--ui-divider);
-}
 .actionBar {
   position: absolute;
   inset-block-end: var(--spacing-24);

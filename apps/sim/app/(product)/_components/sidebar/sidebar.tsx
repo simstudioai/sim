@@ -10,12 +10,12 @@ import { SettingsNavigation } from '@/app/(product)/_components/settings-navigat
 import { AccountMenu } from '@/app/(product)/_components/sidebar/account-menu'
 import { ChatsSection } from '@/app/(product)/_components/sidebar/chats-section'
 import { HelpMenu } from '@/app/(product)/_components/sidebar/help-menu'
-import { linkMenuActions } from '@/app/(product)/_components/sidebar/row-links'
 import styles from '@/app/(product)/_components/sidebar/sidebar.module.css'
 import { WorkspacesSection } from '@/app/(product)/_components/sidebar/workspaces-section'
 import type { ShellActions, ShellChat, ShellData } from '@/app/(product)/_lib/data/models/shell'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { openInNewTabAction } from '@/app/(product)/_lib/shared/row-links'
 import type { ShellDestination } from '@/app/(product)/_lib/shared/shell'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { workspaceLocation } from '@/app/(product)/_lib/workspace-navigation'
@@ -70,7 +70,7 @@ export function Sidebar({
       <ContextMenu
         key={item.id}
         label={`Actions for ${item.label}`}
-        actions={() => linkMenuActions(item.value)}
+        actions={() => [openInNewTabAction(item.value)]}
       >
         <div
           className={styles.prefetch}
