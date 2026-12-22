@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import {
   chipIconSlotClass,
   chipVariants,
@@ -52,11 +52,14 @@ export function HomeRecents() {
   const history = useSearchHistory(searchAccess.memberScoped ? organization.id : undefined, userId)
   const rowRef = useRef<HTMLDivElement>(null)
   const edges = useScrollEdges(rowRef, { axis: 'x' })
+  const headingId = useId()
   if (!searchAccess.memberScoped) return null
   const sources = history.data?.sources ?? []
   return (
-    <section aria-label='Recents' className='-mx-2 mt-8 flex flex-col gap-2'>
-      <h2 className='flex h-5 items-center pl-2 text-sm text-[var(--text-muted)]'>Recents</h2>
+    <section aria-labelledby={headingId} className='-mx-2 mt-8 flex flex-col gap-2'>
+      <h2 id={headingId} className='flex h-5 items-center pl-2 text-sm text-[var(--text-muted)]'>
+        Recents
+      </h2>
       {history.isError ? (
         <p className='flex h-[30px] items-center px-2 text-sm text-[var(--text-muted)]'>
           Recents could not load.

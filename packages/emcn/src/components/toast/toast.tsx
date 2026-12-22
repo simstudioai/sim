@@ -27,7 +27,7 @@ import { X } from '../../icons/x'
 import { cn } from '../../lib/cn'
 import { Button } from '../button/button'
 import { Chip } from '../chip/chip'
-import { chipContentIconClass, chipFilledFillTokens } from '../chip/chrome'
+import { chipContentIconClass } from '../chip/chrome'
 
 const AUTO_DISMISS_MS = 5000
 
@@ -467,12 +467,13 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
         ) : null}
         {t.action ? (
           <Chip
+            variant='filled'
             fullWidth
             onClick={() => {
               t.action!.onClick()
               dismiss()
             }}
-            className={cn('justify-center', chipFilledFillTokens)}
+            className='justify-center'
           >
             {t.action.label}
           </Chip>

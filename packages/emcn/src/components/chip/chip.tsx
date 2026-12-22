@@ -38,13 +38,13 @@ import {
  * @remarks
  * The implicit **default** variant is the bare pill — transparent, `--surface-hover` on hover and keyboard focus. Omit `variant`
  * to get it (shadcn-style); never write `variant='default'`. Named variants:
- * `filled` (`--surface-5` light / `--surface-4` dark fill, `--surface-hover` hover) — a borderless surface reserved for
+ * `filled` (`--surface-5` light / `--surface-4` dark fill, `--surface-hover` layered over it on hover) — a borderless surface reserved for
  * chip FIELDS/TRIGGERS ({@link ChipInput}/{@link ChipDropdown}/{@link ChipSelect}/{@link ChipDatePicker}), **never `Chip`
  * itself**; those triggers add the `--border` outline themselves via `TRIGGER_BORDER_CLASS`;
  * `primary` (`--surface-primary` fill), `destructive` (error-token surface), `border-shadow` (raised card-like surface),
  * `border` (the `border-shadow` shadow ring on a transparent surface — an outline drawn purely via box-shadow,
  * no CSS border, no fill); outline (a true border with no shadow or hover fill).
- * `active` renders the default/filled chip in its selected state — `--surface-active`, held through hover.
+ * `active` renders the default/filled chip in its selected state — `--surface-active` (layered over the filled fill), held through hover.
  * `fullWidth` swaps `inline-flex` for block-level `flex`.
  * `shape` picks the corner radius: the implicit `default` is the `rounded-lg` pill; `round` is fully round
  * (`rounded-full`) for a chip sitting in a row of round controls. The radius lives in this variant rather than
@@ -89,11 +89,18 @@ const chipVariants = cva(
       { iconOnly: true, size: 'default', className: 'w-[30px]' },
       { iconOnly: true, size: 'sm', className: 'w-[24px]' },
       {
-        variant: ['default', 'filled'],
+        variant: 'default',
         active: false,
         className: `${chipHoverSurfaceClass} focus-visible:bg-[var(--surface-hover)]`,
       },
-      { variant: ['default', 'filled'], active: true, className: chipActiveSurfaceClass },
+      { variant: 'default', active: true, className: chipActiveSurfaceClass },
+      /** The filled fill is opaque, so its hover and active tints layer over it instead of replacing it. */
+      {
+        variant: 'filled',
+        active: false,
+        className: 'focus-visible:tint-hover hover-hover:tint-hover',
+      },
+      { variant: 'filled', active: true, className: 'tint-active' },
     ],
     defaultVariants: {
       variant: 'default',

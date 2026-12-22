@@ -559,7 +559,6 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
               <OverflowText label={folder.name} className='flex-1' />
             </div>
             <RowActions
-              size='md'
               open={isContextMenuOpen}
               revealOnHover={!isAnyDragActive}
               indicator={

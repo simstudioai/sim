@@ -163,7 +163,7 @@ export function QueuedMessages({
                               if (editBlocked) return
                               onEdit(msg.id)
                             }}
-                            className='flex size-6 items-center justify-center rounded-sm text-[var(--text-icon)] transition-colors aria-disabled:cursor-not-allowed hover-hover:bg-[var(--surface-hover)] aria-disabled:hover-hover:bg-transparent'
+                            className='flex size-6 items-center justify-center rounded-sm text-[var(--text-icon)] transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-40 hover-hover:bg-[var(--surface-hover)] aria-disabled:hover-hover:bg-transparent'
                           >
                             <Pencil className='size-[14px]' />
                           </button>
@@ -183,7 +183,7 @@ export function QueuedMessages({
                               e.stopPropagation()
                               void onSendNow(msg.id)
                             }}
-                            className='flex size-6 items-center justify-center rounded-sm text-[var(--text-icon)] transition-colors disabled:cursor-not-allowed hover-hover:bg-[var(--surface-hover)] disabled:hover-hover:bg-transparent'
+                            className='flex size-6 items-center justify-center rounded-sm text-[var(--text-icon)] transition-colors disabled:cursor-not-allowed disabled:opacity-40 hover-hover:bg-[var(--surface-hover)] disabled:hover-hover:bg-transparent'
                           >
                             <ArrowUp className='size-[14px]' />
                           </button>

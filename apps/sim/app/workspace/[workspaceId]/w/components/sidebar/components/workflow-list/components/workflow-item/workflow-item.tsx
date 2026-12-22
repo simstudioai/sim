@@ -452,7 +452,6 @@ export const WorkflowItem = memo(function WorkflowItem({
         </div>
         {!isEditing && (
           <RowActions
-            size='md'
             open={isContextMenuOpen}
             revealOnHover={!isAnyDragActive}
             indicator={

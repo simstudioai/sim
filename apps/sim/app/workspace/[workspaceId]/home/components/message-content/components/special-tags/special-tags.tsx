@@ -2357,7 +2357,7 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
       disabled={picking || grantedName !== null}
       className={cn(
         'flex w-full items-center gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5 text-left transition-colors',
-        grantedName === null && !picking && 'hover-hover:bg-[var(--surface-hover)]',
+        grantedName === null && !picking && 'hover-hover:tint-hover',
         picking && 'opacity-60'
       )}
     >
@@ -2493,7 +2493,7 @@ function ServiceAccountConnectDisplay({
             ? INTERACTION_CARD_ROW_CLASSES
             : 'flex w-full items-center gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5 text-left transition-colors',
           embedded && divided && 'mt-0.5',
-          'hover-hover:bg-[var(--surface-hover)]'
+          'hover-hover:tint-hover'
         )}
       >
         <BrandIcon icon={target.serviceIcon} className='size-4 shrink-0' />
@@ -2592,7 +2592,7 @@ function CredentialLinkDisplay({
           ? INTERACTION_CARD_ROW_CLASSES
           : 'flex items-center gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5 transition-colors',
         embedded && divided && 'mt-0.5',
-        'hover-hover:bg-[var(--surface-hover)]'
+        'hover-hover:tint-hover'
       )}
     >
       <BrandIcon icon={Icon} className='size-4 shrink-0' />
@@ -2664,7 +2664,7 @@ function PersonalCredentialLinkDisplay({
             ? INTERACTION_CARD_ROW_CLASSES
             : 'flex w-full items-center gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5 text-left transition-colors',
           embedded && divided && 'mt-0.5',
-          'hover-hover:bg-[var(--surface-hover)]'
+          'hover-hover:tint-hover'
         )}
       >
         <BrandIcon icon={Icon} className='size-4 shrink-0' />
@@ -2728,7 +2728,7 @@ function TerminalHandoffDisplay({ data }: { data: CredentialItemData }) {
       disabled={handedBack}
       className={cn(
         'flex w-full items-center gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5 text-left transition-colors',
-        !handedBack && 'hover-hover:bg-[var(--surface-hover)]'
+        !handedBack && 'hover-hover:tint-hover'
       )}
     >
       <TerminalWindow className='size-4 shrink-0' />
