@@ -363,7 +363,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
       srTitle='Create knowledge base'
       size='lg'
     >
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Create Knowledge Base</ChipModalHeader>
+      <ChipModalHeader onClose={() => onOpenChange(false)}>Create knowledge base</ChipModalHeader>
 
       <form onSubmit={handleSubmit(onSubmit, onInvalid)} className='flex min-h-0 flex-1 flex-col'>
         <button type='submit' hidden disabled={isSubmitting || !nameValue?.trim()} />

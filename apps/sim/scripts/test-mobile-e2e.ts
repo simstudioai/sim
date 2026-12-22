@@ -782,7 +782,7 @@ async function exerciseViewport(
         const newBase = page.getByRole('button', { name: 'New base', exact: true }).first()
         await expect(newBase).toBeEnabled({ timeout: 120_000 })
         await newBase.click()
-        const dialog = page.getByRole('dialog', { name: 'Create Knowledge Base', exact: true })
+        const dialog = page.getByRole('dialog', { name: 'Create knowledge base', exact: true })
         await expectContained(page, dialog)
         const field = dialog.getByPlaceholder('Enter knowledge base name')
         await field.fill('Mobile E2E draft')
