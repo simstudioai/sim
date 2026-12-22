@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
-import { ArrowRight, cn, OverflowText } from '@sim/emcn'
+import { ArrowRight, OverflowText } from '@sim/emcn'
 import { Table } from '@sim/emcn/icons'
 import { stripVersionSuffix } from '@sim/utils/string'
 import { useParams, useRouter } from 'next/navigation'
@@ -427,18 +427,15 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
               key={action.id}
               type='button'
               onClick={() => handleSelect(action, i)}
-              className={cn(
-                'flex min-h-11 items-center gap-2 border-[var(--border)] px-2 py-2 text-left transition-colors md:min-h-0 hover-hover:bg-[var(--surface-5)]',
-                i > 0 && 'border-t'
-              )}
+              className='flex min-h-11 items-center gap-2 rounded-md px-2 text-left transition-colors md:h-[30px] md:min-h-0 hover-hover:bg-[var(--surface-hover)]'
             >
-              <BrandIcon icon={Icon} className='size-[16px] shrink-0' />
+              <BrandIcon icon={Icon} className='size-4 shrink-0' />
               <OverflowText
                 label={action.label}
-                className='flex-1 text-sm text-[var(--text-body)]'
+                className='flex-1 text-sm text-[var(--text-primary)]'
                 focusTarget='nearest-interactive'
               />
-              <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+              <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
             </button>
           )
         })}
