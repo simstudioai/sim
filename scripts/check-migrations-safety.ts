@@ -521,6 +521,8 @@ const ALTER_TABLE = new RegExp(
   'gi'
 )
 const ON_TABLE = new RegExp(String.raw`\bON ${TABLE_NAME}`, 'i')
+/** The table a `CREATE RULE … AS ON <event> TO <table>` applies to; a `DROP RULE` names it after `ON`. */
+const RULE_TARGET = new RegExp(String.raw`\bAS ON \w+ TO ${TABLE_NAME}`, 'i')
 
 /**
  * The identity a `DROP … IF EXISTS` and a later create share: the object's kind and qualified name,
@@ -537,7 +539,7 @@ function objectKey(s: string, match: RegExpMatchArray): string | null {
     kind === 'CONSTRAINT'
       ? [...s.slice(0, at).matchAll(ALTER_TABLE)].at(-1)?.[1]
       : kind === 'TRIGGER' || kind === 'POLICY' || kind === 'RULE'
-        ? s.slice(at).match(ON_TABLE)?.[1]
+        ? (s.slice(at).match(RULE_TARGET) ?? s.slice(at).match(ON_TABLE))?.[1]
         : undefined
   return `${kind} ${qualifiedName(name)} ${table ? qualifiedName(table) : ''}`
 }

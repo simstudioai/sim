@@ -476,6 +476,8 @@ describe('migration safety audit', () => {
       'CREATE MATERIALIZED VIEW "job_totals" AS SELECT count(*) FROM "jobs"',
       'DROP POLICY IF EXISTS "jobs_owner" ON "jobs"',
       'CREATE POLICY "jobs_owner" ON "jobs" USING (true)',
+      'DROP RULE IF EXISTS "jobs_quiet" ON "jobs"',
+      'CREATE RULE "jobs_quiet" AS ON INSERT TO "jobs" DO INSTEAD NOTHING',
       'DROP INDEX CONCURRENTLY IF EXISTS "jobs_old_idx"',
       '-- migration-safe: no release reads it\nALTER TABLE "jobs" DROP COLUMN IF EXISTS "legacy"',
       '-- migration-safe: no release reads it\nDROP TABLE IF EXISTS "jobs_archive";',
