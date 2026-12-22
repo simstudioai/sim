@@ -28,10 +28,10 @@ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : us
  * control retain the full lane inset.
  */
 /**
- * Header actions rest quiet; a destructive one turns red only on hover. The chip's
- * label and icon set their own ink, so the hover recolors its descendants.
+ * A destructive chip outside a dialog footer rests quiet and turns red only on hover. The
+ * chip's label and icon set their own ink, so the hover recolors its descendants.
  */
-const DESTRUCTIVE_HOVER =
+export const DESTRUCTIVE_HOVER_CLASS =
   'hover-hover:bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] hover-hover:[&_*]:text-[var(--text-error)]'
 
 const COLLAPSED_DESKTOP_TOP_LEVEL_INSET =
@@ -201,7 +201,8 @@ export function SettingsActionChip({
       // A disabled <button> is not a hit-test target, so the tooltip's wrapping
       // span would never see pointerenter and the explanation would never show.
       className={cn(
-        (action.variant === 'destructive' || action.textTone === 'error') && DESTRUCTIVE_HOVER,
+        (action.variant === 'destructive' || action.textTone === 'error') &&
+          DESTRUCTIVE_HOVER_CLASS,
         action.tooltip && action.disabled && 'pointer-events-none'
       )}
     >

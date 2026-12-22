@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, toast, Tooltip } from '@sim/emcn'
+import { ActivityRow, Chip, toast, Tooltip } from '@sim/emcn'
 import { Plus, Workspaces } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
@@ -11,12 +11,8 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { OrganizationConnectionRequests } from '@/ee/credential-groups/components/organization-connection-requests'
 import { OrganizationWorkspaceGrantModal } from '@/ee/credential-groups/components/organization-workspace-grant-modal'
 import { credentialGroupWorkspaceSearchParam } from '@/ee/credential-groups/search-params'
@@ -126,7 +122,7 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
 
   const addWorkspaceChip = (
     <Chip
-      leftAdornment={<Plus className='size-4' />}
+      leftIcon={Plus}
       disabled={update.isPending || atGrantLimit}
       className={atGrantLimit ? 'pointer-events-none' : undefined}
       onClick={() => {
@@ -140,9 +136,15 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
 
   return (
     <>
-      <SettingsSection
-        label='Workspaces'
-        action={
+      {update.error && (
+        <p role='alert' className='text-caption text-[var(--text-error)]'>
+          {update.error.message}
+        </p>
+      )}
+      <SettingsList
+        title='Workspaces'
+        empty={normalizedSearch ? 'No workspaces found' : 'No workspaces have access'}
+        actions={
           atGrantLimit ? (
             <Tooltip.Root>
               <Tooltip.Trigger asChild tabIndex={0}>
@@ -157,50 +159,31 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
           )
         }
       >
-        {update.error && (
-          <p role='alert' className='mb-3 text-caption text-[var(--text-error)]'>
-            {update.error.message}
-          </p>
-        )}
-        {!visibleWorkspaces.length ? (
-          <SettingsEmptyState variant='inline'>
-            {normalizedSearch ? 'No workspaces found' : 'No workspaces have access'}
-          </SettingsEmptyState>
-        ) : (
-          <div className={RESOURCE_LIST_STACK}>
-            {visibleWorkspaces.map((workspace) => {
-              const grant = grantsById.get(workspace.id)!
-              return (
-                <SettingsResourceRow
-                  key={workspace.id}
-                  icon={<Workspaces className='text-[var(--text-icon)]' aria-hidden />}
-                  iconFilled
-                  title={workspace.name}
-                  description={
-                    grant.access.mode === 'all'
-                      ? 'All integrations'
-                      : grant.access.credentialTypes
-                          .map((type) => typesById.get(type)!)
-                          .sort((a, b) => a.localeCompare(b))
-                          .join(', ')
-                  }
-                  trailing={
-                    <Chip
-                      disabled={update.isPending}
-                      onClick={() => {
-                        update.reset()
-                        setEditor({ mode: 'edit', grant, revision: access.revision })
-                      }}
-                    >
-                      Edit access
-                    </Chip>
-                  }
-                />
-              )
-            })}
-          </div>
-        )}
-      </SettingsSection>
+        {visibleWorkspaces.map((workspace) => {
+          const grant = grantsById.get(workspace.id)!
+          return (
+            <ActivityRow
+              key={workspace.id}
+              density='comfortable'
+              leading={<Workspaces aria-hidden />}
+              title={workspace.name}
+              detail={
+                grant.access.mode === 'all'
+                  ? 'All integrations'
+                  : grant.access.credentialTypes
+                      .map((type) => typesById.get(type)!)
+                      .sort((a, b) => a.localeCompare(b))
+                      .join(', ')
+              }
+              disabled={update.isPending}
+              onOpen={() => {
+                update.reset()
+                setEditor({ mode: 'edit', grant, revision: access.revision })
+              }}
+            />
+          )
+        })}
+      </SettingsList>
       <OrganizationConnectionRequests organizationId={organizationId} />
       {editor && (
         <OrganizationWorkspaceGrantModal

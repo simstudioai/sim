@@ -1,21 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, toast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipConfirmModal, toast } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { summarizeOAuthAccess } from '@/lib/auth/oauth-provider'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useAuthorizedApps, useRevokeAuthorizedApp } from '@/hooks/queries/oauth-provider'
 
@@ -76,38 +73,30 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
           />
         ) : apps.isPending ? (
           <SettingsEmptyState>Loading authorized apps…</SettingsEmptyState>
-        ) : list.length === 0 ? (
-          <SettingsEmptyState>
-            {searchTerm.trim()
-              ? `No apps found matching "${searchTerm}"`
-              : 'No apps have access to your account'}
-          </SettingsEmptyState>
+        ) : list.length === 0 && searchTerm.trim() ? (
+          <SettingsEmptyState>{`No apps found matching "${searchTerm}"`}</SettingsEmptyState>
         ) : (
-          <div className={RESOURCE_LIST_STACK}>
-            {list.map((app) => (
-              <SettingsResourceRow
-                key={app.clientId}
-                title={app.name}
-                description={summarizeOAuthAccess(app.scopes)}
-                badge={
-                  <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-                    {`authorized ${formatDate(new Date(app.authorizedAt))}`}
-                  </span>
-                }
-                trailing={
-                  <RowActionsMenu
-                    label='Authorized app actions'
-                    actions={[
-                      {
-                        label: 'Revoke',
-                        destructive: true,
-                        onSelect: () => setPendingRevokeClientId(app.clientId),
-                      },
-                    ]}
-                  />
-                }
-              />
-            ))}
+          <>
+            <SettingsList title='Authorized apps' empty='No apps have access to your account'>
+              {list.map((app) => (
+                <ActivityRow
+                  key={app.clientId}
+                  readOnly
+                  density='comfortable'
+                  title={app.name}
+                  detail={summarizeOAuthAccess(app.scopes)}
+                  textMetadata={`authorized ${formatDate(new Date(app.authorizedAt))}`}
+                  actions={
+                    <Chip
+                      className={DESTRUCTIVE_HOVER_CLASS}
+                      onClick={() => setPendingRevokeClientId(app.clientId)}
+                    >
+                      Revoke
+                    </Chip>
+                  }
+                />
+              ))}
+            </SettingsList>
             {apps.isError && (
               <SettingsQueryErrorState
                 error={apps.error}
@@ -122,7 +111,7 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
                 {apps.isFetchingNextPage ? 'Loading…' : 'Load more'}
               </Chip>
             )}
-          </div>
+          </>
         )}
       </SettingsPanel>
 

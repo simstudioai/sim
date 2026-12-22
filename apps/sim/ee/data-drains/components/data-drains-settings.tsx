@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Badge, ChipTag } from '@sim/emcn'
+import { ActivityRow, Badge, ChipTag } from '@sim/emcn'
 import { Database, Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
@@ -12,11 +12,8 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { DataDrainCreate } from '@/ee/data-drains/components/data-drain-create'
 import { DataDrainDetail } from '@/ee/data-drains/components/data-drain-detail'
@@ -27,18 +24,14 @@ interface DataDrainsSettingsProps {
   organizationId: string
 }
 
-interface DrainBadgeProps {
-  drain: ListedDataDrain
-}
-
 /** Marks a drain that is off or keeps failing. */
-function DrainBadge({ drain }: DrainBadgeProps) {
+function drainStatus(drain: ListedDataDrain) {
   if (!drain.enabled) return <ChipTag variant='gray'>Disabled</ChipTag>
   return drain.failing ? (
     <Badge variant='red' size='sm' dot>
       Failing
     </Badge>
-  ) : null
+  ) : undefined
 }
 
 export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) {
@@ -126,38 +119,37 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
         <SettingsEmptyState>
           {getErrorMessage(error, "Couldn't load data drains")}
         </SettingsEmptyState>
-      ) : isPending ? null : drains && drains.length > 0 ? (
-        <div className={RESOURCE_LIST_STACK}>
-          {filteredDrains.map((drain) => (
-            <SettingsResourceRow
-              key={drain.id}
-              icon={<Database className='text-[var(--text-icon)]' />}
-              iconFilled
-              title={drain.name}
-              description={
-                <>
-                  {`${SOURCE_LABELS[drain.source]} → ${DESTINATION_LABELS[drain.destinationType]} · ${CADENCE_LABELS[drain.scheduleCadence]} · `}
-                  <span suppressHydrationWarning>
-                    {drain.lastRunAt
-                      ? `Last run ${new Date(drain.lastRunAt).toLocaleDateString()}`
-                      : 'Never run'}
-                  </span>
-                </>
-              }
-              onClick={() => void setSelectedDrainId(drain.id)}
-              clickLabel={`Open ${drain.name}`}
-              navigable
-              badge={<DrainBadge drain={drain} />}
-            />
-          ))}
-          {filteredDrains.length === 0 && (
+      ) : isPending ? null : (
+        <>
+          {query && filteredDrains.length === 0 && (drains?.length ?? 0) > 0 ? (
             <SettingsEmptyState variant='inline'>
               No drains found matching "{searchTerm}"
             </SettingsEmptyState>
+          ) : (
+            <SettingsList title='Data drains' empty='No data drains yet'>
+              {filteredDrains.map((drain) => (
+                <ActivityRow
+                  key={drain.id}
+                  density='comfortable'
+                  leading={<Database />}
+                  title={drain.name}
+                  detail={
+                    <>
+                      {`${SOURCE_LABELS[drain.source]} → ${DESTINATION_LABELS[drain.destinationType]} · ${CADENCE_LABELS[drain.scheduleCadence]} · `}
+                      <span suppressHydrationWarning>
+                        {drain.lastRunAt
+                          ? `Last run ${new Date(drain.lastRunAt).toLocaleDateString()}`
+                          : 'Never run'}
+                      </span>
+                    </>
+                  }
+                  textMetadata={drainStatus(drain)}
+                  onOpen={() => void setSelectedDrainId(drain.id)}
+                />
+              ))}
+            </SettingsList>
           )}
-        </div>
-      ) : (
-        <SettingsEmptyState>No data drains yet</SettingsEmptyState>
+        </>
       )}
     </SettingsPanel>
   )

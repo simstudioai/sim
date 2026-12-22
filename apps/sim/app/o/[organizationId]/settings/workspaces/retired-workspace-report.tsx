@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import {
+  ActivityRow,
   Checkbox,
   ChipButtonGroup,
   ChipButtonGroupItem,
@@ -33,10 +34,7 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import {
   useDeleteRetiredWorkspace,
   useRetiredWorkspaceItems,
@@ -263,12 +261,8 @@ export function RetiredWorkspaceReport({
               <SettingsEmptyState variant='inline'>
                 <span role='status'>Loading items...</span>
               </SettingsEmptyState>
-            ) : rows.length === 0 ? (
-              <SettingsEmptyState variant='fill'>
-                No {KIND_LABELS[kind].toLowerCase()}
-              </SettingsEmptyState>
             ) : (
-              <div className={RESOURCE_LIST_STACK}>
+              <>
                 {error && !isFetchNextPageError && (
                   <SettingsQueryErrorState
                     error={error}
@@ -278,45 +272,51 @@ export function RetiredWorkspaceReport({
                     variant='inline'
                   />
                 )}
-                {rows.map((item) => (
-                  <SettingsResourceRow
-                    key={item.id}
-                    icon={
-                      actionable && movableKind ? (
-                        item.status === 'pending' ? (
-                          <Checkbox
-                            size='sm'
-                            aria-label={`Select ${item.name}`}
-                            checked={selected.some(
-                              (other) => other.kind === movableKind && other.id === item.id
-                            )}
-                            onCheckedChange={(checked) =>
-                              toggle(
-                                {
-                                  kind: movableKind,
-                                  id: item.id,
-                                  name: item.name,
-                                  startsWorkflows: item.kind === 'table' && item.startsWorkflows,
-                                },
-                                checked === true
-                              )
-                            }
-                          />
-                        ) : (
-                          <span className='size-[14px] shrink-0' />
+                <SettingsList
+                  title={KIND_LABELS[kind]}
+                  empty={`No ${KIND_LABELS[kind].toLowerCase()}`}
+                >
+                  {rows.map((item) => (
+                    <ActivityRow
+                      key={item.id}
+                      readOnly
+                      density='comfortable'
+                      leading={
+                        actionable && movableKind ? (
+                          item.status === 'pending' ? (
+                            <Checkbox
+                              size='sm'
+                              aria-label={`Select ${item.name}`}
+                              checked={selected.some(
+                                (other) => other.kind === movableKind && other.id === item.id
+                              )}
+                              onCheckedChange={(checked) =>
+                                toggle(
+                                  {
+                                    kind: movableKind,
+                                    id: item.id,
+                                    name: item.name,
+                                    startsWorkflows: item.kind === 'table' && item.startsWorkflows,
+                                  },
+                                  checked === true
+                                )
+                              }
+                            />
+                          ) : (
+                            <span className='size-[14px] shrink-0' />
+                          )
+                        ) : undefined
+                      }
+                      title={item.name}
+                      detail={itemDescription(item)}
+                      textMetadata={
+                        item.status === 'pending' ? undefined : (
+                          <ChipTag variant='gray'>{STATUS_LABELS[item.status]}</ChipTag>
                         )
-                      ) : undefined
-                    }
-                    iconVariant='custom'
-                    title={item.name}
-                    description={itemDescription(item)}
-                    badge={
-                      item.status === 'pending' ? undefined : (
-                        <ChipTag variant='gray'>{STATUS_LABELS[item.status]}</ChipTag>
-                      )
-                    }
-                  />
-                ))}
+                      }
+                    />
+                  ))}
+                </SettingsList>
                 {isFetchNextPageError ? (
                   <SettingsQueryErrorState
                     error={error}
@@ -328,7 +328,7 @@ export function RetiredWorkspaceReport({
                 ) : (
                   <div ref={loadMoreRef} aria-hidden />
                 )}
-              </div>
+              </>
             )}
           </>
         )}

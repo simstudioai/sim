@@ -134,10 +134,10 @@ dialog footer's main action or a form's own submit, and a destructive body chip
 turns red only on hover.
 
 The two-line list row (title over a muted subtitle — a name + email, a tool name
-+ description, a server name + status) is **not something you build**: it is
-`SettingsResourceRow`, which owns the pairing
++ description, a server name + status) is **not something you build**: it is an
+emcn `ActivityRow` in a `SettingsList`, which owns the pairing
 (`text-[var(--text-primary)] text-sm` over `text-[var(--text-muted)] text-caption leading-[18px]`, 2px apart).
-See "The resource row" below.
+See "Lists: one row pattern" below.
 
 For a toggle row (a `Switch` with a title and optional description), use the emcn
 `Label` component for the title — never a hand-rolled `<span>` — paired with
@@ -163,74 +163,65 @@ independently-defined tokens (not interchangeable — they resolve to different
 colors) and both see legitimate use across settings pages; this rule only pins
 down the **row title/subtitle** shape above, not every text element on every page.
 
-## The resource row
+## Lists: one row pattern
 
-**`SettingsResourceRow`** (`…/components/settings-resource-row`) is *the* list row
-for every settings resource — and for skills, integrations, and the `ee/` surfaces
-too. It owns the tile, the title/subtitle tokens, the row padding and bleed
-(`-mx-2 … rounded-lg p-2`), the hit area, the focus ring, the navigation chevron,
-and — on activatable rows only — the hover band. Never hand-roll any of it, and never wrap the row in your own
-`<button>` or `<Link>` — that is what `onClick`/`href` are for.
+Every list of records on a settings page (keys, members, workspaces, integrations,
+servers, groups, requests, …) is built the same way, from the platform's `Section`
+and `ActivityRow` (`@sim/emcn`). Never hand-roll a row, an arrow, or a per-row menu.
+
+- **The list** is a **`SettingsList`** (`…/components/settings-list`): `title` (the
+  muted header), `empty` (the one muted line shown where the first row would be,
+  e.g. `No API keys yet`), optional `actions` (list-wide actions as quiet `Chip`s on
+  the header line, e.g. `Add integration`), optional `layout='columns'` for a two-up
+  grid. Its rows' hover reaches 8px past the page column so row text lines up with
+  the page. A list header never carries a `...` menu.
+- **A row that opens a record** (a detail page, sheet or modal) is a selectable
+  `ActivityRow` (`href`, `onOpen`, or `render` for a guarded link): the whole row is
+  the target, with the hover fill and a focus ring. No trailing arrow, no `...`, no
+  buttons: the record's actions live on its detail page header.
+- **A row with no detail** is `readOnly`: right-side text and a status tag go in
+  `textMetadata`, its actions are visible quiet `Chip`s in `actions`, ordered most
+  destructive on the left to friendliest on the right. A destructive button is a
+  default chip with `DESTRUCTIVE_HOVER_CLASS` (red only on hover) and always opens
+  the confirm dialog. Only a row with more than three actions uses a
+  `RowActionsMenu`, and then every row of that list puts all its actions in one.
+- An action that only some rows have (a `Configure` on one row) lives on that
+  row's detail, or appears as the same read-only button on every row that has it.
+- Rows take `density='comfortable'`, a 16px `leading` mark (no 36px tile), the
+  title over a muted `detail` 2px apart.
+- Settings (a switch, a select, a field) are not lists: they stay in
+  `SettingsSection`. A genuine data table with column headers stays a table.
 
 ```tsx
-<div className={RESOURCE_LIST_STACK}>
-  {items.map((item) => (
-    <SettingsResourceRow
-      key={item.id}
-      icon={<Wrench className='text-[var(--text-icon)]' />}
-      iconFilled
-      title={item.name}
-      description={item.summary}
-      onClick={() => open(item.id)}   // or href={`…/${item.id}`}
-      clickLabel={`Open ${item.name}`}
-      navigable
+<SettingsList
+  title='Personal'
+  empty='No personal API keys yet'
+  actions={<Chip leftIcon={Plus} onClick={onCreate}>Create</Chip>}
+>
+  {keys.map((key) => (
+    <ActivityRow
+      key={key.id}
+      readOnly
+      density='comfortable'
+      title={key.name}
+      detail={key.displayKey}
+      textMetadata={formatLastUsed(key)}
+      actions={
+        <>
+          <Chip onClick={() => confirmDelete(key)} className={DESTRUCTIVE_HOVER_CLASS}>
+            Delete
+          </Chip>
+          <Chip onClick={() => copyName(key)}>Copy name</Chip>
+        </>
+      }
     />
   ))}
-</div>
+</SettingsList>
 ```
 
-- `icon?` + `iconVariant` — `tile` (default, the 36px bordered tile), `plain` (a
-  bare 16px glyph), `custom` (you supply the whole tile, e.g. the brand-tinted
-  `IntegrationTile`). Omit `icon` entirely for resources with no identity glyph
-  (an API key, a permission group). `iconFilled` uses the skills/tools fill;
-  `iconFill` lets an uploaded image reach the tile edge.
-- `onClick` / `href` — makes the **whole row** activatable via a stretched
-  overlay. Prefer `href` when the destination is a route, so the row keeps
-  prefetch, middle-click, and open-in-new-tab. Always pass `clickLabel` with
-  either — the overlay holds no text, so it is the control's *only* accessible
-  name. The props type requires it whenever `onClick` or `href` is set.
-- `navigable` — appends the one canonical chevron. Set it on rows that open a
-  detail page; leave it off when `onClick` acts in place (revealing a folder).
-  Never import an arrow yourself: `lucide-react` and `@sim/emcn/icons` ship
-  visibly different glyphs, and the row already picked one. A sanctioned bespoke
-  row (below) draws it with `RESOURCE_ROW_ARROW_CLASSES` from the same module.
-- `trailing` vs `badge` — `trailing` is for **interactive** controls (a `Chip`, a
-  `RowActionsMenu`) and sits above the hit area. `badge` is for **decoration** (a
-  status tag) and is click-through. Putting a badge in `trailing` turns the row's
-  right edge into a dead zone.
-- `RESOURCE_LIST_STACK` / `RESOURCE_LIST_GRID` — the single-column and two-up
-  containers. A `SettingsResourceRow` carries its own `-mx-2` bleed and padding,
-  so a container holding one only sets rhythm: never add a second `-mx-2` (they
-  stack into a 16px bleed) and never a different gap. A list of hand-rolled rows
-  is the opposite — there the container owns the bleed. A row inside a
-  fixed-height `overflow-y-auto` box, or a heading that must line up with the
-  section labels under it, passes `flush` to drop the bleed and padding.
-  `RESOURCE_LIST_GRID` budgets its column gap for the bleed (24px of track gap
-  minus 16px of bleed = an 8px gutter); narrowing that gap makes neighbouring
-  rows — and their stretched hit areas — overlap, so a click in the gutter opens
-  the wrong card.
-
-**Three-dots vs. chevron** is not a taste call:
-
-- Opens a **detail page** → `navigable` + a whole-row click, and no `Delete` in
-  the row (it lives in the detail header). The one exception is a connected
-  account in organization Integrations (`integration-detail.tsx`): its row
-  carries **Reconnect** and **Disconnect** chips, because members could not find
-  them behind the account page. Disconnect still confirms.
-- **No detail page** → a `RowActionsMenu` in `trailing`, and no `navigable`
-  chevron. The row may still take an `onClick` for an in-place action — a folder
-  mount reveals itself in Finder and also carries a `...` menu — but a row must
-  never offer both a chevron and a menu.
+`SettingsResourceRow` (`…/components/settings-resource-row`) remains for the
+galleries outside settings (skills, integrations, knowledge) and for a credential
+detail heading; settings lists do not use it.
 
 ## Other shared settings primitives (do not re-roll these)
 
@@ -244,8 +235,9 @@ and — on activatable rows only — the hover band. Never hand-roll any of it, 
   renders the value paragraph itself; pass a node when the value needs its own
   presentation (a control, an icon beside the value, status styling).
 - **`SettingsEmptyState`** (`…/components/settings-empty-state`) — the canonical
-  status message for empty lists, "no results", and loading gates: one line of
-  14px body ink on the content edge (`pl-2`), never a centered box.
+  status message for "no results" and loading gates: one muted 14px line on the
+  content edge, never a centered box. An empty list uses its `SettingsList`
+  `empty` line instead.
   `variant='fill'` (default) takes the available height; `variant='inline'` is a
   30px line in flow. Never hand-roll its layout.
 - **`SettingsQueryErrorState`** (same module) — the read failure as a danger
@@ -254,10 +246,9 @@ and — on activatable rows only — the hover band. Never hand-roll any of it, 
   is unavailable; preserve cached content, mounted editors, and unsaved drafts
   during background failures, using an inline status. Validation and mutation
   failures retain their error styling.
-- **`RowActionsMenu`** (`…/components/row-actions-menu`) — the trailing `...`
-  actions menu for a list row. Pass `label` (aria-label) and
-  `actions: RowAction[]` (`{ label, onSelect, destructive?, disabled? }`); the
-  component renders the canonical flush `...` trigger + `DropdownMenuContent`.
+- **`RowActionsMenu`** (`…/components/row-actions-menu`) — the one `...` menu a
+  read-only row uses when it has more than three actions (see "Lists"). Pass `label`
+  (aria-label) and `actions: RowAction[]` (`{ label, onSelect, destructive?, disabled? }`).
   Conditional items become array spreads: `...(canManage ? [{…}] : [])`. Never
   hand-roll the `<DropdownMenu>` + `<MoreHorizontal>` trigger per page.
 - **`RESOURCE_TILE_BASE`** + one of `RESOURCE_TILE_FILL` / `RESOURCE_TILE_PLAIN`
@@ -415,11 +406,9 @@ A settings page is design-system-clean when:
 - [ ] Its registry entry has an accurate, consistent-length `description`.
 - [ ] Detail sub-views and entitlement/loading gates keep their own chrome (intentional).
 - [ ] If it has editable state: Save/Discard go through `saveDiscardActions()`, dirty is wired via `useSettingsUnsavedGuard` (called before any early-return gate), and there is **no** hand-rolled Save button / `beforeunload` / "Unsaved changes" modal.
-- [ ] No business logic, handlers, or conditional rendering changed by the migration — except where the shared primitive makes a gate structural (a permission gate becomes `onClick={can ? … : undefined}` + `navigable={can}`, which renders a plain non-interactive row).
+- [ ] No business logic, handlers, or conditional rendering changed by the migration — except where the row pattern makes a gate structural (a row the viewer cannot open becomes a `readOnly` row).
 - [ ] No literal `text-[Npx]` classes — named scale tokens only (see "Text-scale tokens" above).
-- [ ] Every **resource** list row (a thing with an identity — a tool, a server, a key, a credential) is a `SettingsResourceRow` in a `RESOURCE_LIST_STACK`/`RESOURCE_LIST_GRID` — no wrapper `<button>`/`<Link>`, no hand-passed arrow, no re-derived title/subtitle spans. Rows with a genuinely different shape stay bespoke, and draw their own arrow with `RESOURCE_ROW_ARROW_CLASSES`: multi-line bodies (inbox tasks), tabular columns (billing invoices, credit usage), grids (secrets), and the member rows (see the avatar note above).
-- [ ] Rows that open a detail page use `navigable` + `clickLabel`; flat records use `RowActionsMenu`. Not both.
-- [ ] Decorative trailing content is in `badge`, not `trailing`.
+- [ ] Every list of records is a `SettingsList` of `ActivityRow`s: selectable rows have no arrow, `...` or buttons; read-only rows show their actions as quiet buttons (destructive left, red on hover, confirmed); a list header has quiet buttons, never a `...`; an empty list shows its one `empty` line.
 - [ ] Labeled sections use `SettingsSection`; read-only fields use `SettingsField`; empty/loading/read-failure messages use `SettingsEmptyState`, with `SettingsQueryErrorState` when offering retry.
 - [ ] Delete is a plain `id:'delete'` header action behind a `ChipConfirmModal`; `destructive` is reserved for bulk actions.
 - [ ] The local gate in the root `CLAUDE.md` ("How your work is checked") passes.

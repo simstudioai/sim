@@ -24,6 +24,35 @@ const {
 }))
 
 vi.mock('@sim/emcn', () => ({
+  ActivityRow: ({
+    title,
+    detail,
+    textMetadata,
+    actions,
+    onOpen,
+  }: {
+    title: string
+    detail?: ReactNode
+    textMetadata?: ReactNode
+    actions?: ReactNode
+    onOpen?: () => void
+  }) => (
+    <li>
+      {onOpen ? (
+        <button type='button' onClick={onOpen}>
+          {title}
+          {detail}
+        </button>
+      ) : (
+        <span>
+          {title}
+          {detail}
+        </span>
+      )}
+      {textMetadata}
+      {actions}
+    </li>
+  ),
   ChipTag: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Button: ({ children, ...props }: { children?: ReactNode }) => (
     <button type='button' {...props}>
@@ -232,29 +261,21 @@ vi.mock('@/ee/sso/hooks/sso', () => ({
   useSSOProviders: mockUseSSOProviders,
 }))
 
-/** The resource row is design-system chrome; here it is a labelled button carrying its text. */
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-resource-row', () => ({
-  RESOURCE_LIST_STACK: '',
-  SettingsResourceRow: ({
+/** The list is design-system chrome; here it is its title over its rows. */
+vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-list', () => ({
+  SettingsList: ({
     title,
-    description,
-    badge,
-    clickLabel,
-    onClick,
+    actions,
+    children,
   }: {
-    title: ReactNode
-    description?: ReactNode
-    badge?: ReactNode
-    clickLabel?: string
-    onClick?: () => void
+    title: string
+    actions?: ReactNode
+    children?: ReactNode
   }) => (
-    <div>
-      <button type='button' aria-label={clickLabel} onClick={onClick}>
-        {title}
-        {description}
-      </button>
-      {badge}
-    </div>
+    <section aria-label={title}>
+      {actions}
+      <ul>{children}</ul>
+    </section>
   ),
 }))
 
@@ -298,7 +319,9 @@ function findButton(text: string) {
 /** The sign-in tab lists providers before showing one, so edits start here. */
 function openProvider(providerId: string) {
   act(() =>
-    container.querySelector<HTMLButtonElement>(`[aria-label="Open ${providerId}"]`)?.click()
+    Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent?.startsWith(providerId))
+      ?.click()
   )
 }
 

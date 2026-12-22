@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from 'react'
 import {
+  ActivityRow,
   ChipInput,
   ChipModal,
   ChipModalBody,
@@ -14,12 +15,7 @@ import {
   GENERIC_SECRETS_SOURCE_TYPE,
   GenericSecretSourceIcon,
 } from '@/app/o/[organizationId]/settings/components/integrations/generic-secret-source'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import type { ConnectorMeta } from '@/connectors/types'
 
 interface AddOrganizationSourceModalProps {
@@ -52,23 +48,23 @@ export function AddOrganizationSourceModal({
   const query = search.trim().toLowerCase()
   const visible = sources.filter(({ meta }) => meta.name.toLowerCase().includes(query))
   const list = (
-    <div className={RESOURCE_LIST_STACK}>
+    <SettingsList title='Sources' empty={query ? 'No matching sources' : 'No sources available'}>
       {visible.map(({ type, meta, access, availabilityStatus }) => {
         const available = access.admin || access.members
         const sourceReady = ready && !availabilityStatus
         return (
-          <SettingsResourceRow
+          <ActivityRow
             key={type}
-            iconVariant='custom'
-            icon={
+            density='comfortable'
+            leading={
               type === GENERIC_SECRETS_SOURCE_TYPE ? (
-                <GenericSecretSourceIcon />
+                <GenericSecretSourceIcon size='sm' />
               ) : (
-                <IntegrationTile blockType={type} icon={meta.icon} />
+                <meta.icon />
               )
             }
             title={meta.name}
-            description={
+            detail={
               availabilityStatus === 'error'
                 ? 'Could not check availability'
                 : !sourceReady
@@ -88,16 +84,11 @@ export function AddOrganizationSourceModal({
                           : 'Connect member accounts'))
             }
             disabled={pending || !sourceReady || !available}
-            onClick={() => onSelect(type, access.admin ? 'admin' : 'members')}
-            clickLabel={`Set up ${meta.name}`}
-            navigable={sourceReady && available}
+            onOpen={() => onSelect(type, access.admin ? 'admin' : 'members')}
           />
         )
       })}
-      {visible.length === 0 && (
-        <SettingsEmptyState variant='inline'>No matching sources</SettingsEmptyState>
-      )}
-    </div>
+    </SettingsList>
   )
 
   return (
@@ -121,17 +112,10 @@ export function AddOrganizationSourceModal({
             />
           </ChipModalField>
         )}
-        {compact ? (
-          <div className='px-2'>
-            {feedback}
-            {list}
-          </div>
-        ) : (
-          <ChipModalField type='custom' title='Sources'>
-            {feedback}
-            {list}
-          </ChipModalField>
-        )}
+        <div className='flex flex-col gap-2 px-2'>
+          {feedback}
+          {list}
+        </div>
       </ChipModalBody>
       <ChipModalFooter onCancel={onClose} defaultAction='dismiss' />
     </ChipModal>

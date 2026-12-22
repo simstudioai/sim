@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react'
 import {
+  ActivityRow,
   ChipConfirmModal,
   ChipDropdown,
   ChipInput,
@@ -39,11 +40,8 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { AgentDefault } from '@/ee/access-control/components/agent-default'
 import { OAuthAppAllowlist } from '@/ee/access-control/components/oauth-app-allowlist'
@@ -669,11 +667,11 @@ export function GroupDetail({
                     claimedBy={claimedBy}
                   />
                   {viewingGroup.workspaces.length > 0 && (
-                    <div className={RESOURCE_LIST_STACK}>
+                    <SettingsList title='Workspaces' empty='No workspaces yet'>
                       {viewingGroup.workspaces.map((ws) => (
-                        <SettingsResourceRow key={ws.id} title={ws.name} density='compact' />
+                        <ActivityRow key={ws.id} readOnly title={ws.name} />
                       ))}
-                    </div>
+                    </SettingsList>
                   )}
                   <span className='text-caption text-[var(--text-muted)]'>
                     To give specific people more access, use{' '}

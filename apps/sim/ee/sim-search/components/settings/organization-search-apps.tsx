@@ -1,24 +1,20 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, OverflowText, toast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipConfirmModal, OverflowText, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatRelativeTime } from '@sim/utils/formatting'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import {
   ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS,
   ORGANIZATION_SEARCH_APP_CLIENTS_MAX,
   type OrganizationSearchApp,
 } from '@/lib/api/contracts/organization-search-apps'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import {
   useOrganizationSearchApps,
   useRevokeOrganizationSearchApp,
@@ -49,11 +45,7 @@ function AppDescription({ app }: AppDescriptionProps) {
   return (
     <span className='flex min-w-0'>
       {otherNames.length > 0 && (
-        <OverflowText
-          label={`Registered as ${otherNames.join(', ')}`}
-          className='min-w-0'
-          focusTarget='nearest-interactive'
-        />
+        <OverflowText label={`Registered as ${otherNames.join(', ')}`} className='min-w-0' />
       )}
       <span className='shrink-0 whitespace-pre'>
         {otherNames.length > 0 ? ` · ${counts}` : counts}
@@ -91,7 +83,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
   }
 
   return (
-    <SettingsSection label='Connected apps'>
+    <>
       {apps.isError && apps.data === undefined ? (
         <SettingsQueryErrorState
           variant='inline'
@@ -103,7 +95,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
       ) : apps.isPending ? (
         <SettingsEmptyState variant='inline'>Loading connected apps…</SettingsEmptyState>
       ) : (
-        <div className={RESOURCE_LIST_STACK}>
+        <>
           {apps.isError && (
             <SettingsQueryErrorState
               variant='inline'
@@ -118,35 +110,32 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
               {`Showing apps from the ${ORGANIZATION_SEARCH_APP_CLIENTS_MAX.toLocaleString('en-US')} most recently used connections. Some apps or members may be missing.`}
             </p>
           )}
-          {list.length === 0 ? (
-            <SettingsEmptyState variant='inline'>No member has connected an app</SettingsEmptyState>
-          ) : (
-            list.map((app) => (
-              <SettingsResourceRow
+          <SettingsList title='Connected apps' empty='No member has connected an app'>
+            {list.map((app) => (
+              <ActivityRow
                 key={app.key}
+                readOnly
+                density='comfortable'
                 title={app.label}
-                description={<AppDescription app={app} />}
-                badge={
-                  app.lastUsedAt && (
-                    <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
+                detail={<AppDescription app={app} />}
+                textMetadata={
+                  app.lastUsedAt ? (
+                    <span className='whitespace-nowrap'>
                       {`used ${formatRelativeTime(app.lastUsedAt)}`}
                     </span>
-                  )
+                  ) : undefined
                 }
-                trailing={
-                  <span className={app.connectedMembers > 0 ? undefined : 'invisible'}>
-                    <RowActionsMenu
-                      label={`${app.label} actions`}
-                      actions={[
-                        { label: 'Revoke', destructive: true, onSelect: () => setPending(app) },
-                      ]}
-                    />
-                  </span>
+                actions={
+                  app.connectedMembers > 0 ? (
+                    <Chip className={DESTRUCTIVE_HOVER_CLASS} onClick={() => setPending(app)}>
+                      Revoke
+                    </Chip>
+                  ) : undefined
                 }
               />
-            ))
-          )}
-        </div>
+            ))}
+          </SettingsList>
+        </>
       )}
 
       <ChipConfirmModal
@@ -174,6 +163,6 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
           pendingLabel: 'Revoking...',
         }}
       />
-    </SettingsSection>
+    </>
   )
 }

@@ -1,9 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Chip, ChipDropdown, ChipInput, ChipTextarea, cn } from '@sim/emcn'
+import { Chip, ChipDropdown, ChipInput, ChipTextarea, cn, Tooltip } from '@sim/emcn'
 import type { SandboxDependencyIssue } from '@/lib/api/contracts/sandboxes'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { ManagedCliSelect } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/components/managed-cli-select'
 import {
   DEPENDENCY_PLACEHOLDERS,
@@ -213,18 +212,24 @@ export function SandboxStatus({
           {cliToolCount} {cliToolCount === 1 ? 'managed CLI' : 'managed CLIs'}
         </span>
         {status === 'failed' && onRetry && (
-          <RowActionsMenu
-            label={`${sandbox.name} build actions`}
-            triggerClassName='ml-auto'
-            actions={[
-              {
-                label: retrying ? 'Retrying...' : 'Retry build',
-                onSelect: onRetry,
-                disabled: retrying || retryDisabled,
-                tooltip: retryDisabled ? 'Save or discard changes before retrying' : undefined,
-              },
-            ]}
-          />
+          <Tooltip.Root>
+            <Tooltip.Trigger asChild>
+              <span className='ml-auto'>
+                <Chip
+                  disabled={retrying || retryDisabled}
+                  onClick={onRetry}
+                  aria-label={
+                    retryDisabled ? 'Retry build — save or discard changes first' : undefined
+                  }
+                >
+                  {retrying ? 'Retrying...' : 'Retry build'}
+                </Chip>
+              </span>
+            </Tooltip.Trigger>
+            {retryDisabled && (
+              <Tooltip.Content>Save or discard changes before retrying</Tooltip.Content>
+            )}
+          </Tooltip.Root>
         )}
       </div>
 

@@ -1,25 +1,19 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipTag, toast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipConfirmModal, ChipTag, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import type { OrganizationApiKey } from '@/lib/api/contracts/api-keys'
 import {
   CreateOrganizationApiKeyModal,
   ORGANIZATION_API_KEY_SCOPE_LABELS,
 } from '@/app/o/[organizationId]/settings/components/organization-api-keys/create-organization-api-key-modal'
 import { formatApiKeyCaption } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import {
   useDeleteOrganizationApiKey,
   useOrganizationApiKeys,
@@ -66,45 +60,37 @@ export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps
                 onRetry={() => void keys.refetch()}
               />
             )}
-            {keys.data.length === 0 ? (
-              <SettingsEmptyState>No API keys yet</SettingsEmptyState>
-            ) : (
-              <div className={RESOURCE_LIST_STACK}>
-                {keys.data.map((apiKey) => (
-                  <SettingsResourceRow
-                    key={apiKey.id}
-                    title={apiKey.name}
-                    description={apiKey.displayKey}
-                    badge={
-                      <span className='flex items-center gap-2'>
-                        {apiKey.scopes.map((scope) => (
-                          <ChipTag key={scope} variant='gray'>
-                            {ORGANIZATION_API_KEY_SCOPE_LABELS[scope]}
-                          </ChipTag>
-                        ))}
-                        <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-                          {formatApiKeyCaption(apiKey)}
-                        </span>
+            <SettingsList title='API keys' empty='No API keys yet'>
+              {keys.data.map((apiKey) => (
+                <ActivityRow
+                  key={apiKey.id}
+                  readOnly
+                  density='comfortable'
+                  title={apiKey.name}
+                  detail={apiKey.displayKey}
+                  textMetadata={
+                    <span className='flex items-center gap-2'>
+                      {apiKey.scopes.map((scope) => (
+                        <ChipTag key={scope} variant='gray'>
+                          {ORGANIZATION_API_KEY_SCOPE_LABELS[scope]}
+                        </ChipTag>
+                      ))}
+                      <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
+                        {formatApiKeyCaption(apiKey)}
                       </span>
-                    }
-                    trailing={
-                      <div className='shrink-0'>
-                        <RowActionsMenu
-                          label='API key actions'
-                          actions={[
-                            {
-                              label: 'Delete',
-                              destructive: true,
-                              onSelect: () => setPendingDelete(apiKey),
-                            },
-                          ]}
-                        />
-                      </div>
-                    }
-                  />
-                ))}
-              </div>
-            )}
+                    </span>
+                  }
+                  actions={
+                    <Chip
+                      className={DESTRUCTIVE_HOVER_CLASS}
+                      onClick={() => setPendingDelete(apiKey)}
+                    >
+                      Delete
+                    </Chip>
+                  }
+                />
+              ))}
+            </SettingsList>
           </>
         )}
       </SettingsPanel>

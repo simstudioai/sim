@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Chip, ChipConfirmModal, ChipLink, ChipModalError, ChipTag, useToast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipConfirmModal, ChipModalError, ChipTag, useToast } from '@sim/emcn'
+import { Plus } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { SlackIcon } from '@/components/icons'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -12,11 +13,7 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SlackSearchSetupWizard } from '@/ee/slack-search/components/slack-search-setup-wizard'
 import {
   useConfigureSlackSearch,
@@ -64,128 +61,123 @@ export function OrganizationSearchSlack() {
   return (
     <SettingsPanel>
       <div className='flex max-w-xl flex-col gap-4'>
-        <SettingsSection label='Connection'>
-          {installations.error ? (
-            <SettingsQueryErrorState
-              error={installations.error}
-              fallback='Could not load Slack connections'
-              isRetrying={installations.isFetching}
-              onRetry={() => void installations.refetch()}
-              variant='inline'
-            />
-          ) : !installations.data ? (
-            <SettingsEmptyState variant='inline'>Loading Slack connection</SettingsEmptyState>
-          ) : (
-            <div className={RESOURCE_LIST_STACK}>
-              {installations.data.installations.length === 0 ? (
-                <SettingsResourceRow
-                  icon={<SlackIcon />}
-                  title='Slack'
-                  description='Connect your workspace to ask questions in Slack.'
-                  trailing={
-                    <Chip onClick={() => setWizard(canInstallSharedApp ? { mode: 'shared' } : {})}>
-                      {installations.data.sharedAppAvailable ? 'Install Sim Search' : 'Set up'}
-                    </Chip>
+        {installations.error ? (
+          <SettingsQueryErrorState
+            error={installations.error}
+            fallback='Could not load Slack connections'
+            isRetrying={installations.isFetching}
+            onRetry={() => void installations.refetch()}
+            variant='inline'
+          />
+        ) : !installations.data ? (
+          <SettingsEmptyState variant='inline'>Loading Slack connection</SettingsEmptyState>
+        ) : (
+          <SettingsList
+            title='Connection'
+            empty='Connect your workspace to ask questions in Slack.'
+            actions={
+              installations.data.installations.length === 0 ? (
+                <Chip
+                  leftIcon={Plus}
+                  onClick={() => setWizard(canInstallSharedApp ? { mode: 'shared' } : {})}
+                >
+                  {installations.data.sharedAppAvailable ? 'Install Sim Search' : 'Set up'}
+                </Chip>
+              ) : undefined
+            }
+          >
+            {installations.data.installations.map((installation) => {
+              const custom = installation.appKind === 'custom'
+              const name = custom ? 'Sim Search (custom bot)' : 'Sim Search'
+              const needsInstall =
+                canInstallSharedApp && custom && !sharedTeams.has(installation.teamId)
+              const connectionError = needsInstall
+                ? null
+                : installation.needsValidation
+                  ? 'Reconnect to verify the app’s credentials and permissions.'
+                  : ['delivery_failed', 'assistant_or_delivery_failed'].includes(
+                        installation.lastOutcome ?? ''
+                      )
+                    ? 'The last reply failed. Check the Slack connection.'
+                    : null
+              const slackUrl = `https://slack.com/app_redirect?app=${encodeURIComponent(installation.appId)}&team=${encodeURIComponent(installation.teamId)}`
+              return (
+                <ActivityRow
+                  key={installation.id}
+                  readOnly
+                  density='comfortable'
+                  leading={<SlackIcon />}
+                  title={name}
+                  detail={
+                    connectionError ? (
+                      <span className='text-[var(--text-error)]'>{connectionError}</span>
+                    ) : (
+                      installation.teamName
+                    )
+                  }
+                  textMetadata={
+                    <ChipTag>
+                      {needsInstall || installation.needsValidation
+                        ? 'Reconnect required'
+                        : installation.enabled
+                          ? 'Enabled'
+                          : 'Disabled'}
+                    </ChipTag>
+                  }
+                  actions={
+                    <RowActionsMenu
+                      label={`${name} actions`}
+                      actions={[
+                        {
+                          label: 'Open in Slack',
+                          onSelect: () => window.open(slackUrl, '_blank', 'noopener,noreferrer'),
+                        },
+                        {
+                          label: needsInstall ? 'Install Sim Search' : 'Reconnect',
+                          disabled: busy,
+                          onSelect: () =>
+                            setWizard({
+                              mode: needsInstall ? 'shared' : installation.appKind,
+                              installationId: installation.id,
+                              appId: installation.appId,
+                              initialName:
+                                custom && !needsInstall
+                                  ? bots.find((bot) => bot.id === installation.credentialId)
+                                      ?.displayName
+                                  : undefined,
+                            }),
+                        },
+                        {
+                          label: installation.enabled ? 'Disable' : 'Enable',
+                          disabled: busy || (!installation.enabled && installation.needsValidation),
+                          tooltip:
+                            installation.needsValidation && !installation.enabled
+                              ? 'Reconnect before enabling Search'
+                              : undefined,
+                          onSelect: () =>
+                            configure.mutate({
+                              organizationId: organization.id,
+                              credentialId: installation.credentialId,
+                              enabled: !installation.enabled,
+                            }),
+                        },
+                        {
+                          label: 'Remove from Search',
+                          destructive: true,
+                          disabled: busy,
+                          onSelect: () => {
+                            remove.reset()
+                            setRemoveTarget({ id: installation.id, name })
+                          },
+                        },
+                      ]}
+                    />
                   }
                 />
-              ) : (
-                installations.data.installations.map((installation) => {
-                  const custom = installation.appKind === 'custom'
-                  const name = custom ? 'Sim Search (custom bot)' : 'Sim Search'
-                  const needsInstall =
-                    canInstallSharedApp && custom && !sharedTeams.has(installation.teamId)
-                  const connectionError = needsInstall
-                    ? null
-                    : installation.needsValidation
-                      ? 'Reconnect to verify the app’s credentials and permissions.'
-                      : ['delivery_failed', 'assistant_or_delivery_failed'].includes(
-                            installation.lastOutcome ?? ''
-                          )
-                        ? 'The last reply failed. Check the Slack connection.'
-                        : null
-                  return (
-                    <SettingsResourceRow
-                      key={installation.id}
-                      icon={<SlackIcon />}
-                      title={name}
-                      description={
-                        connectionError ? (
-                          <span className='text-[var(--text-error)]'>{connectionError}</span>
-                        ) : (
-                          installation.teamName
-                        )
-                      }
-                      badge={
-                        <ChipTag>
-                          {needsInstall || installation.needsValidation
-                            ? 'Reconnect required'
-                            : installation.enabled
-                              ? 'Enabled'
-                              : 'Disabled'}
-                        </ChipTag>
-                      }
-                      trailing={
-                        <>
-                          <ChipLink
-                            href={`https://slack.com/app_redirect?app=${encodeURIComponent(installation.appId)}&team=${encodeURIComponent(installation.teamId)}`}
-                            target='_blank'
-                            rel='noopener noreferrer'
-                          >
-                            Open in Slack
-                          </ChipLink>
-                          <RowActionsMenu
-                            label={`${name} actions`}
-                            actions={[
-                              {
-                                label: needsInstall ? 'Install Sim Search' : 'Reconnect',
-                                disabled: busy,
-                                onSelect: () =>
-                                  setWizard({
-                                    mode: needsInstall ? 'shared' : installation.appKind,
-                                    installationId: installation.id,
-                                    appId: installation.appId,
-                                    initialName:
-                                      custom && !needsInstall
-                                        ? bots.find((bot) => bot.id === installation.credentialId)
-                                            ?.displayName
-                                        : undefined,
-                                  }),
-                              },
-                              {
-                                label: installation.enabled ? 'Disable' : 'Enable',
-                                disabled:
-                                  busy || (!installation.enabled && installation.needsValidation),
-                                tooltip:
-                                  installation.needsValidation && !installation.enabled
-                                    ? 'Reconnect before enabling Search'
-                                    : undefined,
-                                onSelect: () =>
-                                  configure.mutate({
-                                    organizationId: organization.id,
-                                    credentialId: installation.credentialId,
-                                    enabled: !installation.enabled,
-                                  }),
-                              },
-                              {
-                                label: 'Remove from Search',
-                                destructive: true,
-                                disabled: busy,
-                                onSelect: () => {
-                                  remove.reset()
-                                  setRemoveTarget({ id: installation.id, name })
-                                },
-                              },
-                            ]}
-                          />
-                        </>
-                      }
-                    />
-                  )
-                })
-              )}
-            </div>
-          )}
-        </SettingsSection>
+              )
+            })}
+          </SettingsList>
+        )}
         {configure.error && (
           <p role='alert' className='text-sm text-[var(--text-error)]'>
             {configure.error.message}

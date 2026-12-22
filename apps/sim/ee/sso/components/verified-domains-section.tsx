@@ -1,18 +1,25 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, ChipCopyInput, ChipInput, ChipTag, toast } from '@sim/emcn'
+import {
+  ActivityRow,
+  Chip,
+  ChipConfirmModal,
+  ChipCopyInput,
+  ChipInput,
+  ChipTag,
+  toast,
+} from '@sim/emcn'
 import { Link } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type { OrganizationDomain } from '@/lib/api/contracts/organization'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingRow } from '@/ee/components/setting-row'
 import {
   useAddOrganizationDomain,
@@ -29,74 +36,34 @@ interface VerifiedDomainsSectionProps {
   active?: boolean
 }
 
-interface DomainRowProps {
-  organizationId: string
-  domain: OrganizationDomain
-  onRemove: (domain: OrganizationDomain) => void
+interface DnsRecordProps {
+  domain: OrganizationDomain & { txtRecordValue: string }
 }
 
-function DomainRow({ organizationId, domain, onRemove }: DomainRowProps) {
-  const verifyDomain = useVerifyOrganizationDomain()
-  const isVerified = domain.status === 'verified'
-
-  async function handleVerify() {
-    try {
-      await verifyDomain.mutateAsync({ orgId: organizationId, domainId: domain.id })
-      toast.success(`${domain.domain} verified`)
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Verification failed — check the DNS record and retry'))
-    }
-  }
-
+/** The TXT record a pending domain's owner adds before Verify can pass. */
+function DnsRecord({ domain }: DnsRecordProps) {
   return (
     <div className='flex flex-col gap-3'>
-      <SettingsResourceRow
-        icon={<Link />}
-        title={domain.domain}
-        description={isVerified ? 'Ownership verified' : 'Awaiting DNS verification'}
-        badge={
-          <ChipTag variant={isVerified ? 'mono' : 'gray'}>
-            {isVerified ? 'Verified' : 'Pending'}
-          </ChipTag>
-        }
-        trailing={
-          <RowActionsMenu
-            label={`${domain.domain} actions`}
-            actions={[{ label: 'Remove', onSelect: () => onRemove(domain), destructive: true }]}
-          />
-        }
-      />
+      <p className='text-sm text-[var(--text-primary)]'>{`DNS record for ${domain.domain}`}</p>
+      <SettingRow
+        label='Host / name'
+        description='Some DNS providers append your zone automatically. If yours does, enter this host with the trailing zone removed.'
+        htmlFor={`${domain.id}-challenge-host`}
+      >
+        <ChipCopyInput
+          id={`${domain.id}-challenge-host`}
+          value={domain.challengeHost}
+          copyLabel='Copy host'
+        />
+      </SettingRow>
 
-      {/** pl-[46px] indents past SettingsResourceRow's icon gutter (size-9 tile + gap-2.5). */}
-      {!isVerified && domain.txtRecordValue && (
-        <div className='flex flex-col gap-3 pl-[46px]'>
-          <SettingRow
-            label='Host / name'
-            description='Some DNS providers append your zone automatically. If yours does, enter this host with the trailing zone removed.'
-            htmlFor={`${domain.id}-challenge-host`}
-          >
-            <ChipCopyInput
-              id={`${domain.id}-challenge-host`}
-              value={domain.challengeHost}
-              copyLabel='Copy host'
-            />
-          </SettingRow>
-
-          <SettingRow label='Value' htmlFor={`${domain.id}-challenge-value`}>
-            <ChipCopyInput
-              id={`${domain.id}-challenge-value`}
-              value={domain.txtRecordValue}
-              copyLabel='Copy value'
-            />
-          </SettingRow>
-
-          <div>
-            <Chip onClick={handleVerify} disabled={verifyDomain.isPending}>
-              {verifyDomain.isPending ? 'Checking...' : 'Verify'}
-            </Chip>
-          </div>
-        </div>
-      )}
+      <SettingRow label='Value' htmlFor={`${domain.id}-challenge-value`}>
+        <ChipCopyInput
+          id={`${domain.id}-challenge-value`}
+          value={domain.txtRecordValue}
+          copyLabel='Copy value'
+        />
+      </SettingRow>
     </div>
   )
 }
@@ -114,6 +81,7 @@ export function VerifiedDomainsSection({
   )
   const addDomain = useAddOrganizationDomain()
   const removeDomain = useRemoveOrganizationDomain()
+  const verifyDomain = useVerifyOrganizationDomain()
 
   const [newDomain, setNewDomain] = useState('')
   const [pendingRemovalId, setPendingRemovalId] = useState<string | null>(null)
@@ -137,6 +105,15 @@ export function VerifiedDomainsSection({
     }
   }
 
+  async function handleVerify(domain: OrganizationDomain) {
+    try {
+      await verifyDomain.mutateAsync({ orgId: organizationId, domainId: domain.id })
+      toast.success(`${domain.domain} verified`)
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Verification failed — check the DNS record and retry'))
+    }
+  }
+
   async function handleConfirmRemove() {
     if (!pendingRemoval) return
     try {
@@ -153,59 +130,92 @@ export function VerifiedDomainsSection({
 
   return (
     <>
-      <SettingsSection label='Verified domains'>
-        <div className='flex flex-col gap-4.5'>
-          <SettingRow
-            label='Add a domain'
-            description='Prove ownership with a DNS record before using this domain for SSO or directory provisioning.'
-            htmlFor={ADD_DOMAIN_FIELD_ID}
-          >
-            <form
-              className='flex items-center gap-2'
-              onSubmit={(event) => {
-                event.preventDefault()
-                if (canAddDomain) void handleAdd()
-              }}
-            >
-              <ChipInput
-                id={ADD_DOMAIN_FIELD_ID}
-                value={newDomain}
-                onChange={(event) => setNewDomain(event.target.value)}
-                placeholder='acme.com'
-                className='min-w-0 flex-1'
-              />
-              <Chip type='submit' variant='primary' disabled={!canAddDomain}>
-                {addDomain.isPending ? 'Adding...' : 'Add domain'}
-              </Chip>
-            </form>
-          </SettingRow>
-
-          {isLoading ? (
-            <SettingsEmptyState variant='inline'>Loading domains...</SettingsEmptyState>
-          ) : data === undefined && isError ? (
-            <SettingsQueryErrorState
-              error={error}
-              fallback='Failed to load verified domains'
-              isRetrying={isFetching}
-              onRetry={() => void refetch()}
-              variant='inline'
-            />
-          ) : domains.length === 0 ? (
-            <SettingsEmptyState variant='inline'>No domains yet.</SettingsEmptyState>
-          ) : (
-            <div className='flex flex-col gap-4'>
-              {domains.map((domain) => (
-                <DomainRow
+      <div className='flex flex-col gap-4.5'>
+        {isLoading ? (
+          <SettingsEmptyState variant='inline'>Loading domains...</SettingsEmptyState>
+        ) : data === undefined && isError ? (
+          <SettingsQueryErrorState
+            error={error}
+            fallback='Failed to load verified domains'
+            isRetrying={isFetching}
+            onRetry={() => void refetch()}
+            variant='inline'
+          />
+        ) : (
+          <>
+            <SettingsList title='Verified domains' empty='No domains yet.'>
+              {domains.map((domain) => {
+                const isVerified = domain.status === 'verified'
+                const checking =
+                  verifyDomain.isPending && verifyDomain.variables?.domainId === domain.id
+                return (
+                  <ActivityRow
+                    key={domain.id}
+                    readOnly
+                    density='comfortable'
+                    leading={<Link />}
+                    title={domain.domain}
+                    detail={isVerified ? 'Ownership verified' : 'Awaiting DNS verification'}
+                    textMetadata={
+                      <ChipTag variant={isVerified ? 'mono' : 'gray'}>
+                        {isVerified ? 'Verified' : 'Pending'}
+                      </ChipTag>
+                    }
+                    actions={
+                      <>
+                        <Chip
+                          className={DESTRUCTIVE_HOVER_CLASS}
+                          onClick={() => setPendingRemovalId(domain.id)}
+                        >
+                          Remove
+                        </Chip>
+                        {!isVerified && domain.txtRecordValue && (
+                          <Chip onClick={() => void handleVerify(domain)} disabled={checking}>
+                            {checking ? 'Checking...' : 'Verify'}
+                          </Chip>
+                        )}
+                      </>
+                    }
+                  />
+                )
+              })}
+            </SettingsList>
+            {domains.map((domain) =>
+              domain.status !== 'verified' && domain.txtRecordValue ? (
+                <DnsRecord
                   key={domain.id}
-                  organizationId={organizationId}
-                  domain={domain}
-                  onRemove={(domain) => setPendingRemovalId(domain.id)}
+                  domain={{ ...domain, txtRecordValue: domain.txtRecordValue }}
                 />
-              ))}
-            </div>
-          )}
-        </div>
-      </SettingsSection>
+              ) : null
+            )}
+          </>
+        )}
+
+        <SettingRow
+          label='Add a domain'
+          description='Prove ownership with a DNS record before using this domain for SSO or directory provisioning.'
+          htmlFor={ADD_DOMAIN_FIELD_ID}
+        >
+          <form
+            className='flex items-center gap-2'
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (canAddDomain) void handleAdd()
+            }}
+          >
+            <ChipInput
+              id={ADD_DOMAIN_FIELD_ID}
+              value={newDomain}
+              onChange={(event) => setNewDomain(event.target.value)}
+              placeholder='acme.com'
+              className='min-w-0 flex-1'
+            />
+            <Chip type='submit' variant='primary' disabled={!canAddDomain}>
+              {addDomain.isPending ? 'Adding...' : 'Add domain'}
+            </Chip>
+          </form>
+        </SettingRow>
+      </div>
 
       <ChipConfirmModal
         open={active && pendingRemoval !== null}

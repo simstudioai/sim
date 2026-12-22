@@ -1,11 +1,12 @@
 'use client'
 
 import {
+  ActivityRow,
+  Avatar,
   Chip,
   ChipInput,
   ChipTag,
   Info,
-  OverflowText,
   Table,
   TableBody,
   TableCell,
@@ -14,20 +15,18 @@ import {
   TableRow,
 } from '@sim/emcn'
 import { ArrowLeft, Search, Users } from '@sim/emcn/icons'
-import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-list'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
 import { useAccessItemCatalog } from '@/ee/access-control/hooks/access-catalog'
 import { useOrganizationWorkspace } from '@/ee/access-control/hooks/permission-groups'
-import { GrantRows } from '@/ee/access-grants/components/grant-rows'
+import { grantRow } from '@/ee/access-grants/components/grant-rows'
 import { MemberPicker } from '@/ee/access-grants/components/member-picker'
 import { formatPeople, formatPlaces } from '@/ee/access-grants/lib/counts'
 import { describeEnd } from '@/ee/access-grants/lib/end-date'
@@ -63,23 +62,6 @@ const OUTCOME_LABELS = {
 const LISTED_PEOPLE = 20
 
 /** A directory group a grant applies to, as a row beside the people it names. */
-interface DirectoryGroupRowProps {
-  name: string
-  memberCount: number
-}
-
-function DirectoryGroupRow({ name, memberCount }: DirectoryGroupRowProps) {
-  return (
-    <div className='flex min-h-9 items-center gap-2.5 px-2'>
-      <Users className='size-[14px] shrink-0 text-[var(--text-icon)]' aria-hidden />
-      <OverflowText label={name} className='flex-1 text-sm text-[var(--text-body)]' />
-      <span className='shrink-0 text-caption text-[var(--text-muted)]'>
-        Directory group · {formatPeople(memberCount)}
-      </span>
-    </div>
-  )
-}
-
 interface PlaceControlsProps {
   organizationId: string
   workspaceId: string | null
@@ -173,48 +155,37 @@ export function MemberAccess({
                 : 'No permission group governs them here'}
             </p>
           </SettingsSection>
-          <SettingsSection label={`Grants (${data.grants.length})`}>
-            {data.grants.length === 0 ? (
-              <SettingsEmptyState variant='inline'>No grants apply here</SettingsEmptyState>
-            ) : (
-              <div className='flex flex-col gap-4'>
-                {data.grants.map((grant) => (
-                  <div key={grant.grantId} className='flex flex-col gap-0.5'>
-                    <SettingsResourceRow
-                      title={grant.grantName}
-                      description={grant.reason}
-                      badge={
-                        <span className='flex items-center gap-2'>
-                          {grant.personal && <ChipTag variant='gray'>Personal</ChipTag>}
-                          {grant.endsAt && (
-                            <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-                              {describeEnd(grant.endsAt)}
-                            </span>
-                          )}
-                        </span>
-                      }
-                      onClick={() => onOpenGrant(grant.grantId)}
-                      clickLabel={`Open ${grant.grantName}`}
-                      navigable
-                    />
-                    <div className='flex flex-col gap-y-0.5 pl-4'>
-                      {grant.items.map((item) => (
-                        <div key={item.key} className='flex min-h-7 items-center gap-2.5 px-2'>
-                          <OverflowText
-                            label={describeGrantItem(item.key, catalog).label}
-                            className='flex-1 text-sm text-[var(--text-body)]'
-                          />
-                          <span className='shrink-0 text-caption text-[var(--text-muted)]'>
-                            {OUTCOME_LABELS[item.outcome]}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </SettingsSection>
+          <SettingsList title={`Grants (${data.grants.length})`} empty='No grants apply here'>
+            {data.grants.map((grant) => (
+              <ActivityRow
+                key={grant.grantId}
+                density='comfortable'
+                title={grant.grantName}
+                detail={
+                  <>
+                    {grant.reason && <span className='block truncate'>{grant.reason}</span>}
+                    {grant.items.map((item) => (
+                      <span key={item.key} className='block truncate'>
+                        {describeGrantItem(item.key, catalog).label} ·{' '}
+                        {OUTCOME_LABELS[item.outcome]}
+                      </span>
+                    ))}
+                  </>
+                }
+                textMetadata={
+                  grant.personal || grant.endsAt ? (
+                    <>
+                      {grant.personal && <ChipTag variant='gray'>Personal</ChipTag>}
+                      {grant.endsAt && (
+                        <span className='whitespace-nowrap'>{describeEnd(grant.endsAt)}</span>
+                      )}
+                    </>
+                  ) : undefined
+                }
+                onOpen={() => onOpenGrant(grant.grantId)}
+              />
+            ))}
+          </SettingsList>
           {personalGrants.isError ? (
             <SettingsQueryErrorState
               error={personalGrants.error}
@@ -227,9 +198,12 @@ export function MemberAccess({
             <SettingsEmptyState variant='inline'>Loading personal grants...</SettingsEmptyState>
           ) : (
             otherPersonalGrants.length > 0 && (
-              <SettingsSection label={`Other personal grants (${otherPersonalGrants.length})`}>
-                <GrantRows grants={otherPersonalGrants} onOpen={onOpenGrant} />
-              </SettingsSection>
+              <SettingsList
+                title={`Other personal grants (${otherPersonalGrants.length})`}
+                empty='No other personal grants'
+              >
+                {otherPersonalGrants.map((grant) => grantRow(grant, onOpenGrant))}
+              </SettingsList>
             )
           )}
           <SettingsSection
@@ -364,75 +338,63 @@ export function ItemHolders({
               </Table>
             )}
           </SettingsSection>
-          <SettingsSection label={`Grants (${data.grants.length})`}>
-            <div className='flex flex-col gap-3'>
-              {data.grants.length === 0 ? (
-                <SettingsEmptyState variant='inline'>No grant gives it here</SettingsEmptyState>
-              ) : (
-                <div className='flex flex-col gap-4'>
-                  {data.grants.map((grant) => (
-                    <div key={grant.grantId} className='flex flex-col gap-0.5'>
-                      <SettingsResourceRow
-                        title={grant.grantName}
-                        description={
-                          grant.includedForKey
-                            ? `${grant.reason} · Included for ${describeGrantItem(grant.includedForKey, catalog).label}`
-                            : grant.reason
-                        }
-                        badge={
-                          <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-                            {formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length)}
-                            {grant.endsAt ? ` · ${describeEnd(grant.endsAt)}` : ''}
-                          </span>
-                        }
-                        onClick={() => onOpenGrant(grant.grantId)}
-                        clickLabel={`Open ${grant.grantName}`}
-                        navigable
-                      />
-                      <div className='flex flex-col gap-y-0.5 pl-4'>
-                        {grant.directoryGroup && (
-                          <DirectoryGroupRow
-                            name={grant.directoryGroup.displayName}
-                            memberCount={grant.directoryGroup.memberCount}
-                          />
-                        )}
-                        {grant.members.slice(0, LISTED_PEOPLE).map((person) => (
-                          <MemberRow
-                            key={person.userId}
-                            name={person.name || person.email}
-                            email={person.email}
-                            image={null}
-                            status={describeEnd(person.endsAt, '')}
-                            menu={
-                              <RowActionsMenu
-                                label='Person actions'
-                                actions={[
-                                  {
-                                    label: 'View access',
-                                    onSelect: () => onViewMember(person.userId),
-                                  },
-                                ]}
-                              />
-                            }
-                          />
-                        ))}
-                        {grant.members.length > LISTED_PEOPLE && (
-                          <span className='px-2 text-caption text-[var(--text-muted)]'>
-                            More people are on this grant.
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {data.personalGrantsTruncated && (
-                <p className='text-caption text-[var(--text-muted)]'>
-                  More personal grants hold this than are shown.
-                </p>
-              )}
-            </div>
-          </SettingsSection>
+          <SettingsList title={`Grants (${data.grants.length})`} empty='No grant gives it here'>
+            {data.grants.flatMap((grant) => [
+              <ActivityRow
+                key={grant.grantId}
+                density='comfortable'
+                title={grant.grantName}
+                wrapDetail
+                detail={
+                  <>
+                    <span className='block'>
+                      {grant.includedForKey
+                        ? `${grant.reason} · Included for ${describeGrantItem(grant.includedForKey, catalog).label}`
+                        : grant.reason}
+                    </span>
+                    {grant.members.length > LISTED_PEOPLE && (
+                      <span className='block'>More people are on this grant.</span>
+                    )}
+                  </>
+                }
+                textMetadata={
+                  <span className='whitespace-nowrap'>
+                    {formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length)}
+                    {grant.endsAt ? ` · ${describeEnd(grant.endsAt)}` : ''}
+                  </span>
+                }
+                onOpen={() => onOpenGrant(grant.grantId)}
+              />,
+              ...(grant.directoryGroup
+                ? [
+                    <ActivityRow
+                      key={`${grant.grantId}:group`}
+                      readOnly
+                      leading={<Users aria-hidden />}
+                      title={grant.directoryGroup.displayName}
+                      textMetadata={`Directory group · ${formatPeople(grant.directoryGroup.memberCount)}`}
+                    />,
+                  ]
+                : []),
+              ...grant.members
+                .slice(0, LISTED_PEOPLE)
+                .map((person) => (
+                  <ActivityRow
+                    key={`${grant.grantId}:${person.userId}`}
+                    readOnly
+                    leading={<Avatar size='xs' name={person.name || person.email} src={null} />}
+                    title={person.email}
+                    textMetadata={describeEnd(person.endsAt, '') || undefined}
+                    actions={<Chip onClick={() => onViewMember(person.userId)}>View access</Chip>}
+                  />
+                )),
+            ])}
+          </SettingsList>
+          {data.personalGrantsTruncated && (
+            <p className='text-caption text-[var(--text-muted)]'>
+              More personal grants hold this than are shown.
+            </p>
+          )}
         </>
       )}
     </SettingsPanel>

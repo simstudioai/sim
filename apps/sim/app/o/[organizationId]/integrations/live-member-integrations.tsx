@@ -122,10 +122,12 @@ export function LiveMemberIntegrations({
             {errors}
             {integration === 'secrets' ? (
               secrets.data?.source ? (
-                <GenericSecretSourceRow
-                  organizationId={organizationId}
-                  source={secrets.data.source}
-                />
+                <ul className='m-0 list-none p-0'>
+                  <GenericSecretSourceRow
+                    organizationId={organizationId}
+                    source={secrets.data.source}
+                  />
+                </ul>
               ) : (
                 <SettingsEmptyState variant='inline'>
                   {secrets.isPending

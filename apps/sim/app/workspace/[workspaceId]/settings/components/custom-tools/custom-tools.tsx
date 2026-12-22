@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn'
 import { Plus, Wrench } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import dynamic from 'next/dynamic'
@@ -14,11 +15,8 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useCustomTools } from '@/hooks/queries/custom-tools'
 
@@ -70,7 +68,6 @@ export function CustomTools() {
     )
   })
 
-  const showEmptyState = tools.length === 0
   const showNoResults = searchTerm.trim() && filteredTools.length === 0 && tools.length > 0
 
   const actions: SettingsAction[] = canEdit
@@ -121,28 +118,23 @@ export function CustomTools() {
     >
       {error ? (
         <SettingsEmptyState>{getErrorMessage(error, 'Failed to load tools')}</SettingsEmptyState>
-      ) : isLoading ? null : showEmptyState ? (
-        <SettingsEmptyState>No custom tools yet</SettingsEmptyState>
+      ) : isLoading ? null : showNoResults ? (
+        <SettingsEmptyState variant='inline'>
+          No tools found matching "{searchTerm}"
+        </SettingsEmptyState>
       ) : (
-        <div className={RESOURCE_LIST_STACK}>
+        <SettingsList title='Custom tools' empty='No custom tools yet'>
           {filteredTools.map((tool) => (
-            <SettingsResourceRow
+            <ActivityRow
               key={tool.id}
-              icon={<Wrench className='text-[var(--text-icon)]' />}
-              iconFilled
+              density='comfortable'
+              leading={<Wrench />}
               title={tool.title || 'Unnamed Tool'}
-              description={tool.schema?.function?.description || undefined}
-              onClick={() => void setSelectedToolId(tool.id)}
-              clickLabel={`Open ${tool.title || 'Unnamed Tool'}`}
-              navigable
+              detail={tool.schema?.function?.description || undefined}
+              onOpen={() => void setSelectedToolId(tool.id)}
             />
           ))}
-          {showNoResults && (
-            <SettingsEmptyState variant='inline'>
-              No tools found matching "{searchTerm}"
-            </SettingsEmptyState>
-          )}
-        </div>
+        </SettingsList>
       )}
     </SettingsPanel>
   )

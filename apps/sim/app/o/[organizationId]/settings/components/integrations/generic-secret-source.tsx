@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import {
+  ActivityRow,
   Chip,
   ChipConfirmModal,
   ChipLink,
@@ -17,12 +18,11 @@ import {
 import { KeySquare } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import type { GenericSecretSource } from '@/lib/api/contracts/organization-secrets'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SecretSourceMode } from '@/lib/organization-secrets/validation'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import {
   useConfigureOrganizationSecretSource,
   useRemoveOrganizationSecretSource,
@@ -31,12 +31,17 @@ import {
 export const GENERIC_SECRETS_SOURCE_TYPE = 'generic-secrets'
 export const GENERIC_SECRETS_META = { name: 'Generic Secrets', icon: KeySquare }
 
+interface GenericSecretSourceIconProps {
+  /** `sm` is the 16px mark a list row leads with; `lg` the 36px tile. */
+  size?: 'sm' | 'lg'
+}
+
 /** Generic secrets belong to the organization rather than an external provider. */
-export function GenericSecretSourceIcon() {
+export function GenericSecretSourceIcon({ size = 'lg' }: GenericSecretSourceIconProps) {
   const { organization } = useOrganizationContext()
   return (
     <IdentityTile
-      size='lg'
+      size={size}
       initial={(organization.name.trim()[0] || 'O').toUpperCase()}
       logoUrl={organization.logo}
       alt={organization.name}
@@ -125,36 +130,27 @@ export function GenericSecretSourceRow({
   const routes = organizationRoutes(organizationId)
   return (
     <>
-      <SettingsResourceRow
-        iconVariant='custom'
-        icon={<GenericSecretSourceIcon />}
+      <ActivityRow
+        readOnly
+        density='comfortable'
+        leading={<GenericSecretSourceIcon size='sm' />}
         title='Generic Secrets'
-        description={source.mode === 'organization' ? 'Organization' : 'Member'}
-        trailing={
-          <div className='flex gap-2'>
-            {admin ? (
-              <>
-                {source.mode === 'organization' && (
-                  <ChipLink href={routes.organizationSecrets}>Secrets</ChipLink>
-                )}
-                <Chip onClick={() => setEditing(true)}>Configure</Chip>
-                <RowActionsMenu
-                  label='Generic Secrets source actions'
-                  actions={[
-                    {
-                      label: 'Remove source',
-                      destructive: true,
-                      onSelect: () => setRemoving(true),
-                    },
-                  ]}
-                />
-              </>
-            ) : source.mode === 'member' ? (
-              <ChipLink href={routes.memberSecrets}>Manage secrets</ChipLink>
-            ) : (
-              <span className='text-caption text-[var(--text-muted)]'>Organization managed</span>
-            )}
-          </div>
+        detail={source.mode === 'organization' ? 'Organization' : 'Member'}
+        textMetadata={!admin && source.mode === 'organization' ? 'Organization managed' : undefined}
+        actions={
+          admin ? (
+            <>
+              <Chip className={DESTRUCTIVE_HOVER_CLASS} onClick={() => setRemoving(true)}>
+                Remove source
+              </Chip>
+              <Chip onClick={() => setEditing(true)}>Configure</Chip>
+              {source.mode === 'organization' && (
+                <ChipLink href={routes.organizationSecrets}>Secrets</ChipLink>
+              )}
+            </>
+          ) : source.mode === 'member' ? (
+            <ChipLink href={routes.memberSecrets}>Manage secrets</ChipLink>
+          ) : undefined
         }
       />
       {editing && (
