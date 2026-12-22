@@ -67,6 +67,7 @@ import {
   onBrowserFindClose,
   onBrowserFindOpen,
   onBrowserOmniboxFocus,
+  onBrowserPanelDisplaced,
   onBrowserToolbarCommand,
   reportBrowserPanelBounds,
   reportBrowserPanelFocused,
@@ -509,6 +510,8 @@ export function BrowserSession({
   const [panelVisible, setPanelVisible] = useState(false)
   /** Whether the shell has a saved password for the page currently open. */
   const [fillAvailable, setFillAvailable] = useState(false)
+  /** The scope whose panel the shell refused because another window holds the browser. */
+  const [displacedScopeId, setDisplacedScopeId] = useState<string | null>(null)
   /** Visited hosts worth suggesting, optionally decorated by imported credentials. */
   const [suggestionCorpus, setSuggestionCorpus] = useState<UrlSuggestion[]>([])
   /**
@@ -594,6 +597,15 @@ export function BrowserSession({
   }, [closeOverlay, onOverlayControllerChange, requestOverlay])
 
   useEffect(() => onBrowserFillAvailability(setFillAvailable, scopeId), [scopeId])
+
+  useEffect(
+    () =>
+      onBrowserPanelDisplaced(
+        (displaced) => setDisplacedScopeId(displaced ? scopeId : null),
+        scopeId
+      ),
+    [scopeId]
+  )
 
   useEffect(() => {
     let active = true
@@ -1607,6 +1619,18 @@ export function BrowserSession({
             focusRecovery={visible}
             onReload={() => sendBrowserPanelAction('reload', {}, scopeId)}
           />
+        )}
+        {panelVisible && displacedScopeId === scopeId && (
+          <section
+            aria-label='Browser in another window'
+            className='absolute inset-0 flex overflow-auto bg-[var(--bg)]'
+          >
+            <EmptyState
+              graphic={<Globe className='size-6 text-[var(--text-icon)]' aria-hidden='true' />}
+              title='In use by another window'
+              description='Click to use it in this window.'
+            />
+          </section>
         )}
       </div>
       <BrowserImportDialog

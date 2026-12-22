@@ -52,6 +52,7 @@ import {
 import {
   canReportPanelBounds,
   capturePanelSnapshot as captureBrowserAgentPanelSnapshot,
+  getActivePanelScopeId,
   setPanelBounds as setBrowserAgentPanelBounds,
   setPanelOccluded as setBrowserAgentPanelOccluded,
 } from '@/main/browser-agent/panel'
@@ -1331,12 +1332,12 @@ function main(): void {
         },
         setBounds: (sender, bounds, anchor, scopeId) => {
           const win = windowForContents(sender)
-          if (!win) return
+          if (!win) return false
           // A second window can keep reporting its old panel rect after this
           // task was soft-deleted elsewhere. Bounds are a heartbeat, not a
           // task-open signal, so they must never clear the suspension
           // tombstone and recreate the closed WebContents.
-          if (bounds !== null && isBrowserScopeSuspended(scopeId)) return
+          if (bounds !== null && isBrowserScopeSuspended(scopeId)) return false
           // A window may have become focused without its chat changing, so no
           // renderer activation effect reran. Its live bounds lease is the
           // authoritative signal to move the singleton compositor now.
@@ -1344,9 +1345,11 @@ function main(): void {
             activateAgentBrowserScope(scopeId)
           }
           if (bounds !== null && !canReportPanelBounds(win, focusedAppWindow(), scopeId)) {
-            return
+            // A focused window always takes the browser, so only a background one is displaced.
+            return focusedAppWindow() !== win && getActivePanelScopeId() !== null
           }
           setBrowserAgentPanelBounds(bounds, win, anchor, scopeId)
+          return false
         },
         setFocused: (sender, focused, scopeId) => {
           const win = windowForContents(sender)

@@ -20,12 +20,10 @@ const SHELL_PAGE =
 const CHAT_ROUTE = '/workspace/fixture/home?scope='
 const FIRST_CHAT = 'second-window-chat-a'
 
-/** Whether the app window showing `scope` has the native page at `/page` attached and visible. */
-function nativePageVisibleIn(app: ElectronApplication, scope: string): Promise<boolean> {
-  return app.evaluate(({ BrowserWindow, WebContentsView }, scope) => {
-    const host = BrowserWindow.getAllWindows().find((window) =>
-      window.webContents.getURL().includes(`scope=${scope}`)
-    )
+/** Whether app window `windowId` has the native page at `/page` attached and visible. */
+function nativePageVisibleIn(app: ElectronApplication, windowId: number): Promise<boolean> {
+  return app.evaluate(({ BrowserWindow, WebContentsView }, windowId) => {
+    const host = BrowserWindow.fromId(windowId)
     return Boolean(
       host?.contentView.children.some(
         (view) =>
@@ -34,23 +32,21 @@ function nativePageVisibleIn(app: ElectronApplication, scope: string): Promise<b
           view.webContents.getURL().endsWith('/page')
       )
     )
-  }, scope)
+  }, windowId)
 }
 
-/** Brings the app window showing `scope` to the front and waits until the OS reports it focused. */
-async function focusWindowOf(app: ElectronApplication, scope: string): Promise<void> {
+/** Brings app window `windowId` to the front and waits until the OS reports it focused. */
+async function focusWindow(app: ElectronApplication, windowId: number): Promise<void> {
   const focused = () =>
-    app.evaluate(({ app, BrowserWindow }, scope) => {
-      const host = BrowserWindow.getAllWindows().find((window) =>
-        window.webContents.getURL().includes(`scope=${scope}`)
-      )
+    app.evaluate(({ app, BrowserWindow }, windowId) => {
+      const host = BrowserWindow.fromId(windowId)
       if (!host) return false
       if (!host.isFocused()) {
         app.focus({ steal: true })
         host.focus()
       }
       return host.isFocused()
-    }, scope)
+    }, windowId)
   await expect.poll(focused).toBe(true)
 }
 
@@ -94,9 +90,8 @@ test('a window whose browser moved to another window says so and takes it back o
     first.on('pageerror', (error) => pageErrors.push(error.message))
     await first.goto(`${server.origin}${CHAT_ROUTE}${FIRST_CHAT}`)
     await focusFirstWindow(app)
-    await expect(first.locator('[data-ready]'), pageErrors.join('\n')).toBeAttached({
-      timeout: 30_000,
-    })
+    const firstId = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].id)
+    await expect(first.locator('[data-ready]')).toBeAttached({ timeout: 30_000 })
 
     await test.step('the first window shows its chat page', async () => {
       // Opening a page needs a recent trusted input event in Sim, as a real click gives.
@@ -106,7 +101,7 @@ test('a window whose browser moved to another window says so and takes it back o
           (globalThis as DesktopBridge).simDesktop.browserAgent.openUrl?.(url, scope),
         { url: `${server.site}/page`, scope: FIRST_CHAT }
       )
-      await expect.poll(() => nativePageVisibleIn(app, FIRST_CHAT)).toBe(true)
+      await expect.poll(() => nativePageVisibleIn(app, firstId)).toBe(true)
       await expect(standIn(first)).toHaveCount(0)
     })
 
@@ -116,39 +111,48 @@ test('a window whose browser moved to another window says so and takes it back o
     }, CHAT_ROUTE)
     const second = await secondPromise
     second.on('pageerror', (error) => pageErrors.push(error.message))
+    await expect(second.locator('[data-ready]')).toBeAttached({ timeout: 30_000 })
+    const secondId = await app.evaluate(
+      ({ BrowserWindow }, firstId) =>
+        BrowserWindow.getAllWindows().find((window) => window.id !== firstId)?.id ?? -1,
+      firstId
+    )
+    const openChatInSecond = async (scope: string) => {
+      await second.goto(`${server.origin}${CHAT_ROUTE}${scope}`)
+      await expect(second.locator('[data-ready]')).toBeAttached({ timeout: 30_000 })
+    }
 
-    await test.step('opening another chat in a second window leaves the first one saying so', async () => {
-      await expect(second.locator('[data-ready]'), pageErrors.join('\n')).toBeAttached({
-        timeout: 30_000,
-      })
-      await focusWindowOf(app, 'second-window-chat-b')
+    await test.step('focusing a second window on another chat leaves the first one saying so', async () => {
+      await focusWindow(app, secondId)
       await expect(standIn(first)).toBeVisible()
-      await expect(standIn(first).getByText('Showing in another window')).toBeVisible()
-      expect(await nativePageVisibleIn(app, FIRST_CHAT)).toBe(false)
+      expect(await nativePageVisibleIn(app, firstId)).toBe(false)
     })
 
     await test.step('focusing the first window brings its page back', async () => {
-      await focusWindowOf(app, FIRST_CHAT)
-      await expect.poll(() => nativePageVisibleIn(app, FIRST_CHAT)).toBe(true)
+      await focusWindow(app, firstId)
+      await expect.poll(() => nativePageVisibleIn(app, firstId)).toBe(true)
       await expect(standIn(first)).toHaveCount(0)
     })
 
-    await test.step('switching chats in the second window leaves the first one saying so', async () => {
-      await focusWindowOf(app, 'second-window-chat-b')
-      await second.evaluate(() => {
-        location.search = '?scope=second-window-chat-c'
-      })
-      await expect(second.locator('[data-ready]'), pageErrors.join('\n')).toBeAttached({
-        timeout: 30_000,
-      })
-      await focusWindowOf(app, 'second-window-chat-c')
+    await test.step('switching the second window to the first chat moves the page there', async () => {
+      await focusWindow(app, secondId)
+      await openChatInSecond(FIRST_CHAT)
+      await expect.poll(() => nativePageVisibleIn(app, secondId)).toBe(true)
+      expect(await nativePageVisibleIn(app, firstId)).toBe(false)
       await expect(standIn(first)).toBeVisible()
-      expect(await nativePageVisibleIn(app, FIRST_CHAT)).toBe(false)
+      await expect(standIn(second)).toHaveCount(0)
+    })
+
+    await test.step('switching the second window to another chat keeps the first one saying so', async () => {
+      await openChatInSecond('second-window-chat-c')
+      await expect.poll(() => nativePageVisibleIn(app, secondId)).toBe(false)
+      expect(await nativePageVisibleIn(app, firstId)).toBe(false)
+      await expect(standIn(first)).toBeVisible()
     })
 
     await test.step('focusing the first window brings its page back again', async () => {
-      await focusWindowOf(app, FIRST_CHAT)
-      await expect.poll(() => nativePageVisibleIn(app, FIRST_CHAT)).toBe(true)
+      await focusWindow(app, firstId)
+      await expect.poll(() => nativePageVisibleIn(app, firstId)).toBe(true)
       await expect(standIn(first)).toHaveCount(0)
       expect(pageErrors).toEqual([])
     })
