@@ -425,7 +425,7 @@ interface ReplayRule {
 
 /** Kinds of object a migration drops and creates by name. */
 const DROPPABLE =
-  'TABLE|TYPE|DOMAIN|SEQUENCE|SCHEMA|EXTENSION|VIEW|FUNCTION|PROCEDURE|TRIGGER|CONSTRAINT'
+  'FOREIGN TABLE|TABLE|TYPE|DOMAIN|SEQUENCE|SCHEMA|EXTENSION|STATISTICS|COLLATION|SERVER|VIEW|FUNCTION|PROCEDURE|AGGREGATE|TRIGGER|RULE|POLICY|PUBLICATION|CONSTRAINT'
 
 const REPLAY_RULES: ReplayRule[] = [
   {
@@ -462,8 +462,8 @@ const REPLAY_RULES: ReplayRule[] = [
     fix: 'Name the {kind} constraint with ADD CONSTRAINT, inside a DO block that adds it only IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = ... AND conrelid = ...::regclass).',
   },
   {
-    pattern: new RegExp(String.raw`\bCREATE (TYPE|DOMAIN) ${TABLE_NAME}`, 'gi'),
-    fix: 'Wrap it in a DO block that creates it only IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = ...).',
+    pattern: new RegExp(String.raw`\bCREATE (TYPE|DOMAIN|POLICY|PUBLICATION) ${TABLE_NAME}`, 'gi'),
+    fix: 'Wrap it in a DO block that creates it only IF NOT EXISTS in the catalog (pg_type for a type or domain, pg_policy, pg_publication).',
   },
   {
     pattern: /\bADD (VALUE)\b(?! IF NOT EXISTS\b)/gi,
@@ -471,7 +471,7 @@ const REPLAY_RULES: ReplayRule[] = [
   },
   {
     pattern: new RegExp(
-      String.raw`\bCREATE (SEQUENCE|SCHEMA|EXTENSION)\b(?! IF NOT EXISTS\b)(?: ${TABLE_NAME})?`,
+      String.raw`\bCREATE (FOREIGN TABLE|SEQUENCE|SCHEMA|EXTENSION|STATISTICS|COLLATION|SERVER)\b(?! IF NOT EXISTS\b)(?: ${TABLE_NAME})?`,
       'gi'
     ),
     fix: 'Write CREATE {kind} IF NOT EXISTS.',
@@ -491,7 +491,10 @@ const REPLAY_RULES: ReplayRule[] = [
     fix: 'Rename only in a DO block that first checks the old name still exists (pg_constraint, to_regclass, to_regtype, ...).',
   },
   {
-    pattern: new RegExp(String.raw`\bCREATE (FUNCTION|PROCEDURE|VIEW) ${TABLE_NAME}`, 'gi'),
+    pattern: new RegExp(
+      String.raw`\bCREATE (FUNCTION|PROCEDURE|AGGREGATE|VIEW|RULE) ${TABLE_NAME}`,
+      'gi'
+    ),
     fix: 'Write CREATE OR REPLACE {kind}.',
   },
   {
@@ -521,18 +524,19 @@ const ON_TABLE = new RegExp(String.raw`\bON ${TABLE_NAME}`, 'i')
 
 /**
  * The identity a `DROP … IF EXISTS` and a later create share: the object's kind and qualified name,
- * plus its table for a constraint or trigger, whose names are only unique per table. A function or
- * procedure has none, since an overload drop need not match the create; `OR REPLACE` is its fix.
+ * plus its table for a constraint, trigger, policy or rule, whose names are only unique per table.
+ * A function, procedure or aggregate has none, since an overload drop need not match the create;
+ * `OR REPLACE` is its fix.
  */
 function objectKey(s: string, match: RegExpMatchArray): string | null {
   const [, rawKind, name] = match
   const kind = rawKind.toUpperCase()
-  if (kind === 'FUNCTION' || kind === 'PROCEDURE') return null
+  if (kind === 'FUNCTION' || kind === 'PROCEDURE' || kind === 'AGGREGATE') return null
   const at = match.index ?? 0
   const table =
     kind === 'CONSTRAINT'
       ? [...s.slice(0, at).matchAll(ALTER_TABLE)].at(-1)?.[1]
-      : kind === 'TRIGGER'
+      : kind === 'TRIGGER' || kind === 'POLICY' || kind === 'RULE'
         ? s.slice(at).match(ON_TABLE)?.[1]
         : undefined
   return `${kind} ${qualifiedName(name)} ${table ? qualifiedName(table) : ''}`

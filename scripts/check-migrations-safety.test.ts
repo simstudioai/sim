@@ -389,6 +389,12 @@ describe('migration safety audit', () => {
     ['an enum ADD VALUE', 'ALTER TYPE "job_kind" ADD VALUE \'c\';', 'ADD VALUE IF NOT EXISTS'],
     ['CREATE SEQUENCE', 'CREATE SEQUENCE "jobs_seq";', 'CREATE SEQUENCE IF NOT EXISTS'],
     [
+      'CREATE STATISTICS',
+      'CREATE STATISTICS "jobs_stats" ON "kind", "id" FROM "jobs";',
+      'CREATE STATISTICS IF NOT EXISTS',
+    ],
+    ['CREATE POLICY', 'CREATE POLICY "jobs_owner" ON "jobs" USING (true);', 'pg_policy'],
+    [
       'CREATE FUNCTION',
       'CREATE FUNCTION "noop"() RETURNS void AS $fn$ BEGIN END $fn$ LANGUAGE plpgsql;',
       'CREATE OR REPLACE FUNCTION',
@@ -468,6 +474,8 @@ describe('migration safety audit', () => {
       'ALTER TABLE "jobs" DROP CONSTRAINT IF EXISTS "jobs_kind_check", ADD CONSTRAINT "jobs_kind_check" CHECK ("kind" <> \'\') NOT VALID',
       'DROP MATERIALIZED VIEW IF EXISTS "job_totals"',
       'CREATE MATERIALIZED VIEW "job_totals" AS SELECT count(*) FROM "jobs"',
+      'DROP POLICY IF EXISTS "jobs_owner" ON "jobs"',
+      'CREATE POLICY "jobs_owner" ON "jobs" USING (true)',
       'DROP INDEX CONCURRENTLY IF EXISTS "jobs_old_idx"',
       '-- migration-safe: no release reads it\nALTER TABLE "jobs" DROP COLUMN IF EXISTS "legacy"',
       '-- migration-safe: no release reads it\nDROP TABLE IF EXISTS "jobs_archive";',
