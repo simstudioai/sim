@@ -34,6 +34,7 @@ import {
   sourceProvider,
   sourceProviderForCredential,
 } from '@/lib/mothership/sources/providers'
+import type { SourceProvider } from '@/lib/mothership/sources/types'
 
 const logger = createLogger('AssistantSourceAccounts')
 
@@ -47,12 +48,6 @@ const PEOPLE_PER_SWEEP = 100
 /** Accounts that are over, or that their owner keeps the crawler from, are left alone. */
 const ENDED: SourceAccountRow['status'][] = ['withdrawn', 'opted_out']
 
-/**
- * Takes back all the crawler found with an account. It stops counting at once, here and in the
- * assistant's memory; {@link clearObservations} removes what it was seen to have. A paused account
- * is listed anew when its connection works again, a withdrawn one is over, and an opted-out one
- * waits for its owner.
- */
 /**
  * An account as it is now, while it is still the one found before: active, with the same epoch,
  * which an opt-out or withdrawal changes. The lock holds one off until the transaction ends, so what
@@ -77,6 +72,12 @@ export async function lockFoundAccount(
   return row
 }
 
+/**
+ * Takes back all the crawler found with an account. It stops counting at once, here and in the
+ * assistant's memory; {@link clearObservations} removes what it was seen to have. A paused account
+ * is listed anew when its connection works again, a withdrawn one is over, and an opted-out one
+ * waits for its owner.
+ */
 export async function withdrawAccount(
   tx: DbOrTx,
   {
@@ -153,12 +154,15 @@ export async function accountStanding(
     includeExpired: true,
   })
   if (!own || (await credentialToken(credentialId)) !== account.accountToken) return 'withdrawn'
-  /** A connection that lost a scope the crawler needs is reconnected the same way. */
-  const scopes = sourceProvider(account.provider)?.requiredScopes ?? []
-  return own.needsReauth || !scopes.every((scope) => own.scopes.includes(scope))
-    ? 'disconnected'
-    : 'ready'
+  return needsReconnect(own, sourceProvider(account.provider)) ? 'disconnected' : 'ready'
 }
+
+/** Whether a connection has to be authorized again, as one that lost a scope the crawler needs. */
+const needsReconnect = (
+  own: { needsReauth: boolean; scopes: readonly string[] },
+  provider: SourceProvider | undefined
+): boolean =>
+  own.needsReauth || !(provider?.requiredScopes ?? []).every((scope) => own.scopes.includes(scope))
 
 /**
  * Whether the crawler may use someone's own connections. A crawl runs with nobody acting, so an
@@ -451,9 +455,7 @@ export async function ownSourceAccounts(userId: string, organizationId: string) 
       displayName: own.displayName,
       provider,
       accountToken,
-      needsReconnect:
-        own.needsReauth ||
-        !(provider.requiredScopes ?? []).every((scope) => own.scopes.includes(scope)),
+      needsReconnect: needsReconnect(own, provider),
       account: accountToken ? rows.find((row) => row.accountToken === accountToken) : undefined,
     }
   })
@@ -577,7 +579,7 @@ async function bindOwnAccounts(
   for (const own of await ownSourceAccounts(userId, organizationId)) {
     const { account, accountToken, credentialId, provider } = own
     if (account || own.needsReconnect || !accountToken) continue
-    /** Bound before the withdrawal of what it found went out, the memory would skip that. */
+    /** Bound again only once the withdrawal of what it found before has gone out. */
     if (await isForgetPending(organizationId, accountToken)) {
       result.isWaiting = true
       continue
@@ -650,7 +652,7 @@ const LIVE_CONNECTION = and(
   )`
 )
 
-/** What {@link ownSourceAccounts} asks of one connection before the crawler is bound to it. */
+/** What {@link bindOwnAccounts} asks of one connection before the crawler is bound to it. */
 const BINDABLE = and(
   LIVE_CONNECTION,
   /** Bound already, opted out, or still being cleared: any row for the provider account. */
@@ -665,20 +667,23 @@ const BINDABLE = and(
  */
 const unbindable = new LRUCache<string, true>({ max: 100_000, ttl: 60 * 60_000 })
 
-/** The most organizations with accounts to bind that one sweep looks at. */
-const ORGANIZATIONS_PER_SWEEP = 10_000
-
 /**
  * Binds the crawler to the organization accounts it may use that nobody opted out, in the
  * organizations that have it on, a few people at a time.
  */
 export async function bindEligibleAccounts(stopAt: number): Promise<number> {
   if (!canHaveSources()) return 0
+  /** Few have it on, so which do is settled before asking what {@link BINDABLE} does of each account. */
   const organizations = await db
     .selectDistinct({ id: credential.organizationId })
     .from(credential)
-    .where(BINDABLE)
-    .limit(ORGANIZATIONS_PER_SWEEP)
+    .where(
+      and(
+        isNotNull(credential.organizationId),
+        eq(credential.type, 'managed_oauth'),
+        eq(credential.managedOauthStatus, 'active')
+      )
+    )
   const enabled: string[] = []
   for (const { id } of organizations) if (id && (await isSourcesKnownEnabled(id))) enabled.push(id)
   if (!enabled.length) return 0

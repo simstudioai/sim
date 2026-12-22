@@ -70,7 +70,6 @@ vi.mock('@/lib/mothership/sources/dispatch', () => ({
 
 import { clearAtlassianCloudIdCache } from '@/lib/atlassian/discovery'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
-import { resolveReaderIdentityTokens } from '@/lib/knowledge/access/scope'
 import { TOPOLOGY_ONLY_PROVIDERS } from '@/lib/mothership/generated/memory-sources'
 import { listDueAccounts } from '@/lib/mothership/sources/access-sync'
 import {
@@ -660,8 +659,7 @@ describe('a withdrawal', () => {
 })
 
 describe('what a reader may open', () => {
-  const tokensOf = (person: Person) =>
-    resolveReaderTokens(person.userId, { organizationId, workspaceId: 'W' })
+  const tokensOf = (person: Person) => resolveReaderTokens(person.userId, organizationId)
 
   it("includes an account crawled through another member's connection, while their own works", async () => {
     await connect(ada, 'linear', null, 'one-account')
@@ -707,12 +705,7 @@ describe('what a reader may open', () => {
   it('is what their crawling-bound accounts see, while those are connected', async () => {
     const mine = await bind(ada, 'slack')
     const theirs = await bind(grace, 'slack')
-    expect(await tokensOf(ada)).toEqual([
-      mine.token,
-      `u:${ada.userId}@example.test`,
-      'w:W',
-      `o:${organizationId}`,
-    ])
+    expect(await tokensOf(ada)).toEqual([mine.token])
     /** One waiting to be connected again may have lost what it saw. */
     const setStatus = (managedOauthStatus: 'active' | 'needs_reauth') =>
       db.update(credential).set({ managedOauthStatus }).where(eq(credential.id, mine.credentialId))
@@ -728,45 +721,23 @@ describe('what a reader may open', () => {
     expect(await tokensOf(grace)).toContain(theirs.token)
   })
 
-  it('leaves out a token too long for the memory to take, rather than fail the others', async () => {
-    const mine = await bind(ada, 'slack')
-    const long = `${'a'.repeat(600)}@example.test`
-    await db.update(user).set({ email: long }).where(eq(user.id, ada.userId))
-    const tokens = await tokensOf(ada)
-    expect(tokens).toContain(mine.token)
-    expect(tokens?.every((token) => token.length <= 500)).toBe(true)
+  it.each([
+    ['leaves out one too long for the memory', ['s:one', `s:${'a'.repeat(500)}`], ['s:one']],
+    ['is nothing when too many', Array.from({ length: 2001 }, (_, n) => `s:${n}`), undefined],
+  ])('%s', async (_name, held, expected) => {
+    const accounts = await import('@/lib/mothership/sources/accounts')
+    const mocked = vi.spyOn(accounts, 'readerAccountTokens').mockResolvedValue(held)
+    try {
+      expect(await tokensOf(ada)).toEqual(expected)
+    } finally {
+      mocked.mockRestore()
+    }
   })
 
   it('is nothing once they are out of the organization', async () => {
     await bind(ada, 'slack')
     await db.delete(member).where(eq(member.userId, ada.userId))
     expect(await tokensOf(ada)).toBeUndefined()
-  })
-
-  it('leaves out an address that is not verified, or that two accounts hold', async () => {
-    const unverified = await addPerson(organizationId, {
-      emailVerified: false,
-    })
-    expect(await resolveReaderIdentityTokens(unverified.userId, organizationId)).toEqual([])
-    await db
-      .update(user)
-      .set({ email: `${ada.userId}@EXAMPLE.test ` })
-      .where(eq(user.id, unverified.userId))
-    expect(await resolveReaderIdentityTokens(ada.userId, organizationId)).toEqual([])
-  })
-
-  it('is nothing, and not only some of it, when there is too much to check', async () => {
-    await bind(ada, 'slack')
-    expect(await tokensOf(ada)).toHaveLength(4)
-    const identity = await import('@/lib/knowledge/access/scope')
-    const many = vi
-      .spyOn(identity, 'resolveReaderIdentityTokens')
-      .mockResolvedValue(Array.from({ length: 2000 }, (_, n) => `g:google:-:group-${n}`))
-    try {
-      expect(await tokensOf(ada)).toBeUndefined()
-    } finally {
-      many.mockRestore()
-    }
   })
 })
 
@@ -1246,7 +1217,7 @@ describe('what the assistant reads for someone', () => {
     expect(memory.readableBy(mine.token)[issue.id]).toContain('Nine')
   })
 
-  it('says nothing of accounts the crawler is not bound to, of sources kept as places only, or of other tools', async () => {
+  it('says nothing of accounts the crawler is not bound to, or of other tools', async () => {
     const mine = await bind(ada, 'linear')
     const notBound = await connect(grace, 'linear')
     const myDrive = await bind(ada, 'google-drive')
@@ -1259,9 +1230,6 @@ describe('what the assistant reads for someone', () => {
     const before = [await items(organizationId), await observations()]
     await read(notBound, 'linear_get_issue', { issueId: issue.id })
     await read(mine.credentialId, 'linear_list_teams', {})
-    await read(myDrive.credentialId, 'google_drive_get_content', {
-      fileId: 'notes',
-    })
     await refresh()
     expect([await items(organizationId), await observations()]).toEqual(before)
     expect(memory.requests).toEqual([])
@@ -1444,9 +1412,6 @@ describe('what the assistant reads for someone', () => {
 it('calls only tools that exist and change nothing, and notes the reads its providers explain', () => {
   const known = tools as Record<string, { effect?: string }>
   const providersByKey = Object.values(SOURCE_PROVIDERS)
-  /** Each source says whether it keeps documents or only places; none is left to a default. */
-  for (const { key, storage } of providersByKey)
-    expect([key, ['content', 'topology'].includes(storage)]).toEqual([key, true])
   /** A source keeps only places where the memory says it does, and nowhere else. */
   const topology = providersByKey
     .filter(({ storage }) => storage === 'topology')

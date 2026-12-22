@@ -33,6 +33,7 @@ import {
   makeUnsaved,
   MAX_ACCESS_TOKENS,
   postponeSource,
+  recordChanges,
   recordNodes,
   requestHeldDocuments,
   requestItems,
@@ -40,6 +41,7 @@ import {
   type SourceItemRow,
   type SourceObserver,
   type SourceScope,
+  UNDELIVERED,
 } from '@/lib/mothership/sources/items'
 import { sourceProvider } from '@/lib/mothership/sources/providers'
 import { openSourceSession } from '@/lib/mothership/sources/session'
@@ -262,6 +264,7 @@ async function refreshBatch(
         const until = new Date(Date.now() + (refusal.retryAfterMs ?? MINUTE_MS))
         /** Where everyone draws on one allowance, the wait holds for the rest of the run too. */
         if (sharesAllowance(batch.provider)) batch.run.waitUntil = until
+        await takeOutUnsettledCopies(batch, [...left])
         await finishItems([row], until)
         left.delete(row)
         throw new SourcePausedError()
@@ -294,7 +297,7 @@ const observersOf = (batch: Batch, row: SourceItemRow) => batch.observers.get(ro
 async function takeOutOldCopy(row: SourceItemRow, signal?: AbortSignal): Promise<ItemChanges> {
   const outcomes = await deliver(
     row.organizationId,
-    [{ itemId: row.id, action: 'remove', ...addressOf(row), observedAt: new Date().toISOString() }],
+    [removalOf(row, new Date().toISOString())],
     signal
   )
   /** Not taken out, it is still the memory's, and is tried again when reading next waits. */
@@ -318,11 +321,7 @@ async function takeOutLeftParts(
   observedAt: string,
   signal?: AbortSignal
 ): Promise<ItemChanges | undefined> {
-  const outcomes = await deliver(
-    row.organizationId,
-    [{ itemId: row.id, action: 'remove', ...addressOf(row), observedAt }],
-    signal
-  )
+  const outcomes = await deliver(row.organizationId, [removalOf(row, observedAt)], signal)
   return isTakenBack(outcomes.get(row.id)) ? { deliveredParts: 0, attempts: 0 } : undefined
 }
 
@@ -355,6 +354,8 @@ async function deliver(
     const answered = await deliverSourceItems(organizationId, request, signal).catch(
       (error: unknown) => {
         if (isRefusalOfItems(error)) throw error
+        if (error instanceof SourceDeliveryError && error.status < 500 && !error.isUnavailable)
+          logger.error('The memory refused a delivery whatever it held', { status: error.status })
         throw new SourcePausedError()
       }
     )
@@ -364,12 +365,15 @@ async function deliver(
   return outcomes
 }
 
+/** Refusals of the caller or its pace, which say nothing of the items sent. */
+const CALLER_REFUSED_STATUSES: readonly number[] = [401, 403, 429]
+
 const isRefusalOfItems = (error: unknown) =>
   error instanceof SourceDeliveryError &&
   !error.isUnavailable &&
   error.status >= 400 &&
   error.status < 500 &&
-  error.status !== 429
+  !CALLER_REFUSED_STATUSES.includes(error.status)
 
 const addressOf = ({ provider, tenant, externalId }: SourceItemRow) => ({
   provider,
@@ -377,15 +381,18 @@ const addressOf = ({ provider, tenant, externalId }: SourceItemRow) => ({
   externalId,
 })
 
+/** Takes a whole document out of the memory. */
+const removalOf = (row: SourceItemRow, observedAt: string): SourceItem => ({
+  itemId: row.id,
+  action: 'remove',
+  ...addressOf(row),
+  observedAt,
+})
+
 /** When a delivered document is read again though nothing says it changed. */
 const rereadOf = (row: SourceItemRow) =>
   row.progress?.rereadAt ? new Date(row.progress.rereadAt) : null
 
-const UNDELIVERED = {
-  deliveredVersion: null,
-  deliveredAccess: null,
-  deliveredParts: 0,
-} as const
 const GONE = {
   ...UNDELIVERED,
   status: 'gone',
@@ -453,6 +460,32 @@ async function passOnAccess(batch: Batch, documents: SourceItemRow[]): Promise<S
   return unread
 }
 
+/**
+ * Takes out the copies of unread documents whose readers changed, as reading them has to wait:
+ * someone who lost one must not keep it, nor someone new be shown what it may no longer say.
+ */
+async function takeOutUnsettledCopies(batch: Batch, rows: SourceItemRow[]): Promise<void> {
+  const unsettled = rows.filter(
+    (row) =>
+      row.isDocument &&
+      row.deliveredParts > 0 &&
+      row.deliveredAccess !== accessHash(observersOf(batch, row))
+  )
+  if (!unsettled.length) return
+  const observedAt = new Date().toISOString()
+  const outcomes = await deliver(
+    unsettled[0].organizationId,
+    unsettled.map((row) => removalOf(row, observedAt)),
+    batch.signal
+  ).catch((error: unknown) => {
+    if (isStop(batch, error)) throw error
+    logger.warn('Copies whose readers changed were not taken out', { error: describeError(error) })
+    return new Map<string, SourceOutcome>()
+  })
+  for (const row of unsettled)
+    if (isTakenBack(outcomes.get(row.id))) await recordChanges(row, UNDELIVERED)
+}
+
 /** What ends a whole batch rather than one item of it. */
 const isStop = (batch: Batch, error: unknown) =>
   error instanceof SourcePausedError || batch.signal?.aborted === true
@@ -498,12 +531,7 @@ async function retag(
   if (refused.length) {
     await deliver(
       organizationId,
-      refused.map((row) => ({
-        itemId: row.id,
-        action: 'remove',
-        ...addressOf(row),
-        observedAt,
-      })),
+      refused.map((row) => removalOf(row, observedAt)),
       signal
     )
     /**
@@ -532,12 +560,7 @@ async function removeDocuments(
   const outcomes = delivered.length
     ? await deliver(
         delivered[0].organizationId,
-        delivered.map((row) => ({
-          itemId: row.id,
-          action: 'remove',
-          ...addressOf(row),
-          observedAt,
-        })),
+        delivered.map((row) => removalOf(row, observedAt)),
         signal
       )
     : new Map<string, SourceOutcome>()
@@ -666,11 +689,7 @@ async function refreshDocument(batch: Batch, row: SourceItemRow): Promise<void> 
   if (!saved) {
     /** What may not be kept is remembered as seen, so it is not read again until it changes. */
     const outcomes = row.deliveredParts
-      ? await deliver(
-          row.organizationId,
-          [{ itemId: row.id, action: 'remove', ...addressOf(row), observedAt }],
-          signal
-        )
+      ? await deliver(row.organizationId, [removalOf(row, observedAt)], signal)
       : undefined
     if (outcomes?.get(row.id) === 'stale')
       return finishItems([row], new Date(Date.now() + MINUTE_MS))

@@ -94,11 +94,11 @@ describe('private memory scope', () => {
   /** Sim's own memory policy is off for most people, whose documents follow their organization. */
   it("opens documents by the organization's setting where Sim's memory policy is off", async () => {
     setEnvFlags({ isMothershipPlanEnabled: false })
-    mocks.readerTokens.mockResolvedValue(['o:org-1'])
+    mocks.readerTokens.mockResolvedValue(['s:slack:T1:U1'])
     queueChat('agent')
     expect(await readMemoryScope.execute({ principal: principal(), input })).toMatchObject({
       enabled: false,
-      access: { tokens: ['o:org-1'] },
+      access: { tokens: ['s:slack:T1:U1'] },
     })
   })
   it.each(['user', 'organization', 'chat', 'audience', 'expired'] as const)(

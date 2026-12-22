@@ -50,8 +50,8 @@ const sourceAccountOperations = {
 type OwnAccount = Awaited<ReturnType<typeof ownSourceAccounts>>[number]
 
 /**
- * `isCrawled` is whether the crawler is bound to the account: true unless it was opted out. Whether
- * the crawler can use it now is `needsReconnect`.
+ * `isCrawled` is true unless the account was opted out, whether or not the crawler is bound to it
+ * yet. Whether the crawler can use it now is `needsReconnect`.
  */
 const present = ({ credentialId, displayName, provider, needsReconnect, account }: OwnAccount) => ({
   credentialId,

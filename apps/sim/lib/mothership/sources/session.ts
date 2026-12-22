@@ -45,13 +45,13 @@ const RATE_LIMITED = /rate.?limit|abuse detection|too many requests/i
 const SCOPE_MISSING =
   /insufficient[\s_-]*(?:authentication[\s_-]*)?scopes?|scope[\s_-]*insufficient|missing[\s_-]*scope|scope does not match/i
 
+/** The longest a provider's word to wait is kept to, so a strange answer cannot park a source. */
+const MAX_PROVIDER_WAIT_MS = 6 * 60 * 60_000
+
 /**
  * What a provider's refusal says. Some answer 403, and Linear 400, to a caller over its limit, so
  * that is ruled out before either counts as evidence that the account cannot see the item.
  */
-/** The longest a provider's word to wait is kept to, so a strange answer cannot park a source. */
-const MAX_PROVIDER_WAIT_MS = 6 * 60 * 60_000
-
 export function refused(
   { status, message, data, retryAfterMs }: ProviderRefusal,
   goneMessage?: RegExp

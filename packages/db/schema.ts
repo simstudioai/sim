@@ -11900,7 +11900,7 @@ export const assistantSourceAccount = pgTable(
     syncState: jsonb('sync_state').$type<AssistantSourceSyncState>(),
     /**
      * The listing whose removals wait for the next to agree: one that lost most of what the account
-     * had, or whose agreed removals were too many to finish. What both miss goes.
+     * had, or did not finish its removals. What both miss goes.
      */
     heldRunId: text('held_run_id'),
     leaseToken: text('lease_token'),
@@ -11930,8 +11930,8 @@ export interface AssistantSourceSyncState {
 }
 
 /**
- * A place (channel, repository, project, team, space, folder) or a document (thread, issue, page,
- * file) that a crawling-bound account has seen. `refreshAt` makes the table its own work queue. No
+ * A place (channel, repository, project, team, space, folder, drive) or a document (issue, pull
+ * request, page) that a crawling-bound account has seen. `refreshAt` makes the table its own work queue. No
  * document text is kept here, not even a title: only what identifies an item, its version, what was
  * last delivered, and a place's name and description.
  */

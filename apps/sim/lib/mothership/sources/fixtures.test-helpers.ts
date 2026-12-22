@@ -39,10 +39,6 @@ interface Held {
   access: string[]
 }
 
-/**
- * The assistant's memory service, over HTTP and by the contract's rules, so a wrong order or a
- * wrong token ends in the wrong person reading something and not only in a wrong call.
- */
 interface HeldPlace {
   name: string
   meta?: Record<string, string>
@@ -50,6 +46,10 @@ interface HeldPlace {
   accounts: Map<string, { runId: string; observedAt: string }>
 }
 
+/**
+ * The assistant's memory service, over HTTP and by the contract's rules, so a wrong order or a
+ * wrong token ends in the wrong person reading something and not only in a wrong call.
+ */
 export class FakeMemory {
   documents = new Map<string, Held>()
   /** Latest time each document was heard of, kept after it is removed. */
@@ -154,12 +154,15 @@ export class FakeMemory {
     const accountKey = (account: string) => `${organizationId}|${account}`
     switch (item.action) {
       case 'forget': {
-        /** As the memory does: a withdrawal read before the account's latest listing is out of date. */
-        if ((this.accounts.get(accountKey(item.account)) ?? '') > item.observedAt) return 'stale'
-        this.forgotten.set(accountKey(item.account), item.observedAt)
-        for (const [id, place] of this.places)
-          if (id.startsWith(`${organizationId}|`)) place.accounts.delete(item.account)
-        /** As the memory does: a document read after the withdrawal keeps what it was read with. */
+        const forgottenAt = this.forgotten.get(accountKey(item.account)) ?? ''
+        if (forgottenAt < item.observedAt)
+          this.forgotten.set(accountKey(item.account), item.observedAt)
+        /** As the memory does: only what was read until the withdrawal goes, however late it comes. */
+        for (const [id, place] of this.places) {
+          const seen = place.accounts.get(item.account)
+          if (id.startsWith(`${organizationId}|`) && seen && seen.observedAt <= item.observedAt)
+            place.accounts.delete(item.account)
+        }
         for (const [id, held] of this.documents) {
           if (!id.startsWith(`${organizationId}|`)) continue
           if ((this.latest.get(id) ?? '') > item.observedAt) continue

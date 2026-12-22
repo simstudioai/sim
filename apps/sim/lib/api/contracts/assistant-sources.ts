@@ -11,7 +11,7 @@ const sourceAccountSchema = z.object({
   providerName: z.string(),
   /** The crawler cannot use it until its owner reconnects it. */
   needsReconnect: z.boolean(),
-  /** Whether the crawler is bound to it: true unless it was opted out. */
+  /** Whether the crawler may use it: true unless it was opted out, bound yet or not. */
   isCrawled: z.boolean(),
 })
 

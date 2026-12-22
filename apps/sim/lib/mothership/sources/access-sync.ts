@@ -144,7 +144,7 @@ async function release(
 }
 
 /**
- * Lets an account go before its listing is done. Evidence it could not renew in time no longer
+ * Lets an account go before its listing is done. Evidence it will not renew in time no longer
  * counts, and giving it up here lets the rest of the organization's go on being relied on.
  */
 async function leaveUnfinished(
@@ -156,7 +156,6 @@ async function leaveUnfinished(
     .from(account)
     .where(held(row))
   if (!current) return
-  /** Evidence that runs out before the next try would leave the whole organization without trust. */
   const nextAt = set.nextSyncAt instanceof Date ? set.nextSyncAt.getTime() : Date.now()
   if (
     current.confirmedAt &&
@@ -188,8 +187,8 @@ export async function syncAccountAccess(accountId: string, signal?: AbortSignal)
   }
   if (standing === 'disconnected') return disconnect(row)
   /**
-   * What was found with a paused account is taken back first: the memory would take a listing
-   * made after the withdrawal for the newer word, and skip the withdrawal when it arrives.
+   * What was found with a paused account is taken back first, so nothing listed now goes out
+   * before its withdrawal has.
    */
   if (row.status === 'paused' && (await isForgetPending(row.organizationId, row.accountToken)))
     return release(row, { nextSyncAt: new Date(Date.now() + FORGET_WAIT_MS) })
@@ -302,20 +301,21 @@ async function listAccount(
     { ...row, userId: row.userId ?? '', credentialId: row.credentialId ?? '' },
     signal
   )
-  const { runId, startedAt, ...resumed } = row.syncState ?? {
+  let state: AssistantSourceSyncState = row.syncState ?? {
     runId: generateId(),
     startedAt: new Date().toISOString(),
     partial: false,
     tasks: [{}],
   }
-  let { partial, tasks } = resumed
-  let state: AssistantSourceSyncState = { runId, startedAt, partial, tasks }
-  while (tasks.length) {
-    const [task, ...rest] = tasks
+  while (state.tasks.length) {
+    const [task, ...rest] = state.tasks
     const listing = await listPage(provider, session, task, stopAt, signal)
-    partial ||= listing.partial === true
-    tasks = [...(listing.tasks ?? []), ...rest]
-    state = { runId, startedAt, partial, tasks }
+    state = {
+      runId: state.runId,
+      startedAt: state.startedAt,
+      partial: state.partial || listing.partial === true,
+      tasks: [...(listing.tasks ?? []), ...rest],
+    }
     const kept = await db.transaction(async (tx) => {
       const [mine] = await tx
         .update(account)

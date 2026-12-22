@@ -303,73 +303,28 @@ async function loadUserAccess(
    * `emailVerified` predicate above is on the same query — so a grant made to
    * whoever really owns it cannot be claimed by someone who merely typed it.
    */
-  if (availability.sourceMirrored)
-    await addIdentityGroupTokens(identityTokens, rows[0]?.email, scope)
+  if (availability.sourceMirrored) {
+    const email = rows[0]?.email
+    const own = userToken(email)
+    if (own) identityTokens.add(own)
+    if (own) {
+      for (const token of await loadConnectorPermissionGroupTokens(own, scope))
+        identityTokens.add(token)
+    }
+    const groupMemberTokens = [...identityTokens]
+    if (own && email) groupMemberTokens.push(domainMemberWildcard(emailDomain(email)))
+    if (groupMemberTokens.length > 0) {
+      for (const token of await loadExternalGroupTokens(groupMemberTokens, scope)) {
+        identityTokens.add(token)
+      }
+    }
+  }
 
   return {
     tokens: sortAccessTokens(new Set([...baseline, ...identityTokens])),
     githubReaders,
     confluenceReaders,
   }
-}
-
-/**
- * Adds the person's own `u:` address, the connector permission groups it belongs to, and the
- * directory groups that it, its domain, or any token already in `identityTokens` belongs to.
- */
-async function addIdentityGroupTokens(
-  identityTokens: Set<string>,
-  email: string | null | undefined,
-  scope: ResourceScope
-): Promise<void> {
-  const own = userToken(email)
-  if (own) {
-    identityTokens.add(own)
-    for (const token of await loadConnectorPermissionGroupTokens(own, scope))
-      identityTokens.add(token)
-  }
-  const groupMemberTokens = [...identityTokens]
-  if (own && email) groupMemberTokens.push(domainMemberWildcard(emailDomain(email)))
-  if (groupMemberTokens.length > 0) {
-    for (const token of await loadExternalGroupTokens(groupMemberTokens, scope)) {
-      identityTokens.add(token)
-    }
-  }
-}
-
-/**
- * A reader's identity tokens in an organization, for readers outside a knowledge base: their
- * verified address and the groups it belongs to, with none of the knowledge-base inputs
- * (availability, managed credential enrollments). Null when the person is not a current member.
- * An unverified address, or one another account shares, yields none, as in
- * {@link resolveKnowledgeAccessScope}.
- */
-export async function resolveReaderIdentityTokens(
-  userId: string,
-  organizationId: string
-): Promise<string[] | null> {
-  const [row] = await db
-    .select({
-      email: foldedEmail(user.email),
-      emailVerified: user.emailVerified,
-      emailIsAmbiguous: emailHeldByAnotherAccount,
-    })
-    .from(user)
-    .innerJoin(member, and(eq(member.userId, user.id), eq(member.organizationId, organizationId)))
-    .where(eq(user.id, userId))
-    .limit(1)
-  if (!row) return null
-  if (!row.emailVerified) return []
-  if (row.emailIsAmbiguous) {
-    logger.error('Refusing identity-derived reader tokens for an ambiguous email address', {
-      userId,
-      organizationId,
-    })
-    return []
-  }
-  const identityTokens = new Set<string>()
-  await addIdentityGroupTokens(identityTokens, row.email, { kind: 'organization', organizationId })
-  return sortAccessTokens(identityTokens)
 }
 
 /**

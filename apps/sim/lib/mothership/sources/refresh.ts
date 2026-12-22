@@ -19,10 +19,12 @@ import {
   expediteItem,
   findActiveItem,
   finishItems,
+  inScope,
   isSeenBy,
   loadObservers,
   makeItemReadAgain,
   recordNodes,
+  type SourceScope,
 } from '@/lib/mothership/sources/items'
 import { SOURCE_PROVIDERS, sourceProvider } from '@/lib/mothership/sources/providers'
 import { linearWorkspaceOf } from '@/lib/mothership/sources/providers/linear'
@@ -94,15 +96,6 @@ function linkTargets(link: DocumentLink): Named[] {
             },
           ]
         : []
-    case 'google_drive':
-      return [
-        {
-          provider: SOURCE_PROVIDERS['google-drive'],
-          tenant: GLOBAL_TENANT,
-          type: 'file',
-          externalId: link.reference.id,
-        },
-      ]
     /**
      * GitHub numbers issues and pull requests together and reads either by its number, so a link
      * names whichever of the two the crawler keeps.
@@ -271,26 +264,16 @@ async function recheck(account: SourceAccountRow, target: Target, tenants: strin
  * The Linear issue a link names by its key in its workspace, as issues are kept by their permanent
  * id. It is looked for under the teams whose key the issue key starts with.
  */
-async function findLinearIssue(
-  scope: { organizationId: string; provider: string; tenant: string },
-  type: string,
-  key: string,
-  workspace: string
-) {
+async function findLinearIssue(scope: SourceScope, type: string, key: string, workspace: string) {
   const team = key.slice(0, key.lastIndexOf('-'))
   if (!team) return undefined
-  const inScope = and(
-    eq(assistantSourceItem.organizationId, scope.organizationId),
-    eq(assistantSourceItem.provider, scope.provider),
-    eq(assistantSourceItem.tenant, scope.tenant),
-    eq(assistantSourceItem.status, 'active')
-  )
+  const isActive = and(inScope(scope), eq(assistantSourceItem.status, 'active'))
   const teams = db
     .select({ externalId: assistantSourceItem.externalId })
     .from(assistantSourceItem)
     .where(
       and(
-        inScope,
+        isActive,
         sql`NOT ${assistantSourceItem.isDocument}`,
         sql`${assistantSourceItem.meta} ->> 'key' = ${team}`
       )
@@ -300,7 +283,7 @@ async function findLinearIssue(
     .from(assistantSourceItem)
     .where(
       and(
-        inScope,
+        isActive,
         inArray(assistantSourceItem.parentExternalId, teams),
         eq(assistantSourceItem.type, type),
         sql`${assistantSourceItem.meta} ->> 'key' = ${key}`,
@@ -311,7 +294,7 @@ async function findLinearIssue(
   return row
 }
 
-/** Null when the document is not in a place a listing found. */
+/** Null when no listing found the document's place, or the account no longer counts. */
 async function save(
   account: SourceAccountRow,
   provider: SourceProvider,

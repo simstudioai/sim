@@ -7,7 +7,7 @@ export const sweepAssistantAccessSyncsContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: z.object({
-      /** Accounts whose owner left or whose connection is gone, and what was found with them. */
+      /** Accounts whose owner left, connection is gone, or organization blocks personal connections. */
       withdrawn: z.number().int().nonnegative(),
       /** Accounts the crawler was newly bound to. */
       bound: z.number().int().nonnegative(),

@@ -70,7 +70,7 @@ export const readMemoryScope = defineAuthorizedChatUseCase({
      * Documents are an addition: what goes wrong with them leaves the turn its private memory.
      * They follow the organization's own setting, which `enabled`, Sim's own memory policy, is not.
      */
-    const tokens = await resolveReaderTokens(context.userId, { organizationId, workspaceId }).catch(
+    const tokens = await resolveReaderTokens(context.userId, organizationId).catch(
       (error: unknown) => {
         logger.error('Document access could not be resolved', { error: getErrorMessage(error) })
         return undefined

@@ -54,7 +54,7 @@ const NAME_LENGTH = 1000
 /** The details of a place the memory keeps; any other is not sent. */
 const PLACE_DETAILS = ['description', 'topic', 'purpose'] as const
 const META_LENGTH = 1000
-/** Waits for an assistant service that does not serve this yet. */
+/** Waits for what only a deploy changes: a service that does not take this yet, or refuses it. */
 const UNAVAILABLE_RETRY_MS = 60 * 60_000
 /** What a service that predates the route answers. */
 const ENDPOINT_MISSING_STATUSES: readonly number[] = [404, 405, 501]
@@ -130,9 +130,9 @@ const deliverySchema = z.discriminatedUnion('kind', [
     runId: z.string(),
     /** One place the account was just seen to have; without it, every place it has. */
     itemId: z.string().optional(),
-    /** When the listing began, if this is one; otherwise when the places were seen. */
+    /** When the listing began; absent when this is not one. */
     runStartedAt: observedAt.optional(),
-    /** A listing that left nothing out: what it did not find, the account no longer has. */
+    /** The listing's removals are done, so a place not sent is one the account no longer has. */
     complete: z.boolean().optional(),
     /** A listing that took away all it found gone, which is what the assistant's trust rests on. */
     settled: z.boolean().optional(),
@@ -163,7 +163,7 @@ export async function enqueueSourceDelivery(
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
-/** Whether what was found with an account is still being taken back, which binding it would undo. */
+/** Whether the withdrawal of what was found with an account has yet to go out. */
 export async function isForgetPending(
   organizationId: string,
   accountToken: string
@@ -326,42 +326,37 @@ async function deliverPlaces(
 
 const encodedSize = (value: unknown) => Buffer.byteLength(JSON.stringify(value), 'utf8')
 
-/** Places in pages of no more than so many, nor so much once encoded. */
-function pagesOf<T extends Place>(places: T[]): T[][] {
-  const pages: T[][] = []
+/** Values in order, in groups of no more than so many, nor so much by `sizeOf`. */
+function grouped<T>(
+  values: T[],
+  maxCount: number,
+  maxSize: number,
+  sizeOf: (value: T) => number
+): T[][] {
+  const groups: T[][] = []
   let size = 0
-  for (const place of places) {
-    const length = encodedSize(nodeOf(place))
-    const last = pages.at(-1)
-    if (!last || last.length === NODES_PER_ITEM || size + length > PAGE_BYTES) {
-      pages.push([place])
+  for (const value of values) {
+    const length = sizeOf(value)
+    const last = groups.at(-1)
+    if (!last || last.length === maxCount || size + length > maxSize) {
+      groups.push([value])
       size = length
     } else {
-      last.push(place)
+      last.push(value)
       size += length
     }
   }
-  return pages
+  return groups
 }
 
+/** Places in pages of no more than so many, nor so much once encoded. */
+const pagesOf = <T extends Place>(places: T[]): T[][] =>
+  grouped(places, NODES_PER_ITEM, PAGE_BYTES, (place) => encodedSize(nodeOf(place)))
+
 /** Items grouped into requests that each carry no more than one request may, encoded. */
-export function inRequests(items: SourceItem[]): SourceItem[][] {
-  const requests: SourceItem[][] = []
-  let size = 0
-  for (const item of items) {
-    /** With the comma that follows it in the request's list. */
-    const length = encodedSize(item) + 1
-    const last = requests.at(-1)
-    if (!last || last.length === MAX_DELIVERY_ITEMS || size + length > ITEMS_BYTES) {
-      requests.push([item])
-      size = length
-    } else {
-      last.push(item)
-      size += length
-    }
-  }
-  return requests
-}
+export const inRequests = (items: SourceItem[]): SourceItem[][] =>
+  /** Each with the comma that follows it in the request's list. */
+  grouped(items, MAX_DELIVERY_ITEMS, ITEMS_BYTES, (item) => encodedSize(item) + 1)
 
 interface Place {
   type: string

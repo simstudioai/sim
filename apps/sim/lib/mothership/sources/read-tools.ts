@@ -5,7 +5,6 @@ import type { SourceProviderKey } from '@/lib/mothership/sources/types'
  * here after every call, so this holds no more than that; the provider says which item it was.
  */
 export const SOURCE_READ_TOOLS: Readonly<Record<string, SourceProviderKey>> = {
-  google_drive_get_content: 'google-drive',
   confluence_retrieve: 'confluence',
   jira_retrieve: 'jira',
   linear_get_issue: 'linear',

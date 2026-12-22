@@ -922,6 +922,54 @@ describe('refreshing documents', () => {
     expect(memory.readableBy(ada.token)).toEqual({ '7': 'Version 1' })
   })
 
+  it('shows a changed page to neither who lost it nor who is new while the provider asks to wait', async () => {
+    const [ada, bob, cy] = [await addConfluence(), await addConfluence(), await addConfluence()]
+    const readers = [ada.credentialId, bob.credentialId]
+    const pages = ['x', 'y'].map((id) => confluence.add({ id, readers, text: `${id} 1` }))
+    await list(ada, bob, cy)
+    await refresh()
+    for (const page of pages) {
+      confluence.change(page, `${page.id} 2`)
+      page.readers = [ada.credentialId, cy.credentialId]
+    }
+    confluence.refuse = ({ url }) =>
+      /\/pages\/[xy]$/.test(url.pathname)
+        ? Response.json(
+            { message: 'Rate limited' },
+            { status: 429, headers: { 'Retry-After': '120' } }
+          )
+        : undefined
+    await list(ada, bob, cy)
+    await refreshDueItems(Date.now() + 60_000)
+    expect(memory.readableBy(bob.token)).toEqual({})
+    expect(memory.readableBy(cy.token)).toEqual({})
+    confluence.refuse = undefined
+    await db.update(assistantSourceItem).set({ refreshAt: new Date(0) })
+    await refreshDueItems(Date.now() + 60_000)
+    expect(memory.readableBy(bob.token)).toEqual({})
+    for (const { token } of [ada, cy])
+      expect(memory.readableBy(token)).toEqual({ x: 'x 2', y: 'y 2' })
+  })
+
+  it("spends none of an item's attempts while the memory turns every request away", async () => {
+    const [ada, bob] = [await addConfluence(), await addConfluence()]
+    const page = confluence.add({ id: 'x', readers: [ada.credentialId, bob.credentialId] })
+    await list(ada, bob)
+    await refresh()
+    page.readers = [ada.credentialId]
+    await list(ada, bob)
+    memory.status = 401
+    await refreshDueItems(Date.now() + 60_000)
+    const [document] = await db
+      .select()
+      .from(assistantSourceItem)
+      .where(eq(assistantSourceItem.isDocument, true))
+    expect(document.attempts).toBe(0)
+    memory.status = 200
+    await refreshDueItems(Date.now() + 60_000)
+    expect(memory.readableBy(bob.token)).toEqual({})
+  })
+
   it('sends no more of a document the memory refused, and reads it again only once it changes', async () => {
     const [ada, grace] = [await addLinear(), await addLinear()]
     const deals = linear.addTeam({ id: 'deals', name: 'Deals', members: [ada.credentialId] })
@@ -1546,18 +1594,6 @@ describe('places', () => {
     await list(ada)
     await refresh()
     expect(Object.keys(memory.readableBy(ada.token))).toEqual(['plan'])
-  })
-
-  it('carry only the details the memory keeps of them', async () => {
-    const ada = await addLinear()
-    linear.addTeam({
-      id: 'eng',
-      name: 'Engineering',
-      description: 'Builds things',
-    })
-    await list(ada)
-    const [place] = memory.places.values()
-    expect(place.meta).toEqual({ description: 'Builds things' })
   })
 
   it('start listings for every account with an allowance of its own, and a few per shared one', async () => {

@@ -94,8 +94,8 @@ export interface SourceProvider {
   /**
    * Whether the source's documents are kept, read once for everyone who can open them and their
    * text given to the assistant, or only its places: who can see them, and what they are called
-   * and for, its items being read when someone asks. Each source says which, and moving one between
-   * them is this line alone, since nothing that keeps documents runs for a topology source.
+   * and for, its items being read when someone asks. Nothing that keeps documents runs for a
+   * topology source, and one in `TOPOLOGY_ONLY_PROVIDERS` keeps none even as `content`.
    */
   storage: 'content' | 'topology'
   /** Scopes a connection needs before the crawler can use it. */

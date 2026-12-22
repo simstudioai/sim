@@ -85,7 +85,7 @@ export interface SourceScope {
   tenant: string
 }
 
-const inScope = ({ organizationId, provider, tenant }: SourceScope) =>
+export const inScope = ({ organizationId, provider, tenant }: SourceScope) =>
   and(eq(item.organizationId, organizationId), eq(item.provider, provider), eq(item.tenant, tenant))
 
 const identityOf = ({ tenant, type, externalId }: SourceRef & { tenant: string }) =>
@@ -500,6 +500,21 @@ export type ItemChanges = Partial<
   >
 >
 
+/** What is on record of a document the memory holds nothing of. */
+export const UNDELIVERED = {
+  deliveredVersion: null,
+  deliveredAccess: null,
+  deliveredParts: 0,
+} as const
+
+/** Records what became of an item while its worker goes on holding it. */
+export async function recordChanges(row: SourceItemRow, changes: ItemChanges): Promise<void> {
+  await db
+    .update(item)
+    .set(changes)
+    .where(and(eq(item.id, row.id), eq(item.leaseToken, row.leaseToken ?? '')))
+}
+
 /**
  * Ends a worker's hold on items, each due again when `next` says, or not at all for null. A request
  * made while the worker had an item stays, whatever it decided.
@@ -732,12 +747,7 @@ export async function makeUnsaved(itemIds: string[]): Promise<void> {
   if (!itemIds.length) return
   await db
     .update(item)
-    .set({
-      deliveredVersion: null,
-      deliveredAccess: null,
-      deliveredParts: 0,
-      ...requestBy(new Date()),
-    })
+    .set({ ...UNDELIVERED, ...requestBy(new Date()) })
     .where(inArray(item.id, itemIds))
 }
 
@@ -792,6 +802,4 @@ export async function makeItemReadAgain(itemId: string): Promise<void> {
 }
 
 /** Has an item looked at again, for what changed while it was being delivered. */
-export async function makeItemDue(itemId: string): Promise<void> {
-  await db.update(item).set(requestBy(FIRST_IN_LINE)).where(eq(item.id, itemId))
-}
+export const makeItemDue = (itemId: string): Promise<void> => requestItems([itemId], FIRST_IN_LINE)

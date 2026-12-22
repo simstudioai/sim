@@ -128,7 +128,7 @@ export const executeSlackListConversationsOperation: InternalToolOperationImplem
     },
     signal,
   })
-  /** Slack's own code, as callers have always been told it, now with how long it asked to wait. */
+  /** Thrown here so that how long Slack asked to wait goes with its own error code. */
   if (status === 429) throw slackApiError('ratelimited', 'ratelimited', retryAfterMs)
   const parsed = slackListConversationsResponseSchema.parse(data)
   assertSlackApiSuccess(parsed, 'Failed to list conversations from Slack')
