@@ -110,7 +110,7 @@ export function Copilot() {
 
   const actions: SettingsAction[] = [
     {
-      text: 'Create API key',
+      text: 'Create Chat key',
       icon: Plus,
       variant: 'primary',
       onSelect: () => {
@@ -127,12 +127,12 @@ export function Copilot() {
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search API keys...',
+          placeholder: 'Search Chat keys...',
         }}
         actions={actions}
       >
         {isLoading ? null : showEmptyState ? (
-          <SettingsEmptyState>No API keys yet</SettingsEmptyState>
+          <SettingsEmptyState>No Chat keys yet</SettingsEmptyState>
         ) : (
           <div className={RESOURCE_LIST_STACK}>
             {filteredKeys.map((key) => (
@@ -164,7 +164,7 @@ export function Copilot() {
             ))}
             {showNoResults && (
               <SettingsEmptyState variant='inline'>
-                No API keys found matching "{searchTerm}"
+                No Chat keys found matching "{searchTerm}"
               </SettingsEmptyState>
             )}
           </div>
@@ -174,10 +174,10 @@ export function Copilot() {
       <ChipModal
         open={isCreateDialogOpen}
         onOpenChange={setIsCreateDialogOpen}
-        srTitle='Create API key'
+        srTitle='Create Chat key'
       >
         <ChipModalHeader onClose={() => setIsCreateDialogOpen(false)}>
-          Create API key
+          Create Chat key
         </ChipModalHeader>
         <ChipModalBody>
           <ChipModalField
@@ -215,7 +215,7 @@ export function Copilot() {
             setNewKey(null)
           }
         }}
-        srTitle='API key created'
+        srTitle='Chat key created'
       >
         <ChipModalHeader
           onClose={() => {
@@ -223,7 +223,7 @@ export function Copilot() {
             setNewKey(null)
           }}
         >
-          API key created
+          Chat key created
         </ChipModalHeader>
         <ChipModalBody>
           <ChipModalField type='custom' title="Copy it now. You won't see it again.">
@@ -253,8 +253,8 @@ export function Copilot() {
             setDeleteKey(null)
           }
         }}
-        srTitle='Delete API key'
-        title='Delete API key'
+        srTitle='Delete Chat key'
+        title='Delete Chat key'
         text={[
           'Delete ',
           { text: deleteKey?.name || 'Unnamed key', bold: true },

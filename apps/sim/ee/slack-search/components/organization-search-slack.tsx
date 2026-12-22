@@ -170,7 +170,7 @@ export function OrganizationSearchSlack() {
                                   }),
                               },
                               {
-                                label: 'Remove from Search',
+                                label: 'Remove Slack connection',
                                 destructive: true,
                                 disabled: busy,
                                 onSelect: () => {
