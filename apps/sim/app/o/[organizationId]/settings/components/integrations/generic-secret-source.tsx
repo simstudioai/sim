@@ -23,6 +23,7 @@ import type { GenericSecretSource } from '@/lib/api/contracts/organization-secre
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SecretSourceMode } from '@/lib/organization-secrets/validation'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   useConfigureOrganizationSecretSource,
   useRemoveOrganizationSecretSource,
@@ -117,13 +118,17 @@ interface GenericSecretSourceRowProps {
   organizationId: string
   source: GenericSecretSource
   admin?: boolean
+  /** Puts the admin actions in one `...` menu, for a list whose other rows do the same. */
+  actionsInMenu?: boolean
 }
 
 export function GenericSecretSourceRow({
   organizationId,
   source,
   admin = false,
+  actionsInMenu = false,
 }: GenericSecretSourceRowProps) {
+  const router = useRouter()
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
   const remove = useRemoveOrganizationSecretSource(organizationId)
@@ -138,7 +143,18 @@ export function GenericSecretSourceRow({
         detail={source.mode === 'organization' ? 'Organization' : 'Member'}
         textMetadata={!admin && source.mode === 'organization' ? 'Organization managed' : undefined}
         actions={
-          admin ? (
+          admin && actionsInMenu ? (
+            <RowActionsMenu
+              label='Generic Secrets source actions'
+              actions={[
+                { label: 'Remove source', destructive: true, onSelect: () => setRemoving(true) },
+                { label: 'Configure', onSelect: () => setEditing(true) },
+                ...(source.mode === 'organization'
+                  ? [{ label: 'Secrets', onSelect: () => router.push(routes.organizationSecrets) }]
+                  : []),
+              ]}
+            />
+          ) : admin ? (
             <>
               <Chip className={DESTRUCTIVE_HOVER_CLASS} onClick={() => setRemoving(true)}>
                 Remove source

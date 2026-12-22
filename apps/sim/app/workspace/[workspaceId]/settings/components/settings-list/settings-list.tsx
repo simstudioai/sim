@@ -4,7 +4,7 @@ import { Section } from '@sim/emcn'
 interface SettingsListProps {
   title: string
   /** The muted line in place of the first row while there are none, such as `No API keys yet`. */
-  empty: string
+  empty: ReactNode
   /** Quiet buttons on the title's line that act on the whole list, such as `Add integration`. */
   actions?: ReactNode
   /** `columns` lays the rows in two once the column is wide enough. */

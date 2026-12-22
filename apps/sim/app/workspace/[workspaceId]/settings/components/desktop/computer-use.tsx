@@ -6,7 +6,7 @@ import {
   type ComputerUseAppPermission,
   type ComputerUsePermission,
 } from '@sim/desktop-bridge'
-import { ActivityRow, Chip, ChipSwitch, Label, toast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipConfirmModal, ChipSwitch, Label, toast } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { ComputerUseActivity } from '@/components/computer-use/activity'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
@@ -56,6 +56,7 @@ function ComputerUseSettingsControls() {
   const { status, setStatus, refresh, error } = useComputerUseStatus()
   const [apps, setApps] = useState<ComputerUseAppPermission[]>([])
   const [pending, setPending] = useState(false)
+  const [revoking, setRevoking] = useState<ComputerUseAppPermission | null>(null)
   const refreshApps = useCallback(async () => {
     if (!bridge) return
     const version = ++requestVersion.current
@@ -172,13 +173,7 @@ function ComputerUseSettingsControls() {
                   <Chip
                     className={DESTRUCTIVE_HOVER_CLASS}
                     disabled={pending}
-                    onClick={() =>
-                      void update(async () => {
-                        requestVersion.current += 1
-                        await bridge.revokeApp(app.bundleId)
-                        await refreshApps()
-                      })
-                    }
+                    onClick={() => setRevoking(app)}
                   >
                     Revoke
                   </Chip>
@@ -187,6 +182,33 @@ function ComputerUseSettingsControls() {
             ))}
           </SettingsList>
         )}
+        <ChipConfirmModal
+          open={revoking !== null}
+          onOpenChange={(open) => {
+            if (!open && !pending) setRevoking(null)
+          }}
+          srTitle='Revoke app'
+          title='Revoke app'
+          text={[
+            'Revoke ',
+            { text: revoking?.displayName ?? 'this app', bold: true },
+            '? The agent asks again before using it.',
+          ]}
+          confirm={{
+            label: 'Revoke',
+            pending,
+            pendingLabel: 'Revoking...',
+            onClick: () => {
+              if (!revoking) return
+              const { bundleId } = revoking
+              void update(async () => {
+                requestVersion.current += 1
+                await bridge.revokeApp(bundleId)
+                await refreshApps()
+              }).then(() => setRevoking(null))
+            },
+          }}
+        />
       </div>
     </SettingsSection>
   )

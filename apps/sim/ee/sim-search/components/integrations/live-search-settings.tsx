@@ -261,7 +261,12 @@ export function LiveSearchSettings() {
       ) : (
         <SettingsList title='Sources' empty={search ? 'No matching sources' : 'No sources yet'}>
           {showSecrets && (
-            <GenericSecretSourceRow organizationId={organization.id} source={secretSource} admin />
+            <GenericSecretSourceRow
+              organizationId={organization.id}
+              source={secretSource}
+              admin
+              actionsInMenu={actionsInMenus}
+            />
           )}
           {sourceRows.map(({ type, name, icon: Icon, detail, actions }) => (
             <ActivityRow

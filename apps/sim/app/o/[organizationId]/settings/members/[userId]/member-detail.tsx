@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, Chip, ChipLink, ChipTag, toast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipConfirmModal, ChipLink, ChipTag, toast } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
@@ -110,6 +110,10 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
   const [dialog, setDialog] = useState<'credits' | 'remove' | 'add-workspace' | null>(null)
   const closeDialog = () => setDialog(null)
   const removeFromWorkspace = useRemoveWorkspaceMember()
+  const [removingFrom, setRemovingFrom] = useState<{
+    workspaceId: string
+    workspaceName: string
+  } | null>(null)
   const lookUpMemberWorkspace = useMemberWorkspaceLookup(organizationId)
 
   const openMemberWorkspace = async () => {
@@ -265,23 +269,10 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
                                   disabled: removalLock !== null || removeFromWorkspace.isPending,
                                   tooltip: removalLock ?? undefined,
                                   onSelect: () =>
-                                    removeFromWorkspace
-                                      .mutateAsync({
-                                        userId: member.userId,
-                                        workspaceId: access.workspaceId,
-                                        organizationId,
-                                      })
-                                      .catch((error) => {
-                                        logger.error('Failed to remove workspace member', {
-                                          error,
-                                        })
-                                        toast.error("Couldn't remove from workspace", {
-                                          description: getErrorMessage(
-                                            error,
-                                            'Please try again in a moment.'
-                                          ),
-                                        })
-                                      }),
+                                    setRemovingFrom({
+                                      workspaceId: access.workspaceId,
+                                      workspaceName: access.workspaceName,
+                                    }),
                                 },
                               ]),
                         ]}
@@ -321,6 +312,42 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
           workspaces={addableWorkspaces}
         />
       )}
+      <ChipConfirmModal
+        open={removingFrom !== null}
+        onOpenChange={(open) => {
+          if (!open && !removeFromWorkspace.isPending) setRemovingFrom(null)
+        }}
+        srTitle='Remove from workspace'
+        title='Remove from workspace'
+        text={[
+          'Remove ',
+          { text: displayName, bold: true },
+          ' from ',
+          { text: removingFrom?.workspaceName ?? 'this workspace', bold: true },
+          '? They lose access to it.',
+        ]}
+        confirm={{
+          label: 'Remove',
+          pending: removeFromWorkspace.isPending,
+          pendingLabel: 'Removing...',
+          onClick: () => {
+            if (!removingFrom) return
+            removeFromWorkspace
+              .mutateAsync({
+                userId: member.userId,
+                workspaceId: removingFrom.workspaceId,
+                organizationId,
+              })
+              .then(() => setRemovingFrom(null))
+              .catch((error) => {
+                logger.error('Failed to remove workspace member', { error })
+                toast.error("Couldn't remove from workspace", {
+                  description: getErrorMessage(error, 'Please try again in a moment.'),
+                })
+              })
+          },
+        }}
+      />
       <MemberRemovalDialog
         organizationId={organizationId}
         open={dialog === 'remove'}
