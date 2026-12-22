@@ -1,6 +1,6 @@
 import { createPublicKey } from 'node:crypto'
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SIM_LINK_HOST_PATTERN, SIM_LINK_HOSTS } from '@sim/browser-extension-protocol'
 import { build } from 'esbuild'
@@ -72,8 +72,8 @@ await build({
     {
       name: 'extension-tailwind',
       setup(builder) {
-        builder.onResolve({ filter: /\/geist\.woff2$/ }, () => ({
-          path: resolve(root, '../../packages/emcn/src/fonts/geist.woff2'),
+        builder.onResolve({ filter: /\/geist(-mono)?\.woff2$/ }, ({ path }) => ({
+          path: resolve(root, '../../packages/emcn/src/fonts', basename(path)),
         }))
         builder.onLoad({ filter: /shell\.css$/ }, async ({ path }) => {
           const config = await loadPostcssConfig({}, resolve(root, '../sim'))
