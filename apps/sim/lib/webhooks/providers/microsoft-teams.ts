@@ -574,6 +574,14 @@ async function formatTeamsGraphNotification(
   }
 }
 
+/**
+ * The chat a Teams chat subscription watches. `triggerChatId` is the trigger's field id; webhooks
+ * deployed before that field was renamed store the chat under `chatId`.
+ */
+export function getTeamsSubscriptionChatId(config: Record<string, unknown>): string | undefined {
+  return (config.triggerChatId || config.chatId) as string | undefined
+}
+
 export const microsoftTeamsHandler: WebhookProviderHandler = {
   handleChallenge(_body: unknown, request: NextRequest, requestId: string) {
     const url = new URL(request.url)
@@ -697,7 +705,7 @@ export const microsoftTeamsHandler: WebhookProviderHandler = {
     }
 
     const credentialId = config.credentialId as string | undefined
-    const chatId = config.chatId as string | undefined
+    const chatId = getTeamsSubscriptionChatId(config)
 
     if (!credentialId) {
       logger.warn(`Missing credentialId for Teams chat subscription ${webhook.id}`, { requestId })
@@ -783,7 +791,7 @@ export const microsoftTeamsHandler: WebhookProviderHandler = {
         })
 
         let userFriendlyMessage = 'Failed to create Teams subscription'
-        if (res.status === 401 || res.status === 403) {
+        if (res.status === 401) {
           userFriendlyMessage =
             'Authentication failed. Please reconnect your Microsoft Teams account and ensure you have the necessary permissions.'
         } else if (res.status === 404) {
