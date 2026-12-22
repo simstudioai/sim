@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from 'react'
 import {
+  Button,
   cn,
   Lightbox,
   scrollFadeAttributes,
@@ -11,24 +12,28 @@ import {
 } from '@sim/emcn'
 import { TextQuote, X } from '@sim/emcn/icons'
 import { getDocumentIcon } from '@/components/icons/document-icons'
-import { getFileExtension } from '@/lib/uploads/utils/file'
+import {
+  ATTACHMENT_CARD_CLASS,
+  AttachmentCardContent,
+  describeAttachment,
+} from '@/app/workspace/[workspaceId]/home/components/attachment-card/attachment-card'
 import type { AttachedFile } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import type { ChatQuoteContext } from '@/stores/panel'
 
-/** Chrome shared by every chip shape: the resting tint, no border. */
-const CHIP_FRAME = 'relative rounded-lg bg-[var(--surface-5)]'
+/** Hover layers `--surface-hover` over the card's fill (`tint-hover`), so it shows in both themes. */
+const CARD_INTERACTIVE = 'cursor-pointer hover-hover:tint-hover'
 
-/** Hover layers `--surface-hover` over the resting tint (`tint-hover`), so it shows in both themes. */
-const CHIP_SURFACE = `${CHIP_FRAME} cursor-pointer hover-hover:tint-hover`
+/** Remove button in the card's trailing slot. */
+const REMOVE_CLASSES = 'absolute inset-y-0 right-1 my-auto'
 
-/** Leading icon of a labelled chip, in the icon column. */
-const CHIP_ICON = 'flex shrink-0 items-center text-[var(--text-icon)]'
+/** Card wrapper: owns the width so the remove button anchors to the card, not the row. */
+const CARD_WRAPPER =
+  'group relative min-w-0 max-md:pointer-coarse:flex max-md:pointer-coarse:items-center'
 
-/** Remove button of a labelled chip: a small button in the chip's trailing slot. */
-const INLINE_REMOVE_CLASSES = 'inset-y-0 right-0.5 my-auto size-6 rounded-sm'
+/** The card leaves room for the remove button, which a touch screen moves beside it. */
+const CARD_REMOVABLE = 'pr-8 max-md:pointer-coarse:pr-2'
 
-/** Remove badge of a media thumbnail, on its corner so the preview stays visible. */
-const CORNER_REMOVE_CLASSES = 'top-[2px] right-[2px] size-4'
+const PREVIEW_MEDIA_CLASS = 'absolute inset-0 size-full object-cover'
 
 interface AttachedFilesListProps {
   additionalAttachments?: React.ReactNode
@@ -45,19 +50,14 @@ interface ChipRemoveButtonProps {
   label: string
   onRemove: () => void
   disabled?: boolean
-  /** Media thumbnails keep a corner badge; labelled chips take a trailing slot. */
-  corner?: boolean
 }
 
-function ChipRemoveButton({
-  label,
-  onRemove,
-  disabled = false,
-  corner = false,
-}: ChipRemoveButtonProps) {
+function ChipRemoveButton({ label, onRemove, disabled = false }: ChipRemoveButtonProps) {
   return (
-    <button
+    <Button
       type='button'
+      variant='quiet'
+      size='icon-sm'
       disabled={disabled}
       onClick={(e) => {
         e.stopPropagation()
@@ -65,19 +65,13 @@ function ChipRemoveButton({
       }}
       aria-label={label}
       className={cn(
-        'absolute flex items-center justify-center text-[var(--text-icon)] max-md:pointer-coarse:static max-md:pointer-coarse:size-11 max-md:pointer-coarse:shrink-0',
-        corner ? CORNER_REMOVE_CLASSES : INLINE_REMOVE_CLASSES,
+        REMOVE_CLASSES,
+        'max-md:pointer-coarse:static max-md:pointer-coarse:size-11',
         disabled && 'invisible'
       )}
     >
-      {corner ? (
-        <span className='flex size-4 items-center justify-center rounded-full bg-[var(--bg)]'>
-          <X className='size-[10px]' />
-        </span>
-      ) : (
-        <X className='size-[14px]' />
-      )}
-    </button>
+      <X className='size-4' />
+    </Button>
   )
 }
 
@@ -91,17 +85,9 @@ const AttachedQuoteChip = React.memo(function AttachedQuoteChip({
   onRemoveQuote,
 }: AttachedQuoteChipProps) {
   return (
-    <div className='group relative h-[30px] max-w-60 min-w-0 max-md:pointer-coarse:flex max-md:pointer-coarse:h-11 max-md:pointer-coarse:items-center'>
-      <div
-        className={cn(
-          CHIP_FRAME,
-          'flex size-full items-center gap-2 pr-7 pl-2 max-md:pointer-coarse:min-w-0 max-md:pointer-coarse:flex-1 max-md:pointer-coarse:pr-2'
-        )}
-      >
-        <span className={CHIP_ICON}>
-          <TextQuote className='size-4' />
-        </span>
-        <span className='min-w-0 truncate text-sm text-[var(--text-primary)]'>{quote.text}</span>
+    <div className={CARD_WRAPPER}>
+      <div className={cn(ATTACHMENT_CARD_CLASS, onRemoveQuote && CARD_REMOVABLE)}>
+        <AttachmentCardContent icon={TextQuote} name={quote.text} meta='Quote' />
       </div>
       {onRemoveQuote && (
         <ChipRemoveButton label='Remove quote' onRemove={() => onRemoveQuote(quote)} />
@@ -117,78 +103,59 @@ interface AttachedFileChipProps {
 }
 
 /**
- * One attachment: media renders as a thumbnail, anything else as a labelled card.
- * Shape keys off the media type, not preview presence — a HEIC has no preview until its
- * server derivative lands, and flipping shape mid-upload would jump the layout.
+ * One attachment card. Media shows its preview in the card's thumbnail slot; the icon sits
+ * beneath it, so a HEIC with no preview until its server derivative lands keeps the same card.
  */
 const AttachedFileChip = React.memo(function AttachedFileChip({
   file,
   onFileClick,
   onRemoveFile,
 }: AttachedFileChipProps) {
-  const Icon = getDocumentIcon(file.type, file.name)
   const isVideo = file.type.startsWith('video/')
-  const isMedia = isVideo || file.type.startsWith('image/')
-  const extension = getFileExtension(file.name)
   const [previewFailed, setPreviewFailed] = useState(false)
   const lightboxSrc = file.type.startsWith('image/') && !previewFailed ? file.previewUrl : undefined
   const interactive = Boolean(lightboxSrc || onFileClick)
+  const showPreview = Boolean(file.previewUrl) && !previewFailed
 
-  const preview = (
+  const card = (
     <button
       type='button'
       disabled={!interactive}
       className={cn(
-        interactive ? CHIP_SURFACE : CHIP_FRAME,
-        'size-full',
-        isMedia
-          ? 'block overflow-hidden max-md:pointer-coarse:size-12 max-md:pointer-coarse:shrink-0'
-          : 'flex items-center gap-2 pr-7 pl-2 max-md:pointer-coarse:min-w-0 max-md:pointer-coarse:flex-1 max-md:pointer-coarse:pr-2'
+        ATTACHMENT_CARD_CLASS,
+        CARD_REMOVABLE,
+        interactive && CARD_INTERACTIVE,
+        'max-md:pointer-coarse:flex-1'
       )}
       onClick={lightboxSrc || !onFileClick ? undefined : () => onFileClick(file)}
       aria-label={
         lightboxSrc ? `Preview ${file.name}` : interactive ? `Open ${file.name}` : file.name
       }
     >
-      {isMedia ? (
-        <>
-          <span className='absolute inset-0 flex items-center justify-center text-[var(--text-icon)]'>
-            <Icon className='size-4' />
-          </span>
-          {file.previewUrl &&
-            !previewFailed &&
-            (isVideo ? (
-              <video
-                src={file.previewUrl}
-                muted
-                playsInline
-                preload='metadata'
-                className='relative size-full object-cover'
-              />
-            ) : (
-              <img
-                src={file.previewUrl}
-                alt={file.name}
-                onError={() => setPreviewFailed(true)}
-                className='relative size-full object-cover'
-              />
-            ))}
-        </>
-      ) : (
-        <>
-          <span className={CHIP_ICON}>
-            <Icon className='size-4' />
-          </span>
-          <span className='flex min-w-0 items-baseline gap-2'>
-            <span className='min-w-0 truncate text-sm text-[var(--text-primary)]'>{file.name}</span>
-            {extension && (
-              <span className='shrink-0 text-caption text-[var(--text-muted)] uppercase'>
-                {extension}
-              </span>
-            )}
-          </span>
-        </>
-      )}
+      <AttachmentCardContent
+        icon={getDocumentIcon(file.type, file.name)}
+        name={file.name}
+        meta={describeAttachment(file.name, file.size)}
+        preview={
+          showPreview &&
+          (isVideo ? (
+            <video
+              src={file.previewUrl}
+              muted
+              playsInline
+              preload='metadata'
+              className={PREVIEW_MEDIA_CLASS}
+            />
+          ) : (
+            <img
+              src={file.previewUrl}
+              alt={file.name}
+              onError={() => setPreviewFailed(true)}
+              className={PREVIEW_MEDIA_CLASS}
+            />
+          ))
+        }
+      />
       {file.uploading && (
         <span className='absolute inset-0 flex items-center justify-center rounded-[inherit] bg-[var(--surface-5)]/70'>
           <Spinner />
@@ -198,27 +165,18 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
   )
 
   return (
-    /* Owns the width cap: it anchors the remove badge, which a max-content button would strand. */
-    <div
-      className={cn(
-        'group relative max-md:pointer-coarse:flex max-md:pointer-coarse:items-center',
-        isMedia
-          ? 'size-[48px] shrink-0 max-md:pointer-coarse:w-auto'
-          : 'h-[30px] max-w-60 min-w-0 max-md:pointer-coarse:h-11'
-      )}
-    >
+    <div className={CARD_WRAPPER}>
       {lightboxSrc ? (
         <Lightbox src={lightboxSrc} alt={file.name}>
-          {preview}
+          {card}
         </Lightbox>
       ) : (
-        preview
+        card
       )}
       <ChipRemoveButton
         label={`Remove ${file.name}`}
         onRemove={() => onRemoveFile(file.id)}
         disabled={file.uploading}
-        corner={isMedia}
       />
     </div>
   )
@@ -243,12 +201,12 @@ export const AttachedFilesList = React.memo(function AttachedFilesList({
     <div
       ref={scrollRef}
       className={cn(
-        '-mt-1.5 py-1.5 max-md:pointer-coarse:box-content max-md:pointer-coarse:max-h-[102px] max-md:pointer-coarse:overflow-y-auto max-md:pointer-coarse:overscroll-contain',
+        '-mt-0.5 mb-1.5 py-1.5 max-md:pointer-coarse:box-content max-md:pointer-coarse:max-h-[136px] max-md:pointer-coarse:overflow-y-auto max-md:pointer-coarse:overscroll-contain',
         (edges.top || edges.bottom) && scrollFadeClass
       )}
       {...scrollFadeAttributes(edges)}
     >
-      <div className='flex flex-wrap items-center gap-0.5'>
+      <div className='flex flex-wrap items-center gap-2'>
         {quotes.map((quote) => (
           <AttachedQuoteChip key={quote.label} quote={quote} onRemoveQuote={onRemoveQuote} />
         ))}

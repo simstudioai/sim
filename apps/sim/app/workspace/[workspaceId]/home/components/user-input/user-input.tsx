@@ -13,7 +13,6 @@ import {
 } from 'react'
 import {
   Chip,
-  cn,
   ComposerSubmitButton,
   DropdownMenu,
   DropdownMenuContent,
@@ -803,7 +802,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
           composerOwnsFocusRef.current = false
         }
       }}
-      className='relative z-10 mx-auto w-full max-w-chat cursor-text rounded-[20px] border border-[var(--border)] bg-[var(--bg)] p-2.5 shadow-ambient'
+      className='relative z-10 mx-auto w-full max-w-thread cursor-text rounded-[20px] border border-[var(--border)] bg-[var(--bg)] p-3 shadow-ambient'
       aria-busy={preparingSubmission || undefined}
       inert={preparingSubmission}
       onDragEnter={handleDragEnter}
@@ -826,10 +825,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         onSubmit={handleEnterSubmit}
         onArrowUpOnEmpty={handleArrowUpOnEmpty}
         onNavigateHistory={hasAdditionalAttachments ? undefined : history.navigate}
-        className={cn(
-          'max-h-[200px] max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))]',
-          isInitialView && 'min-h-10 max-md:min-h-0'
-        )}
+        className='mb-3 max-h-[200px] min-h-14 px-1 max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))] max-md:min-h-0'
       />
       <InputToolbar
         plan={requestMode === 'plan'}

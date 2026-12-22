@@ -79,7 +79,7 @@ export function SearchInputBar({
   return (
     <div
       ref={scrollerRef}
-      className='relative min-h-[46px] w-full rounded-[20px] border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2 shadow-ambient'
+      className='relative min-h-[46px] w-full rounded-[20px] border border-[var(--border)] bg-[var(--bg)] px-3 py-2 shadow-ambient'
     >
       <InputToolbar
         leadingRef={leadingRef}

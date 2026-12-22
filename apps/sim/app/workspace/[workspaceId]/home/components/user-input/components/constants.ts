@@ -25,7 +25,7 @@ export interface PlusMenuHandle {
 }
 
 /** Shared draft typography for Build and Search composers. */
-export const PROMPT_TEXT_CLASSES = 'font-body text-sm leading-5 max-md:pointer-coarse:text-md'
+export const PROMPT_TEXT_CLASSES = 'font-body text-sm leading-5.5 max-md:pointer-coarse:text-md'
 
 /**
  * Box and typography shared by the textarea and its mirror overlay — both must
@@ -34,8 +34,8 @@ export const PROMPT_TEXT_CLASSES = 'font-body text-sm leading-5 max-md:pointer-c
  * prompt scale so its editor and the chat input wrap identically.
  */
 const PROMPT_FIELD_CLASSES = cn(
-  'm-0 box-border min-h-5 w-full border-0 bg-transparent [overflow-wrap:anywhere]',
-  'px-0 py-[5px]',
+  'm-0 box-border min-h-5.5 w-full border-0 bg-transparent [overflow-wrap:anywhere]',
+  'px-0 py-1',
   PROMPT_TEXT_CLASSES
 )
 

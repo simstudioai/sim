@@ -185,6 +185,14 @@
   --container-chat: 42.5rem;
 
   /**
+   * The chat transcript: the thread column the messages and the docked composer
+   * share (800px), and the widest a single message bubble grows (640px).
+   * `max-w-thread`, `max-w-message`.
+   */
+  --container-thread: 50rem;
+  --container-message: 40rem;
+
+  /**
    * A page's column and its padding, from the platform registry: the widest
    * reading column (81rem), 3rem inline, and 54px block (the sidebar's padding,
    * its control row and a section gap, so a page header starts level with the
