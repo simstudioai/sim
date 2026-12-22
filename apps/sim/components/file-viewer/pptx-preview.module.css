@@ -1,24 +1,19 @@
-.preview {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-block-size: 0;
-  min-inline-size: 0;
-}
-.frame {
-  position: relative;
-  display: flex;
-  flex: 1;
-  align-items: flex-start;
-  min-block-size: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: var(--spacing-24);
-  border-radius: var(--radius-panel);
-  background: var(--control-muted-fill);
-}
 .stage {
   inline-size: 100%;
-  max-inline-size: var(--container-1200);
+  max-inline-size: var(--size-page);
   margin-inline: auto;
+}
+/* As wide as the pane, not the stage, so a zoomed slide stays centered until it fills the pane. */
+.stage [data-slide-index] {
+  display: grid;
+  justify-content: safe center;
+  inline-size: 100cqi;
+  margin-inline-start: calc((100% - 100cqi) / 2);
+  scroll-margin-block-start: var(--gap-block);
+}
+.stage [data-slide-index] + [data-slide-index] {
+  margin-block-start: var(--gap-section);
+}
+.stage [data-slide-index] > :first-child {
+  box-shadow: 0 0 0 var(--stroke-border) var(--color-subtle);
 }

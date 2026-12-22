@@ -5,6 +5,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import { ChartCanvas } from '@/components/file-viewer/chart-canvas'
 import styles from '@/components/file-viewer/chart-preview.module.css'
+import { PreviewError } from '@/components/file-viewer/preview-shared'
 import { buildChartRenderOption, horizontalBarChartHeight } from '@/lib/charts/option'
 import {
   CHART_ROWS_DEFAULT,
@@ -52,17 +53,7 @@ export function ChartPreview({ content, workspaceId, isStreaming = false }: Char
     (tableSource && (rowsQuery.isError || tableQuery.isError)
       ? getErrorMessage(rowsQuery.error ?? tableQuery.error, 'Failed to read table')
       : null)
-  if (error)
-    return (
-      <div className={styles.scroller}>
-        <p className={styles.error} role='alert' data-type='T052'>
-          {error}
-        </p>
-        <pre className={styles.source} data-type='T014'>
-          {content}
-        </pre>
-      </div>
-    )
+  if (error) return <PreviewError label='chart' error={error} />
   if (!spec || (tableSource && rows === null)) return null
   const yAxis = toRecord(
     Array.isArray(spec.option.yAxis) ? spec.option.yAxis[0] : spec.option.yAxis

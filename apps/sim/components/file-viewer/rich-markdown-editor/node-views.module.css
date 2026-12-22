@@ -1,60 +1,71 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The editor's interactive blocks, shared by
+ * the file page and a workflow's note. */
 .codeBlock {
   position: relative;
+  min-inline-size: 0;
 }
-
+/* The block's own controls, over its top corner while it is pointed at or focused, on the block's
+ * tint laid over the page so the code beneath never shows through. */
 .codeControls {
   position: absolute;
-  inset-block-start: var(--spacing-6);
-  inset-inline-end: var(--spacing-6);
-  z-index: 1;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  z-index: var(--layer-raised);
   display: flex;
   align-items: center;
-  gap: var(--ui-action-gap);
-  padding: var(--spacing-2);
-  border-radius: var(--ui-control-radius);
-  background: var(--ui-reading);
+  gap: var(--gap-item);
+  padding: var(--gap-item);
+  border-radius: var(--radius-control);
+  background: linear-gradient(var(--color-subtle), var(--color-subtle)) var(--color-background);
   opacity: 0;
-  transition: opacity var(--ui-motion-color);
+  transition: opacity var(--duration-fast) var(--ease-standard);
 }
-
+.codeBlock[data-rendered] .codeControls {
+  background: var(--color-background);
+}
 .codeBlock:hover .codeControls,
 .codeBlock:has(:focus-visible) .codeControls,
 .codeControls:has([aria-expanded="true"]) {
   opacity: 1;
 }
-
-@media (hover: none), (any-pointer: coarse) {
-  .codeControls {
-    opacity: 1;
-  }
-}
-
+/* An open source keeps its controls on a line above it, and so does every block on touch, which has
+ * no hover to reveal them with. */
 .codeBlock[data-source-open] .codeControls {
   position: static;
   justify-content: flex-end;
-  margin-block-end: var(--spacing-4);
-  background: transparent;
+  padding: 0 0 var(--gap-item);
+  background: none;
   opacity: 1;
 }
-
+@media (hover: none), (any-pointer: coarse) {
+  .codeBlock .codeControls,
+  .codeBlock[data-rendered] .codeControls {
+    position: static;
+    justify-content: flex-end;
+    padding: 0 0 var(--gap-item);
+    background: none;
+    opacity: 1;
+  }
+}
 .codeBlock pre.codeSource {
   margin: 0;
-  padding-inline-end: var(--spacing-80);
 }
-
-.codeBlock pre.codeSource,
-.codeBlock pre.codeSource code {
+/* A line scrolls unless Wrap text is on, outranking ProseMirror's own `pre` rule. */
+.codeBlock pre.codeSource {
   white-space: pre;
   overflow-wrap: normal;
   word-break: normal;
 }
-
-.codeBlock pre.codeSource[data-wrap="true"],
-.codeBlock pre.codeSource[data-wrap="true"] code {
+.codeBlock pre.codeSource[data-wrap="true"] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-
+.codeBlock pre.codeSource code {
+  /* Tiptap writes `pre-wrap` inline on the element; the block's own choice takes precedence. */
+  white-space: inherit !important;
+  overflow-wrap: inherit;
+  word-break: inherit;
+}
 .codeBlock pre.codeSource[hidden] {
   display: none;
 }
@@ -62,44 +73,38 @@
 .embed {
   min-inline-size: 0;
 }
-
 .diagram {
   display: flex;
   justify-content: center;
-  padding: var(--spacing-16);
+  padding-block: var(--gap-section);
   overflow-x: auto;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
-  border-radius: var(--radius-dialog);
-  background: var(--ui-reading);
 }
 
 .rawBlock {
   position: relative;
 }
-
 /* The tag's place over the block, revealed with the block's hover or focus. */
 .rawBadge {
   position: absolute;
-  inset-block-start: var(--spacing-6);
-  inset-inline-end: var(--spacing-8);
+  inset-block-start: var(--padding-control);
+  inset-inline-end: var(--padding-control);
   display: flex;
   opacity: 0;
   pointer-events: none;
   user-select: none;
-  transition: opacity var(--ui-motion-color);
+  transition: opacity var(--duration-fast) var(--ease-standard);
 }
-
 .rawBlock:hover .rawBadge,
 .rawBlock:has(:focus-visible) .rawBadge {
   opacity: 1;
 }
-
 .rawSource {
-  padding: var(--spacing-12) var(--spacing-16);
-  border-radius: var(--radius-dialog);
-  background: var(--control-avatar);
-  color: var(--ui-secondary);
-  font: var(--font-weight-regular) var(--text-body) / var(--leading-22) var(--font-mono);
+  padding: var(--padding-control);
+  border-radius: var(--radius-control);
+  background: var(--color-subtle);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-mono);
+  font-variant-ligatures: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -108,40 +113,31 @@
   position: relative;
   display: inline-block;
   max-inline-size: 100%;
-  margin-block: var(--spacing-16);
   line-height: 0;
 }
-
 .imageFrame[data-inline] {
-  margin-block: 0;
   vertical-align: middle;
 }
-
 .imageLink {
   display: block;
 }
-
 .image {
   display: block;
   block-size: auto;
   max-inline-size: 100%;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
-  border-radius: var(--radius-item);
+  border-radius: var(--radius-control);
 }
-
 .image[data-editable] {
   cursor: grab;
 }
-
 .image[data-failed] {
-  min-block-size: var(--spacing-72);
-  min-inline-size: var(--spacing-132);
-  padding: var(--spacing-12);
-  background: var(--ui-hover);
-  color: var(--ui-secondary);
-  font: var(--font-weight-regular) var(--text-caption) / var(--leading-18) var(--font-sans);
+  min-block-size: var(--size-touch);
+  min-inline-size: var(--width-sm);
+  padding: var(--padding-control);
+  background: var(--color-subtle);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }
-
 .resizeHandle {
   position: absolute;
   inset-block-end: 0;
@@ -149,31 +145,28 @@
   display: flex;
   align-items: flex-end;
   justify-content: flex-end;
-  inline-size: var(--spacing-32);
-  block-size: var(--spacing-32);
-  padding: var(--spacing-4);
+  inline-size: var(--size-control);
+  block-size: var(--size-control);
+  padding: var(--padding-control-block);
   border: 0;
   background: transparent;
   cursor: nwse-resize;
   touch-action: none;
 }
-
 .resizeHandle:focus-visible {
-  outline: var(--spacing-stroke-focus) solid var(--ui-strong);
-  outline-offset: calc(-1 * var(--spacing-stroke-focus));
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: calc(-1 * var(--stroke-focus));
 }
-
 .resizeKnob {
-  inline-size: var(--spacing-12);
-  block-size: var(--spacing-12);
-  border: var(--spacing-stroke-default) solid var(--ui-canvas);
-  border-radius: var(--radius-4);
-  background: var(--status-info);
+  inline-size: var(--size-dot);
+  block-size: var(--size-dot);
+  border: var(--stroke-border) solid var(--color-background);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
 }
-
 @media (pointer: coarse) {
   .resizeHandle {
-    inline-size: var(--spacing-40);
-    block-size: var(--spacing-40);
+    inline-size: var(--size-touch);
+    block-size: var(--size-touch);
   }
 }

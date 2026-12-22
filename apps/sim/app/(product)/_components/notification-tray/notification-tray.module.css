@@ -93,7 +93,10 @@
   margin-block: calc((var(--leading-base) - var(--size-control-sm)) / 2);
   margin-inline-end: calc((var(--leading-base) - var(--size-control-sm)) / 2);
 }
-/* The action, an outline Undo or Retry (L349), small, on the text's edge. */
-.action {
+/* The action, an outline Undo or Retry (L349), small, on the text's edge, after a lesser one,
+ * spaced as a dialog's outlined buttons are. */
+.actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-icon);
 }

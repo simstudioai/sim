@@ -1146,6 +1146,34 @@ it('fails the route and copy rules: live-only-route, fixture-branch-in-view, fix
   }
 }, 30_000)
 
+it('fails [alert-owner] for a banner or a hand-written alert in the file viewer, which fills a page', () => {
+  const { root, put, run } = productFixture()
+  const view = 'components/file-viewer/chart-preview.tsx'
+  try {
+    put(
+      view,
+      `export function ChartPreview({ error }: { error: string }) {
+        return <>
+          <p role='alert'>{error}</p>
+          <InlineNotice message={error} />
+          <FailureNotice message={error} />
+        </>
+      }`
+    )
+    put(
+      'components/dashboard-panel/dashboard-panel.tsx',
+      `export const Panel = ({ error }: { error: string }) => <p role='alert'>{error}</p>`
+    )
+    const result = run()
+    expect(result.status).toBe(1)
+    expect(result.output.match(/\[alert-owner\]/g)).toHaveLength(2)
+    expect(result.output).toContain(`${view}:3 [alert-owner]`)
+    expect(result.output).toContain(`${view}:4 [alert-owner]`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 30_000)
+
 it('fails [helper-copy] for a field hint, and passes dialog and row descriptions, reasons, errors and confirm bodies', () => {
   const { root, put, run } = productFixture()
   const view = 'app/(product)/o/[organizationId]/home/_components/key-form/key-form.tsx'

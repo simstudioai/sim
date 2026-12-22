@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { registry } from '@sim/emcn/registry'
 import { toError } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { ChartPreview } from '@/components/file-viewer/chart-preview'
@@ -69,11 +70,7 @@ export function PreviewPanel({
     )
   if (previewType === 'svg') return <SvgPreview content={content} />
   if (previewType === 'mermaid')
-    return (
-      <div className={styles.mermaid}>
-        <MermaidDiagram definition={content} isStreaming={isStreaming} zoomable stretch />
-      </div>
-    )
+    return <MermaidDiagram definition={content} isStreaming={isStreaming} zoomable />
   if (previewType === 'chart')
     return <ChartPreview content={content} workspaceId={workspaceId} isStreaming={isStreaming} />
   return null
@@ -363,6 +360,26 @@ function HtmlPreview({ content, isStreaming, workspaceId, fileId, fileKey }: Htm
   )
 }
 
+const SVG_LENGTH = /\swidth\s*=\s*["']\s*[\d.]+\s*(?:px|em|rem|pt|pc|cm|mm|in)?\s*["']/i
+
+/**
+ * What to draw an SVG at when it names no size of its own, which an image lays out at nothing: its
+ * `viewBox`'s shape, as wide or as tall as a page, for the stage to fit.
+ */
+function unsizedSvgSize(markup: string) {
+  const root = /<svg\b[^>]*>/i.exec(markup)?.[0]
+  if (!root || SVG_LENGTH.test(root)) return null
+  const viewBox = /\sviewBox\s*=\s*["']([^"']+)["']/i.exec(root)?.[1]
+  const [, , width = 0, height = 0] =
+    viewBox
+      ?.trim()
+      .split(/[\s,]+/)
+      .map(Number) ?? []
+  if (!(width > 0 && height > 0)) return null
+  const scale = registry.sizePage / Math.max(width, height)
+  return { width: width * scale, height: height * scale }
+}
+
 function SvgPreview({ content }: { content: string }) {
   const [blobUrl, setBlobUrl] = useState('')
   useEffect(() => {
@@ -370,9 +387,18 @@ function SvgPreview({ content }: { content: string }) {
     setBlobUrl(url)
     return () => URL.revokeObjectURL(url)
   }, [content])
+  const size = unsizedSvgSize(content)
   return (
     <ZoomablePreview>
-      {blobUrl && <img src={blobUrl} alt='SVG preview' draggable={false} />}
+      {blobUrl && (
+        <img
+          src={blobUrl}
+          width={size?.width}
+          height={size?.height}
+          alt='SVG preview'
+          draggable={false}
+        />
+      )}
     </ZoomablePreview>
   )
 }

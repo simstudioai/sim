@@ -18,6 +18,13 @@ export type FileStreamProps = Pick<
   | 'previewContextKey'
 >
 
+/** A draft held back because the file changed elsewhere, and the two ways out of it. */
+export interface SaveConflict {
+  downloadDraft: () => void
+  /** Replaces the draft with the latest version. Rejects, keeping the draft, when it cannot. */
+  discardDraft: () => Promise<void>
+}
+
 /** What an editable view of a file reports to, and takes commands from, the page around it. */
 export interface FileEditingProps {
   file: WorkspaceFileRecord
@@ -27,6 +34,11 @@ export interface FileEditingProps {
   onDirtyChange?: (isDirty: boolean) => void
   /** `retry` is the instance's own immediate save, offered beside an `error`. */
   onSaveStatusChange?: (status: SaveStatus, retry?: () => Promise<void>) => void
+  /**
+   * Saving pauses while a conflict lasts, and this is the only report of it: the page raises the
+   * notice. Called again when the reader saves by hand, so a notice they dismissed comes back.
+   */
+  onSaveConflictChange?: (conflict: SaveConflict | null) => void
   saveRef?: MutableRefObject<(() => Promise<void>) | null>
   /** The live draft, so a download takes what is on screen rather than the last save. */
   downloadSourceRef?: MutableRefObject<FileDownloadSource | null>

@@ -80,7 +80,7 @@ export function ResourceView({ resource, workspaceId }: WorkspaceResourceProps) 
           workspaceId={workspaceId}
           configKey='hideFilesTab'
           current='files'
-          layout='fill'
+          layout='canvas'
         >
           <WorkspaceRealtime>
             <FileView

@@ -26,7 +26,7 @@ import {
   postProcessSerializedMarkdown,
   splitFrontmatter,
 } from '@/components/file-viewer/rich-markdown-editor/markdown-fidelity'
-import { parseMarkdownToDoc } from '@/components/file-viewer/rich-markdown-editor/markdown-parse'
+import { editorNormalForm } from '@/components/file-viewer/rich-markdown-editor/markdown-parse'
 import { isPlainTextPaste } from '@/components/file-viewer/rich-markdown-editor/markdown-paste'
 import { normalizeMarkdownContent } from '@/components/file-viewer/rich-markdown-editor/normalize-content'
 import styles from '@/components/file-viewer/rich-markdown-editor/rich-markdown-field.module.css'
@@ -158,7 +158,7 @@ export function RichMarkdownField({
       },
     })
   )
-  const [initialContent] = useState<JSONContent>(() => parseMarkdownToDoc(initialSplit.body))
+  const [initialContent] = useState<JSONContent>(() => editorNormalForm(initialSplit.body))
 
   const editor = useEditor({
     extensions,

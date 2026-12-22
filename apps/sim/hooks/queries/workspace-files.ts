@@ -987,6 +987,22 @@ async function fetchWorkspaceFileBinary(
 }
 
 /**
+ * Keeps the bytes already held when a refetch brings the same ones, as every return to the window
+ * does, so an open document is not drawn again and keeps its page and zoom.
+ */
+function keepEqualBytes(held: unknown, next: unknown): unknown {
+  if (held === next) return held
+  if (!(held instanceof ArrayBuffer) || !(next instanceof ArrayBuffer)) return next
+  if (held.byteLength !== next.byteLength) return next
+  const heldBytes = new Uint8Array(held)
+  const nextBytes = new Uint8Array(next)
+  for (let index = 0; index < nextBytes.length; index++) {
+    if (heldBytes[index] !== nextBytes[index]) return next
+  }
+  return held
+}
+
+/**
  * Hook to fetch workspace file content as binary (ArrayBuffer).
  * `key` (the storage object key) is forwarded into the query key factory so that a new
  * storage key (e.g. after a file is re-uploaded) correctly busts the cache.
@@ -1029,6 +1045,7 @@ export function useWorkspaceFileBinary(
     enabled: !!workspaceId && !!fileId && !!key && (options?.enabled ?? true),
     staleTime: WORKSPACE_FILE_BINARY_STALE_TIME,
     refetchOnWindowFocus: 'always',
+    structuralSharing: keepEqualBytes,
     placeholderData: keepPreviousData,
     // While a generated doc is still compiling, serve returns 409. Poll (stay in
     // the loading state) until the artifact is ready instead of surfacing an

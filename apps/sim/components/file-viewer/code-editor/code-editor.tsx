@@ -30,6 +30,7 @@ import {
   resolveEditorCommandFromKeyboardEvent,
 } from '@pierre/diffs/edit'
 import { CodeView, type CodeViewHandle, EditProvider } from '@pierre/diffs/react'
+import { registry } from '@sim/emcn/registry'
 import styles from '@/components/file-viewer/code-editor/code-editor.module.css'
 import { useResolvedTheme } from '@/components/file-viewer/use-resolved-theme'
 
@@ -37,7 +38,7 @@ const ITEM_ID = 'document'
 
 /**
  * One syntax theme for both highlighter backends, its colors read from the `--diffs-foreground`,
- * `--diffs-background` and `--diffs-token-*` properties the root declares in EMCN roles, so it
+ * `--diffs-background` and `--diffs-token-*` properties the root declares in registry tokens, so it
  * follows light and dark with the surface it sits on.
  */
 const THEME_NAME = 'sim-code-editor'
@@ -58,6 +59,14 @@ const rejectCompletion = (): EditCompletionDecision => 'reject'
 
 /** Distance from the bottom, in pixels, inside which a growing document keeps its end in view. */
 const FOLLOW_THRESHOLD_PX = 80
+
+/** Pierre measures its own ends, which a stylesheet's padding would leave out of its last scroll position. */
+const LAYOUT = {
+  paddingTop: registry.paddingControl,
+  /** `--padding-page-block`, the space after any file's end. */
+  paddingBottom: registry.paddingControl + registry.sizeControl + registry.gapSection,
+  gap: 0,
+}
 
 /** Commands that change the document, which a read-only editor refuses. */
 const EDITING_COMMANDS: ReadonlySet<EditorCommand> = new Set([
@@ -92,31 +101,39 @@ const MUTATING_EVENTS = [
 ]
 
 /**
- * The editor's chrome in EMCN roles rather than Pierre's VS Code-like defaults: selections and
- * the current search match take the selection tint, other matches the find tint the rich
- * editor uses, a matched bracket a quiet fill with no underline, and the caret's line a
- * full-width hover band with its number in ink instead of an outlined row.
+ * The editor's chrome in registry tokens rather than Pierre's VS Code-like defaults: selections and
+ * the current search match take the accent tint, other matches the find tint the rich editor uses, a
+ * matched bracket a quiet fill with no underline, and the caret's line a full-width band with its
+ * number in ink instead of an outlined row.
+ *
+ * Line numbers sit in the page's gutter: three digits and the character each side of them leave the
+ * code on the page's text edge, `--padding-page-inline` in. Pierre places the caret one character
+ * past the numbers, so the room comes out of their leading padding.
  *
  * Pierre declares these unlayered inside its shadow root and layers `unsafeCSS` beneath them,
  * so every declaration here is important; nothing else outranks them from outside.
  */
 const EDITOR_CHROME_CSS = `
   :host {
-    --diffs-editor-selection-bg: var(--ui-selected) !important;
-    --diffs-editor-match-bg: var(--ui-selected) !important;
-    --diffs-editor-match-highlight-bg: var(--status-warning-soft) !important;
+    --diffs-editor-selection-bg: var(--color-accent-hover) !important;
+    --diffs-editor-match-bg: var(--color-accent-hover) !important;
+    --diffs-editor-match-highlight-bg: var(--color-warning-soft) !important;
     --diffs-editor-bracket-match-border: transparent !important;
-    --diffs-editor-bracket-match-bg: var(--ui-hover) !important;
+    --diffs-editor-bracket-match-bg: var(--color-subtle) !important;
     --diffs-editor-line-highlight-border: transparent !important;
+  }
+  [data-column-number], [data-gutter-buffer] {
+    padding-left: calc(var(--padding-page-inline) - 5ch) !important;
+    border-right: 0 !important;
   }
 `
 
 const EDITOR_CSS = `${EDITOR_CHROME_CSS}
   [data-line][data-editor-active-line],
   [data-column-number][data-editor-active-line] {
-    --diffs-computed-editor-active-line-bg: var(--ui-hover) !important;
+    --diffs-computed-editor-active-line-bg: var(--color-subtle) !important;
   }
-  [data-column-number][data-editor-active-line] { color: var(--ui-ink) !important; }
+  [data-column-number][data-editor-active-line] { color: var(--color-text) !important; }
 `
 
 /** Read-only marks no caret line, and search keeps its find half without the replace half. */
@@ -424,6 +441,7 @@ export function CodeEditor({
       preferredHighlighter: PREFERRED_HIGHLIGHTER,
       themeType,
       disableFileHeader: true,
+      layout: LAYOUT,
       overflow: 'wrap' as const,
       unsafeCSS: readOnly ? READ_ONLY_CSS : EDITOR_CSS,
     }),
@@ -434,7 +452,8 @@ export function CodeEditor({
     const scroller = scrollerRef.current
     if (!scroller) return
     followingRef.current =
-      scroller.scrollHeight - scrollTop - scroller.clientHeight < FOLLOW_THRESHOLD_PX
+      scroller.scrollHeight - scrollTop - scroller.clientHeight <
+      LAYOUT.paddingBottom + FOLLOW_THRESHOLD_PX
   }, [])
 
   const handleEditChange = useCallback(

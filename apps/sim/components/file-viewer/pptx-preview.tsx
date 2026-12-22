@@ -1,19 +1,21 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toError } from '@sim/utils/errors'
+import frameStyles from '@/components/file-viewer/document-frame.module.css'
 import styles from '@/components/file-viewer/pptx-preview.module.css'
+import { PreviewControls } from '@/components/file-viewer/preview-controls'
 import { PreviewError, resolvePreviewError } from '@/components/file-viewer/preview-shared'
-import { PreviewToolbar } from '@/components/file-viewer/preview-toolbar'
-import { bindWheelZoom } from '@/components/file-viewer/preview-wheel'
+import {
+  scaleAroundPoint,
+  useDocumentPages,
+  useDocumentZoom,
+} from '@/components/file-viewer/preview-zoom'
 import { useDocPreviewBinary } from '@/components/file-viewer/use-doc-preview-binary'
 import { openSimPptxViewer, type SimPptxViewerHandle } from '@/lib/pptx-renderer/sim-pptx-viewer'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 
-const ZOOM_MIN = 25
-const ZOOM_MAX = 400
-const ZOOM_STEP = 20
-const ZOOM_WHEEL_SENSITIVITY = 0.005
+const SLIDE_SELECTOR = '[data-slide-index]'
 
 interface PptxPreviewProps {
   file: WorkspaceFileRecord
@@ -21,27 +23,37 @@ interface PptxPreviewProps {
 }
 
 /**
- * A presentation drawn by the sandboxed slide renderer: slide steps and 25–400% zoom. A new
- * version renders off screen and replaces the one shown only once it is ready.
+ * A presentation drawn by the sandboxed slide renderer, with slide steps and zoom. A new version
+ * renders off screen and replaces the one shown only once it is ready.
  */
 export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
-  const requestId = `${file.id}:${preview.dataUpdatedAt}:${fileData?.byteLength ?? 0}`
   const stageRef = useRef<HTMLDivElement>(null)
-  const frameRef = useRef<HTMLDivElement>(null)
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null)
   const handleRef = useRef<SimPptxViewerHandle | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const sequenceRef = useRef(0)
-  const zoomRef = useRef(100)
-  const [zoom, setZoom] = useState(100)
   const [slideCount, setSlideCount] = useState(0)
-  const [currentSlide, setCurrentSlide] = useState(1)
   const [renderError, setRenderError] = useState<string | null>(null)
+
+  const zoom = useDocumentZoom(frame, (percent, anchorX, anchorY) => {
+    const viewer = handleRef.current?.viewer
+    if (!frame || !viewer) return
+    const y = frame.getBoundingClientRect().top + anchorY
+    /** The gaps between slides keep their size, so the point is held on the slide under it. */
+    let slide: HTMLElement | null = null
+    for (const item of frame.querySelectorAll<HTMLElement>(SLIDE_SELECTOR)) {
+      if (slide && item.getBoundingClientRect().top > y) break
+      slide = item.querySelector<HTMLElement>(':scope > div')
+    }
+    if (slide) scaleAroundPoint(frame, slide, anchorX, anchorY, () => viewer.setZoom(percent))
+  })
+  const slides = useDocumentPages(frame, slideCount, SLIDE_SELECTOR)
 
   useEffect(() => {
     const stage = stageRef.current
-    if (!stage || !fileData) return
+    if (!stage || !frame || !fileData) return
     const controller = new AbortController()
     const sequence = ++sequenceRef.current
     const next = document.createElement('div')
@@ -54,9 +66,8 @@ export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
         const handle = await openSimPptxViewer({
           buffer: fileData,
           container: next,
-          scrollContainer: frameRef.current ?? undefined,
+          scrollContainer: frame,
           signal: controller.signal,
-          onSlideChange: (index) => setCurrentSlide(index + 1),
           onSlideError: () => {},
         })
         if (controller.signal.aborted || sequence !== sequenceRef.current) {
@@ -69,8 +80,7 @@ export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
         handleRef.current = handle
         containerRef.current = next
         setSlideCount(handle.viewer.slideCount)
-        setCurrentSlide(handle.viewer.currentSlideIndex + 1)
-        if (zoomRef.current !== 100) await handle.viewer.setZoom(zoomRef.current)
+        handle.viewer.setZoom(zoom.percentRef.current)
         next.style.visibility = 'visible'
         previousHandle?.destroy()
         previousContainer?.remove()
@@ -85,7 +95,7 @@ export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
       controller.abort()
       if (containerRef.current !== next) next.remove()
     }
-  }, [fileData, requestId])
+  }, [frame, fileData])
 
   useEffect(
     () => () => {
@@ -96,84 +106,20 @@ export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
     []
   )
 
-  const applyZoomAt = useCallback(async (nextZoom: number, anchorX: number, anchorY: number) => {
-    const frame = frameRef.current
-    if (!frame) return
-    const clamped = Math.round(Math.min(Math.max(nextZoom, ZOOM_MIN), ZOOM_MAX))
-    const ratio = clamped / zoomRef.current
-    const style = getComputedStyle(frame)
-    const paddingLeft = Number.parseFloat(style.paddingLeft) || 0
-    const paddingTop = Number.parseFloat(style.paddingTop) || 0
-    const scrollLeft = frame.scrollLeft
-    const scrollTop = frame.scrollTop
-    zoomRef.current = clamped
-    setZoom(clamped)
-    await handleRef.current?.viewer.setZoom(clamped)
-    frame.scrollLeft = (scrollLeft + anchorX - paddingLeft) * ratio + paddingLeft - anchorX
-    frame.scrollTop = (scrollTop + anchorY - paddingTop) * ratio + paddingTop - anchorY
-  }, [])
-
-  const zoomAroundCenter = useCallback(
-    (next: number) => {
-      const frame = frameRef.current
-      return applyZoomAt(
-        next,
-        frame ? frame.clientWidth / 2 : 0,
-        frame ? frame.clientHeight / 2 : 0
-      )
-    },
-    [applyZoomAt]
-  )
-
-  useEffect(() => {
-    const frame = frameRef.current
-    if (!frame) return
-    return bindWheelZoom(frame, (event) => {
-      const rect = frame.getBoundingClientRect()
-      void applyZoomAt(
-        zoomRef.current * (1 - event.deltaY * ZOOM_WHEEL_SENSITIVITY),
-        event.clientX - rect.left,
-        event.clientY - rect.top
-      )
-    })
-  }, [applyZoomAt])
-
-  const goToSlide = async (slide: number) => {
-    const handle = handleRef.current
-    if (!handle || slideCount <= 0) return
-    const clamped = Math.min(Math.max(slide, 1), slideCount)
-    if (zoomRef.current !== 100) await zoomAroundCenter(100)
-    setCurrentSlide(clamped)
-    await handle.viewer.goToSlide(clamped - 1)
-  }
-
   const failure = resolvePreviewError(preview.error, renderError)
   if (failure) return <PreviewError label='presentation' error={failure} />
 
   return (
-    <div className={styles.preview}>
+    <>
       {slideCount > 0 && (
-        <PreviewToolbar
-          navigation={{
-            current: currentSlide,
-            total: slideCount,
-            label: 'slide',
-            onPrevious: () => void goToSlide(currentSlide - 1),
-            onNext: () => void goToSlide(currentSlide + 1),
-          }}
-          zoom={{
-            label: `${zoom}%`,
-            canZoomOut: zoom > ZOOM_MIN,
-            canZoomIn: zoom < ZOOM_MAX,
-            onReset: () => void zoomAroundCenter(100),
-            onZoomOut: () => void zoomAroundCenter(zoom - ZOOM_STEP),
-            onZoomIn: () => void zoomAroundCenter(zoom + ZOOM_STEP),
-          }}
+        <PreviewControls
+          pages={{ ...slides, noun: 'slide' }}
+          zoom={{ percent: zoom.percent, onChange: zoom.onChange }}
         />
       )}
-      <div ref={frameRef} className={styles.frame}>
+      <div ref={setFrame} className={frameStyles.frame}>
         <div ref={stageRef} className={styles.stage} />
       </div>
-    </div>
+    </>
   )
 }

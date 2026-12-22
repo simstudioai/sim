@@ -1,6 +1,6 @@
 'use client'
 
-import type { PointerEvent, ReactNode, Ref } from 'react'
+import { type PointerEvent, type ReactNode, type Ref, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import type { IconName } from '@sim/emcn/icon'
@@ -110,18 +110,22 @@ export function ToolbarDivider() {
   return <span className={styles.divider} aria-hidden='true' />
 }
 
+export type ToolbarMenuAction = MenuAction & { onSelect: () => void }
+
 interface ToolbarMenuProps {
   label: string
   /** The trigger's visible text; an icon-only trigger shows the ellipsis. */
   triggerText?: string
-  actions: readonly MenuAction[]
+  actions: readonly ToolbarMenuAction[]
 }
 
 /**
- * A toolbar choice that opens the shared menu. The trigger takes focus on press, so the document's
- * blur lands inside the toolbar and the bar stays open while the menu does.
+ * A toolbar choice that opens the shared menu, which closes on any choice, a checked row's included:
+ * it covers the text the choice changes. The trigger takes focus on press, so the document's blur
+ * lands inside the toolbar and the bar stays open while the menu does.
  */
 export function ToolbarMenu({ label, triggerText, actions }: ToolbarMenuProps) {
+  const [open, setOpen] = useState(false)
   return (
     <span
       className={styles.menu}
@@ -135,7 +139,15 @@ export function ToolbarMenu({ label, triggerText, actions }: ToolbarMenuProps) {
         triggerText={triggerText}
         icon={triggerText ? null : 'I108'}
         triggerSize='sm'
-        actions={actions}
+        open={open}
+        onOpenChange={setOpen}
+        actions={actions.map((action) => ({
+          ...action,
+          onSelect: () => {
+            action.onSelect()
+            setOpen(false)
+          },
+        }))}
       />
     </span>
   )

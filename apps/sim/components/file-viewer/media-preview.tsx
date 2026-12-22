@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Icon } from '@sim/emcn/icon'
 import styles from '@/components/file-viewer/media-preview.module.css'
 import {
   PreviewError,
@@ -135,26 +134,28 @@ function MediaPlayer({ file, kind, src, mediaRef, onError }: MediaPlayerProps) {
   if (kind === 'audio')
     return (
       <div className={styles.stage}>
-        <div className={styles.audio}>
-          <Icon name='I015' />
-          <span className={styles.name} data-type='T060'>
-            {file.name}
-          </span>
-          {/* biome-ignore lint/a11y/useMediaCaption: audio from workspace files has no captions */}
-          <audio
-            ref={mediaRef}
-            src={src}
-            controls
-            className={styles.audioPlayer}
-            onError={onError}
-          />
-        </div>
+        {/* biome-ignore lint/a11y/useMediaCaption: audio from workspace files has no captions */}
+        <audio
+          ref={mediaRef}
+          src={src}
+          controls
+          aria-label={file.name}
+          className={styles.audio}
+          onError={onError}
+        />
       </div>
     )
   return (
     <div className={styles.stage}>
       {/* biome-ignore lint/a11y/useMediaCaption: video from workspace files has no captions */}
-      <video ref={mediaRef} src={src} controls className={styles.video} onError={onError} />
+      <video
+        ref={mediaRef}
+        src={src}
+        controls
+        aria-label={file.name}
+        className={styles.video}
+        onError={onError}
+      />
     </div>
   )
 }

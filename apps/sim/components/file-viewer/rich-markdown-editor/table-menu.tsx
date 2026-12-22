@@ -20,6 +20,9 @@ interface TableBubbleMenuProps {
   scrollContainerRef: React.RefObject<HTMLDivElement | null>
 }
 
+/** The bar starts on the cell's own edge, so beside the first column it never leaves the text's. */
+const PLACEMENT = { placement: 'top-start' } as const
+
 const shouldShowTableMenu = ({ editor }: { editor: Editor }) => {
   const { selection } = editor.state
   return (
@@ -68,6 +71,7 @@ export function TableBubbleMenu({ editor, scrollContainerRef }: TableBubbleMenuP
       appendTo={appendTo}
       updateDelay={0}
       shouldShow={shouldShowTableMenu}
+      options={PLACEMENT}
       hidden={!active.editable}
     >
       <FloatingToolbar

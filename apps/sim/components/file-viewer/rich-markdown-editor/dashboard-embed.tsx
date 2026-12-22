@@ -215,19 +215,24 @@ function EmbedMessage({ message, failed = false }: { message: string; failed?: b
   )
 }
 
+/** The fence inside its workspace, where the viewer's flags and session answer for it. */
+function WorkspaceDashboard({ source, workspaceId }: { source: string; workspaceId: string }) {
+  const enabled = useFeatureFlag('dashboards')
+  const parsed = useMemo(() => parseDashboardEmbed(source), [source])
+  if (!enabled) return <EmbedMessage message='Dashboards are not enabled' />
+  if (!parsed.spec) return <EmbedMessage message={parsed.error} failed />
+  return <EmbedView spec={parsed.spec} workspaceId={workspaceId} />
+}
+
 /**
- * A ```dashboard fence as live panels, read with the viewer's own session inside its workspace,
- * as legacy draws it. The fence's YAML is parsed on each change; a fence that does not parse says
- * why instead of querying.
+ * A ```dashboard fence as live panels, read with the viewer's own session inside its workspace. The
+ * fence's YAML is parsed on each change; a fence that does not parse says why instead of querying.
+ * A shared page has no workspace, nor the flags that go with one, so there it only says where to look.
  */
 export function DashboardEmbed({ source }: { source: string }) {
   const params = useParams()
   const workspaceId = typeof params.workspaceId === 'string' ? params.workspaceId : null
-  const enabled = useFeatureFlag('dashboards')
-  const parsed = useMemo(() => parseDashboardEmbed(source), [source])
-  if (!enabled) return <EmbedMessage message='Dashboards are not enabled' />
   if (!workspaceId)
-    return <EmbedMessage message='Open this document in its workspace to see live data.' />
-  if (!parsed.spec) return <EmbedMessage message={parsed.error} failed />
-  return <EmbedView spec={parsed.spec} workspaceId={workspaceId} />
+    return <EmbedMessage message='Open this document in its workspace to see live data' />
+  return <WorkspaceDashboard source={source} workspaceId={workspaceId} />
 }

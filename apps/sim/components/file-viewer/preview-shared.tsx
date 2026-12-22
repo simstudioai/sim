@@ -11,6 +11,21 @@ function fileExtension(name: string): string {
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
 }
 
+interface PreviewEmptyProps {
+  title: string
+  description?: string
+  action?: ReactNode
+}
+
+/** What a preview with nothing to draw says instead, in the view it would fill. */
+export function PreviewEmpty({ title, description, action }: PreviewEmptyProps) {
+  return (
+    <div className={styles.message}>
+      <EmptyState title={title} description={description} action={action} />
+    </div>
+  )
+}
+
 interface UnsupportedPreviewProps {
   name: string
   reason?: string
@@ -25,29 +40,23 @@ interface UnsupportedPreviewProps {
 export function UnsupportedPreview({ name, reason, onDownload }: UnsupportedPreviewProps) {
   const ext = fileExtension(name)
   return (
-    <div className={styles.center}>
-      <EmptyState
-        title={`Preview not available${reason ? '' : ext ? ` for .${ext} files` : ' for this file'}`}
-        description={reason ?? 'Download the file to open it.'}
-        action={
-          onDownload && (
-            <Button variant='outline' size='sm' iconLeft='I049' onClick={onDownload}>
-              Download
-            </Button>
-          )
-        }
-      />
-    </div>
+    <PreviewEmpty
+      title={`Preview not available${reason ? '' : ext ? ` for .${ext} files` : ' for this file'}`}
+      description={reason ?? 'Download the file to open it.'}
+      action={
+        onDownload && (
+          <Button variant='outline' iconLeft='I049' onClick={onDownload}>
+            Download
+          </Button>
+        )
+      }
+    />
   )
 }
 
 /** A preview that could not be drawn, and why. */
 export function PreviewError({ label, error }: { label: string; error: string }) {
-  return (
-    <div className={styles.center}>
-      <EmptyState title={`Failed to preview ${label}`} description={error} />
-    </div>
-  )
+  return <PreviewEmpty title={`Failed to preview ${label}`} description={error} />
 }
 
 interface PreviewErrorBoundaryProps {

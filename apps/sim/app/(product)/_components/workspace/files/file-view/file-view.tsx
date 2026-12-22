@@ -7,7 +7,6 @@ import { Button } from '@sim/emcn/button'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SidePanel } from '@sim/emcn/side-panel'
-import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { notFound, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -15,19 +14,21 @@ import {
   FileDocAvatars,
   FileDocRoomProvider,
 } from '@/components/file-viewer/collaboration/file-doc-room'
+import { FileControlsProvider, FileControlsSlot } from '@/components/file-viewer/file-controls'
 import {
   FileViewer,
   isCsvStreamOnly,
   isMarkdownFile,
   isPreviewable,
-  isTextEditable,
 } from '@/components/file-viewer/file-viewer'
 import type { FileStreamProps, PreviewMode } from '@/components/file-viewer/types'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { FileAccess } from '@/app/(product)/_components/workspace/files/file-access/file-access'
+import { FileControlBar } from '@/app/(product)/_components/workspace/files/file-view/file-control-bar'
 import styles from '@/app/(product)/_components/workspace/files/file-view/file-view.module.css'
+import { useSaveConflict } from '@/app/(product)/_components/workspace/files/file-view/use-save-conflict'
 import { ShareModal } from '@/app/(product)/_components/workspace/files/share-modal/share-modal'
 import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
@@ -73,31 +74,22 @@ function filesListHref(workspaceId: string, folderId: string | null | undefined)
   return folderId ? `${base}?folderId=${encodeURIComponent(folderId)}` : base
 }
 
-/** Edit → Split → Preview for a previewable text file, a two-way toggle otherwise. */
-function nextModeAction(file: WorkspaceFileRecord, mode: PreviewMode) {
-  const streamOnly = isCsvStreamOnly(file)
-  const canEditText = isTextEditable(file) && !streamOnly
-  const canPreview = isPreviewable(file) && !streamOnly
-  const inlineMarkdown = isMarkdownFile(file)
-  const simPage = file.type === SIM_PAGE_CONTENT_TYPE
-  if (canEditText && canPreview && !inlineMarkdown && !simPage) {
-    if (mode === 'editor') return { label: 'Split', next: 'split' as const }
-    if (mode === 'split') return { label: 'Preview', next: 'preview' as const }
-    return { label: 'Edit', next: 'editor' as const }
-  }
-  if (canPreview && !inlineMarkdown && !simPage) {
-    return mode === 'preview'
-      ? { label: 'Edit', next: 'editor' as const }
-      : { label: 'Preview', next: 'preview' as const }
-  }
-  return null
+/** Whether a file reads as its source, its rendered view, or both side by side. */
+function offersModes(file: WorkspaceFileRecord) {
+  return (
+    isPreviewable(file) &&
+    !isCsvStreamOnly(file) &&
+    !isMarkdownFile(file) &&
+    file.type !== SIM_PAGE_CONTENT_TYPE
+  )
 }
 
 /**
- * A workspace file opened from Files (docs/platform-brief.md L635–639): its trail, its controls
- * (collaborators, its options, Access, Invite, Download and the mode toggle), then the viewer or
- * editor filling the page and scrolling itself, with Access (who its share reaches) docked beside it
- * as a side panel. A chat panel tab shows the same without Access.
+ * A workspace file opened from Files (docs/platform-brief.md L635–639): its trail, its one control
+ * bar, then the viewer or editor filling the pane and scrolling itself, with Access (who its share
+ * reaches) docked beside it as a side panel. The bar holds the file's own controls on the left and,
+ * on the right, who is here, how the file is shown, what its editor offers, then its actions up to
+ * Invite. A chat panel tab shows the same without Access.
  */
 export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   const router = useRouter()
@@ -174,12 +166,13 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [save])
 
-  const fileName = file?.name
+  const fileName = file?.name ?? 'file'
+  const { onSaveConflictChange, draftActions, discardDialog } = useSaveConflict(fileId, fileName)
   const handleSaveStatusChange = useCallback(
     (status: SaveStatus, retry?: () => Promise<void>) => {
       setSaveStatus(status)
       if (status === 'error') {
-        toast.error(`Failed to save "${fileName ?? 'file'}"`, {
+        toast.error(`Failed to save "${fileName}"`, {
           action: { label: 'Retry', onClick: () => void retry?.() },
         })
       }
@@ -195,8 +188,6 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
       toast.error(getErrorMessage(error, `Failed to download "${file.name}"`))
     }
   }, [file])
-
-  const modeAction = file ? nextModeAction(file, previewMode) : null
 
   if (recordState === 'missing' && !embedded && !leaving) notFound()
   if (recordState === 'missing' && embedded)
@@ -214,9 +205,11 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
       workspaceId={workspaceId}
       canEdit={access.canEdit}
       previewMode={previewMode}
+      gutter={embedded ? 'compact' : 'page'}
       autoFocus={composing}
       onDirtyChange={setIsDirty}
       onSaveStatusChange={handleSaveStatusChange}
+      onSaveConflictChange={onSaveConflictChange}
       saveRef={saveRef}
       downloadSourceRef={downloadSourceRef}
       discardRef={discardRef}
@@ -254,6 +247,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
           copied ? toast.success('Copied link to clipboard') : toast.error('Failed to copy')
         ),
     },
+    ...draftActions,
     ...(access.canEdit
       ? [
           {
@@ -261,7 +255,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
             label: 'Delete',
             icon: 'trash' as const,
             destructive: true,
-            separatorBefore: true,
+            separatorBefore: draftActions.length === 0,
             onSelect: () => setDialog('delete'),
           },
         ]
@@ -282,10 +276,6 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
     />
   )
 
-  const modeButton = modeAction && (
-    <Button onClick={() => setChosenMode(modeAction.next)}>{modeAction.label}</Button>
-  )
-
   const read: WorkspaceRead =
     recordState === 'failed'
       ? {
@@ -303,41 +293,56 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
 
   return (
     <FileDocRoomProvider>
-      <WorkspaceRecordPage
-        trail={trail}
-        controls={
-          <ControlBar>
-            <FileDocAvatars />
-            <Menu label='File options' icon='I108' triggerSize='default' actions={fileActions} />
-            {!embedded && (
-              <Button selected={accessOpen} onClick={() => setAccessOpen(!accessOpen)}>
-                Access
+      <FileControlsProvider>
+        <WorkspaceRecordPage
+          trail={trail}
+          controls={
+            <FileControlBar>
+              <FileDocAvatars />
+              {file && offersModes(file) && (
+                <Menu
+                  label='View'
+                  triggerSize='default'
+                  options={[
+                    { value: 'editor', label: access.canEdit ? 'Edit' : 'Source' },
+                    { value: 'split', label: 'Split' },
+                    { value: 'preview', label: 'Preview' },
+                  ]}
+                  value={previewMode}
+                  onValueChange={(mode) => setChosenMode(mode as PreviewMode)}
+                />
+              )}
+              <FileControlsSlot side='end' />
+              <Menu label='File options' icon='I108' triggerSize='default' actions={fileActions} />
+              {!embedded && (
+                <Button selected={accessOpen} onClick={() => setAccessOpen(!accessOpen)}>
+                  Access
+                </Button>
+              )}
+              <Button iconLeft='I049' onClick={() => void download()}>
+                Download
               </Button>
+              {canShare && <Button onClick={() => setDialog('share')}>Invite</Button>}
+            </FileControlBar>
+          }
+          layout='canvas'
+          read={read}
+        >
+          <div className={styles.workspace}>
+            <div className={styles.viewer}>{viewer}</div>
+            {accessOpen && file && (
+              <SidePanel
+                title='Access'
+                width='rail'
+                storageKey='file-access'
+                onClose={() => setAccessOpen(false)}
+              >
+                <FileAccess workspaceId={workspaceId} file={file} canEdit={access.canEdit} />
+              </SidePanel>
             )}
-            {canShare && <Button onClick={() => setDialog('share')}>Invite</Button>}
-            <Button iconLeft='I049' onClick={() => void download()}>
-              Download
-            </Button>
-            {modeButton}
-          </ControlBar>
-        }
-        layout='fill'
-        read={read}
-      >
-        <div className={styles.workspace}>
-          <div className={styles.viewer}>{viewer}</div>
-          {accessOpen && file && (
-            <SidePanel
-              title='Access'
-              width='rail'
-              storageKey='file-access'
-              onClose={() => setAccessOpen(false)}
-            >
-              <FileAccess workspaceId={workspaceId} file={file} canEdit={access.canEdit} />
-            </SidePanel>
-          )}
-        </div>
-      </WorkspaceRecordPage>
+          </div>
+        </WorkspaceRecordPage>
+      </FileControlsProvider>
       <RenameDialog
         target={file && dialog === 'rename' ? file : null}
         noun='file'
@@ -354,6 +359,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
           initialShare={file.share ?? null}
         />
       )}
+      {discardDialog}
       <AlertDialog
         target={dialog === 'delete' ? file : null}
         onClose={() => setDialog(null)}

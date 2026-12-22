@@ -1,20 +1,20 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). */
 .table {
   inline-size: max-content;
   min-inline-size: 100%;
   border-collapse: collapse;
-  color: var(--ui-ink);
+  color: var(--color-text);
   overflow-wrap: anywhere;
 }
 .table th,
 .table td {
-  min-inline-size: var(--spacing-80);
-  max-inline-size: var(--spacing-320);
-  padding: var(--spacing-6) var(--spacing-12);
-  border: var(--spacing-stroke-default) solid var(--ui-divider);
+  min-inline-size: var(--width-sm);
+  max-inline-size: var(--size-popover);
+  padding: var(--padding-control-block) var(--padding-control);
+  border: var(--stroke-border) solid var(--color-subtle);
   text-align: start;
   vertical-align: top;
 }
 .table th {
-  background: var(--control-muted-fill);
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

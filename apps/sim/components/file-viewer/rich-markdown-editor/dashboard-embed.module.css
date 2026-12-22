@@ -1,48 +1,43 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). Live panels in the document, on the page
+ * itself: their title and range lead, so the block's controls have its other corner. */
 .embed {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-12);
-  padding-block-start: var(--spacing-32);
+  gap: var(--gap-form);
   container: dashboard / inline-size;
 }
-
 .heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--spacing-4) var(--spacing-16);
+  align-items: center;
+  gap: var(--gap-item) var(--gap-icon);
+  min-block-size: var(--size-control-sm);
   min-inline-size: 0;
 }
-
 .title {
   min-inline-size: 0;
   margin: 0;
-  color: var(--ui-ink);
+  color: var(--color-text);
+  font: var(--font-weight-medium) var(--text-base) / var(--leading-base) var(--font-sans);
 }
-
 .range {
   display: flex;
   align-items: center;
-  gap: var(--spacing-4);
-  margin-inline-start: auto;
-  color: var(--ui-muted);
+  gap: var(--gap-item);
+  color: var(--color-text-muted);
 }
-
 .notice,
 .message {
   margin: 0;
-  color: var(--ui-muted);
+  color: var(--color-text-muted);
 }
-
 .message {
-  padding: var(--spacing-16);
+  padding: var(--padding-control);
   overflow: auto;
-  border-radius: var(--radius-panel);
-  background: var(--control-muted-fill);
+  border-radius: var(--radius-control);
+  background: var(--color-subtle);
   white-space: pre-wrap;
 }
-
 .message[data-failed] {
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }

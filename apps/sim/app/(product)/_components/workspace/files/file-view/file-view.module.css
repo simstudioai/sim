@@ -1,12 +1,13 @@
-/* Registry tokens (packages/emcn/src/styles/system.css). A file fills the page below its line, flush
- * with the column's edges, and only its viewer or editor scrolls; Access docks beside it as a side
- * panel, which the viewer narrows for. */
+/* Registry tokens (packages/emcn/src/styles/system.css). A file fills the pane below its controls, a
+ * hairline over it as over a table's grid, and only its viewer or editor scrolls; Access docks beside
+ * it as a side panel, which the viewer narrows for. */
 .workspace {
+  position: relative;
   display: flex;
   flex: 1;
   min-block-size: 0;
   min-inline-size: 0;
-  gap: var(--gap-section);
+  border-block-start: var(--stroke-border) solid var(--color-subtle);
 }
 .viewer {
   display: flex;

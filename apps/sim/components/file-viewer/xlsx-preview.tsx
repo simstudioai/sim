@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { Tabs } from '@sim/emcn/tabs'
+import { useEffect, useState } from 'react'
+import { Menu } from '@sim/emcn/menu'
 import { toError } from '@sim/utils/errors'
 import type { WorkBook } from 'xlsx'
+import { FileControls } from '@/components/file-viewer/file-controls'
 import { PreviewError, resolvePreviewError } from '@/components/file-viewer/preview-shared'
 import { SheetGridPreview } from '@/components/file-viewer/sheet-grid'
 import { truncationNotice } from '@/components/file-viewer/sheet-grid-data'
-import styles from '@/components/file-viewer/table-frame.module.css'
 import { useDocPreviewBinary } from '@/components/file-viewer/use-doc-preview-binary'
 import {
   readXlsxPreviewData,
@@ -26,15 +26,17 @@ interface XlsxPreviewProps {
   workspaceId: string
 }
 
-/** A workbook with a tab per sheet, each drawn as a spreadsheet grid and read on demand. */
+/** A workbook, one sheet at a time as a spreadsheet grid, each read when it is chosen. */
 export function XlsxPreview({ file, workspaceId }: XlsxPreviewProps) {
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
-  const [sheetNames, setSheetNames] = useState<string[]>([])
-  const [activeSheet, setActiveSheet] = useState('')
+  const [workbook, setWorkbook] = useState<WorkBook | null>(null)
+  const [chosenSheet, setChosenSheet] = useState('')
   const [sheet, setSheet] = useState<XlsxSheet | null>(null)
   const [renderError, setRenderError] = useState<string | null>(null)
-  const workbookRef = useRef<WorkBook | null>(null)
+  /** The chosen sheet stays open as the file is rewritten, for as long as it is in it. */
+  const sheetNames = workbook?.SheetNames ?? []
+  const activeSheet = sheetNames.includes(chosenSheet) ? chosenSheet : sheetNames[0]
 
   useEffect(() => {
     if (!fileData) return
@@ -44,11 +46,8 @@ export function XlsxPreview({ file, workspaceId }: XlsxPreviewProps) {
         setRenderError(null)
         await assertOoxmlPreviewWithinLimits(fileData)
         const XLSX = await import('xlsx')
-        const workbook = readXlsxWorkbook(XLSX, fileData)
-        if (cancelled) return
-        workbookRef.current = workbook
-        setSheetNames(workbook.SheetNames)
-        setActiveSheet(workbook.SheetNames[0] ?? '')
+        const parsed = readXlsxWorkbook(XLSX, fileData)
+        if (!cancelled) setWorkbook(parsed)
       } catch (error) {
         if (!cancelled) setRenderError(toError(error).message || 'Failed to parse spreadsheet')
       }
@@ -60,7 +59,6 @@ export function XlsxPreview({ file, workspaceId }: XlsxPreviewProps) {
   }, [fileData])
 
   useEffect(() => {
-    const workbook = workbookRef.current
     if (!workbook || !activeSheet) return
     let cancelled = false
     const parseSheet = async () => {
@@ -76,24 +74,25 @@ export function XlsxPreview({ file, workspaceId }: XlsxPreviewProps) {
     return () => {
       cancelled = true
     }
-  }, [activeSheet])
+  }, [workbook, activeSheet])
 
   const failure = resolvePreviewError(preview.error, renderError)
   if (failure) return <PreviewError label='spreadsheet' error={failure} />
   if (!fileData || !sheet) return null
-  const table = <SheetGridPreview data={sheet} notice={truncationNotice(sheet)} />
   return (
-    <div className={styles.sheets}>
-      <Tabs
-        label='Sheets'
-        current={activeSheet}
-        onSelect={setActiveSheet}
-        items={sheetNames.map((name) => ({
-          id: name,
-          label: name,
-          content: name === sheet.name ? table : null,
-        }))}
-      />
-    </div>
+    <>
+      {sheetNames.length > 1 && (
+        <FileControls side='start'>
+          <Menu
+            label='Sheet'
+            triggerSize='default'
+            options={sheetNames}
+            value={activeSheet}
+            onValueChange={setChosenSheet}
+          />
+        </FileControls>
+      )}
+      <SheetGridPreview key={sheet.name} data={sheet} notice={truncationNotice(sheet)} />
+    </>
   )
 }

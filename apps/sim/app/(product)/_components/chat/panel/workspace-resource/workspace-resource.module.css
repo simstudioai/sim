@@ -5,6 +5,11 @@
   min-block-size: 0;
   min-inline-size: 0;
 }
+/* The controls of a file still being written, inset as a tab's page insets its own. */
+.controls:not(:empty) {
+  padding-block: var(--gap-icon);
+  padding-inline: var(--padding-dialog);
+}
 /* A workflow's read-only canvas fills the tab. */
 .canvas {
   display: flex;

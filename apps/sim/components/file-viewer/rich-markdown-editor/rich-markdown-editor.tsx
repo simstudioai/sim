@@ -3,7 +3,6 @@
 import {
   type MutableRefObject,
   memo,
-  type ReactNode,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -12,7 +11,7 @@ import {
   useState,
 } from 'react'
 import { Button } from '@sim/emcn/button'
-import { InlineNotice } from '@sim/emcn/status'
+import { FailureNotice } from '@sim/emcn/status'
 import { FILE_DOC_SEED } from '@sim/realtime-protocol/file-doc'
 import { PASTE_LIMITS, PASTE_RENDER_THRESHOLDS, utf8ByteLength } from '@sim/utils/paste'
 import type { Extensions, JSONContent, Range } from '@tiptap/core'
@@ -21,7 +20,7 @@ import type { Editor } from '@tiptap/react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { useRouter } from 'next/navigation'
 import { useReportFileDocPeers } from '@/components/file-viewer/collaboration/file-doc-room'
-import { FileSaveConflict } from '@/components/file-viewer/file-save-conflict'
+import { FileControls } from '@/components/file-viewer/file-controls'
 import { PreviewError } from '@/components/file-viewer/preview-shared'
 import { EditorBubbleMenu } from '@/components/file-viewer/rich-markdown-editor/bubble-menu'
 import {
@@ -55,6 +54,7 @@ import {
   finishImageUpload,
   removeImageUpload,
 } from '@/components/file-viewer/rich-markdown-editor/image-upload'
+import { InsertMenu } from '@/components/file-viewer/rich-markdown-editor/insert-menu'
 import { LinkHoverCard } from '@/components/file-viewer/rich-markdown-editor/link-hover-card'
 import {
   applyFrontmatter,
@@ -62,7 +62,10 @@ import {
   postProcessSerializedMarkdown,
   splitFrontmatter,
 } from '@/components/file-viewer/rich-markdown-editor/markdown-fidelity'
-import { parseMarkdownToDoc } from '@/components/file-viewer/rich-markdown-editor/markdown-parse'
+import {
+  editorNormalForm,
+  parseMarkdownToDoc,
+} from '@/components/file-viewer/rich-markdown-editor/markdown-parse'
 import { isPlainTextPaste } from '@/components/file-viewer/rich-markdown-editor/markdown-paste'
 import { MarkdownStreamingContext } from '@/components/file-viewer/rich-markdown-editor/markdown-streaming-context'
 import { normalizeMarkdownContent } from '@/components/file-viewer/rich-markdown-editor/normalize-content'
@@ -92,7 +95,7 @@ import { useUploadWorkspaceFile } from '@/hooks/queries/workspace-files'
 import { useFileContentSource } from '@/hooks/use-file-content-source'
 import type { ChatContext } from '@/stores/panel'
 
-const PLACEHOLDER = "Write something, or press '/' for commands..."
+const PLACEHOLDER = "Write something, or press '/' for commands…"
 
 /** The shared extension set of the read-only preview shown while a shared document syncs. */
 const PREVIEW_EXTENSIONS = createMarkdownEditorExtensions({ placeholder: PLACEHOLDER })
@@ -229,6 +232,7 @@ function RichMarkdownSurface({
   autoFocus,
   onDirtyChange,
   onSaveStatusChange,
+  onSaveConflictChange,
   saveRef,
   downloadSourceRef,
   discardRef,
@@ -289,10 +293,6 @@ function RichMarkdownSurface({
     hasContentError,
     contentError,
     saveImmediately,
-    hasConflict,
-    isReloading,
-    reloadLatestContent,
-    downloadDraft,
     acceptedBaselineContent,
   } = useEditableFileContent({
     file,
@@ -302,6 +302,7 @@ function RichMarkdownSurface({
     isAgentEditing,
     onDirtyChange,
     onSaveStatusChange,
+    onSaveConflictChange,
     saveRef,
     discardRef,
     normalizeBaseline: normalizeMarkdownContent,
@@ -341,15 +342,6 @@ function RichMarkdownSurface({
       onDeriveTitleFromHeading={onDeriveTitleFromHeading}
       enableFind={enableFind}
       onEditSource={onEditSource}
-      conflict={
-        hasConflict ? (
-          <FileSaveConflict
-            isReloading={isReloading}
-            reloadLatestContent={reloadLatestContent}
-            downloadDraft={downloadDraft}
-          />
-        ) : null
-      }
     />
   )
   return editor
@@ -383,11 +375,29 @@ interface LoadedRichMarkdownEditorProps {
   onDeriveTitleFromHeading?: (fileId: string, headingText: string) => void
   enableFind: boolean
   onEditSource: () => void
-  /** The save-conflict notice, shown above the document. */
-  conflict: ReactNode
 }
 
 type CollaborationStatus = 'connecting' | 'ready' | 'reconnecting' | 'fatal'
+
+/** How long a dropped live session may take to come back before the reader hears of it. */
+const RECONNECT_NOTICE_DELAY_MS = 3000
+
+/** A live session that has not come back; a short network blip says nothing. */
+function ReconnectingNotice() {
+  const [overdue, setOverdue] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setOverdue(true), RECONNECT_NOTICE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  if (!overdue) return null
+  return (
+    <FailureNotice
+      intent='warning'
+      title='Reconnecting to live editing'
+      message='You can edit this document again once it reconnects.'
+    />
+  )
+}
 
 interface SettledContent {
   frontmatter: string
@@ -432,7 +442,6 @@ function LoadedRichMarkdownEditor({
   onDeriveTitleFromHeading,
   enableFind,
   onEditSource,
-  conflict,
 }: LoadedRichMarkdownEditorProps) {
   /** An editor mounted mid-stream starts empty and follows the stream until it settles. */
   const [streamingAtMount] = useState(isStreaming)
@@ -480,16 +489,17 @@ function LoadedRichMarkdownEditor({
   const effectiveCanEdit = canEdit && (!collaborationEnabled || collaboration?.canWrite === true)
   const isEditable = effectiveCanEdit && !isStreaming && (settled?.verdict ?? false) && collabReady
 
-  /** A shared document starts empty and fills from the server seed; a local one parses its source. */
+  /**
+   * A shared document starts empty and fills from the server seed; a local one parses its source. Both
+   * mount in the editor's own form, so an empty file opens on a line to write on.
+   */
   const [initialContent] = useState<JSONContent | string>(() =>
-    streamingAtMount || collaborationEnabled
-      ? ''
-      : parseMarkdownToDoc(splitFrontmatter(content).body)
+    streamingAtMount || collaborationEnabled ? '' : editorNormalForm(splitFrontmatter(content).body)
   )
   const [placeholder] = useState(() => {
     if (!collaborationEnabled) return null
     const markdown = recoveringCollaboration ? (acceptedBaselineContent ?? '') : content
-    return { content: parseMarkdownToDoc(splitFrontmatter(markdown).body), markdown }
+    return { content: editorNormalForm(splitFrontmatter(markdown).body), markdown }
   })
   /**
    * The body the editor shows: seeded from a settled mount, then updated by local edits and each
@@ -1202,7 +1212,6 @@ function LoadedRichMarkdownEditor({
     (collabStatus === 'connecting' ||
       (collabStatus !== 'ready' &&
         collaboration?.doc.getMap(FILE_DOC_SEED.configMap).get(FILE_DOC_SEED.flag) !== true))
-  const showReconnecting = collaborationEnabled && collabStatus === 'reconnecting'
   const collabFailure =
     collaborationEnabled && collabStatus === 'fatal'
       ? (collaboration?.provider?.joinError ?? null)
@@ -1248,31 +1257,26 @@ function LoadedRichMarkdownEditor({
   const needsSource = canEdit && !isStreaming && settled?.verdict === false
   return (
     <div className={styles.root}>
-      {(conflict || needsSource || showReconnecting || collabFailure) && (
-        <div className={styles.notices}>
-          {conflict}
-          {needsSource && (
-            <InlineNotice
-              message='Edit this document as source because of its size or content.'
-              action={
-                <Button size='sm' onClick={onEditSource}>
-                  Edit source
-                </Button>
-              }
-            />
+      {canEdit && editor && (
+        <FileControls side='end'>
+          {needsSource ? (
+            <Button onClick={onEditSource}>Edit source</Button>
+          ) : (
+            <InsertMenu editor={editor} disabled={!isEditable} />
           )}
-          {showReconnecting && <InlineNotice message='Reconnecting…' />}
-          {collabFailure && (
-            <InlineNotice
-              intent='warning'
-              message={
-                collabFailure.code === 'ACCESS_REVOKED' || collabFailure.code === 'ACCESS_DENIED'
-                  ? 'You no longer have edit access to this document.'
-                  : 'Live editing is unavailable.'
-              }
-            />
-          )}
-        </div>
+        </FileControls>
+      )}
+      {collaborationEnabled && collabStatus === 'reconnecting' && <ReconnectingNotice />}
+      {collabFailure && (
+        <FailureNotice
+          intent='warning'
+          title='Live editing unavailable'
+          message={
+            collabFailure.code === 'ACCESS_REVOKED' || collabFailure.code === 'ACCESS_DENIED'
+              ? 'You no longer have edit access to this document.'
+              : 'Reload the page to keep editing this document.'
+          }
+        />
       )}
       {find.isOpen && (
         <div className={styles.findFrame}>

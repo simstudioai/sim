@@ -1,7 +1,8 @@
 'use client'
 
-import { lazy, Suspense, useContext, useEffect, useState } from 'react'
+import { lazy, Suspense, useContext, useEffect, useEffectEvent, useState } from 'react'
 import { CopyButton } from '@sim/emcn/button/copy-button'
+import { Menu } from '@sim/emcn/menu'
 import { StatusTag } from '@sim/emcn/status'
 import type { ReactNodeViewProps } from '@tiptap/react'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react'
@@ -10,7 +11,11 @@ import { MarkdownCodeBlock } from '@/components/file-viewer/rich-markdown-editor
 import { detectLanguage } from '@/components/file-viewer/rich-markdown-editor/detect-language'
 import { MarkdownStreamingContext } from '@/components/file-viewer/rich-markdown-editor/markdown-streaming-context'
 import styles from '@/components/file-viewer/rich-markdown-editor/node-views.module.css'
-import { ToolbarButton, ToolbarMenu } from '@/components/file-viewer/rich-markdown-editor/toolbar'
+import {
+  ToolbarButton,
+  ToolbarMenu,
+  type ToolbarMenuAction,
+} from '@/components/file-viewer/rich-markdown-editor/toolbar'
 import { useEditorEditable } from '@/components/file-viewer/rich-markdown-editor/use-editor-editable'
 import { DASHBOARD_EMBED_LANGUAGE } from '@/lib/dashboards/embed-language'
 import { DIFF_EMBED_LANGUAGE } from '@/lib/diff/embed-language'
@@ -55,10 +60,11 @@ const LANGUAGE_OPTIONS = [
 ] as const
 
 /**
- * A code block with hover controls: language, line wrap and copy. Mermaid renders as its diagram
- * whenever the caret is outside the block (always when read-only) and as editable source while the
- * caret is inside; the source stays mounted so the node is still an ordinary code block. A
- * ```dashboard fence renders live panels and a ```diff fence its changes the same way.
+ * A code block with hover controls: its language, a menu of line wrap and Delete, and copy. Mermaid
+ * renders as its diagram whenever the caret is outside the block (always when read-only) and as
+ * editable source while the caret is inside; the source stays mounted so the node is still an
+ * ordinary code block. A ```dashboard fence renders live panels and a ```diff fence its changes the
+ * same way.
  */
 function CodeBlockView({ node, updateAttributes, editor, getPos }: ReactNodeViewProps) {
   const [wrap, setWrap] = useState(() => node.attrs.language === DIFF_EMBED_LANGUAGE)
@@ -74,41 +80,78 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: ReactNodeView
   const isDiff = explicitLanguage === DIFF_EMBED_LANGUAGE
   const isRendered = isMermaid || isDashboard || isDiff
 
-  useEffect(() => {
-    if (!isRendered || !editable) {
+  /** The source shows while the caret is in the block, and the document has the focus. */
+  const syncSource = () => {
+    const pos = typeof getPos === 'function' ? getPos() : null
+    if (!isRendered || !editable || typeof pos !== 'number') {
       setEditingInline(false)
       return
     }
-    const sync = () => {
-      const pos = typeof getPos === 'function' ? getPos() : null
-      if (typeof pos !== 'number') {
-        setEditingInline(false)
-        return
-      }
-      const size = editor.state.doc.nodeAt(pos)?.nodeSize ?? 0
-      const { from } = editor.state.selection
-      setEditingInline(editor.isFocused && from > pos && from < pos + size)
-    }
-    sync()
+    const size = editor.state.doc.nodeAt(pos)?.nodeSize ?? 0
+    const { from } = editor.state.selection
+    setEditingInline(editor.isFocused && from > pos && from < pos + size)
+  }
+  /** The block's own controls, and the menu they open, act on the source and so keep it open. */
+  const leaveTo = (target: EventTarget | null) => {
+    const pos = typeof getPos === 'function' ? getPos() : null
+    const block = typeof pos === 'number' ? editor.view.nodeDOM(pos) : null
+    if (target instanceof Element && (block?.contains(target) || target.closest('[role="menu"]')))
+      return
+    syncSource()
+  }
+  const onSync = useEffectEvent(syncSource)
+  const onLeave = useEffectEvent(leaveTo)
+  useEffect(() => {
+    onSync()
+    if (!isRendered || !editable) return
+    const sync = () => onSync()
+    const onBlur = ({ event }: { event: FocusEvent }) => onLeave(event.relatedTarget)
     editor.on('selectionUpdate', sync)
     editor.on('focus', sync)
-    editor.on('blur', sync)
+    editor.on('blur', onBlur)
     return () => {
       editor.off('selectionUpdate', sync)
       editor.off('focus', sync)
-      editor.off('blur', sync)
+      editor.off('blur', onBlur)
     }
-  }, [editor, getPos, isRendered, editable])
+  }, [editor, isRendered, editable])
 
   const showSource = editable ? editingInline : peekSource
   /** A dashboard or diff waits for its whole fence: a partial spec mid-stream would render broken. */
   const deferEmbed = isStreaming && (isDashboard || isDiff)
   const showRendered = isRendered && text.trim().length > 0 && !showSource && !deferEmbed
   const language = explicitLanguage ?? (isRendered ? null : detectLanguage(text)) ?? PLAIN
-  const label =
-    LANGUAGE_OPTIONS.find((option) => option.value === language)?.label ??
-    explicitLanguage ??
-    'Plain text'
+  /** A fence may name a language the picker does not list, which then joins it for that block. */
+  const languages = LANGUAGE_OPTIONS.some((option) => option.value === language)
+    ? LANGUAGE_OPTIONS
+    : [...LANGUAGE_OPTIONS, { value: language, label: language }]
+  const label = languages.find((option) => option.value === language)?.label ?? language
+
+  /** A drawn diagram or dashboard has no lines to wrap. */
+  const options: ToolbarMenuAction[] = []
+  if (isDiff || !showRendered)
+    options.push({
+      id: 'wrap',
+      label: 'Wrap text',
+      icon: 'wrap',
+      checked: wrap,
+      onSelect: () => setWrap((value) => !value),
+    })
+  if (editable)
+    options.push({
+      id: 'delete',
+      label: 'Delete',
+      icon: 'trash',
+      separatorBefore: options.length > 0,
+      destructive: true,
+      onSelect: () => {
+        const pos = typeof getPos === 'function' ? getPos() : null
+        if (!editor.isEditable || typeof pos !== 'number') return
+        /** Selected first and focused after, so undo is one keystroke away and brings it back here. */
+        editor.commands.setNodeSelection(pos)
+        editor.chain().focus(null, { scrollIntoView: false }).deleteSelection().run()
+      },
+    })
 
   const toggleSource = () => {
     if (!editable) {
@@ -130,8 +173,16 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: ReactNodeView
 
   return (
     <NodeViewWrapper>
-      <div className={styles.codeBlock} data-source-open={(isRendered && showSource) || undefined}>
-        <div className={styles.codeControls} contentEditable={false}>
+      <div
+        className={styles.codeBlock}
+        data-rendered={showRendered || undefined}
+        data-source-open={(isRendered && showSource) || undefined}
+      >
+        <div
+          className={styles.codeControls}
+          contentEditable={false}
+          onBlur={(event) => leaveTo(event.relatedTarget)}
+        >
           {isRendered && (
             <ToolbarButton
               label={
@@ -148,23 +199,18 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: ReactNodeView
           )}
           {!isRendered &&
             (editable ? (
-              <ToolbarMenu
+              <Menu
                 label='Code language'
-                triggerText={label}
-                actions={LANGUAGE_OPTIONS.map((option) => ({
-                  id: option.value,
-                  label: option.label,
-                  checked: option.value === language,
-                  onSelect: () =>
-                    updateAttributes({ language: option.value === PLAIN ? null : option.value }),
-                }))}
+                options={languages}
+                value={language}
+                onValueChange={(value) =>
+                  updateAttributes({ language: value === PLAIN ? null : value })
+                }
               />
             ) : (
               <StatusTag label={label} />
             ))}
-          {(isDiff || (!isRendered && editable)) && (
-            <ToolbarButton label='Wrap' pressed={wrap} onClick={() => setWrap((value) => !value)} />
-          )}
+          {options.length > 0 && <ToolbarMenu label='Block options' actions={options} />}
           <CopyButton label={isDiff ? 'Copy diff' : 'Copy code'} text={text} />
         </div>
         <pre className={styles.codeSource} data-wrap={wrap} hidden={showRendered}>

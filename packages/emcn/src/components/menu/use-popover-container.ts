@@ -8,7 +8,12 @@ export function usePopoverContainer() {
   const opener = useRef<HTMLElement>(null)
   const trigger = useCallback((node: HTMLElement | null) => {
     opener.current = node
-    setContainer(node?.closest<HTMLElement>('dialog, [data-emcn]') ?? null)
+    const locate = () => setContainer(node?.closest<HTMLElement>('dialog, [data-emcn]') ?? null)
+    locate()
+    if (!node || node.isConnected) return
+    /** A bar that mounts off the page, as a text selection's does, has joined it by its first press. */
+    node.addEventListener('pointerdown', locate)
+    node.addEventListener('focus', locate)
   }, [])
   return { trigger, container, opener }
 }

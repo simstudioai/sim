@@ -1,11 +1,11 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). */
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--spacing-4);
-  margin-inline: var(--spacing-1);
+  gap: var(--gap-item);
+  margin-inline: var(--gap-item);
   vertical-align: middle;
 }
-
 .chip[data-navigable] {
   cursor: pointer;
 }

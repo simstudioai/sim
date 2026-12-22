@@ -1,10 +1,11 @@
 'use client'
 
-import { memo } from 'react'
-import { EmptyState } from '@sim/emcn/empty-state'
+import { memo, useEffect } from 'react'
+import { PreviewEmpty } from '@/components/file-viewer/preview-shared'
 import styles from '@/components/file-viewer/sheet-grid.module.css'
 import type { SheetGridData } from '@/components/file-viewer/sheet-grid-data'
 import { useHorizontalWheelScroll } from '@/components/file-viewer/use-horizontal-wheel-scroll'
+import { toast } from '@/lib/toast/sink'
 
 interface SheetGridProps {
   data: SheetGridData
@@ -12,7 +13,7 @@ interface SheetGridProps {
 
 interface SheetGridPreviewProps {
   data: SheetGridData
-  /** Pinned below the grid, for example to say that the grid stops at a cap. */
+  /** That the grid stops at a cap, a notification for as long as the grid is open. */
   notice?: string
 }
 
@@ -60,26 +61,21 @@ const SheetGrid = memo(function SheetGrid({ data: { columns, rows } }: SheetGrid
   )
 })
 
-/**
- * The tabular preview shared by spreadsheets and CSV files: the scrolling grid, or the empty state
- * when the file holds no values, with an optional notice below it.
- */
+/** The tabular preview shared by spreadsheets and CSV files, or the empty state of one without values. */
 export function SheetGridPreview({ data, notice }: SheetGridPreviewProps) {
   const scrollRef = useHorizontalWheelScroll()
+  useEffect(() => {
+    if (!notice) return
+    const id = toast.warning(notice, {
+      description: 'Download the file to view all of its data.',
+      duration: 0,
+    })
+    return () => toast.dismiss(id)
+  }, [notice])
+  if (data.rows.length === 0) return <PreviewEmpty title='No data to display' />
   return (
-    <div className={styles.preview}>
-      {data.rows.length === 0 ? (
-        <EmptyState title='No data to display' />
-      ) : (
-        <div ref={scrollRef} className={styles.frame}>
-          <SheetGrid data={data} />
-        </div>
-      )}
-      {notice && (
-        <p className={styles.note} data-type='T052'>
-          {notice}
-        </p>
-      )}
+    <div ref={scrollRef} className={styles.frame}>
+      <SheetGrid data={data} />
     </div>
   )
 }

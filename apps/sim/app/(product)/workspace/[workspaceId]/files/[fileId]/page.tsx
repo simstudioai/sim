@@ -20,7 +20,7 @@ export default async function Page({
       workspaceId={workspaceId}
       configKey='hideFilesTab'
       current='files'
-      layout='fill'
+      layout='canvas'
     >
       <FileView key={fileId} workspaceId={workspaceId} fileId={fileId} />
     </AccessBoundary>

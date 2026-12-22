@@ -25,6 +25,7 @@ import {
   isHandBack,
   isHandConfirm,
   isHandSave,
+  isInlineNotice,
   isLoadingCopy,
   isNativeTitle,
   isSwitchInRow,
@@ -69,6 +70,8 @@ const DATA_LAYER = ['_lib/', '_fixtures/', '_styles/'].map((folder) => `${PRODUC
 const inDataLayer = (file: string) => DATA_LAYER.some((folder) => file.startsWith(folder))
 /** What the Platform's design rules govern: the product routes and their data layer. */
 const inPlatformTree = (file: string) => file.startsWith(PRODUCT_ROUTES)
+/** The one file viewer. The product draws it as a whole page, so its messages follow the page's rules. */
+const FILE_VIEWER = 'components/file-viewer/'
 const shared = '../../packages/emcn/src/'
 const system = '../../packages/emcn-platform/src/'
 const systems = [shared, system]
@@ -1220,8 +1223,10 @@ function ownsFixtureBranch(file: string) {
 
 function checkJs(file: string, content: string) {
   const inPlatform = inPlatformTree(file) || isSystem(file)
+  const inFileViewer = file.startsWith(FILE_VIEWER)
   if (
     !inPlatform &&
+    !inFileViewer &&
     !content.includes('platform') &&
     !/\(product\)\/_(?:lib|fixtures|styles)\//.test(content) &&
     !content.includes('@sim/emcn') &&
@@ -1312,6 +1317,12 @@ function checkJs(file: string, content: string) {
         )
       }
     }
+    if (inFileViewer && authoredCopy && (handRole(node) === 'alert' || isInlineNotice(node)))
+      report(
+        'alert-owner',
+        location(node),
+        'A file fills its page: raise a failure through FailureNotice, show a file it cannot draw as PreviewError, and put an action in the control bar through FileControls'
+      )
     if (inPlatform && authoredCopy && isUnownedLoadFailure(node))
       reportFileOnce(
         'failure-owner',

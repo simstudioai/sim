@@ -1,11 +1,20 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react'
 import {
   INITIAL_TEXT_EDITOR_CONTENT_STATE,
   type SyncTextEditorContentStateOptions,
   textEditorContentReducer,
 } from '@/components/file-viewer/text-editor-state'
+import type { SaveConflict } from '@/components/file-viewer/types'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { toast } from '@/lib/toast/sink'
 import { saveBlob } from '@/lib/uploads/client/download'
@@ -54,6 +63,8 @@ interface UseEditableFileContentOptions {
   onDirtyChange?: (isDirty: boolean) => void
   /** `retry` is this instance's own `saveImmediately`, passed alongside an `'error'` status so a caller-side retry never depends on a shared, remount-able ref. */
   onSaveStatusChange?: (status: SaveStatus, retry?: () => Promise<void>) => void
+  /** Reports a conflict as it starts and ends, and again when the reader saves during one. */
+  onSaveConflictChange?: (conflict: SaveConflict | null) => void
   /** Receives why a save was refused, for callers whose server checks the content itself. */
   onSaveError?: (error: unknown) => void
   saveRef?: React.MutableRefObject<(() => Promise<void>) | null>
@@ -92,10 +103,6 @@ interface EditableFileContent {
   saveStatus: SaveStatus
   saveImmediately: () => Promise<void>
   isDirty: boolean
-  hasConflict: boolean
-  isReloading: boolean
-  reloadLatestContent: () => Promise<void>
-  downloadDraft: () => void
   acceptedBaselineContent?: string
 }
 
@@ -167,6 +174,7 @@ export function useEditableFileContent({
   isAgentEditing,
   onDirtyChange,
   onSaveStatusChange,
+  onSaveConflictChange,
   onSaveError,
   saveRef,
   discardRef,
@@ -175,6 +183,7 @@ export function useEditableFileContent({
 }: UseEditableFileContentOptions): EditableFileContent {
   const onDirtyChangeRef = useRef(onDirtyChange)
   const onSaveStatusChangeRef = useRef(onSaveStatusChange)
+  const onSaveConflictChangeRef = useRef(onSaveConflictChange)
   const onSaveErrorRef = useRef(onSaveError)
 
   /**
@@ -230,19 +239,19 @@ export function useEditableFileContent({
   const everStreamed = baseline.everStreamed || isStreamObserved
   const sourceChanged =
     baseline.source !== fetchedContent || baseline.normalizer !== normalizeBaseline
-  if (sourceChanged || everStreamed !== baseline.everStreamed) {
+  /** Paired with the record's version in the same render, so old text never adopts a new version. */
+  const baselineContent = !sourceChanged
+    ? baseline.content
+    : fetchedContent !== undefined && normalizeBaseline && !everStreamed
+      ? normalizeBaseline(fetchedContent)
+      : fetchedContent
+  if (sourceChanged || everStreamed !== baseline.everStreamed)
     setBaseline({
       source: fetchedContent,
       normalizer: normalizeBaseline,
       everStreamed,
-      content: sourceChanged
-        ? fetchedContent !== undefined && normalizeBaseline && !everStreamed
-          ? normalizeBaseline(fetchedContent)
-          : fetchedContent
-        : baseline.content,
+      content: baselineContent,
     })
-  }
-  const baselineContent = baseline.content
   const everStreamedRef = useRef(everStreamed)
 
   const updateContent = useUpdateWorkspaceFileContent()
@@ -297,6 +306,7 @@ export function useEditableFileContent({
     everStreamedRef.current = everStreamed
     onDirtyChangeRef.current = onDirtyChange
     onSaveStatusChangeRef.current = onSaveStatusChange
+    onSaveConflictChangeRef.current = onSaveConflictChange
     onSaveErrorRef.current = onSaveError
     updateContentRef.current = updateContent
     streamActiveRef.current = isAgentStreamActive
@@ -362,7 +372,7 @@ export function useEditableFileContent({
 
   const {
     saveStatus: autosaveStatus,
-    saveImmediately,
+    saveImmediately: saveNow,
     isDirty,
     discard,
   } = useAutosave({
@@ -377,7 +387,8 @@ export function useEditableFileContent({
     onDiscardCorrectionFailed: () =>
       toast.error(`Failed to discard changes to "${file.name}". They may still be saved.`),
   })
-  const saveStatus = hasConflict ? 'error' : autosaveStatus
+  /** A conflict holds saving back; the save it refused is not a failure to retry. */
+  const saveStatus = hasConflict ? 'idle' : autosaveStatus
 
   const reloadLatestContent = useCallback(async () => {
     if (streamActiveRef.current)
@@ -419,6 +430,21 @@ export function useEditableFileContent({
     )
   }, [file.name])
 
+  const conflict = useMemo<SaveConflict | null>(
+    () => (hasConflict ? { downloadDraft, discardDraft: reloadLatestContent } : null),
+    [hasConflict, downloadDraft, reloadLatestContent]
+  )
+
+  useEffect(() => {
+    onSaveConflictChangeRef.current?.(conflict)
+  }, [conflict])
+  useEffect(() => () => onSaveConflictChangeRef.current?.(null), [])
+
+  const saveImmediately = useCallback(async () => {
+    if (conflict) onSaveConflictChangeRef.current?.({ ...conflict })
+    else await saveNow()
+  }, [conflict, saveNow])
+
   // When the client can't autosave it isn't the durability owner: the collaborative editor holds
   // `canAutosave` permanently false because the relay persists the doc server-side (debounced + on
   // last-disconnect), so `savedContent` never advances and raw `isDirty` would latch true after any
@@ -431,11 +457,8 @@ export function useEditableFileContent({
   }, [isDirtyForCaller])
 
   useEffect(() => {
-    onSaveStatusChangeRef.current?.(
-      saveStatus,
-      saveStatus === 'error' && !hasConflict ? saveImmediately : undefined
-    )
-  }, [saveStatus, saveImmediately, hasConflict])
+    onSaveStatusChangeRef.current?.(saveStatus, saveStatus === 'error' ? saveNow : undefined)
+  }, [saveStatus, saveNow])
 
   useEffect(() => {
     if (!saveRef) return
@@ -478,10 +501,6 @@ export function useEditableFileContent({
     saveStatus,
     saveImmediately,
     isDirty: isDirtyForCaller,
-    hasConflict,
-    isReloading: reloadContent.isPending,
-    reloadLatestContent,
-    downloadDraft,
     acceptedBaselineContent,
   }
 }
