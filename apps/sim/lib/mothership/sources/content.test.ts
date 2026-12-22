@@ -25,6 +25,13 @@ describe('withoutSecrets', () => {
     ["db_password='it\\'s' next", 'db_password=[REDACTED] next'],
     ['{"token": "a\\"b"}', '{"token": [REDACTED]}'],
     ['curl -H "x: bearer abcdef0123456789abcdef"', 'curl -H "x: [REDACTED]"'],
+    /** camelCase names, as in code or unquoted config. */
+    ['dbPassword=hunter2', 'dbPassword=[REDACTED]'],
+    ['secretKey: abc123', 'secretKey: [REDACTED]'],
+    ["{ privateKey: 'xyz', next: 1 }", '{ privateKey: [REDACTED], next: 1 }'],
+    ['const accessToken = abc', 'const accessToken = [REDACTED]'],
+    /** Temporary AWS keys, as well as long-term ones. */
+    ['key ASIAABCDEFGHIJKLMNOP here', 'key [REDACTED] here'],
   ])('takes the value out of %s', (text, expected) => {
     expect(withoutSecrets(text)).toBe(expected)
   })
@@ -38,6 +45,9 @@ describe('withoutSecrets', () => {
     'https://example.com:8080/path',
     'Never log bearer tokens/credentials',
     'the bearer responsibilities',
+    'primaryKey: id',
+    'monkey: banana',
+    'sortKey=name',
   ])('leaves %s as it is', (text) => {
     expect(withoutSecrets(text)).toBe(text)
   })
@@ -51,6 +61,8 @@ describe('withoutSecrets', () => {
     'key_'.repeat(40_000),
     '"a'.repeat(80_000),
     'x://a:'.repeat(30_000),
+    'a.'.repeat(500_000),
+    'aKey'.repeat(60_000),
   ])('takes time in proportion to the text, however it is made', (text) => {
     const startedAt = performance.now()
     expect(withoutSecrets(text)).toBe(text)
@@ -74,6 +86,12 @@ describe('partsOf', () => {
     expect(parts.slice(0, -1).every((part) => part.endsWith('\n'))).toBe(true)
     expect(parts.join('').length).toBeLessThanOrEqual(1_000_000)
     expect(parts.at(-1)).toMatch(/\[The rest is too long to keep\]$/)
+  })
+
+  /** The text was cut though what is left after redaction fits, so it still says so. */
+  it('says a document was cut short when redaction leaves it shorter than the cut', () => {
+    const parts = partsOf(`TOKEN=${'x'.repeat(1_100_000)}`)
+    expect(parts.join('')).toBe('TOKEN=[REDACTED]\n[The rest is too long to keep]')
   })
 
   /** Read only up to the cut, the first characters of a key there would be kept as text. */

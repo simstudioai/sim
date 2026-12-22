@@ -6,7 +6,8 @@ export const TOKEN_PATTERNS: readonly RegExp[] = [
   /\bgithub_pat_[A-Za-z0-9_]{40,}/,
   /\bglpat-[A-Za-z0-9_-]{20,}/,
   /\bxox[abposre]-[A-Za-z0-9-]{10,}/,
-  /\bAKIA[0-9A-Z]{16}\b/,
+  /** Long-term access keys, and the temporary ones STS issues. */
+  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/,
   /\bAIza[0-9A-Za-z_-]{35}/,
   /\bhf_[A-Za-z0-9]{30,}/,
   /\bnpm_[A-Za-z0-9]{36}/,

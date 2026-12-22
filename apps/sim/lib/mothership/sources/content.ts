@@ -26,6 +26,11 @@ const SECRETS: ReadonlyArray<[pattern: RegExp, replacement: string]> = [
     /\b(?=[a-z0-9]*_)(?=(?:[a-z0-9]+_)*(?:password|passwd|pwd|secret|token|key|credentials?)(?![a-z0-9]))([a-z0-9_]+[ \t]*[=:][ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"',}]+)/gi,
     `$1${REDACTED}`,
   ],
+  /** The same in a camelCase name, as in code or unquoted config: `dbPassword`, `secretKey`. */
+  [
+    /\b(?=(?:[a-z][a-zA-Z0-9]*(?:Password|Passwd|Pwd|Secret|Token|Credentials?|(?:Api|Private|Access|Secret|Signing|Client)Key)|(?:api|private|access|secret|signing|client)Key)(?![a-zA-Z0-9]))([a-z][a-zA-Z0-9]*[ \t]*[=:][ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"',}]+)/g,
+    `$1${REDACTED}`,
+  ],
   /** A quoted key, as in JSON or YAML: `"token": "…"`. */
   [
     /((["'])(?=[a-z0-9_-]*(?:password|passwd|secret|token|api[_-]?key|private[_-]?key|access[_-]?key|credentials?))[a-z0-9_-]+\2[ \t]*:[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s,}\]]+)/gi,
@@ -35,8 +40,11 @@ const SECRETS: ReadonlyArray<[pattern: RegExp, replacement: string]> = [
     /\b((?:password|passwd|pwd|api[ _-]?key|access[ _-]?token|client[ _-]?secret)["']?[ \t]*[=:][ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"'&]+)/gi,
     `$1${REDACTED}`,
   ],
-  /** The password in an address: `postgres://user:…@host`. */
-  [/\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)[^\s@/]+@/gi, `$1${REDACTED}@`],
+  /**
+   * The password in an address: `postgres://user:…@host`. It starts only where a run of scheme
+   * characters starts, so a long run of them is scanned once, not once from each of its letters.
+   */
+  [/(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)[^\s@/]+@/gi, `$1${REDACTED}@`],
   [/([?&](?:token|key|sig|signature|secret|code)=)[^\s&#]+/gi, `$1${REDACTED}`],
 ]
 
@@ -59,12 +67,21 @@ export const MAX_READ_CHARACTERS = PART_LENGTH * MAX_PARTS + CUT_MARGIN
  */
 export function partsOf(text: string): string[] {
   const kept = truncateAtCodePoint(text, MAX_READ_CHARACTERS, '')
-  return splitContent(withoutSecrets(sanitizeForJsonb(kept)))
+  return splitContent(withoutSecrets(sanitizeForJsonb(kept)), kept.length < text.length)
 }
 
-/** Cuts text into parts at line ends where it can, and never through a character. */
-function splitContent(text: string): string[] {
-  const whole = truncateAtCodePoint(text, PART_LENGTH * MAX_PARTS - CUT_NOTE.length, CUT_NOTE)
+/**
+ * Cuts text into parts at line ends where it can, and never through a character. Text cut before
+ * it got here says so too, though redaction may have left it short of the limit.
+ */
+function splitContent(text: string, isCut: boolean): string[] {
+  const limit = PART_LENGTH * MAX_PARTS - CUT_NOTE.length
+  const whole =
+    text.length > limit
+      ? truncateAtCodePoint(text, limit, CUT_NOTE)
+      : isCut
+        ? `${text}${CUT_NOTE}`
+        : text
   const parts: string[] = []
   for (let start = 0; start < whole.length;) {
     const window = whole.slice(start, start + PART_LENGTH)
