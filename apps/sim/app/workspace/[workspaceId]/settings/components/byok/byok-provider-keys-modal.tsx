@@ -84,22 +84,16 @@ export function BYOKProviderKeysModal({
           </p>
         )}
       </ChipModalBody>
-      <ChipModalFooter
-        onCancel={close}
-        hideCancel={!capabilities.add}
-        primaryAction={
-          capabilities.add
-            ? {
-                label: 'Add key',
-                onClick: onAddKey,
-                disabled: atCapacity,
-              }
-            : {
-                label: 'Close',
-                onClick: close,
-              }
-        }
-      />
+      {capabilities.add && (
+        <ChipModalFooter
+          onCancel={close}
+          primaryAction={{
+            label: 'Add key',
+            onClick: onAddKey,
+            disabled: atCapacity,
+          }}
+        />
+      )}
     </ChipModal>
   )
 }

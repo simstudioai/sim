@@ -231,10 +231,7 @@ export function Copilot() {
           </ChipModalField>
         </ChipModalBody>
         <ChipModalFooter
-          onCancel={() => {
-            setShowNewKeyDialog(false)
-            setNewKey(null)
-          }}
+          hideCancel
           primaryAction={{
             label: 'Done',
             onClick: () => {

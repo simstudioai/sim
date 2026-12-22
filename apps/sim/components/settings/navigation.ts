@@ -415,7 +415,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Permission groups',
     icon: ShieldCheck,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/access-control',
     unified: {
       id: 'access-control',
       description: 'Manage permission groups across your organization.',
@@ -430,7 +429,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Audit logs',
     icon: ClipboardList,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/audit-logs',
     unified: {
       id: 'audit-logs',
       description: 'Review activity and changes across your organization.',
@@ -445,7 +443,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Workspace forks',
     icon: Shuffle,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/forks',
     unified: {
       id: 'forks',
       description: 'Fork this workspace and sync changes with its parent.',
@@ -630,7 +627,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Sandboxes',
     icon: CodeIcon,
-    docsLink: 'https://docs.sim.ai/workflows/blocks/function',
     unified: {
       id: 'sandboxes',
       description: 'Install Python or npm packages for Function blocks to import.',
@@ -719,7 +715,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Security',
     icon: Lock,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/security',
     unified: {
       id: 'security',
       description:
@@ -735,7 +730,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Data retention',
     icon: Database,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/data-retention',
     unified: {
       id: 'data-retention',
       description: 'Control data retention and PII redaction.',
@@ -750,7 +744,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Data drains',
     icon: Upload,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/data-drains',
     unified: {
       id: 'data-drains',
       description: 'Stream your logs and events to external destinations.',
@@ -765,7 +758,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Custom blocks',
     icon: HexSimple,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/custom-blocks',
     unified: {
       id: 'custom-blocks',
       description: 'Publish workflows as reusable blocks for your organization.',

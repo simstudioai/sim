@@ -526,31 +526,19 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                   ) : null}
                 </UploadPreviewButton>
               </DropZone>
-              <div className='flex gap-2'>
+              {iconUrl && (
                 <Button
                   type='button'
-                  variant='outline'
+                  variant='ghost'
                   size='sm'
-                  onClick={iconUpload.handleThumbnailClick}
+                  onClick={iconUpload.handleRemove}
+                  aria-label='Remove icon'
                   disabled={iconUpload.isUploading || !canManageBlock}
-                  className='text-small'
+                  className='text-[var(--text-icon)]'
                 >
-                  {iconUrl ? 'Change' : 'Upload'}
+                  <X className='size-[14px]' />
                 </Button>
-                {iconUrl && (
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='sm'
-                    onClick={iconUpload.handleRemove}
-                    aria-label='Remove icon'
-                    disabled={iconUpload.isUploading || !canManageBlock}
-                    className='text-small text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  >
-                    <X className='size-[14px]' />
-                  </Button>
-                )}
-              </div>
+              )}
               <input
                 ref={iconUpload.fileInputRef}
                 type='file'
