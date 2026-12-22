@@ -7,6 +7,7 @@ import {
   DashboardMetric,
   scrollFadeAttributes,
   scrollFadeClass,
+  Spinner,
   Table,
   TableBody,
   TableCell,
@@ -15,7 +16,6 @@ import {
   TableRow,
   useScrollEdges,
 } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
 import { formatDuration, formatRelativeTime } from '@sim/utils/formatting'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -186,7 +186,7 @@ interface FreshnessProps {
 function Freshness({ run, loading }: FreshnessProps) {
   const line = loading
     ? {
-        lead: <Loader animate className='size-[14px] text-[var(--text-icon)]' />,
+        lead: <Spinner />,
         text: 'Loading run...',
       }
     : freshnessLine(run)

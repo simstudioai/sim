@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { cn } from '@sim/emcn'
-import { CircleCheck, Loader } from '@sim/emcn/icons'
+import { cn, Spinner } from '@sim/emcn'
+import { CircleCheck } from '@sim/emcn/icons'
 import type { GleanImportReport, GleanImportRun } from '@/lib/api/contracts/glean-import'
 import { countLabel } from '@/lib/core/utils/count-label'
 import {
@@ -33,13 +33,7 @@ function ProgressRows({ rows }: ProgressRowsProps) {
           {state === 'done' ? (
             <CircleCheck className='size-[14px] shrink-0 text-[var(--brand-blue)]' />
           ) : (
-            <Loader
-              animate={state === 'going'}
-              className={cn(
-                'size-[14px] shrink-0 text-[var(--text-icon)]',
-                state === 'waiting' && 'invisible'
-              )}
-            />
+            <Spinner className={cn(state === 'waiting' && 'invisible')} />
           )}
           <span className='min-w-0 flex-1'>{label}</span>
           <span className='shrink-0 text-right text-[var(--text-muted)] max-sm:max-w-[50%]'>
@@ -70,9 +64,7 @@ export function ScanningView({ run, sections, account }: ScanningViewProps) {
           className='flex items-start gap-2 text-sm text-pretty text-[var(--text-body)]'
           role='status'
         >
-          {!isPaused && (
-            <Loader animate className='mt-[3px] size-[14px] shrink-0 text-[var(--text-icon)]' />
-          )}
+          {!isPaused && <Spinner className='mt-[3px]' />}
           Nothing is copied yet. This can take a few minutes, and you can leave this page.
         </p>
         <ProgressRows

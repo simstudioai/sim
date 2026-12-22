@@ -32,7 +32,7 @@ vi.mock('@sim/emcn', () => ({
       {endAdornment}
     </div>
   ),
-  Loader: () => <span data-testid='loader' />,
+  Spinner: () => <span data-testid='spinner' />,
   Tooltip: {
     Root: ({ children }: { children?: ReactNode }) => children,
     Trigger: ({ children }: { children?: ReactNode }) => children,

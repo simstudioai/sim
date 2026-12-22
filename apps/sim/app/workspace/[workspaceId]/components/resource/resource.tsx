@@ -23,7 +23,7 @@ import {
   chipDropTargetSurfaceClass,
   chipHoverSurfaceClass,
   cn,
-  Loader,
+  Spinner,
 } from '@sim/emcn'
 import { ChevronLeft, ChevronRight, MoreHorizontal, Pin } from '@sim/emcn/icons'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -496,9 +496,7 @@ const ResourceTable = memo(function ResourceTable({
         {showEmptyState ? <div className='flex min-h-0 flex-1 flex-col'>{emptyState}</div> : null}
         {hasMore && (
           <div ref={loadMoreRef} className='flex items-center justify-center py-3'>
-            {isLoadingMore && (
-              <Loader className='size-[16px] text-[var(--text-secondary)]' animate />
-            )}
+            {isLoadingMore && <Spinner />}
           </div>
         )}
       </div>

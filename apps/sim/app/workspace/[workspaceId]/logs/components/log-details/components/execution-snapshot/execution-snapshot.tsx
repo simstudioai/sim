@@ -12,7 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Duplicate,
-  Loader,
+  Spinner,
 } from '@sim/emcn'
 import { CircleAlert } from '@sim/emcn/icons'
 import { createPortal } from 'react-dom'
@@ -92,7 +92,7 @@ export function ExecutionSnapshot({
           style={{ height, width }}
         >
           <div className='flex items-center gap-2 text-[var(--text-secondary)]'>
-            <Loader className='size-[16px]' animate />
+            <Spinner />
             <span className='text-small'>Loading run snapshot...</span>
           </div>
         </div>
@@ -120,7 +120,7 @@ export function ExecutionSnapshot({
           style={{ height, width }}
         >
           <div className='flex items-center gap-2 text-[var(--text-secondary)]'>
-            <Loader className='size-[16px]' animate />
+            <Spinner />
             <span className='text-small'>Loading run snapshot...</span>
           </div>
         </div>

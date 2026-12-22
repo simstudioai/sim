@@ -10,8 +10,9 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   cn,
+  Spinner,
 } from '@sim/emcn'
-import { Loader, RefreshCw, X } from '@sim/emcn/icons'
+import { RefreshCw, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
 import {
@@ -188,7 +189,7 @@ export function AddDocumentsModal({ open, onOpenChange, knowledgeBaseId }: AddDo
                     </span>
                     <div className='flex shrink-0 items-center gap-1'>
                       {isProcessing ? (
-                        <Loader className='size-4 text-[var(--text-muted)]' animate />
+                        <Spinner />
                       ) : (
                         <>
                           {isFailed && (

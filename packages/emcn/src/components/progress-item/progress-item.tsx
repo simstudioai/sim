@@ -1,7 +1,8 @@
 import { forwardRef, type HTMLAttributes } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { Check, Loader, Square, TriangleAlert, X } from '../../icons'
+import { Check, Square, TriangleAlert, X } from '../../icons'
 import { cn } from '../../lib/cn'
+import { Spinner } from '../spinner/spinner'
 
 const progressItemVariants = cva('flex items-start gap-2.5 px-3 py-3 text-[12px]', {
   variants: {
@@ -23,7 +24,7 @@ function StatusIcon({ status }: { status: ProgressStatus }) {
     return <Check className={cn(ICON_CLASS, 'text-[var(--badge-success-text)]')} />
   if (status === 'error')
     return <TriangleAlert className={cn(ICON_CLASS, 'text-[var(--text-error)]')} />
-  return <Loader animate className={cn(ICON_CLASS, 'text-[var(--text-icon)]')} />
+  return <Spinner className='mt-px' />
 }
 
 interface ProgressItemProps

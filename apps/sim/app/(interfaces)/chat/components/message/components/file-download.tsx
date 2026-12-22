@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, Download, Loader } from '@sim/emcn'
+import { Button, Download, Spinner } from '@sim/emcn'
 import { DefaultFileIcon, Music } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { sleep } from '@sim/utils/helpers'
@@ -181,7 +181,7 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
         </div>
         <div className='shrink-0'>
           {isDownloading ? (
-            <Loader className='size-3.5' animate />
+            <Spinner />
           ) : (
             <Download className='size-3.5 opacity-0 transition-opacity group-hover:opacity-100' />
           )}
@@ -256,11 +256,7 @@ export function ChatFileDownloadAll({ files }: ChatFileDownloadAllProps) {
         disabled={isDownloading}
         className='p-0'
       >
-        {isDownloading ? (
-          <Loader className='size-3' animate />
-        ) : (
-          <Download className='size-3' strokeWidth={2} />
-        )}
+        {isDownloading ? <Spinner /> : <Download className='size-3' strokeWidth={2} />}
       </Button>
       {failedCount > 0 && (
         <p role='alert' className='text-xs text-[var(--text-error)]'>

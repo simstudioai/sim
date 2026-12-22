@@ -1,8 +1,8 @@
 'use client'
 
 import { useId, useRef, useState } from 'react'
-import { Badge, Chip, cn } from '@sim/emcn'
-import { Loader, Users } from '@sim/emcn/icons'
+import { Badge, Chip, cn, Spinner } from '@sim/emcn'
+import { Users } from '@sim/emcn/icons'
 import { format, formatDistanceToNow, isPast } from 'date-fns'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
@@ -179,7 +179,7 @@ function ConnectorCard({
       />
       {connector.accessRewritePending && (
         <span className='flex items-center gap-1 text-caption text-[var(--text-muted)]'>
-          <Loader className='size-3' animate />
+          <Spinner />
           Updating access
         </span>
       )}

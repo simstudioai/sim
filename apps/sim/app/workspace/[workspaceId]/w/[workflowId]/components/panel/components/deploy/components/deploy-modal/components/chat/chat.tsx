@@ -10,8 +10,8 @@ import {
   cn,
   Input,
   Label,
-  Loader,
   Skeleton,
+  Spinner,
   Switch,
   Textarea,
   Tooltip,
@@ -594,7 +594,7 @@ function IdentifierInput({
           />
           {isChecking ? (
             <div className='absolute top-1/2 right-2 -translate-y-1/2'>
-              <Loader className='size-4 text-[var(--text-tertiary)]' animate />
+              <Spinner />
             </div>
           ) : (
             isValid &&

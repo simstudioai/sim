@@ -12,9 +12,9 @@ import {
   Eye,
   Folder,
   FolderPlus,
-  Loader,
   Pencil,
   Plus,
+  Spinner,
   toast,
   Trash,
   Upload,
@@ -2169,7 +2169,7 @@ function FilesContent() {
       <Resource>
         <Resource.Header icon={FILES_HEADER.rootIcon} breadcrumbs={loadingBreadcrumbs} />
         <div className='flex flex-1 items-center justify-center bg-[var(--bg)]'>
-          <Loader className='size-[20px] text-[var(--text-secondary)]' animate />
+          <Spinner />
         </div>
       </Resource>
     )

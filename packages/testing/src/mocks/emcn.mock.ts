@@ -74,4 +74,5 @@ export const emcnMock = {
   useToast: emcnMockFns.mockUseToast,
   ToastProvider: ({ children }: { children?: unknown }): unknown => children ?? null,
   cn: emcnMockFns.mockCn,
+  Spinner: (): null => null,
 }

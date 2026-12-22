@@ -1,7 +1,6 @@
 'use client'
 
-import { cn } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
+import { cn, Spinner } from '@sim/emcn'
 import dynamic from 'next/dynamic'
 import type { ColumnDefinition, WorkflowGroup } from '@/lib/table'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
@@ -64,7 +63,7 @@ const WorkflowSidebarBody = dynamic(
   {
     loading: () => (
       <div className='flex h-full items-center justify-center'>
-        <Loader className='size-5 animate-spin text-[var(--text-tertiary)]' />
+        <Spinner />
       </div>
     ),
   }

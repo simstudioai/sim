@@ -12,6 +12,7 @@ import {
   Input,
   Label,
   OverflowText,
+  Spinner,
   Tooltip,
 } from '@sim/emcn'
 import {
@@ -1356,16 +1357,7 @@ function PreviewEditorContent({
                   <div className='relative h-[160px] overflow-hidden rounded-sm border border-[var(--border)]'>
                     {resolvedIsLoadingChildWorkflow ? (
                       <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                        <div
-                          className='size-[18px] animate-spin rounded-full'
-                          style={{
-                            background:
-                              'conic-gradient(from 0deg, var(--text-tertiary) 0deg 120deg, transparent 120deg 180deg, var(--text-tertiary) 180deg 300deg, transparent 300deg 360deg)',
-                            mask: 'radial-gradient(farthest-side, transparent calc(100% - 1.5px), black calc(100% - 1.5px))',
-                            WebkitMask:
-                              'radial-gradient(farthest-side, transparent calc(100% - 1.5px), black calc(100% - 1.5px))',
-                          }}
-                        />
+                        <Spinner />
                       </div>
                     ) : resolvedChildWorkflowState ? (
                       <>

@@ -1,8 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Badge, Chip, OverflowText } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
+import { Badge, Chip, OverflowText, Spinner } from '@sim/emcn'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { formatMoment } from '@/lib/core/utils/date-display'
 import { AgentSteps } from '@/app/o/[organizationId]/settings/components/glean-import/agent-steps'
@@ -241,7 +240,7 @@ export function ReportView({
           >
             {activity ? (
               <>
-                <Loader animate className='size-[14px]' />
+                <Spinner />
                 {activity}
               </>
             ) : (

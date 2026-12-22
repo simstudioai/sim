@@ -12,8 +12,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-  Loader,
   OverflowText,
+  Spinner,
 } from '@sim/emcn'
 import { ArrowUpRight, MoreHorizontal, Pencil, Pin, Plus } from '@sim/emcn/icons'
 import Link from 'next/link'
@@ -81,7 +81,7 @@ export function CollapsedResourceFlyout({
   if (isLoading) {
     return (
       <DropdownMenuItem disabled>
-        <Loader animate />
+        <Spinner />
         Loading...
       </DropdownMenuItem>
     )

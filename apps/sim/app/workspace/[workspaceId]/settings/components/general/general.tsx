@@ -16,6 +16,7 @@ import {
   cn,
   Input,
   Label,
+  Spinner,
   Switch,
   Tooltip,
 } from '@sim/emcn'
@@ -368,7 +369,7 @@ export function General() {
                     }`}
                   >
                     {isUploadingProfilePicture ? (
-                      <div className='size-4 animate-spin rounded-full border-2 border-white border-t-transparent' />
+                      <Spinner className='text-white' />
                     ) : (
                       <Camera className='size-4 text-white' />
                     )}

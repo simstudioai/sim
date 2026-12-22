@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, DashedDividerLine, FieldDivider, Loader, Tooltip } from '@sim/emcn'
+import { Button, DashedDividerLine, FieldDivider, Spinner, Tooltip } from '@sim/emcn'
 import {
   BookOpen,
   Check,
@@ -592,7 +592,7 @@ export function Editor() {
                       <div className='relative h-[160px] overflow-hidden rounded-sm border border-[var(--border)]'>
                         {isLoadingChildWorkflow ? (
                           <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                            <Loader className='size-5 text-[var(--text-tertiary)]' animate />
+                            <Spinner />
                           </div>
                         ) : childWorkflowState ? (
                           <>

@@ -9,8 +9,8 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   OverflowText,
+  Spinner,
 } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
 import { isApiClientError } from '@/lib/api/client/errors'
 import {
   GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS,
@@ -65,7 +65,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
             className='flex items-center gap-2 px-2 py-6 text-sm text-[var(--text-muted)]'
             role='status'
           >
-            <Loader animate className='size-[14px]' />
+            <Spinner />
             {isStarted ? 'Starting...' : "Looking through your company's Glean links"}
           </p>
         </ChipModalBody>

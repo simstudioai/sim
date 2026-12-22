@@ -1,8 +1,14 @@
 'use client'
 
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
-import { Button, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
+import {
+  Button,
+  cn,
+  scrollFadeAttributes,
+  scrollFadeClass,
+  Spinner,
+  useScrollEdges,
+} from '@sim/emcn'
 import { formatElapsed } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { TranscriptLine } from '@/lib/api/contracts/meetings'
@@ -218,7 +224,7 @@ export function TranscriptList({
           </div>
           {children}
           <div ref={loadMoreRef} className='flex min-h-px items-center justify-center'>
-            {isLoadingMore && <Loader className='my-3 size-[16px]' animate />}
+            {isLoadingMore && <Spinner className='my-3' />}
           </div>
         </div>
       </div>

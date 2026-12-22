@@ -16,9 +16,10 @@ import {
   ChipTextarea,
   cn,
   type ComboboxOption,
+  Spinner,
   toast,
 } from '@sim/emcn'
-import { Loader, X } from '@sim/emcn/icons'
+import { X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
@@ -548,7 +549,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
                       </span>
                       <div className='flex shrink-0 items-center gap-1'>
                         {isProcessing ? (
-                          <Loader className='size-4 text-[var(--text-muted)]' animate />
+                          <Spinner />
                         ) : (
                           <Button
                             aria-label='Remove file'

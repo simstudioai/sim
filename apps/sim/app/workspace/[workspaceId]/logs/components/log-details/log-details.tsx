@@ -28,9 +28,9 @@ import {
   Duplicate,
   Eye,
   handleKeyboardActivation,
-  Loader,
   Redo,
   Search as SearchIcon,
+  Spinner,
   Tooltip,
   useCopyToClipboard,
 } from '@sim/emcn'
@@ -716,7 +716,7 @@ export function LogDetailsContent({
           <div className='mt-3 min-h-0 flex-1 overflow-hidden focus-visible:outline-hidden'>
             {traceContent.status === 'loading' ? (
               <div className='flex h-full items-center justify-center gap-2 px-4 text-[var(--text-tertiary)]'>
-                <Loader className='size-[14px]' animate />
+                <Spinner />
                 <span className='text-sm'>Loading trace...</span>
               </div>
             ) : traceContent.status === 'error' ? (
