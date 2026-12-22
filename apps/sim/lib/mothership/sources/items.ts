@@ -711,8 +711,15 @@ export async function requestItems(itemIds: string[], by: Date): Promise<void> {
   await db.update(item).set(requestBy(by)).where(inArray(item.id, itemIds))
 }
 
-/** Whether an account was seen to reach an item, itself or through its place. */
-export async function isSeenBy(accountId: string, row: SourceItemRow): Promise<boolean> {
+/**
+ * Whether an account was seen to reach an item: itself, or through its place where documents take
+ * their place's access.
+ */
+export async function isSeenBy(
+  provider: SourceProvider,
+  accountId: string,
+  row: SourceItemRow
+): Promise<boolean> {
   const [seen] = await db
     .select({ itemId: observation.itemId })
     .from(observation)
@@ -721,7 +728,7 @@ export async function isSeenBy(accountId: string, row: SourceItemRow): Promise<b
         eq(observation.accountId, accountId),
         or(
           eq(observation.itemId, row.id),
-          row.parentType && row.parentExternalId
+          inheritsAccess(provider) && row.parentType && row.parentExternalId
             ? sql`${observation.itemId} IN (SELECT ${item.id} FROM ${item}
                 WHERE ${item.organizationId} = ${row.organizationId}
                   AND ${item.provider} = ${row.provider}

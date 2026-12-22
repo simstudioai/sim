@@ -261,7 +261,8 @@ async function recheck(account: SourceAccountRow, target: Target, tenants: strin
         (target.workspace
           ? await findLinearIssue(scope, type, target.externalId, target.workspace)
           : undefined)
-      if (row?.deliveredParts && (await isSeenBy(account.id, row))) await makeItemReadAgain(row.id)
+      if (row?.deliveredParts && (await isSeenBy(target.provider, account.id, row)))
+        await makeItemReadAgain(row.id)
     }
   }
 }

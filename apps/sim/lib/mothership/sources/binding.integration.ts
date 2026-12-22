@@ -981,6 +981,20 @@ describe('refreshing one document', () => {
     expect(memory.saved('Acme/app#2')).toBeUndefined()
   })
 
+  it("has nobody's copy read again for someone who sees only its place, where pages have readers of their own", async () => {
+    const theirs = await bind(grace, 'confluence')
+    const mine = await bind(ada, 'confluence')
+    confluence.add({ id: 'plan', readers: [theirs.credentialId] })
+    await list(theirs, mine)
+    await refresh()
+    expect(Object.keys(memory.readableBy(theirs.token))).toEqual(['plan'])
+    expect(memory.placesOf(mine.token)).toEqual(['HR'])
+    const before = confluence.readsBy.length
+    expect(await ask(ada, 'confluence:page:plan')).toEqual({ status: 'not_available' })
+    await refresh()
+    expect(confluence.readsBy.slice(before)).not.toContain(theirs.credentialId)
+  })
+
   it('has a copy that may no longer be kept taken away soon', async () => {
     const mine = await bind(ada, 'confluence')
     const page = confluence.add({ id: 'plan', readers: [mine.credentialId] })
