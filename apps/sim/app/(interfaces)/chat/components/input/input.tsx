@@ -164,8 +164,8 @@ export const ChatInput: React.FC<{
           aria-label='Chat message input'
           onClick={handleContainerClick}
           className={cn(
-            'relative z-10 cursor-text rounded-2xl border border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2',
-            isDragOver && 'border-purple-500'
+            'relative z-10 cursor-text rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2',
+            isDragOver && 'border-[var(--brand-blue)]'
           )}
           onDragEnter={(e) => {
             e.preventDefault()
@@ -211,10 +211,10 @@ export const ChatInput: React.FC<{
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={isDragOver ? 'Drop files here...' : 'Enter a message...'}
+            placeholder={isDragOver ? 'Drop files here' : 'Enter a message'}
             rows={1}
             aria-label='Message'
-            className='m-0 h-auto min-h-[24px] w-full resize-none [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-0 bg-transparent p-1 text-md leading-[24px] text-[var(--text-primary)] caret-[var(--text-primary)] outline-hidden [-ms-overflow-style:none] placeholder:text-[var(--text-muted)] focus-visible:ring-0 focus-visible:ring-offset-0 max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))] md:text-base [&::-webkit-scrollbar]:hidden'
+            className='m-0 h-auto min-h-[24px] w-full resize-none [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-0 bg-transparent p-1 text-sm text-[var(--text-primary)] caret-[var(--text-primary)] outline-hidden [-ms-overflow-style:none] placeholder:text-[var(--text-muted)] focus-visible:ring-0 focus-visible:ring-offset-0 max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))] [&::-webkit-scrollbar]:hidden'
           />
 
           <div className='flex items-center justify-between'>

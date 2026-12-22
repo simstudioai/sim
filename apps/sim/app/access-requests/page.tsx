@@ -16,7 +16,6 @@ import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { getOrganizationSettingsAccess } from '@/lib/organizations/settings-access'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 
 export const metadata: Metadata = {
   title: 'Access requests',
@@ -77,13 +76,7 @@ export default async function AccessRequestsPage({ searchParams }: AccessRequest
     <SettingsHeaderProvider>
       <SettingsHeaderShell meta={toSettingsHeaderMeta(meta)}>
         <SettingsSectionProvider section='requests' meta={meta}>
-          <Suspense
-            fallback={
-              <SettingsEmptyState variant='inline'>
-                <span role='status'>Loading requests...</span>
-              </SettingsEmptyState>
-            }
-          >
+          <Suspense fallback={null}>
             <AccessRequestsSettings
               scope={{ kind: 'organization', organizationId: params.organizationId }}
               reviewOrganizationId={access.isAdmin ? params.organizationId : undefined}

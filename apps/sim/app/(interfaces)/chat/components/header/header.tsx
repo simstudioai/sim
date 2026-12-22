@@ -25,7 +25,7 @@ export function ChatHeader({ chatConfig, starCount }: ChatHeaderProps) {
   return (
     <nav
       aria-label='Chat navigation'
-      className='flex w-full shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-[21px] sm:px-8 sm:pt-[8.5px] md:px-[44px] md:pt-4'
+      className='flex w-full shrink-0 items-center justify-between gap-3 px-4 py-3 md:px-page-inline'
     >
       <div className='min-w-0 flex-1'>
         <div className='flex min-w-0 items-center gap-3'>

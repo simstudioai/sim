@@ -1,7 +1,7 @@
 'use client'
 
 import type { Ref, RefObject } from 'react'
-import { Button } from '@sim/emcn'
+import { Chip } from '@sim/emcn'
 import { ArrowDown } from '@sim/emcn/icons'
 import {
   type ChatMessage,
@@ -43,8 +43,10 @@ export function ChatMessageContainer({
         <div className='mx-auto max-w-3xl px-3 pt-4 pb-4 md:px-4 md:pt-10 md:pb-20'>
           {messages.length === 0 ? (
             <div className='flex flex-col items-center justify-center py-10'>
-              <div className='space-y-2 text-center'>
-                <h3 className='text-lg text-[var(--text-primary)]'>How can I help you today?</h3>
+              <div className='flex flex-col gap-0.5 text-center'>
+                <h3 className='text-lg font-medium tracking-[-0.02em] text-[var(--text-primary)]'>
+                  How can I help you today?
+                </h3>
                 <p className='text-sm text-[var(--text-muted)]'>
                   {chatConfig?.description || 'Ask me anything.'}
                 </p>
@@ -74,14 +76,14 @@ export function ChatMessageContainer({
 
       {showScrollButton && (
         <div className='absolute bottom-4 left-1/2 z-20 -translate-x-1/2 md:bottom-16'>
-          <Button
+          <Chip
+            variant='border-shadow'
+            shape='round'
+            iconOnly
+            leftIcon={ArrowDown}
+            aria-label='Scroll to bottom'
             onClick={scrollToBottom}
-            size='sm'
-            className='gap-1 rounded-full px-3 shadow-medium'
-          >
-            <ArrowDown className='size-3.5' />
-            <span className='sr-only'>Scroll to bottom</span>
-          </Button>
+          />
         </div>
       )}
     </div>

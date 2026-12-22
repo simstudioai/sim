@@ -28,7 +28,7 @@ export function InvitationDisclosure({
       className={
         auth
           ? 'au:space-y-3 au:text-left au:text-[var(--auth-primary)] au:text-control'
-          : 'space-y-3 text-left text-small text-[var(--text-body)]'
+          : 'space-y-3 text-left text-sm text-[var(--text-body)]'
       }
     >
       {outcome === 'will-join' && (

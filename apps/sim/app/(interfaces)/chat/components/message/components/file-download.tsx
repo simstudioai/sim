@@ -139,14 +139,14 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
 
   const renderIcon = () => {
     if (isAudioFile(file.type, file.name)) {
-      return <Music className='size-4 text-purple-500' />
+      return <Music className='size-4 text-[var(--text-icon)]' />
     }
     if (isImageFile(file.type)) {
       const ImageIcon = DefaultFileIcon
-      return <ImageIcon className='size-5' />
+      return <ImageIcon className='size-4 text-[var(--text-icon)]' />
     }
     const DocumentIcon = getDocumentIcon(file.type, file.name)
-    return <DocumentIcon className='size-5' />
+    return <DocumentIcon className='size-4 text-[var(--text-icon)]' />
   }
 
   return (
@@ -156,7 +156,7 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
           src={fileUrl}
           alt={file.name}
           loading='lazy'
-          className='max-h-[480px] max-w-full rounded-lg object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10'
+          className='max-h-[480px] max-w-full rounded-lg object-contain outline outline-1 -outline-offset-1 outline-[var(--border)]'
           onError={() => setFailedPreviewUrl(fileUrl)}
         />
       )}
@@ -168,19 +168,19 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
       >
         <div className='flex size-8 shrink-0 items-center justify-center'>{renderIcon()}</div>
         <div className='min-w-0 flex-1 text-left'>
-          <div className='w-[100px] truncate text-xs'>{file.name}</div>
-          <div className='text-micro text-[var(--text-muted)]'>{formatFileSize(file.size)}</div>
+          <div className='w-[100px] truncate text-sm'>{file.name}</div>
+          <div className='text-caption text-[var(--text-muted)]'>{formatFileSize(file.size)}</div>
         </div>
         <div className='shrink-0'>
           {isDownloading ? (
             <Spinner />
           ) : (
-            <Download className='size-3.5 opacity-0 transition-opacity group-hover:opacity-100' />
+            <Download className='size-[14px] text-[var(--text-icon)] opacity-0 transition-opacity group-hover:opacity-100' />
           )}
         </div>
       </Button>
       {downloadError && (
-        <p role='alert' className='text-xs text-[var(--text-error)]'>
+        <p role='alert' className='text-caption text-[var(--text-error)]'>
           {downloadError.directUrl ? (
             <>
               Failed to download automatically.{' '}
@@ -245,13 +245,13 @@ export function ChatFileDownloadAll({ files }: ChatFileDownloadAllProps) {
         aria-label='Download all files'
         variant='ghost'
         onClick={handleDownloadAll}
+        size='icon-sm'
         disabled={isDownloading}
-        className='p-0'
       >
-        {isDownloading ? <Spinner /> : <Download className='size-3' strokeWidth={2} />}
+        {isDownloading ? <Spinner /> : <Download className='size-[14px]' />}
       </Button>
       {failedCount > 0 && (
-        <p role='alert' className='text-xs text-[var(--text-error)]'>
+        <p role='alert' className='text-caption text-[var(--text-error)]'>
           Failed to download {failedCount} {failedCount === 1 ? 'file' : 'files'}. Try downloading
           them individually.
         </p>

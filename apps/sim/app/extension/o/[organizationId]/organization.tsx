@@ -155,7 +155,7 @@ function ExtensionOrganizationChat({
           onNavigateToChat: selectChat,
           onSubmitted: () => setSubmittedMode(requestMode),
           header: (
-            <header className='flex h-12 shrink-0 items-center justify-between gap-3 px-4 text-small'>
+            <header className='flex h-12 shrink-0 items-center justify-between gap-3 px-4 text-sm'>
               <OverflowText label={context.organization.name} className='flex-1' />
               {selectedChatId && (
                 <ChipLink

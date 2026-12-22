@@ -16,7 +16,7 @@ export function LinkDraft({ organization }: LinkDraftProps) {
     const initial = consumeLinkDraft()
     setUrl((current) => current ?? initial)
   }, [])
-  if (closed) return <main className='grid h-dvh place-items-center text-small'>Draft closed.</main>
+  if (closed) return <main className='grid h-dvh place-items-center text-sm'>Draft closed.</main>
   if (url === undefined) return null
   return (
     <SimLinkModal

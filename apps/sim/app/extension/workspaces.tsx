@@ -31,7 +31,7 @@ export function ExtensionWorkspaces({ openInApp }: ExtensionWorkspacesProps) {
       ref={setScrollElement}
       {...scrollFadeAttributes(scrollEdges)}
       className={cn(
-        'h-dvh overflow-y-auto bg-[var(--bg)] p-4 text-small text-[var(--text-body)]',
+        'h-dvh overflow-y-auto bg-[var(--bg)] p-4 text-sm text-[var(--text-body)]',
         scrollFadeClass
       )}
     >

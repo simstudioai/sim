@@ -1,14 +1,14 @@
-import { chipContentLabelClass, chipVariants, cn } from '@sim/emcn'
+import { ReturnHomeLink } from '@/components/status-page/return-home-link'
 
 export function ResumeExecutionUnavailable() {
   return (
     <div className='flex flex-1 items-center justify-center p-6'>
       <div className='max-w-[400px] text-center'>
-        <h1 className='mb-2 text-xl text-[var(--text-primary)]'>Execution not found</h1>
-        <p className='mb-6 text-sm text-[var(--text-secondary)]'>It may have already completed.</p>
-        <a href='/' className={chipVariants({ variant: 'border' })}>
-          <span className={cn(chipContentLabelClass, 'flex-1')}>Return home</span>
-        </a>
+        <h1 className='mb-2 text-lg font-medium tracking-[-0.02em] text-[var(--text-primary)]'>
+          Execution not found
+        </h1>
+        <p className='mb-6 text-sm text-[var(--text-muted)]'>It may have already completed.</p>
+        <ReturnHomeLink />
       </div>
     </div>
   )

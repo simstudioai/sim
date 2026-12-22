@@ -4,7 +4,7 @@ import { LogoShell } from '@/components/logo-shell'
 import { ReturnHomeLink } from '@/components/status-page/return-home-link'
 
 export const metadata: Metadata = {
-  title: 'Page Not Found',
+  title: 'Page not found',
   robots: { index: false, follow: true },
 }
 

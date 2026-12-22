@@ -125,8 +125,8 @@ export const ClientChatMessage = memo(function ClientChatMessage({
 
           {hasContent && (
             <div className='flex justify-end'>
-              <div className='max-w-[90%] min-w-0 rounded-3xl bg-[var(--surface-3)] px-4 py-3 md:max-w-[80%]'>
-                <div className='text-base leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-[var(--text-primary)]'>
+              <div className='max-w-[90%] min-w-0 rounded-md bg-[var(--surface-5)] px-2 py-[5px] md:max-w-[80%]'>
+                <div className='text-sm [overflow-wrap:anywhere] whitespace-pre-wrap text-[var(--text-primary)]'>
                   {isJsonObject ? (
                     <pre className='overflow-x-auto'>
                       {JSON.stringify(message.content, null, 2)}
@@ -158,7 +158,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
                 />
               )}
               {hasContent && (
-                <div className='min-w-0 text-base [overflow-wrap:anywhere]'>
+                <div className='min-w-0 text-sm [overflow-wrap:anywhere]'>
                   {isJsonObject ? (
                     <pre className='overflow-x-auto text-[var(--text-primary)]'>
                       {JSON.stringify(cleanTextContent, null, 2)}

@@ -8,7 +8,7 @@ export function InterfacesSupportFooter() {
       Need help?{' '}
       <a
         href={`mailto:${SIM_SUPPORT_EMAIL}`}
-        className='text-[var(--text-muted)] underline-offset-4 transition-colors hover:text-[var(--text-body)] hover:underline'
+        className='text-[var(--text-muted)] underline-offset-4 transition-colors hover-hover:text-[var(--text-primary)] hover-hover:underline'
       >
         Contact support
       </a>

@@ -15,7 +15,7 @@ function LinkDraftSignIn() {
   const [needsSeparateTab, setNeedsSeparateTab] = useState(false)
   const href = `/login?callbackUrl=${encodeURIComponent(SIM_LINK_DRAFT_PATH)}`
   return (
-    <main className='flex h-dvh flex-col items-center justify-center gap-4 bg-[var(--bg)] p-6 text-center text-small text-[var(--text-body)]'>
+    <main className='flex h-dvh flex-col items-center justify-center gap-4 bg-[var(--bg)] p-6 text-center text-sm text-[var(--text-body)]'>
       <h1 className='text-lg'>Sign in to create a link</h1>
       {needsSeparateTab ? (
         <>
@@ -91,7 +91,7 @@ function PanelSignIn({ expectedUserId }: ExtensionSignInProps) {
     }
   }, [expectedUserId, queryClient, router])
   return (
-    <main className='flex h-dvh flex-col items-center justify-center gap-4 bg-[var(--bg)] p-6 text-center text-small text-[var(--text-body)]'>
+    <main className='flex h-dvh flex-col items-center justify-center gap-4 bg-[var(--bg)] p-6 text-center text-sm text-[var(--text-body)]'>
       <h1 className='text-lg'>Sign in to Sim</h1>
       <ChipLink
         href={newTab ? '/login?callbackUrl=%2Fhome' : '/login?callbackUrl=%2Fextension'}

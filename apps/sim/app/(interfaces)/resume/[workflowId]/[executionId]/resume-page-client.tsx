@@ -24,6 +24,7 @@ import { RefreshCw } from '@sim/emcn/icons'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { ResumeExecutionUnavailable } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-execution-unavailable'
 import {
@@ -127,7 +128,7 @@ function renderStructuredValuePreview(value: unknown) {
           className='max-h-[220px]'
         />
         {truncated && (
-          <p className='mt-1 text-[11px] text-[var(--text-muted)]'>
+          <p className='mt-1 text-caption text-[var(--text-muted)]'>
             Showing {DISPLAY_VALUE_PREVIEW_MAX_CHARS.toLocaleString()} of{' '}
             {prettyPrinted.length.toLocaleString()} characters.
           </p>
@@ -139,11 +140,11 @@ function renderStructuredValuePreview(value: unknown) {
   const { text: stringValue, truncated } = truncateForPreview(String(value))
   return (
     <div className='max-w-full'>
-      <div className='inline-flex max-w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface-5)] px-2 py-1 font-mono text-caption leading-4 [word-break:break-word] [white-space:pre-wrap] text-[var(--text-primary)]'>
+      <div className='inline-flex max-w-full rounded-md border border-[var(--border)] bg-[var(--surface-5)] px-2 py-1 font-mono text-caption leading-4 [word-break:break-word] [white-space:pre-wrap] text-[var(--text-primary)]'>
         {truncated ? `${stringValue}…` : stringValue}
       </div>
       {truncated && (
-        <p className='mt-1 text-[11px] text-[var(--text-muted)]'>
+        <p className='mt-1 text-caption text-[var(--text-muted)]'>
           Showing {DISPLAY_VALUE_PREVIEW_MAX_CHARS.toLocaleString()} of{' '}
           {String(value).length.toLocaleString()} characters.
         </p>
@@ -682,8 +683,8 @@ export default function ResumeExecutionPage({
   if (loadingExecution) {
     return (
       <Tooltip.Provider>
-        <div className='flex flex-1 items-center justify-center p-6'>
-          <span className='text-small text-[var(--text-secondary)]'>Loading...</span>
+        <div className='flex flex-1 p-6'>
+          <LoadingStatus>Loading execution</LoadingStatus>
         </div>
       </Tooltip.Provider>
     )
@@ -692,8 +693,8 @@ export default function ResumeExecutionPage({
   if (executionLoadFailed) {
     if (executionErrorStatus === 401) {
       return (
-        <div className='flex flex-1 items-center justify-center p-6'>
-          <span className='text-small text-[var(--text-secondary)]'>Redirecting to sign in...</span>
+        <div className='flex flex-1 p-6'>
+          <LoadingStatus>Redirecting to sign in</LoadingStatus>
         </div>
       )
     }
@@ -703,8 +704,10 @@ export default function ResumeExecutionPage({
     return (
       <div className='flex flex-1 items-center justify-center p-6'>
         <div className='max-w-[400px] text-center'>
-          <h1 className='mb-2 text-xl text-[var(--text-primary)]'>Failed to load execution</h1>
-          <p className='mb-6 text-sm text-[var(--text-secondary)]'>An unexpected error occurred.</p>
+          <h1 className='mb-2 text-lg font-medium tracking-[-0.02em] text-[var(--text-primary)]'>
+            Failed to load execution
+          </h1>
+          <p className='mb-6 text-sm text-[var(--text-muted)]'>An unexpected error occurred.</p>
           <Chip
             variant='primary'
             disabled={refreshingExecution}
@@ -726,7 +729,9 @@ export default function ResumeExecutionPage({
       <div className='mx-auto w-full max-w-[1200px] px-6 py-8'>
         {/* Header */}
         <div className='mb-8 flex items-center justify-between'>
-          <h1 className='text-[20px] text-[var(--text-primary)]'>Paused execution</h1>
+          <h1 className='text-2xl font-medium tracking-[-0.02em] text-[var(--text-primary)]'>
+            Paused execution
+          </h1>
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
               <Chip
@@ -748,15 +753,13 @@ export default function ResumeExecutionPage({
         {/* Main Layout */}
         <div className='grid grid-cols-[280px_1fr] gap-6'>
           {/* Pause Points List */}
-          <div className='overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
+          <div className='overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]'>
             <div className='border-b border-[var(--border)] px-4 py-3'>
               <Label>Pause points</Label>
             </div>
             <div>
               {pausePoints.length === 0 ? (
-                <div className='px-4 py-8 text-center text-small text-[var(--text-secondary)]'>
-                  No pause points
-                </div>
+                <div className='px-4 py-3 text-sm text-[var(--text-muted)]'>No pause points</div>
               ) : (
                 pausePoints.map((pause) => (
                   <Button
@@ -769,7 +772,7 @@ export default function ResumeExecutionPage({
                     }}
                     className='w-full justify-between rounded-none px-4 py-3'
                   >
-                    <span className='text-small'>{getBlockName(pause)}</span>
+                    <span className='text-sm'>{getBlockName(pause)}</span>
                     <StatusBadge status={pause.resumeStatus} />
                   </Button>
                 ))
@@ -780,28 +783,22 @@ export default function ResumeExecutionPage({
           {/* Detail Panel */}
           <div>
             {loadingDetail && !selectedDetail ? (
-              <div className='flex h-[200px] items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
-                <span className='text-small text-[var(--text-secondary)]'>Loading...</span>
+              <div className='flex h-[200px]'>
+                <LoadingStatus>Loading details</LoadingStatus>
               </div>
             ) : !selectedContextId ? (
-              <div className='flex h-[200px] items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
-                <span className='text-small text-[var(--text-secondary)]'>
-                  Select a pause point
-                </span>
-              </div>
+              <p className='text-sm text-[var(--text-muted)]'>Select a pause point</p>
             ) : !selectedDetail ? (
-              <div className='flex h-[200px] items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
-                <span className='text-small text-[var(--text-secondary)]'>
-                  Failed to load details
-                </span>
-              </div>
+              <p role='alert' className='text-sm text-[var(--text-error)]'>
+                Failed to load details
+              </p>
             ) : (
               <div className='flex flex-col gap-4'>
                 {/* Status Header */}
-                <div className='flex items-center justify-between rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3'>
+                <div className='flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3'>
                   <div>
                     <Label>{getBlockName(selectedDetail.pausePoint)}</Label>
-                    <p className='mt-[2px] text-caption text-[var(--text-muted)]'>
+                    <p className='mt-0.5 text-caption text-[var(--text-muted)]'>
                       Paused at {formatDate(selectedDetail.pausePoint.registeredAt)}
                     </p>
                   </div>
@@ -812,9 +809,9 @@ export default function ResumeExecutionPage({
                 </div>
 
                 {selectedDetail.pausePoint.automaticResumeWaitingReason && (
-                  <div className='rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3'>
+                  <div className='rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3'>
                     <Label>Waiting to resume automatically</Label>
-                    <p className='mt-1 text-small text-[var(--text-secondary)]'>
+                    <p className='mt-1 text-sm text-[var(--text-muted)]'>
                       {selectedDetail.pausePoint.automaticResumeWaitingReason}
                     </p>
                   </div>
@@ -822,7 +819,7 @@ export default function ResumeExecutionPage({
 
                 {/* Already resolved - show form fields with submitted values */}
                 {selectedStatus === 'resumed' || selectedStatus === 'failed' ? (
-                  <div className='overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
+                  <div className='overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]'>
                     <div className='border-b border-[var(--border)] px-4 py-3'>
                       <Label>Resume form</Label>
                     </div>
@@ -863,7 +860,7 @@ export default function ResumeExecutionPage({
                           rows={6}
                         />
                       ) : (
-                        <p className='text-small text-[var(--text-muted)]'>No input provided</p>
+                        <p className='text-sm text-[var(--text-muted)]'>No input provided</p>
                       )}
                     </div>
                   </div>
@@ -871,7 +868,7 @@ export default function ResumeExecutionPage({
                   <>
                     {/* Display Data */}
                     {responseStructureRows.length > 0 ? (
-                      <div className='overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
+                      <div className='overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]'>
                         <div className='border-b border-[var(--border)] px-4 py-3'>
                           <Label>Display data</Label>
                         </div>
@@ -897,19 +894,19 @@ export default function ResumeExecutionPage({
                         </div>
                       </div>
                     ) : (
-                      <div className='overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
+                      <div className='overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]'>
                         <div className='border-b border-[var(--border)] px-4 py-3'>
                           <Label>Display data</Label>
                         </div>
                         <div className='p-4'>
-                          <p className='text-small text-[var(--text-muted)]'>No data to display</p>
+                          <p className='text-sm text-[var(--text-muted)]'>No data to display</p>
                         </div>
                       </div>
                     )}
 
                     {/* Resume Form */}
                     {isHumanMode && hasInputFormat ? (
-                      <div className='overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
+                      <div className='overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]'>
                         <div className='border-b border-[var(--border)] px-4 py-3'>
                           <Label>Resume form</Label>
                         </div>
@@ -936,7 +933,7 @@ export default function ResumeExecutionPage({
                         </div>
                       </div>
                     ) : (
-                      <div className='overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
+                      <div className='overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]'>
                         <div className='border-b border-[var(--border)] px-4 py-3'>
                           <Label>Resume input (JSON)</Label>
                         </div>

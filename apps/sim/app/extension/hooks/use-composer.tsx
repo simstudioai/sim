@@ -49,11 +49,11 @@ export function useExtensionComposer(scopeKey: string) {
       connected ? (
         <>
           <DropdownMenuItem onSelect={() => requestAction('capture-page')}>
-            <Globe className='size-[14px]' />
+            <Globe />
             Current page
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => requestAction('capture-selection')}>
-            <Highlighter className='size-[14px]' />
+            <Highlighter />
             Selected text
           </DropdownMenuItem>
           {referenceEnabled !== undefined && (
@@ -66,7 +66,7 @@ export function useExtensionComposer(scopeKey: string) {
             </DropdownMenuCheckboxItem>
           )}
           <DropdownMenuItem onSelect={() => requestAction('site-access')}>
-            <Settings className='size-[14px]' />
+            <Settings />
             Page access
           </DropdownMenuItem>
         </>

@@ -93,12 +93,13 @@ export function ExtensionHeader({
         <DropdownMenuContent
           ref={setHistoryElement}
           align='end'
+          width='menu'
           {...scrollFadeAttributes(historyEdges)}
-          className={cn('max-h-[320px] w-[240px] overflow-y-auto', scrollFadeClass)}
+          className={cn('max-h-80 overflow-y-auto', scrollFadeClass)}
         >
           {isPending || error || !chats?.length ? (
             <DropdownMenuItem disabled>
-              {isPending ? 'Loading chats...' : error ? 'Failed to load chats' : 'No chats yet'}
+              {isPending ? 'Loading chats' : error ? 'Failed to load chats' : 'No chats yet'}
             </DropdownMenuItem>
           ) : (
             chats.slice(0, 50).map((chat) => (
