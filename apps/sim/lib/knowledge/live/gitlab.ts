@@ -946,7 +946,7 @@ async function readGitLabDiffs(
         query: { per_page: String(GITLAB_DIFF_PAGE_SIZE), page },
       })
       if (!Array.isArray(response))
-        throw new NativeRefusal('invalid_response', 'returned an invalid diff response')
+        throw new NativeSearchError('unavailable', 'returned an invalid diff response')
       rows = array(response)
     } catch (error) {
       if (
