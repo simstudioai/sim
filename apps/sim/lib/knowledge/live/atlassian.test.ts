@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { previewConfluence, readAtlassian, searchAtlassian } from '@/lib/knowledge/live/atlassian'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { createPolicyVerifier } from '@/lib/knowledge/live/policy'
 import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import type { NativeClient } from '@/lib/knowledge/live/types'
 
@@ -251,6 +252,37 @@ describe('Jira any-term search', () => {
     const page = await searchAtlassian(api, 'confluence', { ...query, query: String.raw` :\ ` })
     expect(page.documents).toEqual([])
     expect(api.json).not.toHaveBeenCalled()
+  })
+})
+
+describe('Jira selected-project search', () => {
+  it('checks each hit by the project its search response named, without reading the issue', async () => {
+    const json = vi.fn(async (path: string, options?: { body?: { fields?: string[] } }) => {
+      if (path === '/oauth/token/accessible-resources') return [SITE]
+      if (!path.endsWith('/search/jql')) throw new Error(`Unexpected request: ${path}`)
+      const project = options?.body?.fields?.includes('project') ? { project: { key: 'ENG' } } : {}
+      return { issues: [{ key: 'ENG-1', fields: { summary: 'Billing', ...project } }] }
+    })
+    const api: NativeClient = { json, text: vi.fn(), bytes: vi.fn() }
+    const policy = (included: string[]) => ({
+      ...defaultLiveSearchPolicy(),
+      mode: 'selected' as const,
+      included,
+    })
+    const page = await searchAtlassian(api, 'jira', {
+      query: 'billing',
+      limit: 25,
+      scopes: [],
+      policy: policy(['ENG']),
+    })
+    const [hit] = page.documents
+    if (!hit) throw new Error('Expected a search hit')
+    expect(
+      await createPolicyVerifier('jira', policy(['ENG']), api, '')(hit, hit.accessMetadata)
+    ).toBe(true)
+    expect(
+      await createPolicyVerifier('jira', policy(['HR']), api, '')(hit, hit.accessMetadata)
+    ).toBe(false)
   })
 })
 

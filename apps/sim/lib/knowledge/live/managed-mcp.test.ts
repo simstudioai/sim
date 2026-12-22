@@ -1,20 +1,20 @@
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { mcpServiceMock, mcpServiceMockFns } from '@sim/testing/mocks/mcp-service.mock'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { createManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import { managedMcpPayload } from '@/lib/knowledge/live/managed-mcp-payload'
 
 vi.mock('@/lib/mcp/service', () => mcpServiceMock)
-vi.mock('@/lib/knowledge/live/mcp-accounts', () => ({
-  loadOwnManagedMcpRuntime: async () => ({
-    mcpServerId: 'server',
-    mcpServerUrl: 'https://mcp.example.com/mcp',
-    oauthConfigVersion: 1,
-    grantedAt: new Date(0),
-    scope: {},
-  }),
-}))
+const runtime = (grantedAt = 0) => ({
+  mcpServerId: 'server',
+  mcpServerUrl: 'https://mcp.example.com/mcp',
+  oauthConfigVersion: 1,
+  grantedAt: new Date(grantedAt),
+  scope: {},
+})
+const { mockLoadRuntime } = vi.hoisted(() => ({ mockLoadRuntime: vi.fn() }))
+vi.mock('@/lib/knowledge/live/mcp-accounts', () => ({ loadOwnManagedMcpRuntime: mockLoadRuntime }))
 vi.mock('@/lib/mcp/application/managed-auth-provider', () => ({
   createManagedMcpAuthProvider: vi.fn(),
 }))
@@ -119,6 +119,7 @@ describe('managed search MCP tool list', () => {
     return { listing, listTools, callTool, disconnect, client }
   }
 
+  beforeEach(() => mockLoadRuntime.mockImplementation(async () => runtime()))
   afterEach(() => mcpServiceMockFns.mockOpenManagedMcpSession.mockReset())
 
   it('sends a call while the list loads and answers only once the list confirms it', async () => {
@@ -195,5 +196,27 @@ describe('managed search MCP tool list', () => {
     listing.reject(new Error('list failed'))
     await expect(opening).rejects.toThrow('list failed')
     expect(disconnect).toHaveBeenCalledOnce()
+  })
+
+  it('shares one connection check before concurrent calls but checks again after each answer', async () => {
+    const { listing, callTool, client } = open(false)
+    listing.resolve([searchTool('string')])
+    const opened = await client
+    mockLoadRuntime.mockClear()
+    await Promise.all([1, 2, 3].map(() => opened.call('search', { query: 'topology' })))
+    expect(callTool).toHaveBeenCalledTimes(3)
+    expect(mockLoadRuntime).toHaveBeenCalledTimes(1 + 3)
+  })
+
+  it('does not send a call once the connection was revoked after the previous answer', async () => {
+    const { listing, callTool, client } = open(false)
+    listing.resolve([searchTool('string')])
+    const opened = await client
+    await opened.call('search', { query: 'topology' })
+    mockLoadRuntime.mockImplementation(async () => runtime(1))
+    await expect(opened.call('search', { query: 'topology' })).rejects.toMatchObject({
+      status: 'reconnect',
+    })
+    expect(callTool).toHaveBeenCalledOnce()
   })
 })

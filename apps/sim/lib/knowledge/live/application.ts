@@ -1312,8 +1312,40 @@ export const searchLiveKnowledge = instrumentSearchUseCase(
   liveKnowledgeSearch
 )
 
+/**
+ * What the reads of one batch share: the member's account listing and the organization's Search
+ * policies, each loaded once, as one search loads them. Every document is still resolved, read
+ * and verified on its own, and a failed load is tried again by the next read.
+ */
+export function createLiveReadBatch() {
+  const listings = new Map<string, Promise<LiveAccount[]>>()
+  const policies = new Map<string, ReturnType<typeof loadLiveSearchPolicies>>()
+  const shared = <T>(loads: Map<string, Promise<T>>, key: string, load: () => Promise<T>) => {
+    const loaded = loads.get(key)
+    if (loaded) return loaded
+    const pending = load()
+    loads.set(key, pending)
+    pending.catch(() => {
+      if (loads.get(key) === pending) loads.delete(key)
+    })
+    return pending
+  }
+  return {
+    accounts: (owner: ResourceOwner, userId: string) =>
+      shared(listings, `${userId}:${resourceScopeKey(resourceScopeFromOwner(owner))}`, () =>
+        listLiveAccounts(owner, userId)
+      ),
+    policies: (owner: ResourceOwner) =>
+      shared(policies, resourceScopeKey(resourceScopeFromOwner(owner)), () =>
+        loadLiveSearchPolicies(owner)
+      ),
+  }
+}
+
 export type LiveReadInput = ResourceOwner & {
   surface?: SearchKnowledgeInput['surface']
+  /** Shares the account listing and policies with the batch's other reads. */
+  batch?: ReturnType<typeof createLiveReadBatch>
   documentId: string
   filters?: WorkspaceSearchFilters
   limit: number
@@ -1456,9 +1488,21 @@ async function readReferencedDocument(
   const read = await withSearchProviderDiagnostics({ provider: reference.provider }, async () => {
     const [resolved, policies] = await Promise.all([
       measureSearchStage('live.resolve', () =>
-        waitWithAbort(resolveLiveAccount(input, userId, reference.account, signal), signal)
+        waitWithAbort(
+          resolveLiveAccount(
+            input,
+            userId,
+            reference.account,
+            signal,
+            input.batch?.accounts(input, userId)
+          ),
+          signal
+        )
       ),
-      measureSearchStage('live.policies', () => loadLiveSearchPolicies(input)),
+      measureSearchStage(
+        'live.policies',
+        () => input.batch?.policies(input) ?? loadLiveSearchPolicies(input)
+      ),
     ])
     if (resolved.account.provider !== reference.provider)
       throw new OrchestrationError('not_found', 'Document account changed')
@@ -1501,9 +1545,12 @@ async function readLinkedDocument(
   const sourceNames = [...providers].map(liveProviderName).join(' or ')
   const [accounts, policies] = await Promise.all([
     measureSearchStage('live.resolve', () =>
-      waitWithAbort(listLiveAccounts(input, userId), signal)
+      waitWithAbort(input.batch?.accounts(input, userId) ?? listLiveAccounts(input, userId), signal)
     ),
-    measureSearchStage('live.policies', () => loadLiveSearchPolicies(input)),
+    measureSearchStage(
+      'live.policies',
+      () => input.batch?.policies(input) ?? loadLiveSearchPolicies(input)
+    ),
   ]).catch((error: unknown) => {
     /** Cancellation by the caller passes through unclassified. */
     throw input.signal?.aborted ? error : liveReadFailure(error, links[0]?.provider ?? '', signal)

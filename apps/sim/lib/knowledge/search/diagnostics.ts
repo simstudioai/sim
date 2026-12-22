@@ -440,7 +440,18 @@ function mcpRequestTimeoutReason(record: Record<string, unknown>): string | unde
   return namedFailure(cancelled?.[1])
 }
 
+/** Codes the HTTP clients give a request that outlasted its own timeout. */
+const TIMEOUT_CODES = new Set([
+  'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+])
+
 function failureReason(error: unknown, record: Record<string, unknown>): string {
+  /** A provider timeout keeps an explicit code such as `not_started`, but not the default one. */
+  if (record.status === 'timeout' && record.diagnosticCode === 'provider_validation')
+    return 'timeout'
   const coded = FAILURE_REASONS.find((candidate) => candidate === record.diagnosticCode)
   if (coded) return coded
   if (error instanceof OrchestrationError) return error.code
@@ -448,9 +459,17 @@ function failureReason(error: unknown, record: Record<string, unknown>): string 
     namedFailure(record.name) ??
     mcpRequestTimeoutReason(record) ??
     namedFailure(toRecord(record.cause).name) ??
-    'unexpected_error'
+    ([record.code, toRecord(record.cause).code].some(
+      (code) => typeof code === 'string' && TIMEOUT_CODES.has(code)
+    )
+      ? 'timeout'
+      : 'unexpected_error')
   )
 }
+
+/** A refusal's static code, such as `group_moved`; anything else is left out. */
+const refusalCode = (value: unknown) =>
+  typeof value === 'string' && /^[a-z]+(?:_[a-z]+){0,5}$/.test(value) ? value : undefined
 
 /** Error messages, stacks, response bodies, and arbitrary provider codes never enter logs. */
 function describeFailure(error: unknown) {
@@ -472,6 +491,7 @@ function describeFailure(error: unknown) {
       : undefined
   const errorCode = code(record.code)
   const causeCode = code(toRecord(record.cause).code)
+  const refusal = refusalCode(record.refusal)
   const retryAfterSeconds =
     typeof record.retryAfterSeconds === 'number' &&
     Number.isFinite(record.retryAfterSeconds) &&
@@ -484,6 +504,7 @@ function describeFailure(error: unknown) {
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     ...(errorCode === undefined ? {} : { code: errorCode }),
     ...(causeCode === undefined ? {} : { causeCode }),
+    ...(refusal === undefined ? {} : { refusal }),
   }
 }
 
