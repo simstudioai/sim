@@ -105,7 +105,8 @@ export interface OrganizationSurfaceContext extends OrganizationChatAccess {
   deployment: DeploymentShape
 }
 
-function canConnectSearchIntegrations(config: PermissionGroupConfig | null): boolean {
+/** Whether a permission group lets its member connect accounts and use them through Search. */
+export function canConnectSearchIntegrations(config: PermissionGroupConfig | null): boolean {
   return (
     !capabilityDeniedBy('integrations.manage', config) &&
     !capabilityDeniedBy('knowledge.use', config)
