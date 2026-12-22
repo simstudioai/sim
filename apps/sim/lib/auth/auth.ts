@@ -67,6 +67,7 @@ import {
   recordTwoFactorSignOutAudit,
 } from '@/lib/auth/lifecycle-audit'
 import { hashOAuthToken, revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
+import { oauthAttemptPurposePlugin } from '@/lib/auth/oauth-attempt-purpose'
 import {
   consentRequestClientIds,
   consentRequestNamesClient,
@@ -1638,6 +1639,7 @@ export const auth = betterAuth({
     genericOAuth({
       config: buildConnectorProviders().map(withConnectDraftOutboundScope),
     }),
+    oauthAttemptPurposePlugin(),
     /**
      * Sim as an OAuth 2.0 authorization server (auth-code + PKCE, refresh
      * rotation). Tokens are opaque and stored hashed, so revoking an app in
