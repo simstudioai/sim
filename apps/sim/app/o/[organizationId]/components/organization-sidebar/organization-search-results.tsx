@@ -49,11 +49,12 @@ export function OrganizationSearchResults({
   const [value, setValue] = useState('')
   const query = value.trim()
   const debounced = useDebounce(query, SEARCH_DEBOUNCE_MS)
-  const { workspaces, isLoading } = useOrganizationWorkspaces(organizationId)
-  const { chats, isLoading: loadingChats } = useOrganizationChats(
-    organizationId,
-    canSearchChats && !query
-  )
+  const { workspaces, isLoading, isFailed } = useOrganizationWorkspaces(organizationId)
+  const {
+    chats,
+    isLoading: loadingChats,
+    isFailed: chatsFailed,
+  } = useOrganizationChats(organizationId, canSearchChats && !query)
   /** Blank while typing, so Enter never opens a match for an earlier query. */
   const search = useOrganizationChatSearch(
     organizationId,
@@ -61,7 +62,7 @@ export function OrganizationSearchResults({
   )
   const waiting = canSearchChats && (query ? search.isPending : loadingChats)
   const hasMoreChats = canSearchChats && Boolean(query) && search.hasNextPage
-  const failed = canSearchChats && query && search.isError
+  const failed = isFailed || (canSearchChats && (query ? search.isError : chatsFailed))
   const results = search.data?.pages.flatMap((page) => page.chats) ?? []
   /** Stays after the last page: the palette jumps to its top when the selected row unmounts. */
   const showMoreRow = hasMoreChats || (search.data?.pages.length ?? 0) > 1
@@ -78,7 +79,7 @@ export function OrganizationSearchResults({
   const workspaceResults = scoreSectionItems('workspaces', workspaces, (item) => item.name, query)
   const pageResults = scoreSectionItems('pages', pages, (item) => item.label, query)
   const feedback = failed
-    ? 'Chat search failed. Try again.'
+    ? 'Some results failed to load. Try again.'
     : waiting
       ? 'Searching chats…'
       : undefined

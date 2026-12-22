@@ -27,7 +27,7 @@ const searchOrganizationChatsOperation = defineOrganizationOperation({
 
 const PAGE_SIZE = 20
 /** Matching messages read per chat to find one whose visible text holds the words. */
-const MESSAGES_READ_PER_CHAT = 5
+const MESSAGES_READ_PER_CHAT = 20
 /** Characters of a message a search reads, so a page never loads whole pasted files. */
 const MESSAGE_READ_CHARS = 100_000
 const SEARCH_TIMEOUT_MS = 5000
@@ -183,7 +183,7 @@ export const searchOrganizationChats = defineAuthorizedOrganizationUseCase({
     const page = rows.slice(0, PAGE_SIZE)
     const last = page[page.length - 1]
     return {
-      chats: page.flatMap(({ id, mode, title, cursor_at, title_match, messages }) => {
+      chats: page.flatMap(({ id, mode, title, title_match, messages }) => {
         let snippet: ChatSearchMatch['snippet']
         for (const message of messages ?? []) {
           snippet = snippetOf(message, terms)

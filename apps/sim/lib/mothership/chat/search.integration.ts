@@ -262,7 +262,7 @@ describe('organization chat search', () => {
   it('finds an older visible hit behind newer hidden matches', async () => {
     const id = await chat()
     await say(id, 'Budget approved', { createdAt: new Date(0) })
-    for (let i = 0; i < 4; i++) await say(id, '<thinking>budget</thinking>')
+    for (let i = 0; i < 19; i++) await say(id, '<thinking>budget</thinking>')
     expect((await search('budget')).chats[0]?.snippet?.text).toBe('Budget approved')
   })
 
