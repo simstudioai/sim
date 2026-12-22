@@ -15,6 +15,7 @@ interface ActivityRowBaseProps {
   wrapDetail?: boolean
   /** Muted text (or a status tag) on the right, centered against both lines. */
   textMetadata?: ReactNode
+  /** Unavailable: the title takes muted ink and a selectable row stops being a target. */
   disabled?: boolean
   /** `comfortable` for a settings list, where each row is a resource rather than a line of activity. */
   density?: 'regular' | 'comfortable'
@@ -89,7 +90,10 @@ export function ActivityRow({
         <span className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-0.5'>
           <OverflowText
             label={title}
-            className='text-sm text-[var(--text-primary)]'
+            className={cn(
+              'text-sm',
+              disabled ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
+            )}
             focusTarget={interactive ? 'nearest-interactive' : undefined}
           />
           {detail != null &&
@@ -131,7 +135,9 @@ export function ActivityRow({
       )}
     >
       {readOnly ? (
-        <div className={rowClass}>{content}</div>
+        <div className={rowClass} aria-disabled={disabled || undefined}>
+          {content}
+        </div>
       ) : render && !disabled ? (
         cloneElement(render, { className: cn(rowClass, render.props.className) }, content)
       ) : href !== undefined && !disabled && isAbsoluteHref(href) ? (
