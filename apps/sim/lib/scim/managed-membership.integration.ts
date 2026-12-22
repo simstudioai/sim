@@ -16,8 +16,8 @@ async function loadRuntime() {
       import('@sim/db/schema'),
       import('drizzle-orm'),
       import('drizzle-orm/pg-core'),
-      import('@/ee/scim/lib/managed-membership'),
-      import('@/ee/scim/lib/entitlement'),
+      import('@/lib/scim/managed-membership'),
+      import('@/lib/scim/entitlement'),
     ])
   const [
     { removeOrganizationMemberRecord },

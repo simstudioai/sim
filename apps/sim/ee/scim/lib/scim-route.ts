@@ -6,9 +6,9 @@ import { type ParsedRequest, parseRequest } from '@/lib/api/server/validation'
 import type { ApplicationOperation, OperationUseCase } from '@/lib/core/application/operation'
 import { enforceIpRateLimit, RateLimiter } from '@/lib/core/rate-limiter'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { isScimDeploymentEnabled } from '@/lib/scim/entitlement'
 import type { ScimConnectionAuthenticator } from '@/ee/scim/lib/authenticate'
 import { scimBaseUrl } from '@/ee/scim/lib/base-url'
-import { isScimDeploymentEnabled } from '@/ee/scim/lib/entitlement'
 import {
   SCIM_ACCEPTED_MEDIA_TYPES,
   SCIM_MAX_BODY_BYTES,

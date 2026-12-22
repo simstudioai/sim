@@ -12,8 +12,8 @@ vi.mock('@/ee/scim/lib/projection/reconcile-user', () => ({
 }))
 
 import type { OutboxEventContext } from '@/lib/core/outbox/service'
+import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/lib/scim/projection/events'
 import { scimProjectionOutboxHandlers } from '@/ee/scim/lib/projection/deferred'
-import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
 
 const handler = scimProjectionOutboxHandlers[SCIM_DEFERRED_PROJECTION_EVENT]
 

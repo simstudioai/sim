@@ -14,10 +14,10 @@ import {
   deleteScimUserContract,
   listScimUsersContract,
 } from '@/lib/api/contracts/scim'
-import { createScimRouteBuilder } from '@/lib/api/server/routes'
 import { scimOperations } from '@/ee/scim/lib/application/operations'
 import { SCIM_MEDIA_TYPE } from '@/ee/scim/lib/protocol/constants'
 import { ScimError } from '@/ee/scim/lib/protocol/errors'
+import { createScimRouteBuilder } from '@/ee/scim/lib/scim-route'
 
 const mocks = {
   checkRateLimitDirect: rateLimiterMockFns.mockCheckRateLimitDirect,

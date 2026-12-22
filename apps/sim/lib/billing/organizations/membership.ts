@@ -39,7 +39,6 @@ import {
   sql,
 } from 'drizzle-orm'
 import { removeOrganizationMemberFromAccessGrants } from '@/lib/access-grants/repository'
-import { cancelPendingAccessRequestsTx } from '@/lib/access-requests/filing'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
@@ -99,6 +98,8 @@ import {
   handoffProjectsForOrganizationDepartureTx,
   lockProjectsForResourceDepartureTx,
 } from '@/lib/projects/resource-handoff'
+import { endDirectoryMembershipTx } from '@/lib/scim/identity/end-directory-membership'
+import { assertSelfLeaveNotScimManaged } from '@/lib/scim/managed-membership'
 import { removeWorkspaceSkillMembershipsTx } from '@/lib/skills/access'
 import { stopMemberImports } from '@/lib/source-import/membership'
 import { revokeSearchOnlyMemberAccessTx } from '@/lib/workspaces/access/workspace-access'
@@ -108,8 +109,7 @@ import { reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx } from '@/li
 import { announceRetiredWorkspacesTx } from '@/lib/workspaces/retirement/notice'
 import { hasRetiredMemberWorkspace } from '@/lib/workspaces/retirement/state'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
-import { endDirectoryMembershipTx } from '@/ee/scim/lib/identity/end-directory-membership'
-import { assertSelfLeaveNotScimManaged } from '@/ee/scim/lib/managed-membership'
+import { cancelPendingAccessRequestsTx } from '@/lib/access-requests/filing'
 
 export { WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR } from '@/lib/workspaces/utils'
 

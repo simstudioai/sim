@@ -6,6 +6,19 @@ import {
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { eq } from 'drizzle-orm'
+import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
+import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { assertWorkspaceAccessNotScimManaged } from '@/lib/scim/managed-membership'
+import { boundWorkspacePermissionLockWaits } from '@/lib/workspaces/permissions/management-store'
+import {
+  acquireWorkspaceMembershipLocks,
+  type SetWorkspaceMembershipResult,
+  setWorkspaceMembershipTx,
+  type WorkspaceMembershipLocks,
+} from '@/lib/workspaces/permissions/membership-store'
+import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 import { loadAccessRequestMembership } from '@/lib/access-requests/application/authorization'
 import {
   accessRequestOperations,
@@ -17,20 +30,10 @@ import { presentAccessRequest, type StoredAccessRequest } from '@/lib/access-req
 import { isAccessRequestEnabled } from '@/lib/access-requests/settings'
 import type { WorkspaceMembershipTarget } from '@/lib/access-requests/targets'
 import type { AccessRequestPreview } from '@/lib/access-requests/types'
-import { loadWorkspaceScope, type WorkspaceScopeState } from '@/lib/access-requests/workspace-scope'
-import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
-import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import { boundWorkspacePermissionLockWaits } from '@/lib/workspaces/permissions/management-store'
 import {
-  acquireWorkspaceMembershipLocks,
-  type SetWorkspaceMembershipResult,
-  setWorkspaceMembershipTx,
-  type WorkspaceMembershipLocks,
-} from '@/lib/workspaces/permissions/membership-store'
-import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
-import { assertWorkspaceAccessNotScimManaged } from '@/ee/scim/lib/managed-membership'
+  loadWorkspaceScope,
+  type WorkspaceScopeState,
+} from '@/lib/access-requests/workspace-scope'
 
 type MembershipPreview = Extract<AccessRequestPreview, { resolutionKind: 'workspace_membership' }>
 

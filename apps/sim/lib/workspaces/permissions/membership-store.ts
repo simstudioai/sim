@@ -15,8 +15,6 @@ import {
 import { generateId, generateShortId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
-import type { AccessRequestActor } from '@/lib/access-requests/application/principal'
-import { closeSatisfiedMembershipRequestTx } from '@/lib/access-requests/filing'
 import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import {
@@ -40,6 +38,7 @@ import { revokeInvitationWorkspaceGrantTx } from '@/lib/invitations/grant-revoca
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
 import { assertSeatClassAllowsWorkspaces } from '@/lib/organizations/members/seat-class'
+import { assertWorkspaceAccessNotScimManaged } from '@/lib/scim/managed-membership'
 import {
   assertAnotherExplicitWorkspaceAdmin,
   findInheritedRoleViolation,
@@ -48,7 +47,8 @@ import {
 } from '@/lib/workspaces/permissions/management-store'
 import type { WorkspaceMemberRow } from '@/lib/workspaces/public-queries'
 import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
-import { assertWorkspaceAccessNotScimManaged } from '@/ee/scim/lib/managed-membership'
+import type { AccessRequestActor } from '@/lib/access-requests/application/principal'
+import { closeSatisfiedMembershipRequestTx } from '@/lib/access-requests/filing'
 
 /** Proof that {@link acquireWorkspaceMembershipLocks} ran in this transaction. */
 export interface WorkspaceMembershipLocks {

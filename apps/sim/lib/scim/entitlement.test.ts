@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 
-import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
+import { isScimEntitledForOrganization } from '@/lib/scim/entitlement'
 
 const mockEnterprisePlan = billingSubscriptionMockFns.mockIsOrganizationOnEnterprisePlan
 

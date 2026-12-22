@@ -14,9 +14,9 @@ import {
 } from 'drizzle-orm'
 import { ForbiddenOperationError } from '@/lib/core/application'
 import type { DbOrTx } from '@/lib/db/types'
-import { isScimDeploymentEnabled, isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
-import { currentGrants, loadMappingRows } from '@/ee/scim/lib/projection/directory-grants'
-import { resolveDesiredGrants } from '@/ee/scim/lib/projection/grants'
+import { isScimDeploymentEnabled, isScimEntitledForOrganization } from '@/lib/scim/entitlement'
+import { currentGrants, loadMappingRows } from '@/lib/scim/projection/directory-grants'
+import { resolveDesiredGrants } from '@/lib/scim/projection/grants'
 
 const logger = createLogger('ScimManagedMembership')
 

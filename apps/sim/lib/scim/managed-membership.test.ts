@@ -10,7 +10,7 @@ const { mockDeploymentEnabled, mockEntitled } = vi.hoisted(() => ({
   mockDeploymentEnabled: vi.fn(),
   mockEntitled: vi.fn(),
 }))
-vi.mock('@/ee/scim/lib/entitlement', () => ({
+vi.mock('@/lib/scim/entitlement', () => ({
   isScimDeploymentEnabled: mockDeploymentEnabled,
   isScimEntitledForOrganization: mockEntitled,
 }))
@@ -19,7 +19,7 @@ import {
   assertInviteeNotScimManaged,
   assertMembershipNotScimManaged,
   listDirectoryManagedMemberIds,
-} from '@/ee/scim/lib/managed-membership'
+} from '@/lib/scim/managed-membership'
 
 const params = { organizationId: 'org-1', userId: 'user-1', executor: db }
 

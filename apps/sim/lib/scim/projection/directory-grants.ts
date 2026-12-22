@@ -5,7 +5,7 @@ import {
   type MappingRow,
   type ProjectionGrant,
   type ProjectionGrantOrigin,
-} from '@/ee/scim/lib/projection/grants'
+} from '@/lib/scim/projection/grants'
 
 /**
  * What reconciliation reads for one directory user: the grants their groups'

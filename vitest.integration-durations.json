@@ -59,7 +59,7 @@
   "apps/sim/ee/scim/lib/application/admin/mappings.integration.ts": 0,
   "apps/sim/ee/scim/lib/application/mapped-group-projection.integration.ts": 122.3,
   "apps/sim/ee/scim/lib/application/provisioning-burst.integration.ts": 42.9,
-  "apps/sim/ee/scim/lib/managed-membership.integration.ts": 0.6,
+  "apps/sim/lib/scim/managed-membership.integration.ts": 0.6,
   "apps/sim/ee/sim-search/application/chat-history.integration.ts": 0.3,
   "apps/sim/ee/sim-search/application/chat.integration.ts": 0.1,
   "apps/sim/ee/sim-search/application/experts.integration.ts": 0.3,

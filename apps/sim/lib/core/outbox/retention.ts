@@ -10,7 +10,6 @@ import {
 } from '@/lib/cleanup/chat-backend-cleanup-event'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { CONNECTION_REQUEST_EMAIL_EVENT } from '@/lib/credential-groups/connection-request-event'
-import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/lib/data-drains/failure-notice-event'
 import { GLEAN_IMPORT_NOTICE_EVENT } from '@/lib/glean/import/events'
 import {
   EMBEDDING_CHECKPOINT_CLEANUP_EVENT,
@@ -29,12 +28,13 @@ import {
   ORGANIZATION_WEBHOOK_FANOUT_EVENT,
 } from '@/lib/organization-webhooks/events'
 import { INACTIVE_WORKSPACE_REPORT_EVENT } from '@/lib/organizations/inactive-workspace-report-event'
+import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/lib/scim/projection/events'
 import {
   WORKSPACE_FILE_LIVE_DOC_OUTBOX_EVENT,
   WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT,
 } from '@/lib/uploads/contexts/workspace/file-outbox-events'
 import { RETIRED_WORKSPACE_NOTICE_EVENT } from '@/lib/workspaces/retirement/notice-event'
-import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
+import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/lib/data-drains/failure-notice-event'
 
 const logger = createLogger('OutboxRetention')
 

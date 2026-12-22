@@ -58,7 +58,7 @@ import { formatPeople, plural } from '@/ee/access-grants/lib/counts'
 import { describeEnd, hasEnded } from '@/ee/access-grants/lib/end-date'
 import { describeGrantItem, planGrantItems } from '@/ee/access-grants/lib/items'
 import { SettingRow } from '@/ee/components/setting-row'
-import { useScimConnection, useScimGroupMappings } from '@/ee/scim/hooks/scim'
+import { useScimGroupMappings } from '@/ee/scim/hooks/scim'
 import {
   type AccessGrantDetail,
   useAccessGrant,
@@ -70,6 +70,7 @@ import {
   useUpdateAccessGrant,
   useUpdateAccessGrantMember,
 } from '@/hooks/queries/access-grants'
+import { useScimConnection } from '@/hooks/queries/scim'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const logger = createLogger('AccessGrantEditor')

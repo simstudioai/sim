@@ -4,7 +4,7 @@ import {
   planGrantChanges,
   type ProjectionGrant,
   resolveDesiredGrants,
-} from '@/ee/scim/lib/projection/grants'
+} from '@/lib/scim/projection/grants'
 
 function workspaceRow(workspaceId: string, permissionType: 'admin' | 'write' | 'read'): MappingRow {
   return {

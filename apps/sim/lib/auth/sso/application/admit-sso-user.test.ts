@@ -39,7 +39,7 @@ vi.mock('@/lib/billing/core/usage', () => billingUsageMock)
 const { mockIsScimEntitledForOrganization } = vi.hoisted(() => ({
   mockIsScimEntitledForOrganization: vi.fn(),
 }))
-vi.mock('@/ee/scim/lib/entitlement', () => ({
+vi.mock('@/lib/scim/entitlement', () => ({
   isScimEntitledForOrganization: mockIsScimEntitledForOrganization,
 }))
 

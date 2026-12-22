@@ -19,9 +19,9 @@ import {
 import { flattenFieldErrors } from '@/lib/api/contracts/primitives'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { useScimConnection } from '@/ee/scim/hooks/scim'
 import { serializeSsoSettings } from '@/ee/sso/search-params'
 import type { usePeopleSyncActions } from '@/hooks/queries/people-sync'
+import { useScimConnection } from '@/hooks/queries/scim'
 
 interface DirectorySyncFormProps {
   organizationId: string

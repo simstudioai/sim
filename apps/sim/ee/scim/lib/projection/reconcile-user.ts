@@ -23,6 +23,14 @@ import type { StoppedRun } from '@/lib/mothership/async-runs/repository'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 import { changeMemberRoleTx } from '@/lib/organizations/members/lifecycle'
 import { isSearchOnlyMember } from '@/lib/organizations/members/seat-class'
+import { isScimEntitledForOrganization } from '@/lib/scim/entitlement'
+import { currentGrants, loadMappingRows } from '@/lib/scim/projection/directory-grants'
+import {
+  type GrantPlan,
+  planGrantChanges,
+  type ProjectionGrant,
+  resolveDesiredGrants,
+} from '@/lib/scim/projection/grants'
 import {
   grantWorkspaceAccessTx,
   lowerWorkspaceAccessTx,
@@ -31,14 +39,6 @@ import {
   revokeWorkspaceAccessTx,
   stopRunsWithoutWorkspaceAccessTx,
 } from '@/lib/workspaces/access/workspace-access'
-import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
-import { currentGrants, loadMappingRows } from '@/ee/scim/lib/projection/directory-grants'
-import {
-  type GrantPlan,
-  planGrantChanges,
-  type ProjectionGrant,
-  resolveDesiredGrants,
-} from '@/ee/scim/lib/projection/grants'
 import { PG_LOCK_NOT_AVAILABLE } from '@/ee/scim/lib/protocol/errors'
 
 const logger = createLogger('ScimProjection')

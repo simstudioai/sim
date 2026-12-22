@@ -1,6 +1,6 @@
-import { createScimRouteBuilder } from '@/lib/api/server/routes'
 import { authenticateScimRequest } from '@/ee/scim/lib/authenticate'
 import { recordScimRequest } from '@/ee/scim/lib/request-log'
+import { createScimRouteBuilder } from '@/ee/scim/lib/scim-route'
 
 /**
  * The route builder wired to this deployment.

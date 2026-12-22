@@ -864,7 +864,7 @@
   "apps/sim/lib/api/server/routes/definition.test.ts": {
     "TS2741": 1
   },
-  "apps/sim/lib/api/server/routes/scim-route.test.ts": {
+  "apps/sim/ee/scim/lib/scim-route.test.ts": {
     "TS2322": 2
   },
   "apps/sim/lib/api/server/routes/v2-body-lifecycle-route.test.ts": {

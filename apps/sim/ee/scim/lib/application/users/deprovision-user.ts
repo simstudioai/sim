@@ -6,12 +6,12 @@ import { and, eq } from 'drizzle-orm'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { endDirectoryMembershipTx } from '@/lib/scim/identity/end-directory-membership'
 import {
   defineAuthorizedScimUseCase,
   type ScimUseCaseArgs,
 } from '@/ee/scim/lib/application/authorized-scim-use-case'
 import { scimOperations } from '@/ee/scim/lib/application/operations'
-import { endDirectoryMembershipTx } from '@/ee/scim/lib/identity/end-directory-membership'
 import { notFound, ScimError } from '@/ee/scim/lib/protocol/errors'
 import { findScimUserById } from '@/ee/scim/lib/repository/users'
 
