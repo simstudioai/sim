@@ -11,6 +11,8 @@ export const MENU_STYLES = {
   surface:
     'rounded-xl border border-[var(--border)] bg-[var(--surface-popup)] text-[var(--text-body)] shadow-medium',
   padding: 'p-1',
+  /** The platform's one menu width (15rem) for action and options menus. */
+  width: 'w-60',
   rowLayout: `flex min-w-0 items-center ${chipContentGap} ${chipRadiusClass} px-2 max-md:pointer-coarse:min-h-11`,
   sizes: {
     sm: { height: 24, className: 'h-[24px] text-caption' },

@@ -17,9 +17,9 @@ export function CopyCodeButton({ code, className }: CopyCodeButtonProps) {
       type='button'
       variant='ghost'
       onClick={() => copy(code)}
-      className={cn('flex items-center gap-1 rounded px-1.5 py-0.5 text-xs', className)}
+      className={cn('flex items-center gap-2 rounded px-1.5 py-0.5 text-caption', className)}
     >
-      {copied ? <Check className='size-3.5' /> : <Duplicate className='size-3.5' />}
+      {copied ? <Check className='size-[16px]' /> : <Duplicate className='size-[16px]' />}
     </Button>
   )
 }

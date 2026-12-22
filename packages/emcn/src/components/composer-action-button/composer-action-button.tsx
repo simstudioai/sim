@@ -5,30 +5,29 @@ import { Button, type ButtonProps } from '../button/button'
 
 /** Shared circular send, stop and search appearance, including the compact chat treatment. */
 const composerActionButtonVariants = cva(
-  'flex shrink-0 items-center justify-center rounded-full transition-colors',
+  'flex shrink-0 items-center justify-center rounded-full text-[var(--text-inverse)] transition-colors',
   {
     variants: {
       size: {
         sm: 'size-[22px]',
-        md: 'size-[28px] border-0',
+        md: 'size-[30px] border-0',
       },
       active: {
-        true: 'bg-[#383838] dark:bg-[#E0E0E0]',
-        false: 'bg-[#808080] dark:bg-[#808080]',
+        true: 'bg-[var(--surface-primary)]',
+        false: 'bg-[var(--surface-primary)] opacity-40',
       },
     },
     compoundVariants: [
       {
         size: 'md',
         active: true,
-        className:
-          'group-hover/composer-action:bg-[#575757] dark:group-hover/composer-action:bg-[#CFCFCF]',
+        className: 'group-hover/composer-action:bg-[var(--surface-primary-hover)]',
       },
       {
         size: 'sm',
         active: true,
         className:
-          '[@media(hover:hover)]:group-hover/composer-action:bg-[#575757] dark:[@media(hover:hover)]:group-hover/composer-action:bg-[#CFCFCF]',
+          '[@media(hover:hover)]:group-hover/composer-action:bg-[var(--surface-primary-hover)]',
       },
     ],
     defaultVariants: { size: 'md', active: true },
@@ -38,10 +37,10 @@ const composerActionButtonVariants = cva(
 export interface ComposerActionButtonProps extends Omit<ButtonProps, 'variant' | 'size'> {
   /** Accessible name for the caller's icon action. */
   'aria-label': string
-  /** 28px by default; `sm` retains compact chat's 22px geometry and hover treatment. */
+  /** 30px (the platform control) by default; `sm` retains compact chat's 22px geometry and hover treatment. */
   size?: NonNullable<VariantProps<typeof composerActionButtonVariants>['size']>
   /**
-   * Whether to show the active fill. Independent of `disabled`: a populated composer
+   * Whether to show the active fill; inactive dims the same fill as a disabled primary does. Independent of `disabled`: a populated composer
    * can retain its active appearance while execution temporarily prevents submission.
    * @default true
    */
@@ -54,7 +53,7 @@ export interface ComposerActionButtonProps extends Omit<ButtonProps, 'variant' |
  * The visible circle keeps its size when a touch layout enlarges the hit target.
  * Forwards the native button ref and props, including Button's native form behavior.
  *
- * @example <ComposerActionButton aria-label='Send' active={canSubmit} disabled={!canSubmit} onClick={onSend}><ArrowUp className='size-[16px] text-white dark:text-black' /></ComposerActionButton>
+ * @example <ComposerActionButton aria-label='Send' active={canSubmit} disabled={!canSubmit} onClick={onSend}><ArrowUp className='size-[16px]' /></ComposerActionButton>
  */
 export const ComposerActionButton = forwardRef<HTMLButtonElement, ComposerActionButtonProps>(
   ({ size, active, className, children, ...props }, ref) => (

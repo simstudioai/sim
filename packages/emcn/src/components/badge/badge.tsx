@@ -54,11 +54,11 @@ const STATUS_VARIANTS = [
   'gray-secondary',
 ] as const
 
-/** Dot sizes corresponding to badge size variants */
+/** The platform's one status dot (8px), at every badge size. */
 const DOT_SIZES: Record<string, string> = {
-  sm: 'size-[5px]',
-  md: 'size-1.5',
-  lg: 'size-1.5',
+  sm: 'size-2',
+  md: 'size-2',
+  lg: 'size-2',
 }
 
 /** Icon sizes corresponding to badge size variants */
