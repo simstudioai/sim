@@ -117,7 +117,10 @@ function isWrapper(node: SnapshotNode): boolean {
   )
 }
 
-/** A long value's start and end around "…", within `limit` code units, so how a text ends can be checked too. */
+/**
+ * A long value's start and end around "…", within `limit` code units, so how a text ends can be
+ * checked too.
+ */
 function startAndEnd(value: string, limit: number): string {
   if (value.length <= limit) return value
   let tail = value.slice(value.length - Math.floor(limit / 4))

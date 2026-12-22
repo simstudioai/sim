@@ -621,7 +621,8 @@ func dispatchAX(_ element: AXUIElement, press: Bool = false, _ operation: (AXUIE
     try axCheck(result)
 }
 /// Performs an advertised Accessibility action. An element can still refuse it (Finder and file-panel
-/// cells answer AXOpen with attributeUnsupported, -25205); nothing reached the app, so the snapshot stays valid.
+/// cells answer AXOpen with attributeUnsupported, -25205); for most actions nothing reached the app, so the
+/// snapshot stays valid, but Finder can carry out a refused AXOpen, which perform_action handles.
 func performAXAction(_ element: AXUIElement, _ action: String, press: Bool = false) throws {
     var refused = false
     do {
@@ -2092,14 +2093,18 @@ final class Driver {
                 try performAXAction(element, advertised, press: opensUI)
             } catch let error as ComputerError where error.code == "unsupported_action" && action == "AXOpen" {
                 // Finder and file panels advertise AXOpen on files and folders and answer it with a refusal, yet
-                // often open the item a moment later. Only a folder that did not open is redone as a double-click: a
-                // file's app can take longer to come up, and opening it twice could run it twice. The double-click
-                // needs the app in front and stands in only where it lands on this element.
+                // often open the item a moment later; a brief wait catches the open, and a longer one would only
+                // delay the answer. Only a folder that did not open is redone as a double-click, with the app in
+                // front and the click landing on it. A file's app can take longer to come up, and opening it twice
+                // could run it twice, so anything else is reported as uncertain for the agent to observe.
                 var waited = 0
                 while openState(pid: pid) == beforeOpen && waited < 12 { try await Task.sleep(for: .milliseconds(50)); waited += 1 }
-                if openState(pid: pid) != beforeOpen { inputDispatched = true; break }
+                inputDispatched = true
+                if openState(pid: pid) != beforeOpen { break }
                 guard (attribute(element, kAXURLAttribute) as? URL)?.hasDirectoryPath == true,
-                      NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, pointerLands(on: element) else { throw error }
+                      NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, pointerLands(on: element) else {
+                    throw ComputerError(error.code, "The app answered that it would not open this item, but it may still open it. Observe the app before trying again; if it did not open, double-click it (clickCount 2).")
+                }
                 try await pointerClick(p, app: app, snapshot: snapshot, button: "left", count: 2)
             }
             if action == kAXPressAction || action == kAXPickAction { try await completeMenuPress(element, pid: pid) }
@@ -2143,7 +2148,7 @@ final class Driver {
             if p.elementId == nil {
                 for _ in 0..<10 where !takesText(element) {
                     try await Task.sleep(for: .milliseconds(50))
-                    element = (try? focusedElement(pid: pid)) ?? element
+                    do { element = try focusedElement(pid: pid) } catch let error as ComputerError where error.code == "element_unavailable" {}
                 }
             }
             let steps = request.method == "type_text" ? [Parameters(action: "type_text", text: try required(p.text, "text"))] : try required(p.steps, "steps")

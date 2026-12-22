@@ -305,7 +305,10 @@ export interface DriverCallbacks {
 }
 
 let driverCallbacks: DriverCallbacks | null = null
-/** The panel window on screen with the active browser scope, which the cursor and login pickers draw over. */
+/**
+ * The panel window on screen with the active browser scope, which the cursor and login pickers
+ * draw over.
+ */
 function shownPanel(): { scopeId: string; window: BrowserWindow } | null {
   const scopeId = session.getActiveBrowserScopeId()
   const window = panelWindow()
