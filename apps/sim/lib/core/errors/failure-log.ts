@@ -144,6 +144,11 @@ const LOG_LEVEL_BY_KIND = {
   internal: 'error',
 } as const satisfies Record<FailureKind, 'info' | 'warn' | 'error'>
 
+/** The level a failure is logged at: info for the user's, warn for a third party's, else error. */
+export function failureLogLevel(error: unknown): 'info' | 'warn' | 'error' {
+  return LOG_LEVEL_BY_KIND[classifyFailure(error)]
+}
+
 interface LogFailureOptions {
   /** Built only when the line is logged, so a skipped boundary does no projection work. */
   metadata?: Record<string, unknown> | (() => Record<string, unknown>)

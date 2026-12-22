@@ -12,6 +12,7 @@ vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
 vi.mock('@/lib/logs/execution/pii-redaction', () => piiRedactionMock)
 
+import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { hashDurableSecretProvenanceValue } from '@/lib/execution/durable-secret-provenance'
 import { assertUserFileContentAccess } from '@/lib/execution/payloads/materialization.server'
 import * as conversationStore from '@/lib/memory/conversation-store'
@@ -72,6 +73,24 @@ describe('Memory', () => {
       }
     )
   })
+
+  it.each([
+    ['missing', ''],
+    ['too long', 'c'.repeat(256)],
+  ])(
+    "treats a %s conversation ID as the author's mistake, not Sim's",
+    async (_, conversationId) => {
+      const error = await memoryService
+        .fetchMemoryMessages({ workspaceId: 'workspace-1' } as ExecutionContext, {
+          memoryType: 'conversation',
+          conversationId,
+        })
+        .catch((caught: unknown) => caught)
+
+      expect(error).toBeInstanceOf(Error)
+      expect(classifyFailure(error)).toBe('user')
+    }
+  )
 
   describe('message window', () => {
     it('should keep last N messages', () => {
