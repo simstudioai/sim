@@ -128,8 +128,8 @@ async function syncFromAppSecret(environment: string, deployedEnv: Record<string
  * in `docker/app.Dockerfile`: `isolated-vm` 6.x loads its Node 24 (ABI 137)
  * prebuild. The image is pinned by its multi-arch index digest.
  */
-const NODE_VERSION = '24.22.3'
-const NODE_IMAGE = `node:${NODE_VERSION}-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530`
+const NODE_VERSION = '24.24.0'
+const NODE_IMAGE = `node:${NODE_VERSION}-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202`
 
 /**
  * Tasks run on Bun, but the `bun-1.4` image ships no `node`, and the
