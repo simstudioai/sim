@@ -185,6 +185,7 @@ const fixtures: readonly CoercionFixture[] = [
       disableBrowserTelemetry: true,
       allowSearchApi: true,
       disableBrowserSavedLogins: true,
+      allowedSearchSources: ['google_drive', 'not_a_source'],
     },
     expected: {
       allowedIntegrations: ['slack_v2'],
@@ -246,6 +247,7 @@ const fixtures: readonly CoercionFixture[] = [
       disableBrowserTelemetry: true,
       allowSearchApi: true,
       disableBrowserSavedLogins: true,
+      allowedSearchSources: ['google_drive'],
     },
   },
 ]

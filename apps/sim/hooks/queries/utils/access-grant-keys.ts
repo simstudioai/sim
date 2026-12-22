@@ -1,4 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
+import { personalSearchIntegrationKeys } from '@/hooks/queries/utils/personal-search-integration-keys'
+import { searchIntegrationKeys } from '@/hooks/queries/utils/search-integration-keys'
+import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
 
 export const ACCESS_GRANTS_STALE_TIME = 30 * 1000
 
@@ -37,13 +41,18 @@ export const accessGrantKeys = {
 }
 
 /**
- * Refreshes the effective-access and item-holder views. Anything that moves what a person can use
- * moves them: a grant, a permission group's config, members or workspaces, or organization
- * membership.
+ * Refreshes the effective-access and item-holder views, which Search sources the viewer can use,
+ * and the results and documents read through them. Anything that moves what a person can use moves them: a grant, a permission group's config,
+ * members or workspaces, or organization membership.
  */
 export function invalidateAccessViews(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: accessGrantKeys.effectiveAccesses() })
   void queryClient.invalidateQueries({ queryKey: accessGrantKeys.holderLists() })
+  void queryClient.invalidateQueries({ queryKey: searchIntegrationKeys.lists() })
+  void queryClient.invalidateQueries({ queryKey: searchSourceKeys.lists() })
+  void queryClient.invalidateQueries({ queryKey: personalSearchIntegrationKeys.lists() })
+  void queryClient.invalidateQueries({ queryKey: knowledgeKeys.searches() })
+  void queryClient.invalidateQueries({ queryKey: knowledgeKeys.details() })
 }
 
 /** Whether `queryKey` starts with `prefix`, for keeping a placeholder within one scope. */

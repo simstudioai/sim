@@ -65,6 +65,11 @@ import {
   WORKSPACE_ACCESS_TOKENS,
   type WorkspaceAccessScope,
 } from '@/lib/knowledge/access/types'
+import {
+  listWithheldSearchSources,
+  type SearchViewer,
+  searchViewer,
+} from '@/lib/knowledge/search/source-access'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('KnowledgeAccessScope')
@@ -362,18 +367,29 @@ async function resolveKnowledgeIdentity(
       throw new OrchestrationError('forbidden', 'Organization search requires a user subject')
     return { access: WORKSPACE_ACCESS_SCOPE, githubReaders: [], confluenceReaders: [] }
   }
-  return resolveUserKnowledgeIdentity(subject.userId, context)
+  return resolveUserKnowledgeIdentity(searchViewer(principal), context)
 }
 
-async function resolveUserKnowledgeIdentity(userId: string, context: KnowledgeAccessScopeContext) {
-  resourceScopeFromOwner(context)
-  const {
-    tokens,
-    githubReaders = [],
-    confluenceReaders = [],
-  } = await loadUserAccess(userId, context)
+async function resolveUserKnowledgeIdentity(
+  viewer: SearchViewer,
+  context: KnowledgeAccessScopeContext
+) {
+  const { userId } = viewer
+  const scope = resourceScopeFromOwner(context)
+  const [{ tokens, githubReaders = [], confluenceReaders = [] }, withheldSearchSources] =
+    await Promise.all([
+      loadUserAccess(userId, context),
+      scope.kind === 'organization'
+        ? listWithheldSearchSources(scope.organizationId, viewer)
+        : undefined,
+    ])
   return {
-    access: { kind: 'user' as const, userId, tokens },
+    access: {
+      kind: 'user' as const,
+      userId,
+      tokens,
+      ...(withheldSearchSources?.length && { withheldSearchSources }),
+    },
     githubReaders,
     confluenceReaders,
   }
@@ -392,7 +408,10 @@ export function createUserKnowledgeAccessProvider(
   userId: string,
   context: KnowledgeAccessScopeContext
 ): KnowledgeAccessProvider {
-  return createAccessProvider(() => resolveUserKnowledgeIdentity(userId, context), context)
+  return createAccessProvider(
+    () => resolveUserKnowledgeIdentity({ userId, grants: true }, context),
+    context
+  )
 }
 
 function createAccessProvider(

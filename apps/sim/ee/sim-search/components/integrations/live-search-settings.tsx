@@ -6,7 +6,10 @@ import { Plus } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
+import type {
+  SearchIntegrationApproval,
+  SearchSourceAudience,
+} from '@/lib/api/contracts/knowledge/search-integrations'
 import { assistantAccountOptions } from '@/lib/credential-groups/member-integrations'
 import { hasSlackSearchUserScopes } from '@/lib/credential-groups/slack-managed-user-scopes'
 import {
@@ -47,6 +50,11 @@ import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/compon
 import { LiveSearchPolicyModal } from '@/ee/sim-search/components/integrations/live-search-policy-modal'
 import { RemoveSourceModal } from '@/ee/sim-search/components/integrations/remove-source-modal'
 import {
+  SearchSourceAudienceModal,
+  searchSourceHoldersHref,
+  useSearchSourceAudiences,
+} from '@/ee/sim-search/components/integrations/source-audience'
+import {
   useSearchIntegrations,
   useUpdateSearchIntegration,
 } from '@/ee/sim-search/hooks/search-integrations'
@@ -66,6 +74,12 @@ export function LiveSearchSettings() {
   const [editing, setEditing] = useState<SearchIntegrationApproval | null>(null)
   const [removing, setRemoving] = useState<LiveSearchProviderId | null>(null)
   const [adding, setAdding] = useState(false)
+  const audiences = useSearchSourceAudiences()
+  /** The source whose audience is being chosen: `null` audience while it is being added. */
+  const [choosingAudience, setChoosingAudience] = useState<{
+    type: string
+    audience: SearchSourceAudience | null
+  } | null>(null)
   const [addingSecrets, setAddingSecrets] = useState(false)
   const [, setConnectedAccounts] = useQueryState(
     connectedAccountsParam.key,
@@ -120,6 +134,27 @@ export function LiveSearchSettings() {
       : []),
   ]
   const routes = organizationRoutes(organization.id)
+  const addSource = (type: string, audience?: SearchSourceAudience) =>
+    update.mutate(
+      {
+        organizationId: organization.id,
+        connectorType: type,
+        approved: true,
+        policy: defaultLiveSearchPolicy(type),
+        audience,
+      },
+      {
+        onSuccess: () => {
+          setAdding(false)
+          setChoosingAudience(null)
+          if (type === 'gitlab') router.push(routes.searchProvider(type))
+          if (type === 'slack') void setConnectedAccounts('slack')
+        },
+        onError: (error) => {
+          if (!audience) toast.error(error.message)
+        },
+      }
+    )
 
   return (
     <SettingsPanel
@@ -212,6 +247,7 @@ export function LiveSearchSettings() {
                       ? 'Service account'
                       : 'Service account · Add a connection'
                 : 'Member accounts'
+              const restricted = audiences.offered && audiences.audienceOf(type) === 'granted'
               return (
                 <SettingsResourceRow
                   key={type}
@@ -223,7 +259,9 @@ export function LiveSearchSettings() {
                       ? 'Currently unavailable'
                       : needsSlackSetup
                         ? 'Member accounts · Verify Search permissions'
-                        : scope
+                        : restricted
+                          ? `${scope} · Only people with a grant`
+                          : scope
                   }
                   trailing={
                     <div className='flex gap-2'>
@@ -264,6 +302,30 @@ export function LiveSearchSettings() {
                       <RowActionsMenu
                         label={`${meta.name} source actions`}
                         actions={[
+                          ...(audiences.offered && audiences.groups.data
+                            ? [
+                                {
+                                  label: 'Change who can use it',
+                                  disabled: update.isPending,
+                                  onSelect: () => {
+                                    update.reset()
+                                    setChoosingAudience({
+                                      type,
+                                      audience: audiences.audienceOf(type),
+                                    })
+                                  },
+                                },
+                              ]
+                            : []),
+                          ...(restricted
+                            ? [
+                                {
+                                  label: 'View grants',
+                                  onSelect: () =>
+                                    router.push(searchSourceHoldersHref(organization.id, type)),
+                                },
+                              ]
+                            : []),
                           {
                             label: 'Remove source',
                             destructive: true,
@@ -278,6 +340,15 @@ export function LiveSearchSettings() {
               )
             })}
           </div>
+          {audiences.offered && audiences.groups.isLoadingError && (
+            <SettingsQueryErrorState
+              error={audiences.groups.error}
+              fallback='Could not load who can use each source'
+              isRetrying={audiences.groups.isFetching}
+              onRetry={() => void audiences.groups.refetch()}
+              variant='inline'
+            />
+          )}
           {search &&
             visible.length === 0 &&
             !showSecrets &&
@@ -292,6 +363,36 @@ export function LiveSearchSettings() {
           organizationId={organization.id}
           integration={editing}
           onClose={() => setEditing(null)}
+        />
+      )}
+      {choosingAudience && (
+        <SearchSourceAudienceModal
+          key={choosingAudience.type}
+          type={choosingAudience.type}
+          audience={choosingAudience.audience}
+          pending={update.isPending}
+          error={update.error?.message}
+          onClose={() => setChoosingAudience(null)}
+          onSave={(audience) => {
+            if (choosingAudience.audience === null) {
+              addSource(choosingAudience.type, audience)
+              return
+            }
+            update.mutate(
+              {
+                organizationId: organization.id,
+                connectorType: choosingAudience.type,
+                approved: true,
+                audience,
+              },
+              {
+                onSuccess: () => {
+                  setChoosingAudience(null)
+                  toast.success('Source settings saved')
+                },
+              }
+            )
+          }}
         />
       )}
       <OrganizationSlackAccountSetup />
@@ -349,22 +450,13 @@ export function LiveSearchSettings() {
               return
             }
             if (type === 'gitlab' || !LIVE_SEARCH_SERVICE_PROVIDERS.includes(type)) {
-              update.mutate(
-                {
-                  organizationId: organization.id,
-                  connectorType: type,
-                  approved: true,
-                  policy: defaultLiveSearchPolicy(type),
-                },
-                {
-                  onSuccess: () => {
-                    setAdding(false)
-                    if (type === 'gitlab') router.push(routes.searchProvider(type))
-                    if (type === 'slack') void setConnectedAccounts('slack')
-                  },
-                  onError: (error) => toast.error(error.message),
-                }
-              )
+              if (!audiences.offered) {
+                addSource(type)
+                return
+              }
+              update.reset()
+              setAdding(false)
+              setChoosingAudience({ type, audience: null })
               return
             }
             setAdding(false)

@@ -243,6 +243,22 @@ function documentHasMirroredAcl(): SQL {
   return sql`${document.acl} <> ARRAY['ws']::text[]`
 }
 
+/**
+ * Documents left in the organization's Search index follow the same per-person rule as live search,
+ * so a withheld source cannot be read by document ID.
+ */
+function searchSourceNotWithheld(scope: KnowledgeAccessScope): SQL {
+  if (scope.kind !== 'user' || !scope.withheldSearchSources?.length) return sql`true`
+  return sql`NOT (
+    ${knowledgeConnector.connectorType} = ANY(${textArrayLiteral(scope.withheldSearchSources)})
+    AND EXISTS (
+      SELECT 1 FROM ${knowledgeBase}
+      WHERE ${knowledgeBase.id} = ${knowledgeConnector.knowledgeBaseId}
+        AND ${knowledgeBase.isSearchIndex} = true
+    )
+  )`
+}
+
 function storedKnowledgeAccessCondition(
   scope: KnowledgeAccessScope | SystemAccessScope,
   liveSourceAccess: SQL
@@ -262,6 +278,7 @@ function storedKnowledgeAccessCondition(
           AND ${connectorShowsDocuments()}
           AND ${knowledgeConnector.accessRewritePending} = false
           AND ${searchIntegrationAccessCondition()}
+          AND ${searchSourceNotWithheld(scope)}
           AND ${liveSourceAccess}
           AND (
             (${knowledgeConnector.accessMode} = 'workspace' AND ${documentHasWorkspaceAcl()})

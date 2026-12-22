@@ -20,6 +20,7 @@ const LIST_SETTING_LABELS: Record<
   allowedOAuthApps: 'Allowed OAuth apps',
   invitationApproval: 'Invite approval',
   allowSearchApi: 'Search API',
+  allowedSearchSources: 'Allowed Sim Search sources',
 }
 
 type SettingValue = boolean | string[] | string | null

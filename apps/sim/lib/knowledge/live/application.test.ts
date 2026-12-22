@@ -78,7 +78,7 @@ vi.mock('@/lib/knowledge/live/provider-rollout', () => ({
 }))
 vi.mock('@/lib/knowledge/live/accounts', () => ({
   listLiveAccounts: mocks.accounts,
-  loadSearchApprovals: mocks.approvals,
+  loadUsableSearchSources: mocks.approvals,
   resolveLiveAccount: mocks.resolveAccount,
   resolveListedLiveAccount: async (owner: unknown, userId: string, listed: { id: string }) => ({
     ...(await mocks.resolveAccount(owner, userId, listed.id)),
@@ -648,7 +648,7 @@ describe('authorized live retrieval', () => {
     })
     expect(mocks.resolveAccount).toHaveBeenLastCalledWith(
       expect.anything(),
-      'reader',
+      expect.objectContaining({ userId: 'reader' }),
       'gitlab-source:b',
       expect.anything(),
       undefined
@@ -1050,7 +1050,7 @@ describe('authorized live retrieval', () => {
         accounts: [slackAccount],
         approvals: new Map([['slack', true]]),
         status: 'unavailable',
-        message: 'has not approved jira',
+        message: 'jira is not available to you',
       },
       {
         name: 'a source not offered where they are searching',
@@ -2115,7 +2115,7 @@ describe('authorized live retrieval', () => {
       expect(result.chunks[0]?.content).toBe('Evidence')
       expect(mocks.resolveAccount).toHaveBeenLastCalledWith(
         expect.objectContaining({ workspaceId: 'workspace' }),
-        'reader',
+        expect.objectContaining({ userId: 'reader' }),
         'account',
         expect.anything(),
         undefined
@@ -2131,7 +2131,7 @@ describe('authorized live retrieval', () => {
       await expect(read(theirs)).rejects.toMatchObject({ code: 'unauthorized' })
       expect(mocks.resolveAccount).toHaveBeenCalledWith(
         expect.anything(),
-        'reader',
+        expect.objectContaining({ userId: 'reader' }),
         'their-account',
         expect.anything(),
         undefined

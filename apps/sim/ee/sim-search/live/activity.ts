@@ -1,4 +1,3 @@
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { canonicalJson } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
@@ -45,9 +44,9 @@ import { joinMessages } from '@/lib/knowledge/live/pages'
 import { loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
 import { supportsActivity } from '@/lib/knowledge/live/providers'
 import type { LiveAccount, NativeActivityEvent } from '@/lib/knowledge/live/types'
-import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
 import { liveReferenceOwner } from '@/lib/knowledge/search/live-reference'
+import { listUsableSearchSources, searchViewer } from '@/lib/knowledge/search/source-access'
 import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
@@ -191,7 +190,8 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
     resolveKnowledgeOrganizationContext({ organizationId: input.organizationId }),
   async execute({ principal, input }): Promise<ListMyActivityResult> {
     // actorless-unsupported: the activity listed is the person's own; a workflow run without a person is refused before it gets an organization principal.
-    const userId = requirePrincipalSubjectUserId(principal)
+    const viewer = searchViewer(principal)
+    const { userId } = viewer
     const { organizationId } = input
     await Promise.all([
       /** Live provider results carry no stored provenance; they are projected through `safeContent`. */
@@ -227,11 +227,11 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
     const window = cursor ?? resolveWindow(parsed, Date.now())
     input.signal?.throwIfAborted()
 
-    const [policies, connected, approvals] = await Promise.all([
+    const [policies, connected, usable] = await Promise.all([
       loadLiveSearchPolicies(owner),
-      listLiveAccounts(owner, userId),
+      listLiveAccounts(owner, viewer),
       /** Later pages continue the accounts their cursor names, so only the first reports the rest. */
-      cursor ? undefined : listOrganizationSearchApprovals(organizationId),
+      cursor ? undefined : listUsableSearchSources(organizationId, viewer),
     ])
     const accounts = connected
       .filter((account) => !parsed.source || account.provider === parsed.source)
@@ -245,14 +245,14 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
     const selected = cursor
       ? eligible.filter((account) => cursor.accounts[account.id])
       : eligible.slice(0, MAX_ACTIVITY_ACCOUNTS)
-    const statuses: SourceStatus[] = approvals
+    const statuses: SourceStatus[] = usable
       ? notConnectedSources(
-          { approvals, connected: accounts, organizationId, source: parsed.source },
+          { usable, connected: accounts, organizationId, source: parsed.source },
           supportsActivity
         ).map((status) => ({ ...status, itemCount: 0 }))
       : []
     /** Named once, not as a status each, since every one would repeat the same sentence. */
-    const unsupportedSources = approvals
+    const unsupportedSources = usable
       ? [
           ...new Set(
             accounts.filter((account) => !readable(account)).map(({ provider }) => provider)

@@ -1,5 +1,4 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { safeCompare } from '@sim/security/compare'
 import { hmacSha256Hex } from '@sim/security/hmac'
 import { canonicalJson } from '@sim/utils/object'
@@ -49,7 +48,7 @@ import {
 } from '@/lib/knowledge/live/account-session'
 import {
   listLiveAccounts,
-  loadSearchApprovals,
+  loadUsableSearchSources,
   type ResolvedLiveAccount,
   resolveListedLiveAccount,
   resolveLiveAccount,
@@ -121,6 +120,7 @@ import {
 import { encodedWindowEnd, READ_WINDOW_CHARACTERS } from '@/lib/knowledge/search/read-window'
 import { RRF_K } from '@/lib/knowledge/search/recency'
 import { matchPassage } from '@/lib/knowledge/search/snippet'
+import { type SearchViewer, searchViewer } from '@/lib/knowledge/search/source-access'
 import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
 import { queryRelevance } from '@/lib/knowledge/search/text-match'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -477,17 +477,17 @@ function liveIntegrationsUrl(owner: ResourceOwner): string {
 }
 
 /**
- * Approved sources the caller has no account for, as `not_connected` statuses with where to
+ * Sources the caller can use but has no account for, as `not_connected` statuses with where to
  * connect each, limited to `source` when set and to the providers `include` accepts.
  */
 export function notConnectedSources(
   {
-    approvals,
+    usable,
     connected,
     organizationId,
     source,
   }: {
-    approvals: ReadonlyMap<string, boolean>
+    usable: ReadonlyMap<string, boolean>
     connected: readonly { provider: string }[]
     organizationId: string
     source?: string | undefined
@@ -498,7 +498,7 @@ export function notConnectedSources(
     (provider) =>
       (!source || provider === source) &&
       include(provider) &&
-      approvals.get(provider) === true &&
+      usable.get(provider) === true &&
       !connected.some((account) => account.provider === provider)
   ).map((provider): LiveSourceStatus => ({
     source: provider,
@@ -556,7 +556,7 @@ async function unreachedQueryStatus(
   source: string | undefined,
   connected: readonly LiveAccount[],
   /** Null when no organization decides. */
-  approvals: Promise<ReadonlyMap<string, boolean> | null>
+  usable: Promise<ReadonlyMap<string, boolean> | null>
 ): Promise<UnreachedStatus> {
   const unavailable = (message: string): UnreachedStatus => ({ status: 'unavailable', message })
   if (source && source !== provider) return unavailable(`The source filter leaves ${provider} out.`)
@@ -566,14 +566,14 @@ async function unreachedQueryStatus(
       `No connected ${provider} account has this account ID. Omit accountId to search every ${provider} account.`
     )
   try {
-    const [approved, enabled] = await Promise.all([
-      approvals,
+    const [usableSources, enabled] = await Promise.all([
+      usable,
       isSearchProviderEnabled(provider, resourceScopeFromOwner(owner)),
     ])
     if (!enabled) return unavailable(`${provider} is not available for Search here.`)
-    if (approved && approved.get(provider) !== true)
+    if (usableSources && usableSources.get(provider) !== true)
       return unavailable(
-        `This organization has not approved ${provider} for Search. An organization admin can approve it.`
+        `${provider} is not available to you in Search. An organization admin manages which sources you can use.`
       )
   } catch {
     return unavailable(`Not searched: no ${provider} account could be found for you. Try again.`)
@@ -595,7 +595,8 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     /** Live provider results carry no stored provenance; they are projected through `safeContent`. */
     await admitContent(principal, [])
     // actorless-unsupported: live search uses the person's own connected accounts; a workflow run reaches it only as its person, and one without is refused before it gets an organization principal.
-    const userId = requirePrincipalSubjectUserId(principal)
+    const viewer = searchViewer(principal)
+    const { userId } = viewer
     if (input.organizationId) await requireOrganizationSearchAvailable(input.organizationId)
     input.signal?.throwIfAborted()
     const owner = liveReferenceOwner(userId, resourceScopeKey(resourceScopeFromOwner(input)))
@@ -667,7 +668,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     firstPartySearch?.catch(() => {})
     const [policies, allAccounts] = await Promise.all([
       measureSearchStage('live.policies', () => loadLiveSearchPolicies(input)),
-      measureSearchStage('live.accounts', () => listLiveAccounts(input, userId)),
+      measureSearchStage('live.accounts', () => listLiveAccounts(input, viewer)),
     ])
     if (queries) {
       /**
@@ -706,15 +707,15 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       ([, query]) => !reachable.some((account) => targetsAccount(query, account))
     )
     /** Worded beside the search, so results do not wait for it. */
-    const approvals = unreached.length ? loadSearchApprovals(input) : Promise.resolve(null)
-    approvals.catch(() => {})
+    const usable = unreached.length ? loadUsableSearchSources(input, viewer) : Promise.resolve(null)
+    usable.catch(() => {})
     const unreachedStatuses = Promise.all(
       unreached.map(async ([queryIndex, query]): Promise<LiveSearchAccountStatus> => ({
         accountId: query.accountId ?? '',
         provider: query.provider,
         queryIndex,
         displayName: query.provider,
-        ...(await unreachedQueryStatus(query, input, filters?.source, allAccounts, approvals)),
+        ...(await unreachedQueryStatus(query, input, filters?.source, allAccounts, usable)),
       }))
     )
     /** A person filter skips the sources that cannot apply it rather than return them unfiltered. */
@@ -1331,9 +1332,11 @@ export function createLiveReadBatch() {
     return pending
   }
   return {
-    accounts: (owner: ResourceOwner, userId: string) =>
-      shared(listings, `${userId}:${resourceScopeKey(resourceScopeFromOwner(owner))}`, () =>
-        listLiveAccounts(owner, userId)
+    accounts: (owner: ResourceOwner, viewer: SearchViewer) =>
+      shared(
+        listings,
+        `${viewer.userId}:${viewer.grants}:${resourceScopeKey(resourceScopeFromOwner(owner))}`,
+        () => listLiveAccounts(owner, viewer)
       ),
     policies: (owner: ResourceOwner) =>
       shared(policies, resourceScopeKey(resourceScopeFromOwner(owner)), () =>
@@ -1473,10 +1476,11 @@ async function readAccountDocument({
 /** Reads the document a live document ID names, from the account the ID names. */
 async function readReferencedDocument(
   input: LiveReadInput,
-  userId: string,
+  viewer: SearchViewer,
   owner: string,
   signal: AbortSignal
 ) {
+  const { userId } = viewer
   const reference = readLiveReference(input.documentId, owner)
   if (
     (input.filters?.source && input.filters.source !== reference.provider) ||
@@ -1491,10 +1495,10 @@ async function readReferencedDocument(
         waitWithAbort(
           resolveLiveAccount(
             input,
-            userId,
+            viewer,
             reference.account,
             signal,
-            input.batch?.accounts(input, userId)
+            input.batch?.accounts(input, viewer)
           ),
           signal
         )
@@ -1536,16 +1540,17 @@ const MAX_LINK_ACCOUNTS = 5
  */
 async function readLinkedDocument(
   input: LiveReadInput,
-  userId: string,
+  viewer: SearchViewer,
   links: DocumentLink[],
   owner: string,
   signal: AbortSignal
 ) {
+  const { userId } = viewer
   const providers = new Set(links.map((link) => link.provider))
   const sourceNames = [...providers].map(liveProviderName).join(' or ')
   const [accounts, policies] = await Promise.all([
     measureSearchStage('live.resolve', () =>
-      waitWithAbort(input.batch?.accounts(input, userId) ?? listLiveAccounts(input, userId), signal)
+      waitWithAbort(input.batch?.accounts(input, viewer) ?? listLiveAccounts(input, viewer), signal)
     ),
     measureSearchStage(
       'live.policies',
@@ -1658,7 +1663,8 @@ const liveDocumentRead = defineAuthorizedKnowledgeUseCase({
     /** Live provider documents carry no stored provenance; they are projected through `safeContent`. */
     await admitContent(principal, [])
     // actorless-unsupported: a live read uses the person's own connected accounts; a workflow run reaches it only as its person, and one without is refused before it gets an organization principal.
-    const userId = requirePrincipalSubjectUserId(principal)
+    const viewer = searchViewer(principal)
+    const { userId } = viewer
     if (input.organizationId) await requireOrganizationSearchAvailable(input.organizationId)
     if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 8)
       throw new OrchestrationError('validation', 'Invalid document read limit')
@@ -1678,10 +1684,10 @@ const liveDocumentRead = defineAuthorizedKnowledgeUseCase({
       )
     annotateSearchDiagnostics({ fromLink: Boolean(links) })
     const { documentId, reference, account, document } = links
-      ? await readLinkedDocument(input, userId, links, owner, signal)
+      ? await readLinkedDocument(input, viewer, links, owner, signal)
       : isFirstPartyReference(input.documentId)
         ? await readFirstPartyDocument(input, { principal, owner: input, seatClass }, owner, signal)
-        : await readReferencedDocument(input, userId, owner, signal)
+        : await readReferencedDocument(input, viewer, owner, signal)
     if (!matchesLiveFilters(document, documentId, reference.provider, input.filters))
       throw new OrchestrationError('not_found', 'Document is outside the selected search filters')
     const content = safeContent(document.content, input.resultSecretRegistry)
@@ -1738,7 +1744,7 @@ export const listLiveSearchAccounts = defineAuthorizedKnowledgeUseCase({
     if (input.organizationId) await requireOrganizationSearchAvailable(input.organizationId)
     const [accounts, firstParty] = await Promise.all([
       // actorless-unsupported: lists the person's own connected accounts; this operation admits only a session or Mothership acting for a member, never a workflow run.
-      listLiveAccounts(input, requirePrincipalSubjectUserId(principal)),
+      listLiveAccounts(input, searchViewer(principal)),
       availableFirstParty({ principal, owner: input, seatClass }),
     ])
     return {

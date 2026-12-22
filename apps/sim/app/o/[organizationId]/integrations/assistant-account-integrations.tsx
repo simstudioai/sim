@@ -5,7 +5,10 @@ import type { SearchIntegrationStatus } from '@/lib/api/contracts/knowledge/sear
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
 import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
-import { assistantAccountOptions } from '@/lib/credential-groups/member-integrations'
+import {
+  assistantAccountOptions,
+  isSearchIntegrationUsable,
+} from '@/lib/credential-groups/member-integrations'
 import {
   getCredentialGroupProviderId,
   getCredentialGroupProviderService,
@@ -99,7 +102,7 @@ export function AssistantAccountIntegrations({
             option.configurationStatus === 'ready' &&
             providers.includes(option.provider) &&
             data.availableProviders.includes(option.provider) &&
-            (!source || (policy?.approved === true && policy.available !== false))
+            (!source || isSearchIntegrationUsable(policy))
           return (
             <SettingsResourceRow
               key={option.id}

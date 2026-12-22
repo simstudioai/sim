@@ -104,6 +104,8 @@ export interface AccessRequestCatalogInput {
   models: readonly AccessRequestModelItem[]
   tools: readonly AccessRequestToolItem[]
   knowledgeConnectors: readonly AccessRequestCatalogItem[]
+  /** Names of the Sim Search sources, which only a grant can give; a source without one shows its ID. */
+  searchSources?: readonly AccessRequestCatalogItem[]
   /** Features this organization is not offered, so nobody can ask for them. */
   unavailableFeatures?: readonly BooleanPermissionGroupConfigKey[]
 }
@@ -115,6 +117,7 @@ export interface AccessRequestCatalog {
   models: ReadonlyMap<string, AccessRequestModelItem>
   tools: ReadonlyMap<string, AccessRequestToolItem>
   knowledgeConnectors: ReadonlyMap<string, AccessRequestCatalogItem>
+  searchSources: ReadonlyMap<string, AccessRequestCatalogItem>
   unavailableFeatures: ReadonlySet<BooleanPermissionGroupConfigKey>
 }
 
@@ -217,6 +220,7 @@ export function createAccessRequestCatalog(input: AccessRequestCatalogInput): Ac
     models: indexItems(input.models, (id) => id.toLowerCase()),
     tools: indexItems(input.tools),
     knowledgeConnectors: indexItems(input.knowledgeConnectors),
+    searchSources: indexItems(input.searchSources ?? []),
     unavailableFeatures: new Set(input.unavailableFeatures),
   }
 }
@@ -454,7 +458,7 @@ export function validateAccessGrantTarget(
   target: AccessItem,
   catalog: AccessRequestCatalog
 ): AccessItem | null {
-  if (target.kind === 'api' || target.kind === 'oauth_app')
+  if (target.kind === 'api' || target.kind === 'oauth_app' || target.kind === 'search_source')
     return parseAccessItemKey(accessItemKey(target))
   const canonical = validateAccessRequestTarget(target, catalog)
   return canonical && canonical.kind !== 'usage_limit' && canonical.kind !== 'workspace_usage_limit'
@@ -473,6 +477,11 @@ export function describeAccessGrantTarget(
       label: isOAuthAppId(target.id) ? OAUTH_APPS[target.id].label : new URL(target.id).host,
       scope: 'organization',
     }
+  if (target.kind === 'search_source')
+    return {
+      label: `${catalog.searchSources.get(target.id)?.label ?? target.id} in Sim Search`,
+      scope: 'organization',
+    }
   const description = describeAccessRequestTarget(target, catalog)
   return description && { label: description.label, scope: description.scope }
 }
@@ -489,5 +498,7 @@ export function getAccessGrantTargetParents(
       parents.push({ kind: 'feature', configKey: 'disableCliAccess' })
     return parents
   }
+  if (target.kind === 'search_source')
+    return [{ kind: 'feature', configKey: 'hideKnowledgeBaseTab' }]
   return getAccessRequestTargetParents(target, catalog)
 }

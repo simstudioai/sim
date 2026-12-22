@@ -192,6 +192,42 @@ describe('permission group settings availability', () => {
   )
 })
 
+describe('saving a group another admin changed meanwhile', () => {
+  it('sends only the edited settings, so a stale page never reopens a restricted Search source', async () => {
+    client.setQueryData(allowedProvidersKeys.blacklisted(), { blacklistedProviders: [] })
+    let stored = { ...group.config, allowedSearchSources: ['jira'] }
+    const sent: Record<string, unknown>[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method !== 'PUT') return jsonResponse({ error: 'Not stubbed' }, 503)
+        const { config } = JSON.parse(String(init.body))
+        sent.push(config)
+        stored = { ...stored, ...config }
+        const { workspaces, creatorName, creatorEmail, ...row } = group
+        return jsonResponse({
+          permissionGroup: { ...row, organizationId: 'org-1', config: stored, workspaceIds: [] },
+        })
+      })
+    )
+    const save = async () => {
+      const button = [...container.querySelectorAll('button')].find(
+        (node) => node.textContent === 'Save'
+      )
+      if (!button) throw new Error('Missing Save')
+      act(() => button.click())
+      await settle()
+    }
+    render()
+    setProviderState('openai', 'Can request')
+    await save()
+    setProviderState('openai', 'Allowed')
+    await save()
+    expect(sent).toHaveLength(2)
+    expect(stored.allowedSearchSources).toEqual(['jira'])
+  })
+})
+
 describe('provider permission policy availability', () => {
   it('stops warning after restoring the same provider membership in a different order', async () => {
     providersUtilsMockFns.mockGetAllProviderIds.mockReturnValue(['openai', 'anthropic', 'google'])
@@ -308,8 +344,6 @@ describe('features an organization is not offered', () => {
     press('[role="menuitem"]', 'Allowed')
     press('button', 'Save')
     await settle()
-    expect(saved).toEqual([
-      expect.objectContaining({ hideTablesTab: false, disableMeetingRecording: true }),
-    ])
+    expect(saved).toEqual([{ hideTablesTab: false }])
   })
 })

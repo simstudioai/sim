@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { FeatureFlagName } from '@/lib/core/config/feature-flags'
+import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
 import { MODEL_VENDOR_IDS } from '@/lib/permission-groups/model-vendors'
 import { isOAuthAppOrigin, OAUTH_APP_IDS } from '@/lib/permission-groups/oauth-apps'
 
@@ -628,6 +629,11 @@ export const PERMISSION_GROUP_FIELDS = {
     label: 'Agent Sign-In',
     category: 'Credentials & Access',
     hint: "Prevent Chat from filling logins members saved in Sim's desktop browser.",
+  }),
+  allowedSearchSources: allowlist(z.enum(LIVE_SEARCH_PROVIDER_IDS), 'capability', {
+    limited:
+      'Sim Search sources are limited to effectiveConfig.allowedSearchSources. Only the default group and grants that apply everywhere decide them.',
+    empty: 'No Sim Search sources are allowed.',
   }),
 } satisfies Record<string, PermissionGroupField>
 

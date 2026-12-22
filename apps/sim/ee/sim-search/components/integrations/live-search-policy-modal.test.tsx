@@ -17,6 +17,10 @@ vi.mock('@/hooks/queries/kb/connectors', () => kbConnectorsQueriesMock)
 vi.mock('@/ee/sim-search/hooks/search-integrations', () => ({
   useUpdateSearchIntegration: () => ({ mutate: mocks.save }),
 }))
+vi.mock('@/ee/sim-search/components/integrations/source-audience', () => ({
+  useSearchSourceAudiences: () => ({ offered: false }),
+  SearchSourceAudienceField: () => null,
+}))
 const mockPush = nextNavigationMockFns.router.push
 const mockSources = kbConnectorsQueriesMockFns.mockUseSearchSources
 let root: Root

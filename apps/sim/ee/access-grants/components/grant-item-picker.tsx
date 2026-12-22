@@ -17,6 +17,7 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { ChevronDown, Search } from '@sim/emcn/icons'
+import { isLiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
 import { accessItemKey } from '@/lib/permission-groups/access-items'
 import { PLATFORM_CATEGORY_ORDER, PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import { OAUTH_APP_IDS, OAUTH_APPS } from '@/lib/permission-groups/oauth-apps'
@@ -205,6 +206,14 @@ export function GrantItemPicker({
             })),
         })),
         { label: 'API', items: [SEARCH_API] },
+        {
+          label: 'Sim Search',
+          items: [...access.catalog.searchSources.values()].flatMap(({ id, label }) =>
+            isLiveSearchProviderId(id)
+              ? [{ key: accessItemKey({ kind: 'search_source', id }), label }]
+              : []
+          ),
+        },
       ].filter((section) => section.items.length > 0),
     }
   }, [

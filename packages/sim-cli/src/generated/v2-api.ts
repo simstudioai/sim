@@ -4506,6 +4506,29 @@ export type CreatePermissionGroupBody = {
     disableBrowserTelemetry?: boolean
     allowSearchApi?: boolean
     disableBrowserSavedLogins?: boolean
+    allowedSearchSources?: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4597,6 +4620,29 @@ type CreatePermissionGroupResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
+    allowedSearchSources: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   }
   isDefault: boolean
   workspaceIds: Array<string>
@@ -8961,6 +9007,7 @@ type GetMemberEffectiveAccessResponseRef0 = {
       | 'disableBrowserTelemetry'
       | 'allowSearchApi'
       | 'disableBrowserSavedLogins'
+      | 'allowedSearchSources'
     value: boolean | Array<string> | string | null
     source: 'group' | 'grant' | 'none'
     grants: Array<{
@@ -9403,6 +9450,29 @@ type GetPermissionGroupResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
+    allowedSearchSources: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   }
   isDefault: boolean
   workspaceIds: Array<string>
@@ -12000,6 +12070,29 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
+    allowedSearchSources: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   } | null
   entitled: boolean
   organizationId: string | null
@@ -14471,6 +14564,29 @@ type ListPermissionGroupsResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
+    allowedSearchSources: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   }
   isDefault: boolean
   workspaceIds: Array<string>
@@ -17142,6 +17258,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'deniedModelVendors'
       | 'disableBrowserTelemetry'
       | 'disableBrowserSavedLogins'
+      | 'allowedSearchSources'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17349,6 +17466,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'deniedModelVendors'
       | 'disableBrowserTelemetry'
       | 'disableBrowserSavedLogins'
+      | 'allowedSearchSources'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17536,6 +17654,7 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
       | 'deniedModelVendors'
       | 'disableBrowserTelemetry'
       | 'disableBrowserSavedLogins'
+      | 'allowedSearchSources'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17732,6 +17851,7 @@ type PreviewOrganizationAccessRequestResponseRef3 = {
       | 'deniedModelVendors'
       | 'disableBrowserTelemetry'
       | 'disableBrowserSavedLogins'
+      | 'allowedSearchSources'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -21883,6 +22003,29 @@ export type UpdatePermissionGroupBody = {
     disableBrowserTelemetry?: boolean
     allowSearchApi?: boolean
     disableBrowserSavedLogins?: boolean
+    allowedSearchSources?: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -21974,6 +22117,29 @@ type UpdatePermissionGroupResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
+    allowedSearchSources: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   }
   isDefault: boolean
   workspaceIds: Array<string>
@@ -27941,7 +28107,7 @@ export const V2_OPERATIONS = {
         kind: 'string',
         required: true,
         describe:
-          'An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin.',
+          'An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`.',
       },
       workspaceId: {
         kind: 'string',

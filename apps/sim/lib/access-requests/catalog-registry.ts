@@ -19,6 +19,7 @@ import {
   isIntegrationDeploymentAvailableForVisibility,
   isOAuthServiceDeploymentAvailable,
 } from '@/lib/integrations/availability.server'
+import { LIVE_SEARCH_SOURCE_TYPES } from '@/lib/knowledge/live/source-catalog'
 import { isAccessControlAllowlistRow } from '@/lib/permission-groups/block-access'
 import { listUnavailableFeatures } from '@/lib/permission-groups/feature-availability'
 import { toAccessControlAllowlist } from '@/lib/permission-groups/integration-allowlist'
@@ -156,6 +157,9 @@ export async function loadAccessRequestRegistryCatalog(
     models,
     tools: [...tools.values()],
     knowledgeConnectors,
+    searchSources: targetKind
+      ? []
+      : LIVE_SEARCH_SOURCE_TYPES.map(([id, { name }]) => ({ id, label: name })),
     unavailableFeatures: await listUnavailableFeatures(context.organizationId),
   })
 }

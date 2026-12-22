@@ -32,13 +32,13 @@ import {
 } from '@/lib/knowledge/live/http'
 import { listManagedMcpSearchAccounts } from '@/lib/knowledge/live/mcp-accounts'
 import { type LiveAccount, matchesAccountId } from '@/lib/knowledge/live/types'
-import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 import {
   LIVE_SEARCH_PROVIDER_CATALOG,
   liveSearchProviderForCredential,
   SAVED_MEMBER_SEARCH_PROVIDER_IDS,
   supportsLiveSearchMode,
 } from '@/lib/knowledge/search/live-provider-catalog'
+import { listUsableSearchSources, type SearchViewer } from '@/lib/knowledge/search/source-access'
 import { resolveCredentialTokenBundle } from '@/lib/oauth/credential-service'
 
 /**
@@ -80,9 +80,10 @@ export async function listSavedSearchCredentials(scope: ResourceScope, userId: s
   }))
 }
 
-/** Each provider's approval in the organization behind `owner`; null when no organization decides. */
-export async function loadSearchApprovals(
-  owner: ResourceOwner
+/** Which providers the viewer can use in the organization behind `owner`; null when no organization decides. */
+export async function loadUsableSearchSources(
+  owner: ResourceOwner,
+  viewer: SearchViewer
 ): Promise<ReadonlyMap<string, boolean> | null> {
   const scope = resourceScopeFromOwner(owner)
   const organizationId =
@@ -90,31 +91,31 @@ export async function loadSearchApprovals(
       ? scope.organizationId
       : (await resolveKnowledgeWorkspaceContext({ workspaceId: scope.workspaceId }))
           .workspaceOrganizationId
-  return organizationId ? listOrganizationSearchApprovals(organizationId) : null
+  return organizationId ? listUsableSearchSources(organizationId, viewer) : null
 }
 
 /** Personal provider accounts and ACL-gated administrator-managed GitLab sources. */
 export async function listLiveAccounts(
   owner: ResourceOwner,
-  userId: string
+  viewer: SearchViewer
 ): Promise<LiveAccount[]> {
+  const { userId } = viewer
   const scope = resourceScopeFromOwner(owner)
   /** A workspace's organization is known only after its context loads; an organization's is not. */
-  const loadApprovals = (organizationId?: string | null) =>
-    organizationId ? listOrganizationSearchApprovals(organizationId) : null
-  const [oauth, saved, workspaceContext, organizationApprovals] = await Promise.all([
+  const loadUsable = (organizationId?: string | null) =>
+    organizationId ? listUsableSearchSources(organizationId, viewer) : null
+  const [oauth, saved, workspaceContext, organizationUsable] = await Promise.all([
     listOAuthRows(scope, userId),
     listSavedSearchCredentials(scope, userId),
     scope.kind === 'workspace'
       ? resolveKnowledgeWorkspaceContext({ workspaceId: scope.workspaceId })
       : undefined,
-    scope.kind === 'organization' ? loadApprovals(scope.organizationId) : null,
+    scope.kind === 'organization' ? loadUsable(scope.organizationId) : null,
   ])
-  const approvals =
-    organizationApprovals ?? (await loadApprovals(workspaceContext?.workspaceOrganizationId))
+  const usable = organizationUsable ?? (await loadUsable(workspaceContext?.workspaceOrganizationId))
   const denied = new Set(
-    approvals
-      ? liveSearchProviderSchema.options.filter((provider) => approvals.get(provider) !== true)
+    usable
+      ? liveSearchProviderSchema.options.filter((provider) => usable.get(provider) !== true)
       : []
   )
   const candidates = [...oauth, ...saved].flatMap((row) => {
@@ -188,13 +189,13 @@ export async function listLiveAccounts(
  */
 export async function resolveLiveAccount(
   owner: ResourceOwner,
-  userId: string,
+  viewer: SearchViewer,
   accountId: string,
   signal?: AbortSignal,
   /** The member's accounts as listed earlier in the same request, such as by a batch of reads. */
   listed?: Promise<LiveAccount[]>
 ) {
-  const current = (await (listed ?? listLiveAccounts(owner, userId))).find((row) =>
+  const current = (await (listed ?? listLiveAccounts(owner, viewer))).find((row) =>
     matchesAccountId(row, accountId)
   )
   if (!current)
@@ -204,7 +205,7 @@ export async function resolveLiveAccount(
           'This GitLab source is not available to your account.'
         )
       : new NativeSearchError('reconnect', 'This search connection is no longer available.')
-  return resolveListedLiveAccount(owner, userId, current, signal)
+  return resolveListedLiveAccount(owner, viewer.userId, current, signal)
 }
 
 export type ResolvedLiveAccount = Awaited<ReturnType<typeof resolveListedLiveAccount>>

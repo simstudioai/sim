@@ -67,7 +67,7 @@ beforeEach(() => {
   m.group.mockResolvedValue({
     id: 'group',
     status: 'active',
-    options: [{ id: 'slack-option', status: 'active' }],
+    options: [{ id: 'slack-option', provider: 'slack', status: 'active' }],
   })
   m.oauth.mockResolvedValue({
     invitationLink: 'https://sim.test/invitation',
@@ -125,7 +125,7 @@ describe('personal live Search connection', () => {
     m.group.mockResolvedValue({
       id: 'group',
       status: 'active',
-      options: [{ id: 'slack-option', status: 'disabled' }],
+      options: [{ id: 'slack-option', provider: 'slack', status: 'disabled' }],
     })
     await expect(connectPersonalSearchIntegration.execute({ principal, input })).rejects.toThrow(
       'no longer available'

@@ -7,8 +7,10 @@ import {
   type UpdateSearchIntegrationBody,
   updateSearchIntegrationContract,
 } from '@/lib/api/contracts/knowledge/search-integrations'
+import { invalidateAccessViews } from '@/hooks/queries/utils/access-grant-keys'
 import { invalidateDisconnectedAccounts } from '@/hooks/queries/utils/invalidate-disconnected-accounts'
 import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-accounts-keys'
+import { permissionGroupKeys } from '@/hooks/queries/utils/permission-group-keys'
 import { resetOrganizationSearchAccess } from '@/hooks/queries/utils/reset-organization-search-access'
 import {
   SEARCH_INTEGRATION_ACCOUNTS_STALE_TIME,
@@ -55,9 +57,16 @@ export function useUpdateSearchIntegration() {
   return useMutation({
     mutationFn: async (body: UpdateSearchIntegrationBody) =>
       (await requestJson(updateSearchIntegrationContract, { body })).data,
-    onSuccess: async (_data, { organizationId, disconnectAccounts }) => {
+    /** A save is refused when another admin changed the source first, so show what it is now. */
+    onError: (_error, { organizationId }) => {
+      void queryClient.invalidateQueries({ queryKey: searchIntegrationKeys.list(organizationId) })
+    },
+    onSuccess: async (_data, { organizationId, audience, disconnectAccounts }) => {
+      /** First, so the awaited refetch of the source list below replaces the one this starts. */
+      if (audience) invalidateAccessViews(queryClient)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: searchIntegrationKeys.list(organizationId) }),
+        audience && queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all }),
         ...(disconnectAccounts
           ? [invalidateDisconnectedAccounts(queryClient, organizationId)]
           : [

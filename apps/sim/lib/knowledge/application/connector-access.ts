@@ -49,7 +49,7 @@ import {
 } from '@/lib/knowledge/orchestration/connector-access'
 import { getKnowledgeConnector } from '@/lib/knowledge/orchestration/connectors'
 import type { KnowledgeOperationSource } from '@/lib/knowledge/orchestration/shared'
-import { requireOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
+import { requireUsableSearchSource, searchViewer } from '@/lib/knowledge/search/source-access'
 import { getConnectorCredentialService } from '@/connectors/auth'
 import { getConnectorMeta } from '@/connectors/registry'
 import type { ConnectorMeta } from '@/connectors/types'
@@ -85,7 +85,11 @@ export const startKnowledgeConnectorMemberEnrollment = defineAuthorizedKnowledge
     const connector = await getKnowledgeConnector(context.knowledgeBaseId, context.connectorId)
     if (!connector) throw new OrchestrationError('not_found', 'Connector not found')
     if (owner.organizationId && context.knowledgeBase.isSearchIndex) {
-      await requireOrganizationSearchApproval(owner.organizationId, connector.connectorType)
+      await requireUsableSearchSource(
+        owner.organizationId,
+        searchViewer(principal),
+        connector.connectorType
+      )
     }
     await requireKnowledgeMemberAccessAvailable(owner)
     const connectorMeta = getConnectorMeta(connector.connectorType)

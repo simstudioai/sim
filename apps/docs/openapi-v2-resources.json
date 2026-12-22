@@ -7657,7 +7657,8 @@
                             "invitationApproval": "none",
                             "disableBrowserTelemetry": false,
                             "allowSearchApi": false,
-                            "disableBrowserSavedLogins": false
+                            "disableBrowserSavedLogins": false,
+                            "allowedSearchSources": null
                           },
                           "isDefault": false,
                           "workspaceIds": ["workspace-123"],
@@ -7824,7 +7825,8 @@
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
                           "allowSearchApi": false,
-                          "disableBrowserSavedLogins": false
+                          "disableBrowserSavedLogins": false,
+                          "allowedSearchSources": null
                         },
                         "isDefault": false,
                         "workspaceIds": ["workspace-123"],
@@ -7991,7 +7993,8 @@
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
                           "allowSearchApi": false,
-                          "disableBrowserSavedLogins": false
+                          "disableBrowserSavedLogins": false,
+                          "allowedSearchSources": null
                         },
                         "isDefault": false,
                         "workspaceIds": ["workspace-123"],
@@ -8166,7 +8169,8 @@
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
                           "allowSearchApi": false,
-                          "disableBrowserSavedLogins": false
+                          "disableBrowserSavedLogins": false,
+                          "allowedSearchSources": null
                         },
                         "isDefault": false,
                         "workspaceIds": ["workspace-123"],
@@ -19798,12 +19802,12 @@
             "name": "item",
             "in": "query",
             "required": true,
-            "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin.",
+            "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`.",
             "schema": {
               "type": "string",
               "minLength": 1,
               "maxLength": 1024,
-              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin."
+              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`."
             }
           },
           {
@@ -28324,6 +28328,43 @@
               "disableBrowserSavedLogins": {
                 "type": "boolean",
                 "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
+              },
+              "allowedSearchSources": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "google_drive",
+                        "gmail",
+                        "google_meet",
+                        "zoom",
+                        "google_calendar",
+                        "slack",
+                        "jira",
+                        "confluence",
+                        "github",
+                        "jama",
+                        "flow",
+                        "gitlab",
+                        "linear",
+                        "airtable",
+                        "lucid",
+                        "hex",
+                        "hubspot",
+                        "fireflies",
+                        "granola",
+                        "notion",
+                        "coda"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Sim Search sources are limited to this list. Only the default group and grants that apply everywhere decide them. Null permits every value; an empty list permits none."
               }
             },
             "required": [
@@ -28378,7 +28419,8 @@
               "invitationApproval",
               "disableBrowserTelemetry",
               "allowSearchApi",
-              "disableBrowserSavedLogins"
+              "disableBrowserSavedLogins",
+              "allowedSearchSources"
             ],
             "additionalProperties": false,
             "description": "Resolved group settings. True disables a boolean capability, except `allowSearchApi`, which it grants; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
@@ -28513,7 +28555,8 @@
                   "invitationApproval": "none",
                   "disableBrowserTelemetry": false,
                   "allowSearchApi": false,
-                  "disableBrowserSavedLogins": false
+                  "disableBrowserSavedLogins": false,
+                  "allowedSearchSources": null
                 },
                 "isDefault": false,
                 "workspaceIds": ["workspace-123"],
@@ -28597,7 +28640,8 @@
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
                 "allowSearchApi": false,
-                "disableBrowserSavedLogins": false
+                "disableBrowserSavedLogins": false,
+                "allowedSearchSources": null
               },
               "isDefault": false,
               "workspaceIds": ["workspace-123"],
@@ -28959,6 +29003,43 @@
               "disableBrowserSavedLogins": {
                 "type": "boolean",
                 "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
+              },
+              "allowedSearchSources": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "google_drive",
+                        "gmail",
+                        "google_meet",
+                        "zoom",
+                        "google_calendar",
+                        "slack",
+                        "jira",
+                        "confluence",
+                        "github",
+                        "jama",
+                        "flow",
+                        "gitlab",
+                        "linear",
+                        "airtable",
+                        "lucid",
+                        "hex",
+                        "hubspot",
+                        "fireflies",
+                        "granola",
+                        "notion",
+                        "coda"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Sim Search sources are limited to this list. Only the default group and grants that apply everywhere decide them. Null permits every value; an empty list permits none."
               }
             },
             "additionalProperties": false,
@@ -29060,7 +29141,8 @@
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
                 "allowSearchApi": false,
-                "disableBrowserSavedLogins": false
+                "disableBrowserSavedLogins": false,
+                "allowedSearchSources": null
               },
               "isDefault": false,
               "workspaceIds": ["workspace-123"],
@@ -29142,7 +29224,8 @@
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
                 "allowSearchApi": false,
-                "disableBrowserSavedLogins": false
+                "disableBrowserSavedLogins": false,
+                "allowedSearchSources": null
               },
               "isDefault": false,
               "workspaceIds": ["workspace-123"],
@@ -29511,6 +29594,43 @@
               "disableBrowserSavedLogins": {
                 "type": "boolean",
                 "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
+              },
+              "allowedSearchSources": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "google_drive",
+                        "gmail",
+                        "google_meet",
+                        "zoom",
+                        "google_calendar",
+                        "slack",
+                        "jira",
+                        "confluence",
+                        "github",
+                        "jama",
+                        "flow",
+                        "gitlab",
+                        "linear",
+                        "airtable",
+                        "lucid",
+                        "hex",
+                        "hubspot",
+                        "fireflies",
+                        "granola",
+                        "notion",
+                        "coda"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Sim Search sources are limited to this list. Only the default group and grants that apply everywhere decide them. Null permits every value; an empty list permits none."
               }
             },
             "additionalProperties": false,
@@ -36227,6 +36347,43 @@
                   "disableBrowserSavedLogins": {
                     "type": "boolean",
                     "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
+                  },
+                  "allowedSearchSources": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "google_drive",
+                            "gmail",
+                            "google_meet",
+                            "zoom",
+                            "google_calendar",
+                            "slack",
+                            "jira",
+                            "confluence",
+                            "github",
+                            "jama",
+                            "flow",
+                            "gitlab",
+                            "linear",
+                            "airtable",
+                            "lucid",
+                            "hex",
+                            "hubspot",
+                            "fireflies",
+                            "granola",
+                            "notion",
+                            "coda"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Sim Search sources are limited to this list. Only the default group and grants that apply everywhere decide them. Null permits every value; an empty list permits none."
                   }
                 },
                 "required": [
@@ -36281,7 +36438,8 @@
                   "invitationApproval",
                   "disableBrowserTelemetry",
                   "allowSearchApi",
-                  "disableBrowserSavedLogins"
+                  "disableBrowserSavedLogins",
+                  "allowedSearchSources"
                 ],
                 "additionalProperties": false
               },
@@ -39750,7 +39908,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "type": "object",
@@ -39805,7 +39963,8 @@
                     "allowedOAuthApps",
                     "deniedModelVendors",
                     "disableBrowserTelemetry",
-                    "disableBrowserSavedLogins"
+                    "disableBrowserSavedLogins",
+                    "allowedSearchSources"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -40580,7 +40739,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "type": "object",
@@ -40635,7 +40794,8 @@
                     "allowedOAuthApps",
                     "deniedModelVendors",
                     "disableBrowserTelemetry",
-                    "disableBrowserSavedLogins"
+                    "disableBrowserSavedLogins",
+                    "allowedSearchSources"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -41283,7 +41443,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "type": "object",
@@ -41338,7 +41498,8 @@
                     "allowedOAuthApps",
                     "deniedModelVendors",
                     "disableBrowserTelemetry",
-                    "disableBrowserSavedLogins"
+                    "disableBrowserSavedLogins",
+                    "allowedSearchSources"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -42038,7 +42199,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "type": "object",
@@ -42093,7 +42254,8 @@
                     "allowedOAuthApps",
                     "deniedModelVendors",
                     "disableBrowserTelemetry",
-                    "disableBrowserSavedLogins"
+                    "disableBrowserSavedLogins",
+                    "allowedSearchSources"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -43130,7 +43292,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1024,
-              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin."
+              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`."
             },
             "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own."
           },
@@ -43349,7 +43511,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1024,
-              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin."
+              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`."
             },
             "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own."
           },
@@ -44076,7 +44238,8 @@
                     "invitationApproval",
                     "disableBrowserTelemetry",
                     "allowSearchApi",
-                    "disableBrowserSavedLogins"
+                    "disableBrowserSavedLogins",
+                    "allowedSearchSources"
                   ],
                   "description": "The permission group setting."
                 },

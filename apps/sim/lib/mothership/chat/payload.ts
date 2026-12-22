@@ -23,7 +23,7 @@ import {
 import { requiresScopedRetrieval } from '@/lib/knowledge/live/policy-schema'
 import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
 import type { WorkspaceSearchFilters } from '@/lib/knowledge/search/filters'
-import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
+import { listUsableSearchSources } from '@/lib/knowledge/search/source-access'
 import { executeOrganizationSecretUseCase } from '@/lib/mothership/application/execute-organization-secret-use-case'
 import { projectAssistantConnectedAccountTool } from '@/lib/mothership/assistant/connected-account-tool'
 import {
@@ -264,8 +264,8 @@ export async function buildIntegrationToolSchemas(
   }
 
   if (options.organizationId && personalAccountsOnly) {
-    const [approvals, group, policies] = await Promise.all([
-      listOrganizationSearchApprovals(options.organizationId),
+    const [usable, group, policies] = await Promise.all([
+      listUsableSearchSources(options.organizationId, { userId, grants: options.grants }),
       getOrganizationAccountsGroup(options.organizationId).catch((error) => {
         if (error instanceof OrganizationAccountsSetupRequiredError) return null
         throw error
@@ -289,7 +289,7 @@ export async function buildIntegrationToolSchemas(
       const source = assistantSearchSourceForProvider(oauthProvider)
       return (
         !source ||
-        (approvals.get(source) === true &&
+        (usable.get(source) === true &&
           !requiresScopedRetrieval(source, livePolicyFor(policies, source)))
       )
     })

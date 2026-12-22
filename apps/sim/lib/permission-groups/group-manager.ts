@@ -2,8 +2,11 @@ import { db } from '@sim/db'
 import { permissionGroup, permissionGroupWorkspace, project, workspace } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, ne } from 'drizzle-orm'
+import type { SearchSourceAudience } from '@/lib/api/contracts/knowledge/search-integrations'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import type { LiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
+import { allowlistDenies } from '@/lib/permission-groups/capabilities'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   parsePermissionGroupConfig,
@@ -19,6 +22,8 @@ import {
   getGroupWorkspaces,
   loadGroupInOrganization,
 } from '@/lib/permission-groups/repository'
+import { resolveDefaultGroup } from '@/lib/permission-groups/resolve.server'
+import { withSearchSourceAllowed } from '@/lib/permission-groups/search-sources'
 
 export interface PermissionGroupChanges {
   name?: string
@@ -302,6 +307,47 @@ export async function updatePermissionGroupRecord(
       },
     }
   })
+}
+
+/**
+ * Lets everyone use one Sim Search source, or only people with a grant, in the default group's
+ * list. Runs in the caller's transaction, so the source is never approved with the wrong audience.
+ * That transaction must already hold the organization mutation lock, as every other edit of a
+ * group's config does; the permission-group lock taken here must be its last advisory lock.
+ * Returns `null` when nothing changed.
+ */
+export async function setDefaultGroupSearchSource(
+  tx: DbTransaction,
+  organizationId: string,
+  source: LiveSearchProviderId,
+  audience: SearchSourceAudience
+) {
+  await lockPermissionGroupRegime(tx, organizationId)
+  const group = await resolveDefaultGroup(organizationId, tx)
+  if (!group) {
+    if (audience === 'everyone') return null
+    throw new OrchestrationError(
+      'validation',
+      'Set up a default permission group before limiting a source to people with a grant'
+    )
+  }
+  const current = group.config.allowedSearchSources
+  const withheld = allowlistDenies(current, source)
+  if (withheld === (audience === 'granted')) return null
+  const config: PermissionGroupConfig = {
+    ...group.config,
+    allowedSearchSources: withSearchSourceAllowed(current, source, audience === 'everyone'),
+  }
+  await tx
+    .update(permissionGroup)
+    .set({ config, updatedAt: new Date() })
+    .where(
+      and(
+        eq(permissionGroup.id, group.permissionGroupId),
+        eq(permissionGroup.organizationId, organizationId)
+      )
+    )
+  return { id: group.permissionGroupId, name: group.groupName, previous: group.config, config }
 }
 
 export async function deletePermissionGroupRecord(organizationId: string, groupId: string) {

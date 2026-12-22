@@ -17,7 +17,8 @@ import {
   SEARCH_SOURCE_CANDIDATE_PAGE_SIZE,
   SEARCH_SOURCE_PAGE_SIZE,
 } from '@/lib/knowledge/constants'
-import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
+import { listSearchSourceAccess, searchViewer } from '@/lib/knowledge/search/source-access'
+import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
 import { getConnectorMeta } from '@/connectors/registry'
 
 export interface ListSearchSourcesInput extends ResourceOwner {
@@ -107,10 +108,17 @@ export const listSearchSources = defineAuthorizedKnowledgeUseCase({
     if (candidates.length === 0) return { sources: [], nextCursor: null }
     const scanned = candidates.slice(0, SEARCH_SOURCE_CANDIDATE_PAGE_SIZE)
 
-    const [availability, approvals] = await Promise.all([
+    const { organizationId } = context
+    const [availability, access, isAdmin] = await Promise.all([
       resolveKnowledgeAccessAvailability(context),
-      context.organizationId ? listOrganizationSearchApprovals(context.organizationId) : null,
+      organizationId ? listSearchSourceAccess(organizationId, searchViewer(principal)) : null,
+      organizationId ? isOrganizationAdminOrOwner(userId, organizationId) : false,
     ])
+    /** As in the integration list, a member sees a source withheld from them only as not approved. */
+    const isApproved = (type: string) => {
+      const source = access?.get(type)
+      return source ? source.approved && (isAdmin || !source.withheld) : true
+    }
     const matches = scanned.filter((row) => {
       const meta = getConnectorMeta(row.connectorType)
       const label = meta
@@ -161,7 +169,7 @@ export const listSearchSources = defineAuthorizedKnowledgeUseCase({
             typeof toRecord(row.sourceConfig).githubRepositoryId === 'string',
           availability: available ? ('available' as const) : ('unavailable' as const),
           enabled,
-          ...(approvals ? { approved: approvals.get(row.connectorType) ?? true } : {}),
+          ...(access ? { approved: isApproved(row.connectorType) } : {}),
         } as const
         return [source]
       }),

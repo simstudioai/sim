@@ -71,6 +71,13 @@ type MemberIntegrationAccount =
   | NonNullable<OrganizationAccountsSettings['viewerMcpAccounts']>[number]
   | NonNullable<OrganizationAccountsSettings['viewerSavedAccounts']>[number]
 
+/** Whether the viewer can use a source: on for the organization, and not withheld from them. */
+export function isSearchIntegrationUsable(
+  integration: SearchIntegrationStatus | undefined
+): boolean {
+  return integration?.approved === true && !integration.withheld && integration.available !== false
+}
+
 /** One member inventory, preserving native grant and managed MCP server identities. */
 export function memberIntegrationEntries(
   data: OrganizationAccountsSettings,
@@ -97,7 +104,7 @@ export function memberIntegrationEntries(
         (account) => account.providerId === savedProviderId
       )
       const approval = approvals.get(provider)
-      const ready = approval?.approved === true && approval.available !== false
+      const ready = isSearchIntegrationUsable(approval)
       if (!savedAccounts.length && !ready) continue
       entries.push({
         id: `source:${provider}`,
@@ -118,7 +125,9 @@ export function memberIntegrationEntries(
             ? 'Currently unavailable'
             : ready
               ? 'Search with your own account'
-              : 'Disabled by your organization',
+              : approval?.withheld
+                ? 'Only people with a grant can use this'
+                : 'Disabled by your organization',
       })
       continue
     }
@@ -137,7 +146,7 @@ export function memberIntegrationEntries(
     const available =
       (provider !== 'hubspot' && provider !== 'zoom') ||
       data.availableMcpConnectors.includes(provider)
-    const allowed = approval?.approved === true && approval.available !== false && available
+    const allowed = isSearchIntegrationUsable(approval) && available
     if (!LIVE_SEARCH_SCOPE_FIELDS[provider] || (!accounts.length && !allowed)) continue
     const options =
       group?.options.filter(
@@ -176,15 +185,17 @@ export function memberIntegrationEntries(
           ? undefined
           : approval?.available === false
             ? 'Currently unavailable'
-            : !approval?.approved
-              ? 'Disabled by your organization'
-              : group && group.status !== 'active'
-                ? 'Connections are paused by your organization'
-                : !ready
-                  ? 'Not configured'
-                  : approval.policy?.accessMode === 'service_account'
-                    ? 'Selected resources you can access'
-                    : 'All accessible content'
+            : approval?.withheld
+              ? 'Only people with a grant can use this'
+              : !approval?.approved
+                ? 'Disabled by your organization'
+                : group && group.status !== 'active'
+                  ? 'Connections are paused by your organization'
+                  : !ready
+                    ? 'Not configured'
+                    : approval.policy?.accessMode === 'service_account'
+                      ? 'Selected resources you can access'
+                      : 'All accessible content'
     entries.push({
       id: `source:${provider}`,
       provider,
@@ -229,7 +240,7 @@ export function memberIntegrationEntries(
         option.configurationStatus === 'ready' &&
         providers.includes(provider) &&
         data.availableProviders.includes(provider) &&
-        (!source || (policy?.approved === true && policy.available !== false))
+        (!source || isSearchIntegrationUsable(policy))
     )
     const target = readyOptions.find(
       (option) =>

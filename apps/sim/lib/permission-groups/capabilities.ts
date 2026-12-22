@@ -1,4 +1,5 @@
 import type { ForbiddenDetailCode } from '@/lib/core/application/forbidden'
+import { isLiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
 import { PermissionGroupCapabilityError } from '@/lib/permission-groups/capability-error'
 import type {
   PermissionGroupConfig,
@@ -69,6 +70,7 @@ export const CAPABILITY_IDS = [
   'invitations.workspace',
   'telemetry.browser',
   'browser.saved_logins',
+  'search.sources',
 ] as const
 
 export type PermissionGroupCapability = (typeof CAPABILITY_IDS)[number]
@@ -519,6 +521,18 @@ export const CAPABILITY_RULES = {
     deniedBy: (config: PermissionGroupConfig, callback: OAuthClientCallback) =>
       config.allowedOAuthApps !== null &&
       !isOAuthRedirectAllowed(config.allowedOAuthApps, callback),
+  },
+  /**
+   * Decided per source. An indexed-only connector is not in the catalog the list and grants name,
+   * so nothing could ever allow it again: the organization's approval alone decides those.
+   */
+  'search.sources': {
+    kind: 'parameterized',
+    configKeys: ['allowedSearchSources'],
+    detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+    describe: 'This Sim Search source',
+    deniedBy: (config: PermissionGroupConfig, source: string) =>
+      allowlistDenies(config.allowedSearchSources, source) && isLiveSearchProviderId(source),
   },
 } satisfies { readonly [K in PermissionGroupCapability]: CapabilityRule }
 

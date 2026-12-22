@@ -77,6 +77,16 @@ describe('workspace invitation capability rule', () => {
   })
 })
 
+describe('Search source capability rule', () => {
+  const sources = CAPABILITY_RULES['search.sources']
+
+  it('never withholds an indexed-only connector, which no list or grant can name', () => {
+    const none = configWith({ allowedSearchSources: [] })
+    expect(sources.deniedBy(none, 'google_drive')).toBe(true)
+    expect(sources.deniedBy(none, 'hubspot_indexed')).toBe(false)
+  })
+})
+
 describe('OAuth app capability rule', () => {
   const client = CAPABILITY_RULES['oauth_apps.client']
   const claude = 'https://claude.ai/api/mcp/auth_callback'

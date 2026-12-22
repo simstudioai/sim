@@ -91,6 +91,7 @@ describe('organization Search approval', () => {
       ])
       permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization.mockResolvedValue({
         allowedIntegrations: [available],
+        allowedSearchSources: null,
       })
 
       const integrations = await listSearchIntegrations.execute({
