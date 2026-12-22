@@ -119,7 +119,7 @@ export function InteractionCardActionRow({
         INTERACTION_CARD_ROW_CLASSES,
         'w-full',
         divided && 'mt-0.5',
-        disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-6)]'
+        disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-hover)]'
       )}
     >
       {leading}
