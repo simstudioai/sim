@@ -12,7 +12,7 @@ You need workspace **Admin** access to deploy or change live versions. Organizat
 1. Test the draft with **Run** in the workflow builder.
 2. Open **Deploy → General**.
 3. Click **Deploy** for the first version, or **Update** to deploy your current draft.
-4. Confirm **Live Workflow** and the live version in the **Versions** table. Check deployment status or errors before assuming the change is live.
+4. Check **Live Workflow** and the **Versions** table to confirm the new version is live.
 
 ### Snapshot
 
@@ -24,11 +24,11 @@ Each deployment records a numbered version, who deployed it, and when. **Update*
 
 ### Live version
 
-One version is live at a time. **Live Workflow** shows the deployed snapshot in a read-only preview. API, chat, MCP, and automatic triggers use deployed configuration rather than unfinished draft edits.
+One version is live at a time. **Live Workflow** shows it in a read-only preview.
 
 ### Update
 
-When the draft differs from its deployed version, **Update** appears in the workflow builder toolbar. Click it to deploy an updated snapshot without reopening the modal.
+When the draft differs from the live version, **Update** appears in the workflow builder toolbar. Click it to deploy the draft.
 
 Redeploy after changing automatic trigger settings or the workflow inputs used by an MCP tool.
 
@@ -44,15 +44,15 @@ Use a version's **⋮** menu:
 | **Promote to live** | Activate an existing snapshot |
 | **Load deployment** | Replace the draft with that snapshot |
 
-**Load deployment** changes your draft. Preserve draft work you need before loading another version; it does not itself make that version live.
+**Load deployment** overwrites your draft and does not make that version live.
 
 ### Promote to live
 
-Promote a previous version to restore its deployed definition. Promotion reuses the snapshot and does not create a new version or replace the draft. Confirm the active version after the operation succeeds.
+Promote a previous version to make it live again. Promotion reuses the snapshot: it does not create a new version or replace the draft.
 
 ## Undeploy
 
-**Undeploy** takes the workflow's deployment offline and removes its automatic schedule registrations. New callers and triggers can no longer start runs through that deployment. Runs already executing are distinct from new or queued work; undeploying is not a substitute for cancelling a run.
+**Undeploy** takes the deployment offline and stops its schedules, so callers and triggers can no longer start runs. It does not cancel runs already executing.
 
 ## Manage deployment through the API
 
@@ -83,8 +83,6 @@ See [Deploy Workflow](/api-reference/workflows/deployWorkflow), [Undeploy Workfl
 
 ## Ways to call a workflow [#the-surfaces]
 
-A deployed workflow can accept calls through several interfaces:
-
 | Interface | Use it to |
 | --- | --- |
 | [API](/workflows/deployment/api) | Run a workflow with sync, SSE, or async execution |
@@ -100,7 +98,7 @@ curl -X POST 'https://www.sim.ai/api/v2/workflows/{workflow-id}/execute' \
   -d '{"input":{"message":"Refund request from customer #4821"}}'
 ```
 
-Ordinary calls use the deployed snapshot. V2 also has an explicit manual draft mode for authorized personal API-key or OAuth callers with Write access; it does not support async execution. See [API deployment](/workflows/deployment/api) for modes and result envelopes.
+Calls run the live version. [API deployment](/workflows/deployment/api) covers execution modes, result envelopes, and draft runs.
 
 ## Related docs
 

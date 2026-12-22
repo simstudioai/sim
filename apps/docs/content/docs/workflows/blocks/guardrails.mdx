@@ -100,13 +100,13 @@ Use `<guardrails.maskedText>` downstream in Mask mode. The original content is s
 
 <WorkflowPreview workflow={GUARDRAILS_HALLUCINATION_WORKFLOW} />
 
-A score below **Confidence** fails the check through the error port, where `<guardrails.score>` and `<guardrails.error>` say why. A grounded answer continues along the normal output. Hallucination checks run synchronously; choose the model and chunk count according to the latency your workflow allows.
+A score below **Confidence** fails the check through the error port, where `<guardrails.score>` and `<guardrails.error>` say why. A grounded answer continues along the normal output.
 
 ## Block PII in input
 
 <WorkflowPreview workflow={GUARDRAILS_PII_WORKFLOW} />
 
-Clean input continues along the normal output; detected PII takes the error port to **Reject**. Selecting only the types relevant to your task keeps the check focused.
+Clean input continues along the normal output; detected PII takes the error port to **Reject**.
 
 ## Related docs
 

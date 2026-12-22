@@ -72,7 +72,7 @@ If chunks return but do not answer the question, work through these changes:
 
 Overlap can preserve context across adjacent chunks. Its default is 200 tokens for strategies that apply overlap. See [chunking strategies](/knowledgebase/chunking-strategies) before changing boundaries or reprocessing documents.
 
-Reranking adds a model call and latency. Completed hosted-key calls are metered as one search unit; BYOK calls are billed by the provider. If the reranker is unavailable, the search retains its retrieval order and does not add `rerankerScore`. See [workflow retrieval](/knowledgebase/using-in-workflows) and [Costs](/platform/costs).
+Reranking adds a model call, latency, and cost; see [Rerank results](/knowledgebase/using-in-workflows#rerank-results).
 
 ## Duplicates
 

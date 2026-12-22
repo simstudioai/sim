@@ -20,7 +20,7 @@ Send the Agent's result as a JSON payload to a Slack incoming webhook or your ow
 | Field | Behavior |
 | --- | --- |
 | **Webhook URL** | Static endpoint URL or a value assembled from earlier outputs. |
-| **Payload** | JSON request body. The AI wand can help generate it. |
+| **Payload** | JSON request body. |
 | **Signing Secret** | Optional `{{WEBHOOK_SECRET}}` or another secret reference for HMAC-SHA256 signing. |
 | **Additional Headers** | Key-value headers merged over the automatic headers. |
 
@@ -45,7 +45,7 @@ Send the Agent's result as a JSON payload to a Slack incoming webhook or your ow
 
 The signature is the hexadecimal `HMAC-SHA256(secret, "${timestamp}.${body}")`, using the exact request body. Verify that value against `v1` at the destination.
 
-Custom headers can override these defaults. Overriding signing or timestamp headers can break verification. A new request gets a new delivery ID; the key does not deduplicate separate workflow executions automatically.
+Custom headers override these defaults; overriding the signing or timestamp headers can break verification. Each request gets a new delivery ID, so separate runs are never deduplicated by it.
 
 ## Outputs and failures
 

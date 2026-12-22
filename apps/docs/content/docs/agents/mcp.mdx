@@ -5,26 +5,24 @@ description: Connect external MCP servers and control which operations your work
 
 import { Callout } from '@/components/ui/callout'
 
-MCP, the [Model Context Protocol](https://modelcontextprotocol.io/docs/getting-started/intro), connects AI applications to external tools. Register a remote server in your workspace, authorize its connection, and give its operations to an **Agent** block or run them through an **MCP** block.
+MCP, the [Model Context Protocol](https://modelcontextprotocol.io/docs/getting-started/intro), connects AI applications to external tools. Register a remote server in a workspace, authorize its connection, and give its operations to an **Agent** block or run them with an **MCP** block.
 
-Registrations are workspace-scoped. Add a separate registration in each workspace that needs the server. To connect an external app to Sim itself, use the [Sim MCP server](/mcp/overview), [workflow deployment MCP](/workflows/deployment/mcp), or [Search MCP](/search/mcp).
+Each workspace that needs a server registers it separately. To connect an external app to Sim itself, use the [Sim MCP server](/mcp/overview), [workflow deployment MCP](/workflows/deployment/mcp), or [Search MCP](/search/mcp).
 
 ## Add a server
 
 You need **Write** or **Admin** access. Sim supports remote **Streamable HTTP** servers; a local stdio command is not a supported registration.
 
-1. Open **Settings → MCP tools** and select **Add server**. You can also select **Add MCP Server** in an Agent's **Tools** menu.
-2. Enter the **Server Name** and **Server URL**.
-3. Add authentication **Headers** if the provider requires them. Use saved secret references for sensitive values.
+1. Select **Add MCP server** in **Settings → MCP tools** or in an Agent's **Tools** menu.
+2. Enter the **Server name** and **Server URL**.
+3. Add authentication **Headers** if the provider requires them, using [secret references](#secrets-in-urls-and-headers) for sensitive values.
 4. If the provider requires an OAuth client that cannot be registered automatically, open **Advanced settings** and enter its **Client ID** and **Client Secret**.
-5. Select **Add server**. Sim tests the connection before saving.
+5. Select **Add MCP server**. Sim tests the connection before saving.
 6. For OAuth authentication, select **Authorize** on the saved server and complete browser sign-in.
 
-Open the server detail to inspect **Tools**, including parameter names, types, and required flags. A successful connection can expose no tools. When editing a registration, use **Test connection** to check connectivity.
+The server's detail page lists its tools and their parameters. OAuth servers must use HTTPS, except loopback addresses during local development.
 
-OAuth servers must use HTTPS, except loopback addresses during local development.
-
-**Edit JSON** accepts a remote configuration with a named `mcpServers` entry containing `url` and optional `headers`, or a configuration containing `url` directly. If several entries are present, it reads the first. It does not import a desktop client's executable command configuration.
+**Edit JSON** accepts an `mcpServers` entry with `url` and optional `headers`, or a bare `url`. With several entries, it reads the first. Desktop-client command configurations are not imported.
 
 ### OAuth client registration
 
@@ -34,27 +32,27 @@ Before anyone can sign in to an OAuth-protected server, Sim needs a client ID at
 2. Sim's client ID metadata document, when the server supports these documents. It is a public page describing Sim, served at `<your Sim URL>/api/mcp/oauth/client-metadata`. Its URL is the client ID, so the server needs no registration step.
 3. Automatic registration, when the server offers it.
 
-If none applies, **Authorize** reports that the server cannot register Sim automatically; enter a client ID in **Advanced settings**. Sim Cloud uses its metadata document by default. A self-hosted deployment uses it once an operator sets `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` to `true`.
+If none applies, **Authorize** fails; enter a client ID in **Advanced settings**. Sim Cloud uses the metadata document by default; self-hosted deployments use it once `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` is `true`.
 
 ### Secrets in URLs and headers
 
-URLs and headers support `{{VAR_NAME}}` substitution from available saved secrets. Type `{{` in either field to open the secret picker:
+URLs and headers accept `{{VAR_NAME}}` references to saved secrets:
 
 ```text
 URL: https://api.example.com/mcp
 Authorization: Bearer {{MCP_API_TOKEN}}
 ```
 
-When a secret is successfully substituted, Sim masks exact recognized values in stored MCP tool-call traces unless the secret's visibility setting exempts them. The real credentials are used for the provider request. See [Execution log protection](/platform/credentials#execution-log-protection) for model projection, visibility exceptions, and encoded or transformed values.
+Sim masks exact secret values in stored MCP tool-call traces unless the secret's visibility setting exempts them. See [Execution log protection](/platform/credentials#execution-log-protection).
 
 ### Connection identity
 
-Ordinary OAuth registrations use the OAuth connection of the user running the workflow. Deployed runs with no signed-in caller, such as schedules and webhooks, use the connection of the user the run is attributed to. Each member who needs an ordinary OAuth connection may need to authorize their own account.
+An OAuth server uses the connection of the person running the workflow, so each member may need to authorize their own account. Runs with no signed-in caller, such as schedules and webhooks, use the connection of the person the run is attributed to.
 
-A managed connection uses the account you select from [Credential Groups](/platform/connected-accounts) and its access grants. Servers managed by Credential Groups are configured in **Settings → Credential Groups**.
+A managed connection instead uses the account selected in [Credential Groups](/platform/connected-accounts), and is configured in **Settings → Credential Groups**.
 
 <Callout type="warn">
-MCP calls use the authorized connection's headers or OAuth credential. Review its operations before giving them to an Agent, and restrict access where needed. Allowing a generic operation such as `execute_sql` does not restrict the SQL it can run.
+MCP calls run with the connection's headers or OAuth credential. Review a server's operations before giving them to an Agent. Allowing a generic operation such as `execute_sql` does not restrict the SQL it can run.
 </Callout>
 
 ## Add tools to an Agent
@@ -64,13 +62,11 @@ MCP calls use the authorized connection's headers or OAuth credential. Review it
 3. In **MCP Servers**, open the configured server.
 4. Select individual tools, or select **Configure operations access** to attach the server with an access policy.
 
-Individual tools expose their argument fields. The Agent chooses when to call the tools and supplies model-controlled inputs. Per-tool **Permission Mode** and current workspace, credential, and organization authorization still apply.
+The Agent decides when to call each tool and fills its arguments. Per-tool **Permission Mode** applies.
 
 ### Dynamic server attachment
 
-Select **MCP Server (Advanced)** to supply a server or managed-connection ID directly, or reference an upstream value. The **Tool IDs** field accepts literal exact operation names, such as `search_docs`, without a Sim server prefix. These fields use plain inputs rather than server or operation catalog pickers.
-
-Operation names in **Tool IDs** are configuration, not model arguments or upstream references. The policy applies to whichever authorized connection the server reference resolves to at runtime.
+Select **MCP Server (Advanced)** to enter a server or managed-connection ID, or a reference to an upstream value. **Tool IDs** takes exact operation names, such as `search_docs`, without a server prefix; they can't be references. The access policy applies to whichever connection the server reference resolves to at runtime.
 
 ### Operations access
 
@@ -80,22 +76,18 @@ Operation names in **Tool IDs** are configuration, not model arguments or upstre
 | **All except selected** | Denies the selected exact names. An empty selection allows everything otherwise permitted. Denied names remain saved if they temporarily disappear. |
 | **All permitted** | Allows every operation available to the authorized credential. |
 
-New restricted attachments start with an empty explicit selection.
+Names are case-sensitive and matched exactly; arguments are not inspected. Sim checks the policy both when offering tools to the model and again before each call. It can narrow what the credential allows, never widen it.
 
-The policy is saved on the Agent attachment. Discovery filters the tools offered to the model, and execution checks the resolved server, connection, and policy again before calling the provider. Names are case-sensitive. The policy can narrow credential access; it cannot grant access the credential lacks.
-
-Missing or forbidden operations, invalid connection scopes, unverifiable schemas, and malformed arguments fail the call. An Agent attachment with no permitted operations fails clearly. Operation restrictions match names; they do not inspect arguments.
+A call fails on a missing or forbidden operation, an invalid connection scope, an unverifiable schema, or malformed arguments. An Agent attachment with no permitted operations fails.
 
 ## Run or list operations with an MCP block
 
-Use an **MCP** block for explicit execution or authorized operation discovery. Select its **Action**:
+Use an **MCP** block to run an operation as a fixed step, or to list operations. Select its **Action**:
 
-- **Run operation** executes one exact operation name. Configured operations show generated argument fields. If the name resolves at runtime, supply a JSON arguments object; Sim validates it against the discovered schema before execution.
-- **List operations** returns authorized operation names, descriptions, and input schemas without executing provider operations. **Search operations** filters names and descriptions. **Page size** accepts 1–100 and defaults to 100; it and **Cursor** are advanced fields.
+- **Run operation** runs one operation. A selected operation shows its argument fields. When the server or operation comes from a reference, supply a JSON arguments object instead; Sim validates it against the operation's schema.
+- **List operations** returns the operations' names, descriptions, and input schemas without running any. **Search operations** filters by name and description. **Page size** (advanced) accepts 1–100 and defaults to 100.
 
-In Basic mode, select a configured connection under **MCP Server** and a discovered **Operation**. In Advanced mode, enter literal IDs/names or references. A runtime server reference requires JSON arguments. Listing hides the operation and argument fields.
-
-**MCP Server** accepts one shared-server ID or managed-connection ID. Sim resolves a managed connection's parent server and verifies workspace and credential access. Both actions use the same identifier. The standalone block runs its specified operation and has no separate Agent attachment policy.
+**MCP Server** takes a server or a managed connection: pick one in Basic mode, or enter an ID or reference in Advanced mode.
 
 ### Outputs and pagination
 
@@ -107,13 +99,11 @@ In Basic mode, select a configured connection under **MCP Server** and a discove
 | `hasMore` | Whether more authorized operations remain in the discovered inventory |
 | `content` | The MCP content array returned by a run operation |
 
-While `hasMore` is true, pass `nextCursor` into **Cursor** on the next list request. An authorized list can be empty. This pagination does not bypass the discovery limits below.
+While `hasMore` is true, pass `nextCursor` into **Cursor** (advanced) for the next page. Paging does not lift the discovery limits below.
 
 ## Refresh and troubleshoot
 
-Use **Refresh** on the server detail to fetch current schemas. Matching individual MCP bindings in draft Agent blocks receive updated schemas and server metadata. Removed operations remain referenced and can fail; review validation badges to see affected workflows. Deploy an updated draft when the deployed version needs those changes. Dynamic attachments discover authorized tools when they run.
-
-The tool list can be a few minutes old, and a failed connection is not retried for a short time. Select **Refresh** to fetch current tools or retry a failed server. A partial tool list does not prove the provider has no other operations.
+The tool list can be a few minutes old, and a failed server is not retried for a short time. **Refresh** on the server's detail page fetches current tools and retries a failed server. It updates matching tools in draft Agent blocks; redeploy for deployed runs to pick up the changes. An operation the server removed stays in the Agent and fails when called. Dynamic attachments discover tools when they run.
 
 ### Discovery limits
 
@@ -126,31 +116,29 @@ Client discovery follows the provider's `tools/list` pages within these bounds:
 | Combined tool payload | 5 MiB |
 | Aggregate discovery time | 60 seconds |
 
-Settings can show a partial tool list when a server exceeds a limit or a later page fails. During a workflow run, discovery must complete, so the call fails when the list is incomplete. The MCP block's **Page size** applies after discovery.
+Settings can show a partial list when a server exceeds a limit or a later page fails. A workflow run needs the full list, so its call fails instead.
 
-If a call fails, check the server's connectivity, authorization, current schema, and saved access policy. An Agent can receive the tool error and respond or try another action; a standalone block uses the workflow's configured error handling. Verify the provider's state before repeating an operation that may have side effects.
+When a call fails, an Agent receives the error and can respond or try another action; an MCP block follows the workflow's error handling. Check the provider's state before retrying an operation with side effects.
 
 ## Permissions
 
 | Action | Required workspace role |
 | --- | --- |
-| View, discover, or execute available MCP operations | Read, Write, or Admin |
-| Register, edit, refresh, or delete external servers | Write or Admin |
-| Change a registered server's destination host or path | Admin |
+| View, list, or run MCP operations | Read, Write, or Admin |
+| Register, edit, refresh, or delete servers | Write or Admin |
+| Change a server's host or path | Admin |
 
-Adding or changing a workflow's tools also requires workflow edit access. Credential grants and organization permission-group restrictions apply separately. On Enterprise-entitled workspaces, a workspace Admin can configure `disableMcpTools` through [permission groups](/platform/enterprise/access-control).
-
-These permissions govern external server registrations. [Workflow MCP deployment](/workflows/deployment/mcp) has its own management and invocation requirements.
+Organization owners and Admins can turn off MCP tools with the **MCP Tools** setting in [permission groups](/platform/enterprise/access-control). [Workflow MCP deployment](/workflows/deployment/mcp) has its own requirements.
 
 ## Self-hosted network policy
 
-Set `ALLOWED_MCP_DOMAINS` to a comma-separated list of exact approved hostnames to restrict server domains. When unset, there is no domain allowlist restriction.
+Set `ALLOWED_MCP_DOMAINS` to a comma-separated list of exact hostnames to restrict which servers can be registered. When unset, any domain is allowed.
 
-Domain approval and network reachability are separate checks. Private-address servers also need `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`; see [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary).
+Private-address servers also need `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`; see [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary).
 
-Set `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` to `true` to use [Sim's client ID metadata document](#oauth-client-registration). OAuth servers fetch that document from your Sim URL, so turn it on only when that URL is reachable from the internet over HTTPS. While it is off, Sim registers through automatic registration or the client ID you enter.
+Set `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` to `true` to use [Sim's client ID metadata document](#oauth-client-registration). OAuth servers fetch it from your Sim URL, so turn it on only when that URL is reachable from the internet over HTTPS.
 
-The domain allowlist applies to the configured server URL. For OAuth, an endpoint on that server's origin retains its reachability. An endpoint named by metadata on a different origin is treated as fetched content and must be publicly routable under the egress policy.
+The domain allowlist applies to the server URL. OAuth endpoints on another origin must be publicly routable under the egress policy.
 
 ## Related docs
 

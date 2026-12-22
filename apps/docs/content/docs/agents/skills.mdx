@@ -5,9 +5,7 @@ description: Write reusable instructions for workflow Agents to load on demand o
 
 import { Callout } from '@/components/ui/callout'
 
-A skill is reusable Markdown guidance, such as a scoring rubric, support procedure, or writing style guide. Sim workspace skills use the name, description, and instructions from the open [Agent Skills format](https://agentskills.io/specification).
-
-Skills supply guidance. Tools perform actions, and each action still requires its normal access and configuration.
+A skill is reusable Markdown guidance, such as a scoring rubric, support procedure, or writing style guide, in the open [Agent Skills format](https://agentskills.io/specification). Skills only instruct; tools perform the actions.
 
 ## Use a skill in an Agent
 
@@ -15,17 +13,11 @@ Skills supply guidance. Tools perform actions, and each action still requires it
 2. In **Skills**, select **Add skill...** and choose the skills it should have available.
 3. Run a task that matches a selected skill, then inspect the Agent's tool calls.
 
-Selected skills appear as cards that you can open or remove. Editing depends on your access to the skill.
-
-When the Agent runs, the model sees each selected skill's name and description and can call the `load_skill` tool to read a skill's full instructions. Selecting a skill makes it available; the model decides whether to load it.
-
-Skills work with any model that supports tool calling. [Decision models](/workflows/blocks/agent#jev-evaluation-models) hide the **Tools** and **Skills** fields.
+The model sees each selected skill's name and description, and calls the `load_skill` tool to read a skill's full instructions when it decides they apply. Skills work with any model that supports tool calling. [Decision models](/workflows/blocks/agent#jev-evaluation-models) hide the **Tools** and **Skills** fields.
 
 ## Use a skill in Chat
 
-Type `/` in the Chat message box to open the skills menu. Select a skill or keep typing to filter by name. The selected skill appears as a tag, such as `/format-markdown`.
-
-Tagging a skill includes its full instructions in the request. Sim can use them immediately, without deciding to load them through a tool first. Instructions guide the response; they do not guarantee compliance or grant additional access.
+Type `/` in the Chat message box and pick a skill; it appears as a tag, such as `/format-markdown`. A tagged skill's full instructions go with the request, so Sim doesn't need to load them first.
 
 ## Create a workspace skill
 
@@ -41,11 +33,11 @@ You need **Write** or **Admin** workspace access to create a skill.
 | **Description** | Explain what the skill does and when to use it; required, up to 1,024 characters. |
 | **Content** | Full Markdown instructions; required, up to 50,000 characters. |
 
-Search the Skills tab by name or description. Open a skill's detail page to edit it, share editor access, or delete it. Built-in skills are read-only templates; workspace skills have the editor controls described below. Integration pages can also suggest curated skills for their service, which you can add from that page.
+Open a skill to edit it, share editor access, or delete it. Built-in skills are read-only. Integration pages can also suggest curated skills for their service.
 
 ### Write instructions
 
-Keep the task and activation conditions specific. Include the steps, expected output, and edge cases that the agent needs. Keep task-specific input in the Agent block's messages.
+State the task and when to use the skill precisely. Include the steps, expected output, and edge cases. Keep task-specific input in the Agent block's messages.
 
 For example, this skill defines how to score an inbound lead:
 
@@ -67,41 +59,37 @@ Return the score, tier, reason, and any missing information.
 Do not send outreach unless the task authorizes it.
 ```
 
-The tool and response-format configuration belongs on the Agent block. Mentioning a tool or asking for fields in a skill does not create that configuration.
+Mentioning a tool or asking for fields in a skill does not configure them: tools and **Response Format** are set on the Agent block.
 
-Keep skills focused. The Agent Skills specification recommends keeping the main instructions under 500 lines; this is guidance, while Sim's content limit is 50,000 characters. For large workspace instructions, split them into separate skills that can be selected independently.
+Keep skills focused. The Agent Skills specification recommends under 500 lines of instructions; split larger ones into separate skills.
 
 ### Import instructions
 
 Select **Import** on the create page to choose a `.md` file or a `.zip` containing `SKILL.md`. ZIP files have a 5 MiB size limit. If the archive contains several matching files, Sim selects the shallowest `SKILL.md`.
 
-Use simple single-line `name:` and `description:` frontmatter values followed by the Markdown body. Sim imports those three fields. Bundled scripts, reference files, assets, and other frontmatter metadata are not imported. Adapt instructions that depend on those files before using the skill.
+Sim imports single-line `name:` and `description:` frontmatter and the Markdown body. Bundled scripts, reference files, assets, and other frontmatter are not imported, so adapt instructions that depend on them.
 
-You can also paste a complete `SKILL.md` into **Content**. When it contains a `name` frontmatter field, Sim fills Name and Description from the frontmatter and uses the Markdown body as Content. Review all fields before saving.
+You can also paste a complete `SKILL.md` into **Content**. When it has a `name` frontmatter field, Sim fills **Name** and **Description** from the frontmatter and keeps the body as **Content**.
 
 ## Editors and access
 
-Workspace members can see and use workspace skills without being added as editors, subject to organization restrictions. New members receive the same use access.
-
-Each workspace skill has an explicit editors list:
+Every workspace member can see and use workspace skills. Editing is limited to the skill's editors:
 
 - The creator becomes an editor.
 - Editors can edit, delete, and manage the editors list while they retain workspace access, including editors with the Read workspace role.
 - Workspace Admins are editors automatically and cannot be removed from that derived access.
 
-Open the skill detail and use **Share** to add workspace members as editors. The **Skill Editors** list shows who can change it.
+Use **Share** on the skill to add editors.
 
 <Callout type="warn">
-The editors list controls changes to a skill, not who can load its instructions. Treat skill content as shared team instructions, not as a secret. Organization restrictions can still block skill use during a workflow run.
+Editors control changes, not who can read a skill. Don't put secrets in skill content.
 </Callout>
 
-On Enterprise-entitled workspaces, a workspace Admin can configure `disableSkills` in [permission groups](/platform/enterprise/access-control). The restriction applies separately from the skill's editors list.
+Organization owners and Admins can turn off skills with the **Skills** setting in [permission groups](/platform/enterprise/access-control).
 
 ## Verify activation
 
-Run a representative task and inspect whether the Agent called `load_skill`. If it did not load the intended skill, make the description's task and conditions clearer. Also check the selected model, skill selection, and organization access.
-
-Test the resulting behavior as well as loading: instructions can be available while the model still produces an unsuitable answer.
+Run a representative task and check whether the Agent called `load_skill`. If it didn't, make the description's task and conditions clearer, and check the model and the skill selection. Then check the answer itself: a loaded skill doesn't guarantee the model follows it.
 
 ## Related docs
 
