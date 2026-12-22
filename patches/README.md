@@ -55,8 +55,19 @@ accounting. CI runs it against PostgreSQL 17 and 16. Set `TEST_DATABASE_URL` to 
 disposable local PostgreSQL 15+ database and run
 `bun run --cwd apps/sim test --mode integration lib/billing/core/usage-log.integration.ts`.
 
+The driver also accepts queries on a transaction's handle after that transaction started to
+commit or roll back, for example from a `Promise.all` branch that carries on after a sibling
+failed. Such a query runs outside the transaction, or inside another caller's on the same
+connection. The patch marks a scope ended just before its COMMIT, PREPARE TRANSACTION or
+ROLLBACK is sent, and rejects later queries on that handle, and on savepoints inside it, with
+`UNSAFE_TRANSACTION`. A savepoint that rolls back ends its own handle the same way. Queries sent
+before the end still run first, in order. Queries still queued when the connection closes are
+rejected instead of never settling. `packages/db/ended-transaction.integration.ts` covers this
+for the ESM and CommonJS builds.
+
 Remove this patch when the pinned driver includes equivalent transaction-scope
-closure handling. Keep the reconnect regression tests when upgrading.
+closure handling and refuses queries on ended scopes. Keep the reconnect and
+ended-transaction regression tests when upgrading.
 
 # Drizzle development push policy
 

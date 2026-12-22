@@ -65,10 +65,10 @@ index 8e79170aeb..88a3b116d8 100644
  
      if (query)
 diff --git a/cf/src/index.js b/cf/src/index.js
-index ffbe7aef07..87e0125dbe 100644
+index ffbe7aef07..b4f0c0d588 100644
 --- a/cf/src/index.js
 +++ b/cf/src/index.js
-@@ -238,12 +238,13 @@ function Postgres(a, b) {
+@@ -238,25 +238,35 @@ function Postgres(a, b) {
      let savepoints = 0
        , connection
        , prepare = null
@@ -81,18 +81,77 @@ index ffbe7aef07..87e0125dbe 100644
 -        new Promise((_, reject) => connection.onclose = reject)
 +        new Promise((_, reject) => connection.onclose = e => (closed = true, reject(e)))
        ])
-     } catch (error) {
-       throw error
-@@ -290,6 +291,8 @@ function Postgres(a, b) {
+-    } catch (error) {
+-      throw error
++    } finally {
++      while (queries.length)
++        queries.shift().reject(unusable())
+     }
+ 
+-    async function scope(c, fn, name) {
+-      const sql = Sql(handler)
++    function unusable() {
++      return closed
++        ? Errors.connection('CONNECTION_CLOSED', options)
++        : Errors.generic('UNSAFE_TRANSACTION', 'The transaction has already ended')
++    }
++
++    async function scope(c, fn, name, outerEnded = () => false) {
++      const sql = Sql(q => run(q, ended || outerEnded()))
++          , control = Sql(q => run(q, outerEnded()))
+       sql.savepoint = savepoint
+       sql.prepare = x => prepare = x.replace(/[^a-z0-9$-_. ]/gi)
+       let uncaughtError
+         , result
++        , ended = false
+ 
+-      name && await sql`savepoint ${ sql(name) }`
++      name && await control`savepoint ${ sql(name) }`
+       try {
+         result = await new Promise((resolve, reject) => {
+           const x = fn(sql)
+@@ -266,17 +276,19 @@ function Postgres(a, b) {
+         if (uncaughtError)
+           throw uncaughtError
+       } catch (e) {
+-        await (name
+-          ? sql`rollback to ${ sql(name) }`
+-          : sql`rollback`
++        ended = true
++        outerEnded() || await (name
++          ? control`rollback to ${ sql(name) }`
++          : control`rollback`
+         )
+         throw e instanceof PostgresError && e.code === '25P02' && uncaughtError || e
        }
  
-       function handler(q) {
-+        if (closed)
-+          return q.reject(Errors.connection('CONNECTION_CLOSED', options))
+       if (!name) {
++        ended = true
+         prepare
+-          ? await sql`prepare transaction '${ sql.unsafe(prepare) }'`
+-          : await sql`commit`
++          ? await control`prepare transaction '${ sql.unsafe(prepare) }'`
++          : await control`commit`
+       }
+ 
+       return result
+@@ -286,11 +298,13 @@ function Postgres(a, b) {
+           return savepoint(sql => sql.apply(sql, arguments))
+ 
+         arguments.length === 1 && (fn = name, name = null)
+-        return scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''))
++        return scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''), () => ended || outerEnded())
+       }
+ 
+-      function handler(q) {
++      function run(q, refused) {
          q.catch(e => uncaughtError || (uncaughtError = e))
++        if (closed || refused)
++          return q.reject(unusable())
          c.queue === full
            ? queries.push(q)
-@@ -459,6 +462,7 @@ function parseOptions(a, b) {
+           : c.execute(q) || move(c, full)
+@@ -459,6 +473,7 @@ function parseOptions(a, b) {
      prepare         : true,
      debug           : false,
      fetch_types     : true,
@@ -167,10 +226,10 @@ index 07f6716702..4cac2bb5f9 100644
  
      if (query)
 diff --git a/cjs/src/index.js b/cjs/src/index.js
-index f09c61c7e9..69b3377cc9 100644
+index f09c61c7e9..18039d3b93 100644
 --- a/cjs/src/index.js
 +++ b/cjs/src/index.js
-@@ -237,12 +237,13 @@ function Postgres(a, b) {
+@@ -237,25 +237,35 @@ function Postgres(a, b) {
      let savepoints = 0
        , connection
        , prepare = null
@@ -183,18 +242,77 @@ index f09c61c7e9..69b3377cc9 100644
 -        new Promise((_, reject) => connection.onclose = reject)
 +        new Promise((_, reject) => connection.onclose = e => (closed = true, reject(e)))
        ])
-     } catch (error) {
-       throw error
-@@ -289,6 +290,8 @@ function Postgres(a, b) {
+-    } catch (error) {
+-      throw error
++    } finally {
++      while (queries.length)
++        queries.shift().reject(unusable())
+     }
+ 
+-    async function scope(c, fn, name) {
+-      const sql = Sql(handler)
++    function unusable() {
++      return closed
++        ? Errors.connection('CONNECTION_CLOSED', options)
++        : Errors.generic('UNSAFE_TRANSACTION', 'The transaction has already ended')
++    }
++
++    async function scope(c, fn, name, outerEnded = () => false) {
++      const sql = Sql(q => run(q, ended || outerEnded()))
++          , control = Sql(q => run(q, outerEnded()))
+       sql.savepoint = savepoint
+       sql.prepare = x => prepare = x.replace(/[^a-z0-9$-_. ]/gi)
+       let uncaughtError
+         , result
++        , ended = false
+ 
+-      name && await sql`savepoint ${ sql(name) }`
++      name && await control`savepoint ${ sql(name) }`
+       try {
+         result = await new Promise((resolve, reject) => {
+           const x = fn(sql)
+@@ -265,17 +275,19 @@ function Postgres(a, b) {
+         if (uncaughtError)
+           throw uncaughtError
+       } catch (e) {
+-        await (name
+-          ? sql`rollback to ${ sql(name) }`
+-          : sql`rollback`
++        ended = true
++        outerEnded() || await (name
++          ? control`rollback to ${ sql(name) }`
++          : control`rollback`
+         )
+         throw e instanceof PostgresError && e.code === '25P02' && uncaughtError || e
        }
  
-       function handler(q) {
-+        if (closed)
-+          return q.reject(Errors.connection('CONNECTION_CLOSED', options))
+       if (!name) {
++        ended = true
+         prepare
+-          ? await sql`prepare transaction '${ sql.unsafe(prepare) }'`
+-          : await sql`commit`
++          ? await control`prepare transaction '${ sql.unsafe(prepare) }'`
++          : await control`commit`
+       }
+ 
+       return result
+@@ -285,11 +297,13 @@ function Postgres(a, b) {
+           return savepoint(sql => sql.apply(sql, arguments))
+ 
+         arguments.length === 1 && (fn = name, name = null)
+-        return scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''))
++        return scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''), () => ended || outerEnded())
+       }
+ 
+-      function handler(q) {
++      function run(q, refused) {
          q.catch(e => uncaughtError || (uncaughtError = e))
++        if (closed || refused)
++          return q.reject(unusable())
          c.queue === full
            ? queries.push(q)
-@@ -458,6 +461,7 @@ function parseOptions(a, b) {
+           : c.execute(q) || move(c, full)
+@@ -458,6 +472,7 @@ function parseOptions(a, b) {
      prepare         : true,
      debug           : false,
      fetch_types     : true,
@@ -269,10 +387,10 @@ index 1b1cccde43..5672f1f313 100644
  
      if (query)
 diff --git a/src/index.js b/src/index.js
-index c7fba3dace..8d66c0e913 100644
+index c7fba3dace..86b645aee1 100644
 --- a/src/index.js
 +++ b/src/index.js
-@@ -237,12 +237,13 @@ function Postgres(a, b) {
+@@ -237,25 +237,35 @@ function Postgres(a, b) {
      let savepoints = 0
        , connection
        , prepare = null
@@ -285,18 +403,77 @@ index c7fba3dace..8d66c0e913 100644
 -        new Promise((_, reject) => connection.onclose = reject)
 +        new Promise((_, reject) => connection.onclose = e => (closed = true, reject(e)))
        ])
-     } catch (error) {
-       throw error
-@@ -289,6 +290,8 @@ function Postgres(a, b) {
+-    } catch (error) {
+-      throw error
++    } finally {
++      while (queries.length)
++        queries.shift().reject(unusable())
+     }
+ 
+-    async function scope(c, fn, name) {
+-      const sql = Sql(handler)
++    function unusable() {
++      return closed
++        ? Errors.connection('CONNECTION_CLOSED', options)
++        : Errors.generic('UNSAFE_TRANSACTION', 'The transaction has already ended')
++    }
++
++    async function scope(c, fn, name, outerEnded = () => false) {
++      const sql = Sql(q => run(q, ended || outerEnded()))
++          , control = Sql(q => run(q, outerEnded()))
+       sql.savepoint = savepoint
+       sql.prepare = x => prepare = x.replace(/[^a-z0-9$-_. ]/gi)
+       let uncaughtError
+         , result
++        , ended = false
+ 
+-      name && await sql`savepoint ${ sql(name) }`
++      name && await control`savepoint ${ sql(name) }`
+       try {
+         result = await new Promise((resolve, reject) => {
+           const x = fn(sql)
+@@ -265,17 +275,19 @@ function Postgres(a, b) {
+         if (uncaughtError)
+           throw uncaughtError
+       } catch (e) {
+-        await (name
+-          ? sql`rollback to ${ sql(name) }`
+-          : sql`rollback`
++        ended = true
++        outerEnded() || await (name
++          ? control`rollback to ${ sql(name) }`
++          : control`rollback`
+         )
+         throw e instanceof PostgresError && e.code === '25P02' && uncaughtError || e
        }
  
-       function handler(q) {
-+        if (closed)
-+          return q.reject(Errors.connection('CONNECTION_CLOSED', options))
+       if (!name) {
++        ended = true
+         prepare
+-          ? await sql`prepare transaction '${ sql.unsafe(prepare) }'`
+-          : await sql`commit`
++          ? await control`prepare transaction '${ sql.unsafe(prepare) }'`
++          : await control`commit`
+       }
+ 
+       return result
+@@ -285,11 +297,13 @@ function Postgres(a, b) {
+           return savepoint(sql => sql.apply(sql, arguments))
+ 
+         arguments.length === 1 && (fn = name, name = null)
+-        return scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''))
++        return scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''), () => ended || outerEnded())
+       }
+ 
+-      function handler(q) {
++      function run(q, refused) {
          q.catch(e => uncaughtError || (uncaughtError = e))
++        if (closed || refused)
++          return q.reject(unusable())
          c.queue === full
            ? queries.push(q)
-@@ -458,6 +461,7 @@ function parseOptions(a, b) {
+           : c.execute(q) || move(c, full)
+@@ -458,6 +472,7 @@ function parseOptions(a, b) {
      prepare         : true,
      debug           : false,
      fetch_types     : true,
