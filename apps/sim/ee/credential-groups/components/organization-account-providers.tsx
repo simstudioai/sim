@@ -268,7 +268,7 @@ export function OrganizationAccountProviders({
               title={name}
               textMetadata={
                 reconnectCount > 0 ? (
-                  <Badge variant='amber' size='sm' dot>
+                  <Badge variant='amber' dot>
                     {reconnectCount} {reconnectCount === 1 ? 'needs' : 'need'} reconnect
                   </Badge>
                 ) : undefined

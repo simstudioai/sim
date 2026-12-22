@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback } from 'react'
-import { Chip, ChipTag, Tooltip } from '@sim/emcn'
+import { Badge, Chip, Tooltip } from '@sim/emcn'
 import { Credit } from '@sim/emcn/icons'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
@@ -57,9 +57,9 @@ function CreditsChipInner() {
     return (
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
-          <ChipTag aria-label='Workspace credits remaining' leftIcon={Credit}>
+          <Badge variant='mono' aria-label='Workspace credits remaining' leftIcon={Credit}>
             {formattedCredits}
-          </ChipTag>
+          </Badge>
         </Tooltip.Trigger>
         <Tooltip.Content>{unavailableMessage}</Tooltip.Content>
       </Tooltip.Root>

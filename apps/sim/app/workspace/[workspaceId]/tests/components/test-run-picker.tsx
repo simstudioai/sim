@@ -52,16 +52,8 @@ export function TestRunPicker({ workspaceId, name, detail }: TestRunPickerProps)
             <DropdownMenuItemLabel label={runLabel(run, run.id === latestId)} />
             <span className='ml-auto flex shrink-0 items-center gap-1.5'>
               <span className='text-caption text-[var(--text-muted)]'>{runResult(run)}</span>
-              {run.version === 'draft' && (
-                <Badge variant='gray-secondary' size='sm'>
-                  Draft
-                </Badge>
-              )}
-              {!run.current && (
-                <Badge variant='amber' size='sm'>
-                  Out of date
-                </Badge>
-              )}
+              {run.version === 'draft' && <Badge>Draft</Badge>}
+              {!run.current && <Badge variant='amber'>Out of date</Badge>}
             </span>
             {run.id === shownId && (
               <Check className='size-[14px] shrink-0 text-[var(--text-icon)]' />

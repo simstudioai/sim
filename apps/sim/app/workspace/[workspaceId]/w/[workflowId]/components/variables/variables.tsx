@@ -120,11 +120,7 @@ function VariableHeader({
         <span className='block truncate text-sm text-[var(--text-tertiary)]'>
           {variable.name || `Variable ${index + 1}`}
         </span>
-        {variable.name && (
-          <Badge variant='type' size='sm'>
-            {variable.type}
-          </Badge>
-        )}
+        {variable.name && <Badge>{variable.type}</Badge>}
       </div>
       <Button
         variant='ghost'

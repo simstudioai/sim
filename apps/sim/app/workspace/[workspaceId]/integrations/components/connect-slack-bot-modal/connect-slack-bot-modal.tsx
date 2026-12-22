@@ -498,7 +498,7 @@ function SlashCommandsEditor({ commands, onChange, error }: SlashCommandsEditorP
               </div>
               <Button
                 variant='quiet'
-                size='icon'
+                size='icon-sm'
                 aria-label={`Remove slash command ${index + 1}`}
                 onClick={() => removeCommand(entry.id)}
               >

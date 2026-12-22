@@ -309,7 +309,7 @@ export const OutputPanel = React.memo(function OutputPanel({
           <div className='flex items-center'>
             <Button
               variant='ghost'
-              size='icon'
+              size='icon-sm'
               aria-label='Back to logs'
               className='size-11 md:hidden'
               onClick={(event) => {

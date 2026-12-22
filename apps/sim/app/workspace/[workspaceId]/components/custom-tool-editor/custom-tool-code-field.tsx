@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  ChipTag,
+  Badge,
   CODE_LINE_HEIGHT_PX,
   Popover,
   PopoverAnchor,
@@ -240,9 +240,7 @@ export function CustomToolCodeField({
         <div className='mb-2 flex flex-wrap items-center gap-1.5'>
           <span className='text-caption text-[var(--text-muted)]'>Available parameters:</span>
           {schemaParameters.map((param) => (
-            <ChipTag key={param.name} variant='gray'>
-              {param.name}
-            </ChipTag>
+            <Badge key={param.name}>{param.name}</Badge>
           ))}
         </div>
       )}

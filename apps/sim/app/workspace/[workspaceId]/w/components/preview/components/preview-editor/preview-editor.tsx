@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Badge,
   Button,
+  Chip,
   cn,
   Code,
   Combobox,
@@ -1176,9 +1177,7 @@ function PreviewEditorContent({
             {isBlockNotExecuted && (
               <div className='flex min-w-0 flex-col gap-2 overflow-hidden border-b border-[var(--border)] px-3 py-2.5'>
                 <div className='flex items-center justify-between'>
-                  <Badge variant='gray-secondary' size='sm' dot>
-                    Not run
-                  </Badge>
+                  <Badge dot>Not run</Badge>
                 </div>
               </div>
             )}
@@ -1187,7 +1186,7 @@ function PreviewEditorContent({
             {executionData && (executionData.status || executionData.durationMs !== undefined) && (
               <div className='flex min-w-0 items-center justify-between overflow-hidden border-b border-[var(--border)] px-3 py-2.5'>
                 {executionData.status && (
-                  <Badge variant={statusVariant} size='sm' dot>
+                  <Badge variant={statusVariant} dot>
                     <span className='capitalize'>{executionData.status}</span>
                   </Badge>
                 )}
@@ -1229,22 +1228,18 @@ function PreviewEditorContent({
                     <div className='absolute top-[7px] right-[6px] z-10 flex gap-1'>
                       <Tooltip.Root>
                         <Tooltip.Trigger asChild>
-                          <Button
+                          <Chip
                             aria-label={copiedSection === 'input' ? 'Copied' : 'Copy'}
                             type='button'
-                            variant='ghost'
+                            variant='border-shadow'
+                            size='sm'
+                            iconOnly
                             onClick={(e) => {
                               e.stopPropagation()
                               handleCopySection(formatValueAsJson(executionData.input), 'input')
                             }}
-                            className='size-[20px] cursor-pointer border border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-4)]'
-                          >
-                            {copiedSection === 'input' ? (
-                              <Check className='size-[10px] text-[var(--text-success)]' />
-                            ) : (
-                              <Clipboard className='size-[10px]' />
-                            )}
-                          </Button>
+                            leftIcon={copiedSection === 'input' ? Check : Clipboard}
+                          />
                         </Tooltip.Trigger>
                         <Tooltip.Content side='top'>
                           {copiedSection === 'input' ? 'Copied' : 'Copy'}
@@ -1252,18 +1247,18 @@ function PreviewEditorContent({
                       </Tooltip.Root>
                       <Tooltip.Root>
                         <Tooltip.Trigger asChild>
-                          <Button
+                          <Chip
                             aria-label='Search'
                             type='button'
-                            variant='ghost'
+                            variant='border-shadow'
+                            size='sm'
+                            iconOnly
                             onClick={(e) => {
                               e.stopPropagation()
                               activateSearch()
                             }}
-                            className='size-[20px] cursor-pointer border border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-4)]'
-                          >
-                            <Search className='size-[10px]' />
-                          </Button>
+                            leftIcon={Search}
+                          />
                         </Tooltip.Trigger>
                         <Tooltip.Content side='top'>Search</Tooltip.Content>
                       </Tooltip.Root>
@@ -1303,22 +1298,18 @@ function PreviewEditorContent({
                     <div className='absolute top-[7px] right-[6px] z-10 flex gap-1'>
                       <Tooltip.Root>
                         <Tooltip.Trigger asChild>
-                          <Button
+                          <Chip
                             aria-label={copiedSection === 'output' ? 'Copied' : 'Copy'}
                             type='button'
-                            variant='ghost'
+                            variant='border-shadow'
+                            size='sm'
+                            iconOnly
                             onClick={(e) => {
                               e.stopPropagation()
                               handleCopySection(formatValueAsJson(executionData.output), 'output')
                             }}
-                            className='size-[20px] cursor-pointer border border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-4)]'
-                          >
-                            {copiedSection === 'output' ? (
-                              <Check className='size-[10px] text-[var(--text-success)]' />
-                            ) : (
-                              <Clipboard className='size-[10px]' />
-                            )}
-                          </Button>
+                            leftIcon={copiedSection === 'output' ? Check : Clipboard}
+                          />
                         </Tooltip.Trigger>
                         <Tooltip.Content side='top'>
                           {copiedSection === 'output' ? 'Copied' : 'Copy'}
@@ -1326,18 +1317,18 @@ function PreviewEditorContent({
                       </Tooltip.Root>
                       <Tooltip.Root>
                         <Tooltip.Trigger asChild>
-                          <Button
+                          <Chip
                             aria-label='Search'
                             type='button'
-                            variant='ghost'
+                            variant='border-shadow'
+                            size='sm'
+                            iconOnly
                             onClick={(e) => {
                               e.stopPropagation()
                               activateSearch()
                             }}
-                            className='size-[20px] cursor-pointer border border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-4)]'
-                          >
-                            <Search className='size-[10px]' />
-                          </Button>
+                            leftIcon={Search}
+                          />
                         </Tooltip.Trigger>
                         <Tooltip.Content side='top'>Search</Tooltip.Content>
                       </Tooltip.Root>
@@ -1374,23 +1365,22 @@ function PreviewEditorContent({
                         </div>
                         <Tooltip.Root>
                           <Tooltip.Trigger asChild>
-                            <Button
+                            <Chip
                               aria-label={
                                 isExecutionMode && onDrillDown
                                   ? 'Expand workflow'
                                   : 'Open in new tab'
                               }
                               type='button'
-                              variant='ghost'
+                              variant='border-shadow'
+                              size='sm'
+                              iconOnly
                               onClick={handleExpandChildWorkflow}
-                              className='absolute right-[6px] bottom-1.5 z-10 size-[24px] cursor-pointer border border-[var(--border)] bg-[var(--surface-2)] p-0 hover-hover:bg-[var(--surface-4)]'
-                            >
-                              {isExecutionMode && onDrillDown ? (
-                                <Expand className='size-[12px]' />
-                              ) : (
-                                <SquareArrowUpRight className='size-[12px]' />
-                              )}
-                            </Button>
+                              className='absolute right-[6px] bottom-1.5 z-10'
+                              leftIcon={
+                                isExecutionMode && onDrillDown ? Expand : SquareArrowUpRight
+                              }
+                            />
                           </Tooltip.Trigger>
                           <Tooltip.Content side='top'>
                             {isExecutionMode && onDrillDown ? 'Expand workflow' : 'Open in new tab'}

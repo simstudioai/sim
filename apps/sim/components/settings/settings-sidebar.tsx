@@ -2,9 +2,9 @@
 
 import { type ComponentType, useRef } from 'react'
 import {
+  Badge,
   Chip,
   chipContentIconClass,
-  ChipTag,
   chipVariants,
   cn,
   OverflowText,
@@ -200,12 +200,12 @@ export function SettingsSidebar<Section extends SettingsSection>({
                             tooltipEnabled={!showCollapsedTooltips}
                           />
                           {item.locked && (
-                            <ChipTag
+                            <Badge
                               variant='mono'
                               className='sidebar-collapse-hide ml-auto shrink-0'
                             >
                               Plan
-                            </ChipTag>
+                            </Badge>
                           )}
                         </SettingsIntentLink>
                       </SidebarTooltip>

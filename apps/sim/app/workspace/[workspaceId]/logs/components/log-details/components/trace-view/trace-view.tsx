@@ -6,6 +6,7 @@ import {
   Badge,
   Button,
   ChevronDown,
+  Chip,
   ChipInput,
   cn,
   Code,
@@ -504,39 +505,35 @@ function DetailCodeSection({
               <div className='absolute top-[7px] right-[6px] z-10 flex gap-1'>
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
-                    <Button
+                    <Chip
                       aria-label={copied ? 'Copied' : 'Copy'}
                       type='button'
-                      variant='default'
+                      variant='border-shadow'
+                      size='sm'
+                      iconOnly
                       onClick={(e) => {
                         e.stopPropagation()
                         handleCopy()
                       }}
-                      className='size-[20px] cursor-pointer border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-3)]'
-                    >
-                      {copied ? (
-                        <Check className='size-[10px] text-[var(--text-success)]' />
-                      ) : (
-                        <Clipboard className='size-[10px]' />
-                      )}
-                    </Button>
+                      leftIcon={copied ? Check : Clipboard}
+                    />
                   </Tooltip.Trigger>
                   <Tooltip.Content side='top'>{copied ? 'Copied' : 'Copy'}</Tooltip.Content>
                 </Tooltip.Root>
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
-                    <Button
+                    <Chip
                       aria-label='Search'
                       type='button'
-                      variant='default'
+                      variant='border-shadow'
+                      size='sm'
+                      iconOnly
                       onClick={(e) => {
                         e.stopPropagation()
                         activateSearch()
                       }}
-                      className='size-[20px] cursor-pointer border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-3)]'
-                    >
-                      <Search className='size-[10px]' />
-                    </Button>
+                      leftIcon={Search}
+                    />
                   </Tooltip.Trigger>
                   <Tooltip.Content side='top'>Search</Tooltip.Content>
                 </Tooltip.Root>
@@ -748,9 +745,7 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
             {getDisplayName(span)}
           </h3>
           <div className='flex items-center gap-1.5 text-caption text-[var(--text-tertiary)]'>
-            <Badge variant={hasError ? 'red' : 'green'} size='sm'>
-              {statusLabel}
-            </Badge>
+            <Badge variant={hasError ? 'red' : 'green'}>{statusLabel}</Badge>
             <span>·</span>
             <span>{formatDuration(duration, { precision: 2 }) || '—'}</span>
             {Number.isFinite(startedAt) && startedAt > 0 && (
@@ -1007,7 +1002,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
     <div className='-mx-3.5 flex h-full min-h-0 flex-col'>
       {/* Header strip */}
       <div className='flex items-center gap-2 border-b border-[var(--border)] px-3.5 pb-2'>
-        <Badge variant={runStatus === 'error' ? 'red' : 'green'} size='sm' className='shrink-0'>
+        <Badge variant={runStatus === 'error' ? 'red' : 'green'} className='shrink-0'>
           {runStatus === 'error' ? 'Error' : 'Success'}
         </Badge>
         {firstErrorId && (

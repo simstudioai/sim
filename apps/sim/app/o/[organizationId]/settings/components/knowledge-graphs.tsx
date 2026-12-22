@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import {
   ActivityRow,
+  Badge,
   Chip,
   ChipInput,
   ChipModal,
@@ -11,7 +12,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipTag,
   toast,
 } from '@sim/emcn'
 import { Database, Plus } from '@sim/emcn/icons'
@@ -63,7 +63,7 @@ export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
                     ? 'Your original knowledge graph.'
                     : 'Private to you in this organization.'
                 }
-                textMetadata={active ? <ChipTag>Active</ChipTag> : undefined}
+                textMetadata={active ? <Badge variant='mono'>Active</Badge> : undefined}
                 actions={
                   active ? undefined : (
                     <Chip

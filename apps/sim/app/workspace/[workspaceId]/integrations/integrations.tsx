@@ -160,7 +160,7 @@ function ConnectedItem({
       description={description}
       badge={
         needsReconnect ? (
-          <Badge variant='amber' size='sm' dot>
+          <Badge variant='amber' dot>
             Reconnect needed
           </Badge>
         ) : expiryLabel ? (

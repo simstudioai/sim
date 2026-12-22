@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipModalField, ChipTag, cn } from '@sim/emcn'
+import { Badge, ChipModalField, cn } from '@sim/emcn'
 import { ArrowRight } from '@sim/emcn/icons'
 import { formatValueForDisplay, resolveFieldLabel } from '@/lib/workflows/comparison/resolve-values'
 import { StructuredValueDiff } from '@/app/workspace/[workspaceId]/w/components/workflow-diff/components/change-list/structured-value-diff'
@@ -187,7 +187,7 @@ function ValueChip({ tone, text }: ValueChipProps) {
       >
         {tone === 'added' ? '+' : '−'}
       </span>
-      <ChipTag variant='mono'>{text}</ChipTag>
+      <Badge variant='mono'>{text}</Badge>
     </div>
   )
 }

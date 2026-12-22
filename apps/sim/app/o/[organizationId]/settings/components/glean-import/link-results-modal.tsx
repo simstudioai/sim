@@ -46,11 +46,7 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
                     describeLinkReason(outcome, detail) ??
                     describeImported(owner?.name ?? null, notes),
                   ownerName: owner?.name ?? '',
-                  end: (
-                    <Badge variant={OUTCOMES[outcome].variant} size='sm'>
-                      {OUTCOMES[outcome].label}
-                    </Badge>
-                  ),
+                  end: <Badge variant={OUTCOMES[outcome].variant}>{OUTCOMES[outcome].label}</Badge>,
                   isTicked: null,
                 }))}
             />

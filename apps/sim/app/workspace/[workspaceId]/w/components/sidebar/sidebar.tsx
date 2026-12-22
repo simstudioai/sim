@@ -1698,7 +1698,7 @@ export const Sidebar = memo(function Sidebar({
                                     <Button
                                       aria-label='More actions'
                                       variant='quiet'
-                                      size='icon'
+                                      size='icon-sm'
                                       disabled={!canEdit}
                                     >
                                       {isImporting || isCreatingFolder ? (
@@ -1737,7 +1737,7 @@ export const Sidebar = memo(function Sidebar({
                                     isCreatingWorkflow ? 'Creating workflow...' : 'New workflow'
                                   }
                                   variant='quiet'
-                                  size='icon'
+                                  size='icon-sm'
                                   onClick={handleCreateWorkflow}
                                   disabled={isCreatingWorkflow || !canEdit}
                                 >

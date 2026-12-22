@@ -137,7 +137,7 @@ const FallbackRow = memo(function FallbackRow({
                   <Button
                     type='button'
                     variant='ghost'
-                    size='icon'
+                    size='icon-sm'
                     onClick={() => onMove(row.id, -1)}
                     disabled={readOnly || index === 0}
                     aria-label='Move up'
@@ -152,7 +152,7 @@ const FallbackRow = memo(function FallbackRow({
                   <Button
                     type='button'
                     variant='ghost'
-                    size='icon'
+                    size='icon-sm'
                     onClick={() => onMove(row.id, 1)}
                     disabled={readOnly || isLast}
                     aria-label='Move down'
@@ -169,7 +169,7 @@ const FallbackRow = memo(function FallbackRow({
               <Button
                 type='button'
                 variant='ghost'
-                size='icon'
+                size='icon-sm'
                 onClick={() => onRemove(row.id)}
                 disabled={readOnly}
                 aria-label='Remove fallback model'

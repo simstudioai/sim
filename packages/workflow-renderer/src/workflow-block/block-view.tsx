@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Badge, ChipTag, cn, handleKeyboardActivation, Switch, Tooltip } from '@sim/emcn'
+import { Badge, cn, handleKeyboardActivation, Switch, Tooltip } from '@sim/emcn'
 import { Ban, Lock } from '@sim/emcn/icons'
 import { WorkflowTypeTag } from '@sim/workflow-renderer/workflow-type'
 import {
@@ -105,14 +105,14 @@ function BlockStateIndicator({ label, Icon }: BlockStateIndicatorProps) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <ChipTag
+        <Badge
           variant='workflow'
           tone='neutral'
           className='size-5 shrink-0 justify-center p-0'
           aria-label={label}
         >
           <Icon className='size-[12px] shrink-0' />
-        </ChipTag>
+        </Badge>
       </Tooltip.Trigger>
       <Tooltip.Content side='top'>
         <span className='text-sm'>{label}</span>
@@ -295,7 +295,7 @@ export interface WorkflowBlockViewProps {
    */
   chips?: ReactNode
   /**
-   * Block-kind label (e.g. "Table", "Agent") shown as a ChipTag on the header
+   * Block-kind label (e.g. "Table", "Agent") shown as a Badge on the header
    * right. Hidden when it matches the block name to avoid duplication.
    */
   typeLabel?: string

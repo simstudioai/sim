@@ -229,11 +229,7 @@ export function TransferOwnershipDialog({
                                 label={m.name}
                                 className='text-sm text-[var(--text-primary)]'
                               />
-                              {m.role === 'admin' && (
-                                <Badge variant='gray-secondary' size='sm'>
-                                  Admin
-                                </Badge>
-                              )}
+                              {m.role === 'admin' && <Badge>Admin</Badge>}
                             </div>
                             <OverflowText
                               label={m.email}

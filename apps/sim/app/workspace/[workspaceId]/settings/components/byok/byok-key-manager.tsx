@@ -477,7 +477,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
               endAdornment={
                 <Button
                   variant='quiet'
-                  size='icon'
+                  size='icon-sm'
                   className='shrink-0'
                   onClick={() => setShowApiKey(!showApiKey)}
                   aria-label={showApiKey ? 'Hide API key' : 'Show API key'}

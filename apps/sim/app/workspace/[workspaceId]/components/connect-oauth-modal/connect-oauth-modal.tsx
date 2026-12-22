@@ -634,11 +634,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
                   <InfoCardItem key={scope}>
                     <span className='flex items-center gap-2'>
                       {getScopeDescription(scope, providerId)}
-                      {!isConnect && newScopesSet.has(scope) && (
-                        <Badge variant='amber' size='sm'>
-                          New
-                        </Badge>
-                      )}
+                      {!isConnect && newScopesSet.has(scope) && <Badge variant='amber'>New</Badge>}
                     </span>
                   </InfoCardItem>
                 ))}

@@ -173,7 +173,6 @@ function WorkflowToolDeployBadge({
         <Badge
           variant={!isDeployed ? 'red' : 'amber'}
           className={userPermissions.canAdmin ? 'cursor-pointer' : 'cursor-not-allowed'}
-          size='sm'
           dot
           onClick={(e: React.MouseEvent) => {
             e.stopPropagation()
@@ -1720,7 +1719,6 @@ export const ToolInput = memo(function ToolInput({
                             <Badge
                               variant={getIssueBadgeVariant(issue)}
                               className='cursor-pointer'
-                              size='sm'
                               dot
                               onClick={(e: React.MouseEvent) => {
                                 e.stopPropagation()
@@ -1746,7 +1744,7 @@ export const ToolInput = memo(function ToolInput({
                   {isCustomTool && hasToolBody && (
                     <Button
                       variant='ghost'
-                      size='icon'
+                      size='icon-sm'
                       aria-label='Edit custom tool'
                       onClick={(event) => {
                         event.stopPropagation()

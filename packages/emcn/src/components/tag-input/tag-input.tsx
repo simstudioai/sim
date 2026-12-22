@@ -42,7 +42,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { Paperclip, Plus, X } from '../../icons'
 import { cn } from '../../lib/cn'
 import { handleKeyboardActivation } from '../../lib/keyboard'
-import { ChipTag, chipTagVariants } from '../chip-tag/chip-tag'
+import { Badge, badgeVariants } from '../badge/badge'
 import { Tooltip } from '../tooltip/tooltip'
 
 /**
@@ -174,10 +174,9 @@ const TagInputTag = React.memo(function TagInputTag({
   const showError = !item.isValid && !!item.error
 
   const tag = (
-    <ChipTag
-      variant='invite'
-      invalid={!item.isValid}
-      className='max-w-full min-w-0 bg-[var(--surface-6)] shadow-none dark:bg-[var(--surface-3)]'
+    <Badge
+      variant={item.isValid ? 'field' : 'red'}
+      className='max-w-full min-w-0'
       rightIcon={disabled ? undefined : X}
       onRightIconClick={disabled ? undefined : handleRemove}
       rightIconLabel={`Remove ${item.value}`}
@@ -187,7 +186,7 @@ const TagInputTag = React.memo(function TagInputTag({
       </span>
       {showError && <span className='sr-only'>{item.error}</span>}
       {suffix}
-    </ChipTag>
+    </Badge>
   )
 
   if (!showError) return tag
@@ -423,11 +422,7 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
         <div
           className={cn(
             'flex h-5 max-w-full min-w-0 items-center',
-            inputValue.trim() &&
-              cn(
-                chipTagVariants({ variant: 'invite' }),
-                'max-w-full min-w-0 bg-[var(--surface-6)] shadow-none dark:bg-[var(--surface-3)]'
-              )
+            inputValue.trim() && cn(badgeVariants({ variant: 'field' }), 'max-w-full min-w-0')
           )}
         >
           <div className='relative inline-flex h-5 max-w-full min-w-0 items-center overflow-hidden'>

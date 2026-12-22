@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react'
 import {
   ActivityRow,
+  Badge,
   Checkbox,
   ChipLink,
   ChipModal,
@@ -11,7 +12,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipTag,
   Label,
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
@@ -255,7 +255,7 @@ export function AccessControl({
                       group.workspaces.length === 1 ? '' : 's'
                     }`
               }
-              textMetadata={group.isDefault ? <ChipTag variant='gray'>Default</ChipTag> : undefined}
+              textMetadata={group.isDefault ? <Badge>Default</Badge> : undefined}
               onOpen={() => openGroupDetail(group.id)}
             />
           ))}

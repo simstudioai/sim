@@ -448,7 +448,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
               onClick={dismiss}
               aria-label='Dismiss notification'
               title='Dismiss'
-              size='icon'
+              size='icon-sm'
               className='max-md:pointer-coarse:size-11'
             >
               <X className='size-[16px]' />

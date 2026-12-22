@@ -2,7 +2,7 @@
 
 import { useRef } from 'react'
 import {
-  ChipTag,
+  Badge,
   cn,
   OverflowText,
   scrollFadeAttributes,
@@ -75,9 +75,9 @@ export function OrganizationPersonConnections({ person }: OrganizationPersonConn
       {accounts.map(({ key, name, icon, count, needsReconnect }) => {
         const label = count > 1 ? `${name} (${count})` : name
         return (
-          <ChipTag key={key} variant='gray' leftIcon={icon} className='max-w-[220px] shrink-0'>
+          <Badge key={key} leftIcon={icon} className='max-w-[220px] shrink-0'>
             <OverflowText label={needsReconnect ? `${label}: needs reconnect` : label} />
-          </ChipTag>
+          </Badge>
         )
       })}
     </span>

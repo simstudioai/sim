@@ -1190,10 +1190,9 @@ export function BrowserSession({
           <Button
             type='button'
             variant='subtle'
-            size='sm'
+            size='icon'
             aria-label='Back'
             disabled={!pageState?.canGoBack}
-            className='size-[30px] shrink-0 p-0'
             onClick={() => sendBrowserPanelAction('back', {}, scopeId)}
           >
             <ArrowLeft className='size-4 text-[var(--text-icon)]' />
@@ -1201,10 +1200,9 @@ export function BrowserSession({
           <Button
             type='button'
             variant='subtle'
-            size='sm'
+            size='icon'
             aria-label='Forward'
             disabled={!pageState?.canGoForward}
-            className='size-[30px] shrink-0 p-0'
             onClick={() => sendBrowserPanelAction('forward', {}, scopeId)}
           >
             <ArrowRight className='size-4 text-[var(--text-icon)]' />
@@ -1212,9 +1210,8 @@ export function BrowserSession({
           <Button
             type='button'
             variant='subtle'
-            size='sm'
+            size='icon'
             aria-label={canStop ? 'Stop loading' : 'Reload page'}
-            className='size-[30px] shrink-0 p-0'
             onClick={() => sendBrowserPanelAction(canStop ? 'stop' : 'reload', {}, scopeId)}
           >
             {canStop ? (
@@ -1467,11 +1464,11 @@ export function BrowserSession({
             <Button
               type='button'
               variant='subtle'
-              size='sm'
+              size='icon'
               aria-label='Ask about this page'
               title={`Ask about this page (${formatShortcut('E')})`}
               disabled={!hasPage}
-              className='size-[30px] shrink-0 p-0 @max-sm/browser-toolbar:hidden'
+              className='@max-sm/browser-toolbar:hidden'
               onClick={askAboutPage}
             >
               <MessageSquareText className='size-4 text-[var(--text-icon)]' />
@@ -1497,7 +1494,7 @@ export function BrowserSession({
                 type='button'
                 aria-label='Browser menu'
                 title='Browser menu'
-                className={cn(chipVariants(), 'size-[30px] shrink-0 justify-center px-0')}
+                className={cn(chipVariants({ iconOnly: true }), 'shrink-0')}
               >
                 <MoreHorizontal className='size-4 shrink-0 text-[var(--text-icon)]' />
               </button>

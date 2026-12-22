@@ -133,7 +133,7 @@ function RecordingControls({ recording, bridge, pageHref, children }: RecordingC
   }
   return (
     <div className='flex items-center gap-1'>
-      <Badge variant='gray' className='mr-auto whitespace-nowrap tabular-nums'>
+      <Badge className='mr-auto whitespace-nowrap tabular-nums'>
         {phase === 'saving' ? 'Saving transcript' : `Stopped ${formatElapsed(elapsed)}`}
       </Badge>
       {children}
@@ -197,7 +197,7 @@ function WindowButtons({ bridge }: WindowButtonsProps) {
     <>
       <Button
         variant='quiet'
-        size='icon'
+        size='icon-sm'
         aria-label='Dock to the right edge'
         aria-pressed={docked}
         onClick={() => {
@@ -207,7 +207,7 @@ function WindowButtons({ bridge }: WindowButtonsProps) {
       >
         <PanelLeft className='size-[14px] -scale-x-100' />
       </Button>
-      <Button variant='quiet' size='icon' aria-label='Hide' onClick={() => bridge.minimize()}>
+      <Button variant='quiet' size='icon-sm' aria-label='Hide' onClick={() => bridge.minimize()}>
         <Minus className='size-[14px]' />
       </Button>
     </>

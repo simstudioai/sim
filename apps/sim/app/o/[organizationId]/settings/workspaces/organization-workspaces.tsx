@@ -3,13 +3,13 @@
 import { useState } from 'react'
 import {
   ActivityRow,
+  Badge,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
   ChipInput,
   ChipLink,
   ChipModalError,
-  ChipTag,
   cn,
 } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
@@ -231,9 +231,7 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
                 {workspaces.map((workspace) => {
                   const kindTag =
                     group === 'inactive' || workspace.kind === 'managed' ? (
-                      <ChipTag variant='gray'>
-                        {ORGANIZATION_WORKSPACE_KIND_LABELS[workspace.kind]}
-                      </ChipTag>
+                      <Badge>{ORGANIZATION_WORKSPACE_KIND_LABELS[workspace.kind]}</Badge>
                     ) : undefined
                   if (group === 'inactive')
                     return (

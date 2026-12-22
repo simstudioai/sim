@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { isGeneralApiScope, type PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
-import { ActivityRow, Chip, ChipConfirmModal, ChipTag, Switch, toast, Tooltip } from '@sim/emcn'
+import { ActivityRow, Badge, Chip, ChipConfirmModal, Switch, toast, Tooltip } from '@sim/emcn'
 import { CircleInfo, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
@@ -58,9 +58,7 @@ function ApiKeyRowBadge({ apiKey }: ApiKeyRowBadgeProps) {
   return (
     <span className='flex items-center gap-2'>
       {apiKeyTags(apiKey).map((tag) => (
-        <ChipTag key={tag} variant='gray'>
-          {tag}
-        </ChipTag>
+        <Badge key={tag}>{tag}</Badge>
       ))}
       <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
         {formatApiKeyCaption(apiKey)}

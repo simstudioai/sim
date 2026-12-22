@@ -1073,7 +1073,7 @@ export function Document({
           },
           status: {
             content: (
-              <Badge variant={chunk.enabled ? 'green' : 'gray'} size='sm'>
+              <Badge variant={chunk.enabled ? 'green' : 'gray'}>
                 {chunk.enabled ? 'Enabled' : 'Disabled'}
               </Badge>
             ),

@@ -826,7 +826,6 @@ export const Panel = memo(function Panel() {
               size='icon'
               mobileCompact
               aria-label='Back to canvas'
-              className='size-[30px]'
               onClick={() => setIsMobilePanelOpen(false)}
             >
               <X className='size-[14px]' />
@@ -843,7 +842,7 @@ export const Panel = memo(function Panel() {
             <div className='flex gap-1.5'>
               <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
                 <DropdownMenuTrigger asChild>
-                  <Button mobileCompact aria-label='Workflow actions' className='size-[30px]'>
+                  <Button size='icon' mobileCompact aria-label='Workflow actions'>
                     <MoreHorizontal className='size-[14px]' />
                   </Button>
                 </DropdownMenuTrigger>
@@ -919,9 +918,9 @@ export const Panel = memo(function Panel() {
                 </DropdownMenuContent>
               </DropdownMenu>
               <Button
+                size='icon'
                 mobileCompact
                 aria-label={isChatOpen ? 'Close chat' : 'Open chat'}
-                className='size-[30px]'
                 variant={isChatOpen ? 'active' : 'default'}
                 onClick={() => {
                   setIsChatOpen(!isChatOpen)

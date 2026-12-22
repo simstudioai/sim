@@ -1,5 +1,5 @@
 import { AuthResourceIdentity, AuthResourceRow, AuthTag } from '@sim/auth-ui'
-import { ChipTag } from '@sim/emcn'
+import { Badge } from '@sim/emcn'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import type { InvitationDetails } from '@/lib/api/contracts/invitations'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
@@ -42,7 +42,7 @@ export function InvitationWorkspaceAccess({
                 />
               }
               title={grant.workspaceName || 'Unnamed workspace'}
-              badge={<ChipTag variant='gray'>{grant.permission} access</ChipTag>}
+              badge={<Badge>{grant.permission} access</Badge>}
             />
           )}
         </li>

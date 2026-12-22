@@ -152,7 +152,7 @@ export const ChatInput: React.FC<{
         {uploadErrors.length > 0 && (
           <div role='alert' className='mb-3 flex flex-col gap-2'>
             {uploadErrors.map((error, idx) => (
-              <Badge key={`${error}-${idx}`} variant='red' size='lg' dot className='max-w-full'>
+              <Badge key={`${error}-${idx}`} variant='red' dot className='max-w-full'>
                 {error}
               </Badge>
             ))}

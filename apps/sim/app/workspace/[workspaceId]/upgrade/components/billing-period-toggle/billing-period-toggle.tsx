@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipSwitch, ChipTag } from '@sim/emcn'
+import { Badge, ChipSwitch } from '@sim/emcn'
 import { ANNUAL_DISCOUNT_RATE } from '@/lib/billing/constants'
 
 /**
@@ -40,9 +40,9 @@ export function BillingPeriodToggle({ isAnnual, onChange, className }: BillingPe
           label: (
             <>
               Annual
-              <ChipTag variant='mono' className={isAnnual ? undefined : 'text-inherit'}>
+              <Badge variant='mono' className={isAnnual ? undefined : 'text-inherit'}>
                 {DISCOUNT_LABEL}
-              </ChipTag>
+              </Badge>
             </>
           ),
         },

@@ -55,7 +55,7 @@ vi.mock('nuqs', () => ({
 }))
 
 vi.mock('@sim/emcn', () => ({
-  ChipTag: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }))
 
 vi.mock('@/components/settings/navigation', () => ({

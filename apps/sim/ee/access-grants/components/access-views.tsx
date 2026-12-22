@@ -3,9 +3,9 @@
 import {
   ActivityRow,
   Avatar,
+  Badge,
   Chip,
   ChipInput,
-  ChipTag,
   Info,
   Table,
   TableBody,
@@ -175,7 +175,7 @@ export function MemberAccess({
                 textMetadata={
                   grant.personal || grant.endsAt ? (
                     <>
-                      {grant.personal && <ChipTag variant='gray'>Personal</ChipTag>}
+                      {grant.personal && <Badge>Personal</Badge>}
                       {grant.endsAt && (
                         <span className='whitespace-nowrap'>{describeEnd(grant.endsAt)}</span>
                       )}

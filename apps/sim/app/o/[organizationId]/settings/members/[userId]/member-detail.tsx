@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, Chip, ChipConfirmModal, ChipLink, ChipTag, toast } from '@sim/emcn'
+import { ActivityRow, Badge, Chip, ChipConfirmModal, ChipLink, toast } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
@@ -214,7 +214,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
             {member.suspendedAt && (
               <SettingsField label='Status'>
                 <div className='flex'>
-                  <ChipTag variant='gray'>Deactivated by your directory</ChipTag>
+                  <Badge>Deactivated by your directory</Badge>
                 </div>
               </SettingsField>
             )}

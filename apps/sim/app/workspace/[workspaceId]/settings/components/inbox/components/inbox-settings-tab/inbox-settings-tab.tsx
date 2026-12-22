@@ -175,11 +175,7 @@ export function InboxSettingsTab() {
                   key={member.email}
                   readOnly
                   title={member.email}
-                  textMetadata={
-                    <Badge variant='gray' size='sm'>
-                      member
-                    </Badge>
-                  }
+                  textMetadata={<Badge>member</Badge>}
                 />
               ))}
             {!sendersLoading &&

@@ -124,8 +124,7 @@ export function UsageCredits({
           </span>
           {delta !== null && (
             <Badge
-              variant={delta > 0 ? 'amber' : 'gray-secondary'}
-              size='sm'
+              variant={delta > 0 ? 'amber' : 'gray'}
               aria-label={
                 delta === 0
                   ? 'No change compared with the previous period'
@@ -133,11 +132,7 @@ export function UsageCredits({
               }
             >{`${delta > 0 ? '↑ ' : delta < 0 ? '↓ ' : ''}${Math.abs(delta)}%`}</Badge>
           )}
-          {limit !== null && used > limit && (
-            <Badge variant='red' size='sm'>
-              Over limit
-            </Badge>
-          )}
+          {limit !== null && used > limit && <Badge variant='red'>Over limit</Badge>}
         </div>
         {limit !== null && (
           <div className='flex items-center gap-2'>

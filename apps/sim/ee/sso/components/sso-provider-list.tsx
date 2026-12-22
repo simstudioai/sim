@@ -1,6 +1,6 @@
 'use client'
 
-import { ActivityRow, ChipTag } from '@sim/emcn'
+import { ActivityRow, Badge } from '@sim/emcn'
 import type { SsoProviderView } from '@/lib/api/contracts/auth'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
@@ -54,7 +54,7 @@ export function SsoProviderList({
               textMetadata={
                 provider.isPrimary &&
                 (providerCountByDomain.get(provider.domainKey ?? '') ?? 0) > 1 ? (
-                  <ChipTag variant='gray'>Primary</ChipTag>
+                  <Badge>Primary</Badge>
                 ) : undefined
               }
               onOpen={() => onOpen(providerId)}

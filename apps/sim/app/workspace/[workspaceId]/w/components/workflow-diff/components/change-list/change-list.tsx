@@ -11,8 +11,8 @@ import {
   useState,
 } from 'react'
 import {
+  Badge,
   ChipModalField,
-  ChipTag,
   cn,
   CollapsibleCard,
   disclosureChevronClass,
@@ -271,7 +271,7 @@ const BlockCard = memo(function BlockCard({
         }
         badge={
           <>
-            <ChipTag variant='gray'>{DIFF_LABEL[entry.status]}</ChipTag>
+            <Badge>{DIFF_LABEL[entry.status]}</Badge>
             {hasBody && (
               <ChevronDown className={cn(disclosureChevronClass, collapsed && '-rotate-90')} />
             )}

@@ -3,13 +3,13 @@
 import { type ReactNode, useState } from 'react'
 import {
   ActivityRow,
+  Badge,
   Checkbox,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
   ChipInput,
   ChipSwitch,
-  ChipTag,
   Info,
   OverflowText,
   Search,
@@ -1068,7 +1068,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
               density='comfortable'
               title='Organization'
               detail={orgRowSummary()}
-              textMetadata={<ChipTag variant='gray'>Default</ChipTag>}
+              textMetadata={<Badge>Default</Badge>}
               onOpen={openEditOrg}
             />
             {overrideWorkspaceIds.map((workspaceId) => (

@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { ChipTag } from '@sim/emcn'
+import { Badge } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import {
@@ -586,7 +586,7 @@ export function BYOK() {
 
     return offered.map((provider) =>
       inheritedProviderIds.has(provider.id)
-        ? { ...provider, badge: <ChipTag variant='gray'>Inherited from organization</ChipTag> }
+        ? { ...provider, badge: <Badge>Inherited from organization</Badge> }
         : provider
     )
   }, [

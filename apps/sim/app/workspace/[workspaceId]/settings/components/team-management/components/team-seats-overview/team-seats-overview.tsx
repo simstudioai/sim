@@ -62,12 +62,7 @@ export function TeamSeatsOverview({
     return null
   }
 
-  const pendingBadge =
-    pendingSeats > 0 ? (
-      <Badge variant='gray-secondary' size='sm'>
-        {pendingSeats} pending
-      </Badge>
-    ) : null
+  const pendingBadge = pendingSeats > 0 ? <Badge>{pendingSeats} pending</Badge> : null
 
   /**
    * Team plans have no fixed seat cap — the seat count is reconciled to the
@@ -90,11 +85,7 @@ export function TeamSeatsOverview({
       <div className='flex flex-col gap-2.5'>
         <SettingsRow label={`${usedSeats} used / ${totalSeats} total`}>
           {pendingBadge}
-          {isOverLimit && (
-            <Badge variant='amber' size='sm'>
-              Over limit
-            </Badge>
-          )}
+          {isOverLimit && <Badge variant='amber'>Over limit</Badge>}
         </SettingsRow>
 
         <SegmentedMeter used={usedSeats} total={totalSeats} segments={pillCount} />

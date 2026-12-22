@@ -777,9 +777,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
               textMetadata: (
                 <>
                   {invoice.amount}
-                  <Badge variant={invoice.badge.variant} size='sm'>
-                    {invoice.badge.label}
-                  </Badge>
+                  <Badge variant={invoice.badge.variant}>{invoice.badge.label}</Badge>
                 </>
               ),
             }

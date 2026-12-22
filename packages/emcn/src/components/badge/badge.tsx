@@ -1,109 +1,207 @@
-import { forwardRef, type HTMLAttributes } from 'react'
+import type {
+  ComponentProps,
+  ComponentType,
+  CSSProperties,
+  MouseEventHandler,
+  ReactNode,
+} from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '../../lib/cn'
 
-/** Shared base styles for status color badge variants */
-const STATUS_BASE = 'gap-1.5 rounded-md'
-
-const badgeVariants = cva('inline-flex items-center transition-colors focus:outline-hidden', {
-  variants: {
-    variant: {
-      default:
-        'gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-4)] text-[var(--text-secondary)] hover-hover:border-[var(--border)] hover-hover:bg-[var(--surface-6)] hover-hover:text-[var(--text-primary)] dark:hover-hover:bg-[var(--surface-5)]',
-      outline:
-        'gap-1 rounded-md border border-[var(--border)] bg-transparent text-[var(--text-secondary)] hover-hover:bg-[var(--surface-5)] hover-hover:text-[var(--text-primary)] dark:hover-hover:border-[var(--surface-6)] dark:hover-hover:bg-transparent',
-      type: 'gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-4)] text-[var(--text-secondary)] dark:bg-[var(--surface-6)]',
-      green: `${STATUS_BASE} bg-[var(--badge-success-bg)] text-[var(--badge-success-text)]`,
-      red: `${STATUS_BASE} bg-[var(--badge-error-bg)] text-[var(--badge-error-text)]`,
-      gray: `${STATUS_BASE} bg-[var(--badge-gray-bg)] text-[var(--badge-gray-text)]`,
-      blue: `${STATUS_BASE} bg-[var(--badge-blue-bg)] text-[var(--badge-blue-text)]`,
-      'blue-secondary': `${STATUS_BASE} bg-[var(--badge-blue-secondary-bg)] text-[var(--badge-blue-secondary-text)]`,
-      purple: `${STATUS_BASE} bg-[var(--badge-purple-bg)] text-[var(--badge-purple-text)]`,
-      orange: `${STATUS_BASE} bg-[var(--badge-orange-bg)] text-[var(--badge-orange-text)]`,
-      amber: `${STATUS_BASE} bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)]`,
-      teal: `${STATUS_BASE} bg-[var(--badge-teal-bg)] text-[var(--badge-teal-text)]`,
-      cyan: `${STATUS_BASE} bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)]`,
-      pink: `${STATUS_BASE} bg-[var(--badge-pink-bg)] text-[var(--badge-pink-text)]`,
-      'gray-secondary': `${STATUS_BASE} bg-[var(--surface-4)] text-[var(--text-secondary)]`,
+/**
+ * The platform's one inline label: a 20px, borderless tag.
+ *
+ * @remarks
+ * Two families share the component:
+ * - **Status labels** (`gray`, the default, and the colours `green`, `red`, `blue`,
+ *   `blue-secondary`, `purple`, `orange`, `amber`, `cyan`, `pink`): caption text on a
+ *   soft tint of their ink. Only these take a `dot`. `gray` is the neutral label for
+ *   metadata, roles, types and states such as "Default" or "Disabled".
+ * - **Content tags** (`mono`, `field`, `workflow`, `brand`): body-size text that sits in
+ *   line with prose or inside a field. `mono` is a value in body ink; `field` is
+ *   `mono` stepped one level away from the form-field surface so it stays legible on an
+ *   input. `workflow` pairs with `tone` for the workflow renderer's fixed brand type cues
+ *   (one value in both modes; `neutral` is the only outlined tone). `brand` paints a
+ *   provider colour supplied through `brandColor`, with `brandForeground` choosing the
+ *   label ink and `brandStrokeColor` an optional inset outline.
+ */
+const badgeVariants = cva(
+  'inline-flex min-h-5 items-center gap-1 rounded-md px-1.5 text-caption transition-colors',
+  {
+    variants: {
+      variant: {
+        gray: 'bg-[var(--badge-gray-bg)] text-[var(--badge-gray-text)]',
+        green: 'bg-[var(--badge-success-bg)] text-[var(--badge-success-text)]',
+        red: 'bg-[var(--badge-error-bg)] text-[var(--badge-error-text)]',
+        blue: 'bg-[var(--badge-blue-bg)] text-[var(--badge-blue-text)]',
+        'blue-secondary':
+          'bg-[var(--badge-blue-secondary-bg)] text-[var(--badge-blue-secondary-text)]',
+        purple: 'bg-[var(--badge-purple-bg)] text-[var(--badge-purple-text)]',
+        orange: 'bg-[var(--badge-orange-bg)] text-[var(--badge-orange-text)]',
+        amber: 'bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)]',
+        cyan: 'bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)]',
+        pink: 'bg-[var(--badge-pink-bg)] text-[var(--badge-pink-text)]',
+        mono: 'bg-[var(--surface-5)] text-[var(--text-primary)] dark:bg-[var(--surface-4)]',
+        field: 'bg-[var(--surface-6)] text-[var(--text-primary)] dark:bg-[var(--surface-3)]',
+        workflow: '',
+        brand: '',
+      },
+      tone: {
+        neutral: '',
+        inverse: '',
+        ash: '',
+        orange: '',
+        blue: '',
+        green: '',
+        yellow: '',
+        purple: '',
+        identity: '',
+        content: '',
+      },
+      brandForeground: {
+        light: '',
+        dark: '',
+      },
     },
-    size: {
-      sm: 'px-[7px] py-[1px] text-xs',
-      md: 'px-2 py-0.5 text-caption',
-      lg: 'px-2 py-[2.25px] text-caption',
+    compoundVariants: [
+      {
+        variant: ['mono', 'field', 'workflow', 'brand'],
+        className: 'gap-[3px] px-1 text-sm leading-5',
+      },
+      {
+        variant: 'workflow',
+        tone: 'neutral',
+        /* The only outlined tone: an inset ring, not a border, keeps it the size of every filled sibling. */
+        className: 'bg-[#FFFFFF] text-[#1A1A1A] shadow-[inset_0_0_0_1px_#C3C3C3]',
+      },
+      { variant: 'workflow', tone: 'inverse', className: 'bg-[#3B3B3B] text-[#F8F8F8]' },
+      { variant: 'workflow', tone: 'ash', className: 'bg-[#E6E6E6] text-[#1A1A1A]' },
+      { variant: 'workflow', tone: 'orange', className: 'bg-[#FF4C00] text-[#F8F8F8]' },
+      { variant: 'workflow', tone: 'blue', className: 'bg-[#0062FF] text-[#F8F8F8]' },
+      { variant: 'workflow', tone: 'green', className: 'bg-[#188F00] text-[#F8F8F8]' },
+      { variant: 'workflow', tone: 'yellow', className: 'bg-[#FFEF08] text-[#1A1A1A]' },
+      { variant: 'workflow', tone: 'purple', className: 'bg-[#AA00FF] text-[#F8F8F8]' },
+      { variant: 'workflow', tone: 'identity', className: 'bg-[#8B5CF6] text-[#F8F8F8]' },
+      { variant: 'workflow', tone: 'content', className: 'bg-[#007E80] text-[#FFFFFF]' },
+      { variant: 'brand', brandForeground: 'light', className: 'text-[#FFFFFF]' },
+      { variant: 'brand', brandForeground: 'dark', className: 'text-[#000000]' },
+    ],
+    defaultVariants: {
+      variant: 'gray',
+      tone: 'neutral',
+      brandForeground: 'light',
     },
-  },
-  defaultVariants: {
-    variant: 'default',
-    size: 'md',
-  },
-})
+  }
+)
 
-/** Color variants that support dot indicators */
-const STATUS_VARIANTS = [
+type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>['variant']>
+
+/** Content tags draw their icons in the icon ink; every other variant's icons take the label colour. */
+const ICON_INK_VARIANTS: ReadonlySet<BadgeVariant> = new Set(['mono', 'field'])
+
+/** Variants that take a status `dot`. */
+const DOT_VARIANTS: ReadonlySet<BadgeVariant> = new Set([
+  'gray',
   'green',
   'red',
-  'gray',
   'blue',
   'blue-secondary',
   'purple',
   'orange',
   'amber',
-  'teal',
   'cyan',
   'pink',
-  'gray-secondary',
-] as const
+])
 
-/** The platform's one status dot (8px), at every badge size. */
-const DOT_SIZES: Record<string, string> = {
-  sm: 'size-2',
-  md: 'size-2',
-  lg: 'size-2',
-}
+type BadgeIcon = ComponentType<{ className?: string }>
 
-/** Icon sizes corresponding to badge size variants */
-const ICON_SIZES: Record<string, string> = {
-  sm: 'size-2.5',
-  md: 'size-3',
-  lg: 'size-3',
-}
-
-interface BadgeProps extends HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {
-  /** Displays a dot indicator before content (only for color variants) */
+interface BadgeProps
+  extends Omit<ComponentProps<'span'>, 'children'>, VariantProps<typeof badgeVariants> {
+  children?: ReactNode
+  /** A status dot before the label. Status labels only. */
   dot?: boolean
-  /** Icon component to render before content */
-  icon?: React.ComponentType<{ className?: string }>
+  /** Icon rendered before the label. */
+  leftIcon?: BadgeIcon
+  /** Icon rendered after the label; a button when `onRightIconClick` is set (e.g. remove). */
+  rightIcon?: BadgeIcon
+  /** Makes `rightIcon` a button. */
+  onRightIconClick?: MouseEventHandler<HTMLButtonElement>
+  /** Accessible label for the right-icon button. Required when it is interactive. */
+  rightIconLabel?: string
+  /** Disables the right-icon button. */
+  rightIconDisabled?: boolean
+  /** Provider fill for the `brand` variant. */
+  brandColor?: CSSProperties['background']
+  /** Optional inset outline for the `brand` variant. */
+  brandStrokeColor?: CSSProperties['color']
 }
 
 /**
- * Displays a badge with configurable variant, size, and optional indicators.
- *
- * @remarks
- * Supports two categories of variants:
- * - **Bordered**: `default`, `outline`, `type` - traditional badges with borders
- * - **Status colors**: `green`, `red`, `gray`, `blue`, `blue-secondary`, `purple`,
- *   `orange`, `amber`, `teal`, `cyan`, `pink`, `gray-secondary` - borderless colored badges
- *
- * Status color variants can display a dot indicator via the `dot` prop.
- * All variants support an optional `icon` prop for leading icons.
+ * @example <Badge variant='green' dot>Active</Badge>
+ * @example <Badge>Default</Badge>
+ * @example
+ * <Badge variant='field' rightIcon={X} rightIconLabel={`Remove ${name}`} onRightIconClick={remove}>
+ *   {name}
+ * </Badge>
  */
-const Badge = forwardRef<HTMLDivElement, BadgeProps>(function Badge(
-  { className, variant, size, dot = false, icon: Icon, children, ...props },
-  ref
-) {
-  const isStatusVariant = STATUS_VARIANTS.includes(variant as (typeof STATUS_VARIANTS)[number])
-  const effectiveSize = size ?? 'md'
+function Badge({
+  className,
+  variant,
+  tone,
+  brandForeground,
+  brandColor,
+  brandStrokeColor,
+  dot = false,
+  leftIcon: LeftIcon,
+  rightIcon: RightIcon,
+  onRightIconClick,
+  rightIconLabel,
+  rightIconDisabled,
+  style,
+  children,
+  ...props
+}: BadgeProps) {
+  const resolvedVariant = variant ?? 'gray'
+  const iconClass = cn(
+    'size-[14px] shrink-0',
+    ICON_INK_VARIANTS.has(resolvedVariant) && 'text-[var(--text-icon)]'
+  )
+  const resolvedStyle =
+    resolvedVariant === 'brand'
+      ? {
+          ...style,
+          background: brandColor,
+          ...(brandStrokeColor ? { boxShadow: `inset 0 0 0 1px ${brandStrokeColor}` } : {}),
+        }
+      : style
 
   return (
-    <div ref={ref} className={cn(badgeVariants({ variant, size }), className)} {...props}>
-      {isStatusVariant && dot && (
-        <div className={cn('rounded-xs bg-current', DOT_SIZES[effectiveSize])} />
+    <span
+      className={cn(badgeVariants({ variant, tone, brandForeground }), className)}
+      style={resolvedStyle}
+      {...props}
+    >
+      {dot && DOT_VARIANTS.has(resolvedVariant) && (
+        <span className='size-2 shrink-0 rounded-xs bg-current' />
       )}
-      {Icon && <Icon className={ICON_SIZES[effectiveSize]} />}
+      {LeftIcon && <LeftIcon className={iconClass} />}
       {children}
-    </div>
+      {RightIcon &&
+        (onRightIconClick ? (
+          <button
+            type='button'
+            onClick={onRightIconClick}
+            disabled={rightIconDisabled}
+            aria-label={rightIconLabel}
+            className='relative flex shrink-0 items-center opacity-80 transition-opacity before:absolute before:inset-[-8px] before:content-[""] focus:outline-hidden disabled:cursor-not-allowed hover-hover:opacity-100'
+          >
+            <RightIcon className={iconClass} />
+          </button>
+        ) : (
+          <RightIcon className={iconClass} />
+        ))}
+    </span>
   )
-})
-Badge.displayName = 'Badge'
+}
 
 export { Badge, badgeVariants }

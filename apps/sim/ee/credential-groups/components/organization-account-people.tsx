@@ -161,12 +161,8 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
                   detail={<OrganizationPersonConnections person={person} />}
                   textMetadata={
                     <>
-                      {person.requestedByWorkflow && (
-                        <Badge variant='gray-secondary' size='sm'>
-                          Requested by workflow
-                        </Badge>
-                      )}
-                      <Badge variant={status.variant} size='sm' dot>
+                      {person.requestedByWorkflow && <Badge>Requested by workflow</Badge>}
+                      <Badge variant={status.variant} dot>
                         {status.label}
                       </Badge>
                     </>

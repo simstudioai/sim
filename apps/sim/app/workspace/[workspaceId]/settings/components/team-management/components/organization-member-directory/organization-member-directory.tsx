@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentProps } from 'react'
-import { ActivityRow, Avatar, Chip, ChipTag } from '@sim/emcn'
+import { ActivityRow, Avatar, Badge, Chip } from '@sim/emcn'
 import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import Link from 'next/link'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
@@ -96,8 +96,8 @@ export function OrganizationMemberDirectory({
       detail: member.email,
       textMetadata: (
         <>
-          {member.suspendedAt && <ChipTag variant='gray'>Deactivated</ChipTag>}
-          {isSearchOnlySeat(member.seatClass) && <ChipTag variant='gray'>Search-only</ChipTag>}
+          {member.suspendedAt && <Badge>Deactivated</Badge>}
+          {isSearchOnlySeat(member.seatClass) && <Badge>Search-only</Badge>}
           {canManage && !isSearchOnlySeat(member.seatClass) && (
             <span className='whitespace-nowrap'>
               {describeWorkspaces(member, hasTeamWorkspaces)}

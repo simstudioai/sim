@@ -71,7 +71,7 @@ function TranscriptRowContent({
       )}
     >
       <Button
-        variant='ghost-secondary'
+        variant='ghost'
         className='w-12 shrink-0 justify-start self-start p-0 text-caption leading-5 tabular-nums focus-visible:underline'
         aria-label={`Go to ${time}`}
         onClick={() => onSelect(line.seq)}

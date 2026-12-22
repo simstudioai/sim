@@ -2,14 +2,11 @@ import { forwardRef } from 'react'
 import { cn } from '../../lib/cn'
 import { Button, type ButtonProps } from '../button/button'
 
-export interface TabStripActionProps extends Omit<
-  ButtonProps,
-  'size' | 'iconSize' | 'iconPadding'
-> {
+export interface TabStripActionProps extends Omit<ButtonProps, 'size' | 'iconPadding'> {
   /** Accessible name for the icon action. */
   'aria-label': string
   /** Keeps the Button text scale without applying its separate icon geometry. */
-  size?: Exclude<ButtonProps['size'], 'icon'>
+  size?: Exclude<ButtonProps['size'], 'icon' | 'icon-sm'>
 }
 
 /**

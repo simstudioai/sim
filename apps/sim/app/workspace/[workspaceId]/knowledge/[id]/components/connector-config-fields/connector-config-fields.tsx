@@ -113,7 +113,7 @@ export function ConnectorConfigFields({
                         <Button
                           type='button'
                           variant='ghost'
-                          size='icon'
+                          size='icon-sm'
                           aria-label={`About ${title}`}
                         >
                           <CircleInfo className='size-[14px]' />
@@ -129,7 +129,7 @@ export function ConnectorConfigFields({
                       <Button
                         type='button'
                         variant='quiet'
-                        size='icon'
+                        size='icon-sm'
                         disabled={disabled}
                         aria-label={`Switch ${title} to ${field.mode === 'basic' ? 'manual input' : 'selector'}`}
                         onClick={() => onToggleCanonicalMode(canonicalId)}

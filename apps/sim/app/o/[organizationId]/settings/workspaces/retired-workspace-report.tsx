@@ -3,12 +3,12 @@
 import { useState } from 'react'
 import {
   ActivityRow,
+  Badge,
   Checkbox,
   ChipButtonGroup,
   ChipButtonGroupItem,
   ChipConfirmModal,
   ChipModalError,
-  ChipTag,
 } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
@@ -311,7 +311,7 @@ export function RetiredWorkspaceReport({
                       detail={itemDescription(item)}
                       textMetadata={
                         item.status === 'pending' ? undefined : (
-                          <ChipTag variant='gray'>{STATUS_LABELS[item.status]}</ChipTag>
+                          <Badge>{STATUS_LABELS[item.status]}</Badge>
                         )
                       }
                     />

@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   Chip,
+  chipContentIconClass,
   ChipDropdown,
   ChipInput,
   ChipTextarea,
@@ -99,11 +100,7 @@ function getStatusLabel(status: string): string {
 }
 
 function StatusBadge({ status }: { status: string }) {
-  return (
-    <Badge variant={STATUS_BADGE_VARIANT[status] ?? 'gray'} size='sm'>
-      {getStatusLabel(status)}
-    </Badge>
-  )
+  return <Badge variant={STATUS_BADGE_VARIANT[status] ?? 'gray'}>{getStatusLabel(status)}</Badge>
 }
 
 const DISPLAY_VALUE_PREVIEW_MAX_CHARS = 5000
@@ -732,17 +729,17 @@ export default function ResumeExecutionPage({
           <h1 className='text-[20px] text-[var(--text-primary)]'>Paused execution</h1>
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
-              <Button
-                variant='outline'
-                size='sm'
+              <Chip
+                variant='border-shadow'
                 onClick={handleRefreshExecution}
                 disabled={refreshingExecution}
-                className='gap-1.5 px-2.5'
                 aria-label='Refresh execution details'
+                leftAdornment={
+                  refreshingExecution ? <Spinner /> : <RefreshCw className={chipContentIconClass} />
+                }
               >
-                {refreshingExecution ? <Spinner /> : <RefreshCw className='size-[14px]' />}
                 Refresh
-              </Button>
+              </Chip>
             </Tooltip.Trigger>
             <Tooltip.Content>Refresh</Tooltip.Content>
           </Tooltip.Root>
@@ -810,11 +807,7 @@ export default function ResumeExecutionPage({
                   </div>
                   <div className='flex items-center gap-2'>
                     <StatusBadge status={selectedStatus} />
-                    {queuePosition && queuePosition > 0 && (
-                      <Badge variant='gray' size='sm'>
-                        Queue #{queuePosition}
-                      </Badge>
-                    )}
+                    {queuePosition && queuePosition > 0 && <Badge>Queue #{queuePosition}</Badge>}
                   </div>
                 </div>
 
@@ -836,7 +829,7 @@ export default function ResumeExecutionPage({
                     <div className='flex flex-col gap-4 p-4'>
                       {selectedStatus === 'failed' &&
                         selectedDetail.pausePoint.latestResumeEntry?.failureReason && (
-                          <Badge variant='red' size='sm'>
+                          <Badge variant='red'>
                             {selectedDetail.pausePoint.latestResumeEntry.failureReason}
                           </Badge>
                         )}
@@ -936,9 +929,7 @@ export default function ResumeExecutionPage({
                               )}
                               {renderFieldInput(field)}
                               {formErrors[field.name] && (
-                                <Badge variant='red' size='sm'>
-                                  {formErrors[field.name]}
-                                </Badge>
+                                <Badge variant='red'>{formErrors[field.name]}</Badge>
                               )}
                             </div>
                           ))}

@@ -339,9 +339,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
       return (
         <Wrap isEditing={isEditing}>
           <BadgeTooltip tip='Waiting for its turn to run.'>
-            <Badge variant='gray' dot size='sm'>
-              Queued
-            </Badge>
+            <Badge dot>Queued</Badge>
           </BadgeTooltip>
         </Wrap>
       )
@@ -350,9 +348,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
       return (
         <Wrap isEditing={isEditing}>
           <BadgeTooltip tip={`Waiting on ${kind.labels.map((l) => `"${l}"`).join(', ')}`}>
-            <Badge variant='gray' dot size='sm'>
-              Waiting
-            </Badge>
+            <Badge dot>Waiting</Badge>
           </BadgeTooltip>
         </Wrap>
       )
@@ -454,9 +450,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
       return (
         <Wrap isEditing={isEditing}>
           <BadgeTooltip tip='No match found for this row'>
-            <Badge variant='gray' dot size='sm'>
-              Not found
-            </Badge>
+            <Badge dot>Not found</Badge>
           </BadgeTooltip>
         </Wrap>
       )
@@ -465,9 +459,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
       return (
         <Wrap isEditing={isEditing}>
           <BadgeTooltip tip='Finished with no value for this cell.'>
-            <Badge variant='gray' dot size='sm'>
-              No output
-            </Badge>
+            <Badge dot>No output</Badge>
           </BadgeTooltip>
         </Wrap>
       )

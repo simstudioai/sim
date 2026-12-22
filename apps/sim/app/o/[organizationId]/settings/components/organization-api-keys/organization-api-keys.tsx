@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, Chip, ChipConfirmModal, ChipTag, toast } from '@sim/emcn'
+import { ActivityRow, Badge, Chip, ChipConfirmModal, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
@@ -71,9 +71,7 @@ export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps
                   textMetadata={
                     <span className='flex items-center gap-2'>
                       {apiKey.scopes.map((scope) => (
-                        <ChipTag key={scope} variant='gray'>
-                          {ORGANIZATION_API_KEY_SCOPE_LABELS[scope]}
-                        </ChipTag>
+                        <Badge key={scope}>{ORGANIZATION_API_KEY_SCOPE_LABELS[scope]}</Badge>
                       ))}
                       <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
                         {formatApiKeyCaption(apiKey)}

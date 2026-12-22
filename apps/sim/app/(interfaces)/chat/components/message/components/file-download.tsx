@@ -243,7 +243,7 @@ export function ChatFileDownloadAll({ files }: ChatFileDownloadAllProps) {
     <div className='flex flex-col items-start gap-2'>
       <Button
         aria-label='Download all files'
-        variant='ghost-secondary'
+        variant='ghost'
         onClick={handleDownloadAll}
         disabled={isDownloading}
         className='p-0'

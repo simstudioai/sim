@@ -177,8 +177,8 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: ReactNodeView
                   type='button'
                   aria-label='Code language'
                   className={cn(
-                    chipVariants({ variant: 'default' }),
-                    'h-[24px] gap-1 px-1.5 text-[var(--text-muted)] data-[state=open]:bg-[var(--surface-active)] data-[state=open]:text-[var(--text-body)]'
+                    chipVariants({ size: 'sm' }),
+                    'text-[var(--text-muted)] data-[state=open]:bg-[var(--surface-active)] data-[state=open]:text-[var(--text-body)]'
                   )}
                 >
                   {label}

@@ -701,7 +701,7 @@ export function DocumentTagsModal({
                   !kbTagDefinitions.find(
                     (def) => def.displayName.toLowerCase() === editTagForm.displayName.toLowerCase()
                   ) && (
-                    <Badge variant='amber' size='lg' dot className='max-w-full'>
+                    <Badge variant='amber' dot className='max-w-full'>
                       Tag limit reached. You can only use existing tags.
                     </Badge>
                   )}

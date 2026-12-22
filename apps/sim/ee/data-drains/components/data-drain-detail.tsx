@@ -250,7 +250,7 @@ function RunRow({ run }: { run: DataDrainRun }) {
     <div className='flex items-start justify-between gap-4 rounded-lg border border-[var(--border-1)] px-3 py-2 text-caption'>
       <div className='flex min-w-0 flex-col gap-0.5'>
         <div className='flex items-center gap-2'>
-          <Badge variant={RUN_STATUS_VARIANT[run.status]} size='sm' dot>
+          <Badge variant={RUN_STATUS_VARIANT[run.status]} dot>
             {run.status}
           </Badge>
           <span className='text-[var(--text-muted)]'>{run.trigger}</span>

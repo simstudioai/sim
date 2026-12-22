@@ -184,11 +184,7 @@ function EnrichmentDetailsContent({
 
             <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-2)] dark:bg-transparent'>
               <DetailRow label='Status'>
-                <Badge
-                  variant={RESULT_STATUS_CONFIG[deriveResultStatus(detail)].variant}
-                  dot
-                  size='sm'
-                >
+                <Badge variant={RESULT_STATUS_CONFIG[deriveResultStatus(detail)].variant} dot>
                   {RESULT_STATUS_CONFIG[deriveResultStatus(detail)].label}
                 </Badge>
               </DetailRow>
@@ -212,7 +208,7 @@ function EnrichmentDetailsContent({
         <div className='mt-4 min-h-0 flex-1 overflow-y-auto'>
           {/* Summary strip — mirrors the trace header */}
           <div className='mb-2 flex items-center gap-2 px-[2px]'>
-            <Badge variant={RESULT_STATUS_CONFIG[deriveResultStatus(detail)].variant} dot size='sm'>
+            <Badge variant={RESULT_STATUS_CONFIG[deriveResultStatus(detail)].variant} dot>
               {RESULT_STATUS_CONFIG[deriveResultStatus(detail)].label}
             </Badge>
             <span className='text-caption text-[var(--text-secondary)] tabular-nums'>

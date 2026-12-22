@@ -2,8 +2,8 @@
 
 import { useRef, useState } from 'react'
 import {
+  Badge,
   Chip,
-  ChipTag,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -43,7 +43,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
           {DATE_FORMAT.format(new Date(release.publishedAt))}
         </span>
         <div>
-          <ChipTag variant='gray'>{`v${release.version}`}</ChipTag>
+          <Badge>{`v${release.version}`}</Badge>
         </div>
         <ReleaseWorkflows workspaceId={workspaceId} workflows={release.workflows} />
       </aside>

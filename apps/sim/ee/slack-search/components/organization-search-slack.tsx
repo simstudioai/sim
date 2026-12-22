@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ActivityRow, Chip, ChipConfirmModal, ChipModalError, ChipTag, useToast } from '@sim/emcn'
+import { ActivityRow, Badge, Chip, ChipConfirmModal, ChipModalError, useToast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { SlackIcon } from '@/components/icons'
@@ -116,13 +116,13 @@ export function OrganizationSearchSlack() {
                     )
                   }
                   textMetadata={
-                    <ChipTag>
+                    <Badge variant='mono'>
                       {needsInstall || installation.needsValidation
                         ? 'Reconnect required'
                         : installation.enabled
                           ? 'Enabled'
                           : 'Disabled'}
-                    </ChipTag>
+                    </Badge>
                   }
                   actions={
                     <RowActionsMenu

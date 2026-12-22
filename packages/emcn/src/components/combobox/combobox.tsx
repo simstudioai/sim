@@ -759,7 +759,7 @@ const Combobox = memo(
         hasMore && continuationAction ? (
           <Button
             type='button'
-            variant='ghost-secondary'
+            variant='ghost'
             size='sm'
             className='w-full'
             disabled={isLoadingContinuation}

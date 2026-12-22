@@ -311,7 +311,7 @@ function PromptBubble({ configuration, api }: PromptBubbleProps) {
           )}
         </div>
         {configuration.kind === 'save' && (
-          <Button variant='quiet' size='icon' aria-label='Close' onClick={() => api.dismiss()}>
+          <Button variant='quiet' size='icon-sm' aria-label='Close' onClick={() => api.dismiss()}>
             <X className='size-[14px]' />
           </Button>
         )}

@@ -174,7 +174,7 @@ export function TranscriptPanel({
   const copyButton = lines.length > 0 && meeting.transcriptUnavailable === null && (
     <Button
       variant='quiet'
-      size='icon'
+      size='icon-sm'
       aria-label='Copy transcript'
       disabled={copying}
       onClick={() => void copy()}
@@ -197,7 +197,7 @@ export function TranscriptPanel({
         <div className='flex h-[44px] shrink-0 items-center gap-1 px-4'>
           <h2 className='min-w-0 flex-1 text-sm text-[var(--text-body)]'>Transcript</h2>
           {copyButton}
-          <Button variant='quiet' size='icon' aria-label='Close transcript' onClick={onClose}>
+          <Button variant='quiet' size='icon-sm' aria-label='Close transcript' onClick={onClose}>
             <X className='size-[14px]' />
           </Button>
         </div>

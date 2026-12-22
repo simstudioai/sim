@@ -2,6 +2,7 @@
 
 import { Fragment } from 'react'
 import {
+  Badge,
   Chip,
   ChipModal,
   ChipModalBody,
@@ -9,7 +10,6 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipModalSeparator,
-  ChipTag,
   toast,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
@@ -184,9 +184,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
                         description={inv.inviterName ? `Invited by ${inv.inviterName}` : 'Invited'}
                         badge={
                           singleWorkspaceGrant && (
-                            <ChipTag variant='gray'>
-                              {singleWorkspaceGrant.permission} access
-                            </ChipTag>
+                            <Badge>{singleWorkspaceGrant.permission} access</Badge>
                           )
                         }
                       />

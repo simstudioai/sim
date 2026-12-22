@@ -1,5 +1,5 @@
 import type { ComponentType, MouseEventHandler, ReactNode } from 'react'
-import { Button, chipHoverSurfaceClass, cn, Tooltip } from '@sim/emcn'
+import { Button, Tooltip } from '@sim/emcn'
 import { SelectAll } from '@sim/emcn/icons'
 
 interface CanvasToolbarButtonProps {
@@ -22,9 +22,9 @@ export function CanvasToolbarButton({
       <Tooltip.Trigger asChild>
         <Button
           aria-label={label}
-          variant='ghost'
+          variant='quiet'
           size='icon'
-          className={cn('size-7 rounded-sm p-0 pointer-coarse:size-11', chipHoverSurfaceClass)}
+          className='pointer-coarse:size-11'
           disabled={disabled}
           onClick={onClick}
         >
@@ -57,7 +57,7 @@ export function CanvasToolbar({
     <div
       role='group'
       aria-label='Canvas controls'
-      className='absolute bottom-3 left-3 z-10 flex h-9 items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1 pointer-coarse:h-auto'
+      className='absolute bottom-3 left-3 z-10 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1'
       onContextMenu={onContextMenu}
     >
       {children}
