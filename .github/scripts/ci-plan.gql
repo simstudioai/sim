@@ -30,6 +30,7 @@ query ($base: String!, $head: String!) {
       "ci:e2e-workflow-code-ui"
       "ci:e2e-sign-in-lockout"
       "ci:e2e-sso-oidc"
+      "ci:e2e-visual-tour"
     ]
   ) {
     items {
