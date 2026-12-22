@@ -10,7 +10,11 @@ const REDACTED = '[REDACTED]'
 
 /** Each shape a credential can have by itself, wherever in a sentence it was pasted. */
 const SECRETS: ReadonlyArray<[pattern: RegExp, replacement: string]> = [
-  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, REDACTED],
+  /** A whole private key, PEM or armored PGP, to its end or the end of the text. */
+  [
+    /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|$)/g,
+    REDACTED,
+  ],
   ...TOKEN_PATTERNS.map(({ source, flags }): [RegExp, string] => [
     new RegExp(source, `${flags}g`),
     REDACTED,

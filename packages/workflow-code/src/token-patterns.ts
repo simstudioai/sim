@@ -16,7 +16,8 @@ export const TOKEN_PATTERNS: readonly RegExp[] = [
   /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}/,
   // Starts only where a run of token characters starts, so a long run of `-eyJ` is scanned once.
   /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
-  /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/,
+  /** PEM private keys, and armored PGP ones (`… PRIVATE KEY BLOCK-----`). */
+  /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----/,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/,
   /**
    * The scheme's name is case-insensitive (RFC 6750), but "bearer" also starts ordinary sentences,

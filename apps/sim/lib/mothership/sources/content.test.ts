@@ -20,6 +20,10 @@ describe('withoutSecrets', () => {
     ['{"token": "abc"}', '{"token": [REDACTED]}'],
     ['password = "hunter 2"', 'password = [REDACTED]'],
     ['postgres://user:hunter2@db:5432/x', 'postgres://user:[REDACTED]@db:5432/x'],
+    [
+      'key:\n-----BEGIN PGP PRIVATE KEY BLOCK-----\nlQOYBF0x\n-----END PGP PRIVATE KEY BLOCK-----\nend',
+      'key:\n[REDACTED]\nend',
+    ],
     /** An escaped quote is part of the value, so none of it is left after the redaction. */
     ['TOKEN="abc\\"def" next', 'TOKEN=[REDACTED] next'],
     ["db_password='it\\'s' next", 'db_password=[REDACTED] next'],

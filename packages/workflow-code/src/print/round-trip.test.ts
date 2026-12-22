@@ -169,10 +169,15 @@ describe('a credential pair holding a literal token', () => {
 
 describe('a container param holding a detected credential', () => {
   /** The auth scheme's name is case-insensitive, so either spelling is a credential. */
-  it.each(['Bearer', 'bearer'])(
+  it.each([
+    ['Bearer', 'abcdef0123456789abcdef'],
+    ['bearer', 'abcdef0123456789abcdef'],
+    /** An armored PGP key's header is enough to mark it. */
+    ['-----BEGIN PGP PRIVATE KEY BLOCK-----', 'lQOYBF0x'],
+  ])(
     'prints as stored() under meta.extra and compiles back to the stored value (%s)',
-    (scheme) => {
-      const token = [scheme, 'abcdef0123456789abcdef'].join(' ')
+    (scheme, rest) => {
+      const token = [scheme, rest].join(' ')
       const text =
         "// @sim-sdk 1\nimport { api, loop, workflow } from '@sim/workflow-sdk'\n\n" +
         `export default workflow('Test', {}, () => {\n  const l = loop.for('L', { count: 2 }, (p) => {\n    const a = api('A', { url: 'x' })\n    p.to(a)\n  }, { extra: { legacyAuth: '${token}' } })\n})\n`
