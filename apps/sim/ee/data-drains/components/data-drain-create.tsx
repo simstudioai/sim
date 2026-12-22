@@ -118,7 +118,7 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
         actions={actions}
       >
         <fieldset disabled={createDrain.isPending} className='min-w-0'>
-          <div className='flex flex-col gap-7'>
+          <div className='flex flex-col gap-8'>
             <CredentialDetailHeading leading={<ResourceTile icon={Database} />} title='New drain' />
 
             <SettingsSection label='Drain'>

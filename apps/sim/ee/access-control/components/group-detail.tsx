@@ -639,7 +639,7 @@ export function GroupDetail({
 
             <SettingsSection label='Default group'>
               <div className='flex items-center justify-between gap-3'>
-                <span className='text-small text-[var(--text-muted)]'>
+                <span className='text-caption text-[var(--text-muted)]'>
                   Governs every workspace no other group lists
                 </span>
                 <Switch
@@ -653,7 +653,7 @@ export function GroupDetail({
             {!viewingGroup.isDefault && (
               <SettingsSection label='Applies to'>
                 <div className='flex flex-col gap-3'>
-                  <span className='text-small text-[var(--text-muted)]'>
+                  <span className='text-caption text-[var(--text-muted)]'>
                     {viewingGroup.workspaces.length > 0
                       ? `Everyone in ${viewingGroup.workspaces.length} workspace${
                           viewingGroup.workspaces.length === 1 ? '' : 's'
@@ -675,7 +675,7 @@ export function GroupDetail({
                       ))}
                     </div>
                   )}
-                  <span className='text-small text-[var(--text-muted)]'>
+                  <span className='text-caption text-[var(--text-muted)]'>
                     To give specific people more access, use{' '}
                     <SettingsGuardedLink
                       href={getOrganizationSettingsHref(organizationId, 'grants')}
@@ -703,7 +703,7 @@ export function GroupDetail({
           ) : !blacklistedProviders.isSuccess ? (
             <SettingsEmptyState variant='inline'>Loading providers</SettingsEmptyState>
           ) : (
-            <div className='flex flex-col gap-7'>
+            <div className='flex flex-col gap-8'>
               <AgentDefault
                 config={editingConfig}
                 providerIds={allProviderIds}
@@ -754,7 +754,7 @@ export function GroupDetail({
           ))}
 
         {configTab === 'blocks' && (
-          <div className='flex flex-col gap-7'>
+          <div className='flex flex-col gap-8'>
             <div className='flex flex-wrap items-center gap-2'>
               <ChipInput
                 icon={Search}
@@ -817,7 +817,7 @@ export function GroupDetail({
         )}
 
         {configTab === 'platform' && (
-          <div className='flex flex-col gap-7'>
+          <div className='flex flex-col gap-8'>
             <div className='flex flex-wrap items-center gap-2'>
               <ChipInput
                 icon={Search}
@@ -839,7 +839,7 @@ export function GroupDetail({
               />
             </div>
             {!viewingGroup.isDefault && (
-              <p className='text-small text-[var(--text-muted)]'>
+              <p className='text-caption text-[var(--text-muted)]'>
                 Organization-wide settings are in the default group.
               </p>
             )}

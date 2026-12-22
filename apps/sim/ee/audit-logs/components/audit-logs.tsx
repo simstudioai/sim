@@ -113,7 +113,7 @@ function renderMetadataValue(value: unknown) {
     }
 
     return (
-      <pre className='min-w-0 flex-1 overflow-x-auto text-xs break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
+      <pre className='min-w-0 flex-1 overflow-x-auto text-caption break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
         {JSON.stringify(value, null, 2)}
       </pre>
     )
@@ -142,14 +142,14 @@ function renderMetadataValue(value: unknown) {
     }
 
     return (
-      <pre className='min-w-0 flex-1 overflow-x-auto text-xs break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
+      <pre className='min-w-0 flex-1 overflow-x-auto text-caption break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
         {JSON.stringify(value, null, 2)}
       </pre>
     )
   }
 
   return (
-    <pre className='min-w-0 flex-1 overflow-x-auto text-xs break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
+    <pre className='min-w-0 flex-1 overflow-x-auto text-caption break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
       {JSON.stringify(value, null, 2)}
     </pre>
   )
@@ -578,7 +578,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
           disabled={isVisuallyRefreshing}
           aria-label='Refresh audit logs'
         >
-          <RefreshCw animate={isVisuallyRefreshing} className='size-[14px]' />
+          <RefreshCw animate={isVisuallyRefreshing} className='size-4' />
         </Button>
       </div>
 
@@ -601,7 +601,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
         }
         footer={
           hasNextPage ? (
-            <div className='flex justify-center py-4'>
+            <div className='flex py-4'>
               <Button variant='ghost' onClick={handleLoadMore} disabled={isFetchingNextPage}>
                 {isFetchingNextPage ? 'Loading...' : 'Load more'}
               </Button>

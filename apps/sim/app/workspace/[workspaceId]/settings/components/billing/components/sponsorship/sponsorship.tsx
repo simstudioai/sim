@@ -204,8 +204,8 @@ export function SponsorshipEndingCallout({ actions }: SponsorshipEndingCalloutPr
   if (sponsorship.continuation || days > ENDING_SOON_DAYS) return null
   const end = formatSponsorshipDate(sponsorship.endsAt)
   return (
-    <div className='flex items-center gap-3 rounded-xl border border-[var(--border)] px-4 py-3'>
-      <span className='mt-[7px] size-[7px] shrink-0 self-start rounded-full bg-[var(--badge-orange-text)]' />
+    <div className='flex items-center gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5'>
+      <span className='mt-1.5 size-2 shrink-0 self-start rounded-full bg-[var(--badge-orange-text)]' />
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <span className='text-sm text-[var(--text-primary)]'>
           {days === 1 ? 'Sponsorship ends in 1 day' : `Sponsorship ends in ${days} days`}
@@ -220,9 +220,7 @@ export function SponsorshipEndingCallout({ actions }: SponsorshipEndingCalloutPr
         <span className='flex shrink-0 items-center gap-2'>
           <Chip onClick={actions.openPersonal}>Personal plan</Chip>
           {sponsorship.canManage ? (
-            <Chip variant='primary' onClick={actions.openContinue}>
-              {`Continue on ${sponsorship.planName}`}
-            </Chip>
+            <Chip onClick={actions.openContinue}>{`Continue on ${sponsorship.planName}`}</Chip>
           ) : (
             <AccountTeamLink primary />
           )}
@@ -240,7 +238,7 @@ interface RowProps {
 function Row({ label, children }: RowProps) {
   return (
     <div className='flex items-center justify-between gap-3'>
-      <OverflowText label={label} className='text-small text-[var(--text-body)]' />
+      <OverflowText label={label} className='text-sm text-[var(--text-body)]' />
       {children}
     </div>
   )
@@ -251,7 +249,7 @@ interface ValueProps {
 }
 
 function Value({ children }: ValueProps) {
-  return <span className='shrink-0 text-small text-[var(--text-muted)]'>{children}</span>
+  return <span className='shrink-0 text-caption text-[var(--text-muted)]'>{children}</span>
 }
 
 interface EndRowProps {
@@ -331,7 +329,7 @@ export function SponsorshipSubscriptionRows({
       {isTeam && (
         <div className='flex items-center justify-between gap-3'>
           <div className='flex min-w-0 flex-col'>
-            <span className='text-small text-[var(--text-body)]'>Payment method</span>
+            <span className='text-sm text-[var(--text-body)]'>Payment method</span>
             <OverflowText
               label={continuation?.cardLabel ?? 'No card on file'}
               className='text-caption text-[var(--text-muted)]'

@@ -393,7 +393,6 @@ export function SearchSourceSetup({
                       trailing={
                         available ? (
                           <Chip
-                            variant='primary'
                             disabled={prepare.isPending || index.isPending}
                             onClick={() => {
                               if (knowledgeBaseId)

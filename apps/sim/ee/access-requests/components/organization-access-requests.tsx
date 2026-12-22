@@ -63,7 +63,7 @@ export function OrganizationAccessRequests({
   const requestCount = !searchPending && !requests.isError ? requests.data?.total : undefined
 
   const content = (
-    <div className='flex flex-col gap-7'>
+    <div className='flex flex-col gap-8'>
       {settings.isPending ? (
         <SettingsEmptyState variant='inline'>Loading request settings...</SettingsEmptyState>
       ) : settings.isError ? (

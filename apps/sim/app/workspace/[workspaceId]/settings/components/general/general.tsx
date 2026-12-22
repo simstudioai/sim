@@ -355,7 +355,7 @@ export function General() {
                       )
                     }
                     return (
-                      <span className='text-base text-[var(--text-primary)]'>
+                      <span className='text-sm text-[var(--text-primary)]'>
                         {getInitials(profile?.name) || ''}
                       </span>
                     )
@@ -383,12 +383,12 @@ export function General() {
                   disabled={isUploadingProfilePicture}
                 />
               </div>
-              <div className='flex flex-1 flex-col justify-center gap-[1px]'>
+              <div className='flex flex-1 flex-col justify-center gap-0.5'>
                 <div className='flex items-center gap-2'>
                   {isEditingName ? (
                     <>
                       <div className='relative inline-flex'>
-                        <span className='invisible text-base whitespace-pre' aria-hidden='true'>
+                        <span className='invisible text-sm whitespace-pre' aria-hidden='true'>
                           {name || ' '}
                         </span>
                         <input
@@ -398,7 +398,7 @@ export function General() {
                           onChange={(e) => setName(e.target.value)}
                           onKeyDown={handleKeyDown}
                           onBlur={handleInputBlur}
-                          className='absolute top-0 left-0 size-full border-0 bg-transparent p-0 text-base outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
+                          className='absolute top-0 left-0 size-full border-0 bg-transparent p-0 text-sm outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
                           maxLength={100}
                           disabled={updateProfile.isPending}
                           autoComplete='off'
@@ -409,24 +409,24 @@ export function General() {
                       </div>
                       <Button
                         variant='ghost'
-                        className='size-[12px] shrink-0 p-0'
+                        className='size-[14px] shrink-0 p-0'
                         onClick={handleUpdateName}
                         disabled={updateProfile.isPending}
                         aria-label='Save name'
                       >
-                        <Check className='size-[12px]' />
+                        <Check className='size-[14px]' />
                       </Button>
                     </>
                   ) : (
                     <>
-                      <h3 className='text-base'>{profile?.name || ''}</h3>
+                      <h3 className='text-sm'>{profile?.name || ''}</h3>
                       <Button
                         variant='ghost'
-                        className='size-[10.5px] shrink-0 p-0'
+                        className='size-[14px] shrink-0 p-0'
                         onClick={() => setIsEditingName(true)}
                         aria-label='Edit name'
                       >
-                        <Pencil className='size-[10.5px]' />
+                        <Pencil className='size-[14px]' />
                       </Button>
                     </>
                   )}

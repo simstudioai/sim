@@ -34,7 +34,7 @@ interface HourFieldProps {
 
 function HourField({ id, title, hint, value, onChange }: HourFieldProps) {
   return (
-    <div className='flex flex-col gap-[9px]'>
+    <div className='flex flex-col gap-2'>
       <Label htmlFor={id} className='font-normal text-[var(--text-muted)]'>
         {title}
       </Label>
@@ -168,7 +168,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
   return (
     <>
       <SettingsPanel actions={actions}>
-        <div className='flex flex-col gap-7'>
+        <div className='flex flex-col gap-8'>
           <HourField
             id='max-session-hours'
             title='Max session lifetime (hours)'

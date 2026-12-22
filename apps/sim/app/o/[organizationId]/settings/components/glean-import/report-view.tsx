@@ -236,12 +236,12 @@ export function ReportView({
         label='Contents'
         action={
           <span
-            className='flex items-center gap-2 text-small text-[var(--text-muted)]'
+            className='flex items-center gap-2 text-caption text-[var(--text-muted)]'
             role='status'
           >
             {activity ? (
               <>
-                <Loader animate className='size-[12px]' />
+                <Loader animate className='size-[14px]' />
                 {activity}
               </>
             ) : (

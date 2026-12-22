@@ -75,7 +75,7 @@ function Divider() {
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className='text-small text-[var(--text-muted)]'>{children}</p>
+  return <p className='text-caption text-[var(--text-muted)]'>{children}</p>
 }
 
 export function Mothership() {
@@ -92,7 +92,7 @@ export function Mothership() {
     <SettingsPanel>
       <div className='flex flex-col gap-6'>
         <div className='flex items-center gap-2'>
-          <Label className='text-sm text-[var(--text-secondary)]'>Environment</Label>
+          <Label className='text-sm text-[var(--text-primary)]'>Environment</Label>
           <ChipSelect
             align='start'
             dropdownWidth={160}
@@ -121,7 +121,7 @@ export function Mothership() {
 
         <div className='flex items-center gap-3'>
           <div className='flex items-center gap-2'>
-            <Label className='text-caption text-[var(--text-secondary)]'>From</Label>
+            <Label className='text-sm text-[var(--text-primary)]'>From</Label>
             <ChipInput
               type='datetime-local'
               value={start}
@@ -129,7 +129,7 @@ export function Mothership() {
             />
           </div>
           <div className='flex items-center gap-2'>
-            <Label className='text-caption text-[var(--text-secondary)]'>To</Label>
+            <Label className='text-sm text-[var(--text-primary)]'>To</Label>
             <ChipInput type='datetime-local' value={end} onChange={(e) => setEnd(e.target.value)} />
           </div>
         </div>
@@ -156,7 +156,7 @@ function ByokTab() {
         keys inherited from its organization.
       </p>
       <div className='flex items-center gap-2'>
-        <Label className='text-sm text-[var(--text-secondary)]'>Target workspace</Label>
+        <Label className='text-sm text-[var(--text-primary)]'>Target workspace</Label>
         <ChipInput
           value={targetWorkspaceId}
           onChange={(event) => setTargetWorkspaceId(event.target.value)}
@@ -260,7 +260,7 @@ function OverviewTab({
             }) => (
               <div
                 key={u.user_id}
-                className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-small last:border-b-0'
+                className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-sm last:border-b-0'
               >
                 <span className='flex-1 truncate font-mono text-caption text-[var(--text-primary)]'>
                   {u.user_id}
@@ -316,7 +316,7 @@ function OverviewTab({
                 }) => (
                   <div
                     key={r.request_id}
-                    className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-1.5 text-small last:border-b-0'
+                    className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-1.5 text-sm last:border-b-0'
                   >
                     <span className='w-[180px] truncate font-mono text-caption text-[var(--text-primary)]'>
                       {r.request_id ?? '—'}
@@ -399,7 +399,7 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
       <SectionLabel>Generate License</SectionLabel>
       <div className='flex items-end gap-2'>
         <div className='flex flex-col gap-1'>
-          <Label className='text-caption text-[var(--text-secondary)]'>Enterprise Name</Label>
+          <Label className='text-sm text-[var(--text-primary)]'>Enterprise Name</Label>
           <ChipInput
             disabled={generateLicense.isPending}
             value={newName}
@@ -409,7 +409,7 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
           />
         </div>
         <div className='flex flex-col gap-1'>
-          <Label className='text-caption text-[var(--text-secondary)]'>Approval reference</Label>
+          <Label className='text-sm text-[var(--text-primary)]'>Approval reference</Label>
           <ChipInput
             disabled={generateLicense.isPending}
             value={approvalReference}
@@ -419,7 +419,7 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
           />
         </div>
         <div className='flex flex-col gap-1'>
-          <Label className='text-caption text-[var(--text-secondary)]'>Expiration (optional)</Label>
+          <Label className='text-sm text-[var(--text-primary)]'>Expiration (optional)</Label>
           <ChipInput
             disabled={generateLicense.isPending}
             type='date'
@@ -430,7 +430,7 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
         </div>
         <Button
           variant='primary'
-          className='h-[32px]'
+          className='h-[30px]'
           onClick={handleGenerate}
           disabled={
             generateLicense.isPending ||
@@ -456,7 +456,7 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
       )}
 
       {generateLicense.error && (
-        <p className='text-small text-[var(--text-error)]'>{generateLicense.error.message}</p>
+        <p className='text-caption text-[var(--text-error)]'>{generateLicense.error.message}</p>
       )}
 
       <Divider />
@@ -491,7 +491,7 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
             }) => (
               <div
                 key={lic.id}
-                className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-small last:border-b-0'
+                className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-sm last:border-b-0'
               >
                 <span className='flex-1 text-[var(--text-primary)]'>{lic.name}</span>
                 <span className='w-[100px] text-right text-[var(--text-secondary)]'>

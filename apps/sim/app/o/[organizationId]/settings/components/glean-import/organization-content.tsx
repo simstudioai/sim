@@ -86,8 +86,11 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
   const control = () => {
     if (adding && adding.status !== 'paused') {
       return (
-        <span className='flex items-center gap-2 text-small text-[var(--text-muted)]' role='status'>
-          <Loader animate className='size-[12px]' />
+        <span
+          className='flex items-center gap-2 text-caption text-[var(--text-muted)]'
+          role='status'
+        >
+          <Loader animate className='size-[14px]' />
           Adding links
         </span>
       )

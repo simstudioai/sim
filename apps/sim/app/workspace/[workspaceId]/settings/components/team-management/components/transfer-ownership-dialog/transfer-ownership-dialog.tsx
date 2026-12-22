@@ -214,7 +214,7 @@ export function TransferOwnershipDialog({
                   variant='inline'
                 />
               ) : candidates.length === 0 && !searched.hasNextPage ? (
-                <div className='px-3 py-4 text-center text-small text-[var(--text-muted)]'>
+                <div className='px-3 py-4 text-center text-caption text-[var(--text-muted)]'>
                   {isSearching ? 'Searching…' : `No members matching “${search}”`}
                 </div>
               ) : (
@@ -239,7 +239,7 @@ export function TransferOwnershipDialog({
                             <div className='flex items-center gap-2'>
                               <OverflowText
                                 label={m.name}
-                                className='text-small text-[var(--text-primary)]'
+                                className='text-sm text-[var(--text-primary)]'
                               />
                               {m.role === 'admin' && (
                                 <Badge variant='gray-secondary' size='sm'>

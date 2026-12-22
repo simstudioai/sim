@@ -121,7 +121,7 @@ function AddMapping({ organizationId, groupId }: AddMappingProps) {
             />
           </>
         )}
-        <Chip variant='primary' onClick={handleAdd} disabled={!body || upsertMapping.isPending}>
+        <Chip onClick={handleAdd} disabled={!body || upsertMapping.isPending}>
           {upsertMapping.isPending ? 'Adding...' : 'Add mapping'}
         </Chip>
       </div>
