@@ -2741,7 +2741,7 @@ try {
     'Large attachment stacks keep the composer reachable without nested desktop scrolling',
     async () => {
       const names = Array.from(
-        { length: 30 },
+        { length: 20 },
         (_, index) => `extension-qa-long-attachment-name-${index + 1}.txt`
       )
       const endpoint = `${base.origin}/api/mothership/chat`
@@ -2751,7 +2751,7 @@ try {
         ['organization-new', `/extension/o/${organizationId}`, 'Ask Sim', 'Send'],
       ] as const) {
         await navigate(`${base.origin}${path}`)
-        await setPanelViewport(320, 844)
+        await setPanelViewport(320, 560)
         await capture('shortcut')
         for (const filename of names) await attachFile(filename)
         const geometry = await attachments()
@@ -2761,13 +2761,13 @@ try {
             if (!strip) throw new Error('Missing attachment strip')
             return { height: strip.clientHeight, contentHeight: strip.scrollHeight }
           })
-        assert(geometry.contentHeight > 844, 'The fixture did not exceed the panel height')
+        assert(geometry.contentHeight > 560, 'The fixture did not exceed the panel height')
         assert(
           geometry.contentHeight <= geometry.height + 1,
           'Desktop attachments gained nested scrolling'
         )
         await shell.bringToFront()
-        await shell.mouse.move(160, 760)
+        await shell.mouse.move(160, 480)
         await expect
           .poll(() =>
             attachments()
