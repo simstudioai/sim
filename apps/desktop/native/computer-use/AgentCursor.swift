@@ -10,8 +10,8 @@ import AppKit
     private static let linger: Duration = .seconds(10)
 
     private var panel: NSPanel?
-    /// Nested so each layer owns one kind of motion: travel, then the press around the tip. Between moves it stays still.
-    private let travel = CALayer(), hover = CALayer(), shell = CAShapeLayer()
+    /// Nested so each layer owns one kind of motion: travel, then the press dip around the tip. Between moves it stays still.
+    private let travel = CALayer(), mark = CALayer(), shell = CAShapeLayer()
     private var fade: Task<Void, Never>?
     private var visible = false
 
@@ -32,7 +32,7 @@ import AppKit
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if !sameScreen { panel.setFrame(screen.frame, display: false); travel.removeAllAnimations() }
-        for layer in hover.sublayers ?? [] { layer.contentsScale = screen.backingScaleFactor }
+        for layer in mark.sublayers ?? [] { layer.contentsScale = screen.backingScaleFactor }
         travel.position = end
         let glides = visible && sameScreen && !still
         let arrival = glides ? glide(from: start, to: end) : 0
@@ -59,7 +59,7 @@ import AppKit
         fade = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(250))
             guard let self, !Task.isCancelled, !self.visible else { return }
-            self.hover.removeAllAnimations()
+            self.mark.removeAllAnimations()
             self.panel?.orderOut(nil)
         }
     }
@@ -110,13 +110,13 @@ import AppKit
 
 
     private func dip(after delay: CFTimeInterval) {
-        let begin = hover.convertTime(CACurrentMediaTime(), from: nil) + delay
+        let begin = mark.convertTime(CACurrentMediaTime(), from: nil) + delay
         let dip = CAKeyframeAnimation(keyPath: "transform.scale")
         dip.values = [1, 0.86, 1]
         dip.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
         dip.duration = 0.2
         dip.beginTime = begin
-        hover.add(dip, forKey: "dip")
+        mark.add(dip, forKey: "dip")
         let edge = Self.basic("strokeColor", from: NSColor.black.cgColor, to: shell.strokeColor as Any, duration: 0.4)
         edge.beginTime = begin
         shell.add(edge, forKey: "edge")
@@ -166,9 +166,9 @@ import AppKit
         // Firmer than on the landing page, whose hairline disappears on a white app.
         shell.strokeColor = ink.withAlphaComponent(0.72).cgColor
         shell.lineWidth = 0.9 * Self.scale
-        for layer in [surface, facet, fold, shell] { layer.lineJoin = .round; hover.addSublayer(layer) }
+        for layer in [surface, facet, fold, shell] { layer.lineJoin = .round; mark.addSublayer(layer) }
         travel.opacity = 0
-        travel.addSublayer(hover)
+        travel.addSublayer(mark)
         view.layer?.addSublayer(travel)
         return panel
     }

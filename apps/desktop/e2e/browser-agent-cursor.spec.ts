@@ -165,7 +165,7 @@ test('the agent cursor shows where the agent acts without touching the page', as
       await expect.poll(async () => (await cursor())?.visible ?? false).toBe(false)
     })
 
-    await test.step('choosing an option brings it back over the dropdown', async () => {
+    await test.step('choosing an option shows it again', async () => {
       await execute('browser_select_option', { elementId: await elementId('Size'), value: 'M' })
       await expect.poll(async () => (await cursor())?.visible ?? false).toBe(true)
     })

@@ -3263,9 +3263,15 @@ export function scrollPage(direction: string, amount?: number, elementId?: numbe
     right: window.innerWidth,
     bottom: window.innerHeight,
   }
+  const left = Math.max(0, box.left)
+  const right = Math.min(window.innerWidth, box.right)
+  const top = Math.max(0, box.top)
+  const bottom = Math.min(window.innerHeight, box.bottom)
+  // What scrolled out of view entirely is pointed at from the middle of the viewport.
+  const visible = right > left && bottom > top
   const cursorAt = {
-    x: (Math.max(0, box.left) + Math.min(window.innerWidth, box.right)) / 2,
-    y: (Math.max(0, box.top) + Math.min(window.innerHeight, box.bottom)) / 2,
+    x: visible ? (left + right) / 2 : window.innerWidth / 2,
+    y: visible ? (top + bottom) / 2 : window.innerHeight / 2,
   }
   const label =
     target.getAttribute('aria-label') ||

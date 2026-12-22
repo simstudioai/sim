@@ -91,18 +91,14 @@ struct AppCommand: Decodable {
     var phones: [String]?
     var groupId: String?
 }
-/// At most `max` UTF-16 units, the unit the reply's schema counts, cut on a character boundary:
-/// Swift's `prefix` counts characters, and one emoji can be several units.
 /// Keeps a long text's start and end around "…" within `max` UTF-16 units, so a check of how a text ends can be made.
 func boundedEnds(_ text: String, _ max: Int) -> String {
     guard text.utf16.count > max else { return text }
-    var units = 0
-    let tail = String(text.reversed().prefix { character in
-        units += character.utf16.count
-        return units <= max / 4
-    }.reversed())
-    return bounded(text, max - units - 1) + "…" + tail
+    let tail = String(bounded(String(text.reversed()), max / 4).reversed())
+    return bounded(text, max - tail.utf16.count - 1) + "…" + tail
 }
+/// At most `max` UTF-16 units, the unit the reply's schema counts, cut on a character boundary:
+/// Swift's `prefix` counts characters, and one emoji can be several units.
 func bounded(_ text: String, _ max: Int) -> String {
     guard text.utf16.count > max else { return text }
     var units = 0
@@ -1611,8 +1607,8 @@ func mapPoint(frame: CGRect, x: Double, y: Double) throws -> CGPoint {
     guard x.isFinite, y.isFinite, x >= 0, y >= 0, x < frame.width, y < frame.height else { throw ComputerError("invalid_coordinates", "Coordinates must lie within the selected window in points.") }
     return CGPoint(x: frame.minX + x, y: frame.minY + y)
 }
-/// `target` is the observed element an element-targeted click aims at: a point the window checks would refuse is
-/// still accepted when it lands on that element, such as a Finder desktop icon, which belongs to no window.
+/// `target` is the observed element an element-targeted click aims at: a point in no window, which the checks would
+/// refuse, is still accepted when it lands on that element, such as a Finder desktop icon.
 func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, point: CGPoint, frame: CGRect, target: AXUIElement? = nil) throws {
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { throw ComputerError("foreground_required", "Coordinate mouse input requires the target app in front. Retry this action with the same snapshot and activateFirst: true, or call activate_app and observe again.") }
     guard try windowRect(windowID, pid: pid) == frame else { throw ComputerError("stale_window", "Window moved during input; observe it again.") }
@@ -1631,7 +1627,7 @@ func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, 
     // to one of the app's dialogs or floating panels above it, or to an open menu, which has no window.
     // Anything unconfirmed is refused.
     if let hitWindow = containingWindow(hit) {
-        guard acceptsInput(hitWindow, observed: [(window, frame)]) || hitLandsOnTarget(hit, target, pid: pid) else {
+        guard acceptsInput(hitWindow, observed: [(window, frame)]) else {
             throw ComputerError("window_occluded", "Another of this app's windows covers the target point; observe that window and target it instead.")
         }
     } else if ![kAXMenuRole, kAXMenuItemRole, kAXMenuBarRole, kAXMenuBarItemRole].contains(attribute(hit, kAXRoleAttribute) as? String ?? ""), !hitLandsOnTarget(hit, target, pid: pid) {
@@ -1654,8 +1650,11 @@ func hitLandsOnTarget(_ hit: AXUIElement, _ target: AXUIElement?, pid: pid_t) ->
 }
 /// Finder's rename editor takes keyboard focus outside any window: it hangs off the application element, and the app
 /// reports no focused window while it is open. Such a text editor counts as in an observed window when it lies inside one.
-func windowlessEditorInside(_ element: AXUIElement, observed: [(element: AXUIElement, frame: CGRect)]) -> Bool {
-    guard containingWindow(element) == nil, takesText(element), let rect = elementRect(element), rect.width > 0, rect.height > 0 else { return false }
+func windowlessEditorInside(_ element: AXUIElement, pid: pid_t, observed: [(element: AXUIElement, frame: CGRect)]) -> Bool {
+    let root = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(root, 0.25)
+    guard attribute(root, kAXFocusedWindowAttribute) == nil, containingWindow(element) == nil, takesText(element),
+          let rect = elementRect(element), rect.width > 0, rect.height > 0 else { return false }
     return observed.contains { $0.frame.contains(rect) && elementRect($0.element) == $0.frame }
 }
 /// The window a sheet is attached to: its parent, or for an out-of-process panel that reports no
@@ -2097,11 +2096,14 @@ final class Driver {
                 try performAXAction(element, advertised, press: opensUI)
             } catch let error as ComputerError where error.code == "unsupported_action" && action == "AXOpen" {
                 // Finder and file panels advertise AXOpen on files and folders and answer it with a refusal, yet
-                // often open the item a moment later. Only an open that changed nothing is redone as a double-click,
-                // which needs the app in front and stands in only where it lands on this element.
-                for _ in 0..<12 where openState(pid: pid) == beforeOpen { try await Task.sleep(for: .milliseconds(50)) }
+                // often open the item a moment later. Only a folder that did not open is redone as a double-click: a
+                // file's app can take longer to come up, and opening it twice could run it twice. The double-click
+                // needs the app in front and stands in only where it lands on this element.
+                var waited = 0
+                while openState(pid: pid) == beforeOpen && waited < 12 { try await Task.sleep(for: .milliseconds(50)); waited += 1 }
                 if openState(pid: pid) != beforeOpen { inputDispatched = true; break }
-                guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, pointerLands(on: element) else { throw error }
+                guard (attribute(element, kAXURLAttribute) as? URL)?.hasDirectoryPath == true,
+                      NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, pointerLands(on: element) else { throw error }
                 try await pointerClick(p, app: app, snapshot: snapshot, button: "left", count: 2)
             }
             if action == kAXPressAction || action == kAXPickAction { try await completeMenuPress(element, pid: pid) }
@@ -2145,7 +2147,7 @@ final class Driver {
             if p.elementId == nil {
                 for _ in 0..<10 where !takesText(element) {
                     try await Task.sleep(for: .milliseconds(50))
-                    element = try focusedElement(pid: pid)
+                    element = (try? focusedElement(pid: pid)) ?? element
                 }
             }
             let steps = request.method == "type_text" ? [Parameters(action: "type_text", text: try required(p.text, "text"))] : try required(p.steps, "steps")
@@ -2180,7 +2182,7 @@ final class Driver {
             func validateFocus() throws {
                 try checkCancellation()
                 // The editor must still sit in an observed window (or a dialog above it) at the observed frame.
-                guard containingWindow(element).map({ acceptsInput($0, observed: observedWindows) }) ?? windowlessEditorInside(element, observed: observedWindows) else {
+                guard containingWindow(element).map({ acceptsInput($0, observed: observedWindows) }) ?? windowlessEditorInside(element, pid: pid, observed: observedWindows) else {
                     throw ComputerError("stale_window", "The editor's window moved or is not an observed window; observe again.")
                 }
                 guard let current = attribute(root, kAXFocusedUIElementAttribute), holdsFocus(current, element), editor.map({ CFEqual($0, current) }) ?? true else { throw ComputerError("focus_changed", "The exact editor is no longer focused; remaining input was not dispatched. Observe again.") }
@@ -2262,7 +2264,7 @@ final class Driver {
                 guard acceptsInput(unsafeBitCast(rawWindow, to: AXUIElement.self), observed: targets) else { throw ComputerError("focus_failed", "Another document window has keyboard focus; observe that window and target it instead.") }
             } else {
                 guard let rawFocused = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(rawFocused) == AXUIElementGetTypeID(),
-                      windowlessEditorInside(unsafeBitCast(rawFocused, to: AXUIElement.self), observed: targets) else {
+                      windowlessEditorInside(unsafeBitCast(rawFocused, to: AXUIElement.self), pid: pid, observed: targets) else {
                     throw ComputerError("focus_failed", "The app has no focused window to receive keys; click a window or call activate_app, then observe again.")
                 }
             }
@@ -2332,6 +2334,7 @@ func openState(pid: pid_t) -> [String] {
     let root = AXUIElementCreateApplication(pid)
     AXUIElementSetMessagingTimeout(root, 0.1)
     let window = attribute(root, kAXFocusedWindowAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? unsafeBitCast($0, to: AXUIElement.self) : nil }
+    if let window { AXUIElementSetMessagingTimeout(window, 0.1) }
     let title = window.flatMap { attribute($0, kAXTitleAttribute) as? String } ?? ""
     return [String(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0), title] + uiStructure(pid: pid).map(String.init)
 }

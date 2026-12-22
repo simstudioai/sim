@@ -305,14 +305,20 @@ export interface DriverCallbacks {
 }
 
 let driverCallbacks: DriverCallbacks | null = null
+/** The panel window on screen with the active browser scope, which the cursor and login pickers draw over. */
+function shownPanel(): { scopeId: string; window: BrowserWindow } | null {
+  const scopeId = session.getActiveBrowserScopeId()
+  const window = panelWindow()
+  if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
+    return null
+  return { scopeId, window }
+}
 const agentCursor = new AgentCursor({
   visiblePage: () => {
-    const scopeId = session.getActiveBrowserScopeId()
-    const window = panelWindow()
-    if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
-      return null
-    const view = session.withBrowserScope(scopeId, () => session.activeTab()?.view)
-    return view?.getVisible() ? { window, view } : null
+    const shown = shownPanel()
+    if (!shown) return null
+    const view = session.withBrowserScope(shown.scopeId, () => session.activeTab()?.view)
+    return view?.getVisible() ? { window: shown.window, view } : null
   },
 })
 /** The app origin and authenticated session file transfers use; absent in headless tests. */
@@ -796,10 +802,9 @@ export function initDriver(
   // tool call behind a promise nothing can ever settle.
   initFillCoordinator({
     pickerHost: (contents, bounds) => {
-      const scopeId = session.getActiveBrowserScopeId()
-      const window = panelWindow()
-      if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
-        return null
+      const shown = shownPanel()
+      if (!shown) return null
+      const { scopeId, window } = shown
       return session.withBrowserScope(scopeId, () => {
         const tab = session.activeTab()
         if (!tab || tab.view.webContents !== contents || !tab.view.getVisible()) return null
@@ -825,10 +830,9 @@ export function initDriver(
       })
     },
     promptHost: (requestedScopeId) => {
-      const scopeId = session.getActiveBrowserScopeId()
-      const window = panelWindow()
-      if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
-        return null
+      const shown = shownPanel()
+      if (!shown) return null
+      const { scopeId, window } = shown
       // A chat's request is asked over that chat's own panel, never over another chat's page.
       if (requestedScopeId && session.resolveBrowserScopeId(requestedScopeId) !== scopeId)
         return null
