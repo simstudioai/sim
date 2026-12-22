@@ -17,7 +17,6 @@ import {
   type SponsorshipAdminActor,
 } from '@/lib/billing/sponsorships/lifecycle'
 import { sponsorshipOperations } from '@/lib/billing/sponsorships/operations'
-import { assertSponsorshipIssueEnabled } from '@/lib/billing/sponsorships/stripe-terms'
 import {
   issueSponsoredTeam,
   type SponsoredTeamIssueResult,
@@ -76,7 +75,6 @@ async function issue(
   terms: IssueSponsorshipInput,
   requester: SponsorshipRequester
 ): Promise<IssueSponsorshipResult> {
-  await assertSponsorshipIssueEnabled()
   if (terms.plan === 'enterprise') {
     const { plan, endsAt, usageLimitDollars, ...enterprise } = terms
     const provisioning = await issueEnterpriseProvisioning({

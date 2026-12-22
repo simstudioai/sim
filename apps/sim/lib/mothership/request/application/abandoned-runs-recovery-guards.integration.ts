@@ -1,7 +1,7 @@
-/** What stops or narrows a takeover: shutdown, kill switch, access lost mid-recovery, and organization runs. */
+/** What stops or narrows a takeover: shutdown, access lost mid-recovery, and organization runs. */
 import { authMock } from '@sim/testing/mocks/auth.mock'
 import { envFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
 const { inheritedEnv, worker } = await vi.hoisted(async () => {
@@ -210,23 +210,6 @@ describe('taking over a run whose controller died', () => {
       })
       expect(await claimWorkflowToolExecution(toolCallId, generateId(), 'sim')).toBeNull()
       expect(await storedTool(toolCallId)).toMatchObject({ attempts: 1, ownerToken: 'successor' })
-    } finally {
-      await db.update(copilotRuns).set({ status: 'cancelled' }).where(eq(copilotRuns.id, runId))
-    }
-  })
-
-  it('adopts nothing while the takeover kill switch is on', async () => {
-    featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-      async (flag) => flag === 'mothership-abandoned-run-takeover-disabled'
-    )
-    const { streamId, runId, toolCallId } = await runAbandonedMidTool()
-    const before = await storedRun(runId)
-    try {
-      await takeOverAbandonedRuns()
-
-      expect(await storedRun(runId)).toEqual(before)
-      expect(requestsFor(streamId, '/api/mothership')).toHaveLength(0)
-      expect((await storedTool(toolCallId)).attempts).toBe(1)
     } finally {
       await db.update(copilotRuns).set({ status: 'cancelled' }).where(eq(copilotRuns.id, runId))
     }

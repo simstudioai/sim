@@ -39,7 +39,6 @@ import {
   type SubscriptionOfferSetup,
 } from '@/lib/billing/issued-subscriptions/offers/setup'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
-import { isSponsorshipIssueEnabled } from '@/lib/billing/sponsorships/stripe-terms'
 import {
   recordSponsoredTeamIssued,
   sponsoredTeamTier,
@@ -116,7 +115,6 @@ export type AcceptSubscriptionOfferFailure =
   | 'workspace-invitation-limit'
   | 'insufficient-seats'
   | 'setup-blocked'
-  | 'unavailable'
   | 'server-error'
 
 export type AcceptSubscriptionOfferResult =
@@ -444,11 +442,6 @@ export async function acceptSubscriptionOffer(
       }
       if (status === 'revoked') return failure('revoked')
       if (status === 'expired') return failure('expired')
-      // A sponsored offer issues a sponsorship, which the deployment may not allow yet; the offer
-      // stays open for when it does. Remove in SIM-941.
-      if (row.kind === 'sponsored' && !(await isSponsorshipIssueEnabled())) {
-        return failure('unavailable')
-      }
       if (row.kind === 'paid') {
         // Until the old release drains, it can still revoke or accept the claim this was copied
         // from. Remove in SIM-941.

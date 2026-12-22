@@ -156,22 +156,6 @@ const FEATURE_FLAGS = {
       'ACTIVITY_ROLLUP_MAINTENANCE.',
     fallback: 'ACTIVITY_ROLLUP_MAINTENANCE',
   },
-  'mothership-abandoned-run-takeover-disabled': {
-    description:
-      'Kill switch for Sim taking over Chat runs whose controller died (a deploy or a crash) and ' +
-      're-running their interrupted tool. Global on/off only; on stops every takeover scan. ' +
-      'Off by default, so takeovers run unless this is turned on.',
-    fallback: null,
-  },
-  'sponsored-subscriptions': {
-    description:
-      'Allow issuing sponsorships: the admin sponsored Team and Enterprise pilot issue, and ' +
-      'sponsored subscription offers. Paid Enterprise offers are unaffected. Global on/off only; ' +
-      'off by default. Keep it off on prod until the previous release has fully drained: that ' +
-      'release treats a sponsored Team as a paid Team. Remove in SIM-941. Off-AppConfig falls ' +
-      'back to SPONSORED_SUBSCRIPTIONS.',
-    fallback: 'SPONSORED_SUBSCRIPTIONS',
-  },
 } satisfies Record<string, FeatureFlagDefinition>
 
 /**

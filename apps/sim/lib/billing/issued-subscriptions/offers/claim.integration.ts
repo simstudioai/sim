@@ -45,7 +45,6 @@ import { stripeBillingFake as stripeFake } from '@sim/testing/mocks/stripe-billi
 import { generateId } from '@sim/utils/id'
 import { and, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { env } from '@/lib/core/config/env'
 
 const { restoreEnvironment } = vi.hoisted(() => {
   const fixture: Record<string, string> = {
@@ -64,10 +63,6 @@ const { restoreEnvironment } = vi.hoisted(() => {
     },
   }
 })
-
-// Sponsorship issuance is behind the `sponsored-subscriptions` flag, which these suites exercise.
-const previousSponsoredSubscriptions = env.SPONSORED_SUBSCRIPTIONS
-Object.assign(env, { SPONSORED_SUBSCRIPTIONS: true })
 
 vi.mock('@/lib/billing/stripe-client', async () => {
   const { stripeBillingFake } = await import('@sim/testing/mocks/stripe-billing.mock')
@@ -469,7 +464,6 @@ afterAll(async () => {
     }
   } finally {
     restoreEnvironment()
-    Object.assign(env, { SPONSORED_SUBSCRIPTIONS: previousSponsoredSubscriptions })
   }
 })
 
@@ -974,20 +968,6 @@ describe('the issue an accept starts', () => {
     expect(await memberships(recipient.id)).toEqual([
       { organizationId: claimed.organizationId, role: 'owner' },
     ])
-  })
-
-  it('leaves a sponsored offer open while sponsorships are turned off', async () => {
-    const recipient = await createUser()
-    const issued = await offer(teamTerms(recipient.email, { endsAt: inDays(45) }))
-    Object.assign(env, { SPONSORED_SUBSCRIPTIONS: false })
-    try {
-      const result = await accept(recipient, issued.id, issued.token)
-      expect(result).toMatchObject({ success: false, kind: 'unavailable' })
-    } finally {
-      Object.assign(env, { SPONSORED_SUBSCRIPTIONS: true })
-    }
-    expect(await readOffer(issued.id)).toMatchObject({ status: 'open', issueOperationId: null })
-    expect(await memberships(recipient.id)).toEqual([])
   })
 
   it("starts a paid Enterprise issue on the offer's contract, anchored on the accept date", async () => {
