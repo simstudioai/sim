@@ -4,7 +4,6 @@ import { ArrowRight } from '@sim/emcn/icons'
 import Link from 'next/link'
 import {
   RESOURCE_TILE_BASE,
-  RESOURCE_TILE_FILL,
   RESOURCE_TILE_PLAIN,
 } from '@/app/workspace/[workspaceId]/components/resource-tile'
 
@@ -21,7 +20,7 @@ import {
 interface SettingsResourceRowBaseProps {
   /**
    * Icon node centered in the tile; a `<svg>` is normalized to 20px, an `<img>` to
-   * 20px (or the full tile when `iconFill`). Omit it for rows whose resource has no
+   * 20px. Omit it for rows whose resource has no
    * identity glyph (an API key, a permission group) — the row then leads with text.
    */
   icon?: ReactNode
@@ -33,17 +32,6 @@ interface SettingsResourceRowBaseProps {
    * must supply their own tile (e.g. the brand-tinted `IntegrationTile`).
    */
   iconVariant?: 'tile' | 'plain' | 'custom'
-  /**
-   * Let an image icon fill the tile edge-to-edge instead of clamping to 20px.
-   * Use for uploaded image/logo icons (e.g. custom blocks); glyph `<svg>`s still
-   * normalize to 20px so a fallback icon doesn't balloon. Tile variant only.
-   */
-  iconFill?: boolean
-  /**
-   * Fills the tile like the skills/tools resource tiles instead of the default
-   * page-background tile, so a settings list can match its gallery counterpart.
-   */
-  iconFilled?: boolean
   /** Primary line — truncates. */
   title: ReactNode
   /** Secondary muted line — truncates. */
@@ -91,10 +79,8 @@ type SettingsResourceRowActivation =
       clickLabel: string
       onClick?: () => void
       href?: string
-      /** `false` on long lists, where prefetching every visible row downloads them all. */
-      prefetch?: boolean
     }
-  | { clickLabel?: undefined; onClick?: undefined; href?: undefined; prefetch?: undefined }
+  | { clickLabel?: undefined; onClick?: undefined; href?: undefined }
 
 type SettingsResourceRowProps = SettingsResourceRowBaseProps & SettingsResourceRowActivation
 
@@ -126,15 +112,12 @@ const PLAIN_BASE =
 export function SettingsResourceRow({
   icon,
   iconVariant = 'tile',
-  iconFill = false,
-  iconFilled = false,
   title,
   description,
   trailing,
   badge,
   onClick,
   href,
-  prefetch,
   clickLabel,
   navigable = false,
   flush = false,
@@ -151,13 +134,7 @@ export function SettingsResourceRow({
       ) : (
         <div
           className={
-            isTile
-              ? cn(
-                  RESOURCE_TILE_BASE,
-                  iconFilled ? RESOURCE_TILE_FILL : RESOURCE_TILE_PLAIN,
-                  iconFill ? '[&_img]:size-full' : '[&_img]:size-5'
-                )
-              : PLAIN_BASE
+            isTile ? cn(RESOURCE_TILE_BASE, RESOURCE_TILE_PLAIN, '[&_img]:size-5') : PLAIN_BASE
           }
         >
           {icon}
@@ -240,7 +217,6 @@ export function SettingsResourceRow({
       {href ? (
         <Link
           href={href}
-          prefetch={prefetch}
           aria-label={clickLabel}
           aria-describedby={description != null ? describedById : undefined}
           className={controlClass}
