@@ -35,6 +35,8 @@ const logger = createLogger('AssistantSourceDelivery')
 /** The assistant's service takes at most this many items, and this many bytes once encoded, in one request. */
 export const MAX_DELIVERY_ITEMS = 200
 const MAX_DELIVERY_BYTES = 2_000_000
+/** What a request's items may come to, leaving room for what holds them. */
+const ITEMS_BYTES = MAX_DELIVERY_BYTES - 1_000
 const DELIVERY_TIMEOUT_MS = 30_000
 const NODES_PER_ITEM = 500
 /** What one page of places may come to, encoded, so that a request holds a page and more. */
@@ -343,9 +345,10 @@ export function inRequests(items: SourceItem[]): SourceItem[][] {
   const requests: SourceItem[][] = []
   let size = 0
   for (const item of items) {
-    const length = encodedSize(item)
+    /** With the comma that follows it in the request's list. */
+    const length = encodedSize(item) + 1
     const last = requests.at(-1)
-    if (!last || last.length === MAX_DELIVERY_ITEMS || size + length > MAX_DELIVERY_BYTES) {
+    if (!last || last.length === MAX_DELIVERY_ITEMS || size + length > ITEMS_BYTES) {
       requests.push([item])
       size = length
     } else {

@@ -66,9 +66,11 @@ vi.mock('@/lib/core/rate-limiter/provider-capacity', async (importOriginal) => {
   }
 })
 
+import type { SourceItem } from '@/lib/mothership/generated/memory-sources'
 import { listDueAccounts } from '@/lib/mothership/sources/access-sync'
 import { sweepAccounts, withdrawAccount } from '@/lib/mothership/sources/accounts'
 import { FakeConfluence } from '@/lib/mothership/sources/confluence.test-helpers'
+import { inRequests } from '@/lib/mothership/sources/delivery'
 import { FakeDrive } from '@/lib/mothership/sources/drive.test-helpers'
 import {
   addOrganization,
@@ -1674,6 +1676,32 @@ describe('delivering to the memory service', () => {
     await readAgain()
     expect(memory.readableBy(ada.token)[id]).toBe('Short now')
     expect([...(memory.documents.values().next().value?.parts.keys() ?? [])]).toEqual([id])
+  })
+
+  it('fits a request with what holds its items, not only the items', async () => {
+    const observedAt = new Date().toISOString()
+    const save = (content: string): SourceItem => ({
+      itemId: 'p:1',
+      action: 'save',
+      provider: 'confluence',
+      tenant: 't',
+      type: 'page',
+      externalId: 'p',
+      version: '1',
+      observedAt,
+      title: 'Plan',
+      content,
+      open: false,
+      access: ['s:atlassian:-:a'],
+    })
+    /** Two items whose sizes alone come just short of what a request may be. */
+    const each = 999_999 - Buffer.byteLength(JSON.stringify(save('')), 'utf8')
+    const requests = inRequests([save('x'.repeat(each)), save('x'.repeat(each))])
+    expect(requests).toHaveLength(2)
+    for (const request of requests)
+      expect(
+        Buffer.byteLength(JSON.stringify({ organizationId, items: request }), 'utf8')
+      ).toBeLessThanOrEqual(2_000_000)
   })
 
   it('saves a long document in requests that each fit once encoded', async () => {
