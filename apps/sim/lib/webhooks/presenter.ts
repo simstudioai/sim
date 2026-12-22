@@ -13,11 +13,21 @@ type PresentedWebhook = { [Field in keyof Required<WebhookData>]: WebhookData[Fi
 
 /**
  * Config keys a response carries although no trigger field declares them: the trigger and account
- * the webhook runs as, and settings older editors saved that deliveries still apply (a generic
- * webhook's IP allowlist, a Google Forms trigger's form id). The editor copies the answer into the
- * draft the next deploy builds on, so a setting left out here would be dropped.
+ * the webhook runs as, and settings older editors saved that deliveries and polls still apply. The
+ * editor copies the answer into the draft the next deploy builds on, so a key left out here is
+ * dropped or, if the provider stored it, makes every redeploy recreate the webhook.
  */
-const UNDECLARED_CONFIG_KEYS = ['triggerId', 'credentialId', 'allowedIps', 'formId']
+const UNDECLARED_CONFIG_KEYS = [
+  'triggerId',
+  'credentialId',
+  // Generic webhook IP allowlist and Google Forms form id.
+  'allowedIps',
+  'formId',
+  // Mail pollers: raw-email switch, batch size and interval.
+  'includeRawEmail',
+  'maxEmailsPerPoll',
+  'pollingInterval',
+]
 
 /**
  * The webhook's trigger, or all of its provider's when it names none that Sim has. Read as declared:
@@ -44,7 +54,13 @@ function presentProviderConfig({ provider, providerConfig }: WebhookRow): Record
       if (providerWebhookUrl) keys.add(providerWebhookUrl.routingKeySubBlockId)
     }
   }
-  return Object.fromEntries(Object.entries(config).filter(([key]) => keys.has(key)))
+  const presented = Object.fromEntries(Object.entries(config).filter(([key]) => keys.has(key)))
+  // The old Airtable editor saved full record data as `includeCellValuesInFieldIds: 'all'`. Present
+  // it as the switch it became, so the switch shows it and turning the switch off takes effect.
+  if (config.includeCellValuesInFieldIds === 'all' && presented.includeCellValues === undefined) {
+    presented.includeCellValues = true
+  }
+  return presented
 }
 
 /** The webhook every response carries, whatever the caller's role. */
