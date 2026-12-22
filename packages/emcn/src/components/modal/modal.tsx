@@ -626,7 +626,7 @@ const ModalContent = React.forwardRef<
             className={cn(
               'pointer-events-auto flex max-h-[84vh] flex-col text-small max-md:max-h-[calc(var(--modal-viewport-height,100dvh)_-_2rem)]',
               !bare &&
-                'overflow-hidden rounded-2xl bg-[var(--surface-3)] shadow-overlay ring-[length:var(--border-width)] ring-[var(--border)]',
+                'overflow-hidden rounded-2xl bg-[var(--surface-popup)] shadow-overlay ring-[length:var(--border-width)] ring-[var(--border)]',
               ANIMATION_CLASSES,
               // Times only the open/close animation. `duration-200` would also set a transition
               // duration, turning the readiness `visibility` flip into a transition that keeps the

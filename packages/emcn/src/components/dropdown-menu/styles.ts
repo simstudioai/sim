@@ -9,7 +9,7 @@ import { cn } from '#cn'
 /** Shared chrome for action menus, picker lists, and their floating surfaces. */
 export const MENU_STYLES = {
   surface:
-    'rounded-xl border border-[var(--border)] bg-[var(--surface-3)] text-[var(--text-body)] shadow-medium',
+    'rounded-xl border border-[var(--border)] bg-[var(--surface-popup)] text-[var(--text-body)] shadow-medium',
   padding: 'p-1',
   rowLayout: `flex min-w-0 items-center ${chipContentGap} ${chipRadiusClass} px-2 max-md:pointer-coarse:min-h-11`,
   sizes: {

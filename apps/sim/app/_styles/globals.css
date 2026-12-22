@@ -198,8 +198,8 @@
   /**
    * These names intentionally match the app's own `:root` custom properties, so
    * the value below reads back as a self-reference. It resolves: Tailwind emits
-   * the theme copy inside `@layer theme`, and the app's later unlayered `:root`
-   * declaration outranks any layered one, so the real value always wins. The
+   * the theme copy inside `@layer theme`, and the app's `:root` declaration in
+   * the later `@layer base` outranks it, so the real value always wins. The
    * `inline` substitution then resolves it at the element, which is what lets
    * `.dark` override each shadow.
    */
@@ -350,20 +350,6 @@
      letting document order decide. */
   --z-takeover: 500;
   --z-shell-gate: 600;
-
-  /* Shadow scale: the platform's elevations. A popup's or dialog's edge is its
-     border, so these are the drop alone. */
-  --shadow-subtle: 0 1px 2px #0000000a; /* a control raised off its track */
-  --shadow-medium: 0 10px 15px -3px #0000000f; /* menus, popovers */
-  --shadow-overlay: 0 24px 48px -12px #0000001f; /* modals */
-  --shadow-kbd: 0 4px 0 0 rgba(48, 48, 48, 1);
-  --shadow-kbd-sm: 0 2px 0 0 rgba(48, 48, 48, 1);
-  --shadow-card: 0 1px 2px #0000000a;
-  /**
-   * The raised surface that floats in open space (the chat input): a top
-   * highlight plus a short, even drop.
-   */
-  --shadow-ambient: inset 0 1px 0 #ffffffb3, 0 2px 6px #0000000a;
 }
 
 /**
@@ -570,17 +556,39 @@ html[data-sim-desktop-title-bar="inset"]
     --bg: #ffffff; /* page */
     --surface-1: #ffffff; /* sidebar, panels: the page itself */
     --surface-2: #ffffff; /* blocks, cards, modals */
-    --surface-3: #ffffff; /* popovers, headers */
+    --surface-3: #f7f7f7; /* headers, bands: a quiet tint under the hover step */
     --surface-4: #f1f1f1; /* buttons base: the quiet tint */
     --surface-5: #f1f1f1; /* inputs, form elements */
     --surface-6: #ebebeb; /* elevated fill: the selected step */
     --surface-7: #e0e0e0;
-    --surface-hover: #f1f1f1; /* hover state */
-    --surface-active: #ebebeb; /* active/selected state: one step above hover so a selected row holds through hover */
+    /* Hover and selected are the platform's translucent tints, not solid steps, so
+       a row's hover still shows on a tinted card or band. */
+    --surface-hover: #0a0a0a0f; /* hover state */
+    --surface-active: #00000014; /* active/selected state: one step above hover so a selected row holds through hover */
+
+    /* The platform's popup surface: menus, popovers, dialogs, toasts. */
+    --surface-popup: #ffffff;
 
     /* Primary button fill: solid ink, a step darker on hover. */
     --surface-primary: #3b3b3b;
     --surface-primary-hover: #0a0a0a;
+    /* A switch's checked track. */
+    --switch-checked: #0066cc;
+
+    /* Shadow scale: the platform's elevations. A popup's or dialog's edge is its
+       border, so these are the drop alone. Layered with the colors (not on the
+       unlayered :root above) so `.dark` can override them. */
+    --shadow-subtle: 0 1px 2px #0000000a; /* a control raised off its track */
+    --shadow-medium: 0 10px 15px -3px #0000000f; /* menus, popovers */
+    --shadow-overlay: 0 24px 48px -12px #0000001f; /* modals */
+    --shadow-kbd: 0 4px 0 0 rgba(48, 48, 48, 1);
+    --shadow-kbd-sm: 0 2px 0 0 rgba(48, 48, 48, 1);
+    --shadow-card: 0 1px 2px #0000000a;
+    /**
+     * The raised surface that floats in open space (the chat input): a top
+     * highlight plus a short, even drop.
+     */
+    --shadow-ambient: inset 0 1px 0 #ffffffb3, 0 2px 6px #0000000a;
 
     --workflow-edge: #e0e0e0; /* workflow handles/edges - matches --border */
 
@@ -718,11 +726,14 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-5: #333333;
     --surface-6: #3a3a3a;
     --surface-7: #424242;
-    --surface-hover: #2b2b2b; /* hover state */
-    --surface-active: #333333; /* active/selected state */
+    --surface-hover: #ffffff0f; /* hover state */
+    --surface-active: #ffffff1a; /* active/selected state */
+
+    --surface-popup: #242424;
 
     --surface-primary: #e6e6e6;
     --surface-primary-hover: #ffffff;
+    --switch-checked: #8abeff;
 
     --workflow-edge: #454545; /* workflow handles/edges */
 
@@ -860,13 +871,16 @@ html[data-sim-desktop-title-bar="inset"]
  * leaves the editor and previews on a frozen copy of these values
  * (`canvas-tokens.module.css`), so blocks, edges, run states, diff rings and the
  * agent tile paint exactly as before while the app chrome around them moves to
- * the platform registry. Menus and popovers portalled out of the canvas take the
- * app values.
+ * the platform registry. `.workflow-palette` opts in a surface that must match
+ * the canvas, such as the workflow diff's change list, whose added/modified/
+ * removed colors mirror the canvas rings. Menus and popovers portalled out of
+ * the canvas take the app values.
  */
 @layer base {
   .workflow-container,
   .preview-mode,
-  .dark .light :is(.workflow-container, .preview-mode) {
+  .workflow-palette,
+  .dark .light :is(.workflow-container, .preview-mode, .workflow-palette) {
     --bg: #fefefe;
     --surface-1: #fbfbfb;
     --surface-2: #ffffff;
@@ -970,8 +984,12 @@ html[data-sim-desktop-title-bar="inset"]
     --shadow-kbd-sm: 0 2px 0 0 rgba(48, 48, 48, 1);
     --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04);
     --shadow-ambient: 0 0 12px 0 rgba(0, 0, 0, 0.08);
+    /* Added after the reskin: the pre-reskin primary fill and switch track. */
+    --surface-primary: #1a1a1a;
+    --surface-primary-hover: #434343;
+    --switch-checked: #1a1a1a;
   }
-  .dark :is(.workflow-container, .preview-mode) {
+  .dark :is(.workflow-container, .preview-mode, .workflow-palette) {
     --bg: #1b1b1b;
     --surface-1: #1e1e1e;
     --surface-2: #232323;
@@ -1075,6 +1093,9 @@ html[data-sim-desktop-title-bar="inset"]
     --shadow-kbd-sm: 0 2px 0 0 rgba(48, 48, 48, 1);
     --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04);
     --shadow-ambient: 0 0 12px 0 rgba(0, 0, 0, 0.22);
+    --surface-primary: #ffffff;
+    --surface-primary-hover: #cccccc;
+    --switch-checked: #e6e6e6;
   }
 }
 
