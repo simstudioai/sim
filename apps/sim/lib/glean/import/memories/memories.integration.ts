@@ -46,6 +46,7 @@ vi.mock('@/lib/glean/import/dispatch', () => ({ dispatchRun: async () => {} }))
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import {
   addPerson,
+  expireWaits,
   FakeGlean,
   importOf,
   itemsOf,
@@ -181,10 +182,7 @@ const topic = (name: string, text: string): GleanMemoryItem => ({
 
 async function work(runId: string) {
   for (let slice = 0; slice < 10; slice++) {
-    await db
-      .update(sourceImportRun)
-      .set({ progress: sql`${sourceImportRun.progress} - 'resumeAt'` })
-      .where(eq(sourceImportRun.id, runId))
+    await expireWaits(runId)
     if ((await workOnRun(runId)).next === 'nothing') break
   }
   return runRow(runId)

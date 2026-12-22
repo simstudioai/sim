@@ -1,3 +1,4 @@
+import { describeError } from '@sim/utils/errors'
 import type { GleanUnreadableReason } from '@/lib/glean/types'
 import { ConnectorSourceError } from '@/connectors/source-error'
 
@@ -33,9 +34,32 @@ export class GleanTokenFailure extends Error {
 
 /** A tool answered with a failure that may pass: throttling, or one it did not explain. */
 export class GleanToolError extends ConnectorSourceError {
-  constructor(tool: string, category: 'rate_limit' | 'provider_unavailable') {
+  constructor(
+    readonly tool: string,
+    category: 'rate_limit' | 'provider_unavailable'
+  ) {
     super(`Glean's ${tool} tool failed`, category === 'rate_limit' ? 429 : 502, category)
     this.name = 'GleanToolError'
+  }
+}
+
+/**
+ * What may be logged of a failure: its kind and code, never a message, which can hold Glean's own
+ * text, the arguments sent to it, or what a failed query was given.
+ */
+export function gleanFailureFields(error: unknown) {
+  if (error instanceof GleanUnreadableError) {
+    return { errorType: 'unreadable', unreadableReason: error.reason }
+  }
+  if (!(error instanceof ConnectorSourceError)) {
+    const { name, code } = describeError(error)
+    return { errorType: 'unexpected', name, code }
+  }
+  return {
+    errorType: error instanceof GleanToolError ? 'tool' : 'source',
+    tool: error instanceof GleanToolError ? error.tool : undefined,
+    category: error.category,
+    connectorStatus: error.status,
   }
 }
 
