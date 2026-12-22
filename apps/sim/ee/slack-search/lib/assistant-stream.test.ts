@@ -450,7 +450,7 @@ describe('Slack Assistant delivery', () => {
         },
       })
       await stream.finish(result)
-      expect(deliveredText()).toBe(`${written}\n\n${limit}`)
+      expect(deliveredText()).toBe(written ? `${written}\n\n${limit}` : limit)
       expect(api.stop).toHaveBeenCalledOnce()
     }
   )

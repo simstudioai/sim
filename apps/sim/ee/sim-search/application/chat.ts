@@ -165,15 +165,6 @@ async function createConversation(
 }
 
 /**
- * Outside the app a spent usage limit is an error of its own, not an answer, even after some text
- * was written: the upgrade card that says so is for the app.
- */
-function requireWithinUsageLimit(content: string): void {
-  const message = usageUpgradeMessage(content)
-  if (message !== undefined) throw new KnowledgeUsageLimitExceededError(message)
-}
-
-/**
  * Runs the existing organization Assistant for this caller: in a new private conversation, or as
  * a follow-up in one of the caller's own conversations, whose earlier turns the Assistant reads.
  * One question at a time holds a conversation; a follow-up sent while it answers is refused.
@@ -327,7 +318,9 @@ async function answerSearchChat(
         'The assistant could not finish this answer. Try again.'
       )
     }
-    requireWithinUsageLimit(result.content)
+    /** Outside the app a spent usage limit is an error, even after some text: the card is for the app. */
+    const usageLimit = usageUpgradeMessage(result.content)
+    if (usageLimit !== undefined) throw new KnowledgeUsageLimitExceededError(usageLimit)
     if (!result.content.trim()) {
       throw new OrchestrationError('internal', 'The assistant returned no answer. Try again.')
     }

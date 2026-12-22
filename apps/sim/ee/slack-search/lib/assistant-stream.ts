@@ -376,7 +376,8 @@ export class SlackSearchAssistantStream {
       throw new Error('Connection controls could not be safely projected')
     /** Slack cannot show the upgrade card, so a run stopped at its usage limit says why in text. */
     const usageLimit = usageUpgradeMessage(this.text)
-    if (usageLimit !== undefined) this.text += `\n\n${usageLimit}`
+    if (usageLimit !== undefined)
+      this.text += publicSlackAnswer(this.text, true).trim() ? `\n\n${usageLimit}` : usageLimit
     const targets = parseSearchConnectionTargets(redactSensitiveContent(projection.value))
     if (targets.length) {
       if (!this.options.deliverConnections)
