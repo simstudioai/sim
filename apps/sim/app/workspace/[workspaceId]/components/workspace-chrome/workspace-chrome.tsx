@@ -28,16 +28,10 @@ import { useSidebarStore } from '@/stores/sidebar/store'
 const FULLSCREEN_SUFFIXES = ['/upgrade'] as const
 
 /**
- * The peek card's floating chrome.
- *
- * Every value is an existing token: `rounded-lg` is `--radius`, matching the content
- * pane it floats beside; `--border` is that pane's border; `--z-modal` is what the
- * app's other edge-anchored panels use. The card's fill is the sidebar's own
- * `--surface-1`, so docked and floating are the same surface.
- *
- * Deliberately unshadowed. It separates on the same `--border` hairline the content
- * pane beside it uses; `--shadow-overlay` reads as too heavy at this size, where the
- * card abuts the window edge rather than floating over the middle of the page.
+ * The peek card's floating chrome: the popup radius and shadow (`rounded-xl`,
+ * `shadow-medium`) on the `--border` hairline, at the `--z-modal` layer the app's
+ * other edge-anchored panels use. The card's fill is the sidebar's own `--surface-1`,
+ * so docked and floating are the same surface.
  *
  * The card hugs its content and caps at the pane height less the lane and the bottom
  * gutter — pinning both edges left a tall empty slab below short lists. It is a flex

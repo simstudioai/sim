@@ -15,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   ListFilter,
+  MENU_STYLES,
   POPOVER_ANIMATION_CLASSES,
   Search,
   X,
@@ -241,7 +242,8 @@ export const ResourceOptions = memo(function ResourceOptions({
                     sideOffset={6}
                     className={cn(
                       POPOVER_ANIMATION_CLASSES,
-                      'z-[var(--z-popover)] w-fit origin-[--radix-popover-content-transform-origin] rounded-xl border border-[var(--border)] bg-[var(--bg)] shadow-xs'
+                      'z-[var(--z-popover)] w-fit origin-[--radix-popover-content-transform-origin]',
+                      MENU_STYLES.surface
                     )}
                   >
                     {popoverFilter.content}
@@ -303,7 +305,10 @@ const SearchSection = memo(function SearchSection({ search }: { search: SearchCo
       {search.dropdown && (
         <div
           ref={search.dropdownRef}
-          className='absolute top-full left-0 z-[var(--z-dropdown)] mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] shadow-xs'
+          className={cn(
+            'absolute top-full left-0 z-[var(--z-dropdown)] mt-1.5 w-full',
+            MENU_STYLES.surface
+          )}
         >
           {search.dropdown}
         </div>
