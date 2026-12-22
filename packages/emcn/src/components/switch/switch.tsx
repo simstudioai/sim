@@ -7,7 +7,7 @@ import { focusRingOutsetClass } from '../chip/chrome'
 
 /**
  * Switch component styled to match Sim's design system.
- * The accent fill for the checked state, the neutral hairline color for unchecked.
+ * The accent fill for the checked state, a 3:1 neutral track for unchecked.
  */
 const Switch = React.memo(
   React.forwardRef<
@@ -17,7 +17,7 @@ const Switch = React.memo(
     <SwitchPrimitives.Root
       disabled={disabled}
       className={cn(
-        'peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-[var(--border)] transition-colors before:absolute before:inset-[-12px] before:content-[""] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[state=checked]:bg-[var(--switch-checked)]',
+        'peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-[var(--switch-unchecked)] transition-colors before:absolute before:inset-[-12px] before:content-[""] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[state=checked]:bg-[var(--switch-checked)]',
         focusRingOutsetClass,
         className
       )}
