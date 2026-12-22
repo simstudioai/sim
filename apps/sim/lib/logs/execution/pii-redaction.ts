@@ -104,6 +104,11 @@ export interface PiiRedactionOptions {
   replaceEncodedBinary?: boolean
   /** Results of the same run's earlier redaction calls (see {@link PiiMaskMemo}). */
   maskMemo?: PiiMaskMemo
+  /**
+   * How Presidio schedules this masking. Defaults to `interactive`; the execution
+   * log is masked after the run, so its entry points pass `background`.
+   */
+  priority?: PiiMaskPriority
 }
 
 /** Thrown when in-flight redaction (`onFailure: 'throw'`) cannot mask safely. */
@@ -258,10 +263,9 @@ function collectStrings(
 async function substitutionVisitor(
   collected: string[],
   options: PiiRedactionOptions,
-  replaceEncodedBinary: boolean,
-  priority: PiiMaskPriority
+  replaceEncodedBinary: boolean
 ): Promise<{ visit: StringVisitor; scrubbedCount: number }> {
-  const { masked, scrubbedCount } = await maskCollected(collected, options, priority)
+  const { masked, scrubbedCount } = await maskCollected(collected, options)
   let index = 0
   return {
     visit: {
@@ -289,8 +293,7 @@ async function substitutionVisitor(
  */
 async function maskCollected(
   collected: string[],
-  options: PiiRedactionOptions,
-  priority: PiiMaskPriority
+  options: PiiRedactionOptions
 ): Promise<{ masked: string[]; scrubbedCount: number }> {
   const onFailure = options.onFailure ?? 'scrub'
   const language = options.language ?? 'en'
@@ -306,7 +309,7 @@ async function maskCollected(
       {
         ...(onFailure === 'scrub' ? { failedChunkPlaceholder: REDACTION_FAILED_MARKER } : {}),
         memo: options.maskMemo,
-        priority,
+        priority: options.priority ?? 'interactive',
       }
     )
   } catch (error) {
@@ -337,12 +340,7 @@ export async function redactObjectStrings<T>(value: T, options: PiiRedactionOpti
   const found = collectStrings((visit) => transformStrings(value, visit), replaceEncodedBinary)
   if (found.collected.length === 0 && found.encodedBinaryCount === 0) return value
 
-  const { visit } = await substitutionVisitor(
-    found.collected,
-    options,
-    replaceEncodedBinary,
-    'interactive'
-  )
+  const { visit } = await substitutionVisitor(found.collected, options, replaceEncodedBinary)
   return transformStrings(value, visit) as T
 }
 
@@ -376,12 +374,10 @@ export async function redactPIIFromExecution(
   }, true)
   if (found.collected.length === 0 && found.encodedBinaryCount === 0) return payload
 
-  // The log is masked after the run, so it yields to masking a run is waiting on.
   const { visit, scrubbedCount } = await substitutionVisitor(
     found.collected,
-    options,
-    true,
-    'background'
+    { ...options, priority: 'background' },
+    true
   )
   const result: RedactablePayload = { ...payload }
   for (const unit of units) {

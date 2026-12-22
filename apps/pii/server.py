@@ -69,7 +69,16 @@ def _restart() -> None:
     os.kill(os.getpid(), signal.SIGTERM)
 
 
-pool = WorkerPool("engine", PII_WORKERS, PII_WORKER_MAX_UNITS, _restart)
+pool = WorkerPool(
+    "engine",
+    PII_WORKERS,
+    PII_WORKER_MAX_UNITS,
+    _restart,
+    # No unit may take longer than a whole request is allowed to.
+    unit_timeout=ANALYSIS_BUDGET_SECONDS,
+    # Loading the models takes about three minutes.
+    start_timeout=600,
+)
 
 
 @asynccontextmanager

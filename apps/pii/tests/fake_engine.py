@@ -3,7 +3,8 @@
 It finds "Ada Lovelace" as a PERSON (NER, so only in windows of a long text) and
 emails as EMAIL_ADDRESS (a pattern, so in the whole-text pass); a long text that
 starts with REJECT is rejected by its pattern pass. A worker fails to start while
-the file at FAKE_INIT_FAIL exists. FAKE_UNIT_SECONDS
+the file at FAKE_INIT_FAIL exists, and hangs while the file at FAKE_INIT_HANG
+exists. FAKE_UNIT_SECONDS
 makes every NER unit take that long. Units append their name to FAKE_UNIT_LOG, when
 set, so a test can see which units ran and in what order.
 """
@@ -22,6 +23,8 @@ EMAIL = re.compile(r"\S+@example\.com")
 def init() -> dict[str, Any]:
     if os.path.exists(os.environ.get("FAKE_INIT_FAIL", "")):
         raise RuntimeError("cannot load")
+    if os.path.exists(os.environ.get("FAKE_INIT_HANG", "")):
+        time.sleep(60)
     return {
         "ner_entities": frozenset({"PERSON"}),
         "supported_entities": {"en": ["EMAIL_ADDRESS", "PERSON"]},

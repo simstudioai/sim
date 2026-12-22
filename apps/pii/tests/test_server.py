@@ -35,7 +35,9 @@ class ServerTest(unittest.TestCase):
         os.environ["FAKE_UNIT_LOG"] = self.log.name
         os.environ["FAKE_UNIT_SECONDS"] = str(self.unit_seconds)
         self.saved = server.pool, server.ANALYSIS_BUDGET_SECONDS
-        server.pool = WorkerPool("fake_engine", self.workers, 1000, self.fail)
+        server.pool = WorkerPool(
+            "fake_engine", self.workers, 1000, self.fail, unit_timeout=30, start_timeout=30
+        )
         server.ANALYSIS_BUDGET_SECONDS = self.budget_seconds
         self.client = TestClient(server.app)
         self.client.__enter__()

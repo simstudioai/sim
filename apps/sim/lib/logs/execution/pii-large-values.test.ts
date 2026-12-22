@@ -321,6 +321,26 @@ describe('encoded file bodies inside large values', () => {
   })
 })
 
+describe('mask priority', () => {
+  it('masks large values in the execution log as background work and live ones as interactive work', async () => {
+    chunkData.set(REF.id, { note: 'contact bob' })
+
+    await redactLargeValueRefs(
+      { finalOutput: REF },
+      { entityTypes: [], language: 'en', store: STORE }
+    )
+    await redactLargeValueRefsInValue(
+      { 'block-1': { output: REF } },
+      { entityTypes: [], language: 'en', store: STORE, onFailure: 'throw' }
+    )
+
+    expect(mockMaskBatch.mock.calls.map((call) => call[4]?.priority)).toEqual([
+      'background',
+      'interactive',
+    ])
+  })
+})
+
 describe('redactLargeValueRefsInValue (arbitrary blockStates)', () => {
   it('hydrates + re-stores a ref nested in a non-RedactablePayload shape', async () => {
     chunkData.set(REF.id, { note: 'contact bob' })

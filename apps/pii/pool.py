@@ -73,6 +73,7 @@ class Job:
     def __init__(self, priority: Priority) -> None:
         self.priority = priority
         self.pending: deque[_Unit] = deque()
+        self.cancelled = False
 
 
 class _Unit:
@@ -153,9 +154,10 @@ class WorkerPool:
 
     Each worker is replaced after a random count of units between half and one and
     a half times `units_per_worker`. A pool of one worker never replaces it: while
-    its replacement loaded the models, nothing could run. When replacements keep
-    failing to start, the pool calls `unrecoverable`, which should end the process so
-    it is restarted whole."""
+    its replacement loaded the models, nothing could run. A worker that takes longer
+    than `start_timeout` to start or `unit_timeout` to run one unit is stuck, and is
+    killed and replaced. When replacements keep failing to start, the pool calls
+    `unrecoverable`, which should end the process so it is restarted whole."""
 
     def __init__(
         self,
@@ -163,12 +165,17 @@ class WorkerPool:
         size: int,
         units_per_worker: int,
         unrecoverable: Callable[[], None],
+        *,
+        unit_timeout: float,
+        start_timeout: float,
     ) -> None:
         self._context = multiprocessing.get_context("spawn")
         self._module_name = module_name
         self._size = size
         self._units_per_worker = units_per_worker
         self._unrecoverable = unrecoverable
+        self._unit_timeout = unit_timeout
+        self._start_timeout = start_timeout
         self._failed_starts = 0
         # Each blocking pipe exchange holds a thread: at most one per worker running a
         # unit, plus one per worker starting or stopping.
@@ -209,6 +216,7 @@ class WorkerPool:
     def cancel(self, job: Job) -> None:
         """Drop the job's units that have not started. Units already running finish,
         and their results are discarded."""
+        job.cancelled = True
         while job.pending:
             job.pending.popleft().future.cancel()
         self._queues[job.priority].pop(job, None)
@@ -250,10 +258,19 @@ class WorkerPool:
 
     async def _execute(self, worker: _Worker, unit: _Unit) -> None:
         try:
-            ok, value = await self._blocking(worker.run, unit.fn, unit.args)
+            ok, value = await asyncio.wait_for(
+                self._blocking(worker.run, unit.fn, unit.args), self._unit_timeout
+            )
+        except TimeoutError:
+            logger.error("pii worker stuck on a unit; killing it fn=%s", unit.fn)
+            worker.process.kill()
+            if not unit.future.done():
+                unit.future.set_exception(WorkerCrashed("A PII worker stopped responding"))
+            self._track(self._replace(worker))
+            return
         except _NotSent:
             logger.error("pii worker exited while idle; requeueing fn=%s", unit.fn)
-            if not unit.future.done():
+            if not unit.future.done() and not unit.job.cancelled:
                 unit.job.pending.appendleft(unit)
                 self._queues[unit.job.priority].setdefault(unit.job, None)
             self._track(self._replace(worker))
@@ -311,7 +328,9 @@ class WorkerPool:
         worker = _Worker(self._context, self._module_name, max(units, 1))
         self._workers.add(worker)
         try:
-            self.info = await self._blocking(worker.ready)
+            self.info = await asyncio.wait_for(
+                self._blocking(worker.ready), self._start_timeout
+            )
         except BaseException:
             worker.kill()
             self._workers.discard(worker)

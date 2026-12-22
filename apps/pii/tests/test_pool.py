@@ -22,12 +22,21 @@ from pool import Job, Priority, UnitRejected, WorkerCrashed, WorkerPool  # noqa:
 class PoolTest(unittest.IsolatedAsyncioTestCase):
     size = 2
     units_per_worker = 1000
+    unit_timeout = 30.0
+    start_timeout = 30.0
 
     async def asyncSetUp(self) -> None:
         self.log = tempfile.NamedTemporaryFile(delete=False)
         os.environ["FAKE_UNIT_LOG"] = self.log.name
         self.gave_up = 0
-        self.pool = WorkerPool("fake_engine", self.size, self.units_per_worker, self.give_up)
+        self.pool = WorkerPool(
+            "fake_engine",
+            self.size,
+            self.units_per_worker,
+            self.give_up,
+            unit_timeout=self.unit_timeout,
+            start_timeout=self.start_timeout,
+        )
         await self.pool.start()
 
     async def asyncTearDown(self) -> None:
@@ -135,6 +144,16 @@ class OneWorkerTest(PoolTest):
         self.assertEqual(await self.pool.submit(self.job(), "sleep", 0, "ran"), "ran")
         self.assertEqual(self.gave_up, 0)
 
+    async def test_a_cancelled_requests_unit_is_not_requeued(self) -> None:
+        os.kill(await self.pool.submit(self.job(), "pid"), signal.SIGKILL)
+        await asyncio.sleep(0.5)
+        job = self.job()
+        self.pool.submit(job, "sleep", 0, "cancelled")
+        self.pool.cancel(job)
+        await self.workers_ready()
+        await self.pool.submit(self.job(), "sleep", 0, "after")
+        self.assertNotIn("sleep:cancelled", self.ran())
+
     async def test_a_lone_worker_is_never_replaced(self) -> None:
         pids = {await self.pool.submit(self.job(), "pid") for _ in range(10)}
         self.assertEqual(len(pids), 1)
@@ -147,6 +166,35 @@ class OneWorkerTest(PoolTest):
         await asyncio.sleep(1)
         self.assertEqual(self.ran().count("sleep:cancelled"), 1)
         self.assertTrue(all(unit.cancelled() for unit in units[1:]))
+
+
+class StuckWorkerTest(PoolTest):
+    unit_timeout = 1.0
+    start_timeout = 1.0
+
+    async def test_a_worker_stuck_on_a_unit_is_killed_and_replaced(self) -> None:
+        started = time.perf_counter()
+        with self.assertRaises(WorkerCrashed):
+            await self.pool.submit(self.job(), "sleep", 30)
+        self.assertLess(time.perf_counter() - started, 5)
+        await self.workers_ready()
+        self.assertEqual(await self.pool.submit(self.job(), "sleep", 0, "ok"), "ok")
+
+    async def test_replacements_that_never_finish_starting_count_as_failed(self) -> None:
+        flag = Path(self.log.name + ".hang")
+        os.environ["FAKE_INIT_HANG"] = str(flag)
+        self.addCleanup(os.environ.pop, "FAKE_INIT_HANG")
+        self.addCleanup(flag.unlink, missing_ok=True)
+        retry, pool_module.RESPAWN_RETRY_SECONDS = pool_module.RESPAWN_RETRY_SECONDS, 0.05
+        self.addCleanup(setattr, pool_module, "RESPAWN_RETRY_SECONDS", retry)
+        flag.touch()
+        with self.assertRaises(WorkerCrashed):
+            await self.pool.submit(self.job(), "crash")
+        for _ in range(200):
+            if self.gave_up:
+                break
+            await asyncio.sleep(0.05)
+        self.assertEqual(self.gave_up, 1)
 
 
 class RecyclingTest(PoolTest):
