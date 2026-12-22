@@ -465,8 +465,12 @@ const REPLAY_RULES: ReplayRule[] = [
     fix: 'Write CREATE {kind} IF NOT EXISTS.',
   },
   {
-    pattern: new RegExp(String.raw`\bCREATE (FUNCTION|PROCEDURE|VIEW|TRIGGER) ${TABLE_NAME}`, 'gi'),
+    pattern: new RegExp(String.raw`\bCREATE (FUNCTION|PROCEDURE|VIEW) ${TABLE_NAME}`, 'gi'),
     fix: 'Write CREATE OR REPLACE {kind}.',
+  },
+  {
+    pattern: new RegExp(String.raw`\bCREATE (?:CONSTRAINT )?(TRIGGER) ${TABLE_NAME}`, 'gi'),
+    fix: 'Precede it with DROP TRIGGER IF EXISTS on its table, or write CREATE OR REPLACE TRIGGER (a CONSTRAINT TRIGGER has no OR REPLACE).',
   },
   {
     pattern: new RegExp(String.raw`\bDROP (${DROPPABLE}|COLUMN)\b(?! IF EXISTS\b)`, 'gi'),
@@ -480,10 +484,37 @@ const DROP_IF_EXISTS = new RegExp(
   'gi'
 )
 
-/** An object's kind and schema-qualified name. */
-function objectKey(kind: string, name: string): string {
-  return `${kind.toUpperCase()} ${qualifiedName(name)}`
+const ALTER_TABLE = new RegExp(
+  String.raw`\bALTER TABLE (?:IF EXISTS )?(?:ONLY )?${TABLE_NAME}`,
+  'gi'
+)
+const ON_TABLE = new RegExp(String.raw`\bON ${TABLE_NAME}`, 'i')
+
+/**
+ * The identity a `DROP … IF EXISTS` and a later create share: the object's kind and qualified name,
+ * plus its table for a constraint or trigger, whose names are only unique per table. A function or
+ * procedure has none, since an overload drop need not match the create; `OR REPLACE` is its fix.
+ */
+function objectKey(s: string, match: RegExpMatchArray): string | null {
+  const [, rawKind, name] = match
+  const kind = rawKind.toUpperCase()
+  if (kind === 'FUNCTION' || kind === 'PROCEDURE') return null
+  const at = match.index ?? 0
+  const table =
+    kind === 'CONSTRAINT'
+      ? [...s.slice(0, at).matchAll(ALTER_TABLE)].at(-1)?.[1]
+      : kind === 'TRIGGER'
+        ? s.slice(at).match(ON_TABLE)?.[1]
+        : undefined
+  return `${kind} ${qualifiedName(name)} ${table ? qualifiedName(table) : ''}`
 }
+
+/**
+ * An `IF` branch guarded by an existence check (`IF NOT EXISTS (SELECT …) THEN … END IF`,
+ * `IF to_regtype(…) IS NULL THEN …`), as a DO block writes one.
+ */
+const GUARDED_BRANCH =
+  /(?<=(?:;|\bBEGIN|\bTHEN|\bELSE|\bLOOP) )IF\b[^;]*?(?:\bEXISTS ?\(|\bto_reg\w+ ?\()[^;]*?\bTHEN\b.*?\bEND IF\b/gi
 
 const REPLAY_REASON =
   'A COMMIT; in this migration or an earlier new one ends the migration transaction, so a failed run replays this file from the top (see packages/db/scripts/migrate.ts), and this statement fails the second time.'
@@ -491,24 +522,29 @@ const REPLAY_REASON =
 /**
  * Statements that cannot run twice (see the header of packages/db/scripts/migrate.ts). A create
  * is safe when the same file dropped that object with `IF EXISTS` first, and `dropped` collects
- * those drops as statements are read. A DO block with an existence check (`IF [NOT] EXISTS (…)`,
- * `to_regclass(…)`) or an exception handler counts as guarded as a whole. A function body runs only
- * when called, so only the definition is checked.
+ * those drops as statements are read. In a DO block, a branch guarded by an existence check is
+ * skipped, and an exception handler guards the whole block. A function body runs only when called,
+ * so only the definition is checked.
  */
 function replayMatches(sql: string, dropped: Set<string>): RawMatch[] {
   let s = executableSql(sql).replace(/\s+/g, ' ').trim()
   if (/^DO\b/i.test(s)) {
-    if (/\bIF (?:NOT )?EXISTS ?\(|\bto_reg\w+ ?\(|\bEXCEPTION WHEN\b/i.test(s)) return []
+    if (/\bEXCEPTION WHEN\b/i.test(s)) return []
+    s = s.replace(GUARDED_BRANCH, ' ')
   } else if (/^CREATE (?:OR REPLACE )?(?:FUNCTION|PROCEDURE)\b/i.test(s)) {
     s = s.replace(/\$(\w*)\$[\s\S]*?\$\1\$/g, ' ')
   }
-  for (const [, kind, name] of s.matchAll(DROP_IF_EXISTS)) dropped.add(objectKey(kind, name))
+  for (const drop of s.matchAll(DROP_IF_EXISTS)) {
+    const key = objectKey(s, drop)
+    if (key) dropped.add(key)
+  }
 
   const matches: RawMatch[] = []
   for (const { pattern, fix } of REPLAY_RULES) {
-    const unsafe = [...s.matchAll(pattern)].find(
-      ([, kind, name]) => name === undefined || !dropped.has(objectKey(kind, name))
-    )
+    const unsafe = [...s.matchAll(pattern)].find((match) => {
+      const key = match[2] === undefined ? null : objectKey(s, match)
+      return key === null || !dropped.has(key)
+    })
     if (!unsafe) continue
     matches.push({
       kind: 'error',

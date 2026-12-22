@@ -339,6 +339,16 @@ describe('migration safety audit', () => {
       'pg_constraint',
     ],
     ['CREATE TYPE', "CREATE TYPE \"job_kind\" AS ENUM ('a', 'b');", 'pg_type'],
+    [
+      'CREATE TYPE in a DO block whose existence check guards something else',
+      "DO $$ BEGIN\n  IF to_regclass('jobs') IS NULL THEN\n    RAISE NOTICE 'no jobs';\n  END IF;\n  CREATE TYPE \"job_kind\" AS ENUM ('a');\nEND $$;",
+      'pg_type',
+    ],
+    [
+      'ADD CONSTRAINT after dropping the same name on another table',
+      'ALTER TABLE "runs" DROP CONSTRAINT IF EXISTS "kind_check";--> statement-breakpoint\nALTER TABLE "jobs" ADD CONSTRAINT "kind_check" CHECK ("kind" <> \'\') NOT VALID;',
+      'pg_constraint',
+    ],
     ['an enum ADD VALUE', 'ALTER TYPE "job_kind" ADD VALUE \'c\';', 'ADD VALUE IF NOT EXISTS'],
     ['CREATE SEQUENCE', 'CREATE SEQUENCE "jobs_seq";', 'CREATE SEQUENCE IF NOT EXISTS'],
     [
@@ -350,6 +360,11 @@ describe('migration safety audit', () => {
       'CREATE TRIGGER',
       'CREATE TRIGGER "jobs_touch" BEFORE UPDATE ON "jobs" FOR EACH ROW EXECUTE FUNCTION "noop"();',
       'CREATE OR REPLACE TRIGGER',
+    ],
+    [
+      'CREATE CONSTRAINT TRIGGER',
+      'CREATE CONSTRAINT TRIGGER "jobs_check" AFTER UPDATE ON "jobs" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "noop"();',
+      'DROP TRIGGER IF EXISTS',
     ],
     [
       'DROP CONSTRAINT',
