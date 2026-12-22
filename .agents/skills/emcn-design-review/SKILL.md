@@ -37,7 +37,7 @@ This codebase uses **emcn**, a custom component library built on Radix UI primit
 
 ## Tokens
 
-Write the tokens in `sim-styling.md` (colour, type, spacing, radii, shadows, z-index) through CSS variables (`text-[var(--text-primary)]`). Flag Tailwind semantics (`text-muted-foreground`), raw colours (`text-gray-500`, `#333`, `rgb(`), `text-[Npx]`, `rounded-[Npx]`, a raw z-index, `--border-1`/`--border-muted` in new code, and `text-small`/`text-base`/`text-md` in touched UI. The exemptions in `sim-styling.md` → "Exemptions" (workflow canvas, auth pages, react-email) are not findings.
+Write the tokens in `sim-styling.md` (colour, type, spacing, radii, shadows, z-index) through CSS variables (`text-[var(--text-primary)]`). Flag Tailwind semantics (`text-muted-foreground`), raw colours (`text-gray-500`, `#333`, `rgb(`), `text-[Npx]`, `rounded-[Npx]`, a raw z-index, `--border-1`/`--border-muted` in new code, and `text-small`/`text-base` in touched UI (13px control type is `text-control`). The exemptions in `sim-styling.md` → "Exemptions" (workflow canvas, auth pages, react-email) are not findings.
 
 ## Buttons and chips
 
@@ -57,11 +57,11 @@ Use `ChipConfirmModal` (title "Delete/Remove {item type}", `confirm={{ label, on
 
 ## Icons
 
-16px (`size-4` / `size-[16px]`) in `--text-icon`, 8px (`gap-2`) from the label; 14px inside a 24px control or a badge. `size-*`, never `h-N w-N`.
+16px (`size-4` / `size-[16px]`) in `--text-icon`, 6px (`gap-1.5`) from the label in a chip or button and 8px (`gap-2`) in a menu or list row; 14px inside a 24px control or a badge. `size-*`, never `h-N w-N`.
 
 ## States
 
-Hover fills the background and leaves ink alone; selected holds `--surface-active`; focus is the one keyboard ring (`focusRingClass`, or `focusRingOutsetClass` on a switch, checkbox or thumb) and none on text fields; disabled is `opacity-50` with `cursor-not-allowed`; destructive rests quiet and turns red on hover. Flag any surface whose hover, focus, disabled, empty, loading or error look differs from its siblings.
+Hover fills the background and leaves ink alone; selected holds `--surface-active`; focus is the one keyboard ring (`focusRingClass`, or `focusRingOutsetClass` on a switch, checkbox or thumb) and none on text fields; disabled is `opacity-40` with `cursor-not-allowed`; destructive rests quiet and turns red on hover. Flag any surface whose hover, focus, disabled, empty, loading or error look differs from its siblings.
 
 ## Mobile
 

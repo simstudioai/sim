@@ -14,8 +14,8 @@ The style system is the tokens in `apps/sim/app/_styles/globals.css` and the com
 
 | Need | The one form |
 |---|---|
-| Action button | `Chip` / `ChipLink` (bare by default; `primary` only for a dialog's main action or a form's own submit). `size='sm'` is the 24px small control; `iconOnly` (with `aria-label`) is a square icon chip; `edge='start'`/`'end'` lines a bare text chip's label up with the content edge (never a hand-written `-ml-2`) |
-| Icon-only toolbar button | `Button variant='quiet'` (or `ghost` where the surface owns hover) at `size='icon'` (30px) or `size='icon-sm'` (24px) |
+| Action button | `Chip` / `ChipLink` (bare by default; `primary` only for a dialog's main action or a form's own submit). The button-like variants (`primary`, `destructive`, `border-shadow`, `outline`, `border`) are the 32px button with a 13px label; a bare action beside one passes `size='md'`. `size='sm'` is the 24px small control; `iconOnly` (with `aria-label`) is a square icon chip; `edge='start'`/`'end'` lines a bare text chip's label up with the content edge (never a hand-written `-ml-2`) |
+| Icon-only toolbar button | `Button variant='quiet'` (or `ghost` where the surface owns hover) at `size='icon'` (28px, round) or `size='icon-sm'` (24px, round) |
 | Label, status, tag | `Badge`: `gray` (default) for neutral metadata, a colour + `dot` for status, `mono` / `field` / `workflow` / `brand` for content tags. One size |
 | Select, filter, picker | `ChipDropdown` (`multiple`, `searchable`, `groups`); `ChipCombobox` only for typed search over large, async or virtualized sets |
 | Date / time | `ChipDatePicker` / `ChipTimePicker` |
@@ -89,21 +89,36 @@ setWidth: (width) => {
 
 One family: Geist (`font-sans`; `font-season` and `font-body` resolve to it), Geist Mono for code. Never name another font.
 
-The platform uses four sizes: `text-caption` 12px (section and menu headers, a row's second line, timestamps, hints, errors, small buttons; pair `leading-[18px]` on a row's detail line), `text-sm` 14px (everything else: buttons, rows, body, labels, inputs, menu items, chat), `text-lg` 18px (dialog titles, `font-medium tracking-[-0.02em]`, owned by `ChipModal`), `text-2xl` 24px (page headers, `pageHeadingClassName`). The scale in `globals.css` also keeps `text-micro` 10px, `text-xs` 11px, `text-small` 13px, `text-base` 15px and `text-md` 16px for dense chrome that already uses them; new and touched UI moves to the four sizes (`text-small` → `text-sm` for a label or title, `text-caption` for a secondary line).
+The platform uses five sizes:
+
+| Size | Where |
+|---|---|
+| `text-caption` 12px | a row's second line (`leading-4`), timestamps, hints, errors, badges, tooltips, menu group headings, the sidebar's section headers, small buttons |
+| `text-control` 13/18 | button labels (`Chip` `md`, `Button`), menu items, a list row's title (medium), a settings row's description, a dialog field's label (medium) |
+| `text-sm` 14px | body, labels, field values, sidebar and chip rows, chat; prose paragraphs (chat, a dialog's description, the composer) take `leading-body` (22px) |
+| `text-lg` 18/28 | dialog titles, `font-medium tracking-[-0.01em]`, owned by `ChipModal` |
+| `text-2xl` 24/32 | page headers, `pageHeadingClassName` |
+
+`text-md` 16px is kept for the iOS no-zoom input floor and a settings card's section title (16/24 medium). The scale also keeps `text-micro` 10px, `text-xs` 11px (a tooltip's shortcut keys), `text-small` 13px and `text-base` 15px for dense chrome that already uses them; new and touched UI moves `text-small` to `text-control` (same size, the control's 18px leading).
 
 | Spacing | Value | Where |
 |---|---|---|
-| `gap-0.5` | 2px | rows in a list or menu, toolbar buttons, a title over its detail |
-| `gap-2` | 8px | icon ↔ label in every control, a header ↔ its content, labelled buttons side by side |
-| `gap-4` | 16px | between sections, and between fields in a `ChipModalBody` |
+| `gap-0.5` | 2px | rows in a list or menu, toolbar buttons |
+| `gap-1` | 4px | a list row's title over its detail |
+| `gap-1.5` | 6px | icon ↔ label in a chip or button |
+| `gap-2` | 8px | icon ↔ label in a menu row or list row, a header ↔ its content, labelled buttons side by side, a field's label ↔ control |
+| `gap-4` | 16px | between sections |
+| `gap-5` | 20px | between fields in a `ChipModalBody` |
 | `gap-8` | 32px | between page blocks (header, tabs, content) and chat turns |
-| `p-2` / `px-2` | 8px | inside every button and row |
+| `p-2` / `px-2` | 8px | inside a chip, row or menu item; `px-2.5` (10px) inside a 32px button |
 | `p-1` | 4px | inside menus and popovers |
-| `p-4` | 16px | dialogs |
+| `p-6` | 24px | dialogs (header, body and footer inset, owned by `ChipModal`) |
 
-Radii: `rounded-sm` 4px (24px controls), `rounded-md` and `rounded-lg` 6px (controls, rows, inputs, tags), `rounded-xl` 10px (menus, popovers, tooltips), `rounded-2xl` 16px (dialogs, cards), `rounded-full` (avatars, dots, round composer buttons). Shadows: `shadow-subtle` (a control raised off its track), `shadow-medium` (menus, popovers), `shadow-overlay` (dialogs), `shadow-ambient` (the composer), `shadow-card`. Z-index: `--z-dropdown`, `--z-toast`, `--z-modal`, `--z-popover`, `--z-tooltip`, `--z-takeover`, `--z-shell-gate`, never a raw number.
+Radii: `rounded-md` 6px (an item: menu rows, tooltips, tags, 24px controls), `rounded-lg` 8px (a control: buttons, chips, fields, triggers, list rows), `rounded-xl` 10px (menus, popovers), `rounded-card` 12px (a settings card), `rounded-2xl` 16px (dialogs, panels), `rounded-composer` 20px (the chat composer), `rounded-full` (icon-only buttons, avatars, dots, switches). `rounded-sm` 4px survives only in dense chrome. Shadows: `shadow-subtle` (a control raised off its track: the secondary button, a switch thumb), `shadow-medium` (menus, popovers), `shadow-overlay` (dialogs), `shadow-tooltip` (tooltips), `shadow-ambient` (the composer), `shadow-card`.
 
-Icons are 16px (`size-4` or `size-[16px]`) in `--text-icon` with an 8px (`gap-2`) gap to their label; 14px (`size-[14px]`) inside a 24px control or a badge. Equal height and width is `size-*`, never `h-N w-N`.
+Control heights: 32px a button (`Chip` `md`, text `Button`), 30px a chip, field, trigger or menu row, 28px an icon button (`Button size='icon'`) or menu heading, 24px the compact control (`size='sm'` / `icon-sm`), 22px a status badge. Z-index: `--z-dropdown`, `--z-toast`, `--z-modal`, `--z-popover`, `--z-tooltip`, `--z-takeover`, `--z-shell-gate`, never a raw number.
+
+Icons are 16px (`size-4` or `size-[16px]`) in `--text-icon`, 6px (`gap-1.5`) from their label in a chip or button and 8px (`gap-2`) in a menu or list row; 14px (`size-[14px]`) inside a 24px control or a badge. Equal height and width is `size-*`, never `h-N w-N`.
 
 ## States
 
@@ -111,8 +126,8 @@ Icons are 16px (`size-4` or `size-[16px]`) in `--text-icon` with an 8px (`gap-2`
 |---|---|
 | Hover | the background takes `--surface-hover` (`tint-hover` over an opaque fill); text and icon ink stay put |
 | Selected / open | `--surface-active` (`Chip active`, `tint-active`), held through hover |
-| Focus | one keyboard ring on every button-like control (chips, buttons, tabs, segments, rows): `focusRingClass` (2px `--brand-blue`, inset), or `focusRingOutsetClass` on a switch, checkbox or slider thumb. emcn components apply it; a hand-rolled control imports it. Text fields show no ring: the caret marks focus |
-| Disabled | `opacity-50` with `cursor-not-allowed`, applied by the component. Never a page-level opacity |
+| Focus | one keyboard ring on every button-like control (chips, buttons, tabs, segments, rows): `focusRingClass` (2px `--focus-ring`, inset: 30% ink light, the accent dark), or `focusRingOutsetClass` on a switch, checkbox or slider thumb. emcn components apply it; a hand-rolled control imports it, never an `outline-[var(--brand-blue)]` of its own. Text fields show no ring: the caret marks focus |
+| Disabled | `opacity-40` with `cursor-not-allowed`, applied by the component. Never a page-level opacity |
 | Destructive | rests like its neighbours and turns red on a 10% red tint only on hover (`DESTRUCTIVE_HOVER_CLASS`, `DropdownMenuItem variant='destructive'`); solid `--destructive-fill` (white text) only as a dialog's confirm or a `destructive` chip |
 | Loading | a section or list renders nothing, not even its header, until its first load settles; a whole page or view shows `LoadingStatus`; a pending control shows `Spinner`. No skeletons |
 | Empty | one muted line where the first row would be; no centred box, no illustration, no primary action (the header has it) |
@@ -136,15 +151,15 @@ A scroll region that can hide rows past an edge uses `useScrollEdges` with `scro
 
 Three steps, Tailwind's stock scale, nothing else: **`font-normal` (400)**, **`font-medium` (500)**, **`font-semibold` (600)**. 400 is the document default, so body text, chip labels, sidebar items, and headings carry **no weight class at all** — they inherit. Reach for a class only to step *up* from body.
 
-Never write an arbitrary weight (`font-[380]`, `font-[450]`, …) or a `--font-weight-*` variable, and never set `fontWeight` in an inline `style`: values clustered between the three steps do not read as hierarchy. Off-scale values are acceptable only where the design system cannot reach — react-email templates, which email clients render without CSS variables.
+Control type is 13px at 400: the platform file defines a 450 control weight, but none of its controls use it. Never write an arbitrary weight (`font-[380]`, `font-[450]`, …) or a `--font-weight-*` variable, and never set `fontWeight` in an inline `style`: values clustered between the three steps do not read as hierarchy. Off-scale values are acceptable only where the design system cannot reach — react-email templates, which email clients render without CSS variables.
 
 Headings inherit their weight. Tailwind preflight resets `h1`–`h6` to `font-weight: inherit`, so an `<h1>` is 400 unless you say otherwise — that is the intended look, not a bug to patch.
 
 ## Color Tokens
 
-Two text inks and one icon ink: body `--text-primary` (`--text-body` is the same value) for values, labels, row titles and headings; muted `--text-muted` for placeholders, descriptions, section headers, timestamps and a row's detail line (`--text-secondary`, `--text-tertiary` and `--text-subtle` resolve to the muted ink: write `--text-muted` in new code); icons `--text-icon`; text on a primary fill `--text-inverse`.
+Two text inks and one icon ink: body `--text-primary` (80% black, `#3b3b3b`, light; `#e6e6e6` dark; `--text-body` is the same value) for values, labels, row titles and headings; muted `--text-muted` (60% black, `#6c6c6c`; `#b0b0b0` dark) for placeholders, descriptions, timestamps and a row's detail line (`--text-secondary`, `--text-tertiary` and `--text-subtle` resolve to the muted ink: write `--text-muted` in new code); icons `--text-icon`; text on a primary fill `--text-inverse`.
 
-Surfaces: page `--bg`; resting tint (tags, cards, inputs) `--surface-5` light / `--surface-4` dark; popups (menus, popovers, dialogs, toasts) `--surface-popup`; primary fill `--surface-primary` / `--surface-primary-hover`; hover `--surface-hover` and selected `--surface-active` (translucent, so they show on a tinted card). Lines `--border` only (`--border-1` and `--border-muted` are legacy aliases resolving to it). Accent, links, unread dot, focus and progress `--brand-blue` (`--brand-accent`, `--success` and `--text-success` are the same blue outside the workflow canvas); `--selection` stays the interactive highlight. Error `--text-error`, warning `--warning`. Status tints come from `Badge` and the `--badge-*` families, never a hand-picked colour. A switch's off track is `--switch-unchecked`, its on track `--switch-checked`. A solid destructive fill is `--destructive-fill`.
+Surfaces: page `--bg`; a field or secondary button `--surface-2` (white light, `#1c1c1c` dark); resting tint (a segmented track, a source chip) `--surface-5` light / `--surface-4` dark; popups (menus, popovers, dialogs, toasts) `--surface-popup`; primary fill `--surface-primary` / `--surface-primary-hover` (`#3b3b3b` → `#0a0a0a` light, `#e6e6e6` → `#d4d4d4` dark); hover `--surface-hover` and selected `--surface-active` (translucent, so they show on a tinted card); tooltips `--tooltip-bg` / `--tooltip-text`. Lines: `--border` (6% black light) for dividers, cards and section rules; `--border-control` (12% black light) for the edge of a control or popup (fields, outlined and secondary buttons, checkboxes, menus, popovers, dialogs, toasts). Dark mode draws both at `#383838`. `--border-1` and `--border-muted` are legacy aliases of `--border`. Accent, links, unread dot and progress `--brand-blue` (`--brand-accent`, `--success` and `--text-success` are the same blue outside the workflow canvas); `--selection` stays the interactive highlight. Error `--text-error`, warning `--warning`. Status tints come from `Badge` and the `--badge-*` families, never a hand-picked colour. A switch's off track is `--switch-unchecked`, its on track `--switch-checked`, its thumb `--switch-thumb` / `--switch-thumb-checked`. A solid destructive fill is `--destructive-fill`.
 
 ## Exemptions
 
@@ -156,9 +171,9 @@ Only these surfaces keep their own palette:
 
 ### Line weight
 
-Neutral border geometry comes from `--border-width`: `1px` by default, dropping to `0.5px` under `@media (min-resolution: 2dppx)` so hidpi displays get a true hairline. Tailwind's `border*` and `divide-*` utilities resolve through it, as do `h-px`/`w-px` — the `px` key is overridden on **`spacing`**, not on `width`/`height`, so a hairline and the `-right-px`/`inset-px` offsets that position it stay in agreement.
+Every neutral line is one CSS pixel (`--border-width: 1px`), as the platform draws it; only the workflow canvas keeps a `0.5px` hairline on hidpi displays. Tailwind's `border*` and `divide-*` utilities resolve through it, as do `h-px`/`w-px` — the `px` key is overridden on **`spacing`**, not on `width`/`height`, so a line and the `-right-px`/`inset-px` offsets that position it stay in agreement.
 
-**Tune line weight on `--border`, never on `--border-width`.** Browsers floor a border to whole device pixels, so on a 2dppx display every value in `(0, 1px)` collapses to the same single-pixel hairline and the next drawable step is a full `1px` — double. Width has exactly one usable position; perceived weight is a color property. Light mode gains weight by darkening `--border`, dark mode by lightening it.
+**Line weight is a colour, never a width.** A divider is `--border` (6%), a control's or popup's edge `--border-control` (12%); both are translucent in light mode, so a line keeps its weight on a tinted band.
 
 Draw a line with a real `border-*` utility. Never hand-roll one as `shadow-[inset_0_-1px_0_…]` — box-shadow has its own width and cannot follow the token, so such a line silently renders at double weight against every neighbor. Use an explicit numeric width (or a `ring`/`outline`) only when the line is intentionally emphasized, e.g. focus and selection affordances.
 
@@ -182,11 +197,11 @@ Layout/sizing ONLY: `flex-1`, `w-full`, `w-[Npx]`, `min-w-0`, `max-w-*`, margins
 
 ### Form / chip-modal layout rhythm
 
-- **Field row** = `ChipModalField`: label↔control `gap-[9px]`, field gutter `px-2` (`px-0` when `flush`). Title = `Label` at `text-sm` (14px), primary ink, normal weight; hint/error at `text-caption` (12px).
-- **Modal body** (`ChipModalBody`): `gap-4` between fields, padding `px-2 pt-4 pb-4.5`.
-- **Header/footer**: horizontal gutter `px-4` (header `pt-4`; footer `px-4 pt-2 pb-2` on the popup surface).
-- **Every body field MUST be a `ChipModalField`** — NEVER hand-roll a field row (raw `<div>` + hand-rolled `<p>`/`<label>` title + bare `ChipInput`/`ChipTextarea`). WHY: body `px-2` + field `px-2` = effective `px-4`, exactly matching the `px-4` header/footer. A hand-rolled row skips the field gutter, sits at `px-2`, and is visibly misaligned. Inline errors go through the `error` prop, not a hand-rolled `<p>`.
-- **Uncovered controls** (`ChipCombobox`, `ChipDropdown`, `ChipDatePicker`, `ChipTimePicker`, `ChipButtonGroup`, arbitrary JSX) → `ChipModalField type='custom'` with a `title`. It still applies the `px-2` gutter and renders the canonical `Label`, so it stays aligned. Never drop such a control into a raw `<div>`, and never add a body-level wrapper `<div>` with a custom `gap-*` that fights `gap-4`.
+- **Field row** = `ChipModalField`: label↔control `gap-2` (8px), field gutter `px-2` (`px-0` when `flush`). Title = `Label` at `text-control` (13px), primary ink, medium weight; hint/error at `text-caption` (12px).
+- **Modal body** (`ChipModalBody`): `gap-5` (20px) between fields, padding `px-4 pt-6 pb-6`.
+- **Header/footer**: horizontal gutter `px-6` (header `pt-6`; footer `px-6 pb-6` on the popup surface), no dividing line: 24px of space separates each from the body.
+- **Every body field MUST be a `ChipModalField`** — NEVER hand-roll a field row (raw `<div>` + hand-rolled `<p>`/`<label>` title + bare `ChipInput`/`ChipTextarea`). WHY: body `px-4` + field `px-2` = effective `px-6`, exactly matching the `px-6` header/footer. A hand-rolled row skips the field gutter, sits at `px-4`, and is visibly misaligned. Inline errors go through the `error` prop, not a hand-rolled `<p>`.
+- **Uncovered controls** (`ChipCombobox`, `ChipDropdown`, `ChipDatePicker`, `ChipTimePicker`, `ChipButtonGroup`, arbitrary JSX) → `ChipModalField type='custom'` with a `title`. It still applies the `px-2` gutter and renders the canonical `Label`, so it stays aligned. Never drop such a control into a raw `<div>`, and never add a body-level wrapper `<div>` with a custom `gap-*` that fights `gap-5`.
 - **Page section rhythm** (integrations/skills/settings): muted `text-sm` label, the body 8px below it, no divider; sections stacked `gap-8` (the platform's 32px block gap). Reuse `SettingsSection` (`app/workspace/[workspaceId]/settings/components/settings-section/settings-section.tsx`) rather than re-deriving it.
 
-When a standalone labeled field outside a `ChipModal` needs the same look (e.g. `SkillImport`), match the field rhythm by hand: `flex flex-col gap-[9px]`, muted label, `ChipInput`/`ChipTextarea` control, `text-caption` error below.
+When a standalone labeled field outside a `ChipModal` needs the same look (e.g. `SkillImport`), match the field rhythm by hand: `flex flex-col gap-2`, a `text-control font-medium` label, `ChipInput`/`ChipTextarea` control, `text-caption` error below.
