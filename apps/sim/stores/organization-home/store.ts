@@ -1,5 +1,6 @@
 'use client'
 
+import { omit } from '@sim/utils/object'
 import { create } from 'zustand'
 import { devtools, persist } from 'zustand/middleware'
 import { registerUserDataReset } from '@/stores/user-data-reset-registry'
@@ -42,11 +43,7 @@ export const useOrganizationHomeStore = create<OrganizationHomeState>()(
         calendarPicks: {},
         setCalendarPick: (viewer, credentialId, calendarId) =>
           set((state) => {
-            const others = Object.fromEntries(
-              Object.entries(state.calendarPicks[viewer] ?? {}).filter(
-                ([id]) => id !== credentialId
-              )
-            )
+            const others = omit(state.calendarPicks[viewer] ?? {}, [credentialId])
             return {
               calendarPicks: {
                 ...state.calendarPicks,
