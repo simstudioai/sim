@@ -6,7 +6,7 @@ import { createDeferred } from '@sim/testing/helpers/deferred'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/client', () => authClientMock)
 
@@ -85,18 +85,11 @@ function renderProvider(): Harness {
 }
 
 /**
- * Flush pending work inside an act() boundary. Drains the microtask queue and
- * then yields one macrotask tick, so React Query's notifyManager (which can
- * schedule observer notifications on a timer) and any deferred renders settle
- * deterministically — microtask-only flushing raced the query→render update.
+ * Flush pending work inside an act() boundary. Runs the timers that are due as well as the
+ * microtask queue, because React Query's notifyManager schedules observer notifications on a timer.
  */
 async function flush() {
-  await act(async () => {
-    await Promise.resolve()
-    await Promise.resolve()
-    await Promise.resolve()
-    await new Promise<void>((resolve) => setTimeout(resolve, 0))
-  })
+  await act(async () => vi.advanceTimersByTimeAsync(0))
 }
 
 /** Repeatedly flush until `predicate` holds or the budget runs out. */
@@ -119,9 +112,14 @@ function isUpgradeCall(arg: unknown): boolean {
 
 describe('SessionProvider', () => {
   beforeEach(() => {
+    vi.useFakeTimers()
     mockListOrganizations.mockResolvedValue({ data: [], error: null })
     mockSetActive.mockResolvedValue({ data: null, error: null })
     setSearch('')
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('does not auto-select an organization for an external-only user during recovery', async () => {
@@ -241,6 +239,7 @@ describe('SessionProvider', () => {
     invalidateSpy.mockRestore()
     h.unmount()
   })
+
   it('notices another person on the next focus, and keeps the session when that read fails', async () => {
     const refocus = () => {
       focusManager.setFocused(false)
