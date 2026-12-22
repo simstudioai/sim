@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { readGmail } from '@/lib/knowledge/live/google'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
@@ -114,6 +114,31 @@ describe('Gmail conversation reads', () => {
       await expect(readGmail(client, 'anchor', readOptions())).rejects.toThrow()
     }
   )
+
+  it('reads sibling bodies concurrently and keeps them in date order', async () => {
+    const messages = [
+      message('anchor', 0),
+      ...[1, 2, 3, 4].map((minute) => message(`reply${minute}`, minute)),
+    ]
+    const inner = mailbox(messages)
+    const held: (() => void)[] = []
+    const client: NativeClient = {
+      ...inner,
+      async json(path, request) {
+        if (request?.query?.format === 'full' && !path.endsWith('/anchor'))
+          await new Promise<void>((resolve) => held.push(resolve))
+        return inner.json(path, request)
+      },
+    }
+    const reading = readGmail(client, 'anchor', readOptions())
+    await vi.waitFor(() => expect(held).toHaveLength(4))
+    for (const release of held.reverse()) release()
+    const { content } = await reading
+
+    const positions = messages.map(({ id }) => content.indexOf(`Evidence from ${id}.`))
+    expect(positions.every((position) => position >= 0)).toBe(true)
+    expect(positions).toEqual([...positions].sort((left, right) => left - right))
+  })
 
   it('keeps the requested message when conversation context exceeds the body budget', async () => {
     const messages = Array.from({ length: 12 }, (_, index) => message(`mail${index}`, index))

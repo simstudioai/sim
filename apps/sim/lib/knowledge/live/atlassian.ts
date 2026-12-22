@@ -65,8 +65,10 @@ function noAccessibleSite(message: string): NativeSearchError {
 
 function issue(row: Record<string, unknown>, cloudId: string, site: string): NativeDocument {
   const fields = object(row.fields)
+  const projectKey = string(object(fields.project).key)
   return {
     id: string(row.key),
+    ...(projectKey ? { accessMetadata: { projectKey } } : {}),
     container: cloudId,
     title: `${string(row.key)}: ${string(fields.summary)}`,
     url: `${site}/browse/${segment(string(row.key))}`,
@@ -338,6 +340,7 @@ export async function searchAtlassian(
                 'creator',
                 ...(input.contributors ? ['reporter', 'assignee'] : []),
                 'status',
+                'project',
               ],
               ...(input.native?.cursor && single ? { nextPageToken: input.native.cursor } : {}),
             },

@@ -14,6 +14,8 @@ import { mcpService } from '@/lib/mcp/service'
 import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
 import type { McpTool } from '@/lib/mcp/types'
 
+const BEFORE_SEND_CHECK_REUSE_MS = 1_000
+
 export interface ManagedSearchMcpClient {
   call(name: string, args: Record<string, unknown>): Promise<unknown>
   /** The connected MCP server, for providers whose links follow the configured host. */
@@ -103,8 +105,28 @@ export async function createManagedSearchMcpClient(
         'mcp_schema_incompatible'
       )
   }
+  let checking: Promise<void> | undefined
+  let checkedSince = Number.NEGATIVE_INFINITY
+  const check = () => {
+    const startedAt = Date.now()
+    const current = loadCurrent().then(() => {
+      checkedSince = Math.max(checkedSince, startedAt)
+    })
+    checking = current
+    const settle = () => {
+      if (checking === current) checking = undefined
+    }
+    current.then(settle, settle)
+    return current
+  }
+  /**
+   * A call about to be sent joins a check already in flight, or one begun under a second ago, so
+   * concurrent calls share one connection lookup. Every answer still gets its own fresh check.
+   */
+  const checkBeforeSend = () =>
+    checking ?? (Date.now() - checkedSince < BEFORE_SEND_CHECK_REUSE_MS ? undefined : check())
   const send = async (name: string, args: Record<string, unknown>) => {
-    await loadCurrent()
+    await checkBeforeSend()
     return session.callTool({ name, arguments: args }, { signal: requestSignal, timeoutMs: 10_000 })
   }
   const budget = 12 * Math.min(4, Math.max(1, searches))
@@ -151,7 +173,7 @@ export async function createManagedSearchMcpClient(
             requireCompatible(name, args)
           }
           const result = await sent
-          await loadCurrent()
+          await check()
           try {
             return managedMcpPayload(result, label)
           } catch (error) {
