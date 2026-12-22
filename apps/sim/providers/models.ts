@@ -7030,6 +7030,16 @@ export const EMBEDDING_MODEL_PRICING: Record<string, ModelPricing> = {
     output: 0.0,
     updatedAt: '2026-08-05',
   },
+  'pplx-embed-v2-context-0.6b': {
+    input: 0.02, // $0.02 per 1M text tokens
+    output: 0.0,
+    updatedAt: '2026-12-21',
+  },
+  'pplx-embed-v2-context-9b': {
+    input: 0.12, // $0.12 per 1M text tokens
+    output: 0.0,
+    updatedAt: '2026-12-21',
+  },
   'pplx-embed-v1-0.6b': {
     input: 0.004, // $0.004 per 1M tokens
     output: 0.0,

@@ -1,8 +1,20 @@
 import { l2Normalize } from '@/lib/embeddings/normalize'
-import type { EmbeddingAdapterFactory } from '@/lib/embeddings/types'
+import type { EmbeddingAdapterFactory, EmbeddingTaskType } from '@/lib/embeddings/types'
 
 /** Perplexity's embeddings endpoint accepts at most 512 inputs per request. */
 const PERPLEXITY_MAX_ITEMS_PER_REQUEST = 512
+
+/**
+ * The v2 models accept only `query` and `document`. The catalog offers no other
+ * task type for them, so the rest map to `document`.
+ */
+const PERPLEXITY_INPUT_TYPES: Record<EmbeddingTaskType, 'query' | 'document'> = {
+  document: 'document',
+  query: 'query',
+  similarity: 'document',
+  classification: 'document',
+  clustering: 'document',
+}
 
 interface PerplexityEmbeddingResponse {
   data: Array<{ embedding: string; index: number }>
@@ -15,11 +27,13 @@ interface PerplexityEmbeddingResponse {
  * integers. It normalizes nonzero vectors and leaves zero vectors unchanged.
  * The dot product of two normalized nonzero vectors equals the cosine
  * similarity of the decoded vectors. Each index must occur once so the adapter
- * can restore input order. These v1 models do not use `taskType`.
+ * can restore input order. The v2 models require `input_type`, so the adapter
+ * sends one for them. The v1 models take no `input_type`, so the adapter leaves
+ * it out.
  */
 export const createPerplexityAdapter: EmbeddingAdapterFactory = ({ modelName, apiKey }) => ({
   maxItemsPerRequest: PERPLEXITY_MAX_ITEMS_PER_REQUEST,
-  buildRequest: ({ inputs, dimensions }) => ({
+  buildRequest: ({ inputs, taskType, dimensions }) => ({
     apiUrl: 'https://api.perplexity.ai/v1/embeddings',
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -30,6 +44,9 @@ export const createPerplexityAdapter: EmbeddingAdapterFactory = ({ modelName, ap
     body: {
       model: modelName,
       input: inputs,
+      ...(modelName.startsWith('pplx-embed-v2-') && {
+        input_type: PERPLEXITY_INPUT_TYPES[taskType],
+      }),
       encoding_format: 'base64_int8',
       ...(dimensions !== undefined && { dimensions }),
     },

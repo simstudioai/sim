@@ -184,7 +184,39 @@ export const EMBEDDING_MODELS: Record<string, EmbeddingModelInfo> = {
     maxInputTokens: 8192,
     kbEligible: false,
   },
-  /** The v1 models accept `dimensions` in multiples of 8 from 128 up to the native size. */
+  /**
+   * The v2 models require `input_type`, so they offer only the two task types
+   * Perplexity accepts: `document` and `query`. The 0.6b model emits 1024
+   * dimensions only. The 9b model emits 2048 or 1024, and its 1024 output
+   * shares the 0.6b embedding space.
+   */
+  'pplx-embed-v2-context-0.6b': {
+    provider: 'perplexity',
+    label: 'pplx-embed-v2-context-0.6b',
+    pricingId: 'pplx-embed-v2-context-0.6b',
+    tokenizerProvider: 'perplexity',
+    nativeDimensions: 1024,
+    supportedTaskTypes: ['document', 'query'],
+    maxInputTokens: 32_768,
+    maxTokensPerRequest: PERPLEXITY_MAX_TOKENS_PER_REQUEST,
+    kbEligible: false,
+  },
+  'pplx-embed-v2-context-9b': {
+    provider: 'perplexity',
+    label: 'pplx-embed-v2-context-9b',
+    pricingId: 'pplx-embed-v2-context-9b',
+    tokenizerProvider: 'perplexity',
+    nativeDimensions: 2048,
+    supportedDimensions: [2048, 1024],
+    supportedTaskTypes: ['document', 'query'],
+    maxInputTokens: 32_768,
+    maxTokensPerRequest: PERPLEXITY_MAX_TOKENS_PER_REQUEST,
+    kbEligible: false,
+  },
+  /**
+   * Perplexity phases out the v1 models during 2027. They take no `input_type`
+   * and accept `dimensions` in multiples of 8 from 128 up to the native size.
+   */
   'pplx-embed-v1-0.6b': {
     provider: 'perplexity',
     label: 'pplx-embed-v1-0.6b',
@@ -192,7 +224,7 @@ export const EMBEDDING_MODELS: Record<string, EmbeddingModelInfo> = {
     tokenizerProvider: 'perplexity',
     nativeDimensions: 1024,
     supportedDimensions: [1024, 768, 512, 384, 256, 128],
-    maxInputTokens: 32_000,
+    maxInputTokens: 32_768,
     maxTokensPerRequest: PERPLEXITY_MAX_TOKENS_PER_REQUEST,
     kbEligible: false,
   },
@@ -203,7 +235,7 @@ export const EMBEDDING_MODELS: Record<string, EmbeddingModelInfo> = {
     tokenizerProvider: 'perplexity',
     nativeDimensions: 2560,
     supportedDimensions: [2560, 2048, 1536, 1024, 768, 512, 384, 256, 128],
-    maxInputTokens: 32_000,
+    maxInputTokens: 32_768,
     maxTokensPerRequest: PERPLEXITY_MAX_TOKENS_PER_REQUEST,
     kbEligible: false,
   },
@@ -254,7 +286,7 @@ export const DEFAULT_MODEL_BY_PROVIDER: Record<KeyedEmbeddingProvider, string> =
   gemini: 'gemini-embedding-001',
   cohere: 'embed-v4.0',
   mistral: 'mistral-embed',
-  perplexity: 'pplx-embed-v1-4b',
+  perplexity: 'pplx-embed-v2-context-0.6b',
 }
 
 /**

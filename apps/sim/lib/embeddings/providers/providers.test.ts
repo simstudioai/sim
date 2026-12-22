@@ -83,14 +83,48 @@ describe('Mistral adapter', () => {
   })
 })
 
-describe('Perplexity adapter', () => {
+describe('Perplexity v2 adapter', () => {
+  it('sends the query input type for a query', () => {
+    const adapter = createPerplexityAdapter({
+      modelName: 'pplx-embed-v2-context-0.6b',
+      apiKey: 'pplx-test',
+      nativeDimensions: 1024,
+    })
+    const request = adapter.buildRequest({ inputs: INPUTS, taskType: 'query' })
+    expect(request.apiUrl).toBe('https://api.perplexity.ai/v1/embeddings')
+    expect(request.body).toEqual({
+      model: 'pplx-embed-v2-context-0.6b',
+      input: INPUTS,
+      input_type: 'query',
+      encoding_format: 'base64_int8',
+    })
+  })
+
+  it('sends the document input type and a reduced dimension for a document', () => {
+    const adapter = createPerplexityAdapter({
+      modelName: 'pplx-embed-v2-context-9b',
+      apiKey: 'pplx-test',
+      nativeDimensions: 2048,
+    })
+    const request = adapter.buildRequest({ inputs: INPUTS, taskType: 'document', dimensions: 1024 })
+    expect(request.body).toEqual({
+      model: 'pplx-embed-v2-context-9b',
+      input: INPUTS,
+      input_type: 'document',
+      encoding_format: 'base64_int8',
+      dimensions: 1024,
+    })
+  })
+})
+
+describe('Perplexity v1 adapter', () => {
   const adapter = createPerplexityAdapter({
     modelName: 'pplx-embed-v1-4b',
     apiKey: 'pplx-test',
     nativeDimensions: 2560,
   })
 
-  it('requests int8 output and forwards a reduced dimension', () => {
+  it('omits the input type, requests int8 output and forwards a reduced dimension', () => {
     const request = adapter.buildRequest({ inputs: INPUTS, taskType: 'query', dimensions: 1024 })
     expect(request.body).toEqual({
       model: 'pplx-embed-v1-4b',
