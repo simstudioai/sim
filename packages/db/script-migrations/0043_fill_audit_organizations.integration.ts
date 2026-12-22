@@ -16,7 +16,12 @@ const ENTRIES = {
   },
   unusableName: { workspace_id: null, metadata: { organizationId: 7 } },
   organizationResource: { workspace_id: null, resource_type: 'organization', resource_id: 'org-3' },
-  alreadyStored: { workspace_id: 'ws-org', organization_id: 'org-before-move' },
+  alreadyStored: {
+    workspace_id: 'ws-org',
+    organization_id: 'org-before-move',
+    created_at: '2026-02-01',
+  },
+  personalSinceStored: { workspace_id: 'ws-joined-later', created_at: '2026-03-01' },
 } as const
 
 const FILLED = {
@@ -27,6 +32,7 @@ const FILLED = {
   unusableName: null,
   organizationResource: 'org-3',
   alreadyStored: 'org-before-move',
+  personalSinceStored: null,
 }
 
 async function insertEntries(sql: Sql, prefix: string) {
@@ -57,7 +63,7 @@ async function withMigratedAuditLog(body: (sql: Sql) => Promise<void>) {
   await withMigrationSchema('audit_organization', async (sql) => {
     await sql`CREATE TABLE audit_log (LIKE public.audit_log INCLUDING DEFAULTS, PRIMARY KEY (id))`
     await sql`CREATE TABLE workspace (id text PRIMARY KEY, organization_id text)`
-    await sql`INSERT INTO workspace VALUES ('ws-org', 'org-1'), ('ws-personal', NULL)`
+    await sql`INSERT INTO workspace VALUES ('ws-org', 'org-1'), ('ws-personal', NULL), ('ws-joined-later', 'org-4')`
     await insertEntries(sql, 'old-')
     await applyMigration(sql, migration)
     await applyMigration(sql, migration)
@@ -93,10 +99,11 @@ describe('storing the organization of audit entries that lack it', () => {
       })
 
       expect(await fillAuditOrganizations(explaining)).toEqual({ read: 6, updated: 3 })
-      expect(plans[0]).toMatch(
+      expect(plans[0]).not.toMatch(/Seq Scan on audit_log/)
+      expect(plans[1]).toMatch(
         /Limit .*\n\s*->\s+Index Scan using audit_log_organization_created_at_id_idx .*\n\s*Index Cond: .*organization_id IS NULL.*ROW\(date_trunc/
       )
-      expect(plans[0]).not.toMatch(/Seq Scan on audit_log/)
+      expect(plans[1]).not.toMatch(/Seq Scan on audit_log/)
     })
   })
 })

@@ -41,10 +41,41 @@ async function retryTransient<T>(batch: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Fills the next entries after `after`; undefined once there are none. */
+/**
+ * When servers began storing each entry's organization: the earliest entry that has one, or
+ * undefined when none does. An entry written since then without one is in no organization, even if
+ * its workspace joined one later. Reads the first entry of each organization, a few index probes
+ * per organization, instead of the whole table.
+ */
+async function organizationsStoredFrom(sql: Sql): Promise<string | undefined> {
+  const [row] = await sql<{ storedFrom: string | null }[]>`
+    WITH RECURSIVE stored AS (
+      (SELECT organization_id FROM audit_log WHERE organization_id IS NOT NULL
+        ORDER BY organization_id LIMIT 1)
+      UNION ALL
+      SELECT (SELECT later.organization_id FROM audit_log AS later
+          WHERE later.organization_id > stored.organization_id
+          ORDER BY later.organization_id LIMIT 1)
+      FROM stored
+      WHERE stored.organization_id IS NOT NULL
+    )
+    SELECT min(earliest.written_at)::text AS "storedFrom"
+    FROM stored
+    CROSS JOIN LATERAL (
+      SELECT date_trunc('milliseconds', created_at) AS written_at FROM audit_log
+      WHERE audit_log.organization_id = stored.organization_id
+      ORDER BY date_trunc('milliseconds', created_at), id
+      LIMIT 1
+    ) AS earliest
+  `
+  return row?.storedFrom ?? undefined
+}
+
+/** Fills the next entries after `after` written before `before`; undefined once there are none. */
 async function fillBatch(
   sql: Sql,
   after: Position,
+  before: string,
   batchSize: number
 ): Promise<(FillResult & Position) | undefined> {
   const [batch] = await sql<(FillResult & Position)[]>`
@@ -55,6 +86,7 @@ async function fillBatch(
       WHERE organization_id IS NULL
         AND (date_trunc('milliseconds', created_at), id)
           > (${after.writtenAt}::text::timestamp, ${after.id})
+        AND date_trunc('milliseconds', created_at) < ${before}::text::timestamp
       ORDER BY organization_id, date_trunc('milliseconds', created_at), id
       LIMIT ${batchSize}
     ), filled AS (
@@ -88,21 +120,22 @@ async function fillBatch(
 }
 
 /**
- * Stores each audit entry's organization where it is missing, by the rule new entries are written
- * with (`owningOrganization` in `@sim/audit`): its workspace's, or the one an organization-level
- * entry names. An older entry gets the organization its workspace is in now, the only one known.
+ * Stores the organization of each audit entry written before servers began storing it, by the rule
+ * new entries are written with (`owningOrganization` in `@sim/audit`): its workspace's, or the one
+ * an organization-level entry names. An older entry gets the organization its workspace is in now,
+ * the only one known.
  *
- * Walks only the entries without one, through `audit_log_organization_created_at_id_idx` in an
- * order no update changes, so one pass is complete. A table already filled still costs a read of
- * every entry in no organization, which includes all those of personal workspaces, and only those
- * without a workspace have their metadata read. Ordering by the null
+ * Walks only the entries without one written before then, through
+ * `audit_log_organization_created_at_id_idx` in an order no update changes, so one pass is
+ * complete, and only those without a workspace have their metadata read. Ordering by the null
  * `organization_id` too is what lets the planner take that order from the index.
  */
 export async function fillAuditOrganizations(sql: Sql, batchSize = 2_000): Promise<FillResult> {
   const result: FillResult = { read: 0, updated: 0 }
+  const before = (await retryTransient(() => organizationsStoredFrom(sql))) ?? 'infinity'
   let after: Position = { writtenAt: '-infinity', id: '' }
   for (;;) {
-    const batch = await retryTransient(() => fillBatch(sql, after, batchSize))
+    const batch = await retryTransient(() => fillBatch(sql, after, before, batchSize))
     if (!batch) return result
     result.read += batch.read
     result.updated += batch.updated
@@ -112,8 +145,8 @@ export async function fillAuditOrganizations(sql: Sql, batchSize = 2_000): Promi
 }
 
 /**
- * During `migrate`, before any server that reads the column starts: fills the entries older than
- * it. It never defers, because an entry left empty is missing from its organization's log.
+ * During `migrate`, before any server that reads the column starts. It never defers, because an
+ * entry left empty is missing from its organization's log.
  */
 export const fillAuditOrganizationsMigration: ScriptMigration = {
   name: '0043_fill_audit_organizations',

@@ -138,6 +138,13 @@ describe('Organization audit CSV export in PostgreSQL', () => {
       )
       expect(response.status).toBe(200)
       expect(await response.text()).toBe(AUDIT_LOG_CSV_HEADER)
+      await vi.waitFor(async () => {
+        const exports = await db
+          .select({ id: schema.auditLog.id })
+          .from(schema.auditLog)
+          .where(eq(schema.auditLog.actorId, adminId))
+        expect(exports).toHaveLength(2)
+      })
     } finally {
       await db.delete(schema.auditLog).where(eq(schema.auditLog.id, otherEntryId))
       await deleteWorkspaceFixture(db, eq(schema.workspace.id, otherWorkspaceId))

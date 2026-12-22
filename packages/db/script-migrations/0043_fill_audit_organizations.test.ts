@@ -17,13 +17,14 @@ describe('filling audit organizations when a batch deadlocks', () => {
   it('runs the batch again from the same entry and carries on', async () => {
     const sql = vi
       .fn()
+      .mockResolvedValueOnce([{ storedFrom: null }])
       .mockRejectedValueOnce(deadlock())
       .mockResolvedValueOnce([BATCH])
       .mockResolvedValueOnce([])
     const filled = fillAuditOrganizations(sql as unknown as Sql)
     await vi.runAllTimersAsync()
     expect(await filled).toEqual({ read: 2, updated: 1 })
-    expect(sql.mock.calls[1]).toEqual(sql.mock.calls[0])
+    expect(sql.mock.calls[2]).toEqual(sql.mock.calls[1])
   })
 
   it('gives up after a bounded number of deadlocks in a row', async () => {
