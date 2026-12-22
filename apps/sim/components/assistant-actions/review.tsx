@@ -637,12 +637,13 @@ function ActionReview({ action, review }: ActionReviewProps) {
   return (
     <section aria-label={`Review ${title}`} aria-busy={review.submitting} className='min-w-0'>
       <InteractionCard
+        className='gap-3'
         title={
           <span className='flex min-w-0 items-center gap-2'>
             {display?.icon ? (
-              <BrandIcon icon={display.icon} className='size-[14px] shrink-0' />
+              <BrandIcon icon={display.icon} className='size-4 shrink-0' />
             ) : (
-              <ShieldCheck className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+              <ShieldCheck className='size-4 shrink-0 text-[var(--text-icon)]' />
             )}
             <span className='min-w-0 break-words'>{title}</span>
           </span>
@@ -655,11 +656,13 @@ function ActionReview({ action, review }: ActionReviewProps) {
           ) : undefined
         }
       >
-        <div className='flex flex-col gap-2 px-2 pb-2'>
+        <div className='flex flex-col gap-3'>
           {editing ? (
             <div className='grid gap-3 sm:grid-cols-2'>
-              <p className='col-span-full text-small break-words text-[var(--text-body)]'>
-                <span className='mr-3 text-caption text-[var(--text-muted)]'>Account</span>
+              <p className='col-span-full text-sm break-words text-[var(--text-primary)]'>
+                <span className='mr-3 text-caption leading-[18px] text-[var(--text-muted)]'>
+                  Account
+                </span>
                 {action.account?.displayName ?? 'Account unavailable'}
               </p>
               {action.fields
@@ -688,19 +691,17 @@ function ActionReview({ action, review }: ActionReviewProps) {
             />
           )}
           {!action.account?.active && (
-            <p className='text-small text-[var(--text-muted)]'>
-              This account is no longer available.
-            </p>
+            <p className='text-sm text-[var(--text-muted)]'>This account is no longer available.</p>
           )}
           {review.query.isError && (
             <ReviewAvailability label='Could not refresh action review' query={review.query} />
           )}
           {error?.proposalVersion === action.proposalVersion && (
-            <p role='alert' className='text-caption text-[var(--text-error)]'>
+            <p role='alert' className='text-caption leading-[18px] text-[var(--text-error)]'>
               {error.message}
             </p>
           )}
-          <div className='flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2'>
+          <div className='flex flex-wrap items-center gap-2'>
             <Chip
               variant='primary'
               disabled={disabled || !action.account?.active}
@@ -752,7 +753,9 @@ function ReviewBatchActions({ review }: ReviewBatchActionsProps) {
         <ActivityStatus label='Saving review' isActive />
       ) : (
         hasMore && (
-          <p className='text-caption text-[var(--text-muted)]'>More actions are waiting.</p>
+          <p className='text-caption leading-[18px] text-[var(--text-muted)]'>
+            More actions are waiting.
+          </p>
         )
       )}
     </div>
@@ -771,8 +774,8 @@ function ActionReviewField({ field, actionId, value, disabled, onEdit }: ActionR
   const id = `assistant-action-${actionId}-${field.name}`
   const display = assistantActionFieldPresentation({ ...field, value })
   return field.editable ? (
-    <div className='col-span-full flex flex-col gap-[9px]'>
-      <label htmlFor={id} className='text-small text-[var(--text-muted)]'>
+    <div className='col-span-full flex flex-col gap-2'>
+      <label htmlFor={id} className='text-sm text-[var(--text-muted)]'>
         {display.label}
       </label>
       {field.format === 'text' ? (
@@ -796,9 +799,9 @@ function ActionReviewField({ field, actionId, value, disabled, onEdit }: ActionR
       )}
     </div>
   ) : (
-    <dl className={cn('flex min-w-0 flex-col gap-1', field.format !== 'text' && 'col-span-full')}>
-      <dt className='text-small text-[var(--text-muted)]'>{display.label}</dt>
-      <dd className='text-small break-words whitespace-pre-wrap text-[var(--text-body)]'>
+    <dl className={cn('flex min-w-0 flex-col gap-0.5', field.format !== 'text' && 'col-span-full')}>
+      <dt className='text-sm text-[var(--text-muted)]'>{display.label}</dt>
+      <dd className='text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
         {display.value}
       </dd>
     </dl>
