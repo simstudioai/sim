@@ -208,26 +208,11 @@ describe('managed search MCP tool list', () => {
     expect(mockLoadRuntime).toHaveBeenCalledTimes(1 + 3)
   })
 
-  it('drops the answer of a call sent on a reused check once the connection was revoked', async () => {
-    const { listing, callTool, client } = open(false)
-    listing.resolve([searchTool('string')])
-    const opened = await client
-    vi.spyOn(Date, 'now').mockReturnValue(Date.now())
-    await opened.call('search', { query: 'topology' })
-    mockLoadRuntime.mockImplementation(async () => runtime(1))
-    await expect(opened.call('search', { query: 'topology' })).rejects.toMatchObject({
-      status: 'reconnect',
-    })
-    expect(callTool).toHaveBeenCalledTimes(2)
-  })
-
-  it('does not send once the connection was revoked after the last check went stale', async () => {
+  it('does not send a call once the connection was revoked after the previous answer', async () => {
     const { listing, callTool, client } = open(false)
     listing.resolve([searchTool('string')])
     const opened = await client
     await opened.call('search', { query: 'topology' })
-    const now = Date.now()
-    vi.spyOn(Date, 'now').mockReturnValue(now + 1_000)
     mockLoadRuntime.mockImplementation(async () => runtime(1))
     await expect(opened.call('search', { query: 'topology' })).rejects.toMatchObject({
       status: 'reconnect',
