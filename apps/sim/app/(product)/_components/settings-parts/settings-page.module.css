@@ -11,7 +11,8 @@
   gap: var(--leading-base);
 }
 
-/* The title block on the left and the page's actions top right, as a details page's subject row. */
+/* The title block on the left and the page's actions top right, as a details page's subject row. The
+ * header sits in `PageOverflow`, so the title's inset and the last button's put both on the text edge. */
 .header {
   display: flex;
   flex-wrap: wrap;
@@ -25,6 +26,7 @@
   display: grid;
   gap: var(--gap-item);
   min-inline-size: 0;
+  padding-inline: var(--padding-control);
 }
 
 .heading p {

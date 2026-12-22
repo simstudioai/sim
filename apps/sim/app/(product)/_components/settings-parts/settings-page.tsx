@@ -1,6 +1,7 @@
 'use client'
 
 import { type ReactNode, useContext, useEffect, useId, useRef, useState } from 'react'
+import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { parseAsString, useQueryState } from 'nuqs'
 import { createPortal } from 'react-dom'
 import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
@@ -114,23 +115,25 @@ export function SettingsPageHeader({ actions }: SettingsPageHeaderProps = {}) {
   const slot = useContext(SettingsHeaderSlotContext)
   if (!page) return null
   return (
-    <header className={styles.header}>
-      <div className={styles.heading}>
-        {page.headingLevel === 'h1' ? (
-          <h1 id={page.headingId} data-type='T076'>
-            {page.title}
-          </h1>
-        ) : (
-          <h2 id={page.headingId} data-type='T076'>
-            {page.title}
-          </h2>
-        )}
-        {page.description && <p data-type='T043'>{page.description}</p>}
-      </div>
-      <div ref={slot?.attach} className={styles.actions}>
-        {actions}
-      </div>
-    </header>
+    <PageOverflow>
+      <header className={styles.header}>
+        <div className={styles.heading}>
+          {page.headingLevel === 'h1' ? (
+            <h1 id={page.headingId} data-type='T076'>
+              {page.title}
+            </h1>
+          ) : (
+            <h2 id={page.headingId} data-type='T076'>
+              {page.title}
+            </h2>
+          )}
+          {page.description && <p data-type='T043'>{page.description}</p>}
+        </div>
+        <div ref={slot?.attach} className={styles.actions}>
+          {actions}
+        </div>
+      </header>
+    </PageOverflow>
   )
 }
 

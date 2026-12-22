@@ -8562,7 +8562,7 @@
         "trend": "c3f902d1c9cc"
       },
       "src/components/activity-row/activity-row.module.css": {
-        "actions": "f42c364ff5dc",
+        "actions": "6400f2fe8b04",
         "body": "7e28bea17cd0",
         "copy": "38bd36489de9",
         "detail": "0ab8b1a624f8",
@@ -8570,7 +8570,7 @@
         "leading": "9275d78ec094",
         "meta": "ab8d0ada45ff",
         "options": "4d7f48acffcc",
-        "row": "c015f128d211",
+        "row": "aded8e4bdaae",
         "space": "d964a16b3d56",
         "title": "96b1817fe622"
       },
@@ -8918,7 +8918,7 @@
       "src/catalog/plots.module.css": "ddec57fbf033",
       "src/catalog/plots.tsx": "b47fa7d0977a",
       "src/components/activity-row/activity-body.tsx": "f1ed0c45d112",
-      "src/components/activity-row/activity-row.module.css": "231e46f615b9",
+      "src/components/activity-row/activity-row.module.css": "0ab6e2987a65",
       "src/components/activity-row/activity-row.tsx": "c119c2daaa48",
       "src/components/alert-dialog/alert-dialog.tsx": "07512bc63951",
       "src/components/attachments/attachments.module.css": "633fc0d21324",
