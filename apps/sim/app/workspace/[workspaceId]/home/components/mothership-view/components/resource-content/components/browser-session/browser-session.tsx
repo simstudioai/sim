@@ -137,6 +137,11 @@ const OMNIBOX_DRAG_THRESHOLD_PX = 4
 
 const suggestionRowId = (index: number) => `${SUGGESTIONS_LIST_ID}-${index}`
 
+/** The address's search icon, dropped in a narrow toolbar so the address keeps its width. */
+function AddressSearchIcon({ className }: { className?: string }) {
+  return <Search className={cn(className, '@max-sm/browser-toolbar:hidden')} />
+}
+
 /** A browser-imported icon stays local; otherwise the site's favicon. */
 function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
   const [failedIcon, setFailedIcon] = useState<string | null>(null)
@@ -1175,8 +1180,10 @@ export function BrowserSession({
 
   return (
     <div ref={panelRef} className='flex h-full flex-col overflow-hidden'>
-      <div className='relative shrink-0 border-b border-[var(--border)] bg-[var(--bg)]'>
-        <div className='flex items-center gap-1 px-2.5 py-1.5'>
+      {/* In a narrow panel the address would shrink to a few characters, so the toolbar tightens,
+          drops the address's search icon, and leaves Ask about this page to the menu. */}
+      <div className='@container/browser-toolbar relative shrink-0 border-b border-[var(--border)] bg-[var(--bg)]'>
+        <div className='flex items-center gap-1 px-2.5 py-1.5 @max-sm/browser-toolbar:gap-0.5 @max-sm/browser-toolbar:px-1.5'>
           <Button
             type='button'
             variant='ghost-secondary'
@@ -1226,7 +1233,7 @@ export function BrowserSession({
                 <ChipInput
                   ref={urlInputRef}
                   type='text'
-                  icon={Search}
+                  icon={AddressSearchIcon}
                   spellCheck={false}
                   aria-label='Search Google or enter a URL — press Enter'
                   value={typedValue + inlineCompletion}
@@ -1457,7 +1464,7 @@ export function BrowserSession({
               aria-label='Ask about this page'
               title={`Ask about this page (${formatShortcut('E')})`}
               disabled={!hasPage}
-              className='size-[30px] shrink-0 p-0'
+              className='size-[30px] shrink-0 p-0 @max-sm/browser-toolbar:hidden'
               onClick={askAboutPage}
             >
               <MessageSquareText className='size-[14px]' />
@@ -1500,6 +1507,12 @@ export function BrowserSession({
                 Find in Page
                 <DropdownMenuShortcut>{formatShortcut('F')}</DropdownMenuShortcut>
               </DropdownMenuItem>
+              {canAskAboutPage && (
+                <DropdownMenuItem onSelect={afterToolbarClose(askAboutPage)} disabled={!hasPage}>
+                  Ask About This Page
+                  <DropdownMenuShortcut>{formatShortcut('E')}</DropdownMenuShortcut>
+                </DropdownMenuItem>
+              )}
               {activeTab && (activeTab.audible || activeTab.muted) && (
                 <DropdownMenuItem
                   onSelect={afterToolbarClose(() =>
@@ -1573,8 +1586,11 @@ export function BrowserSession({
         )}
         <BrowserLoadingBar loading={Boolean(pageState?.loading)} />
       </div>
-      {/* Host area: the real page is overlaid exactly on this rect. */}
-      <div ref={hostRef} className='relative flex-1 overflow-hidden bg-[var(--bg)]'>
+      {/* Host area: the real page is overlaid exactly on this rect, clear of the divider handle. */}
+      <div
+        ref={hostRef}
+        className='relative ml-[var(--chat-panel-native-inset,0px)] flex-1 overflow-hidden bg-[var(--bg)]'
+      >
         {panelSnapshot &&
           (snapshotLayer === 'modal' || !activeTabId || panelSnapshot.tabId === activeTabId) && (
             <BrowserPanelSnapshotImage
