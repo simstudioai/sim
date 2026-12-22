@@ -1,18 +1,29 @@
 import type { ReactNode } from 'react'
+import { HomeHeader } from '@/components/home/home-header'
 
 interface OrganizationLandingProps {
-  heading: string
+  /** A fixed heading; without one the page greets the viewer as Home does. */
+  heading?: string
+  firstName?: string
+  /** One control on the heading's right, such as Customize Home. */
+  action?: ReactNode
+  /** Shows the Sim logotype row above the composer. */
+  wordmark?: boolean
   children: ReactNode
 }
 
-/** The Home and Search landing page: heading over a full-width composer, top-aligned in the page column. */
-export function OrganizationLanding({ heading, children }: OrganizationLandingProps) {
+/** The Home and Search landing page: header over a full-width composer, top-aligned in the page column. */
+export function OrganizationLanding({
+  heading,
+  firstName,
+  action,
+  wordmark,
+  children,
+}: OrganizationLandingProps) {
   return (
     <div className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-3 pt-14 pb-8 md:px-12 md:py-[54px]'>
       <div className='mx-auto flex w-full max-w-[81rem] flex-col'>
-        <h1 className='mb-8 text-2xl font-medium tracking-[-0.02em] text-[var(--text-primary)]'>
-          {heading}
-        </h1>
+        <HomeHeader heading={heading} firstName={firstName} action={action} wordmark={wordmark} />
         <div className='relative w-full *:max-w-none'>{children}</div>
       </div>
     </div>
