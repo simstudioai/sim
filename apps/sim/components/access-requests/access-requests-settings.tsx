@@ -169,7 +169,7 @@ export function AccessRequestsSettings({
             <div className={RESOURCE_LIST_STACK}>
               {catalog.data.entries.length === 0 && (
                 <SettingsEmptyState variant='inline'>
-                  <div className='flex flex-col items-center gap-2'>
+                  <div className='flex flex-col items-start gap-2'>
                     <span>
                       {debouncedSearch
                         ? 'No results found'

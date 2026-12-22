@@ -131,7 +131,6 @@ export function SandboxCreateModal({
             title={SANDBOX_UPGRADE_TITLE}
             description={SANDBOX_UPGRADE_DESCRIPTION}
             canUpgrade={canAdmin}
-            compact
           />
         ) : gate === 'permission' ? (
           <SettingsEmptyState variant='inline'>

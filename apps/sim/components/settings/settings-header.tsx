@@ -27,6 +27,13 @@ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : us
  * window-relative height as the expanded layout. Detail headers with a Back
  * control retain the full lane inset.
  */
+/**
+ * Header actions rest quiet; a destructive one turns red only on hover. The chip's
+ * label and icon set their own ink, so the hover recolors its descendants.
+ */
+const DESTRUCTIVE_HOVER =
+  'hover-hover:bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] hover-hover:[&_*]:text-[var(--text-error)]'
+
 const COLLAPSED_DESKTOP_TOP_LEVEL_INSET =
   '[[data-sim-desktop-title-bar=inset]_[data-sidebar-collapsed]_&]:[--workspace-content-title-bar-inset:9px]'
 
@@ -184,7 +191,6 @@ export function SettingsActionChip({
 }: SettingsActionChipProps) {
   const chip = (
     <Chip
-      variant={action.variant}
       active={action.active}
       leftIcon={action.icon}
       mobileIconOnly={mobileIconOnly}
@@ -194,13 +200,12 @@ export function SettingsActionChip({
       disabled={action.disabled}
       // A disabled <button> is not a hit-test target, so the tooltip's wrapping
       // span would never see pointerenter and the explanation would never show.
-      className={cn(action.tooltip && action.disabled && 'pointer-events-none')}
-    >
-      {action.textTone === 'error' ? (
-        <span className='text-[var(--text-error)]'>{action.text}</span>
-      ) : (
-        action.text
+      className={cn(
+        (action.variant === 'destructive' || action.textTone === 'error') && DESTRUCTIVE_HOVER,
+        action.tooltip && action.disabled && 'pointer-events-none'
       )}
+    >
+      {action.text}
     </Chip>
   )
   if (!action.tooltip) return chip
@@ -305,7 +310,7 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
         ) : (
           <div />
         )}
-        <div className={HEADER_ACTION_CLUSTER}>
+        <div className={cn(HEADER_ACTION_CLUSTER, 'gap-0.5')}>
           {docsLink && (
             <ChipLink href={docsLink} target='_blank' rel='noopener noreferrer'>
               Docs
@@ -327,13 +332,22 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
       </div>
       <div
         ref={scrollContainerRef}
-        className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-6'
+        className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-12'
       >
-        <div className='mx-auto flex w-full max-w-[48rem] flex-col gap-7 pb-6'>
+        <div className='mx-auto flex w-full max-w-[81rem] flex-col gap-8 pb-[54px]'>
           {(title || description) && (
-            <div className='flex flex-col gap-1'>
-              {title && <h1 className='text-lg text-[var(--text-body)]'>{title}</h1>}
-              {description && <p className='text-md text-[var(--text-muted)]'>{description}</p>}
+            <div className='flex flex-col gap-0.5'>
+              {title && (
+                <h1
+                  className={cn(
+                    'font-medium text-[var(--text-primary)]',
+                    back ? 'text-lg' : 'text-2xl tracking-[-0.02em]'
+                  )}
+                >
+                  {title}
+                </h1>
+              )}
+              {description && <p className='text-sm text-[var(--text-muted)]'>{description}</p>}
             </div>
           )}
           {search && (

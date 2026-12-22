@@ -10,8 +10,8 @@ interface SettingsSectionProps {
 }
 
 /**
- * Labeled section primitive that matches the integrations page visual rhythm:
- * a muted small label, a thin divider, then the body content.
+ * Labeled section primitive: a muted label, then the body content 8px below it.
+ * No divider: sections separate by the page column's block gap.
  */
 export function SettingsSection({
   label,
@@ -21,12 +21,11 @@ export function SettingsSection({
 }: SettingsSectionProps) {
   return (
     <section className='flex flex-col'>
-      <div className='flex items-center gap-1.5 pl-0.5'>
-        <span className='text-small text-[var(--text-muted)]'>{label}</span>
+      <div className='mb-2 flex items-center gap-2 pl-0.5'>
+        <span className='text-sm text-[var(--text-muted)]'>{label}</span>
         {headerAccessory}
         {action && <div className='ml-auto'>{action}</div>}
       </div>
-      <div className='mt-[9px] mb-3 h-px bg-[var(--border)]' />
       {children}
     </section>
   )

@@ -9,7 +9,7 @@ interface SettingsFieldProps {
 }
 
 /**
- * A read-only label/value pair inside a settings detail body: a muted caption
+ * A read-only label/value pair inside a settings detail body: a body-ink label
  * over the value. Single source for that pairing — before this, the same field
  * was hand-rolled with three different label sizes and three different gaps.
  *
@@ -19,9 +19,11 @@ interface SettingsFieldProps {
 export function SettingsField({ label, breakAll = false, children }: SettingsFieldProps) {
   return (
     <div className='flex flex-col gap-2'>
-      <span className='text-caption text-[var(--text-muted)]'>{label}</span>
+      <span className='text-sm text-[var(--text-primary)]'>{label}</span>
       {typeof children === 'string' ? (
-        <p className={cn('text-sm text-[var(--text-body)]', breakAll && 'break-all')}>{children}</p>
+        <p className={cn('text-sm text-[var(--text-primary)]', breakAll && 'break-all')}>
+          {children}
+        </p>
       ) : (
         children
       )}

@@ -27,7 +27,7 @@ interface SettingsResourceRowBaseProps {
   icon?: ReactNode
   /**
    * Icon chrome. `tile` (default) is the bordered 36px tile for brand/logo and
-   * resource icons; `plain` drops the tile for a bare 14px glyph in
+   * resource icons; `plain` drops the tile for a bare 16px glyph in
    * `--text-icon`, for rows whose icon is a type marker rather than an identity
    * (e.g. a folder on disk); `custom` renders `icon` verbatim, for callers that
    * must supply their own tile (e.g. the brand-tinted `IntegrationTile`).
@@ -121,7 +121,7 @@ export const RESOURCE_LIST_GRID =
   'grid grid-cols-[repeat(auto-fit,minmax(264px,1fr))] gap-x-6 gap-y-0.5'
 
 const PLAIN_BASE =
-  'flex size-[14px] shrink-0 items-center justify-center text-[var(--text-icon)] [&_svg]:size-[14px] [&_img]:size-[14px]'
+  'flex size-4 shrink-0 items-center justify-center text-[var(--text-icon)] [&_svg]:size-4 [&_img]:size-4'
 
 export function SettingsResourceRow({
   icon,
@@ -163,36 +163,36 @@ export function SettingsResourceRow({
           {icon}
         </div>
       )}
-      <div className='relative z-10 flex min-w-0 flex-col justify-center gap-[1px] text-left'>
+      <div className='relative z-10 flex min-w-0 flex-col justify-center gap-0.5 text-left'>
         {typeof title === 'string' ? (
           <OverflowText
             label={title}
-            className='text-sm text-[var(--text-body)]'
+            className='text-sm text-[var(--text-primary)]'
             focusTarget={isActivatable ? 'nearest-interactive' : undefined}
           />
         ) : (
-          <span className='truncate text-sm text-[var(--text-body)]'>{title}</span>
+          <span className='truncate text-sm text-[var(--text-primary)]'>{title}</span>
         )}
         {description != null &&
           (typeof description === 'string' ? (
             <span id={describedById} className='min-w-0'>
               <OverflowText
                 label={description}
-                className='block text-caption text-[var(--text-muted)]'
+                className='block text-caption leading-[18px] text-[var(--text-muted)]'
               />
             </span>
           ) : (
-            <span id={describedById} className='truncate text-caption text-[var(--text-muted)]'>
+            <span
+              id={describedById}
+              className='truncate text-caption leading-[18px] text-[var(--text-muted)]'
+            >
               {description}
             </span>
           ))}
       </div>
     </>
   )
-  const clusterClass = cn(
-    'flex min-w-0 items-center',
-    iconVariant === 'plain' ? 'gap-2' : 'gap-2.5'
-  )
+  const clusterClass = 'flex min-w-0 items-center gap-2'
   const hasEnd = badge != null || trailing != null || navigable
   // Decoration and the chevron stay click-through so the row's right edge never
   // becomes a dead zone; only `trailing` takes pointer events back.
@@ -207,11 +207,11 @@ export function SettingsResourceRow({
   // Row geometry is identical whether or not the row is activatable, so a list
   // mixing clickable and static rows keeps one height and one inset.
   const rowClass = cn(
-    'flex items-center justify-between gap-2.5',
+    'flex items-center justify-between gap-2',
     !flush && '-mx-2 rounded-lg',
     !flush && (density === 'compact' ? 'px-2' : 'p-2'),
     density === 'compact' && 'min-h-10 max-md:pointer-coarse:min-h-11',
-    disabled && 'opacity-50'
+    disabled && 'cursor-not-allowed'
   )
 
   if (disabled || (!onClick && !href)) {
@@ -227,14 +227,14 @@ export function SettingsResourceRow({
     clusterClass,
     'min-w-0 flex-1 cursor-pointer focus-visible:outline-hidden',
     'after:absolute after:inset-0 after:rounded-lg after:content-[""]',
-    'focus-visible:after:ring-2 focus-visible:after:ring-[color-mix(in_srgb,var(--text-muted)_30%,transparent)]'
+    'focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-[var(--brand-blue)]'
   )
 
   return (
     <div
       className={cn(
         rowClass,
-        'group relative transition-colors hover-hover:bg-[var(--surface-active)]'
+        'group relative transition-colors hover-hover:bg-[var(--surface-hover)]'
       )}
     >
       {href ? (
