@@ -9,10 +9,10 @@ const badgeVariants = cva('inline-flex items-center transition-colors focus:outl
   variants: {
     variant: {
       default:
-        'gap-1 rounded-[40px] border border-[var(--border)] bg-[var(--surface-4)] text-[var(--text-secondary)] hover-hover:border-[var(--border-1)] hover-hover:bg-[var(--surface-6)] hover-hover:text-[var(--text-primary)] dark:hover-hover:bg-[var(--surface-5)]',
+        'gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-4)] text-[var(--text-secondary)] hover-hover:border-[var(--border)] hover-hover:bg-[var(--surface-6)] hover-hover:text-[var(--text-primary)] dark:hover-hover:bg-[var(--surface-5)]',
       outline:
-        'gap-1 rounded-[40px] border border-[var(--border-1)] bg-transparent text-[var(--text-secondary)] hover-hover:bg-[var(--surface-5)] hover-hover:text-[var(--text-primary)] dark:hover-hover:border-[var(--surface-6)] dark:hover-hover:bg-transparent',
-      type: 'gap-1 rounded-[40px] border border-[var(--border)] bg-[var(--surface-4)] text-[var(--text-secondary)] dark:bg-[var(--surface-6)]',
+        'gap-1 rounded-md border border-[var(--border)] bg-transparent text-[var(--text-secondary)] hover-hover:bg-[var(--surface-5)] hover-hover:text-[var(--text-primary)] dark:hover-hover:border-[var(--surface-6)] dark:hover-hover:bg-transparent',
+      type: 'gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-4)] text-[var(--text-secondary)] dark:bg-[var(--surface-6)]',
       green: `${STATUS_BASE} bg-[var(--badge-success-bg)] text-[var(--badge-success-text)]`,
       red: `${STATUS_BASE} bg-[var(--badge-error-bg)] text-[var(--badge-error-text)]`,
       gray: `${STATUS_BASE} bg-[var(--badge-gray-bg)] text-[var(--badge-gray-text)]`,
@@ -28,8 +28,8 @@ const badgeVariants = cva('inline-flex items-center transition-colors focus:outl
     },
     size: {
       sm: 'px-[7px] py-[1px] text-xs',
-      md: 'px-[9px] py-0.5 text-caption',
-      lg: 'px-[9px] py-[2.25px] text-caption',
+      md: 'px-2 py-0.5 text-caption',
+      lg: 'px-2 py-[2.25px] text-caption',
     },
   },
   defaultVariants: {

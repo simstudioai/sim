@@ -6,7 +6,7 @@ import { cn } from '../../lib/cn'
 
 /**
  * Switch component styled to match Sim's design system.
- * Uses brand color for checked state, neutral border for unchecked.
+ * The primary fill for the checked state, the neutral hairline color for unchecked.
  */
 const Switch = React.memo(
   React.forwardRef<
@@ -16,7 +16,7 @@ const Switch = React.memo(
     <SwitchPrimitives.Root
       disabled={disabled}
       className={cn(
-        'peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-[var(--border-1)] transition-colors before:absolute before:inset-[-12px] before:content-[""] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--text-muted)_30%,transparent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-2)] focus-visible:outline-hidden data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[state=checked]:bg-[var(--text-primary)]',
+        'peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-[var(--border)] transition-colors before:absolute before:inset-[-12px] before:content-[""] focus-visible:ring-2 focus-visible:ring-[var(--selection)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-2)] focus-visible:outline-hidden data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[state=checked]:bg-[var(--surface-primary)]',
         className
       )}
       {...props}

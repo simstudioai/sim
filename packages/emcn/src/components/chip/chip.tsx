@@ -40,8 +40,8 @@ import {
  * to get it (shadcn-style); never write `variant='default'`. Named variants:
  * `filled` (`--surface-5` light / `--surface-4` dark fill, `--surface-hover` hover) — a borderless surface reserved for
  * chip FIELDS/TRIGGERS ({@link ChipInput}/{@link ChipDropdown}/{@link ChipSelect}/{@link ChipDatePicker}), **never `Chip`
- * itself**; those triggers add the `--border-1` outline themselves via `TRIGGER_BORDER_CLASS`;
- * `primary` (inverse surface), `destructive` (error-token surface), `border-shadow` (raised card-like surface),
+ * itself**; those triggers add the `--border` outline themselves via `TRIGGER_BORDER_CLASS`;
+ * `primary` (`--surface-primary` fill), `destructive` (error-token surface), `border-shadow` (raised card-like surface),
  * `border` (the `border-shadow` shadow ring on a transparent surface — an outline drawn purely via box-shadow,
  * no CSS border, no fill); outline (a true border with no shadow or hover fill).
  * `active` renders the default/filled chip in its selected state — `--surface-active`, held through hover.
@@ -70,10 +70,9 @@ const chipVariants = cva(
       variant: {
         default: '',
         filled: chipFilledFillTokens,
-        primary: `${chipPrimaryFillTokens} hover-hover:bg-[var(--text-body)] hover-hover:text-[var(--text-inverse)] dark:hover-hover:bg-[var(--text-secondary)] dark:hover-hover:text-[var(--bg)]`,
-        destructive:
-          'bg-[var(--text-error)] text-white hover-hover:text-white hover-hover:brightness-106',
-        'border-shadow': `bg-[var(--surface-2)] ${chipBorderShadowRing} focus-visible:bg-[var(--surface-3)] dark:focus-visible:bg-[var(--surface-4)] hover-hover:bg-[var(--surface-3)] dark:hover-hover:bg-[var(--surface-4)]`,
+        primary: `${chipPrimaryFillTokens} hover-hover:bg-[var(--surface-primary-hover)]`,
+        destructive: 'bg-[var(--text-error)] text-[var(--text-inverse)] hover-hover:brightness-106',
+        'border-shadow': `bg-[var(--surface-2)] ${chipBorderShadowRing} focus-visible:bg-[var(--surface-hover)] hover-hover:bg-[var(--surface-hover)]`,
         border: `${chipBorderShadowRing} ${chipHoverSurfaceClass}`,
         outline:
           'border border-[var(--border)] bg-transparent hover-hover:border-[color-mix(in_srgb,var(--border)_80%,var(--text-secondary))]',
@@ -293,7 +292,7 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
  * `destructive`, and `border-shadow` variants which carry their own surface
  * treatment.
  */
-export const TRIGGER_BORDER_CLASS = 'border border-[var(--border-1)]'
+export const TRIGGER_BORDER_CLASS = 'border border-[var(--border)]'
 
 export { Chip, ChipLink, chipVariants }
 export type { ChipProps }
