@@ -17,7 +17,6 @@
   flex: 1 1 auto;
   outline: none;
   color: var(--text-primary);
-  font-family: var(--font-geist, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
   font-size: 15px;
   font-weight: 400;
   line-height: 25px;

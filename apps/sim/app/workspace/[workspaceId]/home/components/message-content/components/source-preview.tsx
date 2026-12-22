@@ -1,9 +1,8 @@
 'use client'
 
 import { type ReactElement, useEffect, useRef, useState } from 'react'
-import { ChipLink, cn, OverflowText, Popover, PopoverAnchor, PopoverContent } from '@sim/emcn'
+import { ChipLink, OverflowText, Popover, PopoverAnchor, PopoverContent } from '@sim/emcn'
 import { ArrowUpRight } from '@sim/emcn/icons'
-import { geist } from '@/app/_styles/fonts/geist/geist'
 import { SourceIcon } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip/source-icon'
 import { useSourceNavigation } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import { linkSiteName } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
@@ -74,7 +73,7 @@ export function SourcePreview({ source, children }: SourcePreviewProps) {
         <PopoverContent
           ref={content}
           maxWidth='min(288px, calc(100vw - 2rem))'
-          className={cn('w-[288px]', geist.className)}
+          className='w-[288px]'
           sideOffset={8}
           aria-label='Source preview'
           onFocusOutside={(event) => {

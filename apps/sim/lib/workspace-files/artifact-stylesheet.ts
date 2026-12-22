@@ -111,12 +111,13 @@ export function simTokenOverrides(theme: 'dark' | 'light'): string {
  * emcn/sim chrome). The docs' geometry survives; only the face differs.
  */
 /**
- * The dark palette, mirrored from globals.css and emitted under BOTH dark
- * selectors (the prefers-color-scheme fallback and the explicit
- * data-theme="dark" stamp) from this single constant — two hand-maintained
- * copies is how the badge colors already diverged between them. The
- * mirror-vs-app sync is enforced by artifact-stylesheet.test.ts, which parses
- * globals.css and fails naming any token that drifts.
+ * The dark palette, emitted under BOTH dark selectors (the prefers-color-scheme
+ * fallback and the explicit data-theme="dark" stamp) from this single constant —
+ * two hand-maintained copies is how the badge colors already diverged between
+ * them. It is a snapshot of the app's palette from before the platform reskin,
+ * kept as is because exported artifacts carry it; nothing checks it against
+ * globals.css. Inside the app, {@link simTokenOverrides} rebinds the
+ * {@link ARTIFACT_TOKENS} subset to the live values.
  */
 const DARK_TOKEN_DECLARATIONS = `
   --bg: #1b1b1b;
