@@ -1,19 +1,19 @@
 'use client'
 
 import { memo, useState } from 'react'
-import { Button, Check, cn, Duplicate, handleKeyboardActivation, Tooltip } from '@sim/emcn'
-import { File as FileIcon, FileText, ImageUp as ImageIcon } from '@sim/emcn/icons'
+import { Button, Check, cn, Duplicate, Tooltip } from '@sim/emcn'
 import {
   AgentStreamThinkingChrome,
   AgentStreamToolCallsChrome,
 } from '@/components/agent-stream/agent-stream-chrome'
 import type { AgentStreamToolCall } from '@/components/agent-stream/tool-call-lifecycle'
-import { formatFileSize } from '@/lib/uploads/utils/file'
 import {
   ChatFileDownload,
   ChatFileDownloadAll,
 } from '@/app/(interfaces)/chat/components/message/components/file-download'
 import MarkdownRenderer from '@/app/(interfaces)/chat/components/message/components/markdown-renderer'
+import { ChatMessageAttachments } from '@/app/workspace/[workspaceId]/home/components/chat-message-attachments'
+import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/types'
 
 interface ChatAttachment {
   id: string
@@ -77,47 +77,20 @@ export function isMessageVisible(message: ChatMessage): boolean {
   )
 }
 
-const HTML_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-} as const
-
-/**
- * Escapes HTML entities so untrusted strings are safe to interpolate into markup.
- */
-export function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] || c)
-}
-
-/**
- * Opens an image attachment preview in a new tab via a blob URL,
- * escaping the user-controlled filename and data URL to prevent XSS.
- */
-function openAttachmentPreview(name: string, dataUrl: string): void {
-  const safeName = escapeHtml(name)
-  const safeUrl = escapeHtml(dataUrl)
-  const html = `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <title>${safeName}</title>
-        <style>
-          body { margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; background: #000; }
-          img { max-width: 100%; max-height: 100vh; object-fit: contain; }
-        </style>
-      </head>
-      <body>
-        <img src="${safeUrl}" alt="${safeName}" />
-      </body>
-    </html>
-  `
-  const blob = new Blob([html], { type: 'text/html' })
-  const blobUrl = URL.createObjectURL(blob)
-  window.open(blobUrl, '_blank', 'noopener,noreferrer')
-  setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000)
+function toMessageAttachments(attachments: ChatAttachment[]): ChatMessageAttachment[] {
+  return attachments.map((attachment) => {
+    const dataUrl = attachment.dataUrl?.trim()
+    const supportsPreview =
+      dataUrl?.startsWith('data:') &&
+      (attachment.type.startsWith('image/') || attachment.type.startsWith('video/'))
+    return {
+      id: attachment.id,
+      filename: attachment.name,
+      media_type: attachment.type,
+      size: attachment.size ?? 0,
+      ...(supportsPreview ? { previewUrl: dataUrl } : {}),
+    }
+  })
 }
 
 interface ClientChatMessageProps {
@@ -143,84 +116,11 @@ export const ClientChatMessage = memo(function ClientChatMessage({
     message.type === 'user' ? (
       <div className='py-5 md:px-4' data-message-id={message.id}>
         <div className='mx-auto max-w-3xl'>
-          {message.attachments && message.attachments.length > 0 && (
-            <div className='mb-2 flex justify-end'>
-              <div className='flex flex-wrap gap-2'>
-                {message.attachments.map((attachment) => {
-                  const isImage = attachment.type.startsWith('image/')
-                  const getFileIcon = (type: string) => {
-                    if (type.includes('pdf'))
-                      return <FileText className='size-5 text-[var(--text-muted)] md:size-6' />
-                    if (type.startsWith('image/'))
-                      return <ImageIcon className='size-5 text-[var(--text-muted)] md:size-6' />
-                    if (type.includes('text') || type.includes('json'))
-                      return <FileText className='size-5 text-[var(--text-muted)] md:size-6' />
-                    return <FileIcon className='size-5 text-[var(--text-muted)] md:size-6' />
-                  }
-
-                  const isInteractive =
-                    !!attachment.dataUrl?.trim() && attachment.dataUrl.startsWith('data:')
-
-                  const handleOpenPreview = () => {
-                    const validDataUrl = attachment.dataUrl?.trim()
-                    if (!validDataUrl?.startsWith('data:')) return
-                    openAttachmentPreview(attachment.name, validDataUrl)
-                  }
-
-                  return (
-                    <div
-                      key={attachment.id}
-                      role={isInteractive ? 'button' : undefined}
-                      aria-disabled={!isInteractive}
-                      tabIndex={isInteractive ? 0 : undefined}
-                      className={cn(
-                        'relative overflow-hidden rounded-2xl border border-[var(--border-1)] bg-[var(--surface-2)]',
-                        isInteractive && 'cursor-pointer',
-                        isImage
-                          ? 'size-16 md:size-20'
-                          : 'flex h-16 max-w-[220px] min-w-[140px] items-center gap-2 px-3 md:h-20 md:max-w-[240px] md:min-w-[160px]'
-                      )}
-                      onClick={(e) => {
-                        if (!isInteractive) return
-                        e.preventDefault()
-                        e.stopPropagation()
-                        handleOpenPreview()
-                      }}
-                      onKeyDown={(e) => {
-                        if (!isInteractive) return
-                        handleKeyboardActivation(e, handleOpenPreview, { stopPropagation: true })
-                      }}
-                    >
-                      {isImage &&
-                      attachment.dataUrl?.trim() &&
-                      attachment.dataUrl.startsWith('data:') ? (
-                        <img
-                          src={attachment.dataUrl}
-                          alt={attachment.name}
-                          className='size-full object-cover'
-                        />
-                      ) : (
-                        <>
-                          <div className='flex size-10 shrink-0 items-center justify-center rounded bg-[var(--surface-3)] md:size-12'>
-                            {getFileIcon(attachment.type)}
-                          </div>
-                          <div className='min-w-0 flex-1'>
-                            <div className='truncate text-xs text-[var(--text-primary)] md:text-sm'>
-                              {attachment.name}
-                            </div>
-                            {attachment.size && (
-                              <div className='text-micro text-[var(--text-muted)] md:text-xs'>
-                                {formatFileSize(attachment.size)}
-                              </div>
-                            )}
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
+          {message.attachments && (
+            <ChatMessageAttachments
+              attachments={toMessageAttachments(message.attachments)}
+              className='mb-2'
+            />
           )}
 
           {hasContent && (

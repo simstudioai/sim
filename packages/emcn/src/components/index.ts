@@ -63,7 +63,7 @@ export {
   type ComboboxOptionGroup,
   OptionDetail,
 } from './combobox/combobox'
-export { ComposerActionButton } from './composer-action-button/composer-action-button'
+export { ComposerSubmitButton } from './composer-submit-button/composer-submit-button'
 export { DetailsPanel } from './details-panel/details-panel'
 export {
   DropdownMenu,

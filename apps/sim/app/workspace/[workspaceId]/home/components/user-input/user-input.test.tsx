@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { act, type ComponentProps, useState } from 'react'
+import { act, type ComponentProps, createRef, useState } from 'react'
 import { ToastProvider } from '@sim/emcn'
 import {
   createMockDeploymentShape,
@@ -7,14 +7,9 @@ import {
   deploymentShapeMockFns,
 } from '@sim/testing/mocks/deployment-shape.mock'
 import { integrationMatcherMock } from '@sim/testing/mocks/integration-matcher.mock'
-import {
-  organizationProviderMock,
-  organizationProviderMockFns,
-} from '@sim/testing/mocks/organization-provider.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useComposerSubmission } from '@/hooks/use-composer-submission'
 import type { useSpeechToText } from '@/hooks/use-speech-to-text'
 import {
   useMothershipEffortStore,
@@ -67,18 +62,24 @@ vi.mock('@/hooks/use-speech-to-text', () => ({ useSpeechToText: mocks.speech }))
 vi.mock('@/lib/uploads/client/session-upload', () => ({ uploadInternalFileSession: mocks.upload }))
 vi.mock('@/hooks/use-animated-placeholder', () => ({ useAnimatedPlaceholder: () => 'Ask Sim to' }))
 vi.mock('@/hooks/use-chat-input-focus', () => ({ useChatInputFocus: vi.fn() }))
-vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organizationProviderMock)
+vi.mock(
+  'next/navigation',
+  async () => (await import('@sim/testing/mocks/next-navigation.mock')).nextNavigationMock
+)
+vi.mock('@/hooks/use-settings-navigation', () => ({
+  useSettingsNavigation: () => ({ navigateToSettings: vi.fn() }),
+}))
 
-import { Composer } from '@/app/o/[organizationId]/home/components/composer/composer'
+import { ChatSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
+import {
+  UserInput,
+  type UserInputHandle,
+} from '@/app/workspace/[workspaceId]/home/components/user-input/user-input'
 import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
-import { useFileAttachments } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 
 const deploymentShape = () => createMockDeploymentShape()
 deploymentShapeMockFns.mockUseDeploymentShape.mockImplementation(deploymentShape)
 deploymentShapeMockFns.mockGetDeploymentShape.mockImplementation(deploymentShape)
-organizationProviderMockFns.mockUseOrganizationContext.mockReturnValue({
-  organization: { id: 'organization-a' },
-})
 
 let root: Root
 let container: HTMLDivElement
@@ -158,39 +159,28 @@ async function render(
   isInitialView: boolean,
   initialValue = 'Summarize',
   requestMode: 'agent' | 'assistant' | 'plan' = 'assistant',
-  controls: Pick<
-    ComponentProps<typeof Composer>,
-    'isSending' | 'restoredContexts' | 'onSendQueuedHead'
-  > = { isSending: false }
+  controls: Pick<ComponentProps<typeof UserInput>, 'isSending' | 'onSendQueuedHead'> = {
+    isSending: false,
+  }
 ) {
   function Harness() {
-    const [value, setValue] = useState(initialValue)
-    const submission = useComposerSubmission({ mode: requestMode })
-    const files = useFileAttachments({
-      userId: 'user-a',
-      organizationId: 'organization-a',
-      requestMode,
-      disabled: submission.pending,
-    })
     return (
-      <Composer
-        requestMode={requestMode}
-        submission={submission}
-        restoredContexts={controls.restoredContexts}
-        value={value}
-        files={files}
-        onChange={setValue}
-        isInitialView={isInitialView}
-        isSending={controls.isSending}
-        onStop={vi.fn()}
-        onSendQueuedHead={controls.onSendQueuedHead}
-        onSubmit={(text, contexts) => {
-          mocks.submit(text, files.attachedFiles)
-          mocks.contexts(contexts)
-          setValue('')
-          files.clearAttachedFiles()
-        }}
-      />
+      <ChatSurfaceProvider userId='user-a'>
+        <UserInput
+          organizationId='organization-a'
+          variant={requestMode === 'assistant' ? 'search' : 'chat'}
+          requestMode={requestMode}
+          defaultValue={initialValue}
+          isInitialView={isInitialView}
+          isSending={controls.isSending}
+          onStopGeneration={vi.fn()}
+          onSendQueuedHead={controls.onSendQueuedHead}
+          onSubmit={(text, fileAttachments, contexts) => {
+            mocks.submit(text, fileAttachments)
+            mocks.contexts(contexts)
+          }}
+        />
+      </ChatSurfaceProvider>
     )
   }
   await act(async () =>
@@ -213,8 +203,8 @@ async function render(
 }
 
 function sendButton(): HTMLButtonElement {
-  const button = container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')
-  if (!button) throw new Error('The Send button did not render')
+  const button = container.querySelector<HTMLButtonElement>('button[aria-label="Send message"]')
+  if (!button) throw new Error('The send button did not render')
   return button
 }
 
@@ -234,7 +224,7 @@ async function paste(files: File[]) {
   })
   await act(async () =>
     container
-      .querySelector<HTMLInputElement | HTMLTextAreaElement>('[aria-label="Ask Sim"]')!
+      .querySelector<HTMLInputElement | HTMLTextAreaElement>('[aria-label="Message"]')!
       .dispatchEvent(event)
   )
   return event
@@ -243,14 +233,12 @@ async function paste(files: File[]) {
 it.each([false, true])(
   'keeps restored queued skills scoped and warns about lost context (%s)',
   async (invalidContext) => {
-    let restore: () => void = () => {}
-    function Harness() {
-      const [value, setValue] = useState('Original draft')
-      const [contexts, setContexts] =
-        useState<ComponentProps<typeof Composer>['restoredContexts']>()
-      restore = () => {
-        setValue('/review fix this @Browser')
-        setContexts([
+    const composer = createRef<UserInputHandle>()
+    const restore = () =>
+      composer.current?.loadQueuedMessage({
+        id: 'queued-a',
+        content: '/review fix this @Browser',
+        contexts: [
           { kind: 'skill', skillId: 'skill-a', label: 'review', workspaceId: 'workspace-a' },
           ...(invalidContext
             ? [
@@ -262,28 +250,22 @@ it.each([false, true])(
                 },
               ]
             : []),
-        ])
-      }
-      const submission = useComposerSubmission({ mode: 'agent' })
-      const files = useFileAttachments({
-        userId: 'user-a',
-        organizationId: 'organization-a',
-        requestMode: 'agent',
-        disabled: submission.pending,
+        ],
       })
+    function Harness() {
       return (
-        <Composer
-          requestMode='agent'
-          submission={submission}
-          value={value}
-          onChange={setValue}
-          restoredContexts={contexts}
-          files={files}
-          isInitialView={false}
-          isSending={false}
-          onStop={() => {}}
-          onSubmit={mocks.submit}
-        />
+        <ChatSurfaceProvider userId='user-a'>
+          <UserInput
+            ref={composer}
+            organizationId='organization-a'
+            requestMode='agent'
+            defaultValue='Original draft'
+            isInitialView={false}
+            isSending={false}
+            onStopGeneration={() => {}}
+            onSubmit={mocks.submit}
+          />
+        </ChatSurfaceProvider>
       )
     }
     await act(async () =>
@@ -306,14 +288,14 @@ it.each([false, true])(
     )
     await act(async () => restore())
     expect(
-      container.querySelector<HTMLInputElement | HTMLTextAreaElement>('[aria-label="Ask Sim"]')!
+      container.querySelector<HTMLInputElement | HTMLTextAreaElement>('[aria-label="Message"]')!
         .value
     ).toBe('\u2003review fix this @Browser')
     if (invalidContext) expect(document.body.textContent).toContain('Reattach it before sending.')
     await act(async () =>
-      container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click()
+      container.querySelector<HTMLButtonElement>('button[aria-label="Send message"]')!.click()
     )
-    expect(mocks.submit).toHaveBeenLastCalledWith('/review fix this @Browser', [
+    expect(mocks.submit).toHaveBeenLastCalledWith('/review fix this @Browser', undefined, [
       { kind: 'skill', skillId: 'skill-a', label: 'review', workspaceId: 'workspace-a' },
     ])
   }
@@ -339,28 +321,21 @@ async function renderWhileSkillsLoad() {
     const [, setRevision] = useState(0)
     restore = setValue
     rerender = () => setRevision((revision) => revision + 1)
-    const submission = useComposerSubmission({ mode: 'agent' })
-    const files = useFileAttachments({
-      userId: 'user-a',
-      organizationId: 'organization-a',
-      requestMode: 'agent',
-      disabled: submission.pending,
-    })
     return (
-      <Composer
-        requestMode='agent'
-        submission={submission}
-        value={value}
-        onChange={setValue}
-        files={files}
-        isInitialView={false}
-        isSending={false}
-        onStop={() => {}}
-        onSubmit={(text, contexts) => {
-          mocks.submit(text)
-          mocks.contexts(contexts)
-        }}
-      />
+      <ChatSurfaceProvider userId='user-a'>
+        <UserInput
+          organizationId='organization-a'
+          requestMode='agent'
+          defaultValue={value}
+          isInitialView={false}
+          isSending={false}
+          onStopGeneration={() => {}}
+          onSubmit={(text, _fileAttachments, contexts) => {
+            mocks.submit(text)
+            mocks.contexts(contexts)
+          }}
+        />
+      </ChatSurfaceProvider>
     )
   }
   await act(async () =>
@@ -390,7 +365,7 @@ async function renderWhileSkillsLoad() {
 }
 
 async function pressEnter() {
-  const input = container.querySelector<HTMLTextAreaElement>('[aria-label="Ask Sim"]')
+  const input = container.querySelector<HTMLTextAreaElement>('[aria-label="Message"]')
   if (!input) throw new Error('The composer input did not render')
   await act(async () =>
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
@@ -432,7 +407,7 @@ it('shows global built-ins once with no workspace label and submits no invented 
   expect(rows).toHaveLength(4)
   await act(async () => research[0].click())
   await act(async () =>
-    container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click()
+    container.querySelector<HTMLButtonElement>('button[aria-label="Send message"]')!.click()
   )
   expect(mocks.contexts).toHaveBeenLastCalledWith([
     { kind: 'skill', skillId: 'builtin-research', label: 'research' },
@@ -442,7 +417,7 @@ it('shows global built-ins once with no workspace label and submits no invented 
 it('holds Enter and Send on a typed skill while the organization skills load, choosing no built-in', async () => {
   mocks.organizationSkills.mockReturnValue({ data: undefined, isLoading: true, failureCount: 0 })
   await render(true, '', 'agent')
-  const input = container.querySelector<HTMLTextAreaElement>('[aria-label="Ask Sim"]')
+  const input = container.querySelector<HTMLTextAreaElement>('[aria-label="Message"]')
   if (!input) throw new Error('The composer input did not render')
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
@@ -472,7 +447,7 @@ it.each([
       onSendQueuedHead: sendHead,
     })
     if (withAttachment) await paste([new File(['image'], 'follow-up.png', { type: 'image/png' })])
-    const input = container.querySelector<HTMLTextAreaElement>('[aria-label="Ask Sim"]')!
+    const input = container.querySelector<HTMLTextAreaElement>('[aria-label="Message"]')!
     await act(async () => {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
       expect(mocks.submit).toHaveBeenCalledTimes(1)

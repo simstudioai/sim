@@ -33,7 +33,8 @@ const CORNER_REMOVE_CLASSES = 'top-[2px] right-[2px] size-4'
 interface AttachedFilesListProps {
   additionalAttachments?: React.ReactNode
   attachedFiles: AttachedFile[]
-  onFileClick: (file: AttachedFile) => void
+  /** Opens a non-image chip. Without it those chips are static labels. */
+  onFileClick?: (file: AttachedFile) => void
   onRemoveFile: (id: string) => void
   /** Excerpts of earlier chat messages this message replies to. */
   quotes?: ChatQuoteContext[]
@@ -111,7 +112,7 @@ const AttachedQuoteChip = React.memo(function AttachedQuoteChip({
 
 interface AttachedFileChipProps {
   file: AttachedFile
-  onFileClick: (file: AttachedFile) => void
+  onFileClick?: (file: AttachedFile) => void
   onRemoveFile: (id: string) => void
 }
 
@@ -131,19 +132,23 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
   const extension = getFileExtension(file.name)
   const [previewFailed, setPreviewFailed] = useState(false)
   const lightboxSrc = file.type.startsWith('image/') && !previewFailed ? file.previewUrl : undefined
+  const interactive = Boolean(lightboxSrc || onFileClick)
 
   const preview = (
     <button
       type='button'
+      disabled={!interactive}
       className={cn(
-        CHIP_SURFACE,
+        interactive ? CHIP_SURFACE : CHIP_FRAME,
         'size-full',
         isMedia
           ? 'block overflow-hidden max-md:pointer-coarse:size-12 max-md:pointer-coarse:shrink-0'
           : 'flex items-center gap-2 pr-7 pl-2 max-md:pointer-coarse:min-w-0 max-md:pointer-coarse:flex-1 max-md:pointer-coarse:pr-2'
       )}
-      onClick={lightboxSrc ? undefined : () => onFileClick(file)}
-      aria-label={lightboxSrc ? `Preview ${file.name}` : `Open ${file.name}`}
+      onClick={lightboxSrc || !onFileClick ? undefined : () => onFileClick(file)}
+      aria-label={
+        lightboxSrc ? `Preview ${file.name}` : interactive ? `Open ${file.name}` : file.name
+      }
     >
       {isMedia ? (
         <>

@@ -11,7 +11,6 @@
   "global-remock\tapps/sim/scripts/backfill-trace-spans.test.ts\t@sim/db",
   "global-remock\tapps/sim/tools/pitchbook/pitchbook.test.ts\t@/tools/registry",
   "global-remock\tapps/sim/tools/semrush/semrush.test.ts\t@/tools/registry",
-  "local-factory\tapps/sim/app/(interfaces)/chat/components/message/message.test.tsx\t@sim/emcn",
   "local-factory\tapps/sim/app/api/copilot/api-keys/validate/route.test.ts\t@/lib/billing/core/attribution",
   "local-factory\tapps/sim/app/api/permission-groups/user/route.test.ts\t@/lib/permission-groups/resolve.server",
   "local-factory\tapps/sim/app/api/webhooks/trigger/[path]/route.test.ts\t@/lib/webhooks/processor",

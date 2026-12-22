@@ -3,21 +3,18 @@
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
-  cn,
-  ComposerActionButton,
+  Chip,
+  ComposerSubmitButton,
   Input,
   Popover,
   PopoverContent,
   PopoverItem,
   PopoverScrollArea,
   PopoverTrigger,
-  scrollFadeAttributes,
-  scrollFadeClass,
   Tooltip,
   Trash,
-  useScrollEdges,
 } from '@sim/emcn'
-import { ArrowUp, CircleAlert, Download, MoreVertical, Paperclip, Square, X } from '@sim/emcn/icons'
+import { CircleAlert, Download, MoreVertical, Paperclip, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useShallow } from 'zustand/react/shallow'
@@ -33,6 +30,7 @@ import { CHAT_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { StartBlockPath, TriggerUtils } from '@/lib/workflows/triggers/triggers'
 import { START_BLOCK_RESERVED_FIELDS } from '@/lib/workflows/types'
+import { AttachedFilesList } from '@/app/workspace/[workspaceId]/home/components/user-input/components/attached-files-list'
 import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/types'
 import {
   ChatMessage,
@@ -43,6 +41,7 @@ import {
   MAX_CHAT_FILES,
   useChatFileUpload,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/chat/hooks'
+import type { AttachedFile } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import {
   usePreventZoom,
   useScrollManagement,
@@ -89,70 +88,34 @@ function toChatMessageAttachments(
   })
 }
 
-interface ChatFilePreviewProps {
-  file: ChatFile
-  onRemove: (fileId: string) => void
-}
-
 /**
- * Uses a short-lived object URL only while an image remains in the composer.
- * Successful uploads replace it with the storage-backed URL in message history.
+ * Shapes composer files for the shared attachment chips. Media previews use
+ * short-lived object URLs, revoked when the file set changes or the chat unmounts;
+ * successful uploads replace them with storage-backed URLs in message history.
  */
-function ChatFilePreview({ file, onRemove }: ChatFilePreviewProps) {
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+function useComposerAttachments(chatFiles: ChatFile[]): AttachedFile[] {
+  const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([])
 
   useEffect(() => {
-    if (!file.type.startsWith('image/')) return
+    const files = chatFiles.map((file) => {
+      const supportsPreview = file.type.startsWith('image/') || file.type.startsWith('video/')
+      return {
+        id: file.id,
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        path: '',
+        uploading: false,
+        previewUrl: supportsPreview ? URL.createObjectURL(file.file) : undefined,
+      }
+    })
+    setAttachedFiles(files)
+    return () => {
+      for (const file of files) if (file.previewUrl) URL.revokeObjectURL(file.previewUrl)
+    }
+  }, [chatFiles])
 
-    const objectUrl = URL.createObjectURL(file.file)
-    setPreviewUrl(objectUrl)
-    return () => URL.revokeObjectURL(objectUrl)
-  }, [file.file, file.type])
-
-  return (
-    <div
-      className={cn(
-        'group relative shrink-0 overflow-hidden rounded-md bg-[var(--surface-2)] pointer-coarse:flex pointer-coarse:items-center',
-        previewUrl
-          ? 'size-[40px] pointer-coarse:h-12 pointer-coarse:w-auto'
-          : 'flex max-w-[120px] min-w-[80px] items-center justify-center px-2 py-0.5 pointer-coarse:min-h-12'
-      )}
-    >
-      {previewUrl ? (
-        <img
-          src={previewUrl}
-          alt={file.name}
-          className='size-full object-cover pointer-coarse:size-12 pointer-coarse:shrink-0'
-        />
-      ) : (
-        <div className='min-w-0 flex-1'>
-          <div className='truncate text-micro font-medium text-[var(--text-body)]'>{file.name}</div>
-          <div className='text-[9px] text-[var(--text-tertiary)]'>{formatFileSize(file.size)}</div>
-        </div>
-      )}
-
-      <Button
-        aria-label='Remove file'
-        variant='ghost'
-        size='icon'
-        onClick={(event) => {
-          event.stopPropagation()
-          onRemove(file.id)
-        }}
-        className='absolute top-0.5 right-0.5 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:static pointer-coarse:size-11 pointer-coarse:shrink-0 md:pointer-fine:opacity-0'
-      >
-        <span
-          className={cn(
-            'flex items-center justify-center',
-            previewUrl &&
-              'size-4 rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-body)]'
-          )}
-        >
-          <X className='size-2.5' />
-        </span>
-      </Button>
-    </div>
-  )
+  return attachedFiles
 }
 
 /**
@@ -293,7 +256,6 @@ export function Chat() {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
 
   const inputRef = useRef<HTMLInputElement>(null)
-  const attachmentsRef = useRef<HTMLDivElement>(null)
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
   const streamReaderRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null)
   const preventZoomRef = usePreventZoom()
@@ -312,9 +274,7 @@ export function Chat() {
     handleDragLeave,
     handleDrop,
   } = useChatFileUpload()
-  const attachmentEdges = useScrollEdges(attachmentsRef, {
-    enabled: isChatOpen && chatFiles.length > 0,
-  })
+  const attachedFiles = useComposerAttachments(chatFiles)
 
   /**
    * Resolves the unified start block for chat execution, if available.
@@ -1066,21 +1026,9 @@ export function Chat() {
               isDragOver ? 'border-[var(--brand-secondary)]' : 'border-[var(--border-1)]'
             }`}
           >
-            {/* File thumbnails */}
-            {chatFiles.length > 0 && (
-              <div
-                ref={attachmentsRef}
-                className={cn(
-                  'mt-1 pointer-coarse:max-h-[102px] pointer-coarse:overflow-y-auto pointer-coarse:overscroll-contain',
-                  scrollFadeClass
-                )}
-                {...scrollFadeAttributes(attachmentEdges)}
-              >
-                <div className='flex flex-wrap gap-1.5'>
-                  {chatFiles.map((file) => (
-                    <ChatFilePreview key={file.id} file={file} onRemove={removeFile} />
-                  ))}
-                </div>
+            {attachedFiles.length > 0 && (
+              <div className='pt-1.5'>
+                <AttachedFilesList attachedFiles={attachedFiles} onRemoveFile={removeFile} />
               </div>
             )}
 
@@ -1095,60 +1043,34 @@ export function Chat() {
                 }}
                 onKeyDown={handleKeyPress}
                 placeholder={isDragOver ? 'Drop files here...' : 'Type a message...'}
-                className='w-full border-0 bg-transparent pr-[56px] pl-1 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 max-md:min-w-0 max-md:flex-1 max-md:pr-1'
+                className='w-full border-0 bg-transparent pr-[66px] pl-1 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 max-md:min-w-0 max-md:flex-1 max-md:pr-1'
                 disabled={!activeWorkflowId}
               />
 
               {/* Buttons positioned absolutely on the right */}
-              <div className='absolute top-1/2 right-[2px] flex -translate-y-1/2 items-center gap-2.5 max-md:static max-md:translate-y-0 max-md:gap-1'>
+              <div className='absolute top-1/2 right-[2px] flex -translate-y-1/2 items-center gap-1 max-md:static max-md:translate-y-0'>
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
-                    <Button
+                    <Chip
+                      shape='round'
+                      leftIcon={Paperclip}
                       aria-label='Attach file'
-                      variant='ghost'
-                      size={null}
                       disabled={
                         !activeWorkflowId || isExecuting || chatFiles.length >= MAX_CHAT_FILES
                       }
                       onClick={() => document.getElementById('floating-chat-file-input')?.click()}
-                      className={cn(
-                        'size-[14px] cursor-pointer rounded-md border-0! bg-transparent! p-0 max-md:size-11',
-                        (!activeWorkflowId || isExecuting || chatFiles.length >= MAX_CHAT_FILES) &&
-                          'cursor-not-allowed opacity-50'
-                      )}
-                    >
-                      <Paperclip className='size-3.5!' />
-                    </Button>
+                    />
                   </Tooltip.Trigger>
                   <Tooltip.Content>Attach file</Tooltip.Content>
                 </Tooltip.Root>
 
-                {isStreaming ? (
-                  <ComposerActionButton
-                    aria-label='Stop generation'
-                    onClick={handleStopStreaming}
-                    size='sm'
-                    className='max-md:size-11'
-                  >
-                    <Square className='size-2.5 fill-white text-white dark:fill-black dark:text-black' />
-                  </ComposerActionButton>
-                ) : (
-                  <ComposerActionButton
-                    aria-label='Send message'
-                    onClick={handleSendMessage}
-                    size='sm'
-                    className='max-md:size-11'
-                    disabled={
-                      (!chatMessage.trim() && chatFiles.length === 0) ||
-                      !activeWorkflowId ||
-                      isExecuting ||
-                      isStreaming
-                    }
-                    active={!!(chatMessage.trim() || chatFiles.length > 0)}
-                  >
-                    <ArrowUp className='size-3.5 text-[var(--text-inverse)]' />
-                  </ComposerActionButton>
-                )}
+                <ComposerSubmitButton
+                  running={isStreaming}
+                  onStop={handleStopStreaming}
+                  onSubmit={handleSendMessage}
+                  canSubmit={Boolean(chatMessage.trim() || chatFiles.length > 0)}
+                  disabled={!isStreaming && (!activeWorkflowId || isExecuting)}
+                />
               </div>
             </div>
 

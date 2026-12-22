@@ -49,6 +49,13 @@ export interface FindBarProps {
   isLoading: boolean
   inputRef: React.RefObject<HTMLInputElement | null>
   replace?: FindReplaceControls
+  /**
+   * Renders in the surrounding layout's flow instead of floating top-right over
+   * the content — for a surface where a floating element would sit under a
+   * native view, such as the embedded browser.
+   */
+  docked?: boolean
+  autoFocus?: boolean
 }
 
 /**
@@ -56,7 +63,8 @@ export interface FindBarProps {
  * presentational and fully controlled: the surface owns the query, the match
  * model and the stepping; this renders the input, the tally and the
  * next/prev/close controls. Positioned absolutely against the nearest
- * relative container, top-right, the way an in-page find sits in Chrome.
+ * relative container, top-right, the way an in-page find sits in Chrome,
+ * unless `docked`.
  *
  * Memoized: while the bar is open it is a child of a view that re-renders on
  * scroll, hover and selection. Every prop is a primitive or a stable
@@ -78,6 +86,8 @@ export const FindBar = memo(function FindBar({
   isLoading,
   inputRef,
   replace,
+  docked = false,
+  autoFocus,
 }: FindBarProps) {
   const replaceInputRef = useRef<HTMLInputElement>(null)
   const [showReplace, setShowReplace] = useState(false)
@@ -119,7 +129,9 @@ export const FindBar = memo(function FindBar({
         onClose()
       }}
       className={cn(
-        'absolute top-2 right-2 z-[var(--z-dropdown)] flex max-w-[calc(100%_-_1rem)] flex-col gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] p-1 shadow-medium',
+        'flex flex-col gap-1',
+        !docked &&
+          'absolute top-2 right-2 z-[var(--z-dropdown)] max-w-[calc(100%_-_1rem)] rounded-lg border border-[var(--border)] bg-[var(--surface-1)] p-1 shadow-medium',
         replace && 'w-[min(400px,calc(100%_-_1rem))]'
       )}
     >
@@ -139,6 +151,7 @@ export const FindBar = memo(function FindBar({
         )}
         <ChipInput
           ref={inputRef}
+          autoFocus={autoFocus}
           value={query}
           placeholder='Search'
           aria-label={ariaLabel}
