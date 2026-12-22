@@ -12,6 +12,7 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useAuthorizedApps, useRevokeAuthorizedApp } from '@/hooks/queries/oauth-provider'
@@ -71,9 +72,7 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
             isRetrying={apps.isFetching}
             onRetry={() => apps.refetch()}
           />
-        ) : apps.isPending ? (
-          <SettingsEmptyState>Loading authorized apps…</SettingsEmptyState>
-        ) : list.length === 0 && searchTerm.trim() ? (
+        ) : apps.isPending ? null : list.length === 0 && searchTerm.trim() ? (
           <SettingsEmptyState>{`No apps found matching "${searchTerm}"`}</SettingsEmptyState>
         ) : (
           <>
@@ -97,20 +96,23 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
                 />
               ))}
             </SettingsList>
-            {apps.isError && (
+            {apps.isError && !apps.isFetchNextPageError && (
               <SettingsQueryErrorState
                 error={apps.error}
                 fallback='Failed to load authorized apps'
                 isRetrying={apps.isFetching}
-                onRetry={() => (apps.isFetchNextPageError ? apps.fetchNextPage() : apps.refetch())}
+                onRetry={() => apps.refetch()}
                 variant='inline'
               />
             )}
-            {apps.hasNextPage && !apps.isError && (
-              <Chip fullWidth disabled={apps.isFetching} onClick={() => apps.fetchNextPage()}>
-                {apps.isFetchingNextPage ? 'Loading…' : 'Load more'}
-              </Chip>
-            )}
+            <SettingsListPagination
+              hasNextPage={apps.hasNextPage}
+              isFetchingNextPage={apps.isFetchingNextPage}
+              isFetchNextPageError={apps.isFetchNextPageError}
+              error={apps.error}
+              fetchNextPage={apps.fetchNextPage}
+              fallback='Failed to load more authorized apps'
+            />
           </>
         )}
       </SettingsPanel>

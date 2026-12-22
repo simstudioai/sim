@@ -18,7 +18,6 @@ vi.mock('@/hooks/queries/general-settings', () => ({
 }))
 vi.mock('@/lib/core/config/deployment-shape', () => deploymentShapeMock)
 vi.mock('@sim/emcn', () => ({
-  ArrowLeft: () => null,
   Label: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   Switch: ({
     checked,
@@ -42,9 +41,6 @@ vi.mock(
   '@/app/workspace/[workspaceId]/settings/components/general/components/cookie-preferences',
   () => ({ CookiePreferences: () => null })
 )
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-panel', () => ({
-  SettingsPanel: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}))
 vi.mock(
   '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section',
   () => ({
@@ -56,7 +52,7 @@ import {
   getBrowserTelemetryPreference,
   setBrowserTelemetryPreference,
 } from '@/lib/telemetry/browser-preference'
-import { PrivacyView } from '@/app/workspace/[workspaceId]/settings/components/general/components/privacy-view'
+import { PrivacySettings } from '@/app/workspace/[workspaceId]/settings/components/general/components/privacy-settings'
 
 let root: Root
 let container: HTMLDivElement
@@ -76,13 +72,13 @@ afterEach(() => {
 })
 
 function clickToggle() {
-  act(() => root.render(<PrivacyView onBack={() => {}} />))
+  act(() => root.render(<PrivacySettings />))
   const input = container.querySelector('input')
   if (!input) throw new Error('Missing telemetry switch')
   act(() => input.click())
 }
 
-describe('PrivacyView telemetry preference', () => {
+describe('PrivacySettings telemetry preference', () => {
   it('withdraws locally before waiting for the account update', async () => {
     const pending = Promise.withResolvers<void>()
     mutate.mockReturnValue(pending.promise)

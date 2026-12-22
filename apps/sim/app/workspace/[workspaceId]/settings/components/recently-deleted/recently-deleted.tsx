@@ -1,8 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ActivityRow, Chip, ChipInput, ChipModalTabs, cn } from '@sim/emcn'
-import { Search } from '@sim/emcn/icons'
+import { ActivityRow, Chip, ChipModalTabs, cn } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -359,25 +358,23 @@ export function RecentlyDeleted() {
   }
 
   return (
-    <SettingsPanel>
-      <div className='flex items-center gap-2'>
-        <ChipInput
-          icon={Search}
-          placeholder='Search deleted items...'
-          value={urlSearchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className='min-w-0 flex-1'
-        />
-        <SortDropdown
-          config={{
-            options: SORT_OPTIONS,
-            active: activeSort,
-            onSort,
-            onClear,
-          }}
-        />
-      </div>
-
+    <SettingsPanel
+      search={{
+        value: urlSearchTerm,
+        onChange: setSearchTerm,
+        placeholder: 'Search deleted items...',
+        trailing: (
+          <SortDropdown
+            config={{
+              options: SORT_OPTIONS,
+              active: activeSort,
+              onSort,
+              onClear,
+            }}
+          />
+        ),
+      }}
+    >
       <ChipModalTabs
         tabs={TABS.map((tab) => ({ value: tab.id, label: tab.label }))}
         value={activeTab}

@@ -29,14 +29,15 @@ import { useSession } from '@/lib/auth/client'
 import { getSubscriptionAccessState } from '@/lib/billing/client'
 import { canViewWorkspaceBillingSettings } from '@/lib/billing/workspace-permissions'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { hasBrowserAgent, hasDesktopSettings, hasTerminal } from '@/lib/desktop'
+import { hasBrowserAgent, hasDesktopSettings } from '@/lib/desktop'
 import { pageAccessConfig } from '@/lib/permission-groups/features'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import type { SettingsSection } from '@/app/workspace/[workspaceId]/settings/navigation'
 import {
   allNavigationItems,
+  resolveSettingsSection,
   sectionConfig,
+  type SettingsSection,
 } from '@/app/workspace/[workspaceId]/settings/navigation'
 import { SidebarSection } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-section'
 import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
@@ -48,7 +49,6 @@ import {
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { useForkingAvailable } from '@/hooks/queries/fork-availability'
-import { useGeneralSettings } from '@/hooks/queries/general-settings'
 import { useInboxConfig } from '@/hooks/queries/inbox'
 import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
@@ -81,14 +81,12 @@ export function SettingsSidebar({
   const [desktopSurfaces, setDesktopSurfaces] = useState<Record<DesktopSettingsSurface, boolean>>({
     settings: false,
     browser: false,
-    terminal: false,
   })
 
   const { data: session } = useSession()
   const hostContext = useWorkspaceHostContext()
   const deployment = useDeploymentShape()
   const { hosted, billingEnabled } = deployment
-  const { data: generalSettings } = useGeneralSettings()
   const { data: inboxConfig } = useInboxConfig(workspaceId)
 
   const { config } = usePermissionConfig()
@@ -113,7 +111,6 @@ export function SettingsSidebar({
   const subscriptionAccess = getSubscriptionAccessState(hostContext.ownerBilling)
   const inboxEntitled = inboxConfig?.entitled ?? false
   const hasEnterprisePlan = subscriptionAccess.hasUsableEnterpriseAccess
-  const isEnterprisePlan = subscriptionAccess.isEnterprise
 
   const isSuperUser = session?.user?.role === 'admin'
 
@@ -145,10 +142,6 @@ export function SettingsSidebar({
       }
 
       if (item.id === 'billing' && !canViewWorkspaceBillingSettings(hostContext, userId)) {
-        return false
-      }
-
-      if (item.hideForEnterprise && isEnterprisePlan) {
         return false
       }
 
@@ -221,12 +214,6 @@ export function SettingsSidebar({
         return false
       }
 
-      const superUserModeEnabled = generalSettings?.superUserModeEnabled ?? false
-      const effectiveSuperUser = isSuperUser && superUserModeEnabled
-      if (item.requiresSuperUser && !effectiveSuperUser) {
-        return false
-      }
-
       if (item.requiresAdminRole && !isSuperUser) {
         return false
       }
@@ -238,7 +225,6 @@ export function SettingsSidebar({
     hosted,
     billingEnabled,
     hasEnterprisePlan,
-    isEnterprisePlan,
     subscriptionAccess.hasUsableMaxAccess,
     hostContext,
     userId,
@@ -246,7 +232,6 @@ export function SettingsSidebar({
     permissionConfig,
     requestableFeatureKeys,
     isSuperUser,
-    generalSettings?.superUserModeEnabled,
     forkingAvailable,
     canAdminWorkspace,
     desktopSurfaces,
@@ -254,10 +239,9 @@ export function SettingsSidebar({
 
   const segments = pathname?.split('/') ?? []
   const settingsIndex = segments.indexOf('settings')
+  const routeSegment = settingsIndex !== -1 ? segments[settingsIndex + 1] : undefined
   const routeSection: SettingsSection =
-    settingsIndex !== -1 && segments[settingsIndex + 1]
-      ? (segments[settingsIndex + 1] as SettingsSection)
-      : 'general'
+    (routeSegment && resolveSettingsSection(routeSegment)?.id) || 'general'
   const { activeSection, navigateToSection } = usePendingSettingsSelection(routeSection)
   const { signalIntent } = useSettingsNavigationState()
 
@@ -273,7 +257,6 @@ export function SettingsSidebar({
     setDesktopSurfaces({
       settings: hasDesktopSettings(),
       browser: hasBrowserAgent(),
-      terminal: hasTerminal(),
     })
   }, [])
 
@@ -374,10 +357,6 @@ export function SettingsSidebar({
                       (item.id === 'inbox'
                         ? !inboxEntitled
                         : !subscriptionAccess.hasUsableMaxAccess)
-                    const itemClassName = cn(
-                      chipVariants({ active, fullWidth: true }),
-                      SIDEBAR_RAIL_CHIP_CLASS
-                    )
                     const content = (
                       <>
                         <Icon className={chipContentIconClass} />
@@ -403,47 +382,37 @@ export function SettingsSidebar({
                       </>
                     )
 
-                    const element = item.externalUrl ? (
-                      <a
-                        href={item.externalUrl}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                        className={itemClassName}
-                      >
-                        {content}
-                      </a>
-                    ) : (
-                      <SettingsIntentLink
-                        data-settings-navigation='managed'
-                        href={href}
-                        replace
-                        scroll={false}
-                        aria-current={active ? 'page' : undefined}
-                        aria-label={
-                          permissionRestricted ? `${item.label}: access required` : undefined
-                        }
-                        className={itemClassName}
-                        onIntent={() => !permissionRestricted && signalIntent(section)}
-                        onNavigate={(event) => {
-                          if (active) {
-                            event.preventDefault()
-                            return
-                          }
-                          event.preventDefault()
-                          requestLeave(() => navigateToSection(section, href))
-                        }}
-                      >
-                        {content}
-                      </SettingsIntentLink>
-                    )
-
                     return (
                       <SidebarTooltip
                         key={item.id}
                         label={item.label}
                         enabled={showCollapsedTooltips}
                       >
-                        {element}
+                        <SettingsIntentLink
+                          data-settings-navigation='managed'
+                          href={href}
+                          replace
+                          scroll={false}
+                          aria-current={active ? 'page' : undefined}
+                          aria-label={
+                            permissionRestricted ? `${item.label}: access required` : undefined
+                          }
+                          className={cn(
+                            chipVariants({ active, fullWidth: true }),
+                            SIDEBAR_RAIL_CHIP_CLASS
+                          )}
+                          onIntent={() => !permissionRestricted && signalIntent(section)}
+                          onNavigate={(event) => {
+                            if (active) {
+                              event.preventDefault()
+                              return
+                            }
+                            event.preventDefault()
+                            requestLeave(() => navigateToSection(section, href))
+                          }}
+                        >
+                          {content}
+                        </SettingsIntentLink>
                       </SidebarTooltip>
                     )
                   })}

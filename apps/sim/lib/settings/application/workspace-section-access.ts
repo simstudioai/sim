@@ -74,13 +74,11 @@ async function authorizeWorkspaceSection(
     permissionConfig: pageAccessConfig(accessControl?.config, managesPersonalApiKeys) ?? {},
     deployment,
     entitlements: {
-      inbox: true,
       customBlocks: customBlocksAvailable,
       forks: forksAvailable,
-      sandboxes: true,
     },
   }
-  if (resolveWorkspaceNavigation(navigationOptions).some((item) => item.id === section)) {
+  if (resolveWorkspaceNavigation(navigationOptions).includes(section)) {
     return { allowed: true }
   }
 
@@ -92,7 +90,7 @@ async function authorizeWorkspaceSection(
     resolveWorkspaceNavigation({
       ...navigationOptions,
       permissionConfig: { ...navigationOptions.permissionConfig, [configKey]: false },
-    }).some((item) => item.id === section) &&
+    }).includes(section) &&
     (await isAccessRequestEnabled(workspace.organizationId))
   ) {
     return { allowed: false, disposition: 'request-access', configKey }

@@ -1,11 +1,12 @@
 'use client'
 
-import { Chip, cn, OverflowText, toast } from '@sim/emcn'
+import { Chip, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
 import { AUTO_PAY_RETURN_PARAM } from '@/lib/api/contracts/organization'
 import { autoPayReturnParam } from '@/app/workspace/[workspaceId]/settings/components/billing/search-params'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
   useOrganizationPaymentMethod,
   useStartOrganizationAutoPay,
@@ -71,30 +72,16 @@ export function EnterprisePaymentMethodRow({
   const promptAutoPay = canManage && !autoPay
 
   return (
-    <div
-      className={cn(
-        'flex items-center justify-between gap-3',
-        promptAutoPay && 'rounded-2xl bg-[var(--surface-5)] px-4 py-2.5'
-      )}
-    >
-      <div className='flex min-w-0 flex-col'>
-        <span className='text-sm text-[var(--text-body)]'>Payment method</span>
-        {promptAutoPay ? (
-          <span className='text-caption text-[var(--text-muted)]'>{describe()}</span>
-        ) : (
-          <OverflowText label={describe()} className='text-caption text-[var(--text-muted)]' />
-        )}
-      </div>
+    <SettingsRow label='Payment method' description={describe()}>
       {canManage && (
         <Chip
           variant={promptAutoPay ? 'primary' : undefined}
-          className='shrink-0'
           disabled={!loaded || startAutoPay.isPending}
           onClick={handleSetUp}
         >
           {autoPay ? 'Update' : 'Set up auto-pay'}
         </Chip>
       )}
-    </div>
+    </SettingsRow>
   )
 }

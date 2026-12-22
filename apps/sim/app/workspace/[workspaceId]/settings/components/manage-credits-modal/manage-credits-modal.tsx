@@ -129,7 +129,7 @@ export function ManageCreditsModal({
         <ChipModalField
           type='copy'
           title={creditsUsedTitle}
-          value={isLoading ? 'Loading…' : creditsUsed}
+          value={isLoading ? '' : creditsUsed}
           copyLabel='Copy credits used'
         />
         {/*

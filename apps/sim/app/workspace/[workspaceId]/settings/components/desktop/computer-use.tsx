@@ -6,11 +6,13 @@ import {
   type ComputerUseAppPermission,
   type ComputerUsePermission,
 } from '@sim/desktop-bridge'
-import { ActivityRow, Chip, ChipConfirmModal, ChipSwitch, Label, toast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipConfirmModal, ChipSwitch, toast } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { ComputerUseActivity } from '@/components/computer-use/activity'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { getDesktopBridge } from '@/lib/desktop'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { type ComputerUseOwner, useComputerUseAvailability } from '@/hooks/queries/computer-use'
@@ -89,10 +91,16 @@ function ComputerUseSettingsControls() {
   return (
     <SettingsSection label='Computer Use'>
       <div className='flex flex-col gap-3'>
-        <div className='flex items-center justify-between'>
-          <Label asChild>
-            <span>Use apps on this Mac</span>
-          </Label>
+        <SettingsRow
+          label='Use apps on this Mac'
+          description={
+            askForApps === undefined
+              ? 'Each app needs your approval before Sim can use it.'
+              : askForApps
+                ? 'Sim asks before using each new app, and never uses terminals, scripting apps, password managers, System Settings, or Sim itself.'
+                : 'Sim can use any app except terminals, scripting apps, password managers, System Settings, and Sim itself.'
+          }
+        >
           <ChipSwitch
             aria-label='Use apps on this Mac'
             options={ON_OFF_OPTIONS}
@@ -102,19 +110,15 @@ function ComputerUseSettingsControls() {
               void update(async () => setStatus(await bridge.setEnabled(value === 'on')))
             }
           />
-        </div>
-        <p className='text-sm text-[var(--text-muted)]'>
-          {askForApps === undefined
-            ? 'Each app needs your approval before Sim can use it.'
-            : askForApps
-              ? 'Sim asks before using each new app, and never uses terminals, scripting apps, password managers, System Settings, or Sim itself.'
-              : 'Sim can use any app except terminals, scripting apps, password managers, System Settings, and Sim itself.'}
-        </p>
+        </SettingsRow>
         {error && (
-          <div className='flex items-center justify-between text-sm'>
-            <span>Could not reach the Computer Use helper.</span>
-            <Chip onClick={() => void refresh()}>Retry</Chip>
-          </div>
+          <SettingsQueryErrorState
+            error={null}
+            fallback='Could not reach the Computer Use helper.'
+            isRetrying={false}
+            onRetry={() => void refresh()}
+            variant='inline'
+          />
         )}
         {status?.enabled && (
           <>
@@ -123,10 +127,9 @@ function ComputerUseSettingsControls() {
             ).map((permission) => {
               const label = PERMISSION_LABELS[permission]
               return (
-                <div className='flex items-center justify-between' key={permission}>
-                  <Label>{label}</Label>
+                <SettingsRow key={permission} label={label}>
                   {status.permissions[permission] ? (
-                    <span className='text-sm text-[var(--text-muted)]'>Allowed</span>
+                    <span className='text-caption text-[var(--text-muted)]'>Allowed</span>
                   ) : (
                     <Chip
                       aria-label={`Allow ${label} in System Settings`}
@@ -140,14 +143,11 @@ function ComputerUseSettingsControls() {
                       Allow
                     </Chip>
                   )}
-                </div>
+                </SettingsRow>
               )
             })}
             {setAskForApps && askForApps !== undefined && (
-              <div className='flex items-center justify-between'>
-                <Label asChild>
-                  <span>Ask before using a new app</span>
-                </Label>
+              <SettingsRow label='Ask before using a new app'>
                 <ChipSwitch
                   aria-label='Ask before using a new app'
                   options={ON_OFF_OPTIONS}
@@ -157,7 +157,7 @@ function ComputerUseSettingsControls() {
                     void update(async () => setStatus(await setAskForApps(value === 'on')))
                   }
                 />
-              </div>
+              </SettingsRow>
             )}
           </>
         )}

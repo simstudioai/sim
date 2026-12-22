@@ -26,7 +26,10 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { getRefreshActionState } from '@/app/workspace/[workspaceId]/settings/components/mcp/refresh-action-state'
 import { getServerToolsLabel } from '@/app/workspace/[workspaceId]/settings/components/mcp/server-tools-label'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
@@ -118,7 +121,7 @@ function serverRow({
       : isRefreshing
         ? 'Refreshing...'
         : isLoadingTools && tools.length === 0
-          ? 'Loading...'
+          ? 'Finding tools...'
           : showDiscoveryError
             ? discoveryError
             : toolsLabel
@@ -184,10 +187,13 @@ export function MCP() {
   const isServerFormOpen = showAddModal || editingServerId !== null
 
   const {
-    data: servers = [],
+    data: serversData,
     isLoading: serversLoading,
+    isFetching: serversFetching,
     error: serversError,
+    refetch: refetchServers,
   } = useMcpServers(workspaceId)
+  const servers = serversData ?? []
   const { data: mcpToolsData = [], toolsStateByServer } = useMcpToolsQuery(workspaceId)
   const { data: storedTools = [], refetch: refetchStoredTools } = useStoredMcpTools(workspaceId, {
     enabled: selectedServerId !== null,
@@ -430,7 +436,7 @@ export function MCP() {
 
     return (
       <SettingsPanel
-        back={{ text: 'MCP tools', icon: ArrowLeft, onSelect: handleBackToList }}
+        back={{ text: 'MCP connections', icon: ArrowLeft, onSelect: handleBackToList }}
         title={server.name || 'Unnamed server'}
         actions={
           canEdit && !server.managedConnectorId
@@ -683,13 +689,14 @@ export function MCP() {
             : []
         }
       >
-        {listError ? (
-          <SettingsEmptyState>
-            {getErrorMessage(listError, 'Failed to load MCP servers')}
-          </SettingsEmptyState>
-        ) : serversLoading ? (
-          <SettingsEmptyState>Loading...</SettingsEmptyState>
-        ) : showNoResults ? (
+        {listError && serversData === undefined ? (
+          <SettingsQueryErrorState
+            error={listError}
+            fallback='Failed to load MCP servers'
+            isRetrying={serversFetching}
+            onRetry={() => void refetchServers()}
+          />
+        ) : serversLoading ? null : showNoResults ? (
           <SettingsEmptyState variant='inline'>
             No servers found matching &quot;{searchTerm}&quot;
           </SettingsEmptyState>

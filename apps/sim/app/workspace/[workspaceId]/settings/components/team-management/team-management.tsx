@@ -11,10 +11,7 @@ import { getBaseUrl } from '@/lib/core/utils/urls'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import {
   MemberRemovalDialog,
@@ -291,9 +288,8 @@ export function TeamManagement({
             />
           ))}
 
-        {isLoadingRoster && !isRosterFetchedAfterMount ? (
-          <SettingsEmptyState variant='inline'>Loading members…</SettingsEmptyState>
-        ) : (rosterError || (isRosterFetching && isRosterFetchedAfterMount)) &&
+        {isLoadingRoster && !isRosterFetchedAfterMount ? null : (rosterError ||
+            (isRosterFetching && isRosterFetchedAfterMount)) &&
           roster === undefined ? (
           <SettingsQueryErrorState
             error={rosterError}

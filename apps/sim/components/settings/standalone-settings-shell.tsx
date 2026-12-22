@@ -65,7 +65,7 @@ export function StandaloneSettingsShell(props: StandaloneSettingsShellProps) {
   const accountItems = ACCOUNT_SETTINGS_ITEMS.filter((item) => {
     if (item.id === 'desktop' && !desktopSettings) return false
     if (item.id === 'billing' && !billingEnabled) return false
-    if ((item.id === 'admin' || item.id === 'mothership') && !isSuperUser) return false
+    if (item.id === 'admin' && !isSuperUser) return false
     return true
   })
   const selfHostItems = SELFHOST_SETTINGS_ITEMS.filter((item) => {

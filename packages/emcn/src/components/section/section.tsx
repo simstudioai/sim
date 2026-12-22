@@ -3,7 +3,7 @@ import { cn } from '../../lib/cn'
 import { ActivityRow } from '../activity-row/activity-row'
 
 interface SectionProps {
-  label: string
+  label: ReactNode
   /**
    * Quiet buttons on the header's right that act on the whole list, sized with the header:
    * small buttons in an `sm` header, default buttons in a default one.

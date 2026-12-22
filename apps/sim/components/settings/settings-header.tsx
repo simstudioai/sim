@@ -57,6 +57,11 @@ export interface SettingsHeaderSearch {
   placeholder?: string
   disabled?: boolean
   maxLength?: number
+  /**
+   * A filter or sort control on the search's line. The section renders it into the header (a
+   * portal), so it stays live with the section's own state.
+   */
+  trailing?: ReactNode
 }
 
 export interface SettingsBackAction {
@@ -97,6 +102,13 @@ interface ReadContextValue {
 }
 
 const ReadContext = createContext<ReadContextValue | null>(null)
+
+/** The header element a section's {@link SettingsHeaderSearch.trailing} control renders into. */
+const SearchTrailingSlotContext = createContext<HTMLElement | null>(null)
+
+export function useSettingsSearchTrailingSlot() {
+  return useContext(SearchTrailingSlotContext)
+}
 
 function computeSignature(config: SettingsHeaderConfig | null): string {
   if (config === null) return 'released'
@@ -298,6 +310,7 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
    */
   const config: SettingsHeaderConfig = registered ?? meta ?? EMPTY_CONFIG
   const { title, description, docsLink, back, actions, search, scrollContainerRef } = config
+  const [searchTrailingSlot, setSearchTrailingSlot] = useState<HTMLDivElement | null>(null)
 
   return (
     <div className='flex h-full flex-col bg-[var(--bg)]'>
@@ -356,18 +369,26 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
             </div>
           )}
           {search && (
-            <ChipInput
-              icon={Search}
-              placeholder={search.placeholder ?? 'Search...'}
-              value={search.value}
-              onChange={(event) => configRef?.current?.search?.onChange(event.target.value)}
-              disabled={search.disabled}
-              maxLength={search.maxLength}
-              autoComplete='off'
-              className='w-full'
-            />
+            <div className='flex items-center gap-2'>
+              <ChipInput
+                icon={Search}
+                placeholder={search.placeholder ?? 'Search...'}
+                value={search.value}
+                onChange={(event) => configRef?.current?.search?.onChange(event.target.value)}
+                disabled={search.disabled}
+                maxLength={search.maxLength}
+                autoComplete='off'
+                className='min-w-0 flex-1'
+              />
+              <div
+                ref={setSearchTrailingSlot}
+                className='flex shrink-0 items-center gap-2 empty:hidden'
+              />
+            </div>
           )}
-          {children}
+          <SearchTrailingSlotContext.Provider value={search ? searchTrailingSlot : null}>
+            {children}
+          </SearchTrailingSlotContext.Provider>
         </div>
       </div>
     </div>

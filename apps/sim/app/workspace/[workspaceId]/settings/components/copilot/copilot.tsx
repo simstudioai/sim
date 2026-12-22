@@ -17,7 +17,10 @@ import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatDate } from '@sim/utils/formatting'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
@@ -42,7 +45,8 @@ function formatLastUsed(dateString?: string | null): string {
  * Provides functionality to create, view, and delete copilot API keys.
  */
 export function Copilot() {
-  const { data: keys = [], isLoading } = useCopilotKeys()
+  const { data, isLoading, error, isFetching, refetch } = useCopilotKeys()
+  const keys = useMemo(() => data ?? [], [data])
   const generateKey = useGenerateCopilotKey()
   const deleteKeyMutation = useDeleteCopilotKey()
 
@@ -128,7 +132,14 @@ export function Copilot() {
         }}
         actions={actions}
       >
-        {isLoading ? null : showNoResults ? (
+        {error && !data ? (
+          <SettingsQueryErrorState
+            error={error}
+            fallback='Failed to load API keys'
+            isRetrying={isFetching}
+            onRetry={() => void refetch()}
+          />
+        ) : isLoading ? null : showNoResults ? (
           <SettingsEmptyState variant='inline'>
             No Chat keys found matching "{searchTerm}"
           </SettingsEmptyState>

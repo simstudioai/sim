@@ -1,7 +1,13 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isValidUuid } from '@sim/utils/id'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import { forgetPasswordContract } from '@/lib/api/contracts'
 import { client } from '@/lib/auth/client'
@@ -14,8 +20,8 @@ const ADMIN_USER_LIST_STALE_TIME = 30 * 1000
 const adminUserKeys = {
   all: ['adminUsers'] as const,
   lists: () => [...adminUserKeys.all, 'list'] as const,
-  list: (offset: number, limit: number, searchQuery: string) =>
-    [...adminUserKeys.lists(), offset, limit, searchQuery] as const,
+  list: (limit: number, searchQuery: string) =>
+    [...adminUserKeys.lists(), limit, searchQuery] as const,
   byEmails: (emails: string[]) => [...adminUserKeys.lists(), 'byEmails', emails] as const,
 }
 
@@ -180,10 +186,16 @@ export function useAdminUsersByEmails(emails: string[]) {
   })
 }
 
-export function useAdminUsers(offset: number, limit: number, searchQuery: string) {
-  return useQuery({
-    queryKey: adminUserKeys.list(offset, limit, searchQuery),
-    queryFn: ({ signal }) => fetchAdminUsers(offset, limit, searchQuery, signal),
+/** Users matching a search, a page at a time: the next page starts after the rows already loaded. */
+export function useAdminUsers(limit: number, searchQuery: string) {
+  return useInfiniteQuery({
+    queryKey: adminUserKeys.list(limit, searchQuery),
+    queryFn: ({ pageParam, signal }) => fetchAdminUsers(pageParam, limit, searchQuery, signal),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) => {
+      const loaded = pages.reduce((count, page) => count + page.users.length, 0)
+      return lastPage.users.length > 0 && loaded < lastPage.total ? loaded : undefined
+    },
     enabled: searchQuery.length > 0,
     staleTime: ADMIN_USER_LIST_STALE_TIME,
     placeholderData: keepPreviousData,

@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import {
+  ActivityRow,
   Calendar,
   ChipCombobox,
-  chipVariants,
   cn,
   type ComboboxOption,
   Popover,
@@ -24,7 +24,10 @@ import {
   creditUsageParsers,
   creditUsageUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/billing/credit-usage/search-params'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useUsageLogs } from '@/hooks/queries/usage-logs'
 
@@ -40,26 +43,6 @@ const PERIOD_OPTIONS: ComboboxOption[] = [
 function rowLabel(log: UsageLogEntry): string {
   if (log.source === 'workflow' && log.workflowName) return `Workflow: ${log.workflowName}`
   return BILLING_USAGE_LOG_SOURCE_LABELS[log.source]
-}
-
-interface UsageLogRowProps {
-  log: UsageLogEntry
-}
-
-function UsageLogRow({ log }: UsageLogRowProps) {
-  return (
-    <div className='flex items-center gap-2.5 rounded-lg p-2 text-left'>
-      <span className='w-[150px] shrink-0 text-caption text-[var(--text-muted)]'>
-        {formatDateTime(new Date(log.createdAt))}
-      </span>
-      <span className='min-w-0 flex-1 truncate text-sm text-[var(--text-body)]'>
-        {rowLabel(log)}
-      </span>
-      <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
-        {formatApportionedCreditCost(log.creditCost, log.hasCost)}
-      </span>
-    </div>
-  )
 }
 
 interface CreditUsageViewProps {
@@ -133,12 +116,16 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
 
   const {
     data,
+    error,
     isLoading,
     isError,
+    isFetching,
     isPlaceholderData,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
     fetchNextPage,
+    refetch,
   } = useUsageLogs({
     period,
     startDate: period === 'custom' ? startDate || undefined : undefined,
@@ -149,7 +136,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
   const totalCredits = data?.pages[0]?.summary.totalCredits
   const hasBlockingError = isError && data === undefined
   const totalCreditsLabel = isLoading
-    ? 'Loading…'
+    ? '—'
     : hasBlockingError
       ? 'Unavailable'
       : isPlaceholderData
@@ -174,8 +161,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
       title='Credit usage'
       description='Each event that used credits.'
     >
-      <div className='flex items-center justify-between'>
-        <span className='text-caption text-[var(--text-muted)]'>Total: {totalCreditsLabel}</span>
+      <SettingsRow label='Total' description={totalCreditsLabel}>
         <div className='relative'>
           <ChipCombobox
             options={PERIOD_OPTIONS}
@@ -204,42 +190,44 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
             </PopoverContent>
           </Popover>
         </div>
-      </div>
+      </SettingsRow>
 
-      <div
-        className={cn(
-          '-mx-2 flex flex-col gap-y-0.5',
-          isPlaceholderData && 'opacity-50 transition-opacity'
-        )}
-      >
-        {isLoading ? (
-          <SettingsEmptyState variant='inline'>Loading usage…</SettingsEmptyState>
-        ) : hasBlockingError ? (
-          <SettingsEmptyState variant='inline'>Couldn't load credit usage.</SettingsEmptyState>
-        ) : logs.length === 0 ? (
-          <SettingsEmptyState variant='inline'>No credit usage in this period.</SettingsEmptyState>
-        ) : (
-          <>
+      {isLoading ? null : hasBlockingError ? (
+        <SettingsQueryErrorState
+          error={error}
+          fallback="Couldn't load credit usage"
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+        />
+      ) : (
+        <div
+          className={cn(
+            'flex flex-col gap-2',
+            isPlaceholderData && 'opacity-50 transition-opacity'
+          )}
+        >
+          <SettingsList title='Usage' empty='No credit usage in this period'>
             {logs.map((log) => (
-              <UsageLogRow key={log.id} log={log} />
+              <ActivityRow
+                key={log.id}
+                readOnly
+                density='comfortable'
+                title={rowLabel(log)}
+                detail={formatDateTime(new Date(log.createdAt))}
+                textMetadata={formatApportionedCreditCost(log.creditCost, log.hasCost)}
+              />
             ))}
-            {hasNextPage && (
-              <button
-                type='button'
-                onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-                aria-label='Load more usage'
-                className={cn(
-                  chipVariants({ fullWidth: true }),
-                  'text-caption text-[var(--text-muted)]'
-                )}
-              >
-                {isFetchingNextPage ? 'Loading…' : 'Load more'}
-              </button>
-            )}
-          </>
-        )}
-      </div>
+          </SettingsList>
+          <SettingsListPagination
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            isFetchNextPageError={isFetchNextPageError}
+            error={error}
+            fetchNextPage={fetchNextPage}
+            fallback="Couldn't load more credit usage"
+          />
+        </div>
+      )}
     </SettingsPanel>
   )
 }

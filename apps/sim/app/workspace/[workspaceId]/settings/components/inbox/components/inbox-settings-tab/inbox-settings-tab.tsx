@@ -14,14 +14,13 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Label,
-  Tooltip,
   useCopyToClipboard,
 } from '@sim/emcn'
-import { Check, Clipboard, Pencil, Plus } from '@sim/emcn/icons'
+import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
@@ -121,58 +120,33 @@ export function InboxSettingsTab() {
     <>
       <div className='flex flex-col gap-8'>
         {config?.address && (
-          <SettingsSection label="Sim's email">
-            <div className='flex flex-col gap-1.5'>
-              <div className='flex items-center justify-between'>
-                <p className='text-caption text-[var(--text-muted)]'>
-                  Send emails here to create tasks.
-                </p>
-                <div className='flex items-center gap-1.5'>
-                  <Tooltip.Root>
-                    <Tooltip.Trigger asChild>
-                      <button
-                        type='button'
-                        onClick={handleCopyAddress}
-                        className='-my-1 flex size-5 items-center justify-center'
-                        aria-label='Copy address'
-                      >
-                        {copiedAddress ? (
-                          <Check className='size-[14px] text-[var(--text-success)]' />
-                        ) : (
-                          <Clipboard className='size-[14px] text-[var(--text-icon)]' />
-                        )}
-                      </button>
-                    </Tooltip.Trigger>
-                    <Tooltip.Content side='top'>
-                      <p>{copiedAddress ? 'Copied' : 'Copy'}</p>
-                    </Tooltip.Content>
-                  </Tooltip.Root>
-                  <Tooltip.Root>
-                    <Tooltip.Trigger asChild>
-                      <button
-                        type='button'
-                        onClick={() => {
-                          setNewUsername('')
-                          setEditAddressError(null)
-                          setIsEditAddressOpen(true)
-                        }}
-                        className='-my-1 flex size-5 items-center justify-center'
-                        aria-label='Edit address'
-                      >
-                        <Pencil className='size-[14px] text-[var(--text-icon)]' />
-                      </button>
-                    </Tooltip.Trigger>
-                    <Tooltip.Content side='top'>
-                      <p>Edit</p>
-                    </Tooltip.Content>
-                  </Tooltip.Root>
-                </div>
+          <SettingsSection
+            label="Sim's email"
+            action={
+              <div className='flex items-center gap-2'>
+                <Chip
+                  onClick={() => {
+                    setNewUsername('')
+                    setEditAddressError(null)
+                    setIsEditAddressOpen(true)
+                  }}
+                >
+                  Change
+                </Chip>
+                <Chip onClick={handleCopyAddress}>{copiedAddress ? 'Copied' : 'Copy'}</Chip>
               </div>
+            }
+          >
+            <div className='flex flex-col gap-1.5'>
               <ChipInput
+                aria-label="Sim's email"
                 value={config.address}
                 readOnly
                 inputClassName='cursor-default font-mono text-sm'
               />
+              <p className='text-caption text-[var(--text-muted)]'>
+                Send emails here to create tasks.
+              </p>
             </div>
           </SettingsSection>
         )}
@@ -180,7 +154,7 @@ export function InboxSettingsTab() {
         <div className='flex flex-col gap-1.5'>
           <SettingsList
             title='Allowed senders'
-            empty={sendersLoading ? 'Loading…' : 'No allowed senders'}
+            empty={sendersLoading ? undefined : 'No allowed senders yet'}
             actions={
               <Chip
                 leftIcon={Plus}
@@ -238,8 +212,7 @@ export function InboxSettingsTab() {
 
         <SettingsSection label='Secrets'>
           <div className='flex flex-col gap-4'>
-            <div className='flex items-center justify-between'>
-              <Label>Secret access</Label>
+            <SettingsRow label='Secret access'>
               <div className={DROPDOWN_TRIGGER_CLASS}>
                 <ChipDropdown
                   aria-label='Secret access'
@@ -257,11 +230,10 @@ export function InboxSettingsTab() {
                   disabled={updateSecretPolicy.isPending}
                 />
               </div>
-            </div>
+            </SettingsRow>
 
             {secretScope === 'selected' && (
-              <div className='flex items-center justify-between gap-4'>
-                <Label>Secrets</Label>
+              <SettingsRow label='Secrets'>
                 <div className={DROPDOWN_TRIGGER_CLASS}>
                   <ChipDropdown
                     aria-label='Secrets'
@@ -284,7 +256,7 @@ export function InboxSettingsTab() {
                     showAllOption={false}
                   />
                 </div>
-              </div>
+              </SettingsRow>
             )}
             {updateSecretPolicy.error && (
               <p role='alert' className='text-caption text-[var(--text-error)]'>

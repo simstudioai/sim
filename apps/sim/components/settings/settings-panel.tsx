@@ -1,16 +1,19 @@
 'use client'
 
 import { createContext, type ReactNode, type Ref, useContext } from 'react'
+import { createPortal } from 'react-dom'
 import { getSettingsSectionMeta, type SettingsPlane } from '@/components/settings/navigation'
 import {
   type SettingsAction,
   type SettingsBackAction,
   type SettingsHeaderSearch,
   useSettingsHeader,
+  useSettingsSearchTrailingSlot,
 } from '@/components/settings/settings-header'
 
 interface SettingsSectionContextValue {
-  plane?: SettingsPlane
+  /** A standalone plane resolves its own heading; the workspace shell passes `meta` instead. */
+  plane?: Exclude<SettingsPlane, 'workspace'>
   section: string
   meta?: {
     label: string
@@ -85,5 +88,14 @@ export function SettingsPanel({
     scrollContainerRef,
   })
 
-  return <>{children}</>
+  const searchTrailingSlot = useSettingsSearchTrailingSlot()
+
+  return (
+    <>
+      {search?.trailing && searchTrailingSlot
+        ? createPortal(search.trailing, searchTrailingSlot)
+        : null}
+      {children}
+    </>
+  )
 }

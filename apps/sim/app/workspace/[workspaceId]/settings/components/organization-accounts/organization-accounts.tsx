@@ -12,11 +12,9 @@ import {
   isManagedMcpConnectorId,
 } from '@/lib/credential-groups/managed-mcp-connectors'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import {
   useDisconnectPersonalOrganizationAccount,
@@ -99,9 +97,7 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
             isRetrying={accounts.isFetching}
             onRetry={() => accounts.refetch()}
           />
-        ) : accounts.isPending ? (
-          <SettingsEmptyState>Loading connected accounts…</SettingsEmptyState>
-        ) : list.length === 0 ? (
+        ) : accounts.isPending ? null : list.length === 0 ? (
           <SettingsList
             title='Connected accounts'
             empty='No accounts connected for an organization'
@@ -137,26 +133,23 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
                 })}
               </SettingsList>
             ))}
-            {accounts.isError && (
+            {accounts.isError && !accounts.isFetchNextPageError && (
               <SettingsQueryErrorState
                 error={accounts.error}
                 fallback={LOAD_ERROR}
                 isRetrying={accounts.isFetching}
-                onRetry={() =>
-                  accounts.isFetchNextPageError ? accounts.fetchNextPage() : accounts.refetch()
-                }
+                onRetry={() => accounts.refetch()}
                 variant='inline'
               />
             )}
-            {accounts.hasNextPage && !accounts.isError && (
-              <Chip
-                fullWidth
-                disabled={accounts.isFetching}
-                onClick={() => accounts.fetchNextPage()}
-              >
-                {accounts.isFetchingNextPage ? 'Loading…' : 'Load more'}
-              </Chip>
-            )}
+            <SettingsListPagination
+              hasNextPage={accounts.hasNextPage}
+              isFetchingNextPage={accounts.isFetchingNextPage}
+              isFetchNextPageError={accounts.isFetchNextPageError}
+              error={accounts.error}
+              fetchNextPage={accounts.fetchNextPage}
+              fallback={LOAD_ERROR}
+            />
           </>
         )}
       </SettingsPanel>

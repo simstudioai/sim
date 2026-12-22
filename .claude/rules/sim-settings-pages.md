@@ -84,9 +84,9 @@ return (
   integration's provider and source details); never add a Docs link to another page.
 - `search?: { value; onChange: (value: string) => void; placeholder?; disabled? }` —
   renders the canonical search field directly below the title. Pass `setSearchTerm`
-  straight to `onChange`. Use this for a standalone search; if search shares a row
-  with other controls (sort, filters, a date picker), render that whole row in
-  `children` instead and omit the prop.
+  straight to `onChange`. A sort or filter control that belongs on the search's line
+  goes in `search.trailing` (a node the panel renders into the header beside the
+  input); never hand-roll a search row in the body.
 - `title?` / `description?` — overrides for the nav-driven defaults. **Only** for a
   detail sub-view that needs a different heading; normal pages never pass these.
   A top-level page's header identity must remain stable while its data loads:
@@ -139,24 +139,17 @@ emcn `ActivityRow` in a `SettingsList`, which owns the pairing
 (`text-[var(--text-primary)] text-sm` over `text-[var(--text-muted)] text-caption leading-[18px]`, 2px apart).
 See "Lists: one row pattern" below.
 
-For a toggle row (a `Switch` with a title and optional description), use the emcn
-`Label` component for the title — never a hand-rolled `<span>` — paired with
-`Switch`'s `id`/`Label`'s `htmlFor`:
+A setting on one line (a `Switch`, a select, a chip or a value beside its title) is a
+**`SettingsRow`** (`…/components/settings-field`): the emcn `Label` title, an optional
+muted `description` under it, an optional `accessory` beside it (an info tooltip), and
+the control on the right. Never hand-roll the `flex items-center justify-between` row.
+Pair `htmlFor` with the control's `id`:
 
 ```tsx
-<div className='flex items-center justify-between'>
-  <div className='flex flex-col gap-0.5'>
-    <Label htmlFor='my-toggle'>Enable thing</Label>
-    <p className='text-[var(--text-muted)] text-caption'>One-line description.</p>
-  </div>
+<SettingsRow label='Enable thing' htmlFor='my-toggle' description='One-line description.'>
   <Switch id='my-toggle' checked={enabled} onCheckedChange={onToggle} />
-</div>
+</SettingsRow>
 ```
-
-`Label`'s own default styling (`text-[var(--text-primary)] text-sm`, regular
-weight) already matches the established title treatment — do not add a
-`className` overriding its size/color unless the row genuinely needs something
-different.
 
 `--text-primary`/`--text-secondary` and `--text-body`/`--text-muted` are both real,
 independently-defined tokens (not interchangeable — they resolve to different
@@ -232,10 +225,15 @@ records; settings lists do not use it.
 ## Other shared settings primitives (do not re-roll these)
 
 - **`SettingsSection`** (`…/components/settings-section/settings-section` — this
-  directory has no barrel) — a muted 14px label, then the body 8px below it; no
-  divider (sections separate by the column's 32px block gap). Also carries
-  `headerAccessory` and `action` slots. Never re-derive the label chrome;
-  `sim-styling.md` owns those tokens.
+  directory has no barrel) — the emcn `Section` header a `SettingsList` uses (a muted
+  14px label, quiet actions on its right), then the body 8px below it; no divider
+  (sections separate by the column's 32px block gap). Also carries `headerAccessory`
+  and `action` slots. Never re-derive the label chrome or draw a `h-px` divider.
+- **Loading**: while a page's first read is in flight its body renders nothing (the
+  header stays). No skeletons and no `Loading...` lines.
+- **`SettingsListPagination`** (`…/components/settings-list-pagination`) — the one
+  `Load more` under a paginated list, with its own retry. Never hand-roll Prev/Next
+  or a load-more chip.
 - **`SettingsField`** (`…/components/settings-field`) — a read-only label/value
   pair in a detail body: a 14px body-ink label 8px over the value. Pass the value as text and it
   renders the value paragraph itself; pass a node when the value needs its own

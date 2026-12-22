@@ -1,15 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  Chip,
-  ChipCopyInput,
-  ChipLink,
-  ChipModalTabs,
-  ChipTextarea,
-  Label,
-  Switch,
-} from '@sim/emcn'
+import { Chip, ChipCopyInput, ChipLink, ChipModalTabs, ChipTextarea, Switch } from '@sim/emcn'
 import { ArrowLeft, Clock, Key, Send } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
@@ -26,7 +18,11 @@ import {
 import { ResourceTile } from '@/app/workspace/[workspaceId]/components/resource-tile'
 import { SecretValueField } from '@/app/workspace/[workspaceId]/settings/components/secrets/components/secret-value-field'
 import { useSecretValue } from '@/app/workspace/[workspaceId]/settings/components/secrets/hooks/use-secret-value'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SecretReferencesPanel } from '@/app/workspace/[workspaceId]/settings/secrets/[credentialId]/components/secret-references-panel'
 import { SecretUsagePanel } from '@/app/workspace/[workspaceId]/settings/secrets/[credentialId]/components/secret-usage-panel'
 import {
@@ -53,7 +49,13 @@ const SECRET_USAGE_TABS = [
 export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
   const secretsHref = `/workspace/${workspaceId}/settings/secrets`
 
-  const { data: credential = null, isPending, error } = useWorkspaceCredential(credentialId)
+  const {
+    data: credential = null,
+    isPending,
+    error,
+    isFetching,
+    refetch,
+  } = useWorkspaceCredential(credentialId)
   const isAdmin = credential?.role === 'admin'
   const isPersonal = credential?.type === 'env_personal'
 
@@ -148,7 +150,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
   if (isPending && !credential) {
     return (
       <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>
+        {null}
       </CredentialDetailLayout>
     )
   }
@@ -161,11 +163,19 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
   if (error && !(isApiClientError(error) && error.status === 404)) {
     return (
       <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>
-          {isApiClientError(error) && error.status === 403
-            ? 'You do not have access to this secret.'
-            : 'Could not load this secret.'}
-        </SettingsEmptyState>
+        {isApiClientError(error) && error.status === 403 ? (
+          <SettingsEmptyState variant='inline'>
+            You do not have access to this secret.
+          </SettingsEmptyState>
+        ) : (
+          <SettingsQueryErrorState
+            error={error}
+            fallback='Could not load this secret.'
+            isRetrying={isFetching}
+            onRetry={() => void refetch()}
+            variant='inline'
+          />
+        )}
       </CredentialDetailLayout>
     )
   }
@@ -272,22 +282,18 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
 
         {!isPersonal && (
           <DetailSection title='Visibility'>
-            <div className='flex items-center justify-between'>
-              <div className='flex flex-col gap-1'>
-                <Label htmlFor='secret-unredacted'>Show value in logs and Chat</Label>
-                <p className='text-caption text-[var(--text-muted)]'>
-                  {
-                    'Anyone who can see this workspace’s runs can read the value in logs, Chat, the API, and shared log links.'
-                  }
-                </p>
-              </div>
+            <SettingsRow
+              htmlFor='secret-unredacted'
+              label='Show value in logs and Chat'
+              description='Anyone who can see this workspace’s runs can read the value in logs, Chat, the API, and shared log links.'
+            >
               <Switch
                 id='secret-unredacted'
                 checked={form.unredactedDraft}
                 onCheckedChange={form.setUnredactedDraft}
                 disabled={!isWorkspaceSecretAdmin}
               />
-            </div>
+            </SettingsRow>
           </DetailSection>
         )}
 

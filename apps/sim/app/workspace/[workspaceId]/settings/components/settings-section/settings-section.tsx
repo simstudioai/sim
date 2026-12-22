@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Section } from '@sim/emcn'
 
 interface SettingsSectionProps {
   label: ReactNode
@@ -10,8 +11,8 @@ interface SettingsSectionProps {
 }
 
 /**
- * Labeled section primitive: a muted label, then the body content 8px below it.
- * No divider: sections separate by the page column's block gap.
+ * Labeled section primitive: the emcn `Section` header (the same one a `SettingsList` uses), then
+ * the body 8px below it. No divider: sections separate by the page column's block gap.
  */
 export function SettingsSection({
   label,
@@ -20,13 +21,24 @@ export function SettingsSection({
   children,
 }: SettingsSectionProps) {
   return (
-    <section className='flex flex-col'>
-      <div className='mb-2 flex items-center gap-2 pl-0.5'>
-        <span className='text-sm text-[var(--text-muted)]'>{label}</span>
-        {headerAccessory}
-        {action && <div className='ml-auto'>{action}</div>}
-      </div>
-      {children}
-    </section>
+    <div className='-mx-2'>
+      <Section
+        label={
+          headerAccessory == null ? (
+            label
+          ) : (
+            <span className='flex items-center gap-2'>
+              {label}
+              {headerAccessory}
+            </span>
+          )
+        }
+        size='default'
+        actions={action}
+        rows={false}
+      >
+        <div className='flex min-w-0 flex-col px-2'>{children}</div>
+      </Section>
+    </div>
   )
 }

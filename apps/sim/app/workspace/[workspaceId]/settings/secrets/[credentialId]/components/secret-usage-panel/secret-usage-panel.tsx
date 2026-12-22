@@ -12,7 +12,10 @@ import {
   ActivityLog,
   type ActivityLogEntry,
 } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { useSecretUsage } from '@/hooks/queries/credentials'
 
 /**
@@ -49,7 +52,11 @@ function usedBy(entry: SecretUsageEntryPayload): string {
  * trigger badge is the Logs page's own, so a row reads the same here as at the run it links to.
  */
 export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsagePanelProps) {
-  const { data, isPending, isError } = useSecretUsage({ workspaceId, name: secretName, scope })
+  const { data, isPending, isError, error, isFetching, refetch } = useSecretUsage({
+    workspaceId,
+    name: secretName,
+    scope,
+  })
 
   const entries = useMemo<ActivityLogEntry[]>(
     () =>
@@ -103,8 +110,18 @@ export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsage
   )
 
   if (isError) {
-    return <SettingsEmptyState variant='inline'>Could not load usage.</SettingsEmptyState>
+    return (
+      <SettingsQueryErrorState
+        error={error}
+        fallback='Could not load usage.'
+        isRetrying={isFetching}
+        onRetry={() => void refetch()}
+        variant='inline'
+      />
+    )
   }
+
+  if (isPending) return null
 
   return (
     <ActivityLog
@@ -113,9 +130,7 @@ export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsage
       descriptionLabel='Used by'
       eventColumn='compact'
       emptyState={
-        <SettingsEmptyState variant='inline'>
-          {isPending ? 'Loading…' : 'This secret has not been used yet.'}
-        </SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>This secret has not been used yet.</SettingsEmptyState>
       }
     />
   )
