@@ -23,13 +23,20 @@ async function runAudit(
 
 const tempDirs: string[] = []
 
-/** A scratch migrations directory holding one file. */
-function migrationsDir(sql: string): string {
+/** A scratch migrations directory holding the given files, by name. */
+function migrationFiles(files: Record<string, string>): string {
   const dir = mkdtempSync(path.join(tmpdir(), 'migration-owner-'))
   tempDirs.push(dir)
-  writeFileSync(path.join(dir, '0001_seq.sql'), sql)
+  for (const [name, sql] of Object.entries(files)) writeFileSync(path.join(dir, name), sql)
   return dir
 }
+
+/** A scratch migrations directory holding one file. */
+function migrationsDir(sql: string): string {
+  return migrationFiles({ '0001_seq.sql': sql })
+}
+
+const COMMIT = 'COMMIT;--> statement-breakpoint\n'
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
@@ -300,5 +307,199 @@ describe('migration safety audit', () => {
     )
     const { stdout } = await execFileAsync('bun', ['run', script, 'HEAD'], { cwd: repo })
     expect(stdout).toContain('No new migrations to check')
+  }, 30_000)
+
+  /**
+   * A `COMMIT;` ends drizzle's migration transaction, and drizzle journals a migration only after
+   * its last statement, so a failed run replays that file, and every later one, from the top.
+   * Migration 0540 reached a release with plain CREATE TABLE, CREATE INDEX and ADD CONSTRAINT
+   * after 0539's COMMIT.
+   */
+  it.each([
+    ['CREATE TABLE', 'CREATE TABLE "jobs" ("id" text PRIMARY KEY);', 'CREATE TABLE IF NOT EXISTS'],
+    [
+      'CREATE INDEX on a table the migration creates',
+      'CREATE TABLE IF NOT EXISTS "jobs" ("id" text PRIMARY KEY);--> statement-breakpoint\nCREATE UNIQUE INDEX "jobs_id_idx" ON "jobs" USING btree ("id");',
+      'CREATE INDEX IF NOT EXISTS',
+    ],
+    ['ADD COLUMN', 'ALTER TABLE "jobs" ADD COLUMN "kind" text;', 'ADD COLUMN IF NOT EXISTS'],
+    [
+      'ADD without COLUMN',
+      'ALTER TABLE "jobs" ADD COLUMN IF NOT EXISTS "note" text, ADD "kind" text;',
+      'ADD COLUMN IF NOT EXISTS',
+    ],
+    [
+      'ADD CONSTRAINT',
+      'ALTER TABLE "jobs" ADD CONSTRAINT "jobs_kind_check" CHECK ("kind" <> \'\') NOT VALID;',
+      'pg_constraint',
+    ],
+    [
+      'ADD CONSTRAINT in a DO block with no guard',
+      'DO $$ BEGIN\n  ALTER TABLE "jobs" ADD CONSTRAINT "jobs_kind_check" CHECK ("kind" <> \'\') NOT VALID;\nEND $$;',
+      'pg_constraint',
+    ],
+    [
+      'ADD CONSTRAINT after dropping a different one',
+      'ALTER TABLE "jobs" DROP CONSTRAINT IF EXISTS "jobs_old_check";--> statement-breakpoint\nALTER TABLE "jobs" ADD CONSTRAINT "jobs_kind_check" CHECK ("kind" <> \'\') NOT VALID;',
+      'pg_constraint',
+    ],
+    ['CREATE TYPE', "CREATE TYPE \"job_kind\" AS ENUM ('a', 'b');", 'pg_type'],
+    ['CREATE DOMAIN', 'CREATE DOMAIN "job_slug" AS text CHECK (VALUE <> \'\');', 'pg_type'],
+    [
+      'CREATE TYPE in a DO block whose existence check guards something else',
+      "DO $$ BEGIN\n  IF to_regclass('jobs') IS NULL THEN\n    RAISE NOTICE 'no jobs';\n  END IF;\n  CREATE TYPE \"job_kind\" AS ENUM ('a');\nEND $$;",
+      'pg_type',
+    ],
+    [
+      'CREATE TYPE in the ELSE branch of an existence check',
+      "DO $$ BEGIN\n  IF to_regclass('jobs') IS NULL THEN\n    IF true THEN\n      RAISE NOTICE 'no jobs';\n    END IF;\n  ELSE\n    CREATE TYPE \"job_kind\" AS ENUM ('a');\n  END IF;\nEND $$;",
+      'pg_type',
+    ],
+    [
+      'an unnamed ADD PRIMARY KEY',
+      'ALTER TABLE "jobs" ADD PRIMARY KEY ("id");',
+      'Name the PRIMARY KEY constraint',
+    ],
+    [
+      'CREATE TABLE after a drop that a DO block may skip',
+      'DO $$ BEGIN\n  IF false THEN\n    DROP TABLE IF EXISTS "jobs";\n  END IF;\nEND $$;--> statement-breakpoint\nCREATE TABLE "jobs" ("id" text PRIMARY KEY);',
+      'CREATE TABLE IF NOT EXISTS',
+    ],
+    [
+      'a materialized view created after dropping a plain view of that name',
+      'DROP VIEW IF EXISTS "job_totals";--> statement-breakpoint\nCREATE MATERIALIZED VIEW "job_totals" AS SELECT 1;',
+      'CREATE MATERIALIZED VIEW IF NOT EXISTS',
+    ],
+    ['a type rename', 'ALTER TYPE "job_kind" RENAME TO "job_kinds";', 'old name still exists'],
+    [
+      'a column rename without COLUMN',
+      '-- migration-safe: no release reads it\nALTER TABLE "jobs" RENAME "kind" TO "type";',
+      'old name still exists',
+    ],
+    [
+      'an index drop in a DO block',
+      'DO $$ BEGIN\n  DROP INDEX "jobs_old_idx";\nEND $$;',
+      'DROP INDEX IF EXISTS',
+    ],
+    [
+      'ADD CONSTRAINT after dropping the same name on another table',
+      'ALTER TABLE "runs" DROP CONSTRAINT IF EXISTS "kind_check";--> statement-breakpoint\nALTER TABLE "jobs" ADD CONSTRAINT "kind_check" CHECK ("kind" <> \'\') NOT VALID;',
+      'pg_constraint',
+    ],
+    ['an enum ADD VALUE', 'ALTER TYPE "job_kind" ADD VALUE \'c\';', 'ADD VALUE IF NOT EXISTS'],
+    ['CREATE SEQUENCE', 'CREATE SEQUENCE "jobs_seq";', 'CREATE SEQUENCE IF NOT EXISTS'],
+    [
+      'CREATE STATISTICS',
+      'CREATE STATISTICS "jobs_stats" ON "kind", "id" FROM "jobs";',
+      'CREATE STATISTICS IF NOT EXISTS',
+    ],
+    ['CREATE POLICY', 'CREATE POLICY "jobs_owner" ON "jobs" USING (true);', 'pg_policy'],
+    [
+      'CREATE FUNCTION',
+      'CREATE FUNCTION "noop"() RETURNS void AS $fn$ BEGIN END $fn$ LANGUAGE plpgsql;',
+      'CREATE OR REPLACE FUNCTION',
+    ],
+    [
+      'CREATE MATERIALIZED VIEW',
+      'CREATE MATERIALIZED VIEW "job_totals" AS SELECT count(*) FROM "jobs";',
+      'CREATE MATERIALIZED VIEW IF NOT EXISTS',
+    ],
+    [
+      'CREATE TRIGGER',
+      'CREATE TRIGGER "jobs_touch" BEFORE UPDATE ON "jobs" FOR EACH ROW EXECUTE FUNCTION "noop"();',
+      'CREATE OR REPLACE TRIGGER',
+    ],
+    [
+      'CREATE CONSTRAINT TRIGGER',
+      'CREATE CONSTRAINT TRIGGER "jobs_check" AFTER UPDATE ON "jobs" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "noop"();',
+      'DROP TRIGGER IF EXISTS',
+    ],
+    [
+      'DROP CONSTRAINT',
+      '-- migration-safe: no release reads it\nALTER TABLE "jobs" DROP CONSTRAINT "jobs_kind_check";',
+      'DROP CONSTRAINT IF EXISTS',
+    ],
+  ])(
+    'refuses %s that cannot run twice after a COMMIT',
+    async (_case, sql, fix) => {
+      const { code, stdout, stderr } = await runAudit('--dir', migrationsDir(`${COMMIT}${sql}`))
+      const output = `${stdout}${stderr}`
+
+      expect(code).toBe(1)
+      expect(output).toContain('not-replay-safe')
+      expect(output).toContain(fix)
+    },
+    30_000
+  )
+
+  it('refuses a statement above the COMMIT, which the COMMIT commits before the file is journaled', async () => {
+    const dir = migrationsDir(
+      `CREATE TABLE "jobs" ("id" text PRIMARY KEY);--> statement-breakpoint\n${COMMIT}SET lock_timeout = '5s';`
+    )
+    const { code, stdout, stderr } = await runAudit('--dir', dir)
+
+    expect(code).toBe(1)
+    expect(`${stdout}${stderr}`).toContain('0001_seq.sql:1  [not-replay-safe]')
+  }, 30_000)
+
+  it('refuses a statement that cannot run twice after a COMMIT in an earlier migration', async () => {
+    const dir = migrationFiles({
+      '0001_contract.sql': `${COMMIT}DROP INDEX CONCURRENTLY IF EXISTS "jobs_old_idx";`,
+      '0002_jobs.sql': 'CREATE TABLE "jobs" ("id" text PRIMARY KEY);',
+    })
+    const { code, stdout, stderr } = await runAudit('--dir', dir)
+
+    expect(code).toBe(1)
+    expect(`${stdout}${stderr}`).toContain('0002_jobs.sql:1  [not-replay-safe]')
+    expect(`${stdout}${stderr}`).toContain('packages/db/scripts/migrate.ts')
+  }, 30_000)
+
+  /** The replay-safe forms migrations 0540 and 0541 use, and a create after `DROP … IF EXISTS`. */
+  it('accepts statements written to run twice after a COMMIT', async () => {
+    const sql = [
+      `${COMMIT}CREATE TABLE IF NOT EXISTS "jobs" ("id" text PRIMARY KEY, "user_id" text, "kind" text, add text)`,
+      'DO $$ BEGIN\n  IF NOT EXISTS (\n    SELECT 1 FROM pg_constraint WHERE conname = \'jobs_user_id_fk\' AND conrelid = \'jobs\'::regclass\n  ) THEN\n    ALTER TABLE "jobs" ADD CONSTRAINT "jobs_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id");\n  END IF;\nEND $$',
+      'DO $$ BEGIN\n  CREATE TYPE "job_kind" AS ENUM (\'a\');\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$',
+      "DO $$ BEGIN\n  IF to_regtype('job_state') IS NULL THEN\n    CREATE TYPE \"job_state\" AS ENUM ('open');\n  END IF;\nEND $$",
+      "DO $$ BEGIN\n  IF to_regtype('job_size') IS NULL THEN\n    IF to_regclass('jobs') IS NULL THEN\n      RAISE NOTICE 'no jobs';\n    END IF;\n    CREATE TYPE \"job_size\" AS ENUM ('s');\n  END IF;\nEND $$",
+      "DO $$ BEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'jobs_v2') THEN\n    RAISE NOTICE 'no v2';\n  ELSIF to_regtype('job_mode') IS NULL THEN\n    PERFORM CASE WHEN true THEN 1 ELSE 0 END;\n    CREATE TYPE \"job_mode\" AS ENUM ('a');\n  END IF;\nEND $$",
+      'ALTER TYPE "job_kind" ADD VALUE IF NOT EXISTS \'b\'',
+      'ALTER TABLE "jobs" ADD COLUMN IF NOT EXISTS "note" text',
+      'CREATE INDEX IF NOT EXISTS "jobs_kind_idx" ON "jobs" USING btree ("kind")',
+      'ALTER TABLE "jobs" ADD COLUMN IF NOT EXISTS "rename" text',
+      'CREATE SEQUENCE IF NOT EXISTS "jobs_seq"',
+      'CREATE OR REPLACE FUNCTION "noop"() RETURNS void AS $fn$ BEGIN CREATE TABLE t (); END $fn$ LANGUAGE plpgsql',
+      'DROP TRIGGER IF EXISTS "jobs_touch" ON "jobs"',
+      'CREATE TRIGGER "jobs_touch" BEFORE UPDATE ON "jobs" FOR EACH ROW EXECUTE FUNCTION "noop"()',
+      'ALTER TABLE "jobs" DROP CONSTRAINT IF EXISTS "jobs_kind_check", ADD CONSTRAINT "jobs_kind_check" CHECK ("kind" <> \'\') NOT VALID',
+      'DROP MATERIALIZED VIEW IF EXISTS "job_totals"',
+      'CREATE MATERIALIZED VIEW "job_totals" AS SELECT count(*) FROM "jobs"',
+      'DROP POLICY IF EXISTS "jobs_owner" ON "jobs"',
+      'CREATE POLICY "jobs_owner" ON "jobs" USING (true)',
+      'DROP RULE IF EXISTS "jobs_quiet" ON "jobs"',
+      'CREATE RULE "jobs_quiet" AS ON INSERT TO "jobs" DO INSTEAD NOTHING',
+      'DROP INDEX CONCURRENTLY IF EXISTS "jobs_old_idx"',
+      '-- migration-safe: no release reads it\nALTER TABLE "jobs" DROP COLUMN IF EXISTS "legacy"',
+      '-- migration-safe: no release reads it\nDROP TABLE IF EXISTS "jobs_archive";',
+    ].join(';--> statement-breakpoint\n')
+    const { code, stdout, stderr } = await runAudit('--dir', migrationsDir(sql))
+
+    expect(`${stdout}${stderr}`).not.toContain('not-replay-safe')
+    expect(code).toBe(0)
+  }, 30_000)
+
+  /** drizzle's own output, which the COMMIT of a later migration journals before anything can replay it. */
+  it('accepts a migration before the one with the COMMIT', async () => {
+    const dir = migrationFiles({
+      '0001_jobs.sql': [
+        'CREATE TABLE "jobs" ("id" text PRIMARY KEY, "user_id" text);',
+        'ALTER TABLE "jobs" ADD CONSTRAINT "jobs_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id");',
+      ].join('--> statement-breakpoint\n'),
+      '0002_contract.sql': `${COMMIT}SET lock_timeout = '5s';`,
+    })
+    const { code, stdout, stderr } = await runAudit('--dir', dir)
+
+    expect(`${stdout}${stderr}`).not.toContain('not-replay-safe')
+    expect(code).toBe(0)
   }, 30_000)
 })
