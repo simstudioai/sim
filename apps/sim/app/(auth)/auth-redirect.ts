@@ -15,8 +15,16 @@ export const VERIFY_FROM_SIGNUP_ROUTE = '/verify?fromSignup=true'
  * here, so the page sends one as it opens, then returns to `redirectAfter`. It verifies the
  * signed-in account's email, or `email` when a sign-in is waiting for it and there is no session.
  */
-export function buildVerifyEmailPath(redirectAfter: string, email?: string): string {
-  return `/verify?${new URLSearchParams({ sendCode: 'true', redirectAfter, ...(email ? { email } : {}) })}`
+export function buildVerifyEmailPath(
+  redirectAfter: string,
+  { skippable = false, email }: { skippable?: boolean; email?: string } = {}
+): string {
+  return `/verify?${new URLSearchParams({
+    sendCode: 'true',
+    redirectAfter,
+    ...(skippable ? { skippable: 'true' } : {}),
+    ...(email ? { email } : {}),
+  })}`
 }
 
 /**

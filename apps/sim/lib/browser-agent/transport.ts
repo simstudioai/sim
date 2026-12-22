@@ -644,6 +644,21 @@ export function reportBrowserPanelBounds(
 }
 
 /**
+ * Subscribes to whether another app window holds the one native browser while
+ * this scope's panel is showing. A shell that predates the event never reports.
+ */
+export function onBrowserPanelDisplaced(
+  callback: (displaced: boolean) => void,
+  scopeId: string
+): () => void {
+  return (
+    bridge()?.onPanelDisplaced?.((displaced, eventScope) => {
+      if (eventScope === scopeId) callback(displaced)
+    }) ?? (() => {})
+  )
+}
+
+/**
  * Captures the live page without hiding or resizing it, as PNG bytes. A shell
  * that predates byte snapshots returns a data URL instead.
  */

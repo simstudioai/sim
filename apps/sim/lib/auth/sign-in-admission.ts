@@ -17,7 +17,7 @@ import {
   EMAIL_UNCONFIRMED_MESSAGE,
   getRequestedSignInProviderId,
 } from '@/lib/auth/constants'
-import { canSendVerificationCodes } from '@/lib/auth/email-verification-route'
+import { canVerifyEmailWithCode } from '@/lib/auth/email-verification-route'
 import { rememberSignInProof } from '@/lib/auth/first-verification'
 import { isSsoCallbackPath } from '@/lib/auth/sso/callback-provider'
 import { continuesEarlierSignIn } from '@/lib/auth/two-factor/guard'
@@ -64,7 +64,7 @@ function mayBeUnverified(context: SignInContext | null): boolean {
   if (!path || continuesEarlierSignIn(path) || isSsoCallbackPath(path)) return true
   if (UNVERIFIED_EMAIL_PATHS.has(path)) return true
   return (
-    !canSendVerificationCodes() &&
+    !canVerifyEmailWithCode() &&
     signInProviderId(context) === 'microsoft' &&
     isMicrosoftSignInLimitedToOwnTenant()
   )
@@ -91,7 +91,7 @@ function decide(
   if (!hasLoginAllowlist(config)) return 'admitted'
   if (!account.emailVerified && !mayBeUnverified(context)) {
     const canContinueAtVerifyPage = context?.path === SOCIAL_CALLBACK_PATH
-    return canContinueAtVerifyPage && canSendVerificationCodes() ? 'verify_first' : 'unconfirmed'
+    return canContinueAtVerifyPage && canVerifyEmailWithCode() ? 'verify_first' : 'unconfirmed'
   }
   return isEmailAdmittedByAccessControl(account.email, config) ? 'admitted' : 'restricted'
 }
@@ -154,7 +154,7 @@ export function awaitsVerification(
   config: AccessControlConfig
 ): boolean {
   if (account.emailVerified || !hasLoginAllowlist(config)) return false
-  if (context?.path === '/sign-up/email') return canSendVerificationCodes()
+  if (context?.path === '/sign-up/email') return canVerifyEmailWithCode()
   return decide(account, context, config) === 'verify_first'
 }
 
@@ -202,7 +202,9 @@ export function signInAdmissionPlugin() {
             const userId = account.id ?? standInUserId(account.email, ctx.context.secret)
             await rememberSignInProof(ctx, userId, providerId)
             const destination = (await getOAuthState())?.callbackURL ?? DEFAULT_POST_AUTH_ROUTE
-            throw ctx.redirect(`${getBaseUrl()}${buildVerifyEmailPath(destination, account.email)}`)
+            throw ctx.redirect(
+              `${getBaseUrl()}${buildVerifyEmailPath(destination, { email: account.email })}`
+            )
           }),
         },
         {

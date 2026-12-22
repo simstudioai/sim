@@ -236,6 +236,14 @@ export function isPanelVisible(): boolean {
 }
 
 /**
+ * Whether some window holds the panel: it is reporting a rect, or it took a
+ * hidden lease for a modal before its first rect arrived.
+ */
+export function isPanelHeld(): boolean {
+  return panelBounds !== null || panelOwner() !== null
+}
+
+/**
  * Re-lays-out on the host window's own `resize` (~68/sec during a live drag, one
  * per resize step) so the view tracks the frame it is actually in.
  *

@@ -27,7 +27,7 @@ export function MothershipChatSkeleton({
   return (
     <div className={styles.content}>
       <div className={styles.userRow}>
-        <Skeleton className='h-[40px] w-[55%] rounded-[16px]' />
+        <Skeleton className='h-[40px] w-[55%] rounded-[6px]' />
       </div>
 
       <div className='space-y-3'>
@@ -38,7 +38,7 @@ export function MothershipChatSkeleton({
       </div>
 
       <div className={styles.userRow}>
-        <Skeleton className='h-[32px] w-[40%] rounded-[16px]' />
+        <Skeleton className='h-[32px] w-[40%] rounded-[6px]' />
       </div>
 
       <div className='space-y-3'>

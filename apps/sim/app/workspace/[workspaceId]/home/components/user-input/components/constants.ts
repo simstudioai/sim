@@ -24,9 +24,16 @@ export interface PlusMenuHandle {
   selectActive: () => 'selected' | 'empty' | 'hydrating'
 }
 
-/** Shared draft typography for Build and Search composers. */
+/** The composer's frame: a soft field with the draft and its toolbar a heading gap apart. */
+export const COMPOSER_FRAME_CLASSES =
+  'flex flex-col gap-2 rounded-[20px] border border-[var(--border)]/50 bg-[var(--bg)] p-2.5 shadow-subtle'
+
+/**
+ * Shared draft typography for Build and Search composers. Touch screens keep 16px
+ * so iOS does not zoom the page when the draft takes focus.
+ */
 export const PROMPT_TEXT_CLASSES =
-  'font-body text-md leading-[24px] tracking-[-0.015em] md:pointer-fine:text-sm'
+  'font-body text-md leading-[24px] md:pointer-fine:text-sm md:pointer-fine:leading-5'
 
 /**
  * Box and typography shared by the textarea and its mirror overlay — both must
@@ -36,7 +43,7 @@ export const PROMPT_TEXT_CLASSES =
  */
 const PROMPT_FIELD_CLASSES = cn(
   'm-0 box-border min-h-[24px] w-full border-0 bg-transparent [overflow-wrap:anywhere]',
-  'px-1 py-1',
+  'px-2 pt-[5px] pb-0',
   PROMPT_TEXT_CLASSES
 )
 

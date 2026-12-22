@@ -429,6 +429,11 @@ export interface SimDesktopBrowserAgentApi {
   onSessionStatus(callback: (alive: boolean, scopeId: string) => void): () => void
   /** Subscribe when a task's live pages close but its restart descriptor is retained. */
   onScopeSuspended(callback: (scopeId: string) => void): () => void
+  /**
+   * Subscribe to whether this window's panel is refused the native browser
+   * because another window holds it. Optional for shells that predate it.
+   */
+  onPanelDisplaced?(callback: (displaced: boolean, scopeId: string) => void): () => void
 }
 
 type BrowserDownloadState = 'progressing' | 'completed' | 'interrupted' | 'cancelled'

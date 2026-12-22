@@ -27,7 +27,7 @@ const providerList = new Intl.ListFormat('en', { type: 'disjunction' })
  * Whether this deployment can email someone a code to verify their address with. Codes go through
  * the email sign-in endpoints, so turning email sign-in off turns them off too.
  */
-export function canSendVerificationCodes(): boolean {
+export function canVerifyEmailWithCode(): boolean {
   return isEmailPasswordAuthEnabled && isEmailVerificationEffectivelyEnabled()
 }
 
@@ -38,7 +38,7 @@ export function canSendVerificationCodes(): boolean {
 export async function resolveEmailVerificationRoute(
   email: string
 ): Promise<EmailVerificationRoute> {
-  if (canSendVerificationCodes()) return { kind: 'code' }
+  if (canVerifyEmailWithCode()) return { kind: 'code' }
   const [{ googleAvailable, githubAvailable }, ssoAvailable] = await Promise.all([
     getOAuthProviderStatus(),
     isSsoEnabled && hasSignInCapableSsoProviderForEmail(email),

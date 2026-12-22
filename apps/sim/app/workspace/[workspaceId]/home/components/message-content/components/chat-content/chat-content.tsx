@@ -23,7 +23,6 @@ import 'prismjs/components/prism-bash'
 import '@sim/emcn/components/code/code.css'
 import {
   Checkbox,
-  chipFilledFillTokens,
   cn,
   CopyCodeButton,
   highlight as prismHighlight,
@@ -34,6 +33,7 @@ import {
   scrollFadeXClass,
   useScrollEdges,
 } from '@sim/emcn'
+import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import { extractTextContent } from '@/lib/core/utils/react-node-text'
 import {
   inlineChatImageUrl,
@@ -87,20 +87,26 @@ const MARKDOWN_REMARK_PLUGINS = [
   remarkPlainText,
 ] as const satisfies NonNullable<ComponentPropsWithoutRef<typeof Streamdown>['remarkPlugins']>
 
-const PROSE_CLASSES = cn(
-  'prose prose-base max-w-none dark:prose-invert',
-  'tracking-[0] break-words antialiased',
-  'prose-headings:font-semibold prose-headings:tracking-[0] prose-headings:text-[var(--text-primary)]',
-  'prose-headings:mt-6 prose-headings:mb-3 prose-headings:first:mt-0',
-  'prose-p:text-base prose-p:leading-[25px] prose-p:text-[var(--text-primary)]',
-  'prose-li:text-base prose-li:leading-[25px] prose-li:text-[var(--text-primary)]',
-  'prose-li:my-1',
-  'prose-ol:my-4 prose-ul:my-4 [&_li>ol]:my-1 [&_li>ul]:my-1',
-  'prose-strong:font-semibold prose-strong:text-[var(--text-primary)]',
-  'prose-a:text-[var(--text-primary)] prose-a:no-underline',
-  'prose-hr:my-6 prose-hr:border-[var(--border)]',
-  'prose-table:my-0'
-)
+const MARKDOWN_CLASSES =
+  'min-w-0 text-sm leading-5 tracking-[0] break-words text-[var(--text-primary)] antialiased'
+
+/**
+ * Streamdown's root holds the blocks: a grid keeps them 8px apart without the
+ * margin collapsing that would swallow a heading's extra space above it.
+ */
+const MARKDOWN_ROOT_CLASSES = 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 space-y-0'
+
+const MUTED_MARKER_CLASSES = 'marker:text-[var(--text-muted)] dark:marker:text-[var(--text-icon)]'
+
+/** A heading after other blocks opens a new part, so it keeps a second 8px above it. */
+const TITLE_CLASSES =
+  'text-lg leading-7 font-medium tracking-[-0.02em] text-[var(--text-primary)] [&:not(:first-child)]:mt-2'
+const HEADING_CLASSES =
+  'text-sm leading-5 font-medium text-[var(--text-primary)] [&:not(:first-child)]:mt-2'
+
+interface MarkdownChildrenProps {
+  children?: React.ReactNode
+}
 
 /**
  * Soft fade for newly revealed text. Paired with {@link useSmoothText}, which
@@ -300,14 +306,10 @@ function MarkdownTable({ children }: MarkdownTableProps) {
       role={isOverflowing ? 'region' : undefined}
       aria-label={isOverflowing ? 'Scrollable table' : undefined}
       tabIndex={isOverflowing ? 0 : undefined}
-      className={cn(
-        'not-prose my-4 w-full overflow-x-auto [&_strong]:font-semibold',
-        scrollFadeXClass,
-        overflowFadeSizeClass
-      )}
+      className={cn('w-full overflow-x-auto', scrollFadeXClass, overflowFadeSizeClass)}
       {...scrollFadeAttributes(edges)}
     >
-      <table className='min-w-full border-collapse [&_tbody_tr:last-child_td]:border-b-0'>
+      <table className='min-w-full border-collapse text-sm leading-5 tabular-nums'>
         {children}
       </table>
     </div>
@@ -319,11 +321,20 @@ const MARKDOWN_COMPONENTS = {
   thead({ children }: { children?: React.ReactNode }) {
     return <thead>{children}</thead>
   },
+  tbody({ children }: { children?: React.ReactNode }) {
+    return <tbody>{children}</tbody>
+  },
+  tr({ children }: { children?: React.ReactNode }) {
+    return <tr>{children}</tr>
+  },
   th({ children, style }: ThProps) {
     return (
       <th
         style={{ textAlign: style?.textAlign }}
-        className='border-b border-[var(--border)] px-3 py-2 text-left text-sm leading-6 font-semibold whitespace-nowrap text-[var(--text-primary)]'
+        className={cn(
+          'h-[30px] px-2 py-0 text-left align-middle font-normal whitespace-nowrap',
+          QUIET_TEXT_CLASS
+        )}
       >
         {children}
       </th>
@@ -333,7 +344,7 @@ const MARKDOWN_COMPONENTS = {
     return (
       <td
         style={{ textAlign: style?.textAlign }}
-        className='border-b border-[var(--border)] px-3 py-2 text-sm leading-6 whitespace-nowrap text-[var(--text-primary)]'
+        className='h-[30px] px-2 py-0 align-middle whitespace-nowrap text-[var(--text-primary)]'
       >
         {children}
       </td>
@@ -346,7 +357,7 @@ const MARKDOWN_COMPONENTS = {
 
     if (!codeString) {
       return (
-        <pre className='not-prose my-6 overflow-x-auto rounded-lg bg-[var(--surface-5)] p-4 font-mono text-small leading-[21px] text-[var(--text-primary)] dark:bg-[var(--code-bg)]'>
+        <pre className='min-w-0 overflow-x-auto rounded-[6px] bg-[var(--surface-5)] p-2 pr-6 font-mono text-caption leading-[18px] text-[var(--text-primary)]'>
           <code>{children}</code>
         </pre>
       )
@@ -355,22 +366,19 @@ const MARKDOWN_COMPONENTS = {
     const html = highlight(codeString.trimEnd(), language)
 
     return (
-      <div className='not-prose my-6 overflow-hidden rounded-lg border border-[var(--border)]'>
-        <div
-          data-chat-find-ignore
-          className='flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-4)] px-4 py-2 dark:bg-[var(--surface-4)]'
-        >
-          <span className='text-xs text-[var(--text-tertiary)]'>{language || 'code'}</span>
+      <div className='code-editor-theme relative min-w-0 rounded-[6px] bg-[var(--surface-5)]'>
+        <pre className='m-0 overflow-x-auto p-2 pr-6 font-mono text-caption leading-[18px] whitespace-pre text-[var(--text-primary)]'>
+          <HighlightedLines html={html} />
+        </pre>
+        <span data-chat-find-ignore className='absolute top-0.5 right-0.5 flex'>
           <CopyCodeButton
             code={codeString}
-            className='-mr-2 text-[var(--text-tertiary)] hover-hover:bg-[var(--surface-5)] hover-hover:text-[var(--text-secondary)]'
+            className={cn(
+              'size-6 justify-center rounded-[6px] p-0 hover-hover:bg-[var(--surface-hover)] hover-hover:text-[var(--text-primary)]',
+              QUIET_TEXT_CLASS
+            )}
           />
-        </div>
-        <div className='code-editor-theme bg-[var(--surface-5)] dark:bg-[var(--code-bg)]'>
-          <pre className='m-0 overflow-x-auto p-4 font-mono text-small leading-[21px] whitespace-pre text-[var(--text-primary)]'>
-            <HighlightedLines html={html} />
-          </pre>
-        </div>
+        </span>
       </div>
     )
   },
@@ -426,7 +434,8 @@ const MARKDOWN_COMPONENTS = {
       return (
         <ul
           className={cn(
-            'my-4 list-none space-y-2 ps-0 [&>li:not(.task-list-item)]:ms-5 [&>li:not(.task-list-item)]:list-disc',
+            'grid list-none gap-0.5 ps-0 [&>li:not(.task-list-item)]:ms-6 [&>li:not(.task-list-item)]:list-disc',
+            MUTED_MARKER_CLASSES,
             className
           )}
         >
@@ -434,45 +443,38 @@ const MARKDOWN_COMPONENTS = {
         </ul>
       )
     }
-    return <ul className='my-4 list-disc pl-5 marker:text-[var(--text-primary)]'>{children}</ul>
+    return <ul className={cn('grid list-disc gap-0.5 ps-6', MUTED_MARKER_CLASSES)}>{children}</ul>
   },
   ol({ children }: { children?: React.ReactNode }) {
-    return <ol className='my-4 list-decimal pl-5 marker:text-[var(--text-primary)]'>{children}</ol>
+    return (
+      <ol className={cn('grid list-decimal gap-0.5 ps-6', MUTED_MARKER_CLASSES)}>{children}</ol>
+    )
   },
   li({ children, className }: { children?: React.ReactNode; className?: string }) {
     if (className?.includes('task-list-item')) {
       return (
-        <li
-          className={cn(
-            'list-none ps-6 text-base leading-[25px] text-[var(--text-primary)] [&>p]:my-0 [&>p:only-child]:inline',
-            className
-          )}
-        >
+        <li className={cn('list-none ps-6 [&>*+*]:mt-0.5 [&>p:only-child]:inline', className)}>
           {children}
         </li>
       )
     }
-    return (
-      <li className='my-1 text-base leading-[25px] text-[var(--text-primary)] marker:text-[var(--text-primary)] [&>p]:my-0 [&>p:only-child]:inline'>
-        {children}
-      </li>
-    )
+    return <li className='[&>*+*]:mt-0.5 [&>p:only-child]:inline'>{children}</li>
   },
   inlineCode({ children }: { children?: React.ReactNode }) {
     return (
-      <code
-        className={cn(
-          'rounded px-1 py-[1px] font-mono font-normal whitespace-normal text-[var(--text-primary)] not-italic before:content-none after:content-none',
-          chipFilledFillTokens
-        )}
-      >
+      <code className='rounded-[6px] bg-[var(--surface-5)] px-0.5 font-mono text-caption font-normal whitespace-normal text-[var(--text-primary)] not-italic'>
         {children}
       </code>
     )
   },
   blockquote({ children }: { children?: React.ReactNode }) {
     return (
-      <blockquote className='my-4 border-l-2 border-[var(--border)] pl-4 break-words text-[var(--text-primary)] italic [&>p]:my-2 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0'>
+      <blockquote
+        className={cn(
+          'grid min-w-0 gap-2 border-l border-[var(--border)]/50 pl-2 break-words',
+          QUIET_TEXT_CLASS
+        )}
+      >
         {children}
       </blockquote>
     )
@@ -491,7 +493,31 @@ const MARKDOWN_COMPONENTS = {
     return <input type={type} checked={checked} readOnly />
   },
   em({ children }: { children?: React.ReactNode }) {
-    return <em className='text-[var(--text-primary)] italic'>{children}</em>
+    return <em className='italic'>{children}</em>
+  },
+  strong({ children }: MarkdownChildrenProps) {
+    return <strong className='font-medium'>{children}</strong>
+  },
+  h1({ children }: MarkdownChildrenProps) {
+    return <h1 className={TITLE_CLASSES}>{children}</h1>
+  },
+  h2({ children }: MarkdownChildrenProps) {
+    return <h2 className={TITLE_CLASSES}>{children}</h2>
+  },
+  h3({ children }: MarkdownChildrenProps) {
+    return <h3 className={HEADING_CLASSES}>{children}</h3>
+  },
+  h4({ children }: MarkdownChildrenProps) {
+    return <h4 className={HEADING_CLASSES}>{children}</h4>
+  },
+  h5({ children }: MarkdownChildrenProps) {
+    return <h5 className={HEADING_CLASSES}>{children}</h5>
+  },
+  h6({ children }: MarkdownChildrenProps) {
+    return <h6 className={HEADING_CLASSES}>{children}</h6>
+  },
+  hr() {
+    return <hr className='h-0 w-full border-0 border-t border-[var(--border)]/50' />
   },
   del({ children }: { children?: React.ReactNode }) {
     return <del className='text-[var(--text-tertiary)] line-through'>{children}</del>
@@ -503,13 +529,13 @@ const MARKDOWN_COMPONENTS = {
         <button
           type='button'
           aria-label={alt ? `Preview ${alt}` : 'Preview image'}
-          className='my-4 block max-w-full cursor-zoom-in rounded-lg'
+          className='block max-w-full cursor-zoom-in rounded-[6px]'
         >
           <img
             src={src}
             alt={alt ?? ''}
             loading='lazy'
-            className='m-0 block h-auto max-h-[360px] w-auto max-w-full rounded-lg border border-[var(--border)] object-contain'
+            className='m-0 block h-auto max-h-[360px] w-auto max-w-full rounded-[6px] object-contain'
           />
         </button>
       </Lightbox>
@@ -785,14 +811,14 @@ function ChatContentInner({
         <WorkspaceRefsContext.Provider
           value={{ resources: workspaceRefs, onSelect: onWorkspaceResourceSelect }}
         >
-          <div className={cn('space-y-4', inter.className)}>
+          <div className={cn('space-y-2', inter.className)}>
             {groups.map((group, i) => {
               if (group.kind === 'inline') {
                 return (
-                  <div key={`inline-${i}`} data-chat-find-content className={PROSE_CLASSES}>
+                  <div key={`inline-${i}`} data-chat-find-content className={MARKDOWN_CLASSES}>
                     <Streamdown
                       key={streamingTree ? 'stream' : 'settled'}
-                      className='[&>p+ol]:mt-2 [&>p+ul]:mt-2 [&>p:has(+ul,+ol)]:mb-2'
+                      className={MARKDOWN_ROOT_CLASSES}
                       mode={parserTree ? undefined : 'static'}
                       animated={fadeActive ? STREAM_ANIMATION : false}
                       isAnimating={streamingTree}

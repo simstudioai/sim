@@ -6,6 +6,7 @@ import type {
 } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
@@ -62,6 +63,7 @@ import {
   MAX_INLINE_MATERIALIZATION_BYTES,
 } from '@/lib/execution/payloads/limits'
 import {
+  assertInlineMaterializationSize,
   readUserFileContentWithContributors,
   unavailableLargeValueError,
 } from '@/lib/execution/payloads/materialization.server'
@@ -170,6 +172,10 @@ const TAG_PATTERN = createReferencePattern()
 const E2B_JS_WRAPPER_LINES = 3
 const E2B_PYTHON_WRAPPER_LINES = 1
 const MAX_SANDBOX_OUTPUT_FILES = 20
+/** Stored values one `sim.values.readMany` call loads at once; the call's total size is capped. */
+const LARGE_VALUE_READ_CONCURRENCY = 8
+/** Most references one `sim.values.readMany` call may name; matches the sandbox reader's batches. */
+const MAX_LARGE_VALUE_REFS_PER_READ = 250
 const MAX_PRIVATE_FILE_SECRET_MATCH_EVENTS = 1_000_000
 const SANDBOX_RUNTIME_PAYLOAD_PATH_ENV = '__SIM_RUNTIME_PAYLOAD_PATH'
 
@@ -1250,6 +1256,20 @@ function createFunctionRuntimeBrokers(
     return materialized.content
   }
 
+  const readLargeValue = async (ref: unknown, maxBytes: number) => {
+    if (!isLargeValueRef(ref)) {
+      throw new Error('Expected a large execution value reference.')
+    }
+    if (!context.executionId) {
+      throw new Error('Large execution values require an execution context.')
+    }
+    const value = await materializeLargeValueRef(ref, { ...base, maxBytes })
+    if (value === undefined) {
+      throw unavailableLargeValueError(ref)
+    }
+    return value
+  }
+
   return {
     'sim.files.readBase64': (args) => readFile(args, 'base64'),
     'sim.files.readText': (args) => readFile(args, 'text'),
@@ -1258,22 +1278,30 @@ function createFunctionRuntimeBrokers(
     'sim.values.read': async (args) => {
       const record = toRecord(args)
       const options = toRecord(record.options)
-      const ref = record.ref
-      if (!isLargeValueRef(ref)) {
-        throw new Error('Expected a large execution value reference.')
-      }
-      if (!context.executionId) {
-        throw new Error('Large execution values require an execution context.')
-      }
-      const value = await materializeLargeValueRef(ref, {
-        ...base,
-        maxBytes: clampInlineBytes(options.maxBytes, MAX_INLINE_MATERIALIZATION_BYTES),
-      })
-      if (value === undefined) {
-        throw unavailableLargeValueError(ref)
-      }
+      const value = await readLargeValue(
+        record.ref,
+        clampInlineBytes(options.maxBytes, MAX_INLINE_MATERIALIZATION_BYTES)
+      )
       recordMaterializedKeys(value)
       return value
+    },
+    // Internal to `sim.values.readNested`, which batches the references nested in a value.
+    'sim.values.readMany': async (args) => {
+      const { refs } = toRecord(args)
+      if (!Array.isArray(refs) || !refs.every(isLargeValueRef)) {
+        throw new Error('Expected large execution value references.')
+      }
+      if (refs.length > MAX_LARGE_VALUE_REFS_PER_READ) {
+        throw new Error(
+          `Cannot read more than ${MAX_LARGE_VALUE_REFS_PER_READ} large execution values at once.`
+        )
+      }
+      assertInlineMaterializationSize(refs.reduce((total, ref) => total + ref.size, 0))
+      const values = await mapWithConcurrency(refs, LARGE_VALUE_READ_CONCURRENCY, (ref) =>
+        readLargeValue(ref, MAX_INLINE_MATERIALIZATION_BYTES)
+      )
+      recordMaterializedKeys(values)
+      return values
     },
     'sim.values.readArray': async (args) => {
       const record = toRecord(args)

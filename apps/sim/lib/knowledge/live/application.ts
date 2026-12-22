@@ -594,6 +594,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
   async execute({ principal, input, seatClass }): Promise<LiveKnowledgeSearchData> {
     /** Live provider results carry no stored provenance; they are projected through `safeContent`. */
     await admitContent(principal, [])
+    // actorless-unsupported: live search uses the person's own connected accounts; a workflow run reaches it only as its person, and one without is refused before it gets an organization principal.
     const userId = requirePrincipalSubjectUserId(principal)
     if (input.organizationId) await requireOrganizationSearchAvailable(input.organizationId)
     input.signal?.throwIfAborted()
@@ -1608,6 +1609,7 @@ const liveDocumentRead = defineAuthorizedKnowledgeUseCase({
   async execute({ principal, input, seatClass }) {
     /** Live provider documents carry no stored provenance; they are projected through `safeContent`. */
     await admitContent(principal, [])
+    // actorless-unsupported: a live read uses the person's own connected accounts; a workflow run reaches it only as its person, and one without is refused before it gets an organization principal.
     const userId = requirePrincipalSubjectUserId(principal)
     if (input.organizationId) await requireOrganizationSearchAvailable(input.organizationId)
     if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 8)
@@ -1687,6 +1689,7 @@ export const listLiveSearchAccounts = defineAuthorizedKnowledgeUseCase({
   async execute({ principal, input, seatClass }) {
     if (input.organizationId) await requireOrganizationSearchAvailable(input.organizationId)
     const [accounts, firstParty] = await Promise.all([
+      // actorless-unsupported: lists the person's own connected accounts; this operation admits only a session or Mothership acting for a member, never a workflow run.
       listLiveAccounts(input, requirePrincipalSubjectUserId(principal)),
       availableFirstParty({ principal, owner: input, seatClass }),
     ])

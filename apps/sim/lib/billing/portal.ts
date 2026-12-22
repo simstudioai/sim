@@ -1,73 +1,83 @@
 import { db } from '@sim/db'
 import { user } from '@sim/db/schema'
-import { createLogger } from '@sim/logger'
+import { parseOriginList } from '@sim/utils/url'
 import { eq } from 'drizzle-orm'
 import {
   getOrganizationBillingPolicy,
   getStripeCustomerBillingPolicy,
 } from '@/lib/billing/core/billing-policy'
-import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
+import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-
-const logger = createLogger('BillingPortalAccess')
+import { getTrustedOrigins } from '@/lib/core/security/trusted-origins'
+import { getBaseUrl } from '@/lib/core/utils/urls'
+import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 
 /**
- * The Stripe customer whose billing portal `userId` may open, for their own account or an
- * organization they own or administer. The portal can cancel, restore or change the plan, each of
- * which would rewrite how a sponsorship ends, so it is refused while a sponsorship governs: the
- * organization's, or the customer's own whichever context opened it, since the owner's personal
- * customer can be the one behind the organization's sponsorship. Throws an
- * {@link OrchestrationError} naming the refusal.
+ * The Stripe customer the organization's subscription bills. The portal can cancel, restore or
+ * change the plan, each of which would rewrite how a sponsorship ends, so it is refused while a
+ * sponsorship governs the organization.
  */
-export async function resolveBillingPortalCustomer({
-  userId,
-  context,
-  organizationId,
-}: {
-  userId: string
-  context: 'user' | 'organization'
-  organizationId?: string
-}): Promise<string> {
-  let stripeCustomerId: string | null = null
-  if (context === 'organization') {
-    if (!organizationId) throw new OrchestrationError('validation', 'organizationId is required')
-    if (!(await isOrganizationOwnerOrAdmin(userId, organizationId))) {
-      throw new OrchestrationError('forbidden', 'Permission denied')
-    }
-    const { subscription, policy } = await getOrganizationBillingPolicy(db, organizationId)
-    if (!policy.changes.portal) {
-      throw new OrchestrationError(
-        'forbidden',
-        'This organization is on a sponsored plan. Manage it from the billing page.'
-      )
-    }
-    stripeCustomerId = subscription?.stripeCustomerId ?? null
-  } else {
-    const [row] = await db
-      .select({ customer: user.stripeCustomerId })
-      .from(user)
-      .where(eq(user.id, userId))
-      .limit(1)
-    stripeCustomerId = row?.customer || null
+export async function resolveOrganizationPortalCustomer(
+  organizationId: string
+): Promise<string | null> {
+  const { subscription, policy } = await getOrganizationBillingPolicy(db, organizationId)
+  if (!policy.changes.portal) {
+    throw new OrchestrationError(
+      'forbidden',
+      'This organization is on a sponsored plan. Manage it from the billing page.'
+    )
   }
+  return subscription?.stripeCustomerId ?? null
+}
 
-  const customerPolicy = stripeCustomerId
-    ? await getStripeCustomerBillingPolicy(db, stripeCustomerId)
-    : null
-  if (customerPolicy && !customerPolicy.changes.portal) {
+/** The Stripe customer of the account itself. */
+export async function resolveAccountPortalCustomer(userId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ customer: user.stripeCustomerId })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1)
+  return row?.customer || null
+}
+
+/**
+ * The page Stripe sends the payer back to, as an absolute URL. Accepts an http(s) address on one of
+ * the origins sign-in trusts rather than only the app's own, since the billing page sends its own
+ * address and a deployment may be open on an alias domain.
+ */
+function parsePortalReturnUrl(returnUrl: string): string {
+  const url = URL.canParse(returnUrl) ? new URL(returnUrl) : null
+  if (
+    !url ||
+    /** A `blob:` URL reports the origin of the page that made it. */
+    (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+    !parseOriginList(getTrustedOrigins().join(',')).includes(url.origin)
+  ) {
+    throw new OrchestrationError('validation', 'Return URL must be on this site')
+  }
+  return url.href
+}
+
+/**
+ * Opens Stripe's billing portal for a customer the caller is already authorized to manage.
+ * Refused while a sponsorship governs any of the customer's subscriptions, whichever context
+ * opened it: the owner's personal customer can be the one behind the organization's sponsorship.
+ */
+export async function createBillingPortalSession(
+  stripeCustomerId: string | null,
+  returnUrl = `${getBaseUrl()}${APP_ENTRY_PATH}?billing=updated`
+): Promise<{ url: string }> {
+  if (!stripeCustomerId) throw new OrchestrationError('not_found', 'Stripe customer not found')
+  const { changes } = await getStripeCustomerBillingPolicy(db, stripeCustomerId)
+  if (!changes.portal) {
     throw new OrchestrationError(
       'forbidden',
       'This account has a sponsored plan. Manage it from the billing page.'
     )
   }
-
-  if (!stripeCustomerId) {
-    logger.error('Stripe customer not found for portal session', {
-      context,
-      organizationId,
-      userId,
-    })
-    throw new OrchestrationError('not_found', 'Stripe customer not found')
-  }
-  return stripeCustomerId
+  const portal = await requireStripeClient().billingPortal.sessions.create({
+    customer: stripeCustomerId,
+    return_url: parsePortalReturnUrl(returnUrl),
+  })
+  return { url: portal.url }
 }

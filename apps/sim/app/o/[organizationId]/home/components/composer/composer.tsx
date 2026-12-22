@@ -19,6 +19,7 @@ import { inter } from '@/app/_styles/fonts/inter/inter'
 import { SearchInputBar } from '@/app/o/[organizationId]/components/search-input-bar'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { AttachedFilesList } from '@/app/workspace/[workspaceId]/home/components/user-input/components/attached-files-list/attached-files-list'
+import { COMPOSER_FRAME_CLASSES } from '@/app/workspace/[workspaceId]/home/components/user-input/components/constants'
 import { DropOverlay } from '@/app/workspace/[workspaceId]/home/components/user-input/components/drop-overlay/drop-overlay'
 import { InputToolbar } from '@/app/workspace/[workspaceId]/home/components/user-input/components/input-toolbar'
 import { MicButton } from '@/app/workspace/[workspaceId]/home/components/user-input/components/mic-button/mic-button'
@@ -239,7 +240,7 @@ export function Composer({
       onArrowUpOnEmpty={recallQueuedTail}
       className={cn(
         'max-h-[200px] max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))]',
-        isInitialView && !compact && 'min-h-[56px] max-md:min-h-0'
+        isInitialView && !compact && 'min-h-[53px] max-md:min-h-0 md:pointer-fine:min-h-[45px]'
       )}
     />
   )
@@ -294,7 +295,12 @@ export function Composer({
     />
   )
   const submitControl = isSending ? (
-    <ComposerActionButton type='button' onClick={onStop} aria-label='Stop generation' active>
+    <ComposerActionButton
+      type='button'
+      onClick={onStop}
+      aria-label='Stop generation'
+      size={compact ? 'md' : 'lg'}
+    >
       <StopFilled className='block size-[14px] fill-white dark:fill-black' />
     </ComposerActionButton>
   ) : (
@@ -303,7 +309,8 @@ export function Composer({
       onClick={submit}
       disabled={!canSubmit}
       aria-label='Send'
-      active={canSubmit}
+      size={compact ? 'md' : 'lg'}
+      className='disabled:opacity-40'
     >
       <ArrowUp className='block size-[16px] text-white dark:text-black' />
     </ComposerActionButton>
@@ -330,9 +337,7 @@ export function Composer({
       className={cn(
         inter.className,
         'relative z-10 mx-auto w-full max-w-chat',
-        !searchInput &&
-          'rounded-2xl border border-[var(--border-1)] bg-[var(--white)] px-2.5 py-2 dark:bg-[var(--surface-4)]',
-        !searchInput && !compact && isInitialView && 'shadow-ambient'
+        !searchInput && COMPOSER_FRAME_CLASSES
       )}
     >
       {!searchInput && attachmentList}

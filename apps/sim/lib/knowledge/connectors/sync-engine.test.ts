@@ -52,6 +52,7 @@ import {
   selectStuckDocumentSweepCandidates,
   stuckDocumentSweepAgeAnchor,
 } from '@/lib/knowledge/connectors/sync-primitives'
+import { ConnectorSyncCapacityError } from '@/connectors/source-error'
 import type { ExternalDocument } from '@/connectors/types'
 
 const mockProcessDocumentsWithQueue = knowledgeDocumentsServiceMockFns.mockProcessDocumentsWithQueue
@@ -770,6 +771,19 @@ describe('executeSync database failures', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('shows why a source is too large instead of asking for a reconnect at the breaker', async () => {
+    const { result, terminal, MAX_CONSECUTIVE_FAILURES } = await failSyncWith(
+      new ConnectorSyncCapacityError('source is too large')
+    )
+    expect(result.error).toBe('source is too large')
+    expect(terminal).toMatchObject({
+      status: 'error',
+      lastSyncError: 'source is too large',
+      nextSyncAt: null,
+      consecutiveFailures: MAX_CONSECUTIVE_FAILURES - 1,
+    })
   })
 
   it('does not disable a connector one failure from the breaker over a database timeout', async () => {
