@@ -36,7 +36,7 @@ Before building a row, list, picker, spinner, empty or error state, composer, fi
 - `ResourceLoadError` (`…/components/resource/components/resource-empty-state`): every load failure.
 - `Resource` / `Resource.Header` / `Resource.Table` (`…/components/resource/resource`): workspace resource pages and organization pages.
 - `READING_COLUMN_CLASS` (`@/app/o/[organizationId]/components/reading-column`): an organization reading view's column.
-- `UserInput` (`…/home/components/user-input`): the one composer, for workspace chat, organization chat and Search (`variant='search'`).
+- `UserInput` (`…/home/components/user-input`): the one chat composer, for workspace chat and every organization Home mode that chats (Agent, Assistant). Search mode's field is `SearchInputBar`, in the same Home frame (`OrganizationLanding`).
 - `FindBar` (`…/components/find-bar`): find in a table, file or the browser (`docked`).
 
 When a pattern recurs and nothing covers it, add it once (to `@sim/emcn` when it is chrome) and migrate the copies.

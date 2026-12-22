@@ -23,6 +23,7 @@ The style system is the tokens in `apps/sim/app/_styles/globals.css` and the com
 | Dialog / confirm | `ChipModal` + `ChipModalField`; `ChipConfirmModal` for every delete or remove |
 | Action menu | `DropdownMenu` with `width='menu'`; Delete rows take `variant='destructive'` |
 | Toggle / segmented choice | `Switch` / `ChipSwitch` |
+| In-page view switch (Home modes, People, Meetings, settings views) | `ChipTabs` |
 | Loading | emcn `Spinner` (14px ring in the current ink); `LoadingStatus` (`@/components/ui/loading-status`) for a centred "loading this view" line. `ThinkingLoader` lives only in `logo-mark` |
 | List of records | emcn `Section` + `ActivityRow`; on a settings page `SettingsList` (see `sim-settings-pages.md` → "Lists: one row pattern") |
 | Empty list | the list's `empty` line (`Section empty`, `SettingsList empty`), or `SettingsEmptyState` |
