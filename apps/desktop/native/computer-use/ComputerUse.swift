@@ -861,6 +861,11 @@ func ancestor(of element: AXUIElement, role: String) -> AXUIElement? {
     }
     return nil
 }
+/// Whether a pointer click at the element's center would land on it, for standing in for an action it refused.
+func pointerLands(on element: AXUIElement) -> Bool {
+    guard let frame = elementRect(element), frame.width > 0, frame.height > 0, let hit = elementAtPoint(CGPoint(x: frame.midX, y: frame.midY)) else { return false }
+    return isSelfOrDescendant(hit, of: element)
+}
 /// Whether `element` is `ancestor` or sits inside it.
 func isSelfOrDescendant(_ element: AXUIElement, of ancestor: AXUIElement) -> Bool {
     var current: AXUIElement? = element
@@ -1595,7 +1600,9 @@ func mapPoint(frame: CGRect, x: Double, y: Double) throws -> CGPoint {
     guard x.isFinite, y.isFinite, x >= 0, y >= 0, x < frame.width, y < frame.height else { throw ComputerError("invalid_coordinates", "Coordinates must lie within the selected window in points.") }
     return CGPoint(x: frame.minX + x, y: frame.minY + y)
 }
-func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, point: CGPoint, frame: CGRect) throws {
+/// `target` is the observed element an element-targeted click aims at: a point the window checks would refuse is
+/// still accepted when it lands on that element, such as a Finder desktop icon, which belongs to no window.
+func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, point: CGPoint, frame: CGRect, target: AXUIElement? = nil) throws {
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { throw ComputerError("foreground_required", "Coordinate mouse input requires the target app in front. Retry this action with the same snapshot and activateFirst: true, or call activate_app and observe again.") }
     guard try windowRect(windowID, pid: pid) == frame else { throw ComputerError("stale_window", "Window moved during input; observe it again.") }
     guard let hit = elementAtPoint(point) else { throw ComputerError("window_occluded", "Cannot confirm which window receives this point; observe again before retrying.") }
@@ -1613,10 +1620,10 @@ func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, 
     // to one of the app's dialogs or floating panels above it, or to an open menu, which has no window.
     // Anything unconfirmed is refused.
     if let hitWindow = containingWindow(hit) {
-        guard acceptsInput(hitWindow, observed: [(window, frame)]) else {
+        guard acceptsInput(hitWindow, observed: [(window, frame)]) || hitLandsOnTarget(hit, target, pid: pid) else {
             throw ComputerError("window_occluded", "Another of this app's windows covers the target point; observe that window and target it instead.")
         }
-    } else if ![kAXMenuRole, kAXMenuItemRole, kAXMenuBarRole, kAXMenuBarItemRole].contains(attribute(hit, kAXRoleAttribute) as? String ?? "") {
+    } else if ![kAXMenuRole, kAXMenuItemRole, kAXMenuBarRole, kAXMenuBarItemRole].contains(attribute(hit, kAXRoleAttribute) as? String ?? ""), !hitLandsOnTarget(hit, target, pid: pid) {
         // Out-of-process panels (open and save) expose their contents without a window; they are
         // reachable only inside the app's focused sheet, which must belong to the observed window.
         let root = AXUIElementCreateApplication(pid)
@@ -1626,6 +1633,13 @@ func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, 
             throw ComputerError("window_occluded", "Cannot confirm which window receives this point; observe again before retrying.")
         }
     }
+}
+/// Whether a hit lands on the targeted element or inside it, and passes the checks the target itself passed:
+/// a container's center can hold another control.
+func hitLandsOnTarget(_ hit: AXUIElement, _ target: AXUIElement?, pid: pid_t) -> Bool {
+    guard let target else { return false }
+    AXUIElementSetMessagingTimeout(hit, 0.25)
+    return isSelfOrDescendant(hit, of: target) && (try? requireNonSecure(hit)) != nil && (try? requirePermittedControl(hit, pid: pid)) != nil
 }
 /// The window a sheet is attached to: its parent, or for an out-of-process panel that reports no
 /// parent, the window it reports as its own.
@@ -1672,11 +1686,11 @@ func coordinateAction(_ operation: (CoordinateDispatch) async throws -> Void) as
     do { try await operation(dispatch) }
     catch let error as ComputerError { throw dispatch.classify(error) }
 }
-func postMouse(pid: pid_t, type: CGEventType, point: CGPoint, button: CGMouseButton, count: Int = 1, windowID: String? = nil, window: AXUIElement? = nil, frame: CGRect? = nil, release: Bool = false, dispatch: CoordinateDispatch) throws {
+func postMouse(pid: pid_t, type: CGEventType, point: CGPoint, button: CGMouseButton, count: Int = 1, windowID: String? = nil, window: AXUIElement? = nil, frame: CGRect? = nil, target: AXUIElement? = nil, release: Bool = false, dispatch: CoordinateDispatch) throws {
     guard let windowID, let frame else { throw ComputerError("invalid_window", "Mouse input requires an observed app window.") }
     if !release {
         guard let window else { throw ComputerError("invalid_window", "Mouse input requires an observed app window.") }
-        try requireForegroundTarget(pid: pid, windowID: windowID, window: window, point: point, frame: frame)
+        try requireForegroundTarget(pid: pid, windowID: windowID, window: window, point: point, frame: frame, target: target)
     }
     guard let source = CGEventSource(stateID: .privateState), let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: button) else { throw ComputerError("input_failed", "Could not create mouse event.") }
     event.setIntegerValueField(.mouseEventClickState, value: Int64(count))
@@ -1785,6 +1799,23 @@ final class Driver {
             try requirePermittedControl(target, pid: app.processIdentifier)
         }
         return position
+    }
+    /// Pointer clicks at an element's center or at window-local coordinates, each press checked for where it lands.
+    func pointerClick(_ p: Parameters, app: NSRunningApplication, snapshot: Snapshot, button: String, count: Int) async throws {
+        let pid = app.processIdentifier
+        try await coordinateAction { dispatch in
+            let position = try point(p, app: app, snapshot: snapshot); let mouse: CGMouseButton = button == "right" ? .right : .left
+            // Coordinates are window-local to the requested (or selected) window. An element targets its own window;
+            // one in no window (a desktop icon, an out-of-process panel's content) is checked against the selected one.
+            let target = try p.elementId.map { try snapshot.element($0) }
+            let windowID = try required(p.windowId ?? target.flatMap { snapshot.windowId(holding: $0) } ?? snapshot.selectedWindowId, "windowId")
+            let frame = try required(snapshot.windowFrames[windowID], "window frame")
+            for click in 1...count {
+                try checkCancellation()
+                try postMouse(pid: pid, type: button == "right" ? .rightMouseDown : .leftMouseDown, point: position, button: mouse, count: click, windowID: windowID, window: snapshot.windowElements[windowID], frame: frame, target: target, dispatch: dispatch)
+                try postMouse(pid: pid, type: button == "right" ? .rightMouseUp : .leftMouseUp, point: position, button: mouse, count: click, windowID: windowID, window: snapshot.windowElements[windowID], frame: frame, release: true, dispatch: dispatch)
+            }
+        }
     }
     func activate(_ app: NSRunningApplication) async throws {
         guard app.activate(options: []) else { throw ComputerError("activation_failed", "macOS did not accept app activation.") }
@@ -2044,7 +2075,14 @@ final class Driver {
             }
             // Actions that open UI (a sheet, a menu) hold the reply like a press; others fail as uncertain on timeout.
             let opensUI = [kAXPressAction, kAXPickAction, kAXShowMenuAction].contains(action)
-            try performAXAction(element, advertised, press: opensUI)
+            do {
+                try performAXAction(element, advertised, press: opensUI)
+            } catch let error as ComputerError where error.code == "unsupported_action" && action == "AXOpen" {
+                // Finder and file panels advertise AXOpen on files and folders, then refuse it; a double-click opens
+                // them. Pointer input needs the app in front, and stands in only where it lands on this element.
+                guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, pointerLands(on: element) else { throw error }
+                try await pointerClick(p, app: app, snapshot: snapshot, button: "left", count: 2)
+            }
             if action == kAXPressAction || action == kAXPickAction { try await completeMenuPress(element, pid: pid) }
         case "set_value":
             let element = try snapshot.element(p.elementId); let value = try required(p.value, "value")
@@ -2066,28 +2104,13 @@ final class Driver {
                     try await completeMenuPress(element, pid: pid)
                     pressed = true
                 } catch let error as ComputerError where error.code == "unsupported_action" {
-                    // The element refused its advertised press before the app saw it. A pointer click stands in
-                    // only where it would land on this element, inside a window the snapshot observed.
-                    guard let frame = elementRect(element), frame.width > 0, frame.height > 0, snapshot.windowId(holding: element) != nil,
-                          let hit = elementAtPoint(CGPoint(x: frame.midX, y: frame.midY)), isSelfOrDescendant(hit, of: element) else {
+                    // The element refused its advertised press before the app saw it; a pointer click stands in.
+                    guard pointerLands(on: element) else {
                         throw ComputerError("unsupported_action", "The element refused a press, and a pointer click could not be confirmed to land on it. If another window covers it, retry with activateFirst: true; otherwise use another of its actions, clickCount 2, or a coordinate click.")
                     }
                 }
             }
-            if !pressed {
-                try await coordinateAction { dispatch in
-                    let position = try point(p, app: app, snapshot: snapshot); let mouse: CGMouseButton = button == "right" ? .right : .left
-                    // Coordinates are window-local to the requested (or selected) window. An element targets its
-                    // own window; an out-of-process panel's content reports none and the selected window's sheet check applies.
-                    let windowID = try required(p.windowId ?? p.elementId.flatMap { snapshot.windowId(holding: try snapshot.element($0)) } ?? snapshot.selectedWindowId, "windowId")
-                    let frame = try required(snapshot.windowFrames[windowID], "window frame")
-                    for click in 1...count {
-                        try checkCancellation()
-                        try postMouse(pid: pid, type: button == "right" ? .rightMouseDown : .leftMouseDown, point: position, button: mouse, count: click, windowID: windowID, window: snapshot.windowElements[windowID], frame: frame, dispatch: dispatch)
-                        try postMouse(pid: pid, type: button == "right" ? .rightMouseUp : .leftMouseUp, point: position, button: mouse, count: click, windowID: windowID, window: snapshot.windowElements[windowID], frame: frame, release: true, dispatch: dispatch)
-                    }
-                }
-            }
+            if !pressed { try await pointerClick(p, app: app, snapshot: snapshot, button: button, count: count) }
         case "type_text", "input_sequence":
             // Without an elementId, text goes to whatever field holds keyboard focus, as a typing user's would.
             let element = try p.elementId == nil ? focusedElement(pid: pid) : snapshot.element(p.elementId)
