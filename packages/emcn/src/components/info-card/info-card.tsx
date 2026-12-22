@@ -43,13 +43,7 @@ const InfoCard = React.forwardRef<HTMLDivElement, InfoCardProps>(({ className, .
 
 InfoCard.displayName = 'InfoCard'
 
-interface InfoCardListProps extends React.HTMLAttributes<HTMLUListElement> {
-  /**
-   * Tailwind class controlling the scrollable region's max height.
-   * @default 'max-h-[200px]'
-   */
-  maxHeightClassName?: string
-}
+type InfoCardListProps = React.HTMLAttributes<HTMLUListElement>
 
 /**
  * Scrollable list container. Children should be `<InfoCardItem>`s.
@@ -58,10 +52,10 @@ interface InfoCardListProps extends React.HTMLAttributes<HTMLUListElement> {
  * vertically to mirror sidebar-item rhythm.
  */
 const InfoCardList = React.forwardRef<HTMLUListElement, InfoCardListProps>(
-  ({ className, maxHeightClassName = 'max-h-[200px]', ...props }, ref) => (
+  ({ className, ...props }, ref) => (
     <ul
       ref={ref}
-      className={cn('flex flex-col gap-2 overflow-y-auto p-2', maxHeightClassName, className)}
+      className={cn('flex max-h-[200px] flex-col gap-2 overflow-y-auto p-2', className)}
       {...props}
     />
   )

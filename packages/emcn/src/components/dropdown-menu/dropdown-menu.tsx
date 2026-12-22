@@ -166,10 +166,9 @@ const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup
 const DropdownMenuSubTrigger = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubTrigger>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubTrigger> & {
-    inset?: boolean
     asChild?: boolean
   }
->(({ className, inset, children, asChild, onPointerLeave, ...props }, ref) => {
+>(({ className, children, asChild, onPointerLeave, ...props }, ref) => {
   const handlePointerLeave = (event: React.PointerEvent<HTMLDivElement>) => {
     onPointerLeave?.(event)
     if (event.defaultPrevented) return
@@ -202,7 +201,6 @@ const DropdownMenuSubTrigger = React.forwardRef<
            the pointer is on it, so walking into the submenu doesn't drop the trigger
            back to the hover fill. */
         `${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[state=open]:bg-[var(--surface-active)] data-[state=open]:focus:bg-[var(--surface-active)] ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-[16px] [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`,
-        inset && 'pl-8',
         className
       )}
       {...props}
@@ -300,7 +298,6 @@ const DropdownMenuItem = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> &
     VariantProps<typeof dropdownMenuItemVariants> & {
-      inset?: boolean
       /**
        * Renders the row as selected — the current route, the checked value, the row
        * whose own menu is open. Selected is a state the row *holds*, so it keeps
@@ -330,7 +327,6 @@ const DropdownMenuItem = React.forwardRef<
     {
       className,
       size,
-      inset,
       active,
       action,
       actionOpen,
@@ -391,7 +387,6 @@ const DropdownMenuItem = React.forwardRef<
               actionIndicator
                 ? '[@media(any-pointer:coarse)]:pr-[52px] [@media(hover:none)]:pr-[52px]'
                 : '[@media(any-pointer:coarse)]:pr-[28px] [@media(hover:none)]:pr-[28px]',
-              inset && 'pl-8',
               className
             )}
             asChild={asChild}
@@ -413,7 +408,7 @@ const DropdownMenuItem = React.forwardRef<
     return (
       <DropdownMenuPrimitive.Item
         ref={ref}
-        className={cn(dropdownMenuItemVariants({ size }), stateClasses, inset && 'pl-8', className)}
+        className={cn(dropdownMenuItemVariants({ size }), stateClasses, className)}
         asChild={asChild}
         {...props}
       >
@@ -502,13 +497,11 @@ DropdownMenuRadioItem.displayName = DropdownMenuPrimitive.RadioItem.displayName
 /** Section heading on the menu row grid, one text step below its items. */
 const DropdownMenuLabel = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Label>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label> & {
-    inset?: boolean
-  }
->(({ className, inset, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label> & {}
+>(({ className, ...props }, ref) => (
   <DropdownMenuPrimitive.Label
     ref={ref}
-    className={cn(MENU_STYLES.heading, inset && 'pl-8', className)}
+    className={cn(MENU_STYLES.heading, className)}
     {...props}
   />
 ))

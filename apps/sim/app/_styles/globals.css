@@ -418,7 +418,7 @@ html[data-sim-desktop-title-bar="inset"]
     [contenteditable="true"],
     [role="button"],
     [role="link"],
-    [role="menuitem"],
+    [role^="menuitem"],
     [role="tab"]
   ) {
   -webkit-app-region: no-drag;

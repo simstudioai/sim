@@ -93,9 +93,6 @@ export { Label } from './label/label'
 export { Lightbox } from './lightbox/lightbox'
 export {
   Modal,
-  ModalClose,
-  ModalContent,
-  ModalTrigger,
   NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT,
   type NativeSurfaceOcclusionPrepareDetail,
   useNativeSurfaceOcclusionReady,
@@ -125,7 +122,6 @@ export { RowActions, rowActionsGroupClass } from './row-actions/row-actions'
 export { SecretInput } from './secret-input/secret-input'
 export { SecretReveal } from './secret-reveal/secret-reveal'
 export { Section } from './section/section'
-export { WORDMARK_PATHS, WORDMARK_VIEW_BOX } from './sim-wordmark/paths'
 export { SimWordmark } from './sim-wordmark/sim-wordmark'
 export { Skeleton } from './skeleton/skeleton'
 export { Slider } from './slider/slider'

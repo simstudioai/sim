@@ -22,7 +22,6 @@ export interface BannerProps
   actionDisabled?: boolean
   actionLabel?: ReactNode
   children?: ReactNode
-  contentClassName?: string
   onAction?: () => void
   text?: ReactNode
   textClassName?: string
@@ -33,7 +32,6 @@ export function Banner({
   actionLabel,
   children,
   className,
-  contentClassName,
   onAction,
   text,
   textClassName,
@@ -43,12 +41,7 @@ export function Banner({
   return (
     <div className={cn(bannerVariants({ variant }), className)} {...props}>
       {children ?? (
-        <div
-          className={cn(
-            'mx-auto flex max-w-[1400px] items-center justify-between gap-3',
-            contentClassName
-          )}
-        >
+        <div className='mx-auto flex max-w-[1400px] items-center justify-between gap-3'>
           <p className={cn('text-sm', textClassName)}>{text}</p>
           {actionLabel ? (
             <Chip

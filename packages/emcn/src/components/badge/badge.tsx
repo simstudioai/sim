@@ -24,7 +24,7 @@ import { focusRingOutsetClass } from '../chip/chrome'
  *   input. `workflow` pairs with `tone` for the workflow renderer's fixed brand type cues
  *   (one value in both modes; `neutral` is the only outlined tone). `brand` paints a
  *   provider colour supplied through `brandColor`, with `brandForeground` choosing the
- *   label ink and `brandStrokeColor` an optional inset outline.
+ *   label ink.
  */
 const badgeVariants = cva(
   'inline-flex min-h-5 items-center gap-1 rounded-md px-1.5 text-caption transition-colors',
@@ -129,12 +129,8 @@ interface BadgeProps
   onRightIconClick?: MouseEventHandler<HTMLButtonElement>
   /** Accessible label for the right-icon button; defaults to "Remove". */
   rightIconLabel?: string
-  /** Disables the right-icon button. */
-  rightIconDisabled?: boolean
   /** Provider fill for the `brand` variant. */
   brandColor?: CSSProperties['background']
-  /** Optional inset outline for the `brand` variant. */
-  brandStrokeColor?: CSSProperties['color']
 }
 
 /**
@@ -151,13 +147,11 @@ function Badge({
   tone,
   brandForeground,
   brandColor,
-  brandStrokeColor,
   dot = false,
   leftIcon: LeftIcon,
   rightIcon: RightIcon,
   onRightIconClick,
   rightIconLabel,
-  rightIconDisabled,
   style,
   children,
   ...props
@@ -167,14 +161,7 @@ function Badge({
     'size-[14px] shrink-0',
     ICON_INK_VARIANTS.has(resolvedVariant) && 'text-[var(--text-icon)]'
   )
-  const resolvedStyle =
-    resolvedVariant === 'brand'
-      ? {
-          ...style,
-          background: brandColor,
-          ...(brandStrokeColor ? { boxShadow: `inset 0 0 0 1px ${brandStrokeColor}` } : {}),
-        }
-      : style
+  const resolvedStyle = resolvedVariant === 'brand' ? { ...style, background: brandColor } : style
 
   return (
     <span
@@ -192,10 +179,9 @@ function Badge({
           <button
             type='button'
             onClick={onRightIconClick}
-            disabled={rightIconDisabled}
             aria-label={rightIconLabel ?? 'Remove'}
             className={cn(
-              'relative flex shrink-0 items-center rounded-xs opacity-80 transition-opacity before:absolute before:inset-[-8px] before:content-[""] disabled:cursor-not-allowed hover-hover:opacity-100',
+              'relative flex shrink-0 items-center rounded-xs opacity-80 transition-opacity before:absolute before:inset-[-8px] before:content-[""] hover-hover:opacity-100',
               focusRingOutsetClass
             )}
           >

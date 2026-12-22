@@ -18,9 +18,6 @@ import { focusRingOutsetClass } from '../chip/chrome'
  *
  * // Small checkbox (for tables)
  * <Checkbox size="sm" />
- *
- * // Large checkbox
- * <Checkbox size="lg" />
  * ```
  */
 const checkboxVariants = cva(
@@ -38,7 +35,6 @@ const checkboxVariants = cva(
       size: {
         sm: 'size-[14px]',
         md: 'size-4',
-        lg: 'size-5',
       },
     },
     defaultVariants: {
@@ -55,7 +51,6 @@ const checkboxIconVariants = cva('stroke-[3]', {
     size: {
       sm: 'size-[10px]',
       md: 'size-3.5',
-      lg: 'size-4',
     },
   },
   defaultVariants: {

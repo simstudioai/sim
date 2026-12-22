@@ -35,8 +35,6 @@ type ChipInputIcon = React.ComponentType<{ className?: string }>
 export interface ChipInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
   /** Leading icon component (e.g. `Search` from `@sim/emcn/icons`). Rendered at 14px in `--text-icon`, with the chip's 1.5 gap. */
   icon?: ChipInputIcon
-  /** Custom leading content, such as a color swatch. Takes precedence over `icon`. */
-  startAdornment?: React.ReactNode
   /** Trailing content rendered after the input (e.g. reveal / copy buttons). */
   endAdornment?: React.ReactNode
   /**
@@ -64,7 +62,6 @@ export const ChipInput = React.forwardRef<HTMLInputElement, ChipInputProps>(
       className,
       inputClassName,
       icon: Icon,
-      startAdornment,
       endAdornment,
       displayValue,
       error,
@@ -99,8 +96,7 @@ export const ChipInput = React.forwardRef<HTMLInputElement, ChipInputProps>(
           className
         )}
       >
-        {startAdornment ??
-          (Icon ? <Icon className='size-[16px] shrink-0 text-[var(--text-icon)]' /> : null)}
+        {Icon ? <Icon className='size-[16px] shrink-0 text-[var(--text-icon)]' /> : null}
         {displayValue === undefined ? (
           input
         ) : (
