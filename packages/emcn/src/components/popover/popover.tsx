@@ -75,10 +75,10 @@ const STYLES = {
 
   /** Size variants */
   size: {
-    sm: { item: MENU_STYLES.sizes.sm.className, icon: 'size-3', section: MENU_STYLES.heading },
+    sm: { item: MENU_STYLES.sizes.sm.className, icon: 'size-[14px]', section: MENU_STYLES.heading },
     md: {
       item: MENU_STYLES.sizes.md.className,
-      icon: 'size-[14px]',
+      icon: 'size-[16px]',
       section: MENU_STYLES.heading,
     },
   } satisfies Record<PopoverSize, { item: string; icon: string; section: string }>,

@@ -188,14 +188,14 @@ const DropdownMenuSubTrigger = React.forwardRef<
         /* An open submenu keeps its trigger on the selected surface — including while
            the pointer is on it, so walking into the submenu doesn't drop the trigger
            back to the hover fill. */
-        `${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[state=open]:bg-[var(--surface-active)] data-[state=open]:focus:bg-[var(--surface-active)] ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-[14px] [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`,
-        inset && 'pl-7',
+        `${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[state=open]:bg-[var(--surface-active)] data-[state=open]:focus:bg-[var(--surface-active)] ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-[16px] [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`,
+        inset && 'pl-8',
         className
       )}
       {...props}
     >
       {withOverflowLabel(children)}
-      <ChevronRight className='ml-auto size-[14px] shrink-0' />
+      <ChevronRight className='ml-auto size-[16px] shrink-0' />
     </DropdownMenuPrimitive.SubTrigger>
   )
 })
@@ -262,7 +262,7 @@ DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
  * is how the `@`-mention list drifted to its own gap, radius, height and text size.
  * Compose this instead of restating the literals.
  */
-export const dropdownMenuRowClass = `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-pointer select-none text-[var(--text-body)] outline-hidden ${MENU_ROW_TRANSITION_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50 ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-[14px] [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`
+export const dropdownMenuRowClass = `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-pointer select-none text-[var(--text-body)] outline-hidden ${MENU_ROW_TRANSITION_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50 ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-[16px] [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`
 
 /** Large rows match the sidebar's chip geometry without changing menu behavior. */
 const dropdownMenuItemVariants = cva(dropdownMenuRowClass, {
@@ -361,7 +361,7 @@ const DropdownMenuItem = React.forwardRef<
               actionIndicator
                 ? '[@media(any-pointer:coarse)]:pr-[52px] [@media(hover:none)]:pr-[52px]'
                 : '[@media(any-pointer:coarse)]:pr-[28px] [@media(hover:none)]:pr-[28px]',
-              inset && 'pl-7',
+              inset && 'pl-8',
               className
             )}
             asChild={asChild}
@@ -383,7 +383,7 @@ const DropdownMenuItem = React.forwardRef<
     return (
       <DropdownMenuPrimitive.Item
         ref={ref}
-        className={cn(dropdownMenuItemVariants({ size }), stateClasses, inset && 'pl-7', className)}
+        className={cn(dropdownMenuItemVariants({ size }), stateClasses, inset && 'pl-8', className)}
         asChild={asChild}
         {...props}
       >
@@ -431,15 +431,15 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-7 whitespace-nowrap text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
+      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-8 whitespace-nowrap text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
       className
     )}
     checked={checked}
     {...props}
   >
-    <span className='absolute left-2 flex size-[14px] items-center justify-center'>
+    <span className='absolute left-2 flex size-[16px] items-center justify-center'>
       <DropdownMenuPrimitive.ItemIndicator>
-        <Check className='size-[14px]' />
+        <Check className='size-[16px]' />
       </DropdownMenuPrimitive.ItemIndicator>
     </span>
     {withOverflowLabel(children)}
@@ -454,12 +454,12 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-7 whitespace-nowrap text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
+      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-8 whitespace-nowrap text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
       className
     )}
     {...props}
   >
-    <span className='absolute left-2 flex size-[14px] items-center justify-center'>
+    <span className='absolute left-2 flex size-[16px] items-center justify-center'>
       <DropdownMenuPrimitive.ItemIndicator>
         <Circle className='size-[6px] fill-current' />
       </DropdownMenuPrimitive.ItemIndicator>
@@ -478,7 +478,7 @@ const DropdownMenuLabel = React.forwardRef<
 >(({ className, inset, ...props }, ref) => (
   <DropdownMenuPrimitive.Label
     ref={ref}
-    className={cn(MENU_STYLES.heading, inset && 'pl-7', className)}
+    className={cn(MENU_STYLES.heading, inset && 'pl-8', className)}
     {...props}
   />
 ))
@@ -524,7 +524,7 @@ const DropdownMenuSearchInput = React.forwardRef<
    */
   return (
     <div className={MENU_STYLES.search}>
-      <Search className='size-[14px] shrink-0 text-[var(--text-muted)]' />
+      <Search className='size-[16px] shrink-0 text-[var(--text-muted)]' />
       <input
         ref={setRefs}
         onKeyDown={(e) => {

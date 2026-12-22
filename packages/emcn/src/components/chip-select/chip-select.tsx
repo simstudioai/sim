@@ -233,7 +233,7 @@ export function ChipSelect({
             toggleValue(opt.value)
           }}
         >
-          {Icon ? <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' /> : null}
+          {Icon ? <Icon className='size-[16px] shrink-0 text-[var(--text-icon)]' /> : null}
           {opt.label}
         </DropdownMenuCheckboxItem>
       )
@@ -287,7 +287,7 @@ export function ChipSelect({
             </span>
           )}
           <span aria-hidden className={cn(chipIconSlotClass, 'text-[var(--text-icon)]')}>
-            <ChevronDown className='size-[14px]' />
+            <ChevronDown className='size-[16px]' />
           </span>
         </button>
       </DropdownMenuTrigger>

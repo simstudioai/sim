@@ -17,7 +17,7 @@ export const MENU_STYLES = {
     md: { height: 30, className: 'h-[30px] text-sm' },
   },
   heading: 'flex h-[30px] items-center px-2 text-[var(--text-muted)] text-caption',
-  selectionIcon: 'ml-auto size-[14px] shrink-0 text-[var(--text-icon)]',
+  selectionIcon: 'ml-auto size-[16px] shrink-0 text-[var(--text-icon)]',
   separator: 'mx-2 my-1 border-[var(--border)] border-t',
   search: `${chipFieldSurfaceClass} my-0.5 flex h-[30px] shrink-0 items-center ${chipContentGap} px-2 max-md:pointer-coarse:min-h-11`,
   searchInput: cn(chipFieldTextClass, 'size-full min-w-0 bg-transparent text-sm'),

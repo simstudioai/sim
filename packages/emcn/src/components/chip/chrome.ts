@@ -48,7 +48,7 @@ export const chipFieldTextClass =
  * surface that must visually match chip content (e.g. resource table cells).
  * Like every token in this module, never re-derive the literal; import it.
  */
-export const chipContentGap = 'gap-1.5'
+export const chipContentGap = 'gap-2'
 
 /**
  * Chip pill geometry minus its corner radius — height, centering, gap, padding,
@@ -114,9 +114,9 @@ export const disclosureChevronClass =
 export const chipIconSlotClass = 'inline-flex size-[16px] shrink-0 items-center justify-center'
 /**
  * Force-sizes a PRE-RENDERED icon node (`<svg>`/`<img>`/`<span>` avatar) to the
- * 14px resource-row standard + `--text-icon` color — regardless of the size the
- * consumer passed — so every table-row icon across every consumer matches (the
- * resource rows run the app's default 14px icons, not the 16px chip-pill icon).
+ * 16px icon standard + `--text-icon` color — regardless of the size the
+ * consumer passed — so every table-row icon across every consumer matches the
+ * chip-pill icon.
  * Element-type child selectors out-specify the node's own `size-*`, so it wins
  * without editing any consumer cell builder.
  *
@@ -127,4 +127,4 @@ export const chipIconSlotClass = 'inline-flex size-[16px] shrink-0 items-center 
  * chrome — do not relocate it to a table-specific module.
  */
 export const cellIconNodeClass =
-  'inline-flex shrink-0 items-center text-[var(--text-icon)] [&>svg]:size-[14px] [&>img]:size-[14px] [&>span]:size-[14px]'
+  'inline-flex shrink-0 items-center text-[var(--text-icon)] [&>svg]:size-[16px] [&>img]:size-[16px] [&>span]:size-[16px]'
