@@ -77,13 +77,11 @@ export function SelectOptionsEditor({ options, onChange }: SelectOptionsEditorPr
           />
           <Button
             variant='ghost'
-            size='sm'
+            size='icon'
             onClick={() => remove(option.id)}
-            iconPadding='sm'
-            className='size-7 shrink-0'
             aria-label={`Remove ${option.name || 'option'}`}
           >
-            <X className='size-[12px]' />
+            <X className='size-[16px]' />
           </Button>
         </div>
       ))}
@@ -99,7 +97,7 @@ export function SelectOptionsEditor({ options, onChange }: SelectOptionsEditorPr
           autoComplete='off'
           className='min-w-0 flex-1'
         />
-        <span className='size-7 shrink-0' aria-hidden />
+        <span className='size-[30px] shrink-0' aria-hidden />
       </div>
     </div>
   )

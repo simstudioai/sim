@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComboboxOption } from '@sim/emcn'
-import { Avatar, ChipCombobox, ChipConfirmModal, Plus, toast, Upload } from '@sim/emcn'
+import { Avatar, Chip, ChipCombobox, ChipConfirmModal, Plus, toast, Upload } from '@sim/emcn'
 import { Columns3, FolderPlus, Pencil, Rows3, Table as TableIcon, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -763,13 +763,9 @@ function TablesContent() {
           </ResourceFilterSection>
         )}
         {hasActiveFilters && (
-          <button
-            type='button'
-            onClick={clearTableFilters}
-            className='flex h-[32px] w-full items-center justify-center rounded-md text-caption text-[var(--text-secondary)] transition-colors hover-hover:bg-[var(--surface-active)]'
-          >
+          <Chip fullWidth className='justify-center' onClick={clearTableFilters}>
             Clear all filters
-          </button>
+          </Chip>
         )}
       </ResourceFilterPanel>
     ),

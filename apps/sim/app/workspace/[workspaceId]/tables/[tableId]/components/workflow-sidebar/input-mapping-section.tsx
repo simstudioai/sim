@@ -37,14 +37,12 @@ export function InputMappingSection({
   const toggle = (name: string) => setCollapsed((prev) => ({ ...prev, [name]: !prev[name] }))
 
   return (
-    <div className='flex flex-col gap-[9.5px]'>
+    <div className='flex flex-col gap-[9px]'>
       <Label className='flex items-baseline gap-1.5 pl-0.5 whitespace-nowrap'>
         Workflow inputs
       </Label>
       {namedFields.length === 0 ? (
-        <p className='pl-0.5 text-caption text-[var(--text-tertiary)]'>
-          This workflow has no inputs.
-        </p>
+        <p className='pl-0.5 text-caption text-[var(--text-muted)]'>This workflow has no inputs.</p>
       ) : (
         <div className='flex flex-col gap-2'>
           {namedFields.map((field) => (
@@ -55,7 +53,7 @@ export function InputMappingSection({
               collapsed={collapsed[field.name] ?? false}
               onToggleCollapse={() => toggle(field.name)}
             >
-              <Label className='text-small'>Column</Label>
+              <Label className='text-sm'>Column</Label>
               <ChipCombobox
                 searchable
                 searchPlaceholder='Search columns...'

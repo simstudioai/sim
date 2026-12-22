@@ -27,7 +27,7 @@ export const RunStatusControl = memo(function RunStatusControl({
 }: RunStatusControlProps) {
   return (
     <div className='flex items-center gap-1.5'>
-      <div className='flex items-center gap-1.5 px-1 text-caption text-[var(--text-tertiary)]'>
+      <div className='flex items-center gap-1.5 px-1 text-caption text-[var(--text-muted)]'>
         <Spinner />
         {queueing ? (
           <span>Queueing</span>

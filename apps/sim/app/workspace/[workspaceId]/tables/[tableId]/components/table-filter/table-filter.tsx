@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
-import { Button, ChipDropdown, ChipInput, cn } from '@sim/emcn'
+import { Button, Chip, ChipDropdown, ChipInput, cn } from '@sim/emcn'
 import { Plus, X } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
 import type { ColumnDefinition, FilterRule, TablePredicate } from '@/lib/table'
@@ -243,20 +243,19 @@ export function TableFilter({
         ))}
 
         <div className={cn('mt-1 flex items-center', !autoApply && 'justify-between')}>
-          <Button variant='ghost' size='sm' onClick={handleAdd} className='px-2 text-xs'>
-            <Plus className='mr-1 size-[10px]' />
+          <Chip size='sm' leftIcon={Plus} onClick={handleAdd}>
             Add filter
-          </Button>
+          </Chip>
           {!autoApply && (
             <div className='flex items-center gap-1.5'>
               {filter !== null && (
-                <Button variant='ghost' size='sm' onClick={handleClear} className='px-2 text-xs'>
+                <Chip size='sm' onClick={handleClear}>
                   Clear filters
-                </Button>
+                </Chip>
               )}
-              <Button variant='default' size='sm' onClick={handleApply} className='text-xs'>
+              <Chip size='sm' variant='primary' onClick={handleApply}>
                 Apply filter
-              </Button>
+              </Chip>
             </div>
           )}
         </div>
@@ -319,11 +318,14 @@ const FilterRuleRow = memo(function FilterRuleRow({
   return (
     <div className='flex items-center gap-1.5'>
       {isFirst ? (
-        <span className='w-[42px] shrink-0 text-right text-xs text-[var(--text-muted)]'>Where</span>
+        <span className='w-[42px] shrink-0 text-right text-caption text-[var(--text-muted)]'>
+          Where
+        </span>
       ) : (
         <button
+          type='button'
           onClick={() => onToggleLogical(rule.id)}
-          className='w-[42px] shrink-0 rounded-full py-0.5 text-right text-[10px] tracking-wide text-[var(--text-muted)] uppercase transition-colors hover:text-[var(--text-secondary)]'
+          className='w-[42px] shrink-0 rounded-sm py-0.5 text-right text-caption text-[var(--text-muted)] uppercase transition-colors hover-hover:bg-[var(--surface-hover)]'
         >
           {rule.logicalOperator}
         </button>
@@ -380,13 +382,11 @@ const FilterRuleRow = memo(function FilterRuleRow({
 
       <Button
         variant='ghost'
-        size='sm'
+        size='icon'
         onClick={() => onRemove(rule.id)}
-        iconPadding='sm'
-        className='size-7 shrink-0'
         aria-label='Remove filter'
       >
-        <X className='size-[12px]' />
+        <X className='size-[16px]' />
       </Button>
     </div>
   )

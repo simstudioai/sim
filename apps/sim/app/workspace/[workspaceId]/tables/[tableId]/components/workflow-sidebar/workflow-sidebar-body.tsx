@@ -11,13 +11,12 @@ import {
   DashedDividerLine,
   FieldDivider,
   Label,
-  OverflowText,
   Spinner,
   Switch,
   toast,
   Tooltip,
 } from '@sim/emcn'
-import { ArrowLeft, ChevronDown, SquareArrowUpRight, X } from '@sim/emcn/icons'
+import { ChevronDown, SquareArrowUpRight } from '@sim/emcn/icons'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { findValidationIssue, isValidationError } from '@/lib/api/client/errors'
@@ -45,6 +44,7 @@ import type { InputFormatField } from '@/lib/workflows/types'
 import {
   FieldError,
   RequiredLabel,
+  SidebarHeader,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import { InputMappingSection } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar/input-mapping-section'
 import { RunSettingsSection } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar/run-settings-section'
@@ -551,41 +551,18 @@ export function WorkflowSidebarBody({
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex min-h-[48px] items-center justify-between border-b border-[var(--border)] px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
-        <div className='flex min-w-0 items-center gap-1.5'>
-          {showBackButton && (
-            <Button
-              variant='ghost'
-              size='sm'
-              onClick={onBack}
-              iconPadding='sm'
-              className='size-7 flex-none max-md:pointer-coarse:size-11'
-              aria-label='Back to enrichments'
-            >
-              <ArrowLeft className='size-[14px]' />
-            </Button>
-          )}
-          <h2 className='flex min-w-0'>
-            <OverflowText label={title} className='text-small text-[var(--text-primary)]' />
-          </h2>
-        </div>
-        <Button
-          variant='ghost'
-          size='sm'
-          onClick={onClose}
-          iconPadding='sm'
-          className='size-7 flex-none max-md:pointer-coarse:size-11'
-          aria-label='Close'
-        >
-          <X className='size-[14px]' />
-        </Button>
-      </div>
+      <SidebarHeader
+        title={title}
+        onBack={showBackButton ? onBack : undefined}
+        backLabel='Back to enrichments'
+        onClose={onClose}
+      />
 
       <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
         {/* Single-output mode renames this column directly. */}
         {isEditOutputMode && (
           <>
-            <div className='flex flex-col gap-[9.5px]'>
+            <div className='flex flex-col gap-[9px]'>
               <RequiredLabel htmlFor='workflow-sidebar-column-name'>Column name</RequiredLabel>
               <ChipInput
                 id='workflow-sidebar-column-name'
@@ -614,7 +591,7 @@ export function WorkflowSidebarBody({
 
         {selectedWorkflowId && (
           <>
-            <div className='flex flex-col gap-[9.5px]'>
+            <div className='flex flex-col gap-[9px]'>
               <div className='flex min-w-0 items-center justify-between gap-2 pl-0.5'>
                 <Label>Workflow preview</Label>
               </div>
@@ -663,9 +640,7 @@ export function WorkflowSidebarBody({
                   </>
                 ) : (
                   <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                    <span className='text-small text-[var(--text-tertiary)]'>
-                      Failed to load preview
-                    </span>
+                    <span className='text-sm text-[var(--text-muted)]'>Failed to load preview</span>
                   </div>
                 )}
               </div>
@@ -674,7 +649,7 @@ export function WorkflowSidebarBody({
           </>
         )}
 
-        <div className='flex flex-col gap-[9.5px]'>
+        <div className='flex flex-col gap-[9px]'>
           <RequiredLabel>Workflow</RequiredLabel>
           <ChipCombobox
             options={
@@ -696,7 +671,7 @@ export function WorkflowSidebarBody({
 
         <FieldDivider />
 
-        <div className='flex flex-col gap-[9.5px]'>
+        <div className='flex flex-col gap-[9px]'>
           <RequiredLabel>{isEditOutputMode ? 'Output' : 'Output columns'}</RequiredLabel>
           <ChipCombobox
             multiSelect={!outputPickerSingleSelect}
@@ -764,7 +739,7 @@ export function WorkflowSidebarBody({
                   <button
                     type='button'
                     onClick={() => setShowAdvanced((v) => !v)}
-                    className='flex items-center gap-1.5 text-small whitespace-nowrap text-[var(--text-secondary)] hover-hover:text-[var(--text-primary)]'
+                    className='flex items-center gap-1.5 text-sm whitespace-nowrap text-[var(--text-secondary)] hover-hover:text-[var(--text-primary)]'
                   >
                     {showAdvanced ? 'Hide additional fields' : 'Show additional fields'}
                     <ChevronDown

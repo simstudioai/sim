@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, ChipInput, cn } from '@sim/emcn'
-import { Search, X } from '@sim/emcn/icons'
+import { ChipInput, cn } from '@sim/emcn'
+import { Search } from '@sim/emcn/icons'
 import type { ColumnDefinition, WorkflowGroup } from '@/lib/table'
+import { SidebarHeader } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import { ALL_ENRICHMENTS } from '@/enrichments'
 import { getEnrichment } from '@/enrichments/registry'
 import type { EnrichmentConfig as EnrichmentDef } from '@/enrichments/types'
@@ -71,21 +72,9 @@ function EnrichmentsSidebarBody({
   if (editGroup && !editEnrichment) {
     return (
       <div className='flex h-full flex-col'>
-        <div className='flex min-h-[48px] items-center justify-between border-b border-[var(--border)] px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
-          <h2 className='text-small text-[var(--text-primary)]'>Enrichment</h2>
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={onClose}
-            iconPadding='sm'
-            className='size-7 flex-none max-md:pointer-coarse:size-11'
-            aria-label='Close'
-          >
-            <X className='size-[14px]' />
-          </Button>
-        </div>
+        <SidebarHeader title='Enrichment' onClose={onClose} />
         <div className='flex flex-1 items-center justify-center px-6 text-center'>
-          <p className='text-small text-[var(--text-tertiary)]'>
+          <p className='text-sm text-[var(--text-muted)]'>
             The enrichment "{editGroup.enrichmentId}" is no longer available. Delete this column and
             add another enrichment.
           </p>
@@ -118,19 +107,7 @@ function EnrichmentsSidebarBody({
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex min-h-[48px] items-center justify-between border-b border-[var(--border)] px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
-        <h2 className='text-small text-[var(--text-primary)]'>Enrichments</h2>
-        <Button
-          variant='ghost'
-          size='sm'
-          onClick={onClose}
-          iconPadding='sm'
-          className='size-7 flex-none max-md:pointer-coarse:size-11'
-          aria-label='Close'
-        >
-          <X className='size-[14px]' />
-        </Button>
-      </div>
+      <SidebarHeader title='Enrichments' onClose={onClose} />
 
       <div className='px-2 pt-3'>
         <ChipInput
@@ -145,7 +122,7 @@ function EnrichmentsSidebarBody({
 
       <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 py-3 [overflow-anchor:none]'>
         {filtered.length === 0 ? (
-          <p className='px-1 pt-2 text-small text-[var(--text-tertiary)]'>No enrichments found</p>
+          <p className='px-1 pt-2 text-sm text-[var(--text-muted)]'>No enrichments found</p>
         ) : (
           <ul className='flex flex-col'>
             {filtered.map((enrichment) => {
@@ -159,10 +136,10 @@ function EnrichmentsSidebarBody({
                   >
                     <Icon className='mt-0.5 size-[14px] flex-none text-[var(--text-icon)]' />
                     <span className='flex min-w-0 flex-col gap-0.5'>
-                      <span className='truncate text-small text-[var(--text-primary)]'>
+                      <span className='truncate text-sm text-[var(--text-primary)]'>
                         {enrichment.name}
                       </span>
-                      <span className='text-caption break-words whitespace-normal text-[var(--text-tertiary)]'>
+                      <span className='text-caption break-words whitespace-normal text-[var(--text-muted)]'>
                         {enrichment.description}
                       </span>
                     </span>

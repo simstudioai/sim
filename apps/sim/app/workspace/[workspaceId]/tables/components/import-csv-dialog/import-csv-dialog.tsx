@@ -385,7 +385,7 @@ export function ImportCsvDialog({
                   <span className='truncate text-caption text-[var(--text-primary)]'>
                     {parsed.file.name}
                   </span>
-                  <span className='text-xs text-[var(--text-tertiary)]'>
+                  <span className='text-caption text-[var(--text-muted)]'>
                     {parsed.headers.length} columns
                   </span>
                 </div>
@@ -443,7 +443,7 @@ export function ImportCsvDialog({
                                   {header}
                                 </span>
                                 {sample && (
-                                  <span className='truncate text-xs text-[var(--text-tertiary)]'>
+                                  <span className='truncate text-caption text-[var(--text-muted)]'>
                                     {sample}
                                   </span>
                                 )}
@@ -468,7 +468,7 @@ export function ImportCsvDialog({
                   </Table>
                 </div>
               </div>
-              <span className='text-xs text-[var(--text-tertiary)]'>
+              <span className='text-caption text-[var(--text-muted)]'>
                 {mappedCount} mapped
                 {createCount > 0
                   ? ` · ${createCount} new column${createCount === 1 ? '' : 's'}`

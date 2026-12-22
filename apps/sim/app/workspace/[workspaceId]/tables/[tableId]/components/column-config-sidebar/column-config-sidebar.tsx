@@ -12,7 +12,6 @@ import {
   toast,
   Tooltip,
 } from '@sim/emcn'
-import { X } from '@sim/emcn/icons'
 import { DEFAULT_CURRENCY_CODE, resolveCurrencyCode } from '@sim/table-cells/currency'
 import { toError } from '@sim/utils/errors'
 import { findValidationIssue, isValidationError } from '@/lib/api/client/errors'
@@ -21,6 +20,7 @@ import { getCurrencyOptions } from '@/lib/table/currency-format'
 import {
   FieldError,
   RequiredLabel,
+  SidebarHeader,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import { useAddTableColumn, useUpdateColumn } from '@/hooks/queries/tables'
 import { SelectOptionsEditor } from '../select-field'
@@ -258,26 +258,14 @@ function ColumnConfigBody({
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex min-h-[48px] items-center justify-between border-b border-[var(--border)] px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
-        <h2 className='text-small text-[var(--text-primary)]'>Configure column</h2>
-        <Button
-          variant='ghost'
-          size='sm'
-          onClick={onClose}
-          iconPadding='sm'
-          className='size-7 max-md:pointer-coarse:size-11'
-          aria-label='Close'
-        >
-          <X className='size-[14px]' />
-        </Button>
-      </div>
+      <SidebarHeader title='Configure column' onClose={onClose} />
 
       <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
         {/* `disabled` on the fieldset reaches every native control inside,
             including the comboboxes' trigger buttons; `contents` keeps the
             existing layout. Values stay readable and selectable. */}
         <fieldset disabled={readOnly} className='contents'>
-          <div className='flex flex-col gap-[9.5px]'>
+          <div className='flex flex-col gap-[9px]'>
             <RequiredLabel htmlFor='column-sidebar-name'>Column name</RequiredLabel>
             <ChipInput
               id='column-sidebar-name'
@@ -298,7 +286,7 @@ function ColumnConfigBody({
           {config.mode === 'edit' && (
             <>
               <FieldDivider />
-              <div className='flex flex-col gap-[9.5px]'>
+              <div className='flex flex-col gap-[9px]'>
                 <RequiredLabel>Type</RequiredLabel>
                 <ChipCombobox
                   options={columnTypeOptionsForTable(allColumns, existingColumn)
@@ -321,7 +309,7 @@ function ColumnConfigBody({
           {wantsCurrency && (
             <>
               <FieldDivider />
-              <div className='flex flex-col gap-[9.5px]'>
+              <div className='flex flex-col gap-[9px]'>
                 <RequiredLabel>Currency</RequiredLabel>
                 <ChipCombobox
                   options={CURRENCY_COMBOBOX_OPTIONS}
@@ -339,7 +327,7 @@ function ColumnConfigBody({
           {wantsOptions && (
             <>
               <FieldDivider />
-              <div className='flex flex-col gap-[9.5px]'>
+              <div className='flex flex-col gap-[9px]'>
                 <RequiredLabel>Options</RequiredLabel>
                 <SelectOptionsEditor
                   options={optionsInput}
@@ -366,7 +354,7 @@ function ColumnConfigBody({
           {!wantsOptions && (
             <>
               <FieldDivider />
-              <div className='flex flex-col gap-[9.5px]'>
+              <div className='flex flex-col gap-[9px]'>
                 <div className='flex items-center justify-between pl-0.5'>
                   <Label htmlFor='column-sidebar-unique'>Unique</Label>
                   <Switch

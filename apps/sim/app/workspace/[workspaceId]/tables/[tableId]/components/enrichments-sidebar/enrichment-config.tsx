@@ -9,18 +9,19 @@ import {
   CollapsibleCard,
   FieldDivider,
   Label,
-  OverflowText,
   Switch,
   toast,
 } from '@sim/emcn'
-import { ArrowLeft, X } from '@sim/emcn/icons'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import type { AddWorkflowGroupBodyInput } from '@/lib/api/contracts/tables'
 import type { ColumnDefinition, WorkflowGroup, WorkflowGroupOutput } from '@/lib/table'
 import { columnMatchesRef, getColumnId } from '@/lib/table/column-keys'
 import { deriveOutputColumnName } from '@/lib/table/column-naming'
-import { FieldError } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
+import {
+  FieldError,
+  SidebarHeader,
+} from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import type { EnrichmentConfig as EnrichmentDef } from '@/enrichments/types'
 import {
   useAddWorkflowGroup,
@@ -232,37 +233,18 @@ export function EnrichmentConfig({
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex min-h-[48px] items-center justify-between border-b border-[var(--border)] px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
-        <div className='flex min-w-0 items-center gap-1.5'>
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={onBack}
-            iconPadding='sm'
-            className='size-7 flex-none max-md:pointer-coarse:size-11'
-            aria-label='Back to enrichments'
-          >
-            <ArrowLeft className='size-[14px]' />
-          </Button>
-          <OverflowText label={enrichment.name} className='text-small text-[var(--text-primary)]' />
-        </div>
-        <Button
-          variant='ghost'
-          size='sm'
-          onClick={onClose}
-          iconPadding='sm'
-          className='size-7 flex-none max-md:pointer-coarse:size-11'
-          aria-label='Close'
-        >
-          <X className='size-[14px]' />
-        </Button>
-      </div>
+      <SidebarHeader
+        title={enrichment.name}
+        onBack={onBack}
+        backLabel='Back to enrichments'
+        onClose={onClose}
+      />
 
       <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
-        <div className='flex flex-col gap-[9.5px]'>
+        <div className='flex flex-col gap-[9px]'>
           <Label className='flex items-baseline gap-1.5 pl-0.5 whitespace-nowrap'>Inputs</Label>
           {enrichment.inputs.length === 0 ? (
-            <p className='pl-0.5 text-caption text-[var(--text-tertiary)]'>No inputs needed</p>
+            <p className='pl-0.5 text-caption text-[var(--text-muted)]'>No inputs needed</p>
           ) : (
             <div className='flex flex-col gap-2'>
               {enrichment.inputs.map((input) => (
@@ -275,7 +257,7 @@ export function EnrichmentConfig({
                     setCollapsed((prev) => ({ ...prev, [input.id]: !prev[input.id] }))
                   }
                 >
-                  <Label className='text-small'>Column</Label>
+                  <Label className='text-sm'>Column</Label>
                   <ChipCombobox
                     searchable
                     searchPlaceholder='Search columns...'
@@ -302,7 +284,7 @@ export function EnrichmentConfig({
 
         <FieldDivider />
 
-        <div className='flex flex-col gap-[9.5px]'>
+        <div className='flex flex-col gap-[9px]'>
           <Label className='pl-0.5'>Output columns</Label>
           <div className='flex flex-col gap-2'>
             {enrichment.outputs.map((output) => {
@@ -320,7 +302,7 @@ export function EnrichmentConfig({
                     }))
                   }
                 >
-                  <Label className='text-small'>Column name</Label>
+                  <Label className='text-sm'>Column name</Label>
                   <ChipInput
                     value={outputNames[output.id] ?? ''}
                     onChange={(e) =>

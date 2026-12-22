@@ -474,7 +474,7 @@ export function WorkflowGroupMetaCell({
 
     const ghost = document.createElement('div')
     ghost.textContent = name
-    ghost.className = 'text-xs'
+    ghost.className = 'text-caption'
     ghost.style.cssText =
       'position:absolute;top:-9999px;padding:4px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;white-space:nowrap;color:var(--text-primary)'
     document.body.appendChild(ghost)
@@ -544,17 +544,17 @@ export function WorkflowGroupMetaCell({
       )}
       <div className='flex h-[18px] min-w-0 items-center gap-1.5'>
         {isEnrichment && EnrichmentIcon ? (
-          <EnrichmentIcon className='size-[12px] shrink-0 text-[var(--text-icon)]' />
+          <EnrichmentIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
         ) : (
-          <Workflow className='size-[12px] shrink-0 text-[var(--text-icon)]' />
+          <Workflow className='size-[14px] shrink-0 text-[var(--text-icon)]' />
         )}
-        <HeaderLabel label={name} className='text-xs text-[var(--text-secondary)]' />
+        <HeaderLabel label={name} className='text-caption text-[var(--text-secondary)]' />
         {onRunColumn && (
           <DropdownMenu open={runMenuOpen} onOpenChange={setRunMenuOpen}>
             <DropdownMenuTrigger asChild>
               <button
                 type='button'
-                className='flex size-[16px] shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]'
+                className='flex size-[16px] shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors hover-hover:bg-[var(--surface-hover)]'
                 onClick={(e) => e.stopPropagation()}
                 aria-label='Run group'
                 title='Run group'

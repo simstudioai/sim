@@ -159,7 +159,7 @@ export function ExpandedCellPopover({
       ref={rootRef}
       role='dialog'
       aria-label={`Expanded view of ${target.column.name}`}
-      className='fixed z-50 flex flex-col overflow-hidden rounded-md border border-[var(--border-1)] bg-[var(--bg)] shadow-md'
+      className='fixed z-50 flex flex-col overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg)] shadow-md'
       style={{ top, left, width, height: EXPANDED_CELL_HEIGHT }}
     >
       {isEditable ? (
@@ -185,7 +185,7 @@ export function ExpandedCellPopover({
                 {displayText}
               </pre>
             ) : (
-              <span className='text-small text-[var(--text-tertiary)]'>(empty)</span>
+              <span className='text-small text-[var(--text-muted)]'>(empty)</span>
             )}
           </div>
           <div className='flex items-center justify-end border-t border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
@@ -284,11 +284,11 @@ function ExpandedCellEditor({
           <span className='text-caption text-[var(--text-error)]'>{parseError}</span>
         ) : saveBlockedReason ? (
           // Saving is refused, so the ↵ half of the shortcut hint would be a lie.
-          <span className='text-caption text-[var(--text-tertiary)]'>
+          <span className='text-caption text-[var(--text-muted)]'>
             <kbd className='font-mono'>esc</kbd> close
           </span>
         ) : (
-          <span className='text-caption text-[var(--text-tertiary)]'>
+          <span className='text-caption text-[var(--text-muted)]'>
             <kbd className='font-mono'>↵</kbd> save · <kbd className='font-mono'>esc</kbd> cancel
           </span>
         )}

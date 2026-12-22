@@ -320,7 +320,7 @@ function ColumnTitle({ column }: { column: ColumnDefinition }) {
     <>
       {column.name}
       {column.unique && (
-        <span className='ml-1.5 text-xs font-normal text-[var(--text-tertiary)]'>(unique)</span>
+        <span className='ml-1.5 text-caption font-normal text-[var(--text-muted)]'>(unique)</span>
       )}
     </>
   )
@@ -392,10 +392,7 @@ function ColumnField({ column, value, timeZone, onChange }: ColumnFieldProps) {
             checked={Boolean(value)}
             onCheckedChange={(checked) => onChange(checked === true)}
           />
-          <Label
-            htmlFor={checkboxId}
-            className='text-small font-normal text-[var(--text-tertiary)]'
-          >
+          <Label htmlFor={checkboxId} className='text-sm font-normal text-[var(--text-muted)]'>
             {value ? 'True' : 'False'}
           </Label>
         </div>

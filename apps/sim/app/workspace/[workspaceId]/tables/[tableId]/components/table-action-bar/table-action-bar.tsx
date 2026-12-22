@@ -89,23 +89,23 @@ export function TableActionBar({
               className
             )}
           >
-            <div className='pointer-events-auto flex items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
-              <span className='px-1 text-small text-[var(--text-secondary)]'>
+            <div className='pointer-events-auto flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
+              <span className='px-1 text-sm text-[var(--text-muted)]'>
                 {selectedCellCount === 1
                   ? 'Selected 1 workflow cell'
                   : `Selected ${selectedCellCount} workflow cells`}
               </span>
 
-              <div className='flex shrink-0 items-center gap-[5px]'>
+              <div className='flex shrink-0 items-center gap-1'>
                 {showPlay && (
                   <ActionIconButton label={playLabel} onClick={onPlay} disabled={isLoading}>
-                    <PlayOutline className='size-[12px]' />
+                    <PlayOutline className='size-[16px]' />
                   </ActionIconButton>
                 )}
 
                 {showRefresh && (
                   <ActionIconButton label={refreshLabel} onClick={onRefresh} disabled={isLoading}>
-                    <RefreshCw className='size-[12px]' />
+                    <RefreshCw className='size-[16px]' />
                   </ActionIconButton>
                 )}
 
@@ -115,7 +115,7 @@ export function TableActionBar({
                     onClick={onStopWorkflows}
                     disabled={isLoading}
                   >
-                    <Square className='size-[12px]' />
+                    <Square className='size-[16px]' />
                   </ActionIconButton>
                 )}
 
@@ -125,7 +125,7 @@ export function TableActionBar({
                     onClick={onViewExecution}
                     disabled={isLoading}
                   >
-                    <Eye className='size-[12px]' />
+                    <Eye className='size-[16px]' />
                   </ActionIconButton>
                 )}
               </div>

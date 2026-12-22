@@ -404,8 +404,8 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
         <span className={cn('flex min-w-0 items-center gap-1.5', isEditing && 'invisible')}>
           <Favicon
             host={kind.domain}
-            className='size-[12px] shrink-0 rounded-[2px]'
-            fallback={<Globe className='size-[12px] shrink-0 text-[var(--text-icon)]' />}
+            className='size-[14px] shrink-0 rounded-xs'
+            fallback={<Globe className='size-[14px] shrink-0 text-[var(--text-icon)]' />}
           />
           <a
             href={kind.href}
