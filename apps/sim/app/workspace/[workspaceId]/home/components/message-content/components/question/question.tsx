@@ -54,7 +54,7 @@ export function parseQuestionAnswerMessage(
 }
 
 /** Ghost icon-button chrome shared by the stepper chevrons and the dismiss X. */
-const ICON_BUTTON_CLASSES = 'size-[30px] shrink-0 p-0 hover-hover:bg-[var(--surface-6)]'
+const ICON_BUTTON_CLASSES = 'size-[30px] shrink-0 p-0 hover-hover:bg-[var(--surface-hover)]'
 
 /**
  * Leading checkbox slot for multi_select rows. Purely presentational — it
@@ -320,9 +320,11 @@ export function QuestionDisplay({
               }
               className={cn(
                 INTERACTION_CARD_ROW_CLASSES,
-                disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-6)]',
+                disabled && 'cursor-not-allowed',
                 i > 0 && 'mt-0.5',
-                isSelected && 'bg-[var(--surface-6)]'
+                isSelected
+                  ? 'bg-[var(--surface-active)]'
+                  : !disabled && 'hover-hover:bg-[var(--surface-hover)]'
               )}
             >
               {isMulti ? <RowCheckbox checked={isSelected} disabled={disabled} /> : null}
