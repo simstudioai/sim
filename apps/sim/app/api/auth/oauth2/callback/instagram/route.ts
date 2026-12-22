@@ -266,6 +266,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
         eq(account.providerId, 'instagram'),
         eq(account.accountId, igUserId)
       ),
+      columns: { id: true },
     })
 
     if (existing) {
@@ -311,6 +312,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
           eq(account.providerId, 'instagram'),
           eq(account.accountId, igUserId)
         ),
+        columns: { id: true },
       }))
 
     if (!persisted) {

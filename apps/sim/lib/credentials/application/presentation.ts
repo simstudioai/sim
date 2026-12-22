@@ -70,7 +70,9 @@ export function toWorkspaceCredential(
       ? { instanceUrl: row.providerTenantId }
       : {}),
     ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {}),
-    ...(row.type === 'oauth' && 'refreshRevokedAt' in row && row.refreshRevokedAt
+    ...(row.type === 'oauth' &&
+    (('refreshRevokedAt' in row && row.refreshRevokedAt) ||
+      ('tokensUnusable' in row && row.tokensUnusable))
       ? { needsReconnect: true }
       : {}),
     createdBy: row.createdBy,

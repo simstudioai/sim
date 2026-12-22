@@ -1,7 +1,9 @@
 import { db } from '@sim/db'
 import { account } from '@sim/db/schema'
+import { readableText } from '@sim/db/sealed-text'
 import { and, eq, gt, isNotNull, like, max, sql } from 'drizzle-orm'
 import { CLEARED_REFRESH_REVOCATION } from '@/lib/oauth/credential-revoked'
+import { textOrNull } from '@/lib/oauth/stored-tokens'
 
 /**
  * Slack bot tokens belong to the installation (team × app), not to the OAuth
@@ -124,13 +126,14 @@ interface FreshestSlackChain {
  * Reads the freshest token chain for an installation: the sibling row with the
  * latest access-token expiry that still holds a refresh token. The caller's own
  * copy may already be rotated away; the installation's live refresh token is
- * the most recently issued one.
+ * the most recently issued one. A copy whose refresh token does not open is
+ * passed over, so one teammate's unreadable row never blocks the others.
  */
 export async function getFreshestSlackChain(teamId: string): Promise<FreshestSlackChain | null> {
-  const [row] = await db
+  const rows = await db
     .select({
-      accessToken: account.accessToken,
-      refreshToken: account.refreshToken,
+      accessToken: readableText(account.accessToken),
+      refreshToken: readableText(account.refreshToken),
       accessTokenExpiresAt: account.accessTokenExpiresAt,
       chainVersion: sql<
         Date | string | null
@@ -139,12 +142,13 @@ export async function getFreshestSlackChain(teamId: string): Promise<FreshestSla
     .from(account)
     .where(and(installationFilter(teamId), isNotNull(account.refreshToken)))
     .orderBy(sql`${account.accessTokenExpiresAt} DESC NULLS LAST`)
-    .limit(1)
 
-  if (!row?.refreshToken) return null
+  const row = rows.find((candidate) => textOrNull(candidate.refreshToken))
+  const refreshToken = row && textOrNull(row.refreshToken)
+  if (!refreshToken) return null
   return {
-    accessToken: row.accessToken,
-    refreshToken: row.refreshToken,
+    accessToken: textOrNull(row.accessToken),
+    refreshToken,
     accessTokenExpiresAt: row.accessTokenExpiresAt,
     chainVersion: row.chainVersion ? new Date(row.chainVersion) : new Date(0),
   }

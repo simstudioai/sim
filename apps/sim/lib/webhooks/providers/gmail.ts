@@ -49,7 +49,7 @@ export const gmailHandler: WebhookProviderHandler = {
       }
 
       const rows = await db
-        .select()
+        .select({ userId: account.userId })
         .from(account)
         .where(eq(account.id, resolvedGmail.accountId))
         .limit(1)

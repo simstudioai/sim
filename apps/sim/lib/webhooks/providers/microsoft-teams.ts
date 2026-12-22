@@ -255,7 +255,7 @@ async function formatTeamsGraphNotification(
         logger.error('Teams credential could not be resolved', { credentialId })
       } else {
         const rows = await db
-          .select()
+          .select({ userId: account.userId })
           .from(account)
           .where(eq(account.id, resolved.accountId))
           .limit(1)

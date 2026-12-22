@@ -2,11 +2,12 @@ import { createHash, createHmac, createSign } from 'crypto'
 import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
 import { account, credential } from '@sim/db/schema'
+import { readableText } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import { getPostgresErrorCode, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
-import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
 import { withLeaderLock } from '@/lib/concurrency/leader-lock'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { env } from '@/lib/core/config/env'
@@ -52,7 +53,11 @@ import {
   type TokenServiceAccountClientCredentialBlob,
 } from '@/lib/credentials/token-service-accounts/server'
 import type { DbTransaction } from '@/lib/db/types'
-import { CLEARED_REFRESH_REVOCATION, CredentialRevokedError } from '@/lib/oauth/credential-revoked'
+import {
+  CLEARED_REFRESH_REVOCATION,
+  CredentialRevokedError,
+  CredentialUnreadableError,
+} from '@/lib/oauth/credential-revoked'
 import {
   parseGitHubInstallationBinding,
   resolveGitHubInstallationAccessToken,
@@ -95,6 +100,7 @@ import {
   isSlackProvider,
 } from '@/lib/oauth/slack'
 import { slackBotCredentialVersion } from '@/lib/oauth/slack-bot-credential-version'
+import { openStoredTokens, storedTokenColumns } from '@/lib/oauth/stored-tokens'
 import { getRecentTerminalError, markCredentialDead } from '@/lib/oauth/terminal-errors'
 import {
   ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -1177,21 +1183,30 @@ export async function safeAccountInsert(
  * Get a credential by resolved account ID and verify it belongs to the user.
  */
 async function getCredentialByAccountId(requestId: string, accountId: string, userId: string) {
-  const credentials = await db
-    .select()
-    .from(account)
-    .where(and(eq(account.id, accountId), eq(account.userId, userId)))
-    .limit(1)
+  const credential = await readAccountTokens(
+    and(eq(account.id, accountId), eq(account.userId, userId))
+  )
 
-  if (!credentials.length) {
+  if (!credential) {
     logger.warn('Credential not found', { requestId })
     return undefined
   }
 
-  return {
-    ...credentials[0],
-    resolvedCredentialId: accountId,
-  }
+  return { ...credential, resolvedCredentialId: accountId }
+}
+
+/**
+ * The newest account row matching `where`, with everything resolving its token needs. A stored
+ * token that does not open reads as null and, when that leaves none to use, `tokensUnusable`.
+ */
+export async function readAccountTokens(where: SQL | undefined) {
+  const [row] = await db
+    .select({ ...getTableColumns(account), ...storedTokenColumns })
+    .from(account)
+    .where(where)
+    .orderBy(desc(account.updatedAt))
+    .limit(1)
+  return row && openStoredTokens(row)
 }
 
 /**
@@ -1301,7 +1316,7 @@ async function recordRefreshRevocation(
     const chain = await tx
       .select({
         id: account.id,
-        refreshToken: account.refreshToken,
+        refreshToken: readableText(account.refreshToken),
         notifiedHash: account.refreshRevokedNotifiedHash,
         recordedHash: account.refreshRevokedTokenHash,
       })
@@ -1433,6 +1448,8 @@ interface StoredOAuthTokens extends RevocableChain {
   accessTokenExpiresAt: Date | null
   refreshTokenExpiresAt?: Date | null
   updatedAt: Date
+  /** The stored tokens do not open and leave none to use; see `hasUnusableTokens`. */
+  tokensUnusable?: boolean
 }
 
 /**
@@ -1552,18 +1569,18 @@ export async function getCredentialTerminalRefreshError(
 ): Promise<CredentialTerminalRefreshError | null> {
   const resolved = await resolveOAuthAccountId(credentialId)
   if (!resolved || resolved.credentialType === 'service_account' || !resolved.accountId) return null
-  const [row] = await db
+  const [stored] = await db
     .select({
       providerId: account.providerId,
       providerAccountId: account.accountId,
-      idToken: account.idToken,
-      refreshToken: account.refreshToken,
+      ...storedTokenColumns,
       ...refreshRevocationColumns,
     })
     .from(account)
     .where(eq(account.id, resolved.accountId))
     .limit(1)
-  if (!row) return null
+  if (!stored) return null
+  const row = openStoredTokens(stored)
   const recorded = recordedRevocationCode(row)
   if (recorded) return { errorCode: recorded, providerId: row.providerId }
   const errorCode = await getRecentTerminalError(
@@ -1598,16 +1615,17 @@ export async function clearRecordedRevocation(accountId: string): Promise<void> 
  * flag.
  */
 export async function clearOAuthRefreshFailure(accountId: string): Promise<void> {
-  const [row] = await db
+  const [stored] = await db
     .select({
       providerId: account.providerId,
       providerAccountId: account.accountId,
-      idToken: account.idToken,
+      ...storedTokenColumns,
     })
     .from(account)
     .where(eq(account.id, accountId))
     .limit(1)
-  if (!row) return
+  if (!stored) return
+  const row = openStoredTokens(stored)
   const slackTeamId = isSlackProvider(row.providerId)
     ? extractSlackTeamId(row.providerAccountId)
     : null
@@ -1656,16 +1674,14 @@ async function rotateIfChainUnchanged(
 async function readStoredChain(accountId: string): Promise<StoredChain | undefined> {
   const [stored] = await db
     .select({
-      accessToken: account.accessToken,
-      accessTokenExpiresAt: account.accessTokenExpiresAt,
-      refreshToken: account.refreshToken,
+      ...storedTokenColumns,
       updatedAt: account.updatedAt,
       ...refreshRevocationColumns,
     })
     .from(account)
     .where(eq(account.id, accountId))
     .limit(1)
-  return stored
+  return stored && openStoredTokens(stored)
 }
 
 /**
@@ -1953,16 +1969,7 @@ async function performCoalescedRefresh({
         },
         onFollower: async () => {
           try {
-            const [row] = await db
-              .select({
-                accessToken: account.accessToken,
-                accessTokenExpiresAt: account.accessTokenExpiresAt,
-                refreshToken: account.refreshToken,
-                ...refreshRevocationColumns,
-              })
-              .from(account)
-              .where(eq(account.id, accountId))
-              .limit(1)
+            const row = await readStoredChain(accountId)
             if (
               row?.accessToken &&
               row.accessTokenExpiresAt &&
@@ -2022,13 +2029,15 @@ type StoredAccessTokenResult =
  * {@link planAccessTokenRefresh} decides. A refresh ahead of expiry runs detached on stored data
  * alone, never the caller's signal, so it outlives the request; if the process exits first, the
  * lock lease lapses and the next caller refreshes. `signal` stops only this caller's wait on a
- * refresh, which keeps running for every caller sharing it.
+ * refresh, which keeps running for every caller sharing it. Throws
+ * {@link CredentialUnreadableError} when the stored tokens do not open and only a reconnect helps.
  */
 async function resolveStoredAccessToken(
   stored: StoredOAuthTokens,
   refresh: Omit<CoalescedRefreshOptions, 'refreshToken' | 'chain'>,
   signal?: AbortSignal
 ): Promise<StoredAccessTokenResult> {
+  if (stored.tokensUnusable) throw new CredentialUnreadableError(refresh.providerId)
   const plan = planAccessTokenRefresh(refresh.accountId, refresh.providerId, stored, new Date())
   if (plan.kind === 'unrefreshable') return { kind: 'unrefreshable' }
   if (plan.kind === 'fresh') {
@@ -2059,35 +2068,19 @@ async function resolveStoredAccessToken(
 }
 
 export async function getOAuthToken(userId: string, providerId: string): Promise<string | null> {
-  const connections = await db
-    .select({
-      id: account.id,
-      providerAccountId: account.accountId,
-      accessToken: account.accessToken,
-      refreshToken: account.refreshToken,
-      accessTokenExpiresAt: account.accessTokenExpiresAt,
-      refreshTokenExpiresAt: account.refreshTokenExpiresAt,
-      idToken: account.idToken,
-      scope: account.scope,
-      updatedAt: account.updatedAt,
-      oauthConfig: account.oauthConfig,
-      ...refreshRevocationColumns,
-    })
-    .from(account)
-    .where(and(eq(account.userId, userId), eq(account.providerId, providerId)))
-    .orderBy(desc(account.updatedAt))
-    .limit(1)
+  const credential = await readAccountTokens(
+    and(eq(account.userId, userId), eq(account.providerId, providerId))
+  )
 
-  if (connections.length === 0) {
+  if (!credential) {
     logger.warn(`No OAuth token found for user ${userId}, provider ${providerId}`)
     return null
   }
 
-  const credential = connections[0]
   const result = await resolveStoredAccessToken(credential, {
     accountId: credential.id,
     providerId,
-    providerAccountId: credential.providerAccountId,
+    providerAccountId: credential.accountId,
     oauthConfig: credential.oauthConfig,
     userId,
   })

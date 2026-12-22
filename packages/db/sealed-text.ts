@@ -10,7 +10,8 @@ import {
   unseal,
 } from '@sim/security/encryption'
 import { toRecord } from '@sim/utils/object'
-import { type AnyPgColumn, customType } from 'drizzle-orm/pg-core'
+import { getTableColumns, type SQL, sql } from 'drizzle-orm'
+import { type AnyPgColumn, customType, type PgTable } from 'drizzle-orm/pg-core'
 
 const logger = createLogger('SealedValue')
 
@@ -63,6 +64,11 @@ export function reportSecretSealing(): void {
   reportLogger.info('Secret sealing: enabled', { keyId: sealingKeyId(key) })
 }
 
+function readContext(column: unknown): string | null {
+  const { context } = toRecord(toRecord(toRecord(column).config).fieldConfig)
+  return typeof context === 'string' ? context : null
+}
+
 /**
  * The context a sealed-text column authenticates its values with (`account.access_token`), read
  * from the column's own definition rather than rebuilt from its table, so an `alias()` of the
@@ -70,9 +76,8 @@ export function reportSecretSealing(): void {
  * `config`, which aliased columns share.
  */
 export function sealedTextContext(column: AnyPgColumn): string {
-  const context = toRecord(toRecord(Reflect.get(column, 'config')).fieldConfig).context
-  if (typeof context !== 'string')
-    throw new Error(`Column ${column.name} is not a sealed-text column`)
+  const context = readContext(column)
+  if (context === null) throw new Error(`Column ${column.name} is not a sealed-text column`)
   return context
 }
 
@@ -100,16 +105,21 @@ export function unopenedValueDetails(error: unknown, envelope: string) {
   }
 }
 
+function openSealedText(stored: string, context: string): string {
+  if (!isSealed(stored)) return stored
+  const key = readEncryptionKeyOrNull()
+  if (!key) throw new SecretDecryptionError('key-unavailable')
+  return unseal(stored, key, context)
+}
+
 /**
  * The plaintext of a stored value, which is either sealed or written before sealing was enabled. A
  * sealed value that does not open throws {@link SecretDecryptionError}, whose message is the same
  * whatever the cause, and logs why.
  */
 export function openText(stored: string, context: string): string {
-  if (!isSealed(stored)) return stored
-  const key = readOpeningKey()
   try {
-    return unseal(stored, key, context)
+    return openSealedText(stored, context)
   } catch (error) {
     logger.error('Sealed value could not be opened', {
       ...unopenedValueDetails(error, stored),
@@ -139,4 +149,54 @@ export function sealedText(table: string, column: string) {
       return openText(value, context)
     },
   })(column, { context })
+}
+
+/**
+ * What {@link readableText} reads a stored value that does not open as. A symbol, so it can never
+ * be sent as a token, stored back over the value, or mistaken for an absent one.
+ */
+export const UNREADABLE_TEXT: unique symbol = Symbol('unreadable sealed text')
+
+export type ReadableText = string | typeof UNREADABLE_TEXT | null
+
+/** `open`'s result, or `replacement` for a value that does not open. */
+function openOr<T>(open: () => string, replacement: T): string | T {
+  try {
+    return open()
+  } catch (error) {
+    if (error instanceof SecretDecryptionError) return replacement
+    throw error
+  }
+}
+
+/**
+ * Selects a sealed-text column so that a value that does not open reads as {@link UNREADABLE_TEXT}
+ * instead of failing the whole query. Selecting the column itself throws, which is right wherever
+ * the caller has no answer for an unreadable value. Each one is logged as {@link openText} does,
+ * unless a read over many rows passes `log: false` to log its own summary.
+ */
+export function readableText(column: AnyPgColumn, { log = true } = {}): SQL<ReadableText> {
+  const open = log ? openText : openSealedText
+  return sql<ReadableText>`${column}`.mapWith((stored: string) =>
+    openOr(() => open(stored, sealedTextContext(column)), UNREADABLE_TEXT)
+  )
+}
+
+/**
+ * `table` with its sealed-text columns reading a value that does not open as null (still logged),
+ * for a library that runs its own selects and knows only text or null. Covers whole-row reads,
+ * `returning()`, single columns taken from the result, and its aliases; not `db.query`, which reads
+ * through the client's own schema. Writes are unchanged, so the stored value survives until a
+ * caller replaces it: never write a row read here back whole.
+ */
+export function withUnreadableAsNull<T extends PgTable>(table: T): T {
+  const columns = Object.fromEntries(
+    Object.entries<AnyPgColumn>(getTableColumns(table)).map(([name, column]) => {
+      const context = readContext(column)
+      if (context === null) return [name, column]
+      const mapFromDriverValue = (stored: string) => openOr(() => openText(stored, context), null)
+      return [name, Object.assign(Object.create(column), { mapFromDriverValue })]
+    })
+  )
+  return Object.assign(Object.create(table), columns, { [Symbol.for('drizzle:Columns')]: columns })
 }

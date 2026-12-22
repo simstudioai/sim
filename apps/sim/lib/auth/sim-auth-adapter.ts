@@ -1,5 +1,6 @@
 import { getCurrentAuthContext } from '@better-auth/core/context'
 import * as schema from '@sim/db/schema'
+import { withUnreadableAsNull } from '@sim/db/sealed-text'
 import { normalizeEmail } from '@sim/utils/string'
 import type { BetterAuthOptions } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
@@ -146,10 +147,18 @@ function revokeAccessOnFirstVerification(
   }
 }
 
+/**
+ * Better Auth loads whole account rows to sign in, link and list, and reads the row back after each
+ * write, so one stored token that does not open would lock its owner out of all of them. Its
+ * `/refresh-token` and `/get-access-token` endpoints write the ID token they read back, which would
+ * replace an unreadable one with null, so the auth route must keep refusing them.
+ */
+const authSchema = { ...schema, account: withUnreadableAsNull(schema.account) }
+
 function createGuardedAdapter(options: BetterAuthOptions, database: AuthDatabase) {
   const base = drizzleAdapter(database, {
     provider: 'pg',
-    schema,
+    schema: authSchema,
     transaction: false,
   })(options)
   return throttleSessionSlides(

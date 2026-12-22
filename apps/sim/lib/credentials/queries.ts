@@ -1,5 +1,7 @@
 import { db } from '@sim/db'
 import { account, credential, credentialMember, member, workspace } from '@sim/db/schema'
+import { readableText, UNREADABLE_TEXT } from '@sim/db/sealed-text'
+import { createLogger } from '@sim/logger'
 import { and, eq, inArray, isNotNull, notInArray, or, sql } from 'drizzle-orm'
 import type { V2CredentialSortBy } from '@/lib/api/contracts/v2/credentials'
 import {
@@ -21,7 +23,12 @@ import {
   requireOrdinaryCredentialType,
   SHARED_CREDENTIAL_TYPES,
 } from '@/lib/credentials/access'
+import { hasUnusableTokens } from '@/lib/oauth/stored-tokens'
 import type { WorkspaceAccess } from '@/lib/workspaces/permissions/utils'
+
+const logger = createLogger('CredentialQueries')
+
+const MAX_LOGGED_CREDENTIAL_IDS = 20
 
 /**
  * Workspace-scoped credential reads shared by the session surface and the public
@@ -51,6 +58,8 @@ export interface VisibleWorkspaceCredential {
    * or a later refresh succeeds.
    */
   refreshRevokedAt?: Date | null
+  /** The OAuth account's saved tokens do not open, so only reconnecting it restores it. */
+  tokensUnusable?: boolean
   createdBy: string
   createdAt: Date
   updatedAt: Date
@@ -141,7 +150,8 @@ export function credentialAccessClause(userId: string, canAdmin: boolean) {
  *
  * Visibility is an explicit `credential_member` row, plus — for workspace
  * admins — every shared-type credential, plus the caller's own personal env
- * credentials. Encrypted secret material is never selected.
+ * credentials. Secret material never leaves this query: a stored OAuth token is read only to tell
+ * whether it opens.
  */
 export async function listVisibleWorkspaceCredentials(params: {
   workspaceId: string
@@ -220,6 +230,9 @@ export async function listVisibleWorkspaceCredentials(params: {
       providerTenantId: credential.providerTenantId,
       accessTokenExpiresAt: credential.accessTokenExpiresAt,
       refreshRevokedAt: account.refreshRevokedAt,
+      accountAccessToken: readableText(account.accessToken, { log: false }),
+      accountRefreshToken: readableText(account.refreshToken, { log: false }),
+      accountTokenExpiresAt: account.accessTokenExpiresAt,
       createdBy: credential.createdBy,
       createdAt: credential.createdAt,
       updatedAt: credential.updatedAt,
@@ -242,12 +255,36 @@ export async function listVisibleWorkspaceCredentials(params: {
 
   const rows = await (limit === undefined ? query : query.limit(limit + 1))
 
-  const mapped = rows.map(({ memberRole, encryptedServiceAccountKey, ...rest }) => {
+  const unreadable = rows.filter((row) =>
+    [row.accountAccessToken, row.accountRefreshToken].includes(UNREADABLE_TEXT)
+  )
+  if (unreadable.length > 0) {
+    logger.error('Listed credentials whose saved tokens could not be opened', {
+      workspaceId,
+      count: unreadable.length,
+      credentialIds: unreadable.slice(0, MAX_LOGGED_CREDENTIAL_IDS).map((row) => row.id),
+    })
+  }
+
+  const mapped = rows.map((row) => {
+    const {
+      memberRole,
+      encryptedServiceAccountKey,
+      accountAccessToken,
+      accountRefreshToken,
+      accountTokenExpiresAt,
+      ...rest
+    } = row
     if (!rest.workspaceId && !(rest.type === 'personal_token' && rest.organizationId))
       throw new Error('Workspace credential query returned an unscoped credential')
     if (!rest.createdBy) throw new Error(`Credential ${rest.id} has no creator`)
     return {
       ...rest,
+      tokensUnusable: hasUnusableTokens({
+        accessToken: accountAccessToken,
+        refreshToken: accountRefreshToken,
+        accessTokenExpiresAt: accountTokenExpiresAt,
+      }),
       workspaceId: rest.workspaceId,
       createdBy: rest.createdBy,
       hasServiceAccountKey: Boolean(encryptedServiceAccountKey),
