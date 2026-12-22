@@ -36,16 +36,19 @@ interface HomeWidgetChoices {
  * Which Home widgets the viewer can see and which they hid with Customize Home. Tasks run reads
  * usage tracking, so it follows that settings section's own gates, and drops out when that read
  * is refused. Nothing is offered before hydration, when the browser's stored choices are not yet
- * known.
+ * known, or while `onHome` is false, so a chat view never reads usage tracking.
  */
-export function useHomeWidgetChoices(): HomeWidgetChoices {
+export function useHomeWidgetChoices(onHome: boolean): HomeWidgetChoices {
   const { organization, viewer, settingsFeatures } = useOrganizationContext()
   const hydrated = useHydrated()
   const key = `${viewer.userId}:${organization.id}`
   const hidden = useOrganizationHomeStore((state) => state.hiddenWidgets[key]) ?? NO_CHOICES
   const setWidgetHidden = useOrganizationHomeStore((state) => state.setWidgetHidden)
   const canReadActivity =
-    hydrated && viewer.isAdmin && isOrganizationSettingsSectionAvailable('usage', settingsFeatures)
+    onHome &&
+    hydrated &&
+    viewer.isAdmin &&
+    isOrganizationSettingsSectionAvailable('usage', settingsFeatures)
   const activity = useTasksRunSummary(organization.id, canReadActivity)
   return {
     available: canReadActivity && !activity.refused ? ['Activity'] : [],
