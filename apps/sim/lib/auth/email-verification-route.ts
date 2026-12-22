@@ -23,6 +23,11 @@ export interface EmailVerificationStep {
 
 const providerList = new Intl.ListFormat('en', { type: 'disjunction' })
 
+/** Whether a signed-in person here can verify their email with an emailed code. */
+export function canVerifyEmailWithCode(): boolean {
+  return isEmailPasswordAuthEnabled && isEmailVerificationEffectivelyEnabled()
+}
+
 /**
  * Resolves on the server which {@link EmailVerificationRoute} this deployment offers `email`. Codes go
  * through the email sign-in endpoints, so turning email sign-in off turns them off too. SSO counts
@@ -31,7 +36,7 @@ const providerList = new Intl.ListFormat('en', { type: 'disjunction' })
 export async function resolveEmailVerificationRoute(
   email: string
 ): Promise<EmailVerificationRoute> {
-  if (isEmailPasswordAuthEnabled && isEmailVerificationEffectivelyEnabled()) return { kind: 'code' }
+  if (canVerifyEmailWithCode()) return { kind: 'code' }
   const [{ googleAvailable, githubAvailable }, ssoAvailable] = await Promise.all([
     getOAuthProviderStatus(),
     isSsoEnabled && hasSignInCapableSsoProviderForEmail(email),

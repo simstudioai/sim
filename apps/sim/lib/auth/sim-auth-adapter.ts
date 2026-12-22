@@ -18,6 +18,7 @@ import {
 import { lockSsoProvider } from '@/lib/auth/sso/provider-lock'
 import { guardSubscriptionPlanWrites } from '@/lib/auth/stripe-adapter-guard'
 import type { DbTransaction } from '@/lib/db/types'
+import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 
 type BetterAuthAdapter = ReturnType<ReturnType<typeof drizzleAdapter>>
 type TransactionAdapter = Omit<BetterAuthAdapter, 'transaction'>
@@ -112,11 +113,12 @@ function revokeAccessOnFirstVerification(
         input.where.length !== 1 ||
         (target.operator ?? 'eq') !== 'eq' ||
         typeof target.value !== 'string' ||
-        (target.field !== 'id' && target.field !== 'email')
+        (target.field !== 'id' && target.field !== 'email') ||
+        !isEmailVerificationEffectivelyEnabled()
       ) {
         return adapter.update(input)
       }
-      const [account] = await database
+      const [owner] = await database
         .select({ id: schema.user.id, email: schema.user.email })
         .from(schema.user)
         .where(
@@ -127,15 +129,15 @@ function revokeAccessOnFirstVerification(
         .limit(1)
       const keepsEmail =
         typeof changes.email !== 'string' ||
-        normalizeEmail(changes.email) === normalizeEmail(account?.email ?? '')
-      if (account && keepsEmail) {
-        const proof = await readFirstVerificationProof(database, account.id)
+        normalizeEmail(changes.email) === normalizeEmail(owner?.email ?? '')
+      if (owner && keepsEmail) {
+        const proof = await readFirstVerificationProof(database, owner.id)
         await database.transaction(async (tx) => {
-          if (await revokeAccessBeforeFirstVerification(tx, account.id, proof)) {
+          if (await revokeAccessBeforeFirstVerification(tx, owner.id, proof)) {
             await tx
               .update(schema.user)
               .set({ emailVerified: true, updatedAt: new Date() })
-              .where(eq(schema.user.id, account.id))
+              .where(eq(schema.user.id, owner.id))
           }
         })
       }

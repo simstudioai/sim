@@ -95,6 +95,8 @@ interface UseVerificationReturn {
   isEmailVerificationEnabled: boolean
   /** A signed-in person was sent here to verify the account they already have. */
   hasAccount: boolean
+  /** Where to go instead when this visit lets a signed-in person verify later, else null. */
+  skipTo: string | null
   verifyCode: () => Promise<void>
   resendCode: () => void
   handleOtpChange: (value: string) => void
@@ -341,6 +343,18 @@ export function useVerification({
     handleRedirect()
   }, [isEmailVerificationEnabled, searchParams])
 
+  const hasAccount = sendCodeOnOpen && Boolean(sessionEmail)
+  const redirectAfter = searchParams.get('redirectAfter')
+  /** Skipping keeps the destination only for the account this visit sent its code to. */
+  const skipTo =
+    hasAccount && searchParams.get('skippable') === 'true'
+      ? redirectAfter &&
+        validateCallbackUrl(redirectAfter) &&
+        addressBeingVerified() === normalizeEmail(sessionEmail ?? '')
+        ? redirectAfter
+        : DEFAULT_POST_AUTH_ROUTE
+      : null
+
   return {
     otp,
     email,
@@ -352,7 +366,8 @@ export function useVerification({
     hasEmailService,
     isProduction,
     isEmailVerificationEnabled,
-    hasAccount: sendCodeOnOpen && Boolean(sessionEmail),
+    hasAccount,
+    skipTo,
     verifyCode,
     resendCode,
     handleOtpChange,
