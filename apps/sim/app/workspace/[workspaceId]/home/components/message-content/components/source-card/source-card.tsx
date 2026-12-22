@@ -19,7 +19,6 @@ import {
 import { Check, Link as LinkIcon, MoreHorizontal, Sparkles } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { findTermMatches, queryTerms } from '@/lib/knowledge/search/snippet'
-import { geist } from '@/app/_styles/fonts/geist/geist'
 import {
   useOpenSimLinkForm,
   useSimLinkOrganizationId,
@@ -36,8 +35,7 @@ import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/component
 const SOURCE_ROW_CLASSES = cn(
   'not-prose flex items-start gap-2 px-2 py-2 transition-colors focus-within:bg-[var(--surface-hover)]',
   chipHoverSurfaceClass,
-  chipRadiusClass,
-  geist.className
+  chipRadiusClass
 )
 const SOURCE_ROW_MARK_CLASSES = cn(chipIconSlotClass, 'mt-0.5')
 
@@ -144,8 +142,7 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
           className={cn(
             chipGeometryClass,
             chipHoverSurfaceClass,
-            'flex transition-colors focus-within:bg-[var(--surface-hover)]',
-            geist.className
+            'flex transition-colors focus-within:bg-[var(--surface-hover)]'
           )}
         >
           <span className={chipIconSlotClass}>

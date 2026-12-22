@@ -2,7 +2,6 @@
 
 import { useMemo } from 'react'
 import { cn } from '@sim/emcn'
-import { geist } from '@/app/_styles/fonts/geist/geist'
 import { ContextMentionIcon } from '@/app/workspace/[workspaceId]/home/components/context-mention-icon'
 import { PageContext } from '@/app/workspace/[workspaceId]/home/components/message-content/components/page-context'
 import { ResourceMention } from '@/app/workspace/[workspaceId]/home/components/message-content/components/resource-mention'
@@ -54,7 +53,7 @@ export function UserMessageContent({
   compact = false,
 }: UserMessageContentProps) {
   const trimmed = content.trim()
-  const classes = cn(geist.className, compact ? COMPACT_CLASSES : USER_MESSAGE_CLASSES, className)
+  const classes = cn(compact ? COMPACT_CLASSES : USER_MESSAGE_CLASSES, className)
 
   const ranges = useMemo(() => computeMentionRanges(content, contexts ?? []), [content, contexts])
 
