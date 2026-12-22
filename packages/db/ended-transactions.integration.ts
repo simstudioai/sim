@@ -29,7 +29,7 @@ describe('queries through an ended transaction', () => {
   })
 
   /** Runs a query now and settles with its error, or `'ran'`. */
-  const outcome = (query: PromiseLike<unknown>): Promise<unknown> =>
+  const outcome = (query: unknown): Promise<unknown> =>
     Promise.resolve(query).then(
       () => 'ran',
       (error) => error
