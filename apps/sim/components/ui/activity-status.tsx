@@ -8,20 +8,46 @@ export const ACTIVITY_ICON_SLOT_CLASS = 'flex size-[14px] shrink-0 items-center 
 /** An activity row: the icon column, then the text column one `gap-2` to its right. */
 export const ACTIVITY_ROW_CLASS = 'flex min-w-0 items-center gap-2'
 
+/** Chat text secondary to the answer: steps, footers, notes and recaps. */
+export const QUIET_TEXT_CLASS = 'text-[var(--text-muted)] dark:text-[var(--text-icon)]'
+
+/** {@link QUIET_TEXT_CLASS}, with a shimmer that rests on the same ink. */
+const ACTIVITY_MUTED_CLASS = cn(
+  QUIET_TEXT_CLASS,
+  '[--shimmer-rest:var(--text-muted)] dark:[--shimmer-rest:var(--text-icon)]'
+)
+
 /** Activity label text, muted until the row is hovered. */
-const ACTIVITY_LABEL_CLASS =
-  'text-[var(--text-tertiary)] text-base leading-5 group-hover/agent:text-[var(--text-body)]'
+export const ACTIVITY_LABEL_CLASS = cn(
+  ACTIVITY_MUTED_CLASS,
+  'text-sm leading-5 group-hover/agent:text-[var(--text-body)]'
+)
+
+/** A state named at the row's end, such as "Running" or "Failed". */
+export interface ActivityStatusTag {
+  label: string
+  intent: 'info' | 'danger' | 'warning' | 'neutral'
+}
+
+/** Each intent's ink, over a tenth of itself, as the platform's status tags are set. */
+const TAG_INTENT_CLASS: Record<ActivityStatusTag['intent'], string> = {
+  info: 'text-[var(--brand-blue)] bg-[color-mix(in_srgb,var(--brand-blue)_10%,transparent)]',
+  danger: 'text-[var(--text-error)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)]',
+  warning: 'text-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)]',
+  neutral: `${QUIET_TEXT_CLASS} bg-[var(--surface-5)]`,
+}
 
 export interface ActivityStatusProps {
   label: string
   isActive: boolean
   icon?: ReactNode
+  tag?: ActivityStatusTag
 }
 
 /** Inline tool status with the shared shimmer while active. */
-export function ActivityStatus({ label, isActive, icon }: ActivityStatusProps) {
+export function ActivityStatus({ label, isActive, icon, tag }: ActivityStatusProps) {
   return (
-    <span role='status' className={ACTIVITY_ROW_CLASS}>
+    <span role='status' className={cn(ACTIVITY_ROW_CLASS, tag && 'w-full')}>
       {icon && (
         <span
           aria-hidden='true'
@@ -35,10 +61,18 @@ export function ActivityStatus({ label, isActive, icon }: ActivityStatusProps) {
         className={ACTIVITY_LABEL_CLASS}
         focusTarget='nearest-interactive'
       >
-        {isActive ? (
-          <ShimmerText className='[--shimmer-rest:var(--text-tertiary)]'>{label}</ShimmerText>
-        ) : undefined}
+        {isActive ? <ShimmerText>{label}</ShimmerText> : undefined}
       </OverflowText>
+      {tag && (
+        <span
+          className={cn(
+            'ml-auto shrink-0 rounded-[6px] px-2 text-sm leading-5',
+            TAG_INTENT_CLASS[tag.intent]
+          )}
+        >
+          {tag.label}
+        </span>
+      )}
     </span>
   )
 }

@@ -2,7 +2,6 @@
 
 import { memo, useEffect, useRef, useState } from 'react'
 import {
-  Check,
   ChipModal,
   ChipModalBody,
   ChipModalField,
@@ -10,26 +9,25 @@ import {
   ChipModalHeader,
   type ClipboardContent,
   cn,
-  Duplicate,
   Split,
   ThumbsDown,
   ThumbsUp,
   toast,
   Tooltip,
-  useCopyToClipboard,
 } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { CopyMessageButton } from '@/app/workspace/[workspaceId]/components/message-actions/copy-message-button'
+import {
+  MESSAGE_ACTION_BUTTON_CLASS,
+  MESSAGE_ACTION_ICON_CLASS,
+} from '@/app/workspace/[workspaceId]/components/message-actions/styles'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { useSubmitCopilotFeedback } from '@/hooks/queries/copilot-feedback'
 import { useForkMothershipChat } from '@/hooks/queries/mothership-chats'
 import { useFolderStore } from '@/stores/folders/store'
-
-const ICON_CLASS = 'size-[14px]'
-const BUTTON_CLASS =
-  'flex size-[26px] items-center pointer-coarse:size-[44px] justify-center rounded-[6px] text-[var(--text-icon)] transition-colors hover-hover:bg-[var(--surface-hover)] focus-visible:outline-hidden'
 
 interface MessageActionsProps {
   content: string
@@ -59,7 +57,6 @@ export const MessageActions = memo(function MessageActions({
     ? { organizationId: params.organizationId }
     : params.workspaceId
   const { chatId, copyOnly, onNavigateToChat } = useChatSurface()
-  const { copied, copy: copyMessage } = useCopyToClipboard({ resetMs: 1500 })
   const [copiedRequestId, setCopiedRequestId] = useState(false)
   const [pendingFeedback, setPendingFeedback] = useState<'up' | 'down' | null>(null)
   const [feedbackText, setFeedbackText] = useState('')
@@ -75,12 +72,9 @@ export const MessageActions = memo(function MessageActions({
     }
   }, [])
 
-  const copyToClipboard = () => {
+  const getClipboardContent = () => {
     const contentToCopy = getCopyContent?.() ?? content
-    if (!contentToCopy) return
-    const copyContent = prepareContentForCopy?.(contentToCopy) ?? contentToCopy
-    if (typeof copyContent === 'string' && !copyContent) return
-    void copyMessage(copyContent)
+    return contentToCopy ? (prepareContentForCopy?.(contentToCopy) ?? contentToCopy) : ''
   }
 
   const copyRequestId = async () => {
@@ -171,23 +165,7 @@ export const MessageActions = memo(function MessageActions({
   return (
     <>
       <div className='flex items-center gap-0.5'>
-        {canCopyContent && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type='button'
-                aria-label='Copy message'
-                onClick={copyToClipboard}
-                className={BUTTON_CLASS}
-              >
-                {copied ? <Check className={ICON_CLASS} /> : <Duplicate className={ICON_CLASS} />}
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>
-              {copied ? 'Copied message' : 'Copy message'}
-            </Tooltip.Content>
-          </Tooltip.Root>
-        )}
+        {canCopyContent && <CopyMessageButton getContent={getClipboardContent} />}
         {canSubmitFeedback && (
           <>
             <Tooltip.Root>
@@ -196,9 +174,9 @@ export const MessageActions = memo(function MessageActions({
                   type='button'
                   aria-label='Like'
                   onClick={() => handleFeedbackClick('up')}
-                  className={BUTTON_CLASS}
+                  className={MESSAGE_ACTION_BUTTON_CLASS}
                 >
-                  <ThumbsUp className={ICON_CLASS} />
+                  <ThumbsUp className={MESSAGE_ACTION_ICON_CLASS} />
                 </button>
               </Tooltip.Trigger>
               <Tooltip.Content side='top'>Good response</Tooltip.Content>
@@ -209,9 +187,9 @@ export const MessageActions = memo(function MessageActions({
                   type='button'
                   aria-label='Dislike'
                   onClick={() => handleFeedbackClick('down')}
-                  className={BUTTON_CLASS}
+                  className={MESSAGE_ACTION_BUTTON_CLASS}
                 >
-                  <ThumbsDown className={ICON_CLASS} />
+                  <ThumbsDown className={MESSAGE_ACTION_ICON_CLASS} />
                 </button>
               </Tooltip.Trigger>
               <Tooltip.Content side='top'>Bad response</Tooltip.Content>
@@ -226,9 +204,12 @@ export const MessageActions = memo(function MessageActions({
                 aria-label='Fork in new chat'
                 onClick={handleFork}
                 disabled={forkChat.isPending}
-                className={cn(BUTTON_CLASS, forkChat.isPending && 'cursor-not-allowed opacity-50')}
+                className={cn(
+                  MESSAGE_ACTION_BUTTON_CLASS,
+                  forkChat.isPending && 'cursor-not-allowed opacity-50'
+                )}
               >
-                <Split className={cn(ICON_CLASS, 'rotate-90')} />
+                <Split className={cn(MESSAGE_ACTION_ICON_CLASS, 'rotate-90')} />
               </button>
             </Tooltip.Trigger>
             <Tooltip.Content side='top'>Fork in new chat</Tooltip.Content>

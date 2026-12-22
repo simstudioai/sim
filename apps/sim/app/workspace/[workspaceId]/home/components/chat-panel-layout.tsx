@@ -112,7 +112,7 @@ export function ChatPanelLayout({
             {collapsed && activityCount > 0 && (
               <span
                 aria-hidden='true'
-                className='absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[var(--brand-blue)]'
+                className='absolute -top-0.5 -right-0.5 size-2 rounded-full bg-[var(--brand-blue)]'
               />
             )}
           </span>

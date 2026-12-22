@@ -1,7 +1,9 @@
-import { ThinkingLoader } from '@/components/ui'
+import { cn } from '@sim/emcn'
+import { ACTIVITY_LABEL_CLASS } from '@/components/ui/activity-status'
+import { ShimmerText } from '@/components/ui/shimmer-text'
 
 interface PendingTagIndicatorProps {
-  /** Activity phrase next to the loader; crossfades on change. */
+  /** The activity phrase, which fades in when it changes. */
   label: string
 }
 
@@ -10,8 +12,10 @@ interface PendingTagIndicatorProps {
  */
 export function PendingTagIndicator({ label }: PendingTagIndicatorProps) {
   return (
-    <div className='animate-stream-fade-in py-2'>
-      <ThinkingLoader size={20} startVariant='corners' label={label} labelRatio={0.7} />
+    <div role='status'>
+      <ShimmerText key={label} className={cn(ACTIVITY_LABEL_CLASS, 'animate-stream-fade-in')}>
+        {label}
+      </ShimmerText>
     </div>
   )
 }

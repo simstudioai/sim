@@ -1,7 +1,11 @@
 import { type ReactNode, useMemo } from 'react'
 import { isPlainRecord } from '@sim/utils/object'
 import { AssistantActionReviewStatus } from '@/components/assistant-actions'
-import { ActivityStatus, type ActivityStatusProps } from '@/components/ui/activity-status'
+import {
+  ActivityStatus,
+  type ActivityStatusProps,
+  type ActivityStatusTag,
+} from '@/components/ui/activity-status'
 import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import {
   CallIntegrationTool,
@@ -19,10 +23,7 @@ import {
   BrowserTakeoverQuestion,
   CredentialDisplay,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
-import {
-  getToolIcon,
-  resolveToolDisplayState,
-} from '@/app/workspace/[workspaceId]/home/components/message-content/utils'
+import { resolveToolDisplayState } from '@/app/workspace/[workspaceId]/home/components/message-content/utils'
 import type { ToolCallData, ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
@@ -48,6 +49,16 @@ export interface ToolCallItemProps {
 interface ToolActivityPresentation extends ActivityStatusProps {
   /** Keep the action in progress while its containing activity group remains open. */
   activeLabel: string
+}
+
+/** Every state but done is named beside the row, so a reader never takes it for finished. */
+const TOOL_STATUS_TAGS: Partial<Record<ToolCallStatus, ActivityStatusTag>> = {
+  executing: { label: 'Running', intent: 'info' },
+  error: { label: 'Failed', intent: 'danger' },
+  cancelled: { label: 'Stopped', intent: 'neutral' },
+  skipped: { label: 'Skipped', intent: 'neutral' },
+  rejected: { label: 'Rejected', intent: 'warning' },
+  interrupted: { label: 'Interrupted', intent: 'warning' },
 }
 
 function stringParam(params: Record<string, unknown> | undefined, key: string): string {
@@ -138,7 +149,6 @@ export function ToolCallItem({
       : null
 
   const BlockIcon = (readBlock ?? gatewayBlock ?? getBlockDisplayByToolId(toolName))?.icon
-  const ToolIcon = getToolIcon(toolName)
 
   if (displayState === 'awaiting_approval' && toolCallId) {
     const fallback = (
@@ -196,11 +206,8 @@ export function ToolCallItem({
     label: title,
     activeLabel,
     isActive: false,
-    icon: BlockIcon ? (
-      <BrandIcon icon={BlockIcon} className='size-full' />
-    ) : (
-      <ToolIcon className='size-full' />
-    ),
+    icon: BlockIcon ? <BrandIcon icon={BlockIcon} className='size-full' /> : undefined,
+    tag: TOOL_STATUS_TAGS[status],
   }
   const fallback = renderStatus ? renderStatus(activity) : <ActivityStatus {...activity} />
   return toolCallId && getToolMetadata(toolName)?.assistant ? (

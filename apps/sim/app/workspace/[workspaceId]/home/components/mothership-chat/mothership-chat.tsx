@@ -29,13 +29,20 @@ import {
   AssistantActionReviewMessage,
   useHasAssistantActionReview,
 } from '@/components/assistant-actions'
+import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import { SMOOTH_CHASE_RATE } from '@/lib/core/utils/smooth-bottom-chase'
 import { parseAutomatedTurn } from '@/lib/mothership/chat/automated-turn'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import type { TurnOrigin } from '@/lib/mothership/generated/protocol'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
-import { MessageActions } from '@/app/workspace/[workspaceId]/components/message-actions'
+import {
+  CopyMessageButton,
+  MESSAGE_HOVER_REVEAL_CLASS,
+  MessageActions,
+  MessageTime,
+} from '@/app/workspace/[workspaceId]/components/message-actions'
+import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { ChatMessageAttachments } from '@/app/workspace/[workspaceId]/home/components/chat-message-attachments'
 import { ChatSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
@@ -104,8 +111,9 @@ interface MothershipChatProps {
   composerModelSelectorOptions?: ModelSelectorOptions
   messages: ChatMessage[]
   isSending: boolean
-  isReconnecting?: boolean
   isLoading?: boolean
+  /** Set when the transcript failed to load, which shows a retry in place of messages and composer. */
+  onRetryLoad?: () => void
   /** Returning false synchronously preserves the composer draft. */
   onComposerSubmit?: MothershipChatProps['onSubmit']
   onSubmit: (
@@ -155,8 +163,8 @@ interface MothershipChatProps {
  * blended number would over/under-shoot both and drift the scrollbar more.
  */
 const ROW_HEIGHT_ESTIMATE = {
-  'mothership-view': { user: 64, assistant: 280 },
-  'copilot-view': { user: 48, assistant: 180 },
+  'mothership-view': { user: 78, assistant: 280 },
+  'copilot-view': { user: 64, assistant: 180 },
 } as const
 
 /**
@@ -185,11 +193,11 @@ const LAYOUT_STYLES = {
     scrollContainer:
       'mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pt-4 pb-2 md:px-6 [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]',
     sizer: 'relative mx-auto w-full max-w-chat',
-    rowGap: 'pb-6',
-    userRow: 'flex flex-col items-end gap-[6px] pt-3',
+    rowGap: 'pb-4',
+    userRow: 'flex flex-col items-end gap-[6px] pt-4',
     attachmentWidth: 'max-w-[85%] md:max-w-[70%]',
     userBubble:
-      'max-w-[85%] md:max-w-[70%] overflow-hidden rounded-[16px] bg-[var(--surface-5)] px-3.5 py-2',
+      'max-w-[85%] md:max-w-[70%] overflow-hidden rounded-[6px] bg-[var(--surface-5)] px-2 py-[5px]',
     assistantRow: 'group/msg',
     footer: 'px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-[24px] md:pb-[16px]',
     footerInner: 'mx-auto max-w-chat',
@@ -201,7 +209,7 @@ const LAYOUT_STYLES = {
     rowGap: 'pb-4',
     userRow: 'flex flex-col items-end gap-[6px] pt-2',
     attachmentWidth: 'max-w-[85%]',
-    userBubble: 'max-w-[85%] overflow-hidden rounded-[16px] bg-[var(--surface-5)] px-3 py-2',
+    userBubble: 'max-w-[85%] overflow-hidden rounded-[6px] bg-[var(--surface-5)] px-2 py-[5px]',
     assistantRow: 'group/msg',
     footer: 'px-3 pb-3',
     footerInner: '',
@@ -210,8 +218,15 @@ const LAYOUT_STYLES = {
 
 const EMPTY_BLOCKS: ContentBlock[] = []
 
+/** Epoch ms of a message's stored instant, if it has a readable one. */
+function getMessageTime(message: ChatMessage | undefined): number | undefined {
+  const at = message?.timestamp ? Date.parse(message.timestamp) : Number.NaN
+  return Number.isNaN(at) ? undefined : at
+}
+
 interface UserMessageRowProps {
   content: string
+  sentAt?: number
   contexts?: ChatMessageContext[]
   attachments?: ChatMessageAttachment[]
   rowClassName: string
@@ -291,6 +306,7 @@ const AutomatedTurnRow = memo(function AutomatedTurnRow({
 
 const UserMessageRow = memo(function UserMessageRow({
   content,
+  sentAt,
   contexts,
   attachments,
   rowClassName,
@@ -312,12 +328,11 @@ const UserMessageRow = memo(function UserMessageRow({
             disabled={!canShowSource}
             onClick={() => onQuoteSelect(quote.sourceMessageId)}
             className={cn(
-              'flex min-w-0 items-start gap-1.5 text-left text-caption text-[var(--text-muted)] transition-colors',
+              `flex min-w-0 text-left text-caption leading-[18px] ${QUIET_TEXT_CLASS} transition-colors`,
               canShowSource && 'cursor-pointer hover-hover:text-[var(--text-body)]',
               attachmentWidthClassName
             )}
           >
-            <TextQuote className='mt-[3px] size-[12px] shrink-0 text-[var(--text-icon)]' />
             <span className='line-clamp-2 min-w-0 break-words'>{quote.text}</span>
           </button>
         )
@@ -332,6 +347,15 @@ const UserMessageRow = memo(function UserMessageRow({
       <div className={bubbleClassName} data-chat-find-content>
         <UserMessageContent content={content} contexts={contexts} />
       </div>
+      <div className='mt-0.5 -mr-[5px] flex h-6 items-center gap-0.5 pointer-coarse:h-[44px]'>
+        {sentAt !== undefined && <MessageTime sentAt={sentAt} />}
+        {content.trim() && (
+          <CopyMessageButton
+            getContent={() => content}
+            className={cn('transition-[opacity,background-color]', MESSAGE_HOVER_REVEAL_CLASS)}
+          />
+        )}
+      </div>
     </div>
   )
 })
@@ -341,6 +365,8 @@ interface AssistantMessageRowProps {
   prepareContentForCopy: (content: string) => ClipboardContent
   isStreaming: boolean
   isLast: boolean
+  /** Epoch ms of the message this reply answers; absent when automation opened the turn. */
+  startedAt?: number
   precedingUserContent: string | undefined
   requestMode?: ChatMessage['requestMode']
   /** Transcript-derived answers for this message's question card (renders the recap). */
@@ -359,6 +385,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   prepareContentForCopy,
   isStreaming,
   isLast,
+  startedAt,
   precedingUserContent,
   requestMode,
   questionAnswers,
@@ -436,6 +463,8 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
         fallbackContent={message.content}
         isStreaming={isStreaming}
         isLast={isLast}
+        startedAt={startedAt}
+        endedAt={getMessageTime(message)}
         awaitingInteraction={hasActionReview}
         questionAnswers={questionAnswers}
         credentialSubmission={credentialSubmission}
@@ -471,8 +500,8 @@ export function MothershipChat({
   composerModelSelectorOptions,
   messages: messagesProp,
   isSending,
-  isReconnecting = false,
   isLoading = false,
+  onRetryLoad,
   onSubmit,
   onComposerSubmit,
   onStopGeneration,
@@ -503,9 +532,8 @@ export function MothershipChat({
 }: MothershipChatProps) {
   const queryClient = useQueryClient()
   const styles = LAYOUT_STYLES[layout]
-  const isStreamActive = isSending || isReconnecting
   /** The deferred list may still end in the previous turn when a new send starts. */
-  const streamingMessageId = isStreamActive ? messagesProp.at(-1)?.id : undefined
+  const streamingMessageId = isSending ? messagesProp.at(-1)?.id : undefined
   /**
    * Defer the streamed message list so its re-render (virtualizer + rows) is
    * low-priority: React yields it to urgent interactions (dragging/panning the
@@ -563,7 +591,7 @@ export function MothershipChat({
    * the rest of the stream. Instant-clears when the debt is sub-pixel or the
    * user isn't pinned (shrinking below-viewport space is invisible then).
    */
-  const floorActive = isStreamActive || lastRowAnimating
+  const floorActive = isSending || lastRowAnimating
   useLayoutEffect(() => {
     const sizer = sizerRef.current
     const el = scrollElementRef.current
@@ -623,6 +651,16 @@ export function MothershipChat({
     }
     cancelAnimationFrame(floorDrainRafRef.current)
     floorDrainRafRef.current = 0
+    /**
+     * Rows not measured yet count at their estimated height, and a floor taken from that holds
+     * space no content fills until the turn ends, with the messages pushed out above it. A chat
+     * opened mid-turn starts this way.
+     */
+    const renderedRows = virtualizer.getVirtualItems()
+    /** `itemSizeCache` holds only sizes measured from the DOM, never estimates. */
+    const isMeasured =
+      renderedRows.length > 0 && renderedRows.every((row) => virtualizer.itemSizeCache.has(row.key))
+    if (!isMeasured) return
     if (!scrollerPaddingRef.current) {
       const style = getComputedStyle(el)
       scrollerPaddingRef.current = {
@@ -652,9 +690,10 @@ export function MothershipChat({
   })
 
   const hasMessages = messages.length > 0
+  const showsLoadError = Boolean(onRetryLoad) && !hasMessages
   const scrollEdges = useScrollEdges(scrollElementRef, {
     contentRef: sizerRef,
-    enabled: !isLoading || hasMessages,
+    enabled: (!isLoading && !showsLoadError) || hasMessages,
   })
 
   /**
@@ -715,6 +754,18 @@ export function MothershipChat({
     }
     return out
   }, [messages])
+
+  /**
+   * The message each reply is timed from: the one that opened its stream, not one that steered
+   * it midway. A turn automation opened has none, since its message is not when work began.
+   */
+  const startByIndex = useMemo(() => {
+    const byId = new Map(messages.map((message) => [message.id, message]))
+    return messages.map((message, index) => {
+      const opener = (message.streamId && byId.get(message.streamId)) || precedingUserByIndex[index]
+      return opener?.role === 'user' && !opener.origin ? opener : undefined
+    })
+  }, [messages, precedingUserByIndex])
 
   /**
    * Pairs each assistant question/credential card with the user message that
@@ -830,7 +881,7 @@ export function MothershipChat({
     release: releaseAutoScroll,
     follow: followAutoScroll,
     isAtLatest,
-  } = useAutoScroll(isStreamActive || lastRowAnimating, find.isOpen)
+  } = useAutoScroll(isSending || lastRowAnimating, find.isOpen)
   const setScrollElement = useCallback(
     (el: HTMLDivElement | null) => {
       scrollElementRef.current = el
@@ -844,7 +895,8 @@ export function MothershipChat({
    * option. Skips scroll compensation for the streaming last row: it starts
    * above the viewport but grows at its bottom edge, so the default dragged
    * the viewport down in lockstep with growth even after the user scrolled
-   * away. Other rows keep the library default.
+   * away; its run header holds the reading position itself. Other rows keep the library
+   * default.
    */
   virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) =>
     item.index !== lastIndex && item.start < (instance.scrollElement?.scrollTop ?? 0)
@@ -939,7 +991,7 @@ export function MothershipChat({
 
   /** Quotes attach to the default composer; a surface that brings its own composer opts out. */
   const { pendingQuote, clearPendingQuote, replyChipRef } = useQuoteSelection({
-    enabled: !composer && !isLoading,
+    enabled: !composer && !isLoading && !showsLoadError,
     sizerRef,
     scrollElementRef,
   })
@@ -1071,12 +1123,15 @@ export function MothershipChat({
         )}
         <div
           ref={setScrollElement}
+          data-transcript-scroller=''
           className={cn(styles.scrollContainer, scrollFadeClass, overflowFadeSizeClass)}
           {...scrollFadeAttributes(scrollEdges)}
           onCopy={handleCopy}
         >
           {isLoading && !hasMessages ? (
             <MothershipChatSkeleton layout={layout} />
+          ) : onRetryLoad && showsLoadError ? (
+            <ResourceLoadError message='Could not load this chat' onRetry={onRetryLoad} />
           ) : (
             <div
               ref={sizerRef}
@@ -1130,9 +1185,10 @@ export function MothershipChat({
                         ) : (
                           <UserMessageRow
                             content={msg.content}
+                            sentAt={getMessageTime(msg)}
                             contexts={msg.contexts}
                             attachments={msg.attachments}
-                            rowClassName={cn(styles.userRow, styles.rowGap)}
+                            rowClassName={cn('group/msg', styles.userRow)}
                             bubbleClassName={styles.userBubble}
                             attachmentWidthClassName={styles.attachmentWidth}
                             messageIndexById={messageIndexById}
@@ -1145,6 +1201,7 @@ export function MothershipChat({
                           prepareContentForCopy={prepareContentForCopy}
                           isStreaming={isLast && msg.id === streamingMessageId}
                           isLast={isLast}
+                          startedAt={getMessageTime(startByIndex[index])}
                           precedingUserContent={precedingUserByIndex[index]?.content}
                           requestMode={precedingUserByIndex[index]?.requestMode}
                           questionAnswers={interactionPairing.answersByIndex[index]}
@@ -1205,6 +1262,7 @@ export function MothershipChat({
               onCancelEdit={onCancelQueueEdit}
             />
             {!isLoading &&
+              !showsLoadError &&
               (composer ?? (
                 <UserInput
                   key={composerKey ?? draftScopeKey}
@@ -1215,7 +1273,7 @@ export function MothershipChat({
                   resourceActions={composerResourceActions}
                   toolbarActions={composerToolbarActions}
                   modelSelectorOptions={composerModelSelectorOptions}
-                  isSending={isStreamActive}
+                  isSending={isSending}
                   onStopGeneration={onStopGeneration}
                   isInitialView={false}
                   onSendQueuedHead={handleSendQueuedHead}

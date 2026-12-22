@@ -1,3 +1,4 @@
+import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import { RETIRED_BROWSER_REQUEST_TAKEOVER_ID } from '@/lib/mothership/tools/retired-tools'
 import {
   collectGroupTools,
@@ -12,13 +13,19 @@ import type {
 import { needsToolInput } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-interactions'
 import { type ToolCallData, ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
 
+/** An answered wait: its card recaps what the user typed to answer it, which no message row shows. */
+function isAnsweredWait(tool: ToolCallData): boolean {
+  return tool.toolName === WAIT_FOR_USER_TOOL && tool.status === ToolCallStatus.success
+}
+
 /** Keep answers and interactions in the transcript, outside collapsible tool history. */
 function isStandaloneItem(item: AgentGroupItem, standaloneToolIds?: ReadonlySet<string>): boolean {
   return (
     item.type !== 'tool' ||
     standaloneToolIds?.has(item.data.id) ||
     needsToolInput(item.data) ||
-    item.data.toolName === RETIRED_BROWSER_REQUEST_TAKEOVER_ID
+    item.data.toolName === RETIRED_BROWSER_REQUEST_TAKEOVER_ID ||
+    isAnsweredWait(item.data)
   )
 }
 
@@ -27,6 +34,7 @@ function canHoldIndicator(tool: ToolCallData, standaloneToolIds?: ReadonlySet<st
   return (
     !standaloneToolIds?.has(tool.id) &&
     !needsToolInput(tool) &&
+    !isAnsweredWait(tool) &&
     tool.toolName !== RETIRED_BROWSER_REQUEST_TAKEOVER_ID
   )
 }
@@ -63,6 +71,36 @@ export function splitMainLane(
     entries.push({ type: 'item', item, index })
   }
   return entries
+}
+
+/**
+ * Moves nested approvals, receipts and answers out of their agents' collapsible history into `lifted`;
+ * `includeOwn` also takes the ones at this level, which the main lane places itself.
+ */
+export function liftNestedActions(
+  items: AgentGroupItem[],
+  ids: ReadonlySet<string>,
+  includeOwn: boolean,
+  lifted: ToolCallData[]
+): AgentGroupItem[] {
+  return items.flatMap((item): AgentGroupItem[] => {
+    if (
+      item.type === 'tool' &&
+      includeOwn &&
+      (ids.has(item.data.id) || isAnsweredWait(item.data))
+    ) {
+      lifted.push(item.data)
+      return []
+    }
+    if (item.type === 'agent_group')
+      return [
+        {
+          ...item,
+          group: { ...item.group, items: liftNestedActions(item.group.items, ids, true, lifted) },
+        },
+      ]
+    return [item]
+  })
 }
 
 export interface ActiveBrowserTakeover {
@@ -113,7 +151,7 @@ export function hasPendingInteraction(
 }
 
 /** The lane, or a lane nested in it, is waiting on the user rather than on work. */
-function isLaneAwaitingUser(
+export function isLaneAwaitingUser(
   items: AgentGroupItem[],
   reviewedToolIds?: ReadonlySet<string>
 ): boolean {
@@ -210,7 +248,7 @@ export interface TurnLane extends Pick<NestedAgentGroup, 'error' | 'isDelegating
   items: AgentGroupItem[]
 }
 
-/** The thinking row stays hidden while a lane shows a live indicator or waits on the user. */
+/** A lane shows a live indicator or waits on the user, so the turn's wait has an owner. */
 export function ownsTurnWait({ isAwaitingUser, byLane }: TurnLiveIndicators): boolean {
   return isAwaitingUser || byLane.size > 0
 }
@@ -226,8 +264,10 @@ export interface TurnLiveIndicators {
  * The live indicators of a turn. This is the single owner of the rule:
  *
  * - One live indicator per active lane. The turn-level thinking row shows only
- *   when no lane has a live indicator and the turn is not waiting on the user.
- *   Once the stream finishes, nothing shimmers.
+ *   when no lane has a live indicator and the turn is not waiting on the user,
+ *   or when the live step is not the last thing on screen: its run header is
+ *   closed, or text already sits below it. Once the stream finishes, nothing
+ *   shimmers.
  * - Within a lane there is at most one current live call: the newest running
  *   call anywhere in the lane, across all of its runs and the lanes nested in
  *   it. With none running and the lane open, the latest call of its trailing

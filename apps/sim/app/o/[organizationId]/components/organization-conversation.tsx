@@ -45,6 +45,7 @@ import {
   getMothershipUseChatOptions,
   useChat,
 } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
+import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import {
   useChatResourcePanel,
   useResourcePanelController,
@@ -324,18 +325,15 @@ function OrganizationConversationContent({
       fileAttachments,
     })
   }, [draftKey, files.attachedFiles])
-  useEffect(() => {
-    if (chat.error) toast.error(chat.error)
-  }, [chat.error])
+  useChatErrorToast({ error: chat.error })
   const { recordQuery } = useSearchHistoryActions()
   const { sendMessage } = chat
   const { mutate: markRead } = useMarkMothershipChatRead({ organizationId: organization.id })
   const firstName = userName?.split(' ')[0] ?? ''
 
   useEffect(() => {
-    if (active && chat.resolvedChatId && !chat.isSending && !chat.isReconnecting)
-      markRead(chat.resolvedChatId)
-  }, [active, chat.resolvedChatId, chat.isSending, chat.isReconnecting, markRead])
+    if (active && chat.resolvedChatId && !chat.isSending) markRead(chat.resolvedChatId)
+  }, [active, chat.resolvedChatId, chat.isSending, markRead])
 
   const consumedSummary = useRef<string | null>(null)
   useEffect(() => {
@@ -485,7 +483,7 @@ function OrganizationConversationContent({
       }}
       files={files}
       isInitialView={!hasChat}
-      isSending={chat.isSending || chat.isReconnecting}
+      isSending={chat.isSending}
       onChange={setDraft}
       onSubmit={submit}
       onSendQueuedHead={() => {
@@ -527,8 +525,8 @@ function OrganizationConversationContent({
             SearchConnectionComponent={SearchIntegrationConnection}
             messages={chat.messages}
             isSending={chat.isSending}
-            isReconnecting={chat.isReconnecting}
             isLoading={Boolean(chatId) && !chat.messages.length && chat.isChatHistoryPending}
+            onRetryLoad={chat.retryChatHistory}
             onSubmit={send}
             onStopGeneration={() => {
               void chat.stopGeneration()

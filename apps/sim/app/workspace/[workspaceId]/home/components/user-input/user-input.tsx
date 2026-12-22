@@ -32,6 +32,7 @@ import {
   SendButton,
   usePromptEditor,
 } from '@/app/workspace/[workspaceId]/home/components/user-input/components'
+import { COMPOSER_FRAME_CLASSES } from '@/app/workspace/[workspaceId]/home/components/user-input/components/constants'
 import { InputToolbar } from '@/app/workspace/[workspaceId]/home/components/user-input/components/input-toolbar'
 import type { ModelSelectorOptions } from '@/app/workspace/[workspaceId]/home/components/user-input/components/model-selector'
 import { usePromptHistory } from '@/app/workspace/[workspaceId]/home/components/user-input/hooks/use-prompt-history'
@@ -652,9 +653,9 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         }
       }}
       className={cn(
-        'relative z-10 mx-auto w-full max-w-chat cursor-text rounded-2xl border border-[var(--border-1)] bg-[var(--white)] px-2.5 py-2 dark:bg-[var(--surface-4)]',
-        inter.className,
-        isInitialView && 'shadow-ambient'
+        'relative z-10 mx-auto w-full max-w-chat cursor-text',
+        COMPOSER_FRAME_CLASSES,
+        inter.className
       )}
       aria-busy={preparingSubmission || undefined}
       inert={preparingSubmission}
@@ -682,10 +683,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         onSubmit={handleEnterSubmit}
         onArrowUpOnEmpty={handleArrowUpOnEmpty}
         onNavigateHistory={hasAdditionalAttachments ? undefined : history.navigate}
-        className={cn(
-          'max-h-[200px] max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))]',
-          isInitialView && 'min-h-[56px] max-md:min-h-0'
-        )}
+        className='max-h-[200px] min-h-[53px] max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))] max-md:min-h-0 md:pointer-fine:min-h-[45px]'
       />
 
       <InputToolbar
