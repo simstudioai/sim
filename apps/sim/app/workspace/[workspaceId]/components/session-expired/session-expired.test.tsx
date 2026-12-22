@@ -43,6 +43,7 @@ describe('SessionExpired', () => {
   }
 
   beforeEach(() => {
+    vi.useFakeTimers()
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('location', { assign })
     assign.mockClear()
@@ -58,7 +59,10 @@ describe('SessionExpired', () => {
     root = createRoot(container)
   })
 
-  afterEach(() => act(() => root.unmount()))
+  afterEach(() => {
+    act(() => root.unmount())
+    vi.useRealTimers()
+  })
 
   it('clears the previous person’s data and reloads once, keeping the new person signed in', async () => {
     await settleSession('person-a')
@@ -66,7 +70,8 @@ describe('SessionExpired', () => {
     await settleSession(null)
     await settleSession('person-b')
 
-    await vi.waitFor(() => expect(assign).toHaveBeenCalledTimes(1))
+    await act(async () => vi.advanceTimersByTimeAsync(0))
+    expect(assign).toHaveBeenCalledTimes(1)
     expect(assign).toHaveBeenCalledWith('/home')
     expect(localStorage.getItem('cached-by-previous-person')).toBeNull()
     expect(localStorage.getItem(RECENT_IMPERSONATIONS_STORAGE_KEY)).toBeNull()
@@ -84,7 +89,8 @@ describe('SessionExpired', () => {
       await settleSession(...before)
       await settleSession(...after)
 
-      await vi.waitFor(() => expect(assign).toHaveBeenCalledTimes(1))
+      await act(async () => vi.advanceTimersByTimeAsync(0))
+      expect(assign).toHaveBeenCalledTimes(1)
       expect(localStorage.getItem('cached-by-previous-person')).toBeNull()
       expect(localStorage.getItem(RECENT_IMPERSONATIONS_STORAGE_KEY)).toBe('["person@sim.test"]')
       expect(mockSignOut).not.toHaveBeenCalled()
@@ -103,20 +109,15 @@ describe('SessionExpired', () => {
   ])(
     'still reloads when clearing %s, and again on request if the reload was cancelled',
     async (_failure, breakClearing) => {
-      vi.useFakeTimers()
-      try {
-        breakClearing()
-        await settleSession('person-a')
-        await settleSession('person-b')
-        await vi.advanceTimersByTimeAsync(3000)
-        expect(assign).toHaveBeenCalledTimes(1)
+      breakClearing()
+      await settleSession('person-a')
+      await settleSession('person-b')
+      await act(async () => vi.advanceTimersByTimeAsync(3000))
+      expect(assign).toHaveBeenCalledTimes(1)
 
-        await act(async () => container.querySelector('button')?.click())
-        await vi.advanceTimersByTimeAsync(3000)
-        expect(assign).toHaveBeenCalledTimes(2)
-      } finally {
-        vi.useRealTimers()
-      }
+      await act(async () => container.querySelector('button')?.click())
+      await act(async () => vi.advanceTimersByTimeAsync(3000))
+      expect(assign).toHaveBeenCalledTimes(2)
     }
   )
 
