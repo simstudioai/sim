@@ -284,6 +284,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
                 actions={
                   <Chip
                     className={DESTRUCTIVE_HOVER_CLASS}
+                    aria-label={`Revoke token ${credential.tokenPrefix}…`}
                     onClick={() => setPendingRevokeId(credential.id)}
                   >
                     Revoke

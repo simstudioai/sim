@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipDropdown, ChipTag } from '@sim/emcn'
+import { ChipConfirmModal, ChipDropdown, ChipTag, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/predicates'
+import { getErrorMessage } from '@sim/utils/errors'
 import {
   organizationRoleLockReason,
   type OrgRole,
@@ -304,10 +305,14 @@ export function useWorkspaceInvitationActions(organizationId: string) {
   const actions = (invitationId: string, workspaceId: string, email: string): RowAction[] => [
     {
       label: 'Resend invite',
+      disabled: resendInvitation.isPending,
       onSelect: () =>
-        resendInvitation
-          .mutateAsync({ invitationId, workspaceId })
-          .catch((error) => logger.error('Failed to resend invitation', { error })),
+        resendInvitation.mutateAsync({ invitationId, workspaceId }).catch((error) => {
+          logger.error('Failed to resend invitation', { error })
+          toast.error("Couldn't resend invite", {
+            description: getErrorMessage(error, 'Please try again in a moment.'),
+          })
+        }),
     },
     {
       label: 'Withdraw invite',
@@ -341,7 +346,12 @@ export function useWorkspaceInvitationActions(organizationId: string) {
               organizationId,
             })
             .then(() => setPending(null))
-            .catch((error) => logger.error('Failed to withdraw invitation', { error }))
+            .catch((error) => {
+              logger.error('Failed to withdraw invitation', { error })
+              toast.error("Couldn't withdraw invite", {
+                description: getErrorMessage(error, 'Please try again in a moment.'),
+              })
+            })
         },
       }}
     />
@@ -360,6 +370,7 @@ export function useOrganizationInvitationActions(organizationId: string) {
   const actions = (invitationId: string, email: string): RowAction[] => [
     {
       label: 'Resend invite',
+      disabled: resendInvitation.isPending,
       onSelect: () =>
         resendInvitation
           .mutateAsync({ invitationId, orgId: organizationId })

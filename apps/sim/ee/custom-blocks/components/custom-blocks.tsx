@@ -120,33 +120,26 @@ export function CustomBlocks() {
           : []
       }
     >
-      {blocks.length > 0 && filtered.length === 0 ? (
-        <SettingsEmptyState variant='inline'>
-          No blocks found matching "{searchTerm}"
-        </SettingsEmptyState>
-      ) : (
-        <SettingsList title={`Blocks (${blocks.length})`} empty='No custom blocks yet'>
-          {filtered.map((cb) => {
-            const Icon = getCustomBlockIcon(cb.iconUrl)
-            const rowProps = {
-              leading: <Icon />,
-              title: cb.name,
-              detail: cb.description || undefined,
-              textMetadata: !cb.enabled ? <ChipTag variant='gray'>Disabled</ChipTag> : undefined,
-              density: 'comfortable' as const,
-            }
-            return canAdmin ? (
-              <ActivityRow
-                key={cb.id}
-                {...rowProps}
-                onOpen={() => void setSelectedBlockId(cb.id)}
-              />
-            ) : (
-              <ActivityRow key={cb.id} {...rowProps} readOnly />
-            )
-          })}
-        </SettingsList>
-      )}
+      <SettingsList
+        title={`Blocks (${blocks.length})`}
+        empty={searchTerm ? `No blocks found matching "${searchTerm}"` : 'No custom blocks yet'}
+      >
+        {filtered.map((cb) => {
+          const Icon = getCustomBlockIcon(cb.iconUrl)
+          const rowProps = {
+            leading: <Icon />,
+            title: cb.name,
+            detail: cb.description || undefined,
+            textMetadata: !cb.enabled ? <ChipTag variant='gray'>Disabled</ChipTag> : undefined,
+            density: 'comfortable' as const,
+          }
+          return canAdmin ? (
+            <ActivityRow key={cb.id} {...rowProps} onOpen={() => void setSelectedBlockId(cb.id)} />
+          ) : (
+            <ActivityRow key={cb.id} {...rowProps} readOnly />
+          )
+        })}
+      </SettingsList>
     </SettingsPanel>
   )
 }

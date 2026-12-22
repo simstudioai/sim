@@ -75,10 +75,7 @@ interface ServerRowProps {
   onViewDetails: () => void
 }
 
-/**
- * A server's row, built by a plain call rather than as a component so the list sees an
- * `ActivityRow` child and renders its `<ul>`.
- */
+/** A server's row in the servers list: opens the server's details. */
 function serverRow({
   server,
   tools,

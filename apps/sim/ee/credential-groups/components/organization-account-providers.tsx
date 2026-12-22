@@ -277,6 +277,7 @@ export function OrganizationAccountProviders({
                 <>
                   <Chip
                     className={DESTRUCTIVE_HOVER_CLASS}
+                    aria-label={`Remove ${name}`}
                     disabled={pending}
                     onClick={() => {
                       update.reset()

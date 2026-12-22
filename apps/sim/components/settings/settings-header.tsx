@@ -20,6 +20,13 @@ import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 /**
+ * A destructive chip outside a dialog footer rests quiet and turns red only on hover. The
+ * chip's label and icon set their own ink, so the hover recolors its descendants.
+ */
+export const DESTRUCTIVE_HOVER_CLASS =
+  'hover-hover:bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] hover-hover:[&_*]:text-[var(--text-error)]'
+
+/**
  * A collapsed desktop sidebar removes the content shell's 8px top gutter and the
  * pane's 1px border. Top-level settings headers have no left-side control to keep
  * clear of the traffic lights, so they reserve only those missing 9px instead of
@@ -27,13 +34,6 @@ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : us
  * window-relative height as the expanded layout. Detail headers with a Back
  * control retain the full lane inset.
  */
-/**
- * A destructive chip outside a dialog footer rests quiet and turns red only on hover. The
- * chip's label and icon set their own ink, so the hover recolors its descendants.
- */
-export const DESTRUCTIVE_HOVER_CLASS =
-  'hover-hover:bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] hover-hover:[&_*]:text-[var(--text-error)]'
-
 const COLLAPSED_DESKTOP_TOP_LEVEL_INSET =
   '[[data-sim-desktop-title-bar=inset]_[data-sidebar-collapsed]_&]:[--workspace-content-title-bar-inset:9px]'
 
@@ -175,6 +175,8 @@ interface SettingsActionChipProps {
   /** Overrides `action.onPrefetch`, same reason. */
   onPrefetch?: () => void
   mobileIconOnly?: boolean
+  /** Names the chip when its text repeats on every row, such as `Disconnect, Marketing`. */
+  'aria-label'?: string
 }
 
 /**
@@ -188,9 +190,11 @@ export function SettingsActionChip({
   onSelect = action.onSelect,
   onPrefetch = action.onPrefetch,
   mobileIconOnly,
+  'aria-label': ariaLabel,
 }: SettingsActionChipProps) {
   const chip = (
     <Chip
+      aria-label={ariaLabel}
       active={action.active}
       leftIcon={action.icon}
       mobileIconOnly={mobileIconOnly}

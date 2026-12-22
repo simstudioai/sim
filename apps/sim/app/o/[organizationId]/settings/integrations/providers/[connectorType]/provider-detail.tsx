@@ -205,44 +205,45 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
           variant='inline'
         />
       )}
-      {sources.isError && !sources.isFetchNextPageError ? (
-        <SettingsQueryErrorState
-          error={sources.error}
-          fallback='Could not load connections'
-          isRetrying={sources.isFetching}
-          onRetry={() => void sources.refetch()}
-          variant='inline'
-        />
-      ) : sources.isPending ? (
-        <SettingsEmptyState variant='inline'>Loading connections</SettingsEmptyState>
-      ) : (
-        <>
-          {sourceSearch && connections.length === 0 && !sources.hasNextPage ? (
-            <SettingsEmptyState variant='inline'>No matching connections</SettingsEmptyState>
-          ) : (
-            <SettingsList
-              title='Connections'
-              empty={
-                unavailable
+      <SettingsList
+        title='Connections'
+        empty={
+          sources.isPending
+            ? 'Loading connections'
+            : sources.hasNextPage
+              ? ''
+              : sourceSearch
+                ? 'No matching connections'
+                : unavailable
                   ? `${meta.name} must be configured for this deployment before you can add a connection.`
                   : !approved
                     ? 'Activate this integration to add a connection.'
                     : labels.empty
-              }
-            >
-              {connections.map((source) => (
-                <ActivityRow
-                  key={source.connectorId}
-                  density='comfortable'
-                  title={source.sourceDescription || meta.name}
-                  detail={!approved ? 'Unavailable' : !source.enabled ? 'Paused' : undefined}
-                  href={organizationRoutes(organization.id).searchSource(source.connectorId)}
-                />
-              ))}
-            </SettingsList>
-          )}
-          <SettingsListPagination {...sources} fallback='Could not load more connections' />
-        </>
+        }
+        status={
+          sources.isError && !sources.isFetchNextPageError ? (
+            <SettingsQueryErrorState
+              error={sources.error}
+              fallback='Could not load connections'
+              isRetrying={sources.isFetching}
+              onRetry={() => void sources.refetch()}
+              variant='inline'
+            />
+          ) : undefined
+        }
+      >
+        {connections.map((source) => (
+          <ActivityRow
+            key={source.connectorId}
+            density='comfortable'
+            title={source.sourceDescription || meta.name}
+            detail={!approved ? 'Unavailable' : !source.enabled ? 'Paused' : undefined}
+            href={organizationRoutes(organization.id).searchSource(source.connectorId)}
+          />
+        ))}
+      </SettingsList>
+      {!sources.isPending && !(sources.isError && !sources.isFetchNextPageError) && (
+        <SettingsListPagination {...sources} fallback='Could not load more connections' />
       )}
     </SettingsPanel>
   )

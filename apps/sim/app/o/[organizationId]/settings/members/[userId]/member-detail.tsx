@@ -375,25 +375,24 @@ interface PersonalGrantsProps {
 function PersonalGrants({ organizationId, userId, accessHref }: PersonalGrantsProps) {
   const router = useRouter()
   const grants = useAccessGrants(organizationId, userId)
-  if (grants.isError)
-    return (
-      <SettingsQueryErrorState
-        error={grants.error}
-        fallback='Failed to load personal grants'
-        isRetrying={grants.isFetching}
-        onRetry={() => void grants.refetch()}
-        variant='inline'
-      />
-    )
-  if (!grants.data)
-    return <SettingsEmptyState variant='inline'>Loading personal grants...</SettingsEmptyState>
   return (
     <SettingsList
-      title={`Personal grants (${grants.data.length})`}
-      empty='No personal grants'
+      title={grants.data ? `Personal grants (${grants.data.length})` : 'Personal grants'}
+      empty={grants.data ? 'No personal grants' : 'Loading personal grants...'}
       actions={<ChipLink href={accessHref}>Check access</ChipLink>}
+      status={
+        grants.isError ? (
+          <SettingsQueryErrorState
+            error={grants.error}
+            fallback='Failed to load personal grants'
+            isRetrying={grants.isFetching}
+            onRetry={() => void grants.refetch()}
+            variant='inline'
+          />
+        ) : undefined
+      }
     >
-      {grants.data.length > 0 && (
+      {grants.data && grants.data.length > 0 && (
         <GrantRows
           grants={grants.data}
           onOpen={(grantId) =>
