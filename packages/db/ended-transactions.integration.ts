@@ -1,5 +1,4 @@
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
-import { sleep } from '@sim/utils/helpers'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres, { type Sql } from 'postgres'
@@ -29,26 +28,62 @@ describe('queries through an ended transaction', () => {
     await client.end({ timeout: 1 })
   })
 
+  /** Runs a query now and settles with its error, or `'ran'`. */
+  const outcome = (query: PromiseLike<unknown>): Promise<unknown> =>
+    Promise.resolve(query).then(
+      () => 'ran',
+      (error) => error
+    )
+
+  /** Waits until `query` has failed and the transaction has seen it, so it has ended. */
+  const afterFailure = async (query: Promise<unknown>) => {
+    await query.catch(() => undefined)
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+
   const written = async () =>
     (await db.execute<{ n: number }>(sql`SELECT n FROM written ORDER BY n`)).map((row) => row.n)
 
   it('refuses a write a branch issues after its sibling failed and the transaction rolled back', async () => {
     let late: Promise<unknown> | undefined
     const transaction = db.transaction(async (tx) => {
+      const failing = tx.execute(sql`SELECT 1 / 0`).then(() => undefined)
       await Promise.all([
-        tx.execute(sql`SELECT 1 / 0`),
+        failing,
         (async () => {
-          await sleep(100)
-          late = tx.execute(sql`INSERT INTO written VALUES (1)`).then(
-            () => 'ran',
-            (error) => error
-          )
+          await afterFailure(failing)
+          late = outcome(tx.execute(sql`INSERT INTO written VALUES (1)`))
         })(),
       ])
     })
 
     await expect(transaction).rejects.toThrow()
-    await sleep(200)
+    await afterFailure(Promise.resolve())
+    expect(await late).toMatchObject({ cause: { code: 'UNSAFE_TRANSACTION' } })
+    await expect(written()).resolves.toEqual([])
+  })
+
+  it('refuses a write from a savepoint still running when its transaction rolled back', async () => {
+    let late: Promise<unknown> | undefined
+    const transaction = db.transaction(async (tx) => {
+      let savepointOpened = () => {}
+      const opened = new Promise<void>((resolve) => {
+        savepointOpened = resolve
+      })
+      const failing = opened.then(() => tx.execute(sql`SELECT 1 / 0`).then(() => undefined))
+      await Promise.all([
+        failing,
+        tx.transaction(async (inner) => {
+          savepointOpened()
+          await afterFailure(failing)
+          late = outcome(inner.execute(sql`INSERT INTO written VALUES (1)`))
+          await late
+        }),
+      ])
+    })
+
+    await expect(transaction).rejects.toThrow()
+    await afterFailure(Promise.resolve())
     expect(await late).toMatchObject({ cause: { code: 'UNSAFE_TRANSACTION' } })
     await expect(written()).resolves.toEqual([])
   })
@@ -60,7 +95,9 @@ describe('queries through an ended transaction', () => {
       await tx.execute(sql`INSERT INTO written VALUES (1)`)
     })
 
-    await expect(kept?.execute(sql`INSERT INTO written VALUES (2)`)).rejects.toMatchObject({
+    expect(
+      await outcome(kept?.execute(sql`INSERT INTO written VALUES (2)`) ?? 'none')
+    ).toMatchObject({
       cause: { code: 'UNSAFE_TRANSACTION' },
     })
     await expect(written()).resolves.toEqual([1])
@@ -73,9 +110,7 @@ describe('queries through an ended transaction', () => {
       await tx.transaction(async (inner) => {
         savepoint = inner
       })
-      refused = await savepoint
-        ?.execute(sql`INSERT INTO written VALUES (1)`)
-        .catch((error) => error)
+      refused = await outcome(savepoint?.execute(sql`INSERT INTO written VALUES (1)`) ?? 'none')
       await tx.execute(sql`INSERT INTO written VALUES (2)`)
     })
 

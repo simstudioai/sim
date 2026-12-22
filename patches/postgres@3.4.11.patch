@@ -59,10 +59,10 @@ index f4ee205eea..db872e9a7b 100644
  
      if (query)
 diff --git a/cf/src/index.js b/cf/src/index.js
-index c6ad64f7d9..3b753bbd2e 100644
+index c6ad64f7d9..84b7b16bea 100644
 --- a/cf/src/index.js
 +++ b/cf/src/index.js
-@@ -238,12 +238,13 @@ function Postgres(a, b) {
+@@ -238,45 +238,54 @@ function Postgres(a, b) {
      let savepoints = 0
        , connection
        , prepare = null
@@ -77,17 +77,20 @@ index c6ad64f7d9..3b753bbd2e 100644
        ])
      } catch (error) {
        throw error
-@@ -251,32 +252,38 @@ function Postgres(a, b) {
+     }
  
-     async function scope(c, fn, name) {
+-    async function scope(c, fn, name) {
++    async function scope(c, fn, name, parentEnded = () => false) {
        const sql = Sql(handler)
 +      // Closes the scope, so it outlives the scope's sql, which refuses queries once fn settles.
-+      const end = Sql(send)
++      // A savepoint's must not outlive its transaction, whose connection may serve another by then.
++      const end = Sql(q => parentEnded() ? q.reject(scopeEnded()) : send(q))
        sql.savepoint = savepoint
        sql.prepare = x => prepare = x.replace(/[^a-z0-9$-_. ]/gi)
        let uncaughtError
          , result
 +        , ended = false
++      const isEnded = () => ended || parentEnded()
  
        name && await sql`savepoint ${ sql(name) }`
        try {
@@ -121,14 +124,14 @@ index c6ad64f7d9..3b753bbd2e 100644
        }
  
        return result
-@@ -286,11 +293,25 @@ function Postgres(a, b) {
+@@ -286,11 +295,25 @@ function Postgres(a, b) {
            return savepoint(sql => sql.apply(sql, arguments))
  
          arguments.length === 1 && (fn = name, name = null)
 -        return scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''))
-+        return ended
++        return isEnded()
 +          ? Promise.reject(scopeEnded())
-+          : scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''))
++          : scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''), isEnded)
 +      }
 +
 +      function scopeEnded() {
@@ -136,7 +139,7 @@ index c6ad64f7d9..3b753bbd2e 100644
        }
  
        function handler(q) {
-+        if (ended)
++        if (isEnded())
 +          return q.reject(scopeEnded())
          q.catch(e => uncaughtError || (uncaughtError = e))
 +        send(q)
@@ -148,7 +151,7 @@ index c6ad64f7d9..3b753bbd2e 100644
          c.queue === full
            ? queries.push(q)
            : c.execute(q) || move(c, full)
-@@ -459,6 +480,7 @@ function parseOptions(a, b) {
+@@ -459,6 +482,7 @@ function parseOptions(a, b) {
      prepare         : true,
      debug           : false,
      fetch_types     : true,
@@ -217,10 +220,10 @@ index ed8e9a8e8c..ffb39a66ef 100644
  
      if (query)
 diff --git a/cjs/src/index.js b/cjs/src/index.js
-index d331a4b912..09e24ada67 100644
+index d331a4b912..15558df1a1 100644
 --- a/cjs/src/index.js
 +++ b/cjs/src/index.js
-@@ -237,12 +237,13 @@ function Postgres(a, b) {
+@@ -237,45 +237,54 @@ function Postgres(a, b) {
      let savepoints = 0
        , connection
        , prepare = null
@@ -235,17 +238,20 @@ index d331a4b912..09e24ada67 100644
        ])
      } catch (error) {
        throw error
-@@ -250,32 +251,38 @@ function Postgres(a, b) {
+     }
  
-     async function scope(c, fn, name) {
+-    async function scope(c, fn, name) {
++    async function scope(c, fn, name, parentEnded = () => false) {
        const sql = Sql(handler)
 +      // Closes the scope, so it outlives the scope's sql, which refuses queries once fn settles.
-+      const end = Sql(send)
++      // A savepoint's must not outlive its transaction, whose connection may serve another by then.
++      const end = Sql(q => parentEnded() ? q.reject(scopeEnded()) : send(q))
        sql.savepoint = savepoint
        sql.prepare = x => prepare = x.replace(/[^a-z0-9$-_. ]/gi)
        let uncaughtError
          , result
 +        , ended = false
++      const isEnded = () => ended || parentEnded()
  
        name && await sql`savepoint ${ sql(name) }`
        try {
@@ -279,14 +285,14 @@ index d331a4b912..09e24ada67 100644
        }
  
        return result
-@@ -285,11 +292,25 @@ function Postgres(a, b) {
+@@ -285,11 +294,25 @@ function Postgres(a, b) {
            return savepoint(sql => sql.apply(sql, arguments))
  
          arguments.length === 1 && (fn = name, name = null)
 -        return scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''))
-+        return ended
++        return isEnded()
 +          ? Promise.reject(scopeEnded())
-+          : scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''))
++          : scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''), isEnded)
 +      }
 +
 +      function scopeEnded() {
@@ -294,7 +300,7 @@ index d331a4b912..09e24ada67 100644
        }
  
        function handler(q) {
-+        if (ended)
++        if (isEnded())
 +          return q.reject(scopeEnded())
          q.catch(e => uncaughtError || (uncaughtError = e))
 +        send(q)
@@ -306,7 +312,7 @@ index d331a4b912..09e24ada67 100644
          c.queue === full
            ? queries.push(q)
            : c.execute(q) || move(c, full)
-@@ -458,6 +479,7 @@ function parseOptions(a, b) {
+@@ -458,6 +481,7 @@ function parseOptions(a, b) {
      prepare         : true,
      debug           : false,
      fetch_types     : true,
@@ -375,10 +381,10 @@ index bceefe8627..5f038b3793 100644
  
      if (query)
 diff --git a/src/index.js b/src/index.js
-index 734c595ad6..0e03d4ecb4 100644
+index 734c595ad6..d3b212ca22 100644
 --- a/src/index.js
 +++ b/src/index.js
-@@ -237,12 +237,13 @@ function Postgres(a, b) {
+@@ -237,45 +237,54 @@ function Postgres(a, b) {
      let savepoints = 0
        , connection
        , prepare = null
@@ -393,17 +399,20 @@ index 734c595ad6..0e03d4ecb4 100644
        ])
      } catch (error) {
        throw error
-@@ -250,32 +251,38 @@ function Postgres(a, b) {
+     }
  
-     async function scope(c, fn, name) {
+-    async function scope(c, fn, name) {
++    async function scope(c, fn, name, parentEnded = () => false) {
        const sql = Sql(handler)
 +      // Closes the scope, so it outlives the scope's sql, which refuses queries once fn settles.
-+      const end = Sql(send)
++      // A savepoint's must not outlive its transaction, whose connection may serve another by then.
++      const end = Sql(q => parentEnded() ? q.reject(scopeEnded()) : send(q))
        sql.savepoint = savepoint
        sql.prepare = x => prepare = x.replace(/[^a-z0-9$-_. ]/gi)
        let uncaughtError
          , result
 +        , ended = false
++      const isEnded = () => ended || parentEnded()
  
        name && await sql`savepoint ${ sql(name) }`
        try {
@@ -437,14 +446,14 @@ index 734c595ad6..0e03d4ecb4 100644
        }
  
        return result
-@@ -285,11 +292,25 @@ function Postgres(a, b) {
+@@ -285,11 +294,25 @@ function Postgres(a, b) {
            return savepoint(sql => sql.apply(sql, arguments))
  
          arguments.length === 1 && (fn = name, name = null)
 -        return scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''))
-+        return ended
++        return isEnded()
 +          ? Promise.reject(scopeEnded())
-+          : scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''))
++          : scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''), isEnded)
 +      }
 +
 +      function scopeEnded() {
@@ -452,7 +461,7 @@ index 734c595ad6..0e03d4ecb4 100644
        }
  
        function handler(q) {
-+        if (ended)
++        if (isEnded())
 +          return q.reject(scopeEnded())
          q.catch(e => uncaughtError || (uncaughtError = e))
 +        send(q)
@@ -464,7 +473,7 @@ index 734c595ad6..0e03d4ecb4 100644
          c.queue === full
            ? queries.push(q)
            : c.execute(q) || move(c, full)
-@@ -458,6 +479,7 @@ function parseOptions(a, b) {
+@@ -458,6 +481,7 @@ function parseOptions(a, b) {
      prepare         : true,
      debug           : false,
      fetch_types     : true,
@@ -472,3 +481,21 @@ index 734c595ad6..0e03d4ecb4 100644
      publications    : 'alltables',
      target_session_attrs: null
    }
+diff --git a/types/index.d.ts b/types/index.d.ts
+index 13c3432f76..b81ff7edc8 100644
+--- a/types/index.d.ts
++++ b/types/index.d.ts
+@@ -113,6 +113,13 @@ interface BaseOptions<T extends Record<string, postgres.PostgresType>> {
+    * @default true
+    */
+   fetch_types: boolean;
++  /**
++   * Whether an unprepared `unsafe()` query with parameters is described before it runs, which costs a
++   * second round trip. Off, its parameters are sent as text, typed only by their JavaScript type; one
++   * whose parameters include an array of no known element type is still described.
++   * @default true
++   */
++  describe_unsafe: boolean;
+   /**
+    * Publications to subscribe to (only relevant when calling `sql.subscribe()`)
+    * @default 'alltables'
