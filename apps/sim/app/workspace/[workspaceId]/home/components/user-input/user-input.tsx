@@ -21,7 +21,7 @@ import {
   toast,
   Tooltip,
 } from '@sim/emcn'
-import { Paperclip, Plus, Search, Slash } from '@sim/emcn/icons'
+import { Paperclip, Plus, Slash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
 import {
@@ -33,7 +33,6 @@ import { MOTHERSHIP_ADD_CONTEXT_EVENT } from '@/lib/mothership/events'
 import { SIM_RESOURCE_DRAG_TYPE, SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
 import { ASSISTANT_IMAGE_ACCEPT_ATTRIBUTE } from '@/lib/uploads/shared/assistant-images'
 import { MOTHERSHIP_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
-import { SearchInputBar } from '@/app/o/[organizationId]/components/search-input-bar'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import {
   AnimatedPlaceholderEffect,
@@ -80,12 +79,6 @@ interface UserInputProps {
    * workspace, where the route's workspace is used.
    */
   organizationId?: string
-  /**
-   * `chat` is the boxed composer with the editor above its toolbar; `search` is the
-   * single-line Search bar that grows into a box when the text or attachments need room.
-   * @default 'chat'
-   */
-  variant?: 'chat' | 'search'
   fileDropTarget?: React.RefObject<HTMLElement | null>
   attachments?: React.ReactNode
   resourceActions?: React.ReactNode
@@ -153,14 +146,13 @@ function hasResourceDrag(event: React.DragEvent): boolean {
 }
 
 /**
- * The one composer for workspace and organization chat and Search: the {@link PromptEditor}
+ * The one composer for workspace and organization chat: the {@link PromptEditor}
  * editing core wrapped with file attachments (browse, drag-drop, paste), voice input, draft
  * persistence, prompt history, queued-message recall, and the send/stop button.
  */
 const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserInput(
   {
     organizationId,
-    variant = 'chat',
     fileDropTarget,
     attachments,
     resourceActions,
@@ -183,7 +175,6 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
   const { workspaceId: routeWorkspaceId } = useParams<{ workspaceId?: string }>()
   const workspaceId = organizationId ? '' : (routeWorkspaceId ?? '')
   const assistant = requestMode === 'assistant'
-  const searchBar = variant === 'search'
   const { navigateToSettings } = useSettingsNavigation()
   const { userId, onContextAdd, onContextRemove } = useChatSurface()
   // Server HTML cannot see the stored draft; hydration renders without it and the mount restore applies it.
@@ -718,7 +709,6 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
   const attachLabel = assistant ? 'Attach image' : 'Attach file'
   const leadingControls = (
     <>
-      {searchBar && <Search className='size-4 shrink-0 text-[var(--text-icon)]' />}
       {assistant ? (
         resourceActions && (
           <DropdownMenu>
@@ -741,19 +731,17 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
           <Tooltip.Content side='top'>Add resources</Tooltip.Content>
         </Tooltip.Root>
       )}
-      {!searchBar && (
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <Chip
-              shape='round'
-              leftIcon={Paperclip}
-              onClick={handleFileSelectStable}
-              aria-label={attachLabel}
-            />
-          </Tooltip.Trigger>
-          <Tooltip.Content side='top'>{attachLabel}</Tooltip.Content>
-        </Tooltip.Root>
-      )}
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>
+          <Chip
+            shape='round'
+            leftIcon={Paperclip}
+            onClick={handleFileSelectStable}
+            aria-label={attachLabel}
+          />
+        </Tooltip.Trigger>
+        <Tooltip.Content side='top'>{attachLabel}</Tooltip.Content>
+      </Tooltip.Root>
       {!assistant && (
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
@@ -801,9 +789,6 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
       onRemoveQuote={handleRemoveQuote}
     />
   )
-  const hasAttachedItems =
-    files.attachedFiles.length > 0 || quotes.length > 0 || Boolean(attachments)
-
   return (
     <div
       onClick={handleContainerClick}
@@ -815,11 +800,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
           composerOwnsFocusRef.current = false
         }
       }}
-      className={cn(
-        'relative z-10 mx-auto w-full max-w-chat cursor-text',
-        !searchBar &&
-          'rounded-[20px] border border-[var(--border)] bg-[var(--bg)] p-2.5 shadow-ambient'
-      )}
+      className='relative z-10 mx-auto w-full max-w-chat cursor-text rounded-[20px] border border-[var(--border)] bg-[var(--bg)] p-2.5 shadow-ambient'
       aria-busy={preparingSubmission || undefined}
       inert={preparingSubmission}
       onDragEnter={handleDragEnter}
@@ -827,57 +808,34 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
       onDragOver={handleContainerDragOver}
       onDrop={handleContainerDrop}
     >
-      {searchBar ? (
-        <SearchInputBar
-          floating={isInitialView}
-          attachments={hasAttachedItems ? attachedFilesList : undefined}
-          inputRef={textareaRef}
-          value={editor.value}
-          onChange={(text) => editor.setValue(text)}
-          onSubmit={handleEnterSubmit}
-          onPaste={editor.handlePaste}
-          onKeyDown={(event) =>
-            editor.handleKeyDown(event, {
-              onNavigateHistory: hasAdditionalAttachments ? undefined : history.navigate,
-              onArrowUpOnEmpty: handleArrowUpOnEmpty,
-            })
-          }
-          placeholder={isInitialView ? 'Ask about your sources' : 'Ask a follow-up'}
-          aria-label='Message'
-          leadingControls={leadingControls}
-          voiceControl={voiceControl}
-          submitControl={submitControl}
-        />
-      ) : (
-        <>
-          <AnimatedPlaceholderEffect
-            textareaRef={textareaRef}
-            isInitialView={isInitialView && !assistant}
-          />
-          {attachedFilesList}
-          <PromptEditor
-            editor={editor}
-            resourceActions={resourceActions}
-            aria-label='Message'
-            placeholder='Ask Sim to '
-            onSubmit={handleEnterSubmit}
-            onArrowUpOnEmpty={handleArrowUpOnEmpty}
-            onNavigateHistory={hasAdditionalAttachments ? undefined : history.navigate}
-            className={cn(
-              'max-h-[200px] max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))]',
-              isInitialView && 'min-h-10 max-md:min-h-0'
-            )}
-          />
-          <InputToolbar
-            plan={requestMode === 'plan'}
-            showModelSelector={!assistant}
-            modelSelectorOptions={modelSelectorOptions}
-            leadingControls={leadingControls}
-            voiceControl={voiceControl}
-            submitControl={submitControl}
-          />
-        </>
-      )}
+      <AnimatedPlaceholderEffect
+        textareaRef={textareaRef}
+        isInitialView={isInitialView && !assistant}
+      />
+      {attachedFilesList}
+      <PromptEditor
+        editor={editor}
+        resourceActions={resourceActions}
+        aria-label='Message'
+        placeholder={
+          assistant ? (isInitialView ? 'Ask about your sources' : 'Ask a follow-up') : 'Ask Sim to '
+        }
+        onSubmit={handleEnterSubmit}
+        onArrowUpOnEmpty={handleArrowUpOnEmpty}
+        onNavigateHistory={hasAdditionalAttachments ? undefined : history.navigate}
+        className={cn(
+          'max-h-[200px] max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))]',
+          isInitialView && 'min-h-10 max-md:min-h-0'
+        )}
+      />
+      <InputToolbar
+        plan={requestMode === 'plan'}
+        showModelSelector={!assistant}
+        modelSelectorOptions={modelSelectorOptions}
+        leadingControls={leadingControls}
+        voiceControl={voiceControl}
+        submitControl={submitControl}
+      />
 
       <input
         ref={files.fileInputRef}

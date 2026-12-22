@@ -1,12 +1,4 @@
-import {
-  type ClipboardEventHandler,
-  type KeyboardEventHandler,
-  type ReactNode,
-  type RefObject,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import { cn } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { PROMPT_TEXT_CLASSES } from '@/app/workspace/[workspaceId]/home/components/user-input/components/constants'
@@ -19,42 +11,31 @@ interface SearchInputBarProps {
   disabled?: boolean
   onChange: (value: string) => void
   onSubmit: () => void
-  onPaste?: ClipboardEventHandler<HTMLTextAreaElement>
-  onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>
   placeholder?: string
   'aria-label'?: string
   leadingControls?: ReactNode
-  attachments?: ReactNode
-  selectionControl?: ReactNode
   voiceControl?: ReactNode
   submitControl: ReactNode
-  floating?: boolean
 }
 
-/** Canonical Search bar shared by raw search and conversational Search. */
+/** The Search field: one line that grows into a box when the text needs room. */
 export function SearchInputBar({
   leadingControls,
-  attachments,
   inputRef,
   value,
   disabled = false,
   onChange,
   onSubmit,
-  onPaste,
-  onKeyDown,
   placeholder = 'Search your sources',
   'aria-label': ariaLabel = 'Search your sources',
-  selectionControl,
   voiceControl,
   submitControl,
-  floating = false,
 }: SearchInputBarProps) {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const leadingRef = useRef<HTMLDivElement>(null)
   const trailingRef = useRef<HTMLDivElement>(null)
   const textMeasureRef = useRef<HTMLSpanElement>(null)
   const [expanded, setExpanded] = useState(value.includes('\n'))
-  const hasAttachments = Boolean(attachments)
 
   /**
    * Measure against the compact width so expanding the field cannot cause a wrap/collapse loop.
@@ -93,17 +74,13 @@ export function SearchInputBar({
     const observer = new ResizeObserver(() => measureRef.current())
     for (const element of elements) if (element) observer.observe(element)
     return () => observer.disconnect()
-  }, [hasAttachments])
+  }, [])
 
   return (
     <div
       ref={scrollerRef}
-      className={cn(
-        'relative min-h-[46px] w-full rounded-[20px] border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2',
-        floating && 'shadow-ambient'
-      )}
+      className='relative min-h-[46px] w-full rounded-[20px] border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2 shadow-ambient'
     >
-      {attachments}
       <InputToolbar
         leadingRef={leadingRef}
         trailingRef={trailingRef}
@@ -111,29 +88,24 @@ export function SearchInputBar({
           leadingControls ?? <Search className='size-4 shrink-0 text-[var(--text-icon)]' />
         }
         showModelSelector={false}
-        selectionControl={selectionControl}
         voiceControl={voiceControl}
         submitControl={submitControl}
-        expanded={hasAttachments || expanded}
+        expanded={expanded}
         editor={
           <GrowingTextarea
             inputRef={inputRef}
             scrollerRef={scrollerRef}
             value={value}
             disabled={disabled}
-            compact={!hasAttachments && !expanded}
-            className={hasAttachments ? 'min-h-[56px]' : undefined}
+            compact={!expanded}
             maxHeight={200}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={(event) => {
-              onKeyDown?.(event)
-              if (event.defaultPrevented) return
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault()
                 onSubmit()
               }
             }}
-            onPaste={onPaste}
             placeholder={placeholder}
             aria-label={ariaLabel}
             autoComplete='off'

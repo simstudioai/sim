@@ -1,8 +1,7 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { type MouseEvent, type ReactNode, useState } from 'react'
 import {
-  Chip,
   chipGeometryClass,
   chipHoverSurfaceClass,
   chipIconSlotClass,
@@ -16,8 +15,9 @@ import {
   toast,
   useCopyToClipboard,
 } from '@sim/emcn'
-import { Check, Link as LinkIcon, MoreHorizontal, Sparkles } from '@sim/emcn/icons'
+import { Link as LinkIcon, Sparkles } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
+import { getContextMenuPosition } from '@/lib/core/utils/context-menu'
 import { findTermMatches, queryTerms } from '@/lib/knowledge/search/snippet'
 import {
   useOpenSimLinkForm,
@@ -68,36 +68,50 @@ function parseUpdatedAt(value: string | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-interface SourceActionsProps {
+type ContextMenuPosition = ReturnType<typeof getContextMenuPosition>
+
+interface SourceContextMenuProps {
   source: SourceTagData
+  position: ContextMenuPosition
+  onClose: () => void
   onSummarize?: (source: SourceTagData) => void
 }
 
-function SourceActions({ source, onSummarize }: SourceActionsProps) {
-  const { copied, copy } = useCopyToClipboard({ resetMs: 1500 })
+/** A source's actions, anchored where its row was right-clicked or its context-menu key pressed. */
+function SourceContextMenu({ source, position, onClose, onSummarize }: SourceContextMenuProps) {
+  const { copy } = useCopyToClipboard()
   const simLinkOrganizationId = useSimLinkOrganizationId()
   const openSimLinkForm = useOpenSimLinkForm()
   return (
-    <DropdownMenu>
+    <DropdownMenu open onOpenChange={(open) => !open && onClose()} modal={false}>
       <DropdownMenuTrigger asChild>
-        <Chip
-          leftIcon={copied ? Check : MoreHorizontal}
-          aria-label={copied ? 'Link copied' : `Actions for ${sourceLabel(source)}`}
+        <div
+          aria-hidden
+          tabIndex={-1}
+          className='pointer-events-none fixed size-px'
+          style={{ left: `${position.x}px`, top: `${position.y}px` }}
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
+      <DropdownMenuContent
+        align='start'
+        side='bottom'
+        sideOffset={4}
+        aria-label={`Actions for ${sourceLabel(source)}`}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+      >
         {onSummarize && (
           <DropdownMenuItem onSelect={() => onSummarize(source)}>
-            <Sparkles className='size-[14px]' />
+            <Sparkles />
             Summarize
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
           onSelect={async () => {
-            if (!(await copy(source.url))) toast.error('Failed to copy link')
+            if (await copy(source.url)) toast.success('Link copied')
+            else toast.error('Failed to copy link')
           }}
         >
-          <LinkIcon className='size-[14px]' />
+          <LinkIcon />
           Copy link
         </DropdownMenuItem>
         {simLinkOrganizationId && (
@@ -125,9 +139,25 @@ interface SourceCardProps {
   dense?: boolean
 }
 
-/** Source results share the same document identity and actions across search and cited evidence. */
+/**
+ * Source results share the same document identity and actions across search and cited evidence.
+ * The row is the link; its actions open from the context menu, so no row carries a trailing ⋯.
+ */
 export function SourceCard({ source, query, onSummarize, dense = false }: SourceCardProps) {
   const navigate = useSourceNavigation(source)
+  const [menuAt, setMenuAt] = useState<ContextMenuPosition | null>(null)
+  const openMenu = (event: MouseEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setMenuAt(getContextMenuPosition(event))
+  }
+  const menu = menuAt && (
+    <SourceContextMenu
+      source={source}
+      position={menuAt}
+      onClose={() => setMenuAt(null)}
+      onSummarize={onSummarize}
+    />
+  )
   const updatedAt = parseUpdatedAt(source.updatedAt)
   const meta = [
     sourceSiteName(source),
@@ -139,6 +169,7 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
     return (
       <div className='not-prose py-1'>
         <div
+          onContextMenu={openMenu}
           className={cn(
             chipGeometryClass,
             chipHoverSurfaceClass,
@@ -166,16 +197,16 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
             label={meta.join(' · ')}
             className='max-w-[40%] shrink-0 text-caption leading-[18px] text-[var(--text-muted)]'
           />
-          <SourceActions source={source} />
         </div>
+        {menu}
       </div>
     )
   }
 
   return (
-    <div className={SOURCE_ROW_CLASSES}>
+    <div className={SOURCE_ROW_CLASSES} onContextMenu={openMenu}>
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
-        <div className='relative flex items-start gap-2 pr-8'>
+        <div className='flex items-start gap-2'>
           <span className={SOURCE_ROW_MARK_CLASSES}>
             <SourceIcon source={source} />
           </span>
@@ -190,9 +221,6 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
           >
             {sourceLabel(source)}
           </a>
-          <div className='absolute -top-1.5 right-0'>
-            <SourceActions source={source} onSummarize={onSummarize} />
-          </div>
         </div>
         <div className='flex min-w-0 flex-col gap-1 pl-6'>
           <OverflowText
@@ -206,6 +234,7 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
           )}
         </div>
       </div>
+      {menu}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useEffect, useRef } from 'react'
-import { cn, ComposerSubmitButton } from '@sim/emcn'
+import { ComposerSubmitButton } from '@sim/emcn'
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { useQueryStates } from 'nuqs'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
@@ -13,7 +13,6 @@ import {
   organizationSearchUrlKeys,
 } from '@/app/o/[organizationId]/search/search-params'
 import { useSearchHistoryActions } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
-import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import { MicButton } from '@/app/workspace/[workspaceId]/home/components/user-input/components/mic-button/mic-button'
 import { MicrophonePermissionHelp } from '@/app/workspace/[workspaceId]/home/components/user-input/components/microphone-permission-help/microphone-permission-help'
 import { SearchResultsView } from '@/ee/sim-search/components/search/search-results-view'
@@ -81,7 +80,6 @@ function SearchField({ userId, initialValue, onSubmit }: SearchFieldProps) {
       disabled={!hydrated}
       onChange={setValue}
       onSubmit={() => submit()}
-      floating={!initialValue.trim()}
       voiceControl={
         voice.isSupported && (
           <MicButton
@@ -146,21 +144,13 @@ export function SearchMode({ userId, firstName, header, onSummarize }: SearchMod
     }
   }
   return (
-    <>
-      {header && (
-        <div className={cn(RESOURCE_HEADER_CLASSES.layout, RESOURCE_HEADER_CLASSES.content)}>
-          {header}
-        </div>
-      )}
-      <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
-        <SearchResultsView
-          composer={<SearchField key={q} userId={userId} initialValue={q} onSubmit={submit} />}
-          firstName={firstName}
-          query={q.trim()}
-          onSummarize={onSummarize}
-          onAskAssistant={onSummarize}
-        />
-      </div>
-    </>
+    <SearchResultsView
+      composer={<SearchField key={q} userId={userId} initialValue={q} onSubmit={submit} />}
+      header={header}
+      firstName={firstName}
+      query={q.trim()}
+      onSummarize={onSummarize}
+      onAskAssistant={onSummarize}
+    />
   )
 }

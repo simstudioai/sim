@@ -693,8 +693,8 @@ try {
         const summaryStartedAt = Date.now()
         await page.goto(`${baseUrl.origin}${root}/home?q=Launch&source=slack&updated=7d`)
         await page
-          .getByRole('button', { name: 'Actions for Launch checklist', exact: true })
-          .click()
+          .getByRole('link', { name: 'Launch checklist', exact: true })
+          .click({ button: 'right' })
         await page.getByRole('menuitem', { name: 'Summarize', exact: true }).click()
         await expect(
           page.getByText('Deterministic assistant response 3.', { exact: true })
@@ -716,8 +716,8 @@ try {
         await composer.fill('Keep this unsent draft')
         await navigation.getByRole('button', { name: 'Search', exact: true }).click()
         await page
-          .getByRole('button', { name: 'Actions for Launch checklist', exact: true })
-          .click()
+          .getByRole('link', { name: 'Launch checklist', exact: true })
+          .click({ button: 'right' })
         await page.getByRole('menuitem', { name: 'Summarize', exact: true }).click()
         await expect(
           page.getByText('Deterministic assistant response 4.', { exact: true })

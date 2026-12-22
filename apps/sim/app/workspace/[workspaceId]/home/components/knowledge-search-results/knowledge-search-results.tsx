@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Chip, ChipLink, cn } from '@sim/emcn'
+import { Chip, ChipLink } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { ActivityStatus } from '@/components/ui/activity-status'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
@@ -170,13 +170,7 @@ function LiveSearchResults({
       )}
       {!suppliedFilters && showFilters && <SearchFilters sourceTypes={sources} />}
       {foundNothing && (
-        <p
-          role='status'
-          className={cn(
-            'px-2 py-2 text-caption text-[var(--text-muted)]',
-            onAskAssistant && 'text-center'
-          )}
-        >
+        <p role='status' className='px-2 py-2 text-sm text-[var(--text-muted)]'>
           {complete
             ? 'Search found no results.'
             : 'Search found no results, but some apps weren’t fully searched.'}
@@ -242,7 +236,7 @@ function LiveSearchResults({
         ))}
       </div>
       {settled && documents.length > 0 && questionLike && onAskAssistant && (
-        <p className='px-2 pt-3 pb-2 text-center text-caption leading-[18px] text-[var(--text-muted)]'>
+        <p className='px-2 pt-3 pb-2 text-caption leading-[18px] text-[var(--text-muted)]'>
           Search matches keywords. For a direct answer, {askAssistant('ask Assistant')}.
         </p>
       )}

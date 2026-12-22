@@ -168,7 +168,6 @@ async function render(
       <ChatSurfaceProvider userId='user-a'>
         <UserInput
           organizationId='organization-a'
-          variant={requestMode === 'assistant' ? 'search' : 'chat'}
           requestMode={requestMode}
           defaultValue={initialValue}
           isInitialView={isInitialView}

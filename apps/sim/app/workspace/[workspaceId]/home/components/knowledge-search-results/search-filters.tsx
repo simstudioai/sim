@@ -18,7 +18,7 @@ export function SearchFilters({ sourceTypes }: SearchFiltersProps) {
     <div
       role='group'
       aria-label='Search filters'
-      className='flex flex-wrap items-center gap-2 px-2 py-2'
+      className='flex flex-wrap items-center gap-2 py-2'
     >
       <ChipDropdown
         variant='ghost'

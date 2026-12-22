@@ -401,7 +401,6 @@ function OrganizationConversationContent({
       <UserInput
         ref={composerRef}
         organizationId={organization.id}
-        variant={requestMode === 'assistant' && !compact ? 'search' : 'chat'}
         requestMode={requestMode}
         draftScopeKey={draftKey}
         fileDropTarget={embedded ? fileDropTarget : undefined}
@@ -497,6 +496,7 @@ function OrganizationConversationContent({
               : undefined
           }
           firstName={firstName || undefined}
+          header={header}
           action={
             requestMode !== 'assistant' && !embedded ? (
               <CustomizeHomeMenu choices={widgetChoices} />
@@ -504,7 +504,9 @@ function OrganizationConversationContent({
           }
         >
           {composer}
-          {requestMode !== 'assistant' && (
+          {requestMode === 'assistant' ? (
+            !embedded && active && <GetStarted />
+          ) : (
             <SuggestedActions
               organizationId={organization.id}
               onSelectPrompt={(prompt) => composerRef.current?.populatePrompt(prompt)}
@@ -512,7 +514,6 @@ function OrganizationConversationContent({
           )}
           {!embedded && active && (
             <>
-              <GetStarted />
               <HomeRecents />
               <HomeWidgets choices={widgetChoices} />
             </>
@@ -554,7 +555,7 @@ function OrganizationConversationContent({
   }
   return (
     <ChatResourcePanel
-      header={header}
+      header={hasChat ? header : undefined}
       allowBuildControls={requestMode !== 'assistant' && canBuild}
       organizationId={organization.id}
       chat={chat}
