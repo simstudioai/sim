@@ -143,13 +143,6 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
         actions={
           manageable ? (
             <>
-              <Button
-                variant='destructive'
-                disabled={remove.isPending}
-                onClick={() => setDeleting(true)}
-              >
-                Delete
-              </Button>
               <Button onClick={() => setEditing(true)}>Edit</Button>
               <Button
                 disabled={refreshState.disabled}
@@ -170,6 +163,13 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
                   {connectingServers.has(server.id) ? 'Reopen authorization' : 'Authorize'}
                 </Button>
               )}
+              <Button
+                variant='destructive'
+                disabled={remove.isPending}
+                onClick={() => setDeleting(true)}
+              >
+                Delete
+              </Button>
             </>
           ) : undefined
         }

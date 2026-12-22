@@ -66,6 +66,7 @@ export function AuthorizedApps() {
                   {
                     id: 'revoke',
                     label: 'Revoke',
+                    icon: 'I105',
                     destructive: true,
                     onSelect: () => setRevoking({ id: app.id, name: app.name }),
                   },

@@ -89,6 +89,7 @@ interface RowContext {
 const copyEmail = (copy: RowContext['copy'], email: string): MenuAction => ({
   id: 'copy',
   label: 'Copy email',
+  icon: 'I006' as const,
   onSelect: () => copy(email),
 })
 
@@ -127,27 +128,43 @@ export function memberRow(row: MemberRowModel, context: MemberRowHandlers): Memb
     ) : undefined,
     menuLabel: 'Member actions',
     actions: () => [
+      ...(row.canManageCredits
+        ? [
+            {
+              id: 'credits',
+              label: 'Manage credits',
+              icon: 'I138' as const,
+              onSelect: () => context.onManageCredits(row),
+            },
+          ]
+        : []),
+      ...(row.canTransfer
+        ? [
+            {
+              id: 'transfer',
+              label: 'Transfer ownership and leave',
+              icon: 'arrow-right' as const,
+              onSelect: context.onTransfer,
+            },
+          ]
+        : []),
       copyEmail(copy, row.email),
       ...(context.onOpenWorkspace && row.role !== 'external'
         ? [
             {
               id: 'member-workspace',
               label: 'Open member workspace',
+              icon: 'I030' as const,
               onSelect: () => context.onOpenWorkspace?.(row),
             },
           ]
-        : []),
-      ...(row.canManageCredits
-        ? [{ id: 'credits', label: 'Manage credits', onSelect: () => context.onManageCredits(row) }]
-        : []),
-      ...(row.canTransfer
-        ? [{ id: 'transfer', label: 'Transfer ownership and leave', onSelect: context.onTransfer }]
         : []),
       ...(row.canRemove
         ? [
             {
               id: 'remove',
               label: 'Remove',
+              icon: 'I105' as const,
               destructive: true,
               separatorBefore: true,
               onSelect: () => context.onRemove(row),
@@ -167,23 +184,25 @@ function invitationMenu(
   { actions, canManage, copy, onRevoke }: InvitationRowHandlers
 ) {
   return (): readonly MenuAction[] => [
-    copyEmail(copy, row.email),
     ...(canManage
       ? [
           {
             id: 'resend',
             label: 'Resend invite',
+            icon: 'I065' as const,
             onSelect: () => void actions.resendInvitation(row.id),
           },
+          copyEmail(copy, row.email),
           {
             id: 'revoke',
             label: 'Revoke invite',
+            icon: 'I105' as const,
             destructive: true,
             separatorBefore: true,
             onSelect: () => onRevoke(row),
           },
         ]
-      : []),
+      : [copyEmail(copy, row.email)]),
   ]
 }
 
@@ -261,6 +280,7 @@ export function workspaceMemberRow(
             {
               id: 'remove',
               label: 'Remove from workspace',
+              icon: 'I105' as const,
               destructive: true,
               separatorBefore: true,
               onSelect: () => context.onRemove(row),

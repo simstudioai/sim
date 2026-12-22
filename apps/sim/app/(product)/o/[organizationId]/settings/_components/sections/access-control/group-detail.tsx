@@ -414,9 +414,6 @@ export function GroupDetail({
         title={group.name}
         description={groupSummary(group)}
       >
-        <Button variant='destructive' onClick={() => setConfirmingDelete(true)}>
-          Delete
-        </Button>
         <SettingsSaveBar
           dirty={dirty}
           saving={updateGroup.isPending}
@@ -427,6 +424,9 @@ export function GroupDetail({
             setAttempted(false)
           }}
         />
+        <Button variant='destructive' onClick={() => setConfirmingDelete(true)}>
+          Delete
+        </Button>
       </DetailHeader>
       <Tabs
         label='Permission group settings'

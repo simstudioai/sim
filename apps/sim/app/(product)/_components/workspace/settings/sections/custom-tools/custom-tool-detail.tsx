@@ -222,13 +222,6 @@ export function CustomToolDetail({
         {!readOnly &&
           (isEditing ? (
             <>
-              <Button
-                variant='destructive'
-                disabled={deleteTool.isPending}
-                onClick={() => setConfirmingDelete(true)}
-              >
-                Delete
-              </Button>
               <SettingsSaveBar
                 dirty={dirty}
                 saving={saving}
@@ -236,6 +229,13 @@ export function CustomToolDetail({
                 onSave={() => void handleSave()}
                 onDiscard={handleDiscard}
               />
+              <Button
+                variant='destructive'
+                disabled={deleteTool.isPending}
+                onClick={() => setConfirmingDelete(true)}
+              >
+                Delete
+              </Button>
             </>
           ) : (
             <Button

@@ -655,7 +655,7 @@ test.describe('Connect (L353–492)', () => {
     )
   })
 
-  test('L431–447, L451–453: a credential: Back, Disconnect then Reconnect, tabs, a view-only ID with copy, an access table', async ({
+  test('L431–447, L451–453: a credential: Back, Reconnect then Disconnect, tabs, a view-only ID with copy, an access table', async ({
     page,
   }) => {
     await page.setViewportSize(VIEWPORT)
@@ -663,7 +663,7 @@ test.describe('Connect (L353–492)', () => {
     await expect(main(page).getByRole('link', { name: 'Back' })).toBeVisible()
     const disconnect = await box(main(page).getByRole('button', { name: 'Disconnect' }))
     const reconnect = await box(main(page).getByRole('button', { name: 'Reconnect' }))
-    expect(disconnect.x).toBeLessThan(reconnect.x)
+    expect(reconnect.x).toBeLessThan(disconnect.x)
     const tabs = main(page).getByRole('tablist', { name: 'Credential details' })
     expect(await tabs.getByRole('tab').allInnerTexts()).toEqual([
       'Details',

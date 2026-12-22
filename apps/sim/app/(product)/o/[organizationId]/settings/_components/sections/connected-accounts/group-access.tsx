@@ -124,6 +124,7 @@ export function GroupAccess({
                     {
                       id: 'remove',
                       label: 'Remove',
+                      icon: 'I105',
                       destructive: true,
                       onSelect: () =>
                         setRemoving({ workspaceId: workspace.id, name: workspace.name }),

@@ -206,6 +206,12 @@ export function SkillDetails({
         actions={
           editable ? (
             <>
+              <Button disabled={!dirty || pending || !workspaceId} onClick={() => void save()}>
+                {skill ? 'Save' : 'Create skill'}
+              </Button>
+              {skill && workspaceId && !builtin && (
+                <Button onClick={() => setInviting(true)}>Invite</Button>
+              )}
               {skill && (
                 <Button
                   variant='destructive'
@@ -214,12 +220,6 @@ export function SkillDetails({
                 >
                   Delete
                 </Button>
-              )}
-              <Button disabled={!dirty || pending || !workspaceId} onClick={() => void save()}>
-                {skill ? 'Save' : 'Create skill'}
-              </Button>
-              {skill && workspaceId && !builtin && (
-                <Button onClick={() => setInviting(true)}>Invite</Button>
               )}
             </>
           ) : undefined
@@ -459,6 +459,7 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
                     {
                       id: 'remove',
                       label: 'Remove',
+                      icon: 'I105',
                       destructive: true,
                       disabled: editor.isWorkspaceAdmin,
                       disabledReason: ADMIN_EDITOR_REASON,

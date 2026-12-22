@@ -27,7 +27,7 @@ interface ActivityRowProps {
 
 /**
  * A row is selectable (it opens something, and lights up on hover) or non-selectable (L347). Only a
- * non-selectable row holds buttons on its right (L451), friendliest last (L453).
+ * non-selectable row holds buttons on its right (L451), a destructive one last.
  */
 type SelectableRow = {
   readOnly?: never

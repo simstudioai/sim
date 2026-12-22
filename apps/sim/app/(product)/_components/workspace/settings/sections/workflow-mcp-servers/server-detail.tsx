@@ -98,9 +98,6 @@ export function ServerDetail({
     <DetailHeader onBack={onBack} title={detail.data?.server.name ?? listed.name}>
       {canManage && detail.data && (
         <>
-          <Button variant='destructive' disabled={deleting} onClick={onDelete}>
-            Delete
-          </Button>
           <Button onClick={() => setDialog({ kind: 'edit-server' })}>Edit server</Button>
           <Button
             disabled={availableWorkflows.length === 0}
@@ -112,6 +109,9 @@ export function ServerDetail({
             onClick={() => setDialog({ kind: 'add-workflow' })}
           >
             Add workflows
+          </Button>
+          <Button variant='destructive' disabled={deleting} onClick={onDelete}>
+            Delete
           </Button>
         </>
       )}
@@ -268,6 +268,7 @@ export function ServerDetail({
                   {
                     id: 'remove',
                     label: 'Remove',
+                    icon: 'I105',
                     destructive: true,
                     disabled: deleteTool.isPending,
                     onSelect: () => setDialog({ kind: 'remove-tool', tool }),

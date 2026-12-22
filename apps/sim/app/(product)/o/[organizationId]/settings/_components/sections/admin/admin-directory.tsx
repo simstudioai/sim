@@ -75,18 +75,21 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
                       {
                         id: 'reset',
                         label: 'Reset password',
+                        icon: 'I137',
                         disabled: busy,
                         onSelect: () => directory.resetPassword(user),
                       },
                       {
                         id: 'reset-two-factor',
                         label: 'Reset two-factor',
+                        icon: 'I136',
                         disabled: busy,
                         onSelect: () => setPending({ id: user.id, action: 'Reset two-factor' }),
                       },
                       {
                         id: 'role',
                         label: user.role === 'admin' ? 'Demote' : 'Promote',
+                        icon: user.role === 'admin' ? ('I102' as const) : ('I023' as const),
                         destructive: user.role === 'admin',
                         disabled: busy,
                         onSelect: () =>
@@ -99,12 +102,14 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
                         ? {
                             id: 'unban',
                             label: 'Unban',
+                            icon: 'I072',
                             disabled: busy,
                             onSelect: () => directory.unban(user),
                           }
                         : {
                             id: 'ban',
                             label: 'Ban',
+                            icon: 'I105',
                             separatorBefore: true,
                             destructive: true,
                             disabled: busy,

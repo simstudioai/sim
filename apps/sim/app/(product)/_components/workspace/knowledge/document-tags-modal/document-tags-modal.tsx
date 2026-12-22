@@ -395,6 +395,7 @@ export function DocumentTagsModal({
                   {
                     id: 'remove',
                     label: 'Remove tag',
+                    icon: 'I105',
                     destructive: true,
                     separatorBefore: true,
                     onSelect: () => void remove(tag),

@@ -112,15 +112,15 @@ export function DomainsPanel({ organizationId }: { organizationId: string }) {
                             label={isVerified ? 'Verified' : 'Pending'}
                             intent={isVerified ? 'success' : 'neutral'}
                           />
+                          {awaitingIds.has(domain.id) && (
+                            <VerifyDomainButton organizationId={organizationId} domain={domain} />
+                          )}
                           <Button
                             variant='destructive'
                             onClick={() => setPendingRemovalId(domain.id)}
                           >
                             Remove
                           </Button>
-                          {awaitingIds.has(domain.id) && (
-                            <VerifyDomainButton organizationId={organizationId} domain={domain} />
-                          )}
                         </>
                       }
                     />

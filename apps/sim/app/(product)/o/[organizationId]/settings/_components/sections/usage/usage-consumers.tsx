@@ -106,6 +106,7 @@ export function UsageConsumers({
                     {
                       id: 'credits',
                       label: 'Manage credits',
+                      icon: 'I138',
                       onSelect: () => onManageCredits(row),
                     },
                   ]}

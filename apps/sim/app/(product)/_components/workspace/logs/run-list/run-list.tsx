@@ -183,11 +183,11 @@ export function RunList({
 
   const selectedRun = runs.find((run) => run.id === selectedIds[0])
   const selectedActions = selectedRun && rowActions?.(selectedRun)
-  /** A toolbar runs from the most destructive on the left, so Stop leads (L586). */
+  /** As in the row's menu, what ends the run comes last. */
   const toolbarActions = [
-    selectedActions?.stop,
-    selectedActions?.retry,
     selectedActions?.openWorkflow,
+    selectedActions?.retry,
+    selectedActions?.stop,
   ].filter((action) => action !== undefined)
 
   const filters = (

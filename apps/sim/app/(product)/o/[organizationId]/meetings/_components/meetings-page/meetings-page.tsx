@@ -84,20 +84,30 @@ export function MeetingsPage({ organizationId }: MeetingsPageProps) {
   const deleted = view === 'deleted'
 
   const rowActions = (meeting: MeetingListItem): MenuAction[] => {
-    if (deleted) return [{ id: 'restore', label: 'Restore', onSelect: () => restore(meeting.id) }]
+    if (deleted)
+      return [
+        {
+          id: 'restore',
+          label: 'Restore',
+          icon: 'I055',
+          onSelect: () => restore(meeting.id),
+        },
+      ]
     const href = meetingPaths(scope, meeting.id).meeting
     const actions: MenuAction[] = [
-      { id: 'open', label: 'Open', href },
       {
         id: 'copy-link',
         label: 'Copy link',
+        icon: 'I006',
         onSelect: () => void copy(`${window.location.origin}${href}`),
       },
+      { id: 'open', label: 'Open', icon: 'I030', href },
     ]
     if (canDeleteListed(view, meeting))
       actions.push({
         id: 'delete',
         label: 'Delete',
+        icon: 'trash',
         destructive: true,
         separatorBefore: true,
         onSelect: () => setDeleting(meeting),

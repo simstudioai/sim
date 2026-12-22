@@ -416,6 +416,13 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
         ) : (
           canManageBlock && (
             <>
+              <SettingsSaveBar
+                dirty={dirty}
+                saving={saving}
+                blocked={saveDisabled}
+                onSave={() => void handleSave()}
+                onDiscard={handleDiscard}
+              />
               <Button
                 variant='destructive'
                 disabled={remove.isPending}
@@ -428,13 +435,6 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
               >
                 Delete
               </Button>
-              <SettingsSaveBar
-                dirty={dirty}
-                saving={saving}
-                blocked={saveDisabled}
-                onSave={() => void handleSave()}
-                onDiscard={handleDiscard}
-              />
             </>
           )
         )}

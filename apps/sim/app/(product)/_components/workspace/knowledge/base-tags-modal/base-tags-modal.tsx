@@ -269,6 +269,7 @@ export function BaseTagsModal({
                         {
                           id: 'documents',
                           label: 'View documents',
+                          icon: 'I075' as const,
                           onSelect: () => showDocuments(tag),
                         },
                         ...(canEdit
@@ -276,6 +277,7 @@ export function BaseTagsModal({
                               {
                                 id: 'delete',
                                 label: 'Delete tag',
+                                icon: 'trash' as const,
                                 destructive: true,
                                 separatorBefore: true,
                                 onSelect: () => {

@@ -175,14 +175,6 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                 rowLabel: (row) => String(row.values.person ?? ''),
                 actions: (
                   <>
-                    <Button
-                      variant='destructive'
-                      disabled={!proposed(selectedKeys, null)}
-                      disabledReason='Keep at least one directly assigned admin with access'
-                      onClick={() => setRemovingIds(selectedKeys)}
-                    >
-                      Remove access
-                    </Button>
                     <Menu
                       label='Change access'
                       icon={null}
@@ -198,6 +190,14 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                         onSelect: () => update(selectedKeys, value),
                       }))}
                     />
+                    <Button
+                      variant='destructive'
+                      disabled={!proposed(selectedKeys, null)}
+                      disabledReason='Keep at least one directly assigned admin with access'
+                      onClick={() => setRemovingIds(selectedKeys)}
+                    >
+                      Remove access
+                    </Button>
                   </>
                 ),
               }

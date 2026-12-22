@@ -153,11 +153,11 @@ export function ResourceTable({
   const selectedCount = bulkCount ?? selected?.size ?? 0
   const overLimit = bulkLimit !== undefined && selectedCount > bulkLimit
   const limitReason = overLimit ? `Select ${bulkLimit} or fewer` : undefined
-  // Most destructive first (L585): a bulk Delete leads the selection's commands.
+  // As in a row's menu, a bulk Delete comes last.
   const destructive = (action: MenuAction) =>
     Number(!action.children && Boolean(action.destructive))
   const orderedBulk = [...(bulkActions ?? [])].sort(
-    (left, right) => destructive(right) - destructive(left)
+    (left, right) => destructive(left) - destructive(right)
   )
 
   const tableColumns: TableColumn[] = [

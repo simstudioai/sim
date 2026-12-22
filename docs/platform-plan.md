@@ -58,6 +58,7 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 | 2026-12-21 | What a workspace list opens is two lines and then the record (the design owner: "one line for breadcrumbs then one for the line we have here underneath"): `Breadcrumbs` at the regular button size take Back's line, the control bar sits under them with the search on its left, there is no title, and only the record itself scrolls |
 | 2026-12-21 | Every row menu runs least to most destructive in the sidebar's order (L179–195, L588), with one glyph per command: copy for Copy link, the trash for Delete, the box for Archive alone (L123). The sidebar's menus drop Copy link (the design owner: "doesnt make sense to have in the menu anywhere"); the workspace pages keep it |
 | 2026-12-21 | A dialog's description wraps to as many lines as it needs, in every dialog (the design owner: "It shouldnt be constrained to one line"); its title keeps one line (L491) |
+| 2026-12-21 | Buttons run as menus do, quietest on the left and the most notable or most destructive on the right (the design owner: "Most destructive or most notable action on the right and then things on the left of it"). This replaces the left-to-right order of L453, L465 and L586, in control bars, details headers, row buttons and selection commands |
 
 ## Phase 1 — Repo cleanup (brief L25–66)
 

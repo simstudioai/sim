@@ -121,6 +121,7 @@ export default function WorkspacesSection({ organization }: SettingsSectionProps
               {
                 id: 'delete',
                 label: 'Delete',
+                icon: 'trash',
                 destructive: true,
                 onSelect: () => setDeletingInactive(workspace),
               },
@@ -132,10 +133,16 @@ export default function WorkspacesSection({ organization }: SettingsSectionProps
             menu: {
               label: 'Workspace actions',
               actions: [
-                { id: 'transfer', label: 'Transfer', onSelect: () => setTransferring(workspace) },
+                {
+                  id: 'transfer',
+                  label: 'Transfer',
+                  icon: 'arrow-right',
+                  onSelect: () => setTransferring(workspace),
+                },
                 {
                   id: 'delete',
                   label: 'Delete',
+                  icon: 'trash',
                   destructive: true,
                   separatorBefore: true,
                   onSelect: () => setDeleting(workspace),

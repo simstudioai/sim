@@ -352,6 +352,7 @@ export function ByokProviderKeys({ providerId, onBack, actions }: ByokProviderKe
                     {
                       id: 'delete',
                       label: 'Delete',
+                      icon: 'trash',
                       destructive: true,
                       onSelect: () => remove({ providerId: provider.id, keyId: key.id }),
                     },

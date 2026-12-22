@@ -248,6 +248,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
                             {
                               id: 'copy-link',
                               label: 'Copy connect link',
+                              icon: 'I006' as const,
                               onSelect: () => void copyLink(connectLink, CONNECT_LINK_NOTE),
                             },
                           ]
@@ -255,6 +256,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
                       {
                         id: 'remove',
                         label: 'Remove',
+                        icon: 'I105' as const,
                         destructive: true,
                         separatorBefore: Boolean(connectLink),
                         onSelect: () => setRemoving(item),
@@ -274,14 +276,14 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
               textMetadata={textMetadata}
               actions={
                 <>
-                  <Button variant='destructive' onClick={() => setRemoving(item)}>
-                    Remove
-                  </Button>
                   {connectLink && (
                     <Button onClick={() => void copyLink(connectLink, CONNECT_LINK_NOTE)}>
                       Copy connect link
                     </Button>
                   )}
+                  <Button variant='destructive' onClick={() => setRemoving(item)}>
+                    Remove
+                  </Button>
                 </>
               }
             />

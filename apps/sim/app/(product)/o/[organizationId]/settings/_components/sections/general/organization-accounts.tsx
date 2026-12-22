@@ -67,6 +67,7 @@ export function OrganizationAccounts() {
                   {
                     id: 'disconnect',
                     label: 'Disconnect',
+                    icon: 'I105',
                     destructive: true,
                     onSelect: () => setPending(account),
                   },

@@ -140,11 +140,6 @@ export function CredentialDetail({
         actions={
           manageable || canInvite ? (
             <>
-              {manageable && onDisconnect && (
-                <Button variant='destructive' onClick={onDisconnect}>
-                  {credential.type === 'secret' ? 'Delete' : 'Disconnect'}
-                </Button>
-              )}
               {manageable && onReplace && <Button onClick={onReplace}>Replace value</Button>}
               {manageable && onReconnect && <Button onClick={onReconnect}>Reconnect</Button>}
               {editable && (
@@ -162,6 +157,11 @@ export function CredentialDetail({
                   onClick={() => setInviting(true)}
                 >
                   Invite
+                </Button>
+              )}
+              {manageable && onDisconnect && (
+                <Button variant='destructive' onClick={onDisconnect}>
+                  {credential.type === 'secret' ? 'Delete' : 'Disconnect'}
                 </Button>
               )}
             </>

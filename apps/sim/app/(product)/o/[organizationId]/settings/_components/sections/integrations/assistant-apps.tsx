@@ -198,6 +198,7 @@ function AccountActions({
           ...accounts.map((account) => ({
             id: `reconnect-${account.credentialId}`,
             label: `Reconnect${suffix(account)}`,
+            icon: 'I065' as const,
             disabled: pending || !reconnectAccountIds.includes(account.credentialId),
             onSelect: () => onReconnect(account.credentialId),
           })),
@@ -206,6 +207,7 @@ function AccountActions({
                 {
                   id: 'connect',
                   label: connecting ? 'Connecting' : accounts.length ? 'Add account' : 'Connect',
+                  icon: 'I074' as const,
                   disabled: pending || !connectionReady,
                   separatorBefore: accounts.length > 0,
                   onSelect: onConnect,
@@ -215,6 +217,7 @@ function AccountActions({
           ...accounts.map((account, index) => ({
             id: `disconnect-${account.credentialId}`,
             label: `Disconnect${suffix(account)}`,
+            icon: 'I105' as const,
             destructive: true,
             disabled: pending,
             separatorBefore: index === 0,

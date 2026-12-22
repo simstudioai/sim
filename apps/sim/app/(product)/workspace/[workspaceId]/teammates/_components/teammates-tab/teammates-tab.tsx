@@ -337,14 +337,6 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
                 rowLabel: (row) => String(row.values.person ?? ''),
                 actions: (
                   <>
-                    <Button
-                      variant='destructive'
-                      disabled={removalBlocked !== undefined}
-                      disabledReason={removalBlocked}
-                      onClick={() => setRemoving(selected)}
-                    >
-                      Remove access
-                    </Button>
                     <Menu
                       label='Change access'
                       icon={null}
@@ -357,6 +349,14 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
                         onSelect: () => changeAccess(value),
                       }))}
                     />
+                    <Button
+                      variant='destructive'
+                      disabled={removalBlocked !== undefined}
+                      disabledReason={removalBlocked}
+                      onClick={() => setRemoving(selected)}
+                    >
+                      Remove access
+                    </Button>
                   </>
                 ),
               }

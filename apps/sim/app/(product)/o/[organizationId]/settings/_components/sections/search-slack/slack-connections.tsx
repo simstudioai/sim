@@ -77,18 +77,21 @@ export function SlackConnections({ connections, renderSetup }: SlackConnectionsP
                         {
                           id: 'connect',
                           label: needsInstall ? 'Install Sim Search' : 'Reconnect',
+                          icon: needsInstall ? ('I074' as const) : ('I065' as const),
                           disabled: busy || !canSetUp,
                           onSelect: () => setSetup(slackSetupFor(list, bot)),
                         },
                         {
                           id: 'toggle',
                           label: bot.enabled ? 'Disable' : 'Enable',
+                          icon: bot.enabled ? ('eye-off' as const) : ('eye' as const),
                           disabled: busy || (!bot.enabled && bot.needsValidation),
                           onSelect: () => connections.toggle(bot),
                         },
                         {
                           id: 'remove',
                           label: 'Remove from Search',
+                          icon: 'I105',
                           destructive: true,
                           separatorBefore: true,
                           disabled: busy,
