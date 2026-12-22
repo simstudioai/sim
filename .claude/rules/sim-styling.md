@@ -26,7 +26,7 @@ The style system is the tokens in `apps/sim/app/_styles/globals.css` and the com
 | In-page view switch (Home modes, People, Meetings, settings views) | `ChipTabs` |
 | Loading | emcn `Spinner` (14px ring in the current ink); `LoadingStatus` (`@/components/ui/loading-status`) for a centred "loading this view" line. `ThinkingLoader` lives only in `logo-mark` |
 | List of records | emcn `Section` + `ActivityRow`; on a settings page `SettingsList` (see `sim-settings-pages.md` → "Lists: one row pattern") |
-| Empty list | the list's `empty` line (`Section empty`, `SettingsList empty`), or `SettingsEmptyState` |
+| Empty list | the list's `empty` line (`Section empty`, `SettingsList empty`, `Resource.Table emptyState`), `SettingsEmptyState`, or `ResourceEmptyLine` on a resource page without a table; a search that matched nothing is `ResourceNoResults` |
 | Load failure | `ResourceLoadError` (error ink on a 10% error tint, `Try again` on the right); `SettingsQueryErrorState` wraps it in settings |
 | Pagination | `SettingsListPagination` (one `Load more` with its own retry) |
 | Settings page | `SettingsPanel` (header `search`, with `search.trailing` for a filter or sort), `SettingsSection`, `SettingsRow`, `SettingsField` |
@@ -107,8 +107,8 @@ Icons are 16px (`size-4` or `size-[16px]`) in `--text-icon` with an 8px (`gap-2`
 | Focus | emcn components own it; a surface drawing its own uses `focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand-blue)]`. Chip surfaces show no ring |
 | Disabled | `cursor-not-allowed`; the component's own dim (`Chip` 60%, `Button` and the composer send 40%). Never a page-level opacity |
 | Destructive | rests like its neighbours and turns red on a 10% red tint only on hover (`DESTRUCTIVE_HOVER_CLASS`, `DropdownMenuItem variant='destructive'`); solid red only as a dialog's confirm |
-| Loading | `Spinner`, or `LoadingStatus` for a whole view. A settings page's first load renders nothing under its header |
-| Empty | one muted line where the first row would be; no centred box, no illustration |
+| Loading | `Spinner`, or `LoadingStatus` for a whole view. A section or list renders nothing, not even its header, until its first load settles. No skeletons |
+| Empty | one muted line where the first row would be; no centred box, no illustration, no primary action (the header has it) |
 | Error | `ResourceLoadError`; a field's error through its `error` prop |
 
 ## Text Overflow

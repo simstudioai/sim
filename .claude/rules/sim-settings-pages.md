@@ -231,7 +231,9 @@ records; settings lists do not use it.
   (sections separate by the column's 32px block gap). Also carries `headerAccessory`
   and `action` slots. Never re-derive the label chrome or draw a `h-px` divider.
 - **Loading**: while a page's first read is in flight its body renders nothing (the
-  header stays). No skeletons and no `Loading...` lines.
+  page header stays). A section or list waiting on its own read renders nothing either,
+  not even its `SettingsSection` label or `SettingsList` title. No skeletons, no
+  `Loading...` lines, and no "(3)" counts in a section header.
 - **`SettingsListPagination`** (`…/components/settings-list-pagination`) — the one
   `Load more` under a paginated list, with its own retry. Pass the infinite query's
   `hasNextPage`, `isFetchingNextPage`, `isFetchNextPageError`, `error`, `fetchNextPage`
