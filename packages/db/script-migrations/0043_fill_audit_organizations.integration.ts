@@ -76,7 +76,22 @@ describe('storing the organization of audit entries that lack it', () => {
     await withMigratedAuditLog(async (sql) => {
       expect(await fillAuditOrganizations(sql, 2)).toEqual({ read: 6, updated: 3 })
       expect(await storedOrganizations(sql, 'old-')).toEqual(FILLED)
-      expect(await fillAuditOrganizations(sql, 2)).toEqual({ read: 3, updated: 0 })
+      expect(await fillAuditOrganizations(sql, 2)).toMatchObject({ updated: 0 })
+    })
+  })
+
+  it.each([1, 2])('finishes when run again after stopping after %i batches', async (batches) => {
+    await withMigratedAuditLog(async (sql) => {
+      let calls = 0
+      const stopping = new Proxy(sql, {
+        apply(send, self, args) {
+          if (calls++ > batches) throw new Error('stopped')
+          return Reflect.apply(send, self, args)
+        },
+      })
+      await expect(fillAuditOrganizations(stopping, 2)).rejects.toThrow('stopped')
+      await fillAuditOrganizations(sql, 2)
+      expect(await storedOrganizations(sql, 'old-')).toEqual(FILLED)
     })
   })
 
@@ -101,7 +116,7 @@ describe('storing the organization of audit entries that lack it', () => {
       expect(await fillAuditOrganizations(explaining)).toEqual({ read: 6, updated: 3 })
       expect(plans[0]).not.toMatch(/Seq Scan on audit_log/)
       expect(plans[1]).toMatch(
-        /Limit .*\n\s*->\s+Index Scan using audit_log_organization_created_at_id_idx .*\n\s*Index Cond: .*organization_id IS NULL.*ROW\(date_trunc/
+        /Limit .*\n\s*->\s+Index Scan Backward using audit_log_organization_created_at_id_idx .*\n\s*Index Cond: .*organization_id IS NULL.*ROW\(date_trunc/
       )
       expect(plans[1]).not.toMatch(/Seq Scan on audit_log/)
     })

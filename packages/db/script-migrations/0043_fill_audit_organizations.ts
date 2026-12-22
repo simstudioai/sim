@@ -13,7 +13,7 @@ interface FillResult {
   updated: number
 }
 
-/** The last entry read, in the order the walk follows. */
+/** An entry's place in the walk: when it was written, to the millisecond, then its id. */
 interface Position {
   writtenAt: string
   id: string
@@ -42,13 +42,11 @@ async function retryTransient<T>(batch: () => Promise<T>): Promise<T> {
 }
 
 /**
- * When servers began storing each entry's organization: the earliest entry that has one, or
- * undefined when none does. An entry written since then without one is in no organization, even if
- * its workspace joined one later. Reads the first entry of each organization, a few index probes
- * per organization, instead of the whole table.
+ * The earliest entry with a stored organization, or undefined when none has one. Reads the first
+ * entry of each organization, a few index probes per organization, instead of the whole table.
  */
-async function organizationsStoredFrom(sql: Sql): Promise<string | undefined> {
-  const [row] = await sql<{ storedFrom: string | null }[]>`
+async function firstStoredEntry(sql: Sql): Promise<Position | undefined> {
+  const [row] = await sql<Position[]>`
     WITH RECURSIVE stored AS (
       (SELECT organization_id FROM audit_log WHERE organization_id IS NOT NULL
         ORDER BY organization_id LIMIT 1)
@@ -59,23 +57,24 @@ async function organizationsStoredFrom(sql: Sql): Promise<string | undefined> {
       FROM stored
       WHERE stored.organization_id IS NOT NULL
     )
-    SELECT min(earliest.written_at)::text AS "storedFrom"
+    SELECT earliest.written_at::text AS "writtenAt", earliest.id
     FROM stored
     CROSS JOIN LATERAL (
-      SELECT date_trunc('milliseconds', created_at) AS written_at FROM audit_log
+      SELECT date_trunc('milliseconds', created_at) AS written_at, id FROM audit_log
       WHERE audit_log.organization_id = stored.organization_id
       ORDER BY date_trunc('milliseconds', created_at), id
       LIMIT 1
     ) AS earliest
+    ORDER BY earliest.written_at, earliest.id
+    LIMIT 1
   `
-  return row?.storedFrom ?? undefined
+  return row
 }
 
-/** Fills the next entries after `after` written before `before`; undefined once there are none. */
+/** Fills the entries without one just before `before`, newest first; undefined once there are none. */
 async function fillBatch(
   sql: Sql,
-  after: Position,
-  before: string,
+  before: Position,
   batchSize: number
 ): Promise<(FillResult & Position) | undefined> {
   const [batch] = await sql<(FillResult & Position)[]>`
@@ -85,9 +84,8 @@ async function fillBatch(
       FROM audit_log
       WHERE organization_id IS NULL
         AND (date_trunc('milliseconds', created_at), id)
-          > (${after.writtenAt}::text::timestamp, ${after.id})
-        AND date_trunc('milliseconds', created_at) < ${before}::text::timestamp
-      ORDER BY organization_id, date_trunc('milliseconds', created_at), id
+          < (${before.writtenAt}::text::timestamp, ${before.id})
+      ORDER BY organization_id DESC, date_trunc('milliseconds', created_at) DESC, id DESC
       LIMIT ${batchSize}
     ), filled AS (
       UPDATE audit_log
@@ -113,7 +111,7 @@ async function fillBatch(
       (SELECT count(*)::int FROM filled) AS updated,
       written_at::text AS "writtenAt", id
     FROM entry
-    ORDER BY written_at DESC, id DESC
+    ORDER BY written_at, id
     LIMIT 1
   `
   return batch
@@ -123,24 +121,29 @@ async function fillBatch(
  * Stores the organization of each audit entry written before servers began storing it, by the rule
  * new entries are written with (`owningOrganization` in `@sim/audit`): its workspace's, or the one
  * an organization-level entry names. An older entry gets the organization its workspace is in now,
- * the only one known.
+ * the only one known. An entry written since without one is in no organization, even if its
+ * workspace joined one later.
  *
- * Walks only the entries without one written before then, through
- * `audit_log_organization_created_at_id_idx` in an order no update changes, so one pass is
- * complete, and only those without a workspace have their metadata read. Ordering by the null
- * `organization_id` too is what lets the planner take that order from the index.
+ * Servers began storing it at the earliest entry that has one. The walk goes back from there,
+ * newest first, through `audit_log_organization_created_at_id_idx` in an order no update changes,
+ * and reads only the entries without one; only those without a workspace have their metadata read.
+ * An entry it fills is then the earliest with one, so a run stopped partway and started again
+ * carries on from where it stopped. Ordering by the null `organization_id` too is what lets the
+ * planner take that order from the index.
  */
 export async function fillAuditOrganizations(sql: Sql, batchSize = 2_000): Promise<FillResult> {
   const result: FillResult = { read: 0, updated: 0 }
-  const before = (await retryTransient(() => organizationsStoredFrom(sql))) ?? 'infinity'
-  let after: Position = { writtenAt: '-infinity', id: '' }
+  let before: Position = (await retryTransient(() => firstStoredEntry(sql))) ?? {
+    writtenAt: 'infinity',
+    id: '',
+  }
   for (;;) {
-    const batch = await retryTransient(() => fillBatch(sql, after, before, batchSize))
+    const batch = await retryTransient(() => fillBatch(sql, before, batchSize))
     if (!batch) return result
     result.read += batch.read
     result.updated += batch.updated
-    after = { writtenAt: batch.writtenAt, id: batch.id }
-    logger.info('Audit organization batch finished', { ...result, ...after })
+    before = { writtenAt: batch.writtenAt, id: batch.id }
+    logger.info('Audit organization batch finished', { ...result, ...before })
   }
 }
 
