@@ -636,6 +636,20 @@ export async function activateWebhookRegistrations(
     )
     .returning()
 
+  /** A reused row was itself a replacement once; this deploy ended that, so its old secret goes. */
+  await tx
+    .update(webhook)
+    .set({ providerConfig: mergedProviderConfigSql({ previousSubscription: undefined }) })
+    .where(
+      and(
+        eq(webhook.workflowId, fence.workflowId),
+        eq(webhook.registrationStatus, 'active'),
+        eq(webhook.registrationGeneration, fence.generation),
+        // Only entries written below: cleanup still needs the older kind, which has no generation.
+        sql`${webhook.providerConfig} #> '{previousSubscription,generation}' IS NOT NULL`
+      )
+    )
+
   for (const replaced of replacedRows) {
     const successor = promotedRows.find(
       (row) =>

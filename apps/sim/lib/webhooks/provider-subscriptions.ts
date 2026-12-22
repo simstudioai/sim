@@ -1,7 +1,9 @@
 import { createLogger } from '@sim/logger'
+import { hmacSha256Hex } from '@sim/security/hmac'
 import { getErrorMessage } from '@sim/utils/errors'
 import { omit, toRecord } from '@sim/utils/object'
 import type { NextRequest } from 'next/server'
+import { env } from '@/lib/core/config/env'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { isSensitiveKey } from '@/lib/core/security/redaction'
@@ -69,6 +71,7 @@ type ExternalSubscriptionResult = {
 const SYSTEM_MANAGED_FIELDS = new Set([
   'externalId',
   'previousSubscription',
+  'subscriptionScope',
   'subscriptionActivationPending',
   'externalSubscriptionId',
   'eventTypes',
@@ -124,18 +127,36 @@ function registersSubscription(
 }
 
 /**
+ * Identifies what a subscription watches, from the settings it was created with after their
+ * `{{VAR}}` references were resolved: a reference keeps its text when its value moves to another
+ * account. Keyed, because the settings can include an API key.
+ */
+export function getSubscriptionScope(
+  provider: string,
+  resolvedProviderConfig: Readonly<Record<string, unknown>>
+): string | undefined {
+  const handover = getProviderHandler(provider).subscriptionHandover
+  if (!handover) return undefined
+  const settings = handover.scopeFields.map((field) => resolvedProviderConfig[field] || '')
+  return hmacSha256Hex(
+    `webhook-subscription-scope:${JSON.stringify([provider, ...settings])}`,
+    env.BETTER_AUTH_SECRET
+  )
+}
+
+/**
  * The signing secrets of a subscription that `next` replaces, or null when its last events must not
  * be accepted: the user typed the secret, the provider does not support a handover, or the new
- * subscription watches something else, whose workflow must not run for the old one's events.
+ * subscription is not known to watch the same thing, so its workflow must not run for the old one's
+ * events.
  */
 export function getReplacedSubscriptionSecrets(
   provider: string,
   replaced: Readonly<Record<string, unknown>>,
   next: Readonly<Record<string, unknown>>
 ): Record<string, string> | null {
-  const handover = getProviderHandler(provider).subscriptionHandover
-  if (!handover) return null
-  if (handover.scopeFields.some((field) => (replaced[field] || '') !== (next[field] || ''))) {
+  if (!getProviderHandler(provider).subscriptionHandover) return null
+  if (!replaced.subscriptionScope || replaced.subscriptionScope !== next.subscriptionScope) {
     return null
   }
   if (!registersSubscription(provider, replaced) || !registersSubscription(provider, next)) {
@@ -254,7 +275,13 @@ export async function createExternalWebhookSubscription(
   }
 
   return {
-    updatedProviderConfig: { ...providerConfig, ...result.providerConfigUpdates },
+    updatedProviderConfig: {
+      ...providerConfig,
+      ...result.providerConfigUpdates,
+      ...(handler.subscriptionHandover && {
+        subscriptionScope: getSubscriptionScope(provider, resolvedProviderConfig),
+      }),
+    },
     externalSubscriptionCreated: true,
   }
 }

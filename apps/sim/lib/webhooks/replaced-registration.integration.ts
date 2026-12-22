@@ -6,6 +6,7 @@
  */
 import { db } from '@sim/db'
 import {
+  asyncJobs,
   permissions,
   user,
   webhook,
@@ -20,9 +21,11 @@ import { hmacSha256Hex } from '@sim/security/hmac'
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
 import { generateId } from '@sim/utils/id'
-import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { toRecord } from '@sim/utils/object'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { getSubscriptionScope } from '@/lib/webhooks/provider-subscriptions'
 import {
   activateWebhookRegistrations,
   checkpointWebhookCandidate,
@@ -90,6 +93,22 @@ const linear: Source = {
       headers: { 'linear-delivery': deliveryId, 'linear-signature': hmacSha256Hex(body, secret) },
       body,
     }
+  },
+}
+
+const fivetran: Source = {
+  blockType: 'fivetran',
+  provider: 'fivetran',
+  providerConfig: { triggerId: 'fivetran_sync_end', apiKey: 'key', triggerGroupId: 'group-1' },
+  request: (secret, event) => {
+    const body = JSON.stringify({
+      event: 'sync_end',
+      created: '2026-01-01T00:00:00.000Z',
+      connector_id: 'connection-1',
+      sync_id: event,
+      data: { status: 'SUCCESSFUL' },
+    })
+    return { headers: { 'x-fivetran-signature-256': hmacSha256Hex(body, secret) }, body }
   },
 }
 
@@ -231,7 +250,12 @@ async function createDeployment(source = gitlab) {
       await checkpointWebhookCandidate({
         fence,
         webhookId: row.id,
-        providerConfig: { ...providerConfig, externalId: row.id, webhookSecret: secret },
+        providerConfig: {
+          ...providerConfig,
+          externalId: row.id,
+          webhookSecret: secret,
+          subscriptionScope: getSubscriptionScope(source.provider, providerConfig),
+        },
       })
     }
     await db.transaction(async (tx) => {
@@ -273,39 +297,50 @@ async function createDeployment(source = gitlab) {
     return (await POST(request, createRouteContext({ path }))).status
   }
 
-  /** Runs finished so far, once `expected` have, and after any extra one had time to start. */
-  const finishedRuns = async (expected: number) => {
-    const count = async () =>
-      (
-        await db
-          .select({ id: workflowExecutionLogs.id })
-          .from(workflowExecutionLogs)
-          .where(
-            and(
-              eq(workflowExecutionLogs.workflowId, workflowId),
-              isNotNull(workflowExecutionLogs.endedAt)
-            )
-          )
-      ).length
-    await vi.waitFor(async () => expect(await count()).toBeGreaterThanOrEqual(expected), {
-      timeout: 20_000,
-      interval: 50,
-    })
-    return count()
+  const liveWebhook = async () => {
+    const [live] = await db
+      .select()
+      .from(webhook)
+      .where(and(eq(webhook.workflowId, workflowId), eq(webhook.registrationStatus, 'active')))
+    return live
   }
 
-  return { workflowId, deploy, cleanUpReplaced, undeploy, deliver, finishedRuns }
+  /** How many runs the deliveries so far started, once every one of them has settled. */
+  const countRuns = async () => {
+    await vi.waitFor(
+      async () => {
+        const unsettled = await db
+          .select({ id: asyncJobs.id })
+          .from(asyncJobs)
+          .where(
+            and(
+              sql`${asyncJobs.metadata} ->> 'workflowId' = ${workflowId}`,
+              isNull(asyncJobs.completedAt)
+            )
+          )
+        expect(unsettled).toEqual([])
+      },
+      { timeout: 20_000, interval: 50 }
+    )
+    const runs = await db
+      .select({ id: workflowExecutionLogs.id })
+      .from(workflowExecutionLogs)
+      .where(eq(workflowExecutionLogs.workflowId, workflowId))
+    return runs.length
+  }
+
+  return { workflowId, deploy, cleanUpReplaced, undeploy, deliver, liveWebhook, countRuns }
 }
 
 describe('events of a subscription a redeploy replaced', () => {
   it('run the workflow shortly after the redeploy, though the old registration is gone', async () => {
-    const { deploy, cleanUpReplaced, deliver, finishedRuns } = await createDeployment()
+    const { deploy, cleanUpReplaced, deliver, countRuns } = await createDeployment()
     await deploy(OLD_SECRET)
     await deploy(NEW_SECRET)
     await cleanUpReplaced()
 
     expect(await deliver(OLD_SECRET, 'a')).toBe(200)
-    expect(await finishedRuns(1)).toBe(1)
+    expect(await countRuns()).toBe(1)
     expect(await deliver('never-issued', 'b')).toBe(401)
   })
 
@@ -314,50 +349,50 @@ describe('events of a subscription a redeploy replaced', () => {
     ['GitLab, the new subscription first', gitlab, [NEW_SECRET, OLD_SECRET]],
     ['Linear, the old subscription first', linear, [OLD_SECRET, NEW_SECRET]],
     ['Linear, the new subscription first', linear, [NEW_SECRET, OLD_SECRET]],
+    ['Fivetran, the old subscription first', fivetran, [OLD_SECRET, NEW_SECRET]],
+    ['Fivetran, the new subscription first', fivetran, [NEW_SECRET, OLD_SECRET]],
   ])('run once when both subscriptions send them: %s', async (_label, source, secrets) => {
-    const { deploy, deliver, finishedRuns } = await createDeployment(source)
+    const { deploy, deliver, countRuns } = await createDeployment(source)
     await deploy(OLD_SECRET)
     await deploy(NEW_SECRET)
 
     for (const secret of secrets) expect(await deliver(secret, 'a')).toBe(200)
-    // A later event proves the second copy had its turn.
-    expect(await deliver(NEW_SECRET, 'b')).toBe(200)
-    expect(await finishedRuns(2)).toBe(2)
+    expect(await countRuns()).toBe(1)
   })
 
   it('do not run again when a delivery that ran before the redeploy is retried', async () => {
-    const { deploy, deliver, finishedRuns } = await createDeployment()
+    const { deploy, deliver, countRuns } = await createDeployment()
     await deploy(OLD_SECRET)
     expect(await deliver(OLD_SECRET, 'a', 'delivery-1')).toBe(200)
-    expect(await finishedRuns(1)).toBe(1)
+    expect(await countRuns()).toBe(1)
 
     await deploy(NEW_SECRET)
     expect(await deliver(OLD_SECRET, 'a', 'delivery-1')).toBe(200)
     expect(await deliver(NEW_SECRET, 'b')).toBe(200)
-    expect(await finishedRuns(2)).toBe(2)
+    expect(await countRuns()).toBe(2)
   })
 
   it('run once across two redeploys in a row', async () => {
-    const { deploy, deliver, finishedRuns } = await createDeployment()
+    const { deploy, deliver, countRuns } = await createDeployment()
     await deploy(OLD_SECRET)
     await deploy(NEW_SECRET)
     expect(await deliver(OLD_SECRET, 'a')).toBe(200)
-    expect(await finishedRuns(1)).toBe(1)
+    expect(await countRuns()).toBe(1)
 
     await deploy(THIRD_SECRET)
     expect(await deliver(NEW_SECRET, 'a')).toBe(200)
     expect(await deliver(THIRD_SECRET, 'a')).toBe(200)
     expect(await deliver(THIRD_SECRET, 'b')).toBe(200)
-    expect(await finishedRuns(2)).toBe(2)
+    expect(await countRuns()).toBe(2)
   })
 
   it('never cost the live subscription an event of its own that looks the same', async () => {
-    const { deploy, deliver, finishedRuns } = await createDeployment()
+    const { deploy, deliver, countRuns } = await createDeployment()
     await deploy(OLD_SECRET)
     await deploy(NEW_SECRET)
     expect(await deliver(NEW_SECRET, 'a')).toBe(200)
     expect(await deliver(NEW_SECRET, 'a')).toBe(200)
-    expect(await finishedRuns(2)).toBe(2)
+    expect(await countRuns()).toBe(2)
   })
 })
 
@@ -375,6 +410,7 @@ describe('the secret of a subscription a redeploy replaced', () => {
   it.each([
     ['GitLab project', gitlab, { projectId: '2' }],
     ['Linear team', linear, { teamId: 'team-2' }],
+    ['Fivetran group', fivetran, { triggerGroupId: 'group-2' }],
   ])('is not kept when the redeploy changes the %s', async (_label, source, settings) => {
     const { deploy, deliver } = await createDeployment(source)
     await deploy(OLD_SECRET)
@@ -383,14 +419,41 @@ describe('the secret of a subscription a redeploy replaced', () => {
     expect(await deliver(NEW_SECRET, 'a')).toBe(200)
   })
 
-  it('is not in what the webhook API returns', async () => {
-    const { workflowId, deploy } = await createDeployment()
+  it('is erased when a later deploy keeps the registration', async () => {
+    const { deploy, liveWebhook } = await createDeployment()
     await deploy(OLD_SECRET)
     await deploy(NEW_SECRET)
-    const [live] = await db
-      .select()
-      .from(webhook)
-      .where(and(eq(webhook.workflowId, workflowId), eq(webhook.registrationStatus, 'active')))
+    const replacement = await liveWebhook()
+    expect(replacement.providerConfig).toMatchObject({
+      previousSubscription: { providerConfig: { webhookSecret: OLD_SECRET } },
+    })
+
+    await deploy(NEW_SECRET)
+    const kept = await liveWebhook()
+    expect(kept.id).toBe(replacement.id)
+    expect(kept.providerConfig).toMatchObject({ webhookSecret: NEW_SECRET })
+    expect(kept.providerConfig).not.toHaveProperty('previousSubscription')
+  })
+
+  it('is told apart from an older entry that cleanup still needs', async () => {
+    const { deploy, liveWebhook } = await createDeployment()
+    await deploy(NEW_SECRET)
+    const { id, providerConfig } = await liveWebhook()
+    const previousSubscription = { provider: 'gitlab', providerConfig: { externalId: 'older' } }
+    await db
+      .update(webhook)
+      .set({ providerConfig: { ...toRecord(providerConfig), previousSubscription } })
+      .where(eq(webhook.id, id))
+
+    await deploy(NEW_SECRET)
+    expect((await liveWebhook()).providerConfig).toMatchObject({ previousSubscription })
+  })
+
+  it('is not in what the webhook API returns', async () => {
+    const { workflowId, deploy, liveWebhook } = await createDeployment()
+    await deploy(OLD_SECRET)
+    await deploy(NEW_SECRET)
+    const live = await liveWebhook()
     expect(JSON.stringify(live.providerConfig)).toContain(OLD_SECRET)
 
     authMockFns.mockGetSession.mockResolvedValue({
@@ -418,6 +481,7 @@ describe('the secret of a subscription a redeploy replaced', () => {
     for (const response of responses) {
       expect(response.status).toBe(200)
       const text = await response.text()
+      expect(text).not.toContain('subscriptionScope')
       expect(text).toContain(live.id)
       expect(text).not.toContain(OLD_SECRET)
     }

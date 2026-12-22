@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { getReplacedSubscriptionSecrets } from '@/lib/webhooks/provider-subscriptions'
+import {
+  getReplacedSubscriptionSecrets,
+  getSubscriptionScope,
+} from '@/lib/webhooks/provider-subscriptions'
 import { gitlabHandler } from '@/lib/webhooks/providers/gitlab'
 import { linearHandler } from '@/lib/webhooks/providers/linear'
 
 /** Security boundary: which secrets may outlive the registration they belong to. */
 describe('getReplacedSubscriptionSecrets', () => {
-  const issued = { triggerId: 'linear_issue_created_v2', webhookSecret: 'issued', apiKey: 'key' }
-  const typed = { triggerId: 'linear_issue_created', webhookSecret: 'typed' }
+  const subscriptionScope = 'same-scope'
+  const issued = {
+    triggerId: 'linear_issue_created_v2',
+    webhookSecret: 'issued',
+    subscriptionScope,
+  }
+  const typed = { triggerId: 'linear_issue_created', webhookSecret: 'typed', subscriptionScope }
 
   it('keeps only the secret the provider issued', () => {
     expect(getReplacedSubscriptionSecrets('linear', issued, issued)).toEqual({
@@ -19,6 +27,11 @@ describe('getReplacedSubscriptionSecrets', () => {
     ['an issued secret when the user takes over with their own', issued, typed],
     ['a typed secret when the trigger becomes automatic', typed, issued],
     ['a registration that had no secret', { ...issued, webhookSecret: undefined }, issued],
+    [
+      'a registration made before scopes were recorded',
+      { ...issued, subscriptionScope: undefined },
+      { ...issued, subscriptionScope: undefined },
+    ],
   ])('drops %s', (_label, replaced, next) => {
     expect(getReplacedSubscriptionSecrets('linear', replaced, next)).toBeNull()
   })
@@ -34,17 +47,19 @@ describe('getReplacedSubscriptionSecrets', () => {
   ])(
     'drops a %s secret once the subscription watches something else',
     (provider, before, after) => {
-      const config = { triggerId: 'linear_issue_created_v2', webhookSecret: 'issued' }
-      const replaced = { ...config, ...before }
-      expect(getReplacedSubscriptionSecrets(provider, replaced, { ...config, ...after })).toBeNull()
-      expect(
-        getReplacedSubscriptionSecrets(provider, replaced, { ...replaced, triggerId: 'other_v2' })
-      ).toEqual({ webhookSecret: 'issued' })
+      const created = (settings: Record<string, string>) => ({
+        ...issued,
+        subscriptionScope: getSubscriptionScope(provider, settings),
+      })
+      const secrets = (next: Record<string, string>) =>
+        getReplacedSubscriptionSecrets(provider, created(before), created(next))
+      expect(secrets(after)).toBeNull()
+      expect(secrets({ ...before, triggerId: 'other_v2' })).toEqual({ webhookSecret: 'issued' })
     }
   )
 
   it('drops the secret of a provider whose ids name deliveries, not events', () => {
-    const config = { triggerId: 'vercel_deployment_created', webhookSecret: 'issued' }
+    const config = { ...issued, triggerId: 'vercel_deployment_created' }
     expect(getReplacedSubscriptionSecrets('vercel', config, config)).toBeNull()
   })
 })

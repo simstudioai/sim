@@ -171,7 +171,7 @@ describe('activateWebhookRegistrations', () => {
 
     await activateWebhookRegistrations(tx, FENCE)
 
-    expect(updates).toHaveLength(2)
+    expect(updates).toHaveLength(3)
     /**
      * Retire + repoint fold into one generation-conditional statement over
      * the active rows: every mutated column is a CASE keyed on the fence
