@@ -17,6 +17,7 @@ import {
 import { KnowledgeUsageLimitExceededError } from '@/lib/knowledge/application/billing'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import {
+  createLiveReadBatch,
   LIVE_DATE_ORDER_MESSAGE,
   LIVE_MORE_RANKED_BELOW_MESSAGE,
   LIVE_NO_PERSON_FILTER_MESSAGE,
@@ -229,12 +230,14 @@ export async function readOrganizationDocuments({
   surface,
 }: OrganizationToolCall<z.output<typeof readLiveDocumentMcpSchema>>) {
   const { documentId, documentIds, ...options } = input
+  const batch = documentId ? undefined : createLiveReadBatch()
   const read = (id: string) =>
     readLiveDocument.execute({
       principal,
       input: {
         ...options,
         surface,
+        batch,
         documentId: id,
         organizationId,
         scaledWindow: true,
