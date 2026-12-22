@@ -237,14 +237,14 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
               )}
             >
               <SidebarTooltip
-                label='Quick search'
+                label='Search'
                 enabled={!isCollapsed}
                 side='bottom'
                 shortcut={isMac ? '⌘K' : 'Ctrl+K'}
               >
                 <Chip
                   leftIcon={Search}
-                  aria-label='Quick search'
+                  aria-label='Search'
                   onClick={() => openSearch()}
                   tabIndex={isCollapsed ? -1 : undefined}
                   className={DRAG_EXEMPT_CLASS}
