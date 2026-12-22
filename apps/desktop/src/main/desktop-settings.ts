@@ -40,6 +40,12 @@ export function isDesktopPreferenceKey(value: unknown): value is DesktopPreferen
 
 export interface DesktopSettingsService {
   getPreferences(): DesktopPreferences
+  /**
+   * Whether the browser or terminal is switched on, from the stored switch alone. The IPC gate
+   * asks on every message those surfaces send (~140/s during a panel drag), and `getPreferences`
+   * also makes synchronous macOS calls (the login item, Accessibility trust) of several ms each.
+   */
+  isSurfaceEnabled(surface: 'browser' | 'terminal'): boolean
   setPreference(key: DesktopPreferenceKey, value: boolean): DesktopPreferences
   setBrowserSearchSuggestionsEnabled(enabled: boolean): DesktopPreferences
   setFullFileAccess(enabled: boolean): DesktopPreferences
@@ -163,6 +169,10 @@ function persistSetting<K extends keyof DesktopSettings>(
   throw new Error('Could not save desktop settings')
 }
 
+function surfaceEnabled(config: ConfigStore, surface: 'browser' | 'terminal'): boolean {
+  return config.get(surface === 'browser' ? 'browserEnabled' : 'terminalEnabled') ?? true
+}
+
 function readPreferences(
   config: ConfigStore,
   defaultBrowserDownloadDirectory: string
@@ -179,9 +189,9 @@ function readPreferences(
     launchAtLogin: config.get('launchAtLogin') ?? false,
     autoDownloadUpdates: config.get('autoDownloadUpdates') ?? true,
     trayEnabled: config.get('trayEnabled') ?? true,
-    browserEnabled: config.get('browserEnabled') ?? true,
+    browserEnabled: surfaceEnabled(config, 'browser'),
     browserSearchSuggestionsEnabled: config.get('browserSearchSuggestionsEnabled') ?? true,
-    terminalEnabled: config.get('terminalEnabled') ?? true,
+    terminalEnabled: surfaceEnabled(config, 'terminal'),
     fullFileAccess: config.get('fullFileAccess') === true,
     preventSleepWhileRunning: config.get('preventSleepWhileRunning') ?? true,
     quickChatShortcut: readQuickChatShortcut(config),
@@ -257,6 +267,7 @@ export function createDesktopSettingsService(
 
   return {
     getPreferences: read,
+    isSurfaceEnabled: (surface) => surfaceEnabled(deps.config, surface),
     setPreference(key, value) {
       persistSetting(deps.config, key, value)
       // Not debounced. Every branch below takes effect immediately, and

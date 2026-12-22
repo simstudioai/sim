@@ -2596,8 +2596,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   const featureAllowed = (feature: ChannelFeature | undefined): boolean => {
     if (!feature) return true
     if (!deps.accountDataAvailable()) return false
-    const preferences = deps.settings.getPreferences()
-    return feature === 'browser' ? preferences.browserEnabled : preferences.terminalEnabled
+    return deps.settings.isSurfaceEnabled(feature)
   }
 
   const accountDataAllowed = (spec: ChannelSpec): boolean =>

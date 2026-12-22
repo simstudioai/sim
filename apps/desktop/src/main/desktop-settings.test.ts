@@ -111,6 +111,15 @@ describe('launch at login on a packaged Mac', () => {
     expect(settings.getPreferences().launchAtLogin).toBe(false)
   })
 
+  it('answers the IPC gate without asking macOS, since the gate runs on every browser message', () => {
+    const config = new Map<string, unknown>([['terminalEnabled', false]])
+    const settings = service(null, { platform: 'darwin' }, config)
+
+    expect(settings.isSurfaceEnabled('browser')).toBe(true)
+    expect(settings.isSurfaceEnabled('terminal')).toBe(false)
+    expect(app.getLoginItemSettings).not.toHaveBeenCalled()
+  })
+
   it('never re-registers itself at startup after the user turned it off in the OS', () => {
     vi.mocked(app.getLoginItemSettings).mockReturnValue({ openAtLogin: false } as never)
     const config = new Map<string, unknown>([['launchAtLogin', true]])
