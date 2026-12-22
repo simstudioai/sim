@@ -185,6 +185,11 @@ and `ActivityRow` (`@sim/emcn`). Never hand-roll a row, an arrow, or a per-row m
   default chip with `DESTRUCTIVE_HOVER_CLASS` (red only on hover) and always opens
   the confirm dialog. Only a row with more than three actions uses a
   `RowActionsMenu`, and then every row of that list puts all its actions in one.
+- A link that leaves settings for a heavy page (a workspace, a chat) does not
+  prefetch: a `ChipLink` takes `prefetch={false}`, and a selectable `ActivityRow`
+  uses `render={<Link href={…} prefetch={false} />}` rather than `href`.
+- A row of fields with trailing buttons (the secrets editor) folds its buttons into
+  a `RowActionsMenu` below `md`, so the fields keep their width.
 - An action that only some rows have (a `Configure` on one row) lives on that
   row's detail, or appears as the same read-only button on every row that has it.
 - Rows take `density='comfortable'`, a 16px `leading` mark (no 36px tile), the
@@ -220,8 +225,9 @@ and `ActivityRow` (`@sim/emcn`). Never hand-roll a row, an arrow, or a per-row m
 ```
 
 `SettingsResourceRow` (`…/components/settings-resource-row`) remains for the
-galleries outside settings (skills, integrations, knowledge) and for a credential
-detail heading; settings lists do not use it.
+galleries outside settings (skills, integrations, knowledge), for a credential
+detail heading, and for a single setting row that is not part of a list of
+records; settings lists do not use it.
 
 ## Other shared settings primitives (do not re-roll these)
 
@@ -251,12 +257,12 @@ detail heading; settings lists do not use it.
   (aria-label) and `actions: RowAction[]` (`{ label, onSelect, destructive?, disabled? }`).
   Conditional items become array spreads: `...(canManage ? [{…}] : [])`. Never
   hand-roll the `<DropdownMenu>` + `<MoreHorizontal>` trigger per page.
-- **`RESOURCE_TILE_BASE`** + one of `RESOURCE_TILE_FILL` / `RESOURCE_TILE_PLAIN`
+- **`ResourceTile`** / **`RESOURCE_TILE_BASE`** + `RESOURCE_TILE_PLAIN`
   (`app/workspace/[workspaceId]/components/resource-tile` — note: *not* under
   `settings/`, unlike the other `…/` paths on this page) — the 36px tile chrome, for
   any tile the row does not draw itself: a detail heading, or a caller-supplied
-  `iconVariant='custom'` tile. `ResourceTile` wraps the filled pairing. Use
-  `RESOURCE_TILE_FILL` for a glyph, `RESOURCE_TILE_PLAIN` for a brand logo or favicon.
+  `iconVariant='custom'` tile. Use `ResourceTile` (the filled tile) for a glyph, and
+  `RESOURCE_TILE_BASE` + `RESOURCE_TILE_PLAIN` for a brand logo or favicon.
 
 
 **One member avatar.** Every member list, owner cell, and ranking renders emcn

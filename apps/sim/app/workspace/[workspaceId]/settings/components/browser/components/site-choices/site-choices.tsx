@@ -11,15 +11,14 @@ import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/
 /**
  * The per-site choices beside saved passwords: logins the agent may sign in
  * with, and sites never offered a save. Both only ever shrink from here; the
- * shell's own prompts are the only way to add to them.
+ * shell's own prompts are the only way to add to them. Removing a never-saved
+ * site only undoes that choice, so it takes no confirm.
  */
 export function SiteChoices() {
   const [agentSignIns, setAgentSignIns] = useState<BrowserAgentSignIn[]>([])
   const [neverSaved, setNeverSaved] = useState<string[]>([])
   const [pending, setPending] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState<
-    { kind: 'revoke'; grant: BrowserAgentSignIn } | { kind: 'remove'; origin: string } | null
-  >(null)
+  const [revoking, setRevoking] = useState<BrowserAgentSignIn | null>(null)
 
   useEffect(() => {
     const credentials = getDesktopBridge()?.browserCredentials
@@ -57,8 +56,9 @@ export function SiteChoices() {
                 actions={
                   <Chip
                     className={DESTRUCTIVE_HOVER_CLASS}
+                    aria-label={`Revoke sign-in to ${siteLabel(grant.origin)}`}
                     disabled={pending !== null}
-                    onClick={() => setConfirming({ kind: 'revoke', grant })}
+                    onClick={() => setRevoking(grant)}
                   >
                     {pending === key ? 'Revoking...' : 'Revoke'}
                   </Chip>
@@ -78,9 +78,11 @@ export function SiteChoices() {
               title={siteLabel(origin)}
               actions={
                 <Chip
-                  className={DESTRUCTIVE_HOVER_CLASS}
+                  aria-label={`Remove ${siteLabel(origin)}`}
                   disabled={pending !== null}
-                  onClick={() => setConfirming({ kind: 'remove', origin })}
+                  onClick={() =>
+                    void update(origin, async () => setNeverSaved(await allowSaving(origin)))
+                  }
                 >
                   {pending === origin ? 'Removing...' : 'Remove'}
                 </Chip>
@@ -90,44 +92,27 @@ export function SiteChoices() {
         </SettingsList>
       )}
       <ChipConfirmModal
-        open={confirming !== null}
+        open={revoking !== null}
         onOpenChange={(open) => {
-          if (!open && pending === null) setConfirming(null)
+          if (!open && pending === null) setRevoking(null)
         }}
-        srTitle={confirming?.kind === 'remove' ? 'Remove site' : 'Revoke sign-in'}
-        title={confirming?.kind === 'remove' ? 'Remove site' : 'Revoke sign-in'}
-        text={
-          confirming?.kind === 'remove'
-            ? [
-                'Remove ',
-                { text: siteLabel(confirming.origin), bold: true },
-                '? The browser offers to save passwords there again.',
-              ]
-            : [
-                'Revoke the agent’s sign-in to ',
-                { text: confirming ? siteLabel(confirming.grant.origin) : 'this site', bold: true },
-                '? It asks again before signing in there.',
-              ]
-        }
+        srTitle='Revoke sign-in'
+        title='Revoke sign-in'
+        text={[
+          'Revoke the agent’s sign-in to ',
+          { text: revoking ? siteLabel(revoking.origin) : 'this site', bold: true },
+          '? It asks again before signing in there.',
+        ]}
         confirm={{
-          label: confirming?.kind === 'remove' ? 'Remove' : 'Revoke',
+          label: 'Revoke',
           pending: pending !== null,
-          pendingLabel: confirming?.kind === 'remove' ? 'Removing...' : 'Revoking...',
+          pendingLabel: 'Revoking...',
           onClick: () => {
-            if (!confirming) return
-            if (confirming.kind === 'remove') {
-              if (!allowSaving) return
-              const { origin } = confirming
-              void update(origin, async () => setNeverSaved(await allowSaving(origin))).then(() =>
-                setConfirming(null)
-              )
-              return
-            }
-            if (!revokeAgentSignIn) return
-            const { grant } = confirming
+            if (!revoking || !revokeAgentSignIn) return
+            const grant = revoking
             void update(`${grant.origin}\u0000${grant.credentialId}`, async () =>
               setAgentSignIns(await revokeAgentSignIn(grant.origin, grant.credentialId))
-            ).then(() => setConfirming(null))
+            ).then(() => setRevoking(null))
           },
         }}
       />

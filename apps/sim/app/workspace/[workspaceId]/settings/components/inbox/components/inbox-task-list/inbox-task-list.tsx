@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { ActivityRow, Badge, ChipInput, ChipSelect, Search } from '@sim/emcn'
 import { Paperclip } from '@sim/emcn/icons'
 import { formatRelativeTime } from '@sim/utils/formatting'
+import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import {
@@ -157,7 +158,11 @@ export function InboxTaskList() {
               }
 
               return chatHref ? (
-                <ActivityRow key={task.id} {...row} href={chatHref} />
+                <ActivityRow
+                  key={task.id}
+                  {...row}
+                  render={<Link href={chatHref} prefetch={false} />}
+                />
               ) : (
                 <ActivityRow key={task.id} {...row} readOnly />
               )

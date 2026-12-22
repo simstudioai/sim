@@ -236,36 +236,30 @@ export function AccessControl({
     <>
       <SettingsPanel search={listSearch} actions={listActions}>
         {groupsErrorState}
-        {permissionGroups.length > 0 && filteredGroups.length === 0 ? (
-          <SettingsEmptyState variant='inline'>
-            No groups found matching "{searchTerm}"
-          </SettingsEmptyState>
-        ) : (
-          <SettingsList
-            title={`Permission groups (${permissionGroups.length})`}
-            empty='No permission groups yet'
-            actions={<ChipLink href={requestsHref}>Review requests</ChipLink>}
-          >
-            {filteredGroups.map((group) => (
-              <ActivityRow
-                key={group.id}
-                density='comfortable'
-                title={group.name}
-                detail={
-                  group.isDefault
-                    ? 'Workspaces no other group lists, and account settings'
-                    : `${group.workspaces.length} workspace${
-                        group.workspaces.length === 1 ? '' : 's'
-                      }`
-                }
-                textMetadata={
-                  group.isDefault ? <ChipTag variant='gray'>Default</ChipTag> : undefined
-                }
-                onOpen={() => openGroupDetail(group.id)}
-              />
-            ))}
-          </SettingsList>
-        )}
+        <SettingsList
+          title={`Permission groups (${permissionGroups.length})`}
+          empty={
+            searchTerm ? `No groups found matching "${searchTerm}"` : 'No permission groups yet'
+          }
+          actions={<ChipLink href={requestsHref}>Review requests</ChipLink>}
+        >
+          {filteredGroups.map((group) => (
+            <ActivityRow
+              key={group.id}
+              density='comfortable'
+              title={group.name}
+              detail={
+                group.isDefault
+                  ? 'Workspaces no other group lists, and account settings'
+                  : `${group.workspaces.length} workspace${
+                      group.workspaces.length === 1 ? '' : 's'
+                    }`
+              }
+              textMetadata={group.isDefault ? <ChipTag variant='gray'>Default</ChipTag> : undefined}
+              onOpen={() => openGroupDetail(group.id)}
+            />
+          ))}
+        </SettingsList>
       </SettingsPanel>
 
       <ChipModal

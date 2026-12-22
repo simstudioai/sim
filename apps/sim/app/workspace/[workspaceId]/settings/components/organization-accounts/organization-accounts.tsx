@@ -122,14 +122,15 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
                       detail={service?.name ?? account.providerId}
                       textMetadata={STATUS_LABELS[account.status] ?? undefined}
                       actions={
-                        account.status !== 'revoked' && (
+                        account.status !== 'revoked' ? (
                           <Chip
                             className={DESTRUCTIVE_HOVER_CLASS}
+                            aria-label={`Disconnect ${account.displayName}`}
                             onClick={() => setPendingDisconnectId(account.credentialId)}
                           >
                             Disconnect
                           </Chip>
-                        )
+                        ) : undefined
                       }
                     />
                   )

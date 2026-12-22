@@ -218,6 +218,7 @@ function GrantForm({
     null
   )
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [removingPerson, setRemovingPerson] = useState<StagedPerson | null>(null)
 
   const update = (changes: Partial<GrantDraft>) =>
     setDraft((previous) => ({ ...previous, ...changes }))
@@ -417,13 +418,21 @@ function GrantForm({
     }
   }
 
-  const handleRemovePerson = async (userId: string) => {
-    if (!grant) {
-      setStaged((previous) => previous.filter((person) => person.userId !== userId))
-      return
-    }
+  /** Unsaved people leave at once; a saved grant's person is removed after a confirm. */
+  const handleRemovePerson = (person: StagedPerson) => {
+    if (grant) setRemovingPerson(person)
+    else setStaged((previous) => previous.filter((entry) => entry.userId !== person.userId))
+  }
+
+  const confirmRemovePerson = async () => {
+    if (!grant || !removingPerson || removeMember.isPending) return
     try {
-      await removeMember.mutateAsync({ organizationId, grantId: grant.id, userId })
+      await removeMember.mutateAsync({
+        organizationId,
+        grantId: grant.id,
+        userId: removingPerson.userId,
+      })
+      setRemovingPerson(null)
     } catch (error) {
       logger.error('Failed to remove person from access grant', error)
       toast.error("Couldn't remove person", {
@@ -680,7 +689,7 @@ function GrantForm({
                     actions={
                       <>
                         <Chip
-                          onClick={() => void handleRemovePerson(person.userId)}
+                          onClick={() => handleRemovePerson(person)}
                           className={DESTRUCTIVE_HOVER_CLASS}
                         >
                           Remove
@@ -765,6 +774,26 @@ function GrantForm({
           }}
         />
       </ChipModal>
+
+      <ChipConfirmModal
+        open={removingPerson !== null}
+        onOpenChange={(open) => !open && !removeMember.isPending && setRemovingPerson(null)}
+        srTitle='Remove person'
+        title='Remove person'
+        text={[
+          'Remove ',
+          { text: removingPerson?.email ?? '', bold: true },
+          ' from ',
+          { text: grant?.name ?? '', bold: true },
+          '? They lose what this grant gives.',
+        ]}
+        confirm={{
+          label: 'Remove',
+          onClick: () => void confirmRemovePerson(),
+          pending: removeMember.isPending,
+          pendingLabel: 'Removing...',
+        }}
+      />
 
       <ChipConfirmModal
         open={confirmDelete}

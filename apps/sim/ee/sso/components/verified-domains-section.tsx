@@ -175,12 +175,17 @@ export function VerifiedDomainsSection({
                       <>
                         <Chip
                           className={DESTRUCTIVE_HOVER_CLASS}
+                          aria-label={`Remove ${domain.domain}`}
                           onClick={() => setPendingRemovalId(domain.id)}
                         >
                           Remove
                         </Chip>
                         {!isVerified && domain.txtRecordValue && (
-                          <Chip onClick={() => void handleVerify(domain)} disabled={checking}>
+                          <Chip
+                            aria-label={checking ? undefined : `Verify ${domain.domain}`}
+                            onClick={() => void handleVerify(domain)}
+                            disabled={checking}
+                          >
                             {checking ? 'Checking...' : 'Verify'}
                           </Chip>
                         )}

@@ -2,10 +2,7 @@
 
 import { Plus } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -122,25 +119,29 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
       <SettingsSection label='Check access'>
         <MemberPicker organizationId={organizationId} selected={null} onChange={viewMember} />
       </SettingsSection>
-      {grants.isError ? (
-        <SettingsQueryErrorState
-          error={grants.error}
-          fallback='Failed to load grants'
-          isRetrying={grants.isFetching}
-          onRetry={() => void grants.refetch()}
-          variant='inline'
-        />
-      ) : grants.isPending ? (
-        <SettingsEmptyState variant='inline'>Loading grants...</SettingsEmptyState>
-      ) : query && matching.length === 0 ? (
-        <SettingsEmptyState variant='inline'>
-          No grants matching "{searchTerm.trim()}"
-        </SettingsEmptyState>
-      ) : (
-        <SettingsList title={`Grants (${matching.length})`} empty='No grants yet'>
-          {matching.map((grant) => grantRow(grant, openGrant))}
-        </SettingsList>
-      )}
+      <SettingsList
+        title={grants.data ? `Grants (${matching.length})` : 'Grants'}
+        empty={
+          grants.isPending
+            ? 'Loading grants...'
+            : query
+              ? `No grants matching "${searchTerm.trim()}"`
+              : 'No grants yet'
+        }
+        status={
+          grants.isError ? (
+            <SettingsQueryErrorState
+              error={grants.error}
+              fallback='Failed to load grants'
+              isRetrying={grants.isFetching}
+              onRetry={() => void grants.refetch()}
+              variant='inline'
+            />
+          ) : undefined
+        }
+      >
+        {matching.map((grant) => grantRow(grant, openGrant))}
+      </SettingsList>
     </SettingsPanel>
   )
 }

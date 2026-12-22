@@ -276,12 +276,22 @@ export function Teammates() {
                           ? [
                               {
                                 label: 'Resend invite',
+                                disabled: resendInvitation.isPending,
                                 onSelect: () => {
                                   if (teammate.invitationId) {
-                                    resendInvitation.mutate({
-                                      invitationId: teammate.invitationId,
-                                      workspaceId,
-                                    })
+                                    resendInvitation.mutate(
+                                      { invitationId: teammate.invitationId, workspaceId },
+                                      {
+                                        onError: (error) => {
+                                          toast.error("Couldn't resend invite", {
+                                            description: getErrorMessage(
+                                              error,
+                                              'Please try again in a moment.'
+                                            ),
+                                          })
+                                        },
+                                      }
+                                    )
                                   }
                                 },
                               },
@@ -370,7 +380,14 @@ export function Teammates() {
             if (pendingRemoval.kind === 'invite') {
               cancelInvitation.mutate(
                 { invitationId: pendingRemoval.id, workspaceId },
-                { onSuccess: () => setPendingRemoval(null) }
+                {
+                  onSuccess: () => setPendingRemoval(null),
+                  onError: (error) => {
+                    toast.error("Couldn't revoke invite", {
+                      description: getErrorMessage(error, 'Please try again in a moment.'),
+                    })
+                  },
+                }
               )
               return
             }

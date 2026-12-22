@@ -106,10 +106,17 @@ function ApiKeyRow({ apiKey, onDelete, canDelete = true, conflict = false }: Api
       textMetadata={<ApiKeyRowBadge apiKey={apiKey} />}
       actions={
         <>
-          <Chip disabled={!canDelete} onClick={onDelete} className={DESTRUCTIVE_HOVER_CLASS}>
+          <Chip
+            disabled={!canDelete}
+            onClick={onDelete}
+            className={DESTRUCTIVE_HOVER_CLASS}
+            aria-label={`Delete ${apiKey.name}`}
+          >
             Delete
           </Chip>
-          <Chip onClick={() => copyKeyName(apiKey.name)}>Copy name</Chip>
+          <Chip onClick={() => copyKeyName(apiKey.name)} aria-label={`Copy name of ${apiKey.name}`}>
+            Copy name
+          </Chip>
         </>
       }
     />

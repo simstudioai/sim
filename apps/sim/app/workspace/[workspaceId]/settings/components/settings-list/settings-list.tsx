@@ -7,6 +7,11 @@ interface SettingsListProps {
   empty: ReactNode
   /** Quiet buttons on the title's line that act on the whole list, such as `Add integration`. */
   actions?: ReactNode
+  /**
+   * A notice in place of the rows, such as a read failure with its retry. The title and its
+   * actions stay, so the list keeps its place while it cannot show rows.
+   */
+  status?: ReactNode
   /** `columns` lays the rows in two once the column is wide enough. */
   layout?: 'list' | 'columns'
   /**
@@ -21,11 +26,25 @@ interface SettingsListProps {
  * reaches 8px past the page column, so row text lines up with the rest of the page. A setting (a
  * switch, a select, a field) stays in a `SettingsSection`.
  */
-export function SettingsList({ title, empty, actions, layout, children }: SettingsListProps) {
+export function SettingsList({
+  title,
+  empty,
+  actions,
+  status,
+  layout,
+  children,
+}: SettingsListProps) {
   return (
     <div className='-mx-2'>
-      <Section label={title} size='default' empty={empty} actions={actions} layout={layout} rows>
-        {children}
+      <Section
+        label={title}
+        size='default'
+        empty={empty}
+        actions={actions}
+        layout={layout}
+        rows={status == null}
+      >
+        {status ?? children}
       </Section>
     </div>
   )

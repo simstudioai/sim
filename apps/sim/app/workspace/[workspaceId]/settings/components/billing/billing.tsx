@@ -1,11 +1,9 @@
 'use client'
 import {
-  ArrowRight,
+  ActivityRow,
   Badge,
   Chip,
   ChipLink,
-  chipVariants,
-  cn,
   Credit,
   Label,
   OverflowText,
@@ -64,8 +62,8 @@ import {
 import { UsageLimitField } from '@/app/workspace/[workspaceId]/settings/components/billing/components/usage-limit-field/usage-limit-field'
 import { getSubscriptionPermissions } from '@/app/workspace/[workspaceId]/settings/components/billing/subscription-permissions'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import { RESOURCE_ROW_ARROW_CLASSES } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useAwsMarketplaceBilling } from '@/hooks/queries/aws-marketplace'
 import {
@@ -773,60 +771,41 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       )}
 
       {!subscription.isFree && invoices.length > 0 && (
-        <SettingsSection label='Invoices'>
-          <div className='-mx-2 flex flex-col gap-y-0.5'>
-            {invoices.map((invoice) => {
-              const rowClassName =
-                'flex items-center gap-2.5 rounded-lg p-2 text-left transition-colors'
-              const rowContent = (
-                <>
-                  <span className='shrink-0 text-sm text-[var(--text-body)]'>{invoice.date}</span>
-                  <Badge variant={invoice.badge.variant} size='sm'>
-                    {invoice.badge.label}
-                  </Badge>
-                  <span className='shrink-0 text-caption text-[var(--text-muted)]'>
-                    {invoice.amount}
-                  </span>
-                  <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-muted)]'>
-                    {invoice.description ?? ''}
-                  </span>
-                  <ArrowRight className={RESOURCE_ROW_ARROW_CLASSES} />
-                </>
-              )
-
-              return invoice.url ? (
-                <a
-                  key={invoice.id}
-                  href={invoice.url}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  className={cn(rowClassName, 'hover-hover:bg-[var(--surface-active)]')}
-                >
-                  {rowContent}
-                </a>
-              ) : (
-                <div key={invoice.id} className={cn(rowClassName, 'cursor-default')}>
-                  {rowContent}
-                </div>
-              )
-            })}
-
-            {invoicesData?.hasMore && (
-              <button
-                type='button'
+        <SettingsList
+          title='Invoices'
+          empty='No invoices yet'
+          actions={
+            invoicesData?.hasMore ? (
+              <Chip
                 onClick={handleOpenBillingPortal}
                 disabled={openBillingPortal.isPending || !canManageBilling}
                 aria-label='View all invoices'
-                className={cn(
-                  chipVariants({ fullWidth: true }),
-                  'text-caption text-[var(--text-muted)]'
-                )}
               >
                 View all
-              </button>
-            )}
-          </div>
-        </SettingsSection>
+              </Chip>
+            ) : undefined
+          }
+        >
+          {invoices.map((invoice) => {
+            const row = {
+              title: invoice.date,
+              detail: invoice.description ?? undefined,
+              textMetadata: (
+                <>
+                  {invoice.amount}
+                  <Badge variant={invoice.badge.variant} size='sm'>
+                    {invoice.badge.label}
+                  </Badge>
+                </>
+              ),
+            }
+            return invoice.url ? (
+              <ActivityRow key={invoice.id} {...row} href={invoice.url} />
+            ) : (
+              <ActivityRow key={invoice.id} {...row} readOnly />
+            )
+          })}
+        </SettingsList>
       )}
 
       {!isOrganizationScope && !subscription.isEnterprise && (
