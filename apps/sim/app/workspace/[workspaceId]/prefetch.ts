@@ -9,14 +9,14 @@ import { getWorkspaceHostContextForViewer } from '@/lib/workspaces/host-context'
 import { seedWorkspaceList } from '@/lib/workspaces/seed-workspace-list'
 import { prefetchResourceFolders } from '@/app/workspace/[workspaceId]/lib/prefetch-resource-folders'
 import {
+  FORK_AVAILABILITY_STALE_TIME,
+  forkAvailabilityKeys,
+} from '@/hooks/queries/fork-availability'
+import {
   mapChat,
   MOTHERSHIP_CHAT_LIST_STALE_TIME,
   mothershipChatKeys,
 } from '@/hooks/queries/mothership-chats'
-import {
-  FORK_AVAILABILITY_STALE_TIME,
-  forkAvailabilityKeys,
-} from '@/hooks/queries/use-forking-available'
 import { workflowKeys } from '@/hooks/queries/utils/workflow-keys'
 import { mapWorkflow, WORKFLOW_LIST_STALE_TIME } from '@/hooks/queries/utils/workflow-list-query'
 import {

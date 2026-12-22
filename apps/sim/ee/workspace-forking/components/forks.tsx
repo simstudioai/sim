@@ -35,7 +35,7 @@ import {
   useRollbackFork,
   useUnlinkFork,
 } from '@/ee/workspace-forking/hooks/workspace-fork'
-import { useForkingAvailability } from '@/hooks/queries/use-forking-available'
+import { useForkingAvailability } from '@/hooks/queries/fork-availability'
 import { useWorkspaceCreationPolicy, useWorkspacesQuery } from '@/hooks/queries/workspace'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'

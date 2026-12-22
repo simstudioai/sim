@@ -14,6 +14,7 @@ import {
 } from '@sim/emcn'
 import { ArrowUpRight, Building, ChevronLeft, Lock } from '@sim/emcn/icons'
 import { useParams, usePathname, useRouter } from 'next/navigation'
+import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import {
   type DesktopSettingsSurface,
   getOrganizationSettingsHref,
@@ -46,11 +47,10 @@ import {
   SIDEBAR_RAIL_CHIP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
-import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
-import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
+import { useForkingAvailable } from '@/hooks/queries/fork-availability'
 import { useGeneralSettings } from '@/hooks/queries/general-settings'
 import { useInboxConfig } from '@/hooks/queries/inbox'
-import { useForkingAvailable } from '@/hooks/queries/use-forking-available'
+import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
