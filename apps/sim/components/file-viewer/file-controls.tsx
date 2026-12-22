@@ -1,6 +1,14 @@
 'use client'
 
-import { createContext, type ReactNode, useContext, useMemo, useState } from 'react'
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 import styles from '@/components/file-viewer/file-controls.module.css'
 
@@ -10,6 +18,9 @@ type FileControlsSide = 'start' | 'end'
 interface FileControlsHost {
   slots: Record<FileControlsSide, HTMLElement | null>
   setSlot: Record<FileControlsSide, (slot: HTMLElement | null) => void>
+  hasStart: boolean
+  /** Counts a set of start controls in; what it returns counts them out. */
+  claimStart: () => () => void
 }
 
 const FileControlsContext = createContext<FileControlsHost | null>(null)
@@ -22,11 +33,27 @@ const FileControlsContext = createContext<FileControlsHost | null>(null)
 export function FileControlsProvider({ children }: { children: ReactNode }) {
   const [start, setStart] = useState<HTMLElement | null>(null)
   const [end, setEnd] = useState<HTMLElement | null>(null)
+  const [startCount, setStartCount] = useState(0)
+  const claimStart = useCallback(() => {
+    setStartCount((count) => count + 1)
+    return () => setStartCount((count) => count - 1)
+  }, [])
+  const hasStart = startCount > 0
   const host = useMemo<FileControlsHost>(
-    () => ({ slots: { start, end }, setSlot: { start: setStart, end: setEnd } }),
-    [start, end]
+    () => ({
+      slots: { start, end },
+      setSlot: { start: setStart, end: setEnd },
+      hasStart,
+      claimStart,
+    }),
+    [start, end, hasStart, claimStart]
   )
   return <FileControlsContext.Provider value={host}>{children}</FileControlsContext.Provider>
+}
+
+/** Whether the open file has controls for the bar's start, so a bar keeps no empty room there. */
+export function useHasStartControls(): boolean {
+  return useContext(FileControlsContext)?.hasStart ?? false
 }
 
 /** Where the open file's controls for one side go. They become the bar's own items. */
@@ -37,6 +64,9 @@ export function FileControlsSlot({ side }: { side: FileControlsSide }) {
 
 /** The open file's controls for one side of its host's control bar. */
 export function FileControls({ side, children }: { side: FileControlsSide; children: ReactNode }) {
-  const slot = useContext(FileControlsContext)?.slots[side]
+  const host = useContext(FileControlsContext)
+  const claimStart = side === 'start' ? host?.claimStart : undefined
+  useLayoutEffect(() => claimStart?.(), [claimStart])
+  const slot = host?.slots[side]
   return slot ? createPortal(children, slot) : null
 }

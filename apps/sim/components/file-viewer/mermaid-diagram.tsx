@@ -5,6 +5,7 @@ import { toError } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import styles from '@/components/file-viewer/mermaid-diagram.module.css'
 import { mermaidWorkflowCss } from '@/components/file-viewer/mermaid-theme'
+import { PreviewError } from '@/components/file-viewer/preview-shared'
 import { tokenColors } from '@/components/file-viewer/resolve-colors'
 import { useResolvedTheme } from '@/components/file-viewer/use-resolved-theme'
 import { ZoomablePreview } from '@/components/file-viewer/zoomable-preview'
@@ -32,88 +33,92 @@ function cacheSvg(key: string, value: string) {
 }
 
 const THEME_TOKENS = [
-  '--ui-reading',
-  '--ui-ink',
-  '--ui-secondary',
-  '--ui-muted',
-  '--ui-border',
-  '--ui-hover',
-  '--ui-selected',
-  '--control-muted-fill',
+  '--color-background',
+  '--color-text',
+  '--color-text-muted',
+  '--color-subtle',
+  '--color-plot-1',
+  '--color-plot-2',
+  '--color-plot-3',
+  '--color-plot-4',
 ] as const
 
-/** Mermaid's base theme, colored from the surface's tokens. */
+/**
+ * Mermaid's base theme, colored from the page's tokens. The tint is laid over the page's color, as
+ * Mermaid paints shapes over the lines that join them. Nodes carry the tint and a group is its
+ * outline, so a node reads inside one.
+ */
 function themeVariables(host: HTMLElement, dark: boolean) {
-  const c = tokenColors(host, THEME_TOKENS)
-  const background = c['--ui-reading']
-  const node = c['--control-muted-fill']
-  const muted = c['--ui-hover']
-  const border = c['--ui-border']
-  const text = c['--ui-ink']
-  const line = c['--ui-secondary']
+  const c = tokenColors(host, THEME_TOKENS, '--color-background')
+  const background = c['--color-background']
+  const tint = c['--color-subtle']
+  const text = c['--color-text']
+  const line = c['--color-text-muted']
   return {
     darkMode: dark,
     fontFamily: getComputedStyle(host).fontFamily,
     fontSize: '14px',
     background,
-    primaryColor: node,
+    primaryColor: tint,
     primaryTextColor: text,
-    primaryBorderColor: border,
-    secondaryColor: muted,
+    primaryBorderColor: tint,
+    secondaryColor: tint,
     secondaryTextColor: text,
-    secondaryBorderColor: border,
-    tertiaryColor: c['--ui-selected'],
+    secondaryBorderColor: tint,
+    tertiaryColor: tint,
     tertiaryTextColor: text,
-    tertiaryBorderColor: border,
-    mainBkg: node,
-    nodeBorder: border,
+    tertiaryBorderColor: tint,
+    mainBkg: tint,
+    nodeBorder: tint,
     textColor: text,
     lineColor: line,
-    clusterBkg: muted,
-    clusterBorder: border,
+    clusterBkg: background,
+    clusterBorder: tint,
     edgeLabelBackground: background,
-    noteBkgColor: muted,
+    noteBkgColor: tint,
     noteTextColor: text,
-    noteBorderColor: border,
-    actorBkg: node,
-    actorBorder: border,
+    noteBorderColor: tint,
+    actorBkg: tint,
+    actorBorder: tint,
     actorTextColor: text,
     actorLineColor: line,
     signalColor: line,
     signalTextColor: text,
-    labelBoxBkgColor: muted,
-    labelBoxBorderColor: border,
+    labelBoxBkgColor: tint,
+    labelBoxBorderColor: tint,
     labelTextColor: text,
     loopTextColor: text,
     sequenceNumberColor: background,
-    pie1: text,
-    pie2: line,
-    pie3: c['--ui-muted'],
-    pie4: border,
+    pie1: c['--color-plot-1'],
+    pie2: c['--color-plot-2'],
+    pie3: c['--color-plot-3'],
+    pie4: c['--color-plot-4'],
     pieStrokeColor: background,
     pieTitleTextColor: text,
-    pieSectionTextColor: background,
+    pieSectionTextColor: dark ? background : text,
     pieLegendTextColor: text,
   }
+}
+
+/** The diagram at its own width, which Mermaid writes as a cap on a fluid one, for a stage to scale. */
+function atOwnWidth(markup: string) {
+  const width = /max-width:\s*([\d.]+)px/.exec(markup)?.[1]
+  return width ? markup.replace('width="100%"', `width="${width}"`) : markup
 }
 
 interface MermaidDiagramProps {
   definition: string
   /** A definition still being written: a partial one keeps the last good diagram, without error. */
   isStreaming?: boolean
-  /** Draws the diagram in a zoomable, pannable frame. */
+  /** Fills its parent with a zoomable, pannable stage instead of sitting in a document's flow. */
   zoomable?: boolean
-  /** The zoomable frame fills its parent instead of keeping an inline diagram's height. */
-  stretch?: boolean
 }
 
-/** A Mermaid diagram, rendered strict and themed to the surface; an invalid one shows its source. */
-export function MermaidDiagram({
-  definition,
-  isStreaming = false,
-  zoomable,
-  stretch,
-}: MermaidDiagramProps) {
+/**
+ * A Mermaid diagram, rendered strict and themed to the surface. An invalid one shows its source in a
+ * document, and why it cannot be drawn on a stage of its own.
+ */
+export function MermaidDiagram({ definition, isStreaming = false, zoomable }: MermaidDiagramProps) {
   const theme = useResolvedTheme()
   const hostRef = useRef<HTMLDivElement>(null)
   const trimmed = definition.trim()
@@ -187,21 +192,22 @@ export function MermaidDiagram({
   const current = svg?.key === cacheKey ? svg.markup : null
   if (error || (isStreaming && !current))
     return (
-      <div ref={hostRef} className={styles.source}>
-        <div className={styles.sourceHeader} data-type='T052'>
-          <span>mermaid</span>
-          {error && <span>Invalid diagram</span>}
-        </div>
-        <pre className={styles.sourceCode} data-type='T014'>
-          <code>{definition}</code>
-        </pre>
+      <div ref={hostRef} className={zoomable ? styles.stage : styles.definition}>
+        {error && zoomable ? (
+          <PreviewError label='diagram' error={error} />
+        ) : (
+          <pre className={styles.source}>
+            {error && <span className={styles.invalid}>Invalid diagram</span>}
+            <code>{definition}</code>
+          </pre>
+        )}
       </div>
     )
   if (current && zoomable)
     return (
-      <div ref={hostRef} className={stretch ? styles.stretch : styles.zoomFrame}>
-        <ZoomablePreview key={cacheKey} initialScale='fit'>
-          <div className={styles.svg} dangerouslySetInnerHTML={{ __html: current }} />
+      <div ref={hostRef} className={styles.stage}>
+        <ZoomablePreview key={cacheKey}>
+          <div dangerouslySetInnerHTML={{ __html: atOwnWidth(current) }} />
         </ZoomablePreview>
       </div>
     )

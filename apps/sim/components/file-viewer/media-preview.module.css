@@ -1,31 +1,19 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The browser's own player on the page itself,
+ * inset by the page's gutters. */
 .stage {
   display: flex;
   flex: 1;
   align-items: center;
   justify-content: center;
   min-block-size: 0;
+  padding-block: var(--gap-block) var(--padding-page-block);
+  padding-inline: var(--file-gutter, var(--padding-page-inline));
 }
 .audio {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  inline-size: min(100%, var(--container-480));
-  gap: var(--ui-content-gap);
-  color: var(--ui-secondary);
-}
-.name {
-  max-inline-size: 100%;
-  color: var(--ui-ink);
-  overflow-wrap: anywhere;
-  text-align: center;
-}
-.audioPlayer {
-  inline-size: 100%;
+  inline-size: min(100%, var(--size-reading));
 }
 .video {
   display: block;
   max-inline-size: 100%;
   max-block-size: 100%;
-  border-radius: var(--radius-panel);
-  background: var(--control-muted-fill);
 }

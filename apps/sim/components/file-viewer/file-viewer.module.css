@@ -1,28 +1,28 @@
-/*
- * The viewer fills the page below the controls and ends one Platform page inset above the window
- * edge; a host outside the Platform, such as the public share page, frames it itself.
- */
+/* Registry tokens (packages/emcn/src/styles/system.css). A view fills its host edge to edge and is the
+ * one scroller in it. What it insets, it insets by the page's gutter, or by a chat panel tab's where
+ * its host is `compact`. */
 .viewer {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-block-size: 0;
   min-inline-size: 0;
-  padding-block-end: var(--ui-page-inset-block, 0px);
 }
-/* A text file shown to a reader without write access, in its preview or as plain text. */
-.readOnly {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-block-size: 0;
-  overflow: auto;
+.viewer[data-gutter="compact"] {
+  --file-gutter: var(--padding-dialog);
 }
+/* A text file with no rendered view, shown to a reader without write access. */
 .plainText {
+  flex: 1;
+  min-block-size: 0;
   margin: 0;
-  padding: var(--spacing-16);
-  color: var(--ui-ink);
-  font-family: var(--font-mono);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block: var(--gap-block) var(--padding-page-block);
+  padding-inline: var(--file-gutter, var(--padding-page-inline));
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-mono);
+  font-variant-ligatures: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

@@ -23,13 +23,12 @@ function inGroupOrder(items: SlashCommandItem[]): SlashCommandItem[] {
   return [...items].sort((a, b) => (rank.get(a.group) ?? 0) - (rank.get(b.group) ?? 0))
 }
 
-/** The `/` block menu: grouped commands with their shortcuts, driven by arrow keys and Enter. */
+/** The `/` block menu: grouped commands, driven by arrow keys and Enter. */
 export const SlashCommandList = forwardRef<SuggestionKeyDownHandler, SlashCommandListProps>(
   function SlashCommandList({ items, command, editor, anchor, onDismiss }, ref) {
     const ordered = useMemo(() => inGroupOrder(items), [items])
     const rows = useMemo(
-      () =>
-        ordered.map((item) => ({ name: item.title, group: item.group, shortcut: item.shortcut })),
+      () => ordered.map((item) => ({ name: item.title, group: item.group, icon: item.icon })),
       [ordered]
     )
     // The shared list scrolls its active row into view itself.

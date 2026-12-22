@@ -7,7 +7,6 @@ import { Button } from '@sim/emcn/button'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SidePanel } from '@sim/emcn/side-panel'
-import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { notFound, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -21,13 +20,13 @@ import {
   isCsvStreamOnly,
   isMarkdownFile,
   isPreviewable,
-  isTextEditable,
 } from '@/components/file-viewer/file-viewer'
 import type { FileStreamProps, PreviewMode } from '@/components/file-viewer/types'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { FileAccess } from '@/app/(product)/_components/workspace/files/file-access/file-access'
+import { FileControlBar } from '@/app/(product)/_components/workspace/files/file-view/file-control-bar'
 import styles from '@/app/(product)/_components/workspace/files/file-view/file-view.module.css'
 import { useSaveConflict } from '@/app/(product)/_components/workspace/files/file-view/use-save-conflict'
 import { ShareModal } from '@/app/(product)/_components/workspace/files/share-modal/share-modal'
@@ -75,31 +74,22 @@ function filesListHref(workspaceId: string, folderId: string | null | undefined)
   return folderId ? `${base}?folderId=${encodeURIComponent(folderId)}` : base
 }
 
-/** Edit → Split → Preview for a previewable text file, a two-way toggle otherwise. */
-function nextModeAction(file: WorkspaceFileRecord, mode: PreviewMode) {
-  const streamOnly = isCsvStreamOnly(file)
-  const canEditText = isTextEditable(file) && !streamOnly
-  const canPreview = isPreviewable(file) && !streamOnly
-  const inlineMarkdown = isMarkdownFile(file)
-  const simPage = file.type === SIM_PAGE_CONTENT_TYPE
-  if (canEditText && canPreview && !inlineMarkdown && !simPage) {
-    if (mode === 'editor') return { label: 'Split', next: 'split' as const }
-    if (mode === 'split') return { label: 'Preview', next: 'preview' as const }
-    return { label: 'Edit', next: 'editor' as const }
-  }
-  if (canPreview && !inlineMarkdown && !simPage) {
-    return mode === 'preview'
-      ? { label: 'Edit', next: 'editor' as const }
-      : { label: 'Preview', next: 'preview' as const }
-  }
-  return null
+/** Whether a file reads as its source, its rendered view, or both side by side. */
+function offersModes(file: WorkspaceFileRecord) {
+  return (
+    isPreviewable(file) &&
+    !isCsvStreamOnly(file) &&
+    !isMarkdownFile(file) &&
+    file.type !== SIM_PAGE_CONTENT_TYPE
+  )
 }
 
 /**
- * A workspace file opened from Files (docs/platform-brief.md L635–639): its trail, its controls
- * (collaborators, its options, Access, Invite, Download and the mode toggle), then the viewer or
- * editor filling the page and scrolling itself, with Access (who its share reaches) docked beside it
- * as a side panel. A chat panel tab shows the same without Access.
+ * A workspace file opened from Files (docs/platform-brief.md L635–639): its trail, its one control
+ * bar, then the viewer or editor filling the pane and scrolling itself, with Access (who its share
+ * reaches) docked beside it as a side panel. The bar holds the file's own controls on the left and,
+ * on the right, who is here, how the file is shown, what its editor offers, then its actions up to
+ * Invite. A chat panel tab shows the same without Access.
  */
 export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   const router = useRouter()
@@ -199,8 +189,6 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
     }
   }, [file])
 
-  const modeAction = file ? nextModeAction(file, previewMode) : null
-
   if (recordState === 'missing' && !embedded && !leaving) notFound()
   if (recordState === 'missing' && embedded)
     return (
@@ -217,6 +205,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
       workspaceId={workspaceId}
       canEdit={access.canEdit}
       previewMode={previewMode}
+      gutter={embedded ? 'compact' : 'page'}
       autoFocus={composing}
       onDirtyChange={setIsDirty}
       onSaveStatusChange={handleSaveStatusChange}
@@ -287,10 +276,6 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
     />
   )
 
-  const modeButton = modeAction && (
-    <Button onClick={() => setChosenMode(modeAction.next)}>{modeAction.label}</Button>
-  )
-
   const read: WorkspaceRead =
     recordState === 'failed'
       ? {
@@ -312,23 +297,35 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
         <WorkspaceRecordPage
           trail={trail}
           controls={
-            <ControlBar>
+            <FileControlBar>
               <FileDocAvatars />
+              {file && offersModes(file) && (
+                <Menu
+                  label='View'
+                  triggerSize='default'
+                  options={[
+                    { value: 'editor', label: access.canEdit ? 'Edit' : 'Source' },
+                    { value: 'split', label: 'Split' },
+                    { value: 'preview', label: 'Preview' },
+                  ]}
+                  value={previewMode}
+                  onValueChange={(mode) => setChosenMode(mode as PreviewMode)}
+                />
+              )}
+              <FileControlsSlot side='end' />
               <Menu label='File options' icon='I108' triggerSize='default' actions={fileActions} />
               {!embedded && (
                 <Button selected={accessOpen} onClick={() => setAccessOpen(!accessOpen)}>
                   Access
                 </Button>
               )}
-              {canShare && <Button onClick={() => setDialog('share')}>Invite</Button>}
               <Button iconLeft='I049' onClick={() => void download()}>
                 Download
               </Button>
-              {modeButton}
-              <FileControlsSlot side='end' />
-            </ControlBar>
+              {canShare && <Button onClick={() => setDialog('share')}>Invite</Button>}
+            </FileControlBar>
           }
-          layout='fill'
+          layout='canvas'
           read={read}
         >
           <div className={styles.workspace}>

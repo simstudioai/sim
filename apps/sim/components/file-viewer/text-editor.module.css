@@ -1,57 +1,94 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The source, its preview, or both either side
+ * of a line the reader drags, on the page itself and flush with its edges. */
 .editor {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-block-size: 0;
   min-inline-size: 0;
+  container: text-editor / inline-size;
 }
-/* The text sits on the page itself, flush with its edges: the page is its frame. */
 .panes {
-  position: relative;
   display: flex;
   flex: 1;
   min-block-size: 0;
-  overflow: hidden;
 }
 .source {
   flex: 1;
+  min-block-size: 0;
   min-inline-size: 0;
 }
 .source[data-split] {
   flex: none;
+  inline-size: var(--source-share);
 }
+/* The context menu's trigger is a grid, whose row grows to its content: the editor's box gives up
+ * the document's height so the editor scrolls inside it. */
 .source > *,
 .code {
   block-size: 100%;
 }
-.panes[data-resizing] .source,
-.panes[data-resizing] .preview {
-  pointer-events: none;
+.code {
+  min-block-size: 0;
 }
 .preview {
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-block-size: 0;
   min-inline-size: 0;
-  overflow: hidden;
 }
+.panes[data-resizing] .source,
+.panes[data-resizing] .preview {
+  pointer-events: none;
+}
+/* A panel's resize edge, over a hairline of its own. */
 .divider {
   position: relative;
+  z-index: var(--layer-raised);
   flex: none;
-  inline-size: var(--spacing-stroke-default);
-  background: var(--ui-divider);
+  inline-size: var(--stroke-border);
+  background: var(--color-subtle);
   cursor: col-resize;
+}
+.divider::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(var(--padding-control) / -2);
 }
 .divider::after {
   content: "";
   position: absolute;
   inset-block: 0;
-  inset-inline: calc(-1 * var(--spacing-3));
+  inset-inline-start: calc((var(--stroke-border) - var(--stroke-focus)) / 2);
+  inline-size: var(--stroke-focus);
+  background: var(--color-accent);
+  opacity: 0;
+  transition: opacity var(--duration-fade) var(--ease-standard);
 }
-.divider:hover,
-.panes[data-resizing] .divider {
-  background: var(--ui-border);
+.divider:hover::after,
+.divider:focus-visible::after,
+.panes[data-resizing] .divider::after {
+  opacity: 1;
 }
 .divider:focus-visible {
-  outline: var(--spacing-stroke-focus) solid var(--color-focus);
+  outline: none;
+}
+/* A split view collapses to one column (`--breakpoint-md`): the source over its preview. */
+@container text-editor (width < 40rem) {
+  .panes {
+    flex-direction: column;
+  }
+  .source[data-split] {
+    flex: 1 1 0;
+    inline-size: auto;
+  }
+  .source[data-split] ~ .preview {
+    flex: 1 1 0;
+    border-block-start: var(--stroke-border) solid var(--color-subtle);
+  }
+  .divider {
+    display: none;
+  }
 }

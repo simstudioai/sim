@@ -38,6 +38,7 @@ import {
   useReloadWorkspaceFileContent,
   useRenameWorkspaceFile,
   useUpdateWorkspaceFileContent,
+  useWorkspaceFileBinary,
   useWorkspaceFileContent,
   useWorkspaceFileFolderSizes,
   useWorkspaceFileList,
@@ -301,6 +302,56 @@ describe('useWorkspaceFileContent stale storage key', () => {
     ).toEqual(expect.arrayContaining([record, lookup]))
     expect(queryClient.getQueryCache().findAll({ ...filter, type: 'all' })).toHaveLength(2)
     unmount()
+  })
+})
+
+describe('useWorkspaceFileBinary on a return to the window', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined)
+  })
+
+  it('keeps the bytes an open document was drawn from until the file really changes', async () => {
+    const key = 'workspace/ws-1/deck.pdf'
+    let bytes = [1, 2, 3]
+    const fetchMock = vi.fn(async () => new Response(new Uint8Array(bytes)))
+    vi.stubGlobal('fetch', fetchMock)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const root = createRoot(document.createElement('div'))
+    function Probe() {
+      useWorkspaceFileBinary('ws-1', 'file-1', key)
+      return null
+    }
+    const settledBytes = async () => {
+      await act(() => vi.waitFor(() => expect(client.isFetching()).toBe(0)))
+      return client.getQueryData<ArrayBuffer>(
+        workspaceFilesKeys.content('ws-1', 'file-1', 'binary', key)
+      )
+    }
+    const returnToWindow = () => {
+      act(() => {
+        focusManager.setFocused(false)
+        focusManager.setFocused(true)
+      })
+      return settledBytes()
+    }
+    act(() => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <Probe />
+        </QueryClientProvider>
+      )
+    })
+    const drawn = await settledBytes()
+    expect(drawn).toBeDefined()
+
+    expect(await returnToWindow()).toBe(drawn)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    bytes = [1, 2, 4]
+    const changed = await returnToWindow()
+    expect(changed && [...new Uint8Array(changed)]).toEqual(bytes)
+    act(() => root.unmount())
+    client.clear()
   })
 })
 

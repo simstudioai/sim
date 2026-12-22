@@ -8,17 +8,10 @@ import {
   useRef,
   useState,
 } from 'react'
-import { PreviewToolbar } from '@/components/file-viewer/preview-toolbar'
+import { PreviewControls } from '@/components/file-viewer/preview-controls'
 import { bindWheelZoom } from '@/components/file-viewer/preview-wheel'
+import { wheelZoomPercent, ZOOM_MAX } from '@/components/file-viewer/preview-zoom'
 import styles from '@/components/file-viewer/zoomable-preview.module.css'
-
-const ZOOM_MIN = 0.25
-const ZOOM_MAX = 4
-const ZOOM_WHEEL_SENSITIVITY = 0.005
-const ZOOM_BUTTON_FACTOR = 1.2
-const FIT_PADDING = 48
-
-const clampZoom = (zoom: number) => Math.min(Math.max(zoom, ZOOM_MIN), ZOOM_MAX)
 
 interface Offset {
   x: number
@@ -40,17 +33,20 @@ function hasArea(size: Size) {
   return size.width > 0 && size.height > 0
 }
 
-function fitZoom(container: Size, content: Size): number {
-  if (!hasArea(container) || !hasArea(content)) return 1
-  const width = Math.max(1, container.width - FIT_PADDING)
-  const height = Math.max(1, container.height - FIT_PADDING)
-  return clampZoom(Math.min(width / content.width, height / content.height))
+/** How far a preview shrunk to fit zooms in: to the largest preset of the content's own size. */
+function maxPercent(base: number) {
+  return Math.round(ZOOM_MAX / base)
 }
 
-function clampOffset(container: Size, content: Size, offset: Offset, zoom: number): Offset {
+/** The scale that shows the whole content: its own size, or smaller where the stage is. */
+function wholeScale(stage: Size, content: Size): number {
+  return Math.min(1, stage.width / content.width, stage.height / content.height)
+}
+
+function clampOffset(container: Size, content: Size, offset: Offset, scale: number): Offset {
   if (!hasArea(container) || !hasArea(content)) return offset
-  const maxX = Math.max(0, (content.width * zoom - container.width) / 2)
-  const maxY = Math.max(0, (content.height * zoom - container.height) / 2)
+  const maxX = Math.max(0, (content.width * scale - container.width) / 2)
+  const maxY = Math.max(0, (content.height * scale - container.height) / 2)
   return {
     x: Math.min(Math.max(offset.x, -maxX), maxX),
     y: Math.min(Math.max(offset.y, -maxY), maxY),
@@ -59,62 +55,56 @@ function clampOffset(container: Size, content: Size, offset: Offset, zoom: numbe
 
 interface ZoomablePreviewProps {
   children: ReactNode
-  /** `fit` scales the content to the frame until the reader zooms; `actual` starts at 100%. */
-  initialScale?: 'actual' | 'fit'
 }
 
-/** A zoomable, pannable canvas for an image or diagram: 25–400%, wheel or pinch, drag to pan. */
-export function ZoomablePreview({ children, initialScale = 'actual' }: ZoomablePreviewProps) {
-  const [zoom, setZoom] = useState(1)
+/**
+ * A zoomable, pannable stage for an image or a diagram. 100% shows it whole, at its own size or
+ * fitted where that overflows. The wheel or a pinch zooms around the pointer, and a scroll or a drag
+ * pans.
+ */
+export function ZoomablePreview({ children }: ZoomablePreviewProps) {
+  const [percent, setPercent] = useState(100)
+  const [max, setMax] = useState(ZOOM_MAX)
   const viewportRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
-  const zoomRef = useRef(1)
+  /** Unrounded, so a pinch's small steps add up instead of rounding away. */
+  const percentRef = useRef(100)
+  /** The scale 100% stands for. */
+  const baseRef = useRef(1)
   const offsetRef = useRef<Offset>({ x: 0, y: 0 })
   const sizesRef = useRef<{ container: Size; content: Size }>({
     container: { width: 0, height: 0 },
     content: { width: 0, height: 0 },
   })
-  const interactedRef = useRef(false)
   const dragRef = useRef<{ pointerId: number; x: number; y: number; from: Offset } | null>(null)
 
   /** The transform is set on the element itself: it follows every pointer move. */
-  const paint = useCallback((nextZoom: number, nextOffset: Offset) => {
-    zoomRef.current = nextZoom
-    offsetRef.current = nextOffset
-    const content = contentRef.current
-    if (content)
-      content.style.transform = `translate(${nextOffset.x}px, ${nextOffset.y}px) scale(${nextZoom})`
-    setZoom(nextZoom)
+  const paint = useCallback((nextPercent: number, nextOffset: Offset) => {
+    const { container, content } = sizesRef.current
+    const scale = (baseRef.current * nextPercent) / 100
+    const offset = clampOffset(container, content, nextOffset, scale)
+    percentRef.current = nextPercent
+    offsetRef.current = offset
+    if (contentRef.current)
+      contentRef.current.style.transform = `translate(${offset.x}px, ${offset.y}px) scale(${scale})`
+    setPercent(Math.round(nextPercent))
   }, [])
 
-  const applyZoom = useCallback(
-    (nextZoom: number, anchorX?: number, anchorY?: number) => {
-      const { container, content } = sizesRef.current
-      const ratio = nextZoom / zoomRef.current
+  const zoomTo = useCallback(
+    (nextPercent: number, anchorX?: number, anchorY?: number) => {
+      const { container } = sizesRef.current
+      const ratio = nextPercent / percentRef.current
       const fromCenterX = (anchorX ?? container.width / 2) - container.width / 2
       const fromCenterY = (anchorY ?? container.height / 2) - container.height / 2
       const offset = offsetRef.current
-      paint(
-        nextZoom,
-        clampOffset(
-          container,
-          content,
-          {
-            x: offset.x * ratio + fromCenterX * (1 - ratio),
-            y: offset.y * ratio + fromCenterY * (1 - ratio),
-          },
-          nextZoom
-        )
-      )
+      paint(nextPercent, {
+        x: offset.x * ratio + fromCenterX * (1 - ratio),
+        y: offset.y * ratio + fromCenterY * (1 - ratio),
+      })
     },
     [paint]
   )
-
-  const reset = useCallback(() => {
-    interactedRef.current = false
-    const { container, content } = sizesRef.current
-    paint(initialScale === 'fit' ? fitZoom(container, content) : 1, { x: 0, y: 0 })
-  }, [initialScale, paint])
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current
@@ -122,30 +112,19 @@ export function ZoomablePreview({ children, initialScale = 'actual' }: ZoomableP
     return bindWheelZoom(
       viewport,
       (event) => {
-        interactedRef.current = true
         const rect = viewport.getBoundingClientRect()
-        applyZoom(
-          clampZoom(zoomRef.current * Math.exp(-event.deltaY * ZOOM_WHEEL_SENSITIVITY)),
+        zoomTo(
+          wheelZoomPercent(percentRef.current, event, maxPercent(baseRef.current)),
           event.clientX - rect.left,
           event.clientY - rect.top
         )
       },
       (event) => {
-        interactedRef.current = true
-        const { container, content } = sizesRef.current
         const offset = offsetRef.current
-        paint(
-          zoomRef.current,
-          clampOffset(
-            container,
-            content,
-            { x: offset.x - event.deltaX, y: offset.y - event.deltaY },
-            zoomRef.current
-          )
-        )
+        paint(percentRef.current, { x: offset.x - event.deltaX, y: offset.y - event.deltaY })
       }
     )
-  }, [applyZoom, paint])
+  }, [zoomTo, paint])
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current
@@ -153,24 +132,22 @@ export function ZoomablePreview({ children, initialScale = 'actual' }: ZoomableP
     if (!viewport || !content) return
     const measure = () => {
       const sizes = { container: elementSize(viewport), content: elementSize(content) }
+      const stage = elementSize(stageRef.current)
       sizesRef.current = sizes
-      if (!hasArea(sizes.container) || !hasArea(sizes.content)) return
-      const nextZoom =
-        initialScale === 'fit' && !interactedRef.current
-          ? fitZoom(sizes.container, sizes.content)
-          : zoomRef.current
-      paint(nextZoom, clampOffset(sizes.container, sizes.content, offsetRef.current, nextZoom))
+      if (!hasArea(stage) || !hasArea(sizes.content)) return
+      baseRef.current = wholeScale(stage, sizes.content)
+      setMax(maxPercent(baseRef.current))
+      paint(percentRef.current, offsetRef.current)
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(viewport)
     observer.observe(content)
     return () => observer.disconnect()
-  }, [initialScale, paint])
+  }, [paint])
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || dragRef.current || !event.isPrimary) return
-    interactedRef.current = true
     dragRef.current = {
       pointerId: event.pointerId,
       x: event.clientX,
@@ -185,16 +162,10 @@ export function ZoomablePreview({ children, initialScale = 'actual' }: ZoomableP
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
     if (drag?.pointerId !== event.pointerId) return
-    const { container, content } = sizesRef.current
-    paint(
-      zoomRef.current,
-      clampOffset(
-        container,
-        content,
-        { x: drag.from.x + event.clientX - drag.x, y: drag.from.y + event.clientY - drag.y },
-        zoomRef.current
-      )
-    )
+    paint(percentRef.current, {
+      x: drag.from.x + event.clientX - drag.x,
+      y: drag.from.y + event.clientY - drag.y,
+    })
   }
 
   const handlePointerEnd = (event: PointerEvent<HTMLDivElement>) => {
@@ -206,23 +177,8 @@ export function ZoomablePreview({ children, initialScale = 'actual' }: ZoomableP
   }
 
   return (
-    <div className={styles.frame}>
-      <PreviewToolbar
-        zoom={{
-          label: `${Math.round(zoom * 100)}%`,
-          canZoomOut: zoom > ZOOM_MIN,
-          canZoomIn: zoom < ZOOM_MAX,
-          onReset: reset,
-          onZoomOut: () => {
-            interactedRef.current = true
-            applyZoom(clampZoom(zoomRef.current / ZOOM_BUTTON_FACTOR))
-          },
-          onZoomIn: () => {
-            interactedRef.current = true
-            applyZoom(clampZoom(zoomRef.current * ZOOM_BUTTON_FACTOR))
-          },
-        }}
-      />
+    <>
+      <PreviewControls zoom={{ percent, max, onChange: zoomTo }} />
       <div
         ref={viewportRef}
         role='application'
@@ -234,16 +190,12 @@ export function ZoomablePreview({ children, initialScale = 'actual' }: ZoomableP
         onPointerCancel={handlePointerEnd}
         onLostPointerCapture={handlePointerEnd}
       >
-        <div className={styles.stage}>
-          <div
-            ref={contentRef}
-            className={styles.content}
-            data-fit={initialScale === 'fit' || undefined}
-          >
+        <div ref={stageRef} className={styles.stage}>
+          <div ref={contentRef} className={styles.content}>
             {children}
           </div>
         </div>
       </div>
-    </div>
+    </>
   )
 }

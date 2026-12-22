@@ -30,7 +30,6 @@ export interface OpenSimPptxViewerOptions {
   listOptions?: ListRenderOptions
   onRenderStart?: () => void
   onRenderComplete?: () => void
-  onSlideChange?: (index: number) => void
   onSlideError?: (index: number, error: unknown) => void
   onNodeError?: (nodeId: string, error: unknown) => void
 }
@@ -49,7 +48,6 @@ export async function openSimPptxViewer({
   listOptions = SIM_PPTX_LIST_OPTIONS,
   onRenderStart,
   onRenderComplete,
-  onSlideChange,
   onSlideError,
   onNodeError,
 }: OpenSimPptxViewerOptions): Promise<SimPptxViewerHandle> {
@@ -59,7 +57,6 @@ export async function openSimPptxViewer({
     zipLimits,
     onRenderStart,
     onRenderComplete,
-    onSlideChange,
     onSlideError,
     onNodeError,
   })

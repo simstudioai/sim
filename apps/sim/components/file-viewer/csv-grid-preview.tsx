@@ -80,7 +80,7 @@ interface CsvGridPreviewProps {
  * data rather than a header, so a file that opens with a title line keeps
  * every column. It shows up to {@link CSV_PREVIEW_MAX_ROWS} rows, like the
  * xlsx grid; when the file has more, a toast offers to import it as a table,
- * and more columns than the grid draws get a notice below it.
+ * and one says so when it has more columns than the grid draws.
  */
 export function CsvGridPreview({
   records,

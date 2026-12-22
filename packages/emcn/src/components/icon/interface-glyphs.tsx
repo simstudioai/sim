@@ -421,4 +421,116 @@ export const interfaceGlyphs = {
       </>
     ),
   },
+  /**
+   * A document's blocks, one glyph each wherever a block is chosen: the Insert menu, the `/` menu and
+   * the selection toolbar (decision of 2026-12-21).
+   */
+  'heading-1': {
+    label: 'Heading 1',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <path d='M3.75 5.25V18.75M11.25 5.25V18.75M3.75 12H11.25M16 12.25L18.75 10.5V18.75' />
+    ),
+  },
+  'heading-2': {
+    label: 'Heading 2',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <path d='M3.75 5.25V18.75M11.25 5.25V18.75M3.75 12H11.25M15.5 12.5A2.25 2.25 0 0 1 20 12.75C20 14.75 15.5 16.25 15.5 18.75H20.25' />
+    ),
+  },
+  'heading-3': {
+    label: 'Heading 3',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <path d='M3.75 5.25V18.75M11.25 5.25V18.75M3.75 12H11.25M15.75 11A2.1 2.1 0 1 1 17.75 14.5A2.15 2.15 0 1 1 15.5 18' />
+    ),
+  },
+  'list-bulleted': {
+    label: 'Bulleted list',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <>
+        <path d='M9 6H20.25M9 12H20.25M9 18H20.25' />
+        <circle cx='4.5' cy='6' r='1.25' fill='currentColor' stroke='none' />
+        <circle cx='4.5' cy='12' r='1.25' fill='currentColor' stroke='none' />
+        <circle cx='4.5' cy='18' r='1.25' fill='currentColor' stroke='none' />
+      </>
+    ),
+  },
+  'list-numbered': {
+    label: 'Numbered list',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <path d='M10.5 6H20.25M10.5 12H20.25M10.5 18H20.25M4 5L5.5 4.25V9.75M3.75 15.25A1.6 1.6 0 0 1 7 15.25C7 16.75 3.75 17.75 3.75 19.75H7.25' />
+    ),
+  },
+  'list-checked': {
+    label: 'Checklist',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <path d='M12.75 6H20.25M12.75 12H20.25M12.75 18H20.25M3.75 7L5.5 8.75L9 5.25M3.75 16L5.5 17.75L9 14.25' />
+    ),
+  },
+  quote: {
+    label: 'Quote',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => <path d='M3.75 5.25V18.75M8.25 6H20.25M8.25 12H20.25M8.25 18H15.75' />,
+  },
+  code: {
+    label: 'Code',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => <path d='M8.25 6.75L3 12L8.25 17.25M15.75 6.75L21 12L15.75 17.25' />,
+  },
+  strikethrough: {
+    label: 'Strikethrough',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <path d='M16.5 5.25H10A3 3 0 0 0 7.25 9.25M13.5 12A3.4 3.4 0 0 1 13.5 18.75H7M3.75 12H20.25' />
+    ),
+  },
+  highlight: {
+    label: 'Highlight',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <path d='M9.5 11L4 16.5V19.75H10.5L13.25 17M20.25 11.5L16.25 15.5A2 2 0 0 1 13.5 15.5L10 12A2 2 0 0 1 10 9.25L14 5.25' />
+    ),
+  },
+  /** Long lines turned onto the next, in a code block's options. */
+  wrap: {
+    label: 'Wrap text',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <path d='M3.75 6H20.25M3.75 12H17.25A3 3 0 0 1 17.25 18H13.5M15.75 15.75L13.5 18L15.75 20.25M3.75 18H9.75' />
+    ),
+  },
+  /** The clipboard's other commands, beside copy (`I006`), and the selection of everything. */
+  cut: {
+    label: 'Cut',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <>
+        <circle cx='6.75' cy='6.75' r='3' />
+        <circle cx='6.75' cy='17.25' r='3' />
+        <path d='M20.25 4.5L9 15.25M9 8.75L12.5 12M15 14.4L20.25 19.5' />
+      </>
+    ),
+  },
+  paste: {
+    label: 'Paste',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <>
+        <rect x='8.25' y='2.75' width='7.5' height='4' rx='1' />
+        <path d='M15.75 4.75H17.75A2 2 0 0 1 19.75 6.75V19.25A2 2 0 0 1 17.75 21.25H6.25A2 2 0 0 1 4.25 19.25V6.75A2 2 0 0 1 6.25 4.75H8.25' />
+      </>
+    ),
+  },
+  'select-all': {
+    label: 'Select all',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <path d='M3.75 7.5V5.75A2 2 0 0 1 5.75 3.75H7.5M16.5 3.75H18.25A2 2 0 0 1 20.25 5.75V7.5M20.25 16.5V18.25A2 2 0 0 1 18.25 20.25H16.5M7.5 20.25H5.75A2 2 0 0 1 3.75 18.25V16.5M8.25 9.75H15.75M8.25 14.25H15.75' />
+    ),
+  },
 } as const

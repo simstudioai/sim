@@ -20,14 +20,12 @@ export interface ViewerOptions {
   /** Initial zoom percentage. Effective scale = fitScale * zoomPercent/100. */
   zoomPercent?: number
   /**
-   * Scroll container element used as IntersectionObserver root in list mode
-   * (both windowed mounting and scroll-based slide tracking).
+   * Scroll container element used as IntersectionObserver root for windowed mounting in list mode.
    * When omitted, the viewport (null root) is used.
    */
   scrollContainer?: HTMLElement
   /** Optional ZIP parsing limits for controlling resource usage and DoS surface. */
   zipLimits?: ZipParseLimits
-  onSlideChange?: (index: number) => void
   onSlideRendered?: (index: number, element: HTMLElement) => void
   onSlideError?: (index: number, error: unknown) => void
   onSlideUnmounted?: (index: number) => void
@@ -48,7 +46,6 @@ export interface ListRenderOptions {
 export interface PptxViewerEventMap {
   renderstart: Event
   rendercomplete: Event
-  slidechange: CustomEvent<{ index: number }>
   sliderendered: CustomEvent<{ index: number; element: HTMLElement }>
   slideerror: CustomEvent<{ index: number; error: unknown }>
   slideunmounted: CustomEvent<{ index: number }>
@@ -67,13 +64,13 @@ export class PptxViewer extends EventTarget {
   private zoomFactor = 1
   private renderChain: Promise<void> = Promise.resolve()
   private cleanupListMount?: () => void
-  private cleanupScrollObserver?: () => void
-  private suppressScrollChange = false
   private ensureListSlideMountedFn?: (index: number) => void
   private resizeObserver?: ResizeObserver
   private windowResizeHandler?: () => void
   private resizeRafId: number | null = null
   private lastMeasuredContainerWidth = 0
+  /** What the listed slides are shown at. Each is drawn at its own size and scaled to it. */
+  private listMetrics = { scale: 1, displayWidth: 0, displayHeight: 0 }
   private mountedSlides = new Set<number>()
   private slideHandles = new Map<number, SlideHandle>()
   private activeRenderMode: 'list' | 'slide' | null = null
@@ -94,11 +91,6 @@ export class PptxViewer extends EventTarget {
     this.zoomFactor = zoomPercent / 100
 
     // Register shorthand callbacks as event listeners
-    if (options?.onSlideChange) {
-      const cb = options.onSlideChange
-      this.addEventListener('slidechange', ((e: CustomEvent) =>
-        cb(e.detail.index)) as EventListener)
-    }
     if (options?.onSlideRendered) {
       const cb = options.onSlideRendered
       this.addEventListener('sliderendered', ((e: CustomEvent) =>
@@ -139,10 +131,6 @@ export class PptxViewer extends EventTarget {
   private emitRenderComplete(): void {
     this._isRendering = false
     this.dispatchEvent(new Event('rendercomplete'))
-  }
-
-  private emitSlideChange(index: number): void {
-    this.dispatchEvent(new CustomEvent('slidechange', { detail: { index } }))
   }
 
   private emitSlideRendered(index: number, element: HTMLElement): void {
@@ -263,40 +251,27 @@ export class PptxViewer extends EventTarget {
 
   // Navigation
 
-  async goToSlide(index: number, scrollOptions?: ScrollIntoViewOptions): Promise<void> {
+  goToSlide(index: number): void {
     if (!this.presentation) return
-    const prev = this.currentSlide
     this.currentSlide = Math.max(0, Math.min(index, this.presentation.slides.length - 1))
-    if (this.currentSlide !== prev) {
-      this.emitSlideChange(this.currentSlide)
-    }
     if (this.activeRenderMode === 'slide') {
       const { scale, displayWidth, displayHeight } = this.getDisplayMetrics()
       this.renderSingleSlide(scale, displayWidth, displayHeight)
     } else {
-      this.suppressScrollChange = true
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => {
-          this.suppressScrollChange = false
-          resolve()
-        })
-      )
       this.ensureListSlideMountedFn?.(this.currentSlide)
-      const targetChild = this.container.querySelector<HTMLElement>(
-        `[data-slide-index="${this.currentSlide}"]`
-      )
-      if (targetChild) {
-        targetChild.scrollIntoView(scrollOptions ?? { behavior: 'smooth', block: 'center' })
-      }
+      this.container
+        .querySelector(`[data-slide-index="${this.currentSlide}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' })
     }
   }
 
-  async setZoom(percent: number): Promise<void> {
-    const normalized = this.normalizeZoomPercent(percent)
-    const nextFactor = normalized / 100
+  /** Listed slides are scaled in place, so a pinch's every step shows at once and draws nothing anew. */
+  setZoom(percent: number): void {
+    const nextFactor = this.normalizeZoomPercent(percent) / 100
     if (nextFactor === this.zoomFactor) return
     this.zoomFactor = nextFactor
-    await this.queueRender()
+    if (this.activeRenderMode === 'slide') void this.queueRender()
+    else this.fitListSlides()
   }
 
   async setFitMode(mode: FitMode): Promise<void> {
@@ -324,10 +299,6 @@ export class PptxViewer extends EventTarget {
 
   get slideHeight(): number {
     return this.presentation?.height ?? 0
-  }
-
-  get currentSlideIndex(): number {
-    return this.currentSlide
   }
 
   get isRendering(): boolean {
@@ -417,8 +388,6 @@ export class PptxViewer extends EventTarget {
 
   destroy(): void {
     this.teardownAdaptiveResize()
-    this.cleanupScrollObserver?.()
-    this.cleanupScrollObserver = undefined
     this.cleanupListMount?.()
     this.cleanupListMount = undefined
     this.ensureListSlideMountedFn = undefined
@@ -484,8 +453,6 @@ export class PptxViewer extends EventTarget {
       try {
         const { scale, displayWidth, displayHeight } = this.getDisplayMetrics()
 
-        this.cleanupScrollObserver?.()
-        this.cleanupScrollObserver = undefined
         this.cleanupListMount?.()
         this.cleanupListMount = undefined
         this.ensureListSlideMountedFn = undefined
@@ -500,21 +467,13 @@ export class PptxViewer extends EventTarget {
 
         if (this.activeRenderMode === 'slide') {
           this.renderSingleSlide(scale, displayWidth, displayHeight)
-        } else if (this.listOptions.windowed) {
-          await this.renderAllSlidesWindowed(scale, displayWidth, displayHeight)
         } else {
-          await this.renderAllSlidesFull(scale, displayWidth, displayHeight)
+          this.listMetrics = { scale, displayWidth, displayHeight }
+          if (this.listOptions.windowed) await this.renderAllSlidesWindowed()
+          else await this.renderAllSlidesFull()
+          // The slides just added may bring a scrollbar, which narrows the container.
+          this.fitListSlides()
         }
-
-        // Post-render width correction: appending slides may cause a scrollbar
-        // to appear on the page, narrowing the container. If the measured width
-        // changed, patch wrapper sizes and scale transforms in-place so content
-        // is not clipped by the (now narrower) container.
-        if (this.activeRenderMode !== 'slide') {
-          this.correctListMetricsIfNeeded()
-        }
-
-        this.emitSlideChange(this.currentSlide)
       } finally {
         this.emitRenderComplete()
       }
@@ -536,7 +495,8 @@ export class PptxViewer extends EventTarget {
     }
     this.resizeRafId = requestAnimationFrame(() => {
       this.resizeRafId = null
-      void this.queueRender()
+      if (this.activeRenderMode === 'slide') void this.queueRender()
+      else this.fitListSlides()
     })
   }
 
@@ -601,20 +561,14 @@ export class PptxViewer extends EventTarget {
     this.chartInstances.clear()
   }
 
-  private createListSlideItem(
-    index: number,
-    displayWidth: number,
-    displayHeight: number
-  ): { item: HTMLDivElement; wrapper: HTMLDivElement } {
+  private createListSlideItem(index: number): { item: HTMLDivElement; wrapper: HTMLDivElement } {
     const item = document.createElement('div')
     item.dataset.slideIndex = String(index)
-    item.style.cssText = 'width: fit-content; margin: 0 auto 20px;'
 
     const wrapper = document.createElement('div')
     Object.assign(wrapper.style, {
-      width: `${displayWidth}px`,
-      height: `${displayHeight}px`,
-      boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+      width: `${this.listMetrics.displayWidth}px`,
+      height: `${this.listMetrics.displayHeight}px`,
       overflow: 'hidden',
       position: 'relative',
       background: 'var(--white)',
@@ -631,13 +585,7 @@ export class PptxViewer extends EventTarget {
     return { item, wrapper }
   }
 
-  private mountListSlide(
-    index: number,
-    wrapper: HTMLDivElement,
-    scale: number,
-    _displayWidth: number,
-    _displayHeight: number
-  ): void {
+  private mountListSlide(index: number, wrapper: HTMLDivElement): void {
     if (!this.presentation) return
     if (wrapper.dataset.mounted === '1') return
     wrapper.dataset.mounted = '1'
@@ -654,7 +602,7 @@ export class PptxViewer extends EventTarget {
       })
 
       this.slideHandles.set(index, handle)
-      handle.element.style.transform = `scale(${scale})`
+      handle.element.style.transform = `scale(${this.listMetrics.scale})`
       handle.element.style.transformOrigin = 'top left'
       wrapper.appendChild(handle.element)
       this.emitSlideRendered(index, handle.element)
@@ -671,7 +619,7 @@ export class PptxViewer extends EventTarget {
     }
   }
 
-  private unmountListSlide(index: number, wrapper: HTMLDivElement, displayHeight: number): void {
+  private unmountListSlide(index: number, wrapper: HTMLDivElement): void {
     if (wrapper.dataset.mounted !== '1') return
     wrapper.dataset.mounted = '0'
     this.mountedSlides.delete(index)
@@ -688,22 +636,18 @@ export class PptxViewer extends EventTarget {
     wrapper.style.border = ''
     wrapper.style.color = ''
     wrapper.style.fontSize = ''
-    wrapper.style.height = `${displayHeight}px`
+    wrapper.style.height = `${this.listMetrics.displayHeight}px`
     this.emitSlideUnmounted(index)
   }
 
-  private async renderAllSlidesFull(
-    scale: number,
-    displayWidth: number,
-    displayHeight: number
-  ): Promise<void> {
+  private async renderAllSlidesFull(): Promise<void> {
     if (!this.presentation) return
     const batchSize = this.listOptions.batchSize
     let batchFragment = document.createDocumentFragment()
 
     for (let i = 0; i < this.presentation.slides.length; i++) {
-      const { item, wrapper } = this.createListSlideItem(i, displayWidth, displayHeight)
-      this.mountListSlide(i, wrapper, scale, displayWidth, displayHeight)
+      const { item, wrapper } = this.createListSlideItem(i)
+      this.mountListSlide(i, wrapper)
       batchFragment.appendChild(item)
 
       if ((i + 1) % batchSize === 0) {
@@ -716,22 +660,16 @@ export class PptxViewer extends EventTarget {
     if (batchFragment.childNodes.length > 0) {
       this.container.appendChild(batchFragment)
     }
-
-    this.setupScrollSlideTracking()
   }
 
-  private async renderAllSlidesWindowed(
-    scale: number,
-    displayWidth: number,
-    displayHeight: number
-  ): Promise<void> {
+  private async renderAllSlidesWindowed(): Promise<void> {
     if (!this.presentation) return
     const batchSize = this.listOptions.batchSize
     let batchFragment = document.createDocumentFragment()
     const wrappers: HTMLDivElement[] = []
 
     for (let i = 0; i < this.presentation.slides.length; i++) {
-      const { item, wrapper } = this.createListSlideItem(i, displayWidth, displayHeight)
+      const { item, wrapper } = this.createListSlideItem(i)
       wrappers.push(wrapper)
       batchFragment.appendChild(item)
 
@@ -748,11 +686,11 @@ export class PptxViewer extends EventTarget {
 
     const mount = (idx: number): void => {
       if (idx < 0 || idx >= wrappers.length) return
-      this.mountListSlide(idx, wrappers[idx], scale, displayWidth, displayHeight)
+      this.mountListSlide(idx, wrappers[idx])
     }
     const unmount = (idx: number): void => {
       if (idx < 0 || idx >= wrappers.length) return
-      this.unmountListSlide(idx, wrappers[idx], displayHeight)
+      this.unmountListSlide(idx, wrappers[idx])
     }
 
     const initial = this.listOptions.initialSlides
@@ -762,14 +700,13 @@ export class PptxViewer extends EventTarget {
     const IO = window.IntersectionObserver
     if (!IO) {
       for (let i = initial; i < wrappers.length; i++) mount(i)
-      this.setupScrollSlideTracking()
       return
     }
 
     const ioRoot = this.viewerOptions.scrollContainer ?? null
     const overscanViewport = this.listOptions.overscanViewport
-    const rootHeight = ioRoot ? ioRoot.clientHeight : window.innerHeight
-    const rootMargin = `${Math.round(rootHeight * overscanViewport)}px 0px`
+    /** A share of the pane rather than its height now, which is nothing while it is hidden. */
+    const rootMargin = `${overscanViewport * 100}% 0px`
     const observer = new IO(
       (entries) => {
         for (const entry of entries) {
@@ -793,54 +730,6 @@ export class PptxViewer extends EventTarget {
     this.cleanupListMount = () => {
       observer.disconnect()
       this.ensureListSlideMountedFn = undefined
-    }
-
-    this.setupScrollSlideTracking()
-  }
-
-  private setupScrollSlideTracking(): void {
-    if (this.activeRenderMode === 'slide') return
-
-    const IO = window.IntersectionObserver
-    if (!IO) return
-
-    const items = this.container.querySelectorAll<HTMLElement>('[data-slide-index]')
-    if (!items.length) return
-
-    const ratios = new Map<number, number>()
-    const ioRoot = this.viewerOptions.scrollContainer ?? null
-
-    const observer = new IO(
-      (entries) => {
-        for (const entry of entries) {
-          const idx = Number((entry.target as HTMLElement).dataset.slideIndex ?? '-1')
-          if (Number.isNaN(idx) || idx < 0) continue
-          ratios.set(idx, entry.intersectionRatio)
-        }
-
-        if (this.suppressScrollChange) return
-
-        let bestIdx = -1
-        let bestRatio = -1
-        for (const [idx, ratio] of ratios) {
-          if (ratio > bestRatio) {
-            bestRatio = ratio
-            bestIdx = idx
-          }
-        }
-
-        if (bestIdx >= 0 && bestIdx !== this.currentSlide) {
-          this.currentSlide = bestIdx
-          this.emitSlideChange(bestIdx)
-        }
-      },
-      { root: ioRoot, threshold: [0, 0.25, 0.5, 0.75, 1.0] }
-    )
-
-    items.forEach((item) => observer.observe(item))
-
-    this.cleanupScrollObserver = () => {
-      observer.disconnect()
     }
   }
 
@@ -897,40 +786,19 @@ export class PptxViewer extends EventTarget {
     this.afterSingleSlideRender()
   }
 
-  /**
-   * After list-mode rendering, a scrollbar may appear on the page body
-   * (or a scroll ancestor), narrowing the container. If the container's
-   * clientWidth now differs from the width used to compute the initial
-   * scale, patch every wrapper's dimensions and each slide element's
-   * transform in-place — no DOM rebuild required.
-   */
-  private correctListMetricsIfNeeded(): void {
+  /** Brings every listed slide to the current width and zoom, without drawing any of them again. */
+  private fitListSlides(): void {
     if (!this.presentation) return
-    if (this._fitMode !== 'contain') return
-    if (this.viewerOptions.width !== undefined) return
-
-    const currentWidth = this.container.clientWidth || 0
-    if (!currentWidth || currentWidth === this.lastMeasuredContainerWidth) return
-
-    // Width changed — recompute metrics
-    this.lastMeasuredContainerWidth = currentWidth
-    const fitScale = currentWidth / this.presentation.width
-    const newScale = fitScale * this.zoomFactor
-    const newDisplayW = this.presentation.width * newScale
-    const newDisplayH = this.presentation.height * newScale
-
-    // Patch every slide wrapper in the list
-    const items = this.container.querySelectorAll<HTMLElement>('[data-slide-index]')
-    for (const item of items) {
-      const wrapper = item.firstElementChild as HTMLElement | null
-      if (!wrapper) continue
-      wrapper.style.width = `${newDisplayW}px`
-      wrapper.style.height = `${newDisplayH}px`
-      // The slide element is the first child of the wrapper
-      const slideEl = wrapper.firstElementChild as HTMLElement | null
-      if (slideEl) {
-        slideEl.style.transform = `scale(${newScale})`
-      }
+    const metrics = this.getDisplayMetrics()
+    if (metrics.scale === this.listMetrics.scale) return
+    this.listMetrics = metrics
+    for (const item of this.container.querySelectorAll<HTMLElement>('[data-slide-index]')) {
+      const wrapper = item.firstElementChild
+      if (!(wrapper instanceof HTMLElement)) continue
+      wrapper.style.width = `${metrics.displayWidth}px`
+      wrapper.style.height = `${metrics.displayHeight}px`
+      const slide = wrapper.firstElementChild
+      if (slide instanceof HTMLElement) slide.style.transform = `scale(${metrics.scale})`
     }
   }
 

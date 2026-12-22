@@ -54,6 +54,7 @@ import {
   finishImageUpload,
   removeImageUpload,
 } from '@/components/file-viewer/rich-markdown-editor/image-upload'
+import { InsertMenu } from '@/components/file-viewer/rich-markdown-editor/insert-menu'
 import { LinkHoverCard } from '@/components/file-viewer/rich-markdown-editor/link-hover-card'
 import {
   applyFrontmatter,
@@ -61,7 +62,10 @@ import {
   postProcessSerializedMarkdown,
   splitFrontmatter,
 } from '@/components/file-viewer/rich-markdown-editor/markdown-fidelity'
-import { parseMarkdownToDoc } from '@/components/file-viewer/rich-markdown-editor/markdown-parse'
+import {
+  editorNormalForm,
+  parseMarkdownToDoc,
+} from '@/components/file-viewer/rich-markdown-editor/markdown-parse'
 import { isPlainTextPaste } from '@/components/file-viewer/rich-markdown-editor/markdown-paste'
 import { MarkdownStreamingContext } from '@/components/file-viewer/rich-markdown-editor/markdown-streaming-context'
 import { normalizeMarkdownContent } from '@/components/file-viewer/rich-markdown-editor/normalize-content'
@@ -91,7 +95,7 @@ import { useUploadWorkspaceFile } from '@/hooks/queries/workspace-files'
 import { useFileContentSource } from '@/hooks/use-file-content-source'
 import type { ChatContext } from '@/stores/panel'
 
-const PLACEHOLDER = "Write something, or press '/' for commands..."
+const PLACEHOLDER = "Write something, or press '/' for commands…"
 
 /** The shared extension set of the read-only preview shown while a shared document syncs. */
 const PREVIEW_EXTENSIONS = createMarkdownEditorExtensions({ placeholder: PLACEHOLDER })
@@ -485,16 +489,17 @@ function LoadedRichMarkdownEditor({
   const effectiveCanEdit = canEdit && (!collaborationEnabled || collaboration?.canWrite === true)
   const isEditable = effectiveCanEdit && !isStreaming && (settled?.verdict ?? false) && collabReady
 
-  /** A shared document starts empty and fills from the server seed; a local one parses its source. */
+  /**
+   * A shared document starts empty and fills from the server seed; a local one parses its source. Both
+   * mount in the editor's own form, so an empty file opens on a line to write on.
+   */
   const [initialContent] = useState<JSONContent | string>(() =>
-    streamingAtMount || collaborationEnabled
-      ? ''
-      : parseMarkdownToDoc(splitFrontmatter(content).body)
+    streamingAtMount || collaborationEnabled ? '' : editorNormalForm(splitFrontmatter(content).body)
   )
   const [placeholder] = useState(() => {
     if (!collaborationEnabled) return null
     const markdown = recoveringCollaboration ? (acceptedBaselineContent ?? '') : content
-    return { content: parseMarkdownToDoc(splitFrontmatter(markdown).body), markdown }
+    return { content: editorNormalForm(splitFrontmatter(markdown).body), markdown }
   })
   /**
    * The body the editor shows: seeded from a settled mount, then updated by local edits and each
@@ -1252,9 +1257,13 @@ function LoadedRichMarkdownEditor({
   const needsSource = canEdit && !isStreaming && settled?.verdict === false
   return (
     <div className={styles.root}>
-      {needsSource && (
+      {canEdit && editor && (
         <FileControls side='end'>
-          <Button onClick={onEditSource}>Edit source</Button>
+          {needsSource ? (
+            <Button onClick={onEditSource}>Edit source</Button>
+          ) : (
+            <InsertMenu editor={editor} disabled={!isEditable} />
+          )}
         </FileControls>
       )}
       {collaborationEnabled && collabStatus === 'reconnecting' && <ReconnectingNotice />}

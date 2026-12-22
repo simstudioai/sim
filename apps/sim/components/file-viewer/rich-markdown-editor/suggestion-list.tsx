@@ -10,8 +10,6 @@ interface SuggestionRow {
   group: string
   icon?: IconName
   providerId?: string
-  /** A keyboard shortcut, shown at the row's end as a menu shows one. */
-  shortcut?: string
 }
 
 export interface SuggestionListProps extends SuggestionPlacement {

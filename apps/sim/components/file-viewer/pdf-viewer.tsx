@@ -2,13 +2,19 @@
 
 import '@/lib/core/utils/browser-polyfills'
 import 'react-pdf/dist/Page/TextLayer.css'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
+import { toError } from '@sim/utils/errors'
 import { pdfjs, Document as ReactPdfDocument, Page as ReactPdfPage } from 'react-pdf'
+import frameStyles from '@/components/file-viewer/document-frame.module.css'
 import styles from '@/components/file-viewer/pdf-viewer.module.css'
+import { PreviewControls } from '@/components/file-viewer/preview-controls'
 import { PreviewError } from '@/components/file-viewer/preview-shared'
-import { PreviewToolbar } from '@/components/file-viewer/preview-toolbar'
-import { bindWheelZoom } from '@/components/file-viewer/preview-wheel'
+import {
+  scaleAroundPoint,
+  useDocumentPages,
+  useDocumentZoom,
+} from '@/components/file-viewer/preview-zoom'
 
 const logger = createLogger('PdfViewer')
 
@@ -18,37 +24,74 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url
 ).href
 
-const ZOOM_MIN = 0.5
-const ZOOM_MAX = 3
-const ZOOM_DEFAULT = 1
-const ZOOM_STEP = 1.25
-const ZOOM_WHEEL_SENSITIVITY = 0.005
-/** Matches the scroller's inline padding (`--spacing-24`), which sits outside the zoomed pages. */
-const VIEWER_PADDING = 24
+/** A PDF point is 1/72 inch and a CSS pixel 1/96, so this draws a page at its print size. */
+const CSS_PIXELS_PER_POINT = 96 / 72
 const RESIZE_DEBOUNCE_MS = 150
-const PAGE_SCROLL_MARGIN = 16
+const ZOOM_SETTLE_MS = 200
+
+/** The most device pixels drawn per CSS pixel: a print page stays inside the largest canvas iOS draws. */
+const MAX_PIXEL_RATIO = 4
+
+/** How far past the pane's edges a page is already drawn sharp, so it is ready as it scrolls in. */
+const SHARP_MARGIN = '50%'
 
 interface PdfViewerProps {
   buffer: ArrayBuffer
   filename: string
 }
 
+interface LoadedPdf {
+  pageCount: number
+  /** The first page's print width; every page is drawn as wide. */
+  printWidth: number
+}
+
+interface SharpPageProps {
+  frame: HTMLElement | null
+  pageNumber: number
+  width: number
+  percent: number
+}
+
+/** A page drawn over its first drawing at the zoom's own scale, while it is in view. */
+function SharpPage({ frame, pageNumber, width, percent }: SharpPageProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [inView, setInView] = useState(false)
+  useEffect(() => {
+    if (!ref.current) return
+    const observer = new IntersectionObserver(
+      (entries) => setInView(entries[entries.length - 1].isIntersecting),
+      { root: frame, rootMargin: SHARP_MARGIN }
+    )
+    observer.observe(ref.current)
+    return () => observer.disconnect()
+  }, [frame])
+  return (
+    <div ref={ref} className={styles.sharp} aria-hidden='true'>
+      {inView && (
+        <ReactPdfPage
+          pageNumber={pageNumber}
+          width={width}
+          devicePixelRatio={Math.min((window.devicePixelRatio * percent) / 100, MAX_PIXEL_RATIO)}
+          className={styles.clear}
+          loading={null}
+          renderTextLayer={false}
+          renderAnnotationLayer={false}
+        />
+      )}
+    </div>
+  )
+}
+
 /**
- * Pages fit the panel's width at 100%; zoom (50–300%, buttons or Ctrl/Cmd+wheel) scales them around
- * the pointer, and the toolbar steps through pages. Text is selectable through pdf.js's text layer.
+ * A PDF's pages at their print size, or fitted to the pane where it is narrower. Zoom scales them
+ * around the pointer. Text is selectable through pdf.js's text layer.
  */
 export function PdfViewer({ buffer, filename }: PdfViewerProps) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const paddingRef = useRef<HTMLDivElement>(null)
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null)
   const pagesRef = useRef<HTMLDivElement>(null)
-  const pageRefs = useRef<(HTMLDivElement | null)[]>([])
-  const pageWidthRef = useRef<number | undefined>(undefined)
-  const zoomRef = useRef(ZOOM_DEFAULT)
-
-  const [containerWidth, setContainerWidth] = useState(0)
-  const [pageCount, setPageCount] = useState(0)
-  const [zoom, setZoom] = useState(ZOOM_DEFAULT)
-  const [currentPage, setCurrentPage] = useState(1)
+  const [available, setAvailable] = useState(0)
+  const [pdf, setPdf] = useState<LoadedPdf | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   /** pdf.js transfers, and detaches, the buffer it receives, so it gets its own copy. */
@@ -59,184 +102,113 @@ export function PdfViewer({ buffer, filename }: PdfViewerProps) {
    * width change re-rasterises every page.
    */
   useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
+    if (!frame) return
     let measured = false
     let debounce: ReturnType<typeof setTimeout> | undefined
     const observer = new ResizeObserver(([entry]) => {
       const { width } = entry.contentRect
+      /** A hidden pane measures nothing, which would drop the pages and the zoom set on them. */
+      if (width <= 0) return
       if (!measured) {
-        if (width <= 0) return
         measured = true
-        setContainerWidth(width)
+        setAvailable(width)
         return
       }
       clearTimeout(debounce)
-      debounce = setTimeout(() => setContainerWidth(width), RESIZE_DEBOUNCE_MS)
+      debounce = setTimeout(() => setAvailable(width), RESIZE_DEBOUNCE_MS)
     })
-    observer.observe(container)
+    observer.observe(frame)
     return () => {
       clearTimeout(debounce)
       observer.disconnect()
     }
-  }, [])
+  }, [frame])
 
-  const pageWidth = containerWidth > 0 ? containerWidth - 2 * VIEWER_PADDING : undefined
-  pageWidthRef.current = pageWidth
-
-  /** Geometry that follows zoom is set on the elements, as the wheel moves it every frame. */
-  const applyGeometry = useCallback((nextZoom: number) => {
-    const width = pageWidthRef.current
+  const zoom = useDocumentZoom(frame, (percent, anchorX, anchorY) => {
     const pages = pagesRef.current
-    const padding = paddingRef.current
-    if (pages) {
-      pages.style.zoom = String(nextZoom)
-      pages.style.width = width === undefined ? '' : `${width}px`
-    }
-    if (padding)
-      padding.style.minWidth =
-        width === undefined ? '' : `${width * nextZoom + 2 * VIEWER_PADDING}px`
-  }, [])
-
-  useLayoutEffect(() => {
-    applyGeometry(zoomRef.current)
-  }, [applyGeometry, pageWidth, pageCount])
-
-  const applyZoomAt = useCallback(
-    (next: number, anchorX: number, anchorY: number) => {
-      const container = containerRef.current
-      if (!container) return
-      const ratio = next / zoomRef.current
-      applyGeometry(next)
-      container.scrollLeft =
-        (container.scrollLeft + anchorX - VIEWER_PADDING) * ratio + VIEWER_PADDING - anchorX
-      container.scrollTop =
-        (container.scrollTop + anchorY - VIEWER_PADDING) * ratio + VIEWER_PADDING - anchorY
-      zoomRef.current = next
-      setZoom(next)
-    },
-    [applyGeometry]
-  )
-
-  const zoomAroundCenter = (next: number) => {
-    const container = containerRef.current
-    applyZoomAt(
-      next,
-      container ? container.clientWidth / 2 : 0,
-      container ? container.clientHeight / 2 : 0
-    )
-  }
-
-  const scrollToPage = (page: number) => {
-    const container = containerRef.current
-    if (container && zoomRef.current !== ZOOM_DEFAULT) zoomAroundCenter(ZOOM_DEFAULT)
-    const wrapper = pageRefs.current[page - 1]
-    if (wrapper && container)
-      container.scrollTo({ top: wrapper.offsetTop - PAGE_SCROLL_MARGIN, behavior: 'smooth' })
-  }
-
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container || pageCount === 0) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue
-          const page = Number((entry.target as HTMLElement).dataset.page)
-          if (page) setCurrentPage(page)
-        }
-      },
-      { root: container, threshold: 0.5 }
-    )
-    for (const wrapper of pageRefs.current) if (wrapper) observer.observe(wrapper)
-    return () => observer.disconnect()
-  }, [pageCount])
-
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-    return bindWheelZoom(container, (event) => {
-      const next = Math.min(
-        ZOOM_MAX,
-        Math.max(ZOOM_MIN, zoomRef.current * (1 - event.deltaY * ZOOM_WHEEL_SENSITIVITY))
-      )
-      const rect = container.getBoundingClientRect()
-      applyZoomAt(next, event.clientX - rect.left, event.clientY - rect.top)
+    if (!frame || !pages) return
+    /** Set on the element, as the wheel moves it every frame. */
+    scaleAroundPoint(frame, pages, anchorX, anchorY, () => {
+      pages.style.zoom = String(percent / 100)
     })
-  }, [applyZoomAt])
+  })
+  const drawn = available > 0 ? pdf : null
+  const pages = useDocumentPages(frame, drawn?.pageCount ?? 0, '[data-page]')
+
+  /** Zooming stretches the pages as drawn; once it rests, the ones in view are drawn over at its scale. */
+  const [settledPercent, setSettledPercent] = useState(100)
+  useEffect(() => {
+    const settle = setTimeout(() => setSettledPercent(zoom.percent), ZOOM_SETTLE_MS)
+    return () => clearTimeout(settle)
+  }, [zoom.percent])
+  const width = drawn ? Math.min(available, drawn.printWidth) : 0
 
   if (loadError) return <PreviewError label='PDF' error={loadError} />
 
   return (
-    <div className={styles.frame}>
-      {pageCount > 0 && (
-        <PreviewToolbar
-          navigation={{
-            current: currentPage,
-            total: pageCount,
-            label: 'page',
-            onPrevious: () => {
-              const previous = Math.max(1, currentPage - 1)
-              setCurrentPage(previous)
-              scrollToPage(previous)
-            },
-            onNext: () => {
-              const next = Math.min(pageCount, currentPage + 1)
-              setCurrentPage(next)
-              scrollToPage(next)
-            },
-          }}
-          zoom={{
-            label: `${Math.round(zoom * 100)}%`,
-            canZoomOut: zoom > ZOOM_MIN,
-            canZoomIn: zoom < ZOOM_MAX,
-            onReset: () => zoomAroundCenter(ZOOM_DEFAULT),
-            onZoomOut: () => zoomAroundCenter(Math.max(ZOOM_MIN, zoomRef.current / ZOOM_STEP)),
-            onZoomIn: () => zoomAroundCenter(Math.min(ZOOM_MAX, zoomRef.current * ZOOM_STEP)),
-          }}
+    <>
+      {drawn && (
+        <PreviewControls
+          pages={{ ...pages, noun: 'page' }}
+          zoom={{ percent: zoom.percent, onChange: zoom.onChange }}
         />
       )}
-      <div ref={containerRef} className={styles.scroller}>
+      <div ref={setFrame} className={frameStyles.frame}>
         <ReactPdfDocument
           file={file}
+          className={styles.document}
           loading={null}
           error={null}
-          onLoadSuccess={({ numPages }) => {
-            setPageCount(numPages)
-            setCurrentPage(1)
-            setLoadError(null)
+          onLoadSuccess={async (document) => {
+            try {
+              const page = await document.getPage(1)
+              setPdf({
+                pageCount: document.numPages,
+                printWidth: page.getViewport({ scale: CSS_PIXELS_PER_POINT }).width,
+              })
+              setLoadError(null)
+            } catch (error) {
+              setLoadError(toError(error).message || 'Failed to load PDF')
+            }
           }}
           onLoadError={(error) => {
             logger.error('PDF load failed', { error: error.message })
             setLoadError(error.message || 'Failed to load PDF')
           }}
         >
-          <div ref={paddingRef} className={styles.padding}>
-            <div ref={pagesRef} className={styles.pages}>
-              {Array.from({ length: pageCount }, (_, index) => (
-                <div
-                  key={index}
-                  ref={(element) => {
-                    pageRefs.current[index] = element
-                  }}
-                  data-page={index + 1}
-                  data-elevation='control'
-                  className={styles.page}
-                >
+          {drawn && (
+            <div
+              ref={(element) => {
+                pagesRef.current = element
+                /** A zoom made while the document loaded had no pages to scale. */
+                if (element) element.style.zoom = String(zoom.percentRef.current / 100)
+              }}
+              className={styles.pages}
+            >
+              {Array.from({ length: drawn.pageCount }, (_, index) => (
+                <div key={index} data-page={index + 1} className={styles.page}>
                   <ReactPdfPage
                     pageNumber={index + 1}
-                    width={pageWidth}
+                    width={width}
                     loading={null}
                     renderTextLayer
                     renderAnnotationLayer={false}
                     aria-label={`${filename} page ${index + 1}`}
                   />
+                  {settledPercent > 100 && (
+                    <SharpPage
+                      frame={frame}
+                      pageNumber={index + 1}
+                      width={width}
+                      percent={settledPercent}
+                    />
+                  )}
                 </div>
               ))}
             </div>
-          </div>
+          )}
         </ReactPdfDocument>
       </div>
-    </div>
+    </>
   )
 }

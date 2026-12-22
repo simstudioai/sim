@@ -26,7 +26,7 @@ export function PdfPreview({ file, workspaceId }: PdfPreviewProps) {
   if (error) return <PreviewError label='PDF' error={error} />
   if (!preview.data) return null
   return (
-    <PreviewErrorBoundary key={`${file.id}:${preview.dataUpdatedAt}`} label='PDF'>
+    <PreviewErrorBoundary key={`${file.id}:${preview.revision}`} label='PDF'>
       <PdfViewer buffer={preview.data} filename={file.name} />
     </PreviewErrorBoundary>
   )

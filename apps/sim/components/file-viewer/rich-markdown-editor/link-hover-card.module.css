@@ -1,4 +1,5 @@
-/* The floating toolbar's surface, fixed beside the hovered link until it is placed. */
+/* Registry tokens (packages/emcn/src/styles/system.css). The floating toolbar's surface, fixed beside
+ * the hovered link until it is placed. */
 .card {
   composes: toolbar from "./toolbar.module.css";
   position: fixed;
@@ -6,28 +7,25 @@
   inset-inline-start: 0;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--ui-motion-color);
+  transition: opacity var(--duration-fast) var(--ease-standard);
 }
-
 .card[data-placed] {
   opacity: 1;
   pointer-events: auto;
 }
-
 .href {
-  max-inline-size: var(--spacing-320);
-  padding-inline: var(--spacing-8);
+  max-inline-size: var(--size-popover);
+  padding-inline: var(--padding-control);
   overflow: hidden;
-  color: var(--ui-ink);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 .href:hover {
   text-decoration: underline;
 }
-
 .href[data-unsafe] {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   text-decoration: none;
 }

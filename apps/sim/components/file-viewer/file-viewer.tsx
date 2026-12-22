@@ -71,7 +71,7 @@ interface FileShape {
 }
 
 /** A text file small enough to open in an editor. */
-export function isTextEditable(file: FileShape): boolean {
+function isTextEditable(file: FileShape): boolean {
   return (
     resolveFileCategory(file.type, file.name) === 'text-editable' &&
     (file.size ?? 0) <= MAX_TEXT_PREVIEW_BYTES
@@ -119,13 +119,15 @@ interface FileViewerProps extends FileEditingProps {
   enableFind?: boolean
   /** Receives why a save was refused; text files only. */
   onSaveError?: (error: unknown) => void
+  /** How far the file sits from its host's edges: a page's gutter, or a narrow host's. */
+  gutter?: 'page' | 'compact'
 }
 
 /**
  * The right viewer or editor for a file: text and code in the source editor, markdown in the rich
  * editor, and documents, images, media and spreadsheets in their previews.
  */
-export function FileViewer({ contentSource, ...props }: FileViewerProps) {
+export function FileViewer({ contentSource, gutter = 'page', ...props }: FileViewerProps) {
   // A caller's own source leaves the workspace adapter unused; its `workspaceId` may be a share token.
   const imageDimensions = useWorkspaceImageDimensionsAdapter(props.workspaceId, {
     enabled: !contentSource,
@@ -136,7 +138,7 @@ export function FileViewer({ contentSource, ...props }: FileViewerProps) {
   )
   return (
     <FileContentSourceProvider value={source}>
-      <div className={styles.viewer}>
+      <div className={styles.viewer} data-gutter={gutter}>
         <Suspense fallback={null}>
           <FileViewerContent {...props} />
         </Suspense>
@@ -157,7 +159,7 @@ function FileViewerContent({
   enableFind,
   onSaveError,
   ...editing
-}: Omit<FileViewerProps, 'contentSource'>) {
+}: Omit<FileViewerProps, 'contentSource' | 'gutter'>) {
   const category = resolveFileCategory(file.type, file.name)
 
   if (category === 'text-editable') {
@@ -248,21 +250,15 @@ function ReadOnlyTextPreview({
   if (content == null) return null
   if (resolvePreviewType(file.type, file.name))
     return (
-      <div className={styles.readOnly}>
-        <PreviewPanel
-          content={content}
-          mimeType={file.type}
-          filename={file.name}
-          workspaceId={workspaceId}
-          fileId={file.id}
-          fileKey={file.key}
-          readOnly
-        />
-      </div>
+      <PreviewPanel
+        content={content}
+        mimeType={file.type}
+        filename={file.name}
+        workspaceId={workspaceId}
+        fileId={file.id}
+        fileKey={file.key}
+        readOnly
+      />
     )
-  return (
-    <div className={styles.readOnly}>
-      <pre className={styles.plainText}>{content}</pre>
-    </div>
-  )
+  return <pre className={styles.plainText}>{content}</pre>
 }

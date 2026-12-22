@@ -10,7 +10,8 @@ export interface DocPreviewBinary {
   data: ArrayBuffer | null
   state: DocPreviewState
   error: Error | null
-  dataUpdatedAt: number
+  /** Counts the versions of the bytes shown; a refetch that finds them unchanged is not one. */
+  revision: number
 }
 
 type DocPreviewFile = Pick<WorkspaceFileRecord, 'id' | 'key' | 'size' | 'updatedAt'>
@@ -135,6 +136,7 @@ export function useDocPreviewBinary(workspaceId: string, file: DocPreviewFile): 
   const lastGoodRef = useRef<ArrayBuffer | null>(null)
   const fileIdRef = useRef(file.id)
   const hasResolvedForFileRef = useRef(false)
+  const revisionRef = useRef(0)
   const fileChanged = fileIdRef.current !== file.id
   if (fileChanged) {
     fileIdRef.current = file.id
@@ -150,12 +152,13 @@ export function useDocPreviewBinary(workspaceId: string, file: DocPreviewFile): 
     prevLastGood: lastGoodRef.current,
   })
   hasResolvedForFileRef.current = step.hasResolvedForFile
+  if (lastGoodRef.current !== step.lastGood) revisionRef.current += 1
   lastGoodRef.current = step.lastGood
 
   return {
     data: step.resolved.data,
     state: step.resolved.state,
     error: step.resolved.error,
-    dataUpdatedAt: query.dataUpdatedAt,
+    revision: revisionRef.current,
   }
 }

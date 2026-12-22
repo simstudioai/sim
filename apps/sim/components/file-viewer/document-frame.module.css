@@ -1,0 +1,12 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). A document of pages or slides: they sit on
+ * the page itself, `--gap-section` apart, in the file's one scroller. */
+.frame {
+  position: relative;
+  container-type: inline-size;
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block: var(--gap-block) var(--padding-page-block);
+  padding-inline: var(--file-gutter, var(--padding-page-inline));
+}

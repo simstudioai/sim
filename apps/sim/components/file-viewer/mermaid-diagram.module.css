@@ -1,42 +1,41 @@
-.inline {
-  min-block-size: var(--spacing-96);
-  overflow: auto;
-  border-radius: var(--radius-panel);
-}
-.zoomFrame {
-  display: flex;
-  flex-direction: column;
-  block-size: calc(var(--spacing-320) + var(--spacing-96));
-}
-.stretch {
+/* Registry tokens (packages/emcn/src/styles/system.css). */
+.stage {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-block-size: 0;
 }
-.svg {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.inline {
+  max-inline-size: 100%;
+  min-block-size: var(--size-control-lg);
+  overflow: auto;
+}
+/* What a definition that cannot be drawn shows: itself, as a code block as wide as any other. */
+.definition {
+  flex: 1;
+  min-inline-size: 0;
 }
 .source {
-  overflow: hidden;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
-  border-radius: var(--radius-panel);
-}
-.sourceHeader {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--ui-row-gap);
-  padding: var(--spacing-6) var(--spacing-12);
-  border-block-end: var(--spacing-stroke-default) solid var(--ui-divider);
-  color: var(--ui-secondary);
-}
-.sourceCode {
+  align-self: stretch;
+  min-inline-size: 0;
   margin: 0;
-  overflow-x: auto;
-  padding: var(--spacing-12) var(--spacing-16);
-  background: var(--control-muted-fill);
-  color: var(--ui-ink);
+  overflow: auto;
+  padding: var(--padding-dialog);
+  border-radius: var(--radius-control);
+  background: var(--color-subtle);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-mono);
+  font-variant-ligatures: none;
   white-space: pre;
+}
+.invalid {
+  display: block;
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+.stage > .source {
+  flex: 1;
+  padding: var(--gap-block) var(--file-gutter, var(--padding-page-inline));
+  border-radius: 0;
+  background: none;
 }

@@ -1,18 +1,19 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The bar over a selection, a table or a link:
+ * a menu's surface holding one row of small controls. */
 .toolbar {
   position: relative;
-  z-index: 2;
+  z-index: var(--layer-sticky);
   display: flex;
   align-items: center;
-  gap: var(--ui-action-gap);
-  max-inline-size: calc(100vw - var(--spacing-32));
-  padding: var(--ui-popup-padding);
+  gap: var(--gap-item);
+  max-inline-size: calc(100vw - 2 * var(--gap-block));
+  padding: var(--padding-popup);
   overflow-x: auto;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
-  border-radius: var(--radius-menu-shared);
-  color: var(--ui-ink);
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-popup);
+  color: var(--color-text);
   scrollbar-width: none;
 }
-
 /*
  * The floating element a bubble menu positions. It sizes to its toolbar rather than to the room
  * left beside its anchor, so a selection near the pane's edge never squeezes the bar.
@@ -23,23 +24,20 @@
   inset-inline-start: 0;
   inline-size: max-content;
 }
-
 .divider {
   flex: none;
-  inline-size: var(--spacing-stroke-default);
-  block-size: var(--spacing-16);
-  margin-inline: var(--spacing-2);
-  background: var(--ui-divider);
+  inline-size: var(--stroke-border);
+  block-size: var(--size-icon);
+  margin-inline: var(--gap-item);
+  background: var(--color-subtle);
 }
-
 .menu {
   display: inline-flex;
   flex: none;
 }
-
 /* The link field's width inside the bar; the field owns its frame. */
 .link {
   display: flex;
   flex: none;
-  inline-size: var(--spacing-224);
+  inline-size: var(--size-menu);
 }

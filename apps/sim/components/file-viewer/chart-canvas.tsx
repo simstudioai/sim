@@ -16,26 +16,25 @@ import { applyChartTooltipDefaults } from '@/lib/charts/theme'
 const CHART_FONT_SIZE = 13
 
 const THEME_TOKENS = [
-  '--ui-ink',
-  '--ui-secondary',
-  '--ui-divider',
-  '--ui-border',
-  '--ui-reading',
-  '--ui-plot-primary',
-  '--ui-plot-secondary',
-  '--ui-plot-violet-2',
-  '--ui-plot-violet-4',
-  '--control-danger',
-  '--status-info',
+  '--color-text',
+  '--color-text-muted',
+  '--color-subtle',
+  '--color-background',
+  '--color-plot-1',
+  '--color-plot-2',
+  '--color-plot-3',
+  '--color-plot-4',
+  '--color-destructive',
+  '--color-accent',
 ] as const
 
 type ThemeColors = Record<(typeof THEME_TOKENS)[number], string>
 
 /** ECharts paints a canvas, which cannot read CSS variables, so the theme carries resolved tokens. */
 function surfaceChartTheme(c: ThemeColors, fontFamily: string): Record<string, unknown> {
-  const text = c['--ui-ink']
-  const muted = c['--ui-secondary']
-  const border = c['--ui-divider']
+  const text = c['--color-text']
+  const muted = c['--color-text-muted']
+  const border = c['--color-subtle']
   const axis = {
     axisLine: { show: false, lineStyle: { color: border } },
     axisTick: { show: false },
@@ -51,12 +50,7 @@ function surfaceChartTheme(c: ThemeColors, fontFamily: string): Record<string, u
     splitNumber: 4,
   }
   return {
-    color: [
-      c['--ui-plot-primary'],
-      c['--ui-plot-secondary'],
-      c['--ui-plot-violet-2'],
-      c['--ui-plot-violet-4'],
-    ],
+    color: [c['--color-plot-1'], c['--color-plot-2'], c['--color-plot-3'], c['--color-plot-4']],
     backgroundColor: 'transparent',
     axisPointer: { shadowStyle: { color: text, opacity: 0.06 } },
     animationDuration: 0,
@@ -73,8 +67,8 @@ function surfaceChartTheme(c: ThemeColors, fontFamily: string): Record<string, u
     tooltip: {
       renderMode: 'richText',
       confine: true,
-      backgroundColor: c['--ui-reading'],
-      borderColor: c['--ui-border'],
+      backgroundColor: c['--color-background'],
+      borderColor: c['--color-subtle'],
       borderWidth: 1,
       padding: [6, 12],
       borderRadius: 6,
@@ -93,7 +87,7 @@ function surfaceChartTheme(c: ThemeColors, fontFamily: string): Record<string, u
     },
     pie: {
       label: { fontFamily, fontSize: CHART_FONT_SIZE, color: text, overflow: 'break' },
-      itemStyle: { borderColor: c['--ui-reading'], borderWidth: 2 },
+      itemStyle: { borderColor: c['--color-background'], borderWidth: 2 },
     },
   }
 }
@@ -108,7 +102,7 @@ export interface ChartController {
 interface ChartCanvasProps {
   option: Record<string, unknown>
   label: string
-  /** A fixed height in pixels, such as a horizontal bar chart's; otherwise the frame is 16:10. */
+  /** A fixed height in pixels, such as a horizontal bar chart's; otherwise the frame fills its column. */
   height: number | null
   /** Highlights and thresholds, colored from the theme as the chart is drawn. */
   annotations?: ChartAnnotations
@@ -151,9 +145,9 @@ export function ChartCanvas({
         next.annotations && colors
           ? applyChartAnnotations(parsed, next.annotations, {
               tones: {
-                neutral: colors['--ui-secondary'],
-                error: colors['--control-danger'],
-                info: colors['--status-info'],
+                neutral: colors['--color-text-muted'],
+                error: colors['--color-destructive'],
+                info: colors['--color-accent'],
               },
             })
           : parsed

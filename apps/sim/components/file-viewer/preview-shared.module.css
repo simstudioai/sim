@@ -1,10 +1,11 @@
-.center {
-  display: grid;
+/* Registry tokens (packages/emcn/src/styles/system.css). A message sits on the page's text edge, where
+ * a document's first line would be. */
+.message {
   flex: 1;
-  place-items: center;
   min-block-size: 0;
-  padding-block: var(--spacing-24);
+  padding-block: var(--gap-block);
+  padding-inline: var(--file-gutter, var(--padding-page-inline));
 }
-.center > * {
-  inline-size: min(100%, var(--container-440));
+.message > * {
+  max-inline-size: var(--size-dialog);
 }

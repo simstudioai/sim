@@ -167,9 +167,9 @@ export function TextEditor({
 
   useSelectionCopyBridge(containerRef, buildSelectionContext, workspaceId, !isContentLoading)
 
+  /** The share follows a drag, so it is set on the element for the stylesheet to read. */
   useLayoutEffect(() => {
-    const source = sourceRef.current
-    if (source) source.style.width = previewMode === 'split' ? `${splitPct}%` : ''
+    sourceRef.current?.style.setProperty('--source-share', `${splitPct}%`)
   })
 
   useEffect(() => {
@@ -267,6 +267,7 @@ export function TextEditor({
             {
               id: 'add-to-chat',
               label: 'Add to Chat',
+              icon: 'I073' as const,
               disabled: !hasSelection,
               onSelect: () => {
                 const context = buildSelectionContext()
@@ -281,6 +282,7 @@ export function TextEditor({
             {
               id: 'cut',
               label: 'Cut',
+              icon: 'cut' as const,
               disabled: !hasSelection,
               separatorBefore: true,
               onSelect: () => runClipboardCommand('cut'),
@@ -289,6 +291,7 @@ export function TextEditor({
       {
         id: 'copy',
         label: 'Copy',
+        icon: 'I006',
         disabled: !hasSelection,
         separatorBefore: readOnly,
         onSelect: () => runClipboardCommand('copy'),
@@ -296,6 +299,7 @@ export function TextEditor({
       {
         id: 'copy-all',
         label: 'Copy all',
+        icon: 'I006',
         onSelect: () => void navigator.clipboard.writeText(editor?.getText() ?? '').catch(() => {}),
       },
       ...(readOnly
@@ -304,6 +308,7 @@ export function TextEditor({
             {
               id: 'paste',
               label: 'Paste',
+              icon: 'paste' as const,
               onSelect: () =>
                 void navigator.clipboard
                   .readText()
@@ -318,6 +323,7 @@ export function TextEditor({
       {
         id: 'select-all',
         label: 'Select all',
+        icon: 'select-all',
         separatorBefore: true,
         onSelect: () => {
           editor?.selectAll()
@@ -347,9 +353,10 @@ export function TextEditor({
     if (detectedSimPage) rememberPage(file.id)
   }, [detectedSimPage, file.id, rememberPage])
   const simPage = detectedSimPage || knownPage
+  /** A file with nothing to draw is its text, whatever its host asked for. */
   const mode = simPage
     ? 'preview'
-    : isStreamInteractionLocked && iframeRendered
+    : previewType === null || (isStreamInteractionLocked && iframeRendered)
       ? 'editor'
       : previewMode
   const showEditor = mode !== 'preview'

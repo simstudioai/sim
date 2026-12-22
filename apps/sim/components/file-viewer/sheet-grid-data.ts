@@ -1,4 +1,4 @@
-/** The widest grid a tabular preview draws; wider files say so in a notice. */
+/** The widest grid a tabular preview draws; a wider file says so in a notification. */
 export const SHEET_GRID_MAX_COLUMNS = 200
 
 export interface SheetGridCell {
@@ -24,11 +24,7 @@ export interface SheetGridData {
   rows: SheetGridRow[]
 }
 
-/**
- * The notice below a grid cut short at a cap, such as "Showing first 1,000
- * rows. Download the file to view all data.", or `undefined` when nothing was
- * cut.
- */
+/** What a grid cut short at a cap says, such as "Showing the first 1,000 rows". */
 export function truncationNotice({
   rows,
   columns,
@@ -40,7 +36,7 @@ export function truncationNotice({
     rowTruncated && `${rows.length.toLocaleString()} rows`,
     columnTruncated && `${columns.length.toLocaleString()} columns`,
   ].filter(Boolean)
-  return `Showing first ${shown.join(' and ')}. Download the file to view all data.`
+  return `Showing the first ${shown.join(' and ')}`
 }
 
 /** The spreadsheet letter for a 0-based column index: 0 is `A`, 25 is `Z`, 26 is `AA`. */

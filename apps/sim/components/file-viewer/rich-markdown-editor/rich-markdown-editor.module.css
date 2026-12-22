@@ -1,3 +1,6 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The document is the page: the pane's one
+ * scroller runs its full width, and the text keeps the reading measure in its middle, set as a chat's
+ * answer is. */
 .root {
   position: relative;
   display: flex;
@@ -6,16 +9,14 @@
   min-block-size: 0;
   min-inline-size: 0;
 }
-
-/* Find floats at the editor's top end, over the document, as an in-page find does. */
+/* Find floats at the document's top end, as an in-page find does. */
 .findFrame {
   position: absolute;
-  inset-block-start: var(--spacing-8);
-  inset-inline-end: 0;
-  z-index: 3;
-  max-inline-size: calc(100% - var(--spacing-16));
+  inset-block-start: var(--padding-control);
+  inset-inline-end: var(--padding-control);
+  z-index: var(--layer-sticky);
+  max-inline-size: calc(100% - 2 * var(--padding-control));
 }
-
 .scroller {
   position: relative;
   display: flex;
@@ -25,26 +26,23 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-
 .scroller[data-editable] {
   cursor: text;
 }
-
 .surface {
   box-sizing: border-box;
   display: flex;
   flex: 1;
   flex-direction: column;
   inline-size: 100%;
-  max-inline-size: var(--container-760);
+  max-inline-size: calc(var(--size-reading) + 2 * var(--file-gutter, var(--padding-page-inline)));
   margin-inline: auto;
-  padding-block: var(--spacing-8) var(--spacing-64);
+  padding-block: var(--gap-block) var(--padding-page-block);
+  padding-inline: var(--file-gutter, var(--padding-page-inline));
 }
-
 .surface[hidden] {
   display: none;
 }
-
 /* EditorContent's own wrapper fills the column, so a click below the text still lands in it. */
 .surface > div {
   display: flex;
@@ -55,214 +53,188 @@
 /* The ProseMirror root: the document's type scale, ink and block rhythm. */
 .prose {
   flex: 1 1 auto;
-  min-block-size: var(--spacing-224);
+  min-block-size: var(--size-menu);
   outline: none;
-  color: var(--ui-ink);
-  font: var(--font-weight-regular) var(--text-reading) / var(--leading-26) var(--font-sans);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
   overflow-wrap: anywhere;
 }
-
 .prose > * + * {
-  margin-block-start: var(--spacing-10);
+  margin-block-start: var(--gap-form);
 }
-
 .prose > :first-child {
   margin-block-start: 0;
 }
 
+/* A heading opens a part, so it keeps more room above it than below. */
 .prose :is(h1, h2, h3, h4, h5, h6) {
-  color: var(--ui-ink);
+  color: var(--color-text);
   font-weight: var(--font-weight-medium);
 }
-
 .prose h1 {
-  margin-block-start: var(--spacing-32);
-  font-size: var(--text-heading);
-  line-height: var(--leading-32);
+  margin-block-start: var(--gap-block);
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  letter-spacing: var(--tracking-tight);
 }
-
 .prose h2 {
-  margin-block-start: var(--spacing-24);
-  font-size: var(--text-20);
-  line-height: var(--leading-28);
+  margin-block-start: var(--gap-block);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  letter-spacing: var(--tracking-tight);
 }
-
-.prose h3 {
-  margin-block-start: var(--spacing-20);
-  font-size: var(--text-lead);
-  line-height: var(--leading-28);
+.prose :is(h3, h4, h5, h6) {
+  margin-block-start: calc(var(--gap-section) + var(--gap-icon));
 }
-
-.prose h4 {
-  margin-block-start: var(--spacing-18);
-  font-size: var(--text-reading);
-  line-height: var(--leading-24);
+.prose :is(h4, h5, h6) {
+  color: var(--color-text-muted);
 }
-
-.prose :is(h5, h6) {
-  margin-block-start: var(--spacing-18);
-  font-size: var(--text-body);
-  line-height: var(--leading-22);
-}
-
-.prose h6 {
-  color: var(--ui-secondary);
+.prose :is(h1, h2, h3, h4, h5, h6) + * {
+  margin-block-start: var(--gap-icon);
 }
 
 .prose strong {
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-medium);
 }
-
+/* The sans has no italic face, so its slant is drawn. */
 .prose em {
   font-style: italic;
+  font-synthesis: style;
 }
-
 .prose :is(del, s) {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   text-decoration: line-through;
 }
-
 .prose a {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--ui-muted);
-  text-underline-offset: var(--spacing-2);
+  color: var(--color-accent);
+  text-decoration: none;
   cursor: pointer;
 }
-
 .prose a:hover {
-  text-decoration-color: currentcolor;
+  text-decoration: underline;
 }
 
+/* List text starts where an icon row's text does, so bullets and numbers sit in the icon column. */
 .prose :is(ul, ol) {
   margin: 0;
-  padding-inline-start: var(--spacing-20);
+  padding-inline-start: calc(var(--size-icon) + var(--gap-icon));
 }
-
+.prose > :is(ul, ol):not(:first-child) {
+  margin-block-start: var(--gap-form);
+}
+.prose > :is(h1, h2, h3, h4, h5, h6) + :is(ul, ol) {
+  margin-block-start: var(--gap-icon);
+}
 .prose ul {
   list-style: disc;
 }
-
 .prose ol {
   list-style: decimal;
 }
-
-.prose li > p {
-  margin: 0;
+.prose li + li,
+.prose li > * + *,
+.prose li > div > * + * {
+  margin-block-start: var(--gap-item);
 }
-
+.prose li p {
+  margin-block-end: 0;
+}
 .prose li::marker {
-  color: var(--ui-ink);
+  color: var(--color-text-muted);
 }
-
 .prose ul[data-type="taskList"] {
   list-style: none;
   padding-inline-start: 0;
 }
-
 .prose ul[data-type="taskList"] li {
   display: flex;
   align-items: flex-start;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }
-
 .prose ul[data-type="taskList"] li > label {
   display: flex;
   flex: none;
   align-items: center;
-  block-size: var(--leading-26);
+  block-size: var(--leading-base);
   user-select: none;
 }
-
 .prose ul[data-type="taskList"] li > div {
   flex: 1 1 auto;
   min-inline-size: 0;
+  margin-block-start: 0;
 }
-
-.prose ul[data-type="taskList"] li > div > p {
-  margin: 0;
-}
-
+/* The task's box, drawn as the platform's checkbox: Tiptap owns the input itself. */
 .prose ul[data-type="taskList"] input[type="checkbox"] {
   display: inline-grid;
   place-content: center;
-  inline-size: var(--spacing-16);
-  block-size: var(--spacing-16);
+  box-sizing: border-box;
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
   margin: 0;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
-  border-radius: var(--radius-4);
-  background: transparent;
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
   appearance: none;
   cursor: pointer;
 }
-
-.prose ul[data-type="taskList"] input[type="checkbox"]:checked {
-  border-color: var(--control-primary-fill);
-  background: var(--control-primary-fill);
+.prose ul[data-type="taskList"] input[type="checkbox"]:hover:not(:checked, :disabled) {
+  border-color: var(--color-text-muted);
 }
-
+.prose ul[data-type="taskList"] input[type="checkbox"]:disabled {
+  cursor: default;
+}
+.prose ul[data-type="taskList"] input[type="checkbox"]:checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
 .prose ul[data-type="taskList"] input[type="checkbox"]:checked::after {
   content: "";
-  inline-size: var(--spacing-10);
-  block-size: var(--spacing-10);
-  background: var(--control-on-solid);
+  inline-size: var(--size-dot);
+  block-size: var(--size-dot);
+  background: var(--color-background);
   clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
 }
-
 .prose ul[data-type="taskList"] input[type="checkbox"]:focus-visible {
-  outline: var(--spacing-stroke-focus) solid var(--ui-strong);
-  outline-offset: var(--spacing-2);
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: var(--gap-item);
 }
 
 .prose blockquote {
   margin-inline: 0;
-  padding-inline-start: var(--spacing-16);
-  border-inline-start: var(--ui-conversation-rule);
-  color: var(--ui-secondary);
+  padding-inline-start: var(--padding-control);
+  border-inline-start: var(--stroke-border) solid var(--color-subtle);
+  color: var(--color-text-muted);
+}
+.prose blockquote > * + * {
+  margin-block-start: var(--gap-icon);
 }
 
 .prose code {
-  padding: var(--spacing-2) var(--spacing-6);
-  border-radius: var(--radius-4);
-  background: var(--control-avatar);
+  padding-inline: var(--gap-item);
+  border-radius: var(--radius-control);
+  background: var(--color-subtle);
   font-family: var(--font-mono);
-  font-size: var(--text-body);
+  font-variant-ligatures: none;
+  font-size: var(--text-sm);
 }
-
 /* WebKit can leave inline padding outside the line when only overflow-wrap breaks a token. */
 .prose :not(pre) > code {
   word-break: break-all;
 }
-
 .prose pre {
   margin: 0;
-  padding: var(--spacing-16);
+  padding: var(--padding-control);
   overflow-x: auto;
-  border-radius: var(--radius-dialog);
-  background: var(--control-avatar);
+  border-radius: var(--radius-control);
+  background: var(--color-subtle);
 }
-
 .prose pre code {
   padding: 0;
   border-radius: 0;
   background: none;
-  font: var(--font-weight-regular) var(--text-control) / var(--leading-20) var(--font-mono);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-mono);
+  font-variant-ligatures: none;
 }
-
-/* Code blocks scroll unless their wrap toggle is on, outranking ProseMirror's own `pre` rule. */
-.prose pre[class~="code-editor-theme"],
-.prose pre[class~="code-editor-theme"] code {
-  white-space: pre;
-  overflow-wrap: normal;
-  word-break: normal;
-}
-
-.prose pre[class~="code-editor-theme"][data-wrap="true"],
-.prose pre[class~="code-editor-theme"][data-wrap="true"] code {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .prose
   [class~="token"]:is(
     [class~="comment"],
@@ -271,9 +243,8 @@
     [class~="doctype"],
     [class~="cdata"]
   ) {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
-
 .prose
   [class~="token"]:is(
     [class~="punctuation"],
@@ -282,9 +253,8 @@
     [class~="url"],
     [class~="symbol"]
   ) {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
-
 .prose
   [class~="token"]:is(
     [class~="property"],
@@ -294,14 +264,12 @@
     [class~="attr-value"],
     [class~="keyword"]
   ) {
-  color: var(--status-info);
+  color: var(--color-accent);
 }
-
 .prose
   [class~="token"]:is([class~="tag"], [class~="boolean"], [class~="number"], [class~="constant"]) {
-  color: var(--status-success);
+  color: var(--color-success);
 }
-
 .prose
   [class~="token"]:is(
     [class~="string"],
@@ -311,39 +279,33 @@
     [class~="function"],
     [class~="class-name"]
   ) {
-  color: var(--status-warning);
+  color: var(--color-warning);
 }
-
 .prose [class~="token"]:is([class~="regex"], [class~="important"], [class~="deleted"]) {
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }
-
 .prose [class~="raw-markdown-inline"] {
-  padding: var(--spacing-1) var(--spacing-4);
-  border-radius: var(--radius-4);
-  background: var(--control-avatar);
-  color: var(--ui-secondary);
+  padding-inline: var(--gap-item);
+  border-radius: var(--radius-control);
+  background: var(--color-subtle);
+  color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: var(--text-body);
+  font-variant-ligatures: none;
+  font-size: var(--text-sm);
   white-space: pre-wrap;
 }
 
 .prose hr {
-  margin-block: var(--spacing-24);
+  margin-block: var(--gap-block);
   border: 0;
-  border-block-start: var(--ui-conversation-rule);
+  border-block-start: var(--stroke-border) solid var(--color-subtle);
 }
-
 .prose img {
   max-inline-size: 100%;
   block-size: auto;
 }
-
 .prose mark {
-  margin-inline: calc(-1 * var(--spacing-1));
-  padding-inline: var(--spacing-1);
-  border-radius: var(--radius-2);
-  background: var(--status-warning-soft);
+  background: var(--color-warning-soft);
   color: inherit;
   box-decoration-break: clone;
 }
@@ -351,11 +313,10 @@
 /* A wide table scrolls inside its own viewport; the block padding keeps peers' labels inside the clip. */
 .prose [class~="tableWrapper"]:not([data-embed] *) {
   max-inline-size: 100%;
-  margin-block: var(--spacing-8);
-  padding-block: var(--spacing-8);
+  margin-block: calc(-1 * var(--gap-icon));
+  padding-block: calc(var(--gap-icon) + var(--gap-form));
   overflow-x: auto;
 }
-
 /* Content sizing keeps many columns from dividing the width into single-character strips. */
 .prose table:not([data-embed] *) {
   /* Tiptap writes a pixel minimum inline; the reading column's minimum takes precedence. */
@@ -366,45 +327,38 @@
   border-collapse: collapse;
   table-layout: auto;
 }
-
 .prose :is(th, td):not([data-embed] *) {
   position: relative;
-  min-inline-size: var(--spacing-80);
-  max-inline-size: var(--spacing-320);
+  min-inline-size: var(--width-xs);
+  max-inline-size: var(--size-popover);
   overflow-wrap: anywhere;
-  padding: var(--spacing-8) var(--spacing-12);
-  border: var(--spacing-stroke-default) solid var(--ui-border);
-  font: var(--font-weight-regular) var(--text-body) / var(--leading-24) var(--font-sans);
+  padding: var(--padding-control-block) var(--padding-control);
+  border: var(--stroke-border) solid var(--color-subtle);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
   text-align: start;
   vertical-align: top;
 }
-
 .prose th:not([data-embed] *) {
-  background: var(--ui-hover);
-  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
 }
-
-.prose :is(th, td) > p {
-  margin: 0;
+.prose :is(th, td) > * {
+  margin-block: 0;
 }
-
 .prose [class~="selectedCell"]::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--ui-selected);
+  background: var(--color-accent-hover);
   pointer-events: none;
 }
-
 .prose [class~="column-resize-handle"] {
   position: absolute;
   inset-block: 0;
-  inset-inline-end: calc(-1 * var(--spacing-2));
-  inline-size: var(--spacing-3);
-  background: var(--status-info);
+  inset-inline-end: calc(-1 * var(--stroke-border));
+  inline-size: var(--stroke-focus);
+  background: var(--color-accent);
   pointer-events: none;
 }
-
 .prose[class~="resize-cursor"] {
   cursor: col-resize;
 }
@@ -413,213 +367,142 @@
   content: attr(data-placeholder);
   float: inline-start;
   block-size: 0;
-  color: var(--ui-muted);
+  color: var(--color-text-muted);
   pointer-events: none;
 }
 
 /* One ring for every node selected whole, so a click and a keyboard selection look the same. */
 .prose [class~="ProseMirror-selectednode"] {
-  border-radius: var(--radius-4);
-  outline: var(--spacing-stroke-focus) solid var(--status-info);
-  outline-offset: var(--spacing-2);
+  border-radius: var(--radius-control);
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: var(--gap-item);
 }
-
 .prose [class~="ProseMirror-selectednode"]:has(img),
 .prose [class~="ProseMirror-selectednode"]:has([data-mention-chip]) {
   outline: none;
 }
-
 .prose [class~="ProseMirror-selectednode"] img {
-  outline: var(--spacing-stroke-focus) solid var(--status-info);
-  outline-offset: calc(-1 * var(--spacing-stroke-focus));
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: calc(-1 * var(--stroke-focus));
 }
-
 .prose [class~="ProseMirror-gapcursor"]::after {
   inset-block-start: 0;
-  inline-size: var(--spacing-2);
-  block-size: var(--spacing-20);
+  inline-size: var(--stroke-focus);
+  block-size: var(--leading-base);
   border-block-start: 0;
-  background: var(--ui-ink);
+  background: var(--color-text);
 }
-
 .prose[data-gap-between-leaves] [class~="ProseMirror-gapcursor"]::after {
   display: none;
 }
-
 .prose hr[class~="rich-leaf-in-selection"] {
-  border-radius: var(--radius-2);
-  box-shadow: 0 0 0 var(--spacing-6) var(--ui-selected);
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 var(--gap-icon) var(--color-accent-hover);
 }
-
 .prose [class~="rich-leaf-in-selection"]:has(img) img,
 .prose img[class~="rich-leaf-in-selection"] {
-  border-radius: var(--radius-4);
-  outline: var(--spacing-stroke-focus) solid var(--ui-selected);
-  outline-offset: var(--spacing-2);
+  border-radius: var(--radius-control);
+  outline: var(--stroke-focus) solid var(--color-accent-hover);
+  outline-offset: var(--gap-item);
 }
 
 /* Find matches: every hit tinted, the active one underlined in the same hue. */
 .prose [class~="rich-find-match"] {
-  border-radius: var(--radius-2);
-  background: var(--status-warning-soft);
+  background: var(--color-warning-soft);
   color: inherit;
 }
-
 .prose [class~="rich-find-match-active"] {
-  box-shadow: inset 0 calc(-1 * var(--spacing-2)) 0 var(--status-warning);
+  box-shadow: inset 0 calc(-1 * var(--stroke-focus)) 0 var(--color-warning);
 }
 
-/* Collaborators' carets: a zero-width anchor, an out-of-flow bar, a cap, and a name on activity. */
+/* Collaborators' carets: a zero-width anchor, an out-of-flow bar, a cap, and a name on activity, in
+ * the color a table gives them too (`presenceColor`). */
+.prose [data-color-slot="0"] {
+  --presence: var(--color-success);
+}
+.prose [data-color-slot="1"] {
+  --presence: var(--color-destructive);
+}
+.prose [data-color-slot="2"] {
+  --presence: var(--color-accent);
+}
+.prose [data-color-slot="3"] {
+  --presence: var(--color-warning);
+}
+.prose [data-color-slot="4"] {
+  --presence: var(--color-plot-3);
+}
+.prose [data-color-slot="5"] {
+  --presence: var(--color-orange);
+}
 .prose [class~="collaboration-carets__caret"] {
   position: relative;
-  z-index: 1;
+  z-index: var(--layer-raised);
   word-break: normal;
 }
-
 .prose [class~="collaboration-carets__bar"] {
   position: absolute;
-  inset-block: calc(-1 * var(--spacing-1));
-  inset-inline-start: calc(-1 * var(--spacing-1));
-  inline-size: var(--spacing-2);
-  background: var(--ui-ink);
+  inset-block: calc(-1 * var(--stroke-border));
+  inset-inline-start: calc(-1 * var(--stroke-border));
+  inline-size: var(--stroke-focus);
+  background: var(--presence, var(--color-text));
   pointer-events: none;
 }
-
 .prose [class~="collaboration-carets__caret"]::before {
   content: "";
   position: absolute;
-  inset-block-start: calc(-1 * var(--spacing-2));
-  inset-inline-start: calc(-1 * var(--spacing-1));
-  inline-size: var(--spacing-8);
-  block-size: var(--spacing-5);
-  border-radius: var(--radius-2) var(--radius-2) var(--radius-2) 0;
-  background: var(--ui-ink);
-  transition: opacity var(--ui-motion-color);
+  inset-block-start: calc(-1 * var(--gap-item));
+  inset-inline-start: calc(-1 * var(--stroke-border));
+  inline-size: var(--size-dot);
+  block-size: calc(var(--size-dot) / 2);
+  border-radius: var(--gap-item) var(--gap-item) var(--gap-item) 0;
+  background: var(--presence, var(--color-text));
+  transition: opacity var(--duration-fast) var(--ease-standard);
 }
-
 .prose [class~="collaboration-carets__caret"]::after {
   content: "";
   position: absolute;
-  inset-block: calc(-1 * var(--spacing-4)) 0;
-  inset-inline: calc(-1 * var(--spacing-4));
+  inset-block: calc(var(--padding-control) / -2) 0;
+  inset-inline: calc(var(--padding-control) / -2);
   pointer-events: auto;
 }
-
 .prose [class~="collaboration-carets__caret--active"]::before,
 .prose [class~="collaboration-carets__caret"]:hover::before {
   opacity: 0;
 }
-
 .prose [class~="collaboration-carets__label"] {
   position: absolute;
-  inset-block-start: calc(-1 * var(--spacing-22));
-  inset-inline-start: calc(-1 * var(--spacing-1));
-  max-inline-size: min(var(--spacing-154), var(--caret-label-max-width, var(--spacing-154)));
-  padding: var(--spacing-1) var(--spacing-6);
+  inset-block-end: 100%;
+  inset-inline-start: calc(-1 * var(--stroke-border));
+  max-inline-size: min(var(--width-md), var(--caret-label-max-width, var(--width-md)));
+  padding-inline: var(--padding-control);
   overflow: hidden;
-  border-radius: var(--radius-2) var(--radius-2) var(--radius-2) 0;
-  background: var(--ui-ink);
-  color: var(--ui-canvas);
-  font: var(--font-weight-medium) var(--text-badge) / var(--leading-16) var(--font-sans);
+  border-radius: var(--radius-control) var(--radius-control) var(--radius-control) 0;
+  background: var(--presence, var(--color-text));
+  color: var(--color-background);
+  font: var(--font-weight-medium) var(--text-sm) / var(--leading-sm) var(--font-sans);
   text-overflow: ellipsis;
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
   user-select: none;
   transform: translateX(var(--caret-label-offset, 0px));
-  transition: opacity var(--ui-motion-color);
+  transition: opacity var(--duration-fast) var(--ease-standard);
 }
-
 .prose
   [class~="collaboration-carets__caret"][data-caret-outside]
   [class~="collaboration-carets__label"] {
   display: none;
 }
-
 .prose [class~="collaboration-carets__caret--active"] [class~="collaboration-carets__label"],
 .prose [class~="collaboration-carets__caret"]:hover [class~="collaboration-carets__label"] {
   opacity: 1;
 }
-
 .prose [class~="collaboration-carets__caret--flip"] [class~="collaboration-carets__label"] {
-  inset-inline: auto calc(-1 * var(--spacing-1));
-  border-radius: var(--radius-2) var(--radius-2) 0 var(--radius-2);
+  inset-inline: auto calc(-1 * var(--stroke-border));
+  border-radius: var(--radius-control) var(--radius-control) 0 var(--radius-control);
 }
-
 .prose [class~="collaboration-carets__selection"] {
-  border-radius: var(--radius-2);
-  background: color-mix(in srgb, var(--ui-ink) 20%, transparent);
+  background: color-mix(in srgb, var(--presence, var(--color-text)) 20%, transparent);
   pointer-events: none;
-}
-
-.prose
-  [data-color-slot="0"]
-  :is([class~="collaboration-carets__bar"], [class~="collaboration-carets__label"]),
-.prose [class~="collaboration-carets__caret"][data-color-slot="0"]::before {
-  background: var(--status-success);
-}
-
-.prose [class~="collaboration-carets__selection"][data-color-slot="0"] {
-  background: color-mix(in srgb, var(--status-success) 20%, transparent);
-}
-
-.prose
-  [data-color-slot="1"]
-  :is([class~="collaboration-carets__bar"], [class~="collaboration-carets__label"]),
-.prose [class~="collaboration-carets__caret"][data-color-slot="1"]::before {
-  background: var(--control-danger);
-}
-
-.prose [class~="collaboration-carets__selection"][data-color-slot="1"] {
-  background: color-mix(in srgb, var(--control-danger) 20%, transparent);
-}
-
-.prose
-  [data-color-slot="2"]
-  :is([class~="collaboration-carets__bar"], [class~="collaboration-carets__label"]),
-.prose [class~="collaboration-carets__caret"][data-color-slot="2"]::before {
-  background: var(--status-info);
-}
-
-.prose [class~="collaboration-carets__selection"][data-color-slot="2"] {
-  background: color-mix(in srgb, var(--status-info) 20%, transparent);
-}
-
-.prose
-  [data-color-slot="3"]
-  :is([class~="collaboration-carets__bar"], [class~="collaboration-carets__label"]),
-.prose [class~="collaboration-carets__caret"][data-color-slot="3"]::before {
-  background: var(--color-orange);
-}
-
-.prose [class~="collaboration-carets__selection"][data-color-slot="3"] {
-  background: color-mix(in srgb, var(--color-orange) 20%, transparent);
-}
-
-.prose
-  [data-color-slot="4"]
-  :is([class~="collaboration-carets__bar"], [class~="collaboration-carets__label"]),
-.prose [class~="collaboration-carets__caret"][data-color-slot="4"]::before {
-  background: var(--color-dark-purple);
-}
-
-.prose [class~="collaboration-carets__selection"][data-color-slot="4"] {
-  background: color-mix(in srgb, var(--color-dark-purple) 20%, transparent);
-}
-
-.prose
-  [data-color-slot="5"]
-  :is([class~="collaboration-carets__bar"], [class~="collaboration-carets__label"]),
-.prose [class~="collaboration-carets__caret"][data-color-slot="5"]::before {
-  background: var(--status-warning);
-}
-
-.prose [class~="collaboration-carets__selection"][data-color-slot="5"] {
-  background: color-mix(in srgb, var(--status-warning) 20%, transparent);
-}
-
-.prose
-  [class~="collaboration-carets__caret"]:is([data-color-slot])
-  [class~="collaboration-carets__label"] {
-  color: var(--control-on-solid);
 }
