@@ -111,12 +111,17 @@ describe('launch at login on a packaged Mac', () => {
     expect(settings.getPreferences().launchAtLogin).toBe(false)
   })
 
-  it('answers the IPC gate without asking macOS, since the gate runs on every browser message', () => {
-    const config = new Map<string, unknown>([['terminalEnabled', false]])
+  it('serves hot paths from storage without asking macOS, which blocks for several ms a call', () => {
+    const config = new Map<string, unknown>([
+      ['terminalEnabled', false],
+      ['launchAtLogin', true],
+    ])
     const settings = service(null, { platform: 'darwin' }, config)
 
-    expect(settings.isSurfaceEnabled('browser')).toBe(true)
-    expect(settings.isSurfaceEnabled('terminal')).toBe(false)
+    const stored = settings.getStoredPreferences()
+
+    expect(stored).toMatchObject({ browserEnabled: true, terminalEnabled: false })
+    expect(stored.launchAtLogin).toBe(true)
     expect(app.getLoginItemSettings).not.toHaveBeenCalled()
   })
 

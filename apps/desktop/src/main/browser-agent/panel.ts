@@ -39,8 +39,6 @@ export interface PanelHost {
   getMainWindow: () => BrowserWindow | null
   /** The tab whose view should be composited, or null when there is none. */
   activeTab: () => AgentTab | null
-  /** Native backdrop used by a blank tab before its first page paint. */
-  backgroundColor: () => string
   /** Hydrates the active scope's saved pages when the panel first becomes visible. */
   restoreActiveScope: () => void
   /** Lets the session drop focus tracking for a view that is no longer attached. */
@@ -55,10 +53,16 @@ export interface PanelHost {
   restoreTabThrottling?: (view: WebContentsView) => void
 }
 
+/**
+ * The canvas behind every tab's page, white as in any browser. A page that leaves its background
+ * unset is drawn on it, so a theme-coloured canvas showed through such pages, unlike Chrome.
+ * Sim's theme reaches pages through `prefers-color-scheme` instead.
+ */
+export const PAGE_CANVAS_COLOR = '#ffffff'
+
 let host: PanelHost = {
   getMainWindow: () => null,
   activeTab: () => null,
-  backgroundColor: () => '#ffffff',
   restoreActiveScope: () => {},
   onViewDetached: () => {},
 }
@@ -628,7 +632,7 @@ function blankSnapshot(
     zoomPercent,
     viewportBounds,
     dataUrl: `data:image/svg+xml,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><path fill="${host.backgroundColor()}" d="M0 0h1v1H0z"/></svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><path fill="${PAGE_CANVAS_COLOR}" d="M0 0h1v1H0z"/></svg>`
     )}`,
   }
 }
