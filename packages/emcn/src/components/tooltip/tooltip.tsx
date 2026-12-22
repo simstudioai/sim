@@ -78,11 +78,16 @@ export function Tooltip({
     const tip = floating.current
     if (!anchor || !tip || !target || !enabled) return
     let active = true
+    // An open dialog is in the top layer, so only the dialog itself can clip its tips, never what it
+    // was opened from, such as the sidebar.
+    const clips = getComputedStyle(target).overflow !== 'visible'
+    const bounds =
+      target instanceof HTMLDialogElement ? { boundary: clips ? [target] : [] } : undefined
     const stop = autoUpdate(anchor, tip, async () => {
       const { x, y } = await computePosition(anchor, tip, {
         strategy: 'fixed',
         placement: hasPanel ? 'bottom-end' : 'top',
-        middleware: [flip(), shift()],
+        middleware: [flip(bounds), shift(bounds)],
       })
       if (active) {
         tip.style.left = `${x}px`
