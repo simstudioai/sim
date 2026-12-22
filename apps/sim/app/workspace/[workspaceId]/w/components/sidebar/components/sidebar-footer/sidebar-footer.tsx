@@ -25,7 +25,6 @@ import { SettingsIntentLink } from '@/components/settings/settings-intent-link'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { getDesktopUpdates } from '@/lib/desktop'
 import { rememberSettingsReturnUrl } from '@/lib/navigation/settings-return'
-import { getUserColor } from '@/lib/workspaces/colors'
 import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
 import {
   SIDEBAR_ITEM_GAP_CLASS,
@@ -137,6 +136,8 @@ export function SidebarFooter({
    * renders a `<span>` — and globals fade every `span` in the collapsed rail to
    * `opacity: 0`, which blanked the avatar exactly where it is the only thing
    * left to see. The workspace header's logo sidesteps the same rule the same way.
+   * The initial wears the emcn `Avatar` fallback's neutral disc: a person's avatar is
+   * neutral everywhere, and per-user colour marks only live presence (cursors, viewers).
    */
   const avatar = !profile ? (
     <Skeleton className='size-4 shrink-0 rounded-full' />
@@ -148,10 +149,7 @@ export function SidebarFooter({
       className='size-4 shrink-0 rounded-full object-cover'
     />
   ) : (
-    <div
-      className='flex size-4 shrink-0 items-center justify-center rounded-full text-micro leading-none text-white'
-      style={{ backgroundColor: getUserColor(profile.id) }}
-    >
+    <div className='flex size-4 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-4)] text-micro leading-none font-medium text-[var(--text-secondary)]'>
       {name.charAt(0).toUpperCase()}
     </div>
   )

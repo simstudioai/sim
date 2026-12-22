@@ -12,7 +12,7 @@ import {
   scrollFadeClass,
   useScrollEdges,
 } from '@sim/emcn'
-import { ArrowUpRight, Building, ChevronLeft, Lock } from '@sim/emcn/icons'
+import { Building, ChevronLeft, Lock } from '@sim/emcn/icons'
 import { useParams, usePathname, useRouter } from 'next/navigation'
 import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import {
@@ -332,9 +332,6 @@ export function SettingsSidebar({
                       >
                         <Building className={chipContentIconClass} />
                         <OverflowText label='Organization' className='sidebar-collapse-hide' />
-                        <ArrowUpRight
-                          className={cn('sidebar-collapse-hide ml-auto', chipContentIconClass)}
-                        />
                       </SettingsIntentLink>
                     </SidebarTooltip>
                   )}
