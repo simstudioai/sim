@@ -10,14 +10,10 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-  OverflowText,
 } from '@sim/emcn'
 import { ChevronLeft, ChevronRight, MoreHorizontal } from '@sim/emcn/icons'
 import { getBrowserTimezone } from '@sim/utils/timezone'
-import type {
-  HomeWidgetAccount,
-  OrganizationHomeCalendar,
-} from '@/lib/api/contracts/organization-home'
+import type { HomeWidgetAccount } from '@/lib/api/contracts/organization-home'
 import {
   AccountNotes,
   AccountsMessage,
@@ -25,9 +21,9 @@ import {
   type AccountWidgetConnection,
   ConnectAccounts,
   isRefused,
-  WidgetMessage,
   WidgetRowsLoading,
 } from '@/app/o/[organizationId]/home/components/home-widgets/account-widget'
+import { CalendarTimeline } from '@/app/o/[organizationId]/home/components/home-widgets/calendar-timeline'
 import { Widget } from '@/app/o/[organizationId]/home/components/home-widgets/widget'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
@@ -65,63 +61,6 @@ function dayLabel(date: string, today: string) {
     month: 'short',
     day: 'numeric',
   })
-}
-
-function timeRange(startAt: string, endAt: string, timeZone: string) {
-  const format = new Intl.DateTimeFormat(undefined, {
-    timeZone,
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-  return format.formatRange(new Date(startAt), new Date(endAt))
-}
-
-function safeUrl(url: string | undefined) {
-  return url?.startsWith('https://') ? url : undefined
-}
-
-function EventRow({
-  event,
-  timeZone,
-}: {
-  event: OrganizationHomeCalendar['events'][number]
-  timeZone: string
-}) {
-  const href = safeUrl(event.url)
-  const people = event.people.length
-  const content = (
-    <>
-      <span className='w-[88px] shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
-        {event.allDay ? 'All day' : timeRange(event.startAt, event.endAt, timeZone)}
-      </span>
-      <OverflowText
-        label={event.title}
-        className='min-w-0 flex-1 text-sm text-[var(--text-primary)]'
-      />
-      {people > 0 && (
-        <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
-          {people === 1 ? '1 person' : `${people} people`}
-        </span>
-      )}
-    </>
-  )
-  const rowClass = 'flex min-h-[30px] min-w-0 items-center gap-2 rounded-lg px-2 py-1'
-  return (
-    <li>
-      {href ? (
-        <a
-          href={href}
-          target='_blank'
-          rel='noopener noreferrer'
-          className={`${rowClass} focus-visible:bg-[var(--surface-hover)] focus-visible:outline-none hover-hover:bg-[var(--surface-hover)]`}
-        >
-          {content}
-        </a>
-      ) : (
-        <div className={rowClass}>{content}</div>
-      )}
-    </li>
-  )
 }
 
 interface ChangeCalendarMenuProps {
@@ -263,27 +202,17 @@ export function CalendarWidget({ organizationId, connection }: CalendarWidgetPro
     if (calendar.isPending) return <WidgetRowsLoading />
     if (calendar.isError)
       return <AccountsMessage noun='calendar' accounts={[]} state='unavailable' onRetry={retry} />
-    const { accounts, events } = calendar.data
+    const { accounts } = calendar.data
     const state = accountsState(accounts)
     if (state === 'empty') return <ConnectAccounts noun='calendar' targets={connection.targets} />
     if (state !== 'ready')
       return <AccountsMessage noun='calendar' accounts={accounts} state={state} onRetry={retry} />
     return (
-      <div className='h-full overflow-y-auto'>
+      <div className='flex h-full flex-col'>
         <AccountNotes accounts={accounts} />
-        {events.length === 0 ? (
-          <WidgetMessage>No meetings</WidgetMessage>
-        ) : (
-          <ul className='flex flex-col'>
-            {events.map((event) => (
-              <EventRow
-                key={`${event.credentialId}:${event.id}`}
-                event={event}
-                timeZone={timeZone}
-              />
-            ))}
-          </ul>
-        )}
+        <div className='min-h-0 flex-1'>
+          <CalendarTimeline calendar={calendar.data} timeZone={timeZone} />
+        </div>
       </div>
     )
   }

@@ -1,0 +1,240 @@
+'use client'
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { cn, OverflowText } from '@sim/emcn'
+import type { OrganizationHomeCalendar } from '@/lib/api/contracts/organization-home'
+
+type CalendarEvent = OrganizationHomeCalendar['events'][number]
+
+const MINUTE_MS = 60_000
+const DAY_MINUTES = 24 * 60
+/** One grid row per minute, so an hour is 60px: twice a control's height. */
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
+/** A short meeting still needs room for its name and time. */
+const MIN_MEETING_MINUTES = 30
+const MAX_MEETING_LANES = 3
+/** An hour label this close to the current time would sit under it. */
+const NOW_LABEL_CLEARANCE_MINUTES = 15
+/** Where a day with nothing to center on opens: the start of a working day. */
+const DEFAULT_SCROLL_MINUTE = 8 * 60
+
+interface Meeting {
+  event: CalendarEvent
+  startMinute: number
+  duration: number
+}
+
+/** A timed event's place in the day, clipped to the window it was read for. */
+function toMeeting(event: CalendarEvent, windowStart: number): Meeting {
+  const start = Math.max(0, (Date.parse(event.startAt) - windowStart) / MINUTE_MS)
+  const end = Math.min(DAY_MINUTES, (Date.parse(event.endAt) - windowStart) / MINUTE_MS)
+  const startMinute = Math.min(DAY_MINUTES - 1, Math.floor(start))
+  return { event, startMinute, duration: Math.max(1, Math.round(end - startMinute)) }
+}
+
+/**
+ * Places meetings that overlap side by side, in as few lanes as each overlapping run needs. Past
+ * the lanes the width can show, later meetings share a lane rather than shrink out of reading.
+ */
+function meetingLanes(meetings: readonly Meeting[]) {
+  const placed = new Map<Meeting, { lane: number; lanes: number }>()
+  let run: Meeting[] = []
+  let laneEnds: number[] = []
+  let runEnd = -1
+  const closeRun = () => {
+    for (const meeting of run) {
+      const position = placed.get(meeting)
+      if (position) position.lanes = Math.min(laneEnds.length, MAX_MEETING_LANES)
+    }
+    run = []
+    laneEnds = []
+  }
+  for (const meeting of [...meetings].sort((a, b) => a.startMinute - b.startMinute)) {
+    if (meeting.startMinute >= runEnd) closeRun()
+    const end = meeting.startMinute + Math.max(meeting.duration, MIN_MEETING_MINUTES)
+    const free = laneEnds.findIndex((laneEnd) => laneEnd <= meeting.startMinute)
+    const lane = free === -1 ? laneEnds.length : free
+    laneEnds[lane] = end
+    placed.set(meeting, { lane: lane % MAX_MEETING_LANES, lanes: 1 })
+    run.push(meeting)
+    runEnd = Math.max(runEnd, end)
+  }
+  closeRun()
+  return placed
+}
+
+function gridRow(startMinute: number, span = 1) {
+  return `${startMinute + 1} / span ${span}`
+}
+
+function safeUrl(url: string | undefined) {
+  return url?.startsWith('https://') ? url : undefined
+}
+
+/** The current minute of the day the window covers, or null when now falls outside it. */
+function useNowMinute(window: OrganizationHomeCalendar['window']) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), MINUTE_MS)
+    return () => clearInterval(timer)
+  }, [])
+  const start = Date.parse(window.startAt)
+  if (now < start || now >= Date.parse(window.endAt)) return null
+  return Math.floor((now - start) / MINUTE_MS)
+}
+
+const eventSurfaceClass =
+  'relative flex min-w-0 rounded-lg bg-[var(--surface-active)] px-2 py-1 has-[a:focus-visible]:ring-1 has-[a:focus-visible]:ring-[var(--border-1)] hover-hover:has-[a]:bg-[var(--surface-hover)]'
+
+function EventName({ event, time }: { event: CalendarEvent; time?: string }) {
+  const href = safeUrl(event.url)
+  const content = (
+    <>
+      <OverflowText label={event.title} className='text-sm text-[var(--text-primary)]' />
+      {time && <span className='text-caption text-[var(--text-muted)] tabular-nums'>{time}</span>}
+    </>
+  )
+  const className = 'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-0.5'
+  return href ? (
+    <a
+      href={href}
+      target='_blank'
+      rel='noopener noreferrer'
+      className={cn(className, 'outline-none before:absolute before:inset-0 before:content-[""]')}
+    >
+      {content}
+    </a>
+  ) : (
+    <div className={className}>{content}</div>
+  )
+}
+
+interface CalendarTimelineProps {
+  calendar: OrganizationHomeCalendar
+  timeZone: string
+}
+
+/**
+ * One day as the platform draws it: all-day events in a row on top, then an hour rail with each
+ * meeting placed by its start and length, overlapping meetings side by side, and a line at the
+ * current time on today. The rail opens centered on now, else on the day's first meeting.
+ */
+export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) {
+  const viewport = useRef<HTMLDivElement>(null)
+  const windowStart = Date.parse(calendar.window.startAt)
+  const nowMinute = useNowMinute(calendar.window)
+  const allDay = calendar.events.filter((event) => event.allDay)
+  const meetings = calendar.events
+    .filter((event) => !event.allDay)
+    .map((event) => toMeeting(event, windowStart))
+  const lanes = meetingLanes(meetings)
+  const firstMinute = meetings.reduce<number | null>(
+    (first, meeting) =>
+      first === null || meeting.startMinute < first ? meeting.startMinute : first,
+    null
+  )
+
+  // Re-centers only when the day or its meetings change, never as the clock ticks underneath.
+  const centeredOn = `${calendar.window.startAt}:${firstMinute ?? ''}`
+  useLayoutEffect(() => {
+    const root = viewport.current
+    if (!root || !centeredOn) return
+    const marker =
+      root.querySelector<HTMLElement>('[data-now]') ??
+      root.querySelector<HTMLElement>('[data-first-meeting]') ??
+      root.querySelector<HTMLElement>('[data-day-start]')
+    if (!marker) return
+    root.scrollTop = Math.max(0, marker.offsetTop - root.clientHeight / 2)
+  }, [centeredOn])
+
+  const formatTime = new Intl.DateTimeFormat(undefined, {
+    timeZone,
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+  const formatHour = new Intl.DateTimeFormat(undefined, { timeZone, hour: 'numeric' })
+  return (
+    <div
+      ref={viewport}
+      role='region'
+      aria-label='Calendar schedule'
+      className='relative h-full overflow-y-auto overscroll-contain px-2'
+    >
+      {allDay.length > 0 && (
+        <ul aria-label='All-day events' className='mb-1 grid gap-1'>
+          {allDay.map((event) => (
+            <li key={`${event.credentialId}:${event.id}`} className={eventSurfaceClass}>
+              <EventName event={event} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <div
+        data-rail
+        className='grid grid-cols-[48px_minmax(0,1fr)] grid-rows-[repeat(1440,1px)] gap-x-1 py-2'
+      >
+        {HOURS.map((hour) => (
+          <span
+            key={hour}
+            data-day-start={hour * 60 === DEFAULT_SCROLL_MINUTE || undefined}
+            aria-hidden='true'
+            className='col-span-2 -mt-2 flex items-start gap-1 self-start text-caption text-[var(--text-muted)] after:mt-2 after:h-px after:flex-1 after:bg-[var(--border)] after:content-[""]'
+            style={{
+              gridRow: gridRow(hour * 60, 60),
+              visibility:
+                nowMinute !== null && Math.abs(hour * 60 - nowMinute) < NOW_LABEL_CLEARANCE_MINUTES
+                  ? 'hidden'
+                  : undefined,
+            }}
+          >
+            <span className='w-12 shrink-0 tabular-nums'>
+              {formatHour.format(windowStart + hour * 60 * MINUTE_MS)}
+            </span>
+          </span>
+        ))}
+        {meetings.map((meeting) => {
+          const position = lanes.get(meeting) ?? { lane: 0, lanes: 1 }
+          return (
+            <article
+              key={`${meeting.event.credentialId}:${meeting.event.id}`}
+              data-first-meeting={meeting.startMinute === firstMinute || undefined}
+              className={cn(eventSurfaceClass, 'col-start-2 overflow-hidden')}
+              style={{
+                gridRow: gridRow(
+                  meeting.startMinute,
+                  Math.min(
+                    DAY_MINUTES - meeting.startMinute,
+                    Math.max(meeting.duration, MIN_MEETING_MINUTES)
+                  )
+                ),
+                width: `${100 / position.lanes}%`,
+                marginLeft: `${(100 * position.lane) / position.lanes}%`,
+              }}
+            >
+              <EventName
+                event={meeting.event}
+                time={formatTime.formatRange(
+                  new Date(meeting.event.startAt),
+                  new Date(meeting.event.endAt)
+                )}
+              />
+            </article>
+          )
+        })}
+        {nowMinute !== null && (
+          <span
+            data-now
+            aria-label='Current time'
+            className='pointer-events-none col-span-2 flex items-center gap-1 self-center text-caption text-[var(--text-muted)] after:h-px after:flex-1 after:bg-[var(--text-muted)] after:content-[""]'
+            style={{ gridRow: gridRow(nowMinute) }}
+          >
+            <span className='w-12 shrink-0 tabular-nums'>
+              {formatTime.format(windowStart + nowMinute * MINUTE_MS)}
+            </span>
+            <span className='size-1.5 shrink-0 rounded-full bg-[var(--text-muted)]' />
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
