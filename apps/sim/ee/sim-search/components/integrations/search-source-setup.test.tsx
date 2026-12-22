@@ -450,7 +450,7 @@ describe('member content credentials in real add and edit dialogs', () => {
       sourceConfig: { excludeChannels: 'legal' },
     })
     await click(button('Choose another source'))
-    await fill('Search sources...', 'gitlab')
+    await fill('Search sources…', 'gitlab')
     const card = Array.from(document.querySelectorAll('button')).find(
       (node) => node.getAttribute('aria-label') === 'GitLab'
     )

@@ -204,7 +204,7 @@ async function run() {
       await check(`${viewer}: a request in place of a blocked connector's form`, async () => {
         const dialog = page
           .getByRole('dialog')
-          .filter({ has: page.getByPlaceholder('Search sources...') })
+          .filter({ has: page.getByPlaceholder('Search sources…') })
         const request = dialog.getByRole('button', { name: 'Request access to Discord' })
         await expect(request).toHaveCount(1 - offered)
         await expect(dialog.getByRole('button', { name: 'Request access to Notion' })).toHaveCount(
@@ -216,7 +216,7 @@ async function run() {
         const pending = dialog.getByRole('link', { name: 'View request for Discord' })
         await expect(pending).toBeVisible()
         await expect(request).toHaveCount(0)
-        await dialog.getByPlaceholder('Search sources...').fill('discord')
+        await dialog.getByPlaceholder('Search sources…').fill('discord')
         await expect(pending).toBeVisible()
         await capture(page, `${viewer}-requested-connector`)
       })
@@ -225,7 +225,7 @@ async function run() {
         await visit(page, workspaceId, `/knowledge/${knowledgeBaseId}?addConnector=discord`)
         const dialog = page.getByRole('dialog')
         await expect(dialog).toBeVisible()
-        await expect(dialog.getByPlaceholder('Search sources...')).toHaveCount(1 - offered)
+        await expect(dialog.getByPlaceholder('Search sources…')).toHaveCount(1 - offered)
       })
 
       await check(`${viewer}: upload field when creating a base`, async () => {
@@ -341,7 +341,7 @@ async function run() {
         const newConnector = page.getByRole('button', { name: 'New connector' })
         const picker = page
           .getByRole('dialog')
-          .filter({ has: page.getByPlaceholder('Search sources...') })
+          .filter({ has: page.getByPlaceholder('Search sources…') })
 
         await check('restricted: an approval while the list is open', async () => {
           await restrict({})
@@ -416,7 +416,7 @@ async function run() {
           await openBase()
           await newConnector.click()
           await expect(picker.getByText('Notion', { exact: true })).toBeVisible()
-          await picker.getByPlaceholder('Search sources...').fill('discord')
+          await picker.getByPlaceholder('Search sources…').fill('discord')
           await expect(picker.getByText('No sources found')).toBeVisible()
         })
       }

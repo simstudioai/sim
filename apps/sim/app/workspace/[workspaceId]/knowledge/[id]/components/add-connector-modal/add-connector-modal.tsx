@@ -803,7 +803,7 @@ export function AddConnectorModal({
             <div className='flex min-h-0 flex-col px-2'>
               <ChipInput
                 icon={Search}
-                placeholder='Search sources...'
+                placeholder='Search sources…'
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />

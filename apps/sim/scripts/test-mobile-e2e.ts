@@ -317,7 +317,7 @@ async function visit(page: Page, route: string) {
     home: page.getByRole('textbox', { name: 'Message', exact: true }),
     files: page.getByText(folderName, { exact: true }),
     tables: page.getByText('Mobile E2E table', { exact: true }),
-    knowledge: page.getByText('Upload documents to give your agents a memory they can search.', {
+    knowledge: page.getByText('No knowledge bases yet', {
       exact: true,
     }),
     logs: page.getByRole('row').filter({ hasText: 'Mobile E2E workflow' }),

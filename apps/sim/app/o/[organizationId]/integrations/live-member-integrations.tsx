@@ -127,16 +127,12 @@ export function LiveMemberIntegrations({
                 </ul>
               ) : secrets.isPending ? null : (
                 <SettingsEmptyState variant='inline'>
-                  {secrets.isPending
-                    ? 'Loading connection…'
-                    : 'This integration is no longer available'}
+                  This integration is no longer available
                 </SettingsEmptyState>
               )
             ) : policies.isPending ? null : (
               <SettingsEmptyState variant='inline'>
-                {policies.isPending
-                  ? 'Loading connection…'
-                  : 'This integration is no longer available'}
+                This integration is no longer available
               </SettingsEmptyState>
             )}
           </>

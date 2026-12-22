@@ -552,7 +552,7 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
 
 interface StatCardProps {
   label: string
-  /** Absent while loading or when there is nothing to count: shows "—". */
+  /** Absent until the count loads: shows "—". */
   value?: string | number
 }
 
@@ -561,7 +561,7 @@ function StatCard({ label, value }: StatCardProps) {
     <div className='flex flex-col gap-0.5 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5'>
       <p className='text-caption leading-[18px] text-[var(--text-muted)]'>{label}</p>
       <p className='text-2xl font-medium tracking-[-0.02em] text-[var(--text-primary)] tabular-nums'>
-        {loading || value === undefined ? '—' : value}
+        {value ?? '—'}
       </p>
     </div>
   )

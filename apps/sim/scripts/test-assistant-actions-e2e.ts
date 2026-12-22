@@ -758,7 +758,7 @@ try {
       try {
         await page.goto(detailUrl)
         await expect(
-          page.getByText('This integration is no longer available.', { exact: true })
+          page.getByText('This integration is no longer available', { exact: true })
         ).toBeVisible()
         await expect(connect).toHaveCount(0)
         await page.getByRole('link', { name: 'Connections', exact: true }).first().click()
