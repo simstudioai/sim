@@ -1119,11 +1119,9 @@ async function executeWebhookJobInternal(
             userId: payload.userId,
           })
         } catch (error) {
-          logger.error(
-            'Error processing provider-specific files',
-            loggingSession.projectDiagnosticError(error),
-            { requestId }
-          )
+          logFailureOnce(logger, 'Error processing provider-specific files', error, {
+            metadata: () => ({ ...loggingSession.projectDiagnosticError(error), requestId }),
+          })
         }
       }
 

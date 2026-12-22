@@ -42,7 +42,7 @@ describe('OAuth revocation route', () => {
     })
   })
 
-  it('returns a Basic challenge for a client-authentication failure and logs why without the credentials', async () => {
+  it('returns a Basic challenge for a client-authentication failure and records why without the credentials', async () => {
     mocks.revoke.mockResolvedValue({
       success: false,
       error: 'invalid_client',
@@ -55,10 +55,11 @@ describe('OAuth revocation route', () => {
     const response = await POST(request)
     expect(response.status).toBe(401)
     expect(response.headers.get('www-authenticate')).toContain('Basic')
-    expect(getMockLogger('OAuthRevocationEndpoint').warn).toHaveBeenCalledWith(
-      'OAuth request refused',
-      { error: 'invalid_client', reason: 'bad_secret' }
+    expect(getMockLogger('RouteHandler').warn).toHaveBeenCalledWith(
+      'Client error response',
+      expect.objectContaining({ errorCode: 'invalid_client', errorReason: 'bad_secret' })
     )
+    expect(getMockLogger('OAuthRevocationEndpoint').warn).not.toHaveBeenCalled()
     expect(JSON.stringify(getAllLoggedCalls())).not.toContain('leak-marker')
   })
 })

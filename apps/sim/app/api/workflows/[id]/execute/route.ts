@@ -298,7 +298,8 @@ async function readExecuteRequestBody(req: NextRequest): Promise<unknown> {
  * The status a failed synchronous run answers with. A status Sim set itself wins, and a usage limit
  * reached mid-run is the same 402 as one reached before it. Otherwise the failure's attribution
  * decides: the author's own mistake is 422 and an external service rejecting a request is 424. An
- * outage or anything unattributed stays 500, never the provider's own status.
+ * outage, a transient upstream rate limit or timeout, or anything unattributed stays 500, never the
+ * provider's own status.
  */
 function syncExecutionFailureStatus(error: unknown): number {
   if (readStatusCode(error) !== undefined) return getExecutionErrorStatus(error)

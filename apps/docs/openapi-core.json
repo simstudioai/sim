@@ -171,7 +171,7 @@
             }
           },
           "424": {
-            "description": "Synchronous execution failed because an external service the workflow calls, such as a model provider or an integration, rejected a request. The error says which service and why; a rate limit or timeout from that service may succeed on retry.",
+            "description": "Synchronous execution failed because an external service the workflow calls, such as a model provider or an integration, rejected a request. The error says which service and why.",
             "content": {
               "application/json": {
                 "schema": {
@@ -184,7 +184,7 @@
             "$ref": "#/components/responses/RateLimited"
           },
           "500": {
-            "description": "Synchronous execution failed because of an external service outage or an internal error.",
+            "description": "Synchronous execution failed because of an external service outage, a transient external rate limit or timeout, or an internal error.",
             "content": {
               "application/json": {
                 "schema": {

@@ -1,3 +1,4 @@
+import { findCause } from '@sim/utils/errors'
 import {
   createInternalResourceConcealmentPolicy,
   type InternalErrorPolicy,
@@ -7,6 +8,7 @@ import {
 import { CredentialGroupEnrollmentError } from '@/lib/credential-groups/enrollments'
 import { CredentialGroupProviderConfigurationError } from '@/lib/credential-groups/provider-adapter'
 import { CredentialGroupInvitationRateLimitError } from '@/lib/credential-groups/rate-limit'
+import { McpOauthTimeoutError } from '@/lib/mcp/types'
 
 export function createCredentialGroupInternalErrorPolicy(
   unhandledMessage: string,
@@ -32,6 +34,16 @@ export function createCredentialGroupInternalErrorPolicy(
             'X-RateLimit-Reset': error.resetAt.toISOString(),
           }
         )
+      }
+      if (
+        findCause(
+          error,
+          (link): link is McpOauthTimeoutError => link instanceof McpOauthTimeoutError
+        )
+      ) {
+        return internalErrorResponse(504, {
+          error: "The account's authorization server did not respond in time. Try again.",
+        })
       }
       return internalOrchestrationErrorPolicy.project(error)
     },

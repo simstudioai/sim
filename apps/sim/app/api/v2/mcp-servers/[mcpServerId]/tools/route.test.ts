@@ -19,9 +19,14 @@ vi.mock('@/lib/mcp/application/use-cases', () => mcpUseCasesMock)
 
 import { NoWorkspaceAccessError, WorkspaceApiKeyAuthorizationError } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { McpDnsResolutionError } from '@/lib/mcp/domain-check'
+import { McpDnsResolutionError, McpSsrfError } from '@/lib/mcp/domain-check'
 import { McpOauthRedirectRequired } from '@/lib/mcp/oauth'
-import { McpConnectionError, McpOauthAuthorizationRequiredError } from '@/lib/mcp/types'
+import {
+  McpConnectionError,
+  McpMissingEnvVarsError,
+  McpOauthAuthorizationRequiredError,
+  McpServerUrlRefusedError,
+} from '@/lib/mcp/types'
 import { GET } from '@/app/api/v2/mcp-servers/[mcpServerId]/tools/route'
 
 const { mockDiscoverMcpServerToolsUseCase, mockDiscoverMcpServerToolsUseCaseAuthorize } =
@@ -184,6 +189,39 @@ describe('/api/v2/mcp-servers/[mcpServerId]/tools', () => {
     expect(body.error.details).toEqual({ code: 'MCP_SERVER_REAUTHORIZATION_REQUIRED' })
     expect(JSON.stringify(body)).not.toContain('secret-state')
   })
+
+  it.each([
+    [
+      'a stored URL the egress policy refuses',
+      () =>
+        new McpServerUrlRefusedError({
+          cause: new McpSsrfError(
+            'MCP server URL resolves to a cloud metadata endpoint (169.254.169.254), which is never reachable'
+          ),
+        }),
+      'MCP_SERVER_URL_NOT_ALLOWED',
+      '169.254.169.254',
+    ],
+    [
+      'a config referencing environment variables that are not set',
+      () => new McpMissingEnvVarsError(['OPENAI_API_KEY_1']),
+      'MCP_SERVER_ENV_VARS_MISSING',
+      'OPENAI_API_KEY_1',
+    ],
+  ])(
+    'reports %s as a 409 the workspace resolves, never as a Sim fault',
+    async (_, failure, code, leaked) => {
+      mockDiscoverMcpServerToolsUseCase.mockRejectedValueOnce(failure())
+
+      const response = await GET(request(`workspaceId=${WORKSPACE_ID}`), { ...context })
+      const body = await response.json()
+
+      expect(response.status).toBe(409)
+      expect(body.error.code).toBe('CONFLICT')
+      expect(body.error.details).toEqual({ code })
+      expect(JSON.stringify(body)).not.toContain(leaked)
+    }
+  )
 
   it('does not blame the caller for an upstream protocol fault', async () => {
     mockDiscoverMcpServerToolsUseCase.mockRejectedValueOnce(

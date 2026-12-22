@@ -764,7 +764,7 @@ export async function searchGitLab(
         error.httpStatus
       )
     }
-    if (error instanceof NativeSearchError)
+    if (error instanceof NativeSearchError && !(error instanceof NativeRefusal))
       throw new NativeSearchError(
         error.status,
         `GitLab ${kind} search: ${error.message}`,

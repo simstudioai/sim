@@ -70,6 +70,11 @@ describe('POST /api/selectors/execute', () => {
 
   it.each([
     [new SelectorContextUnavailableError(), 400, 'Context unavailable'],
+    [
+      new SelectorContextUnavailableError('search_not_supported'),
+      400,
+      'Context unavailable: this selector does not support search',
+    ],
     [new SelectorConnectionUnavailableError(), 403, 'Connection unavailable'],
     [new SelectorConnectionUnavailableError(401), 401, 'Connection unavailable'],
     [new SelectorOptionsUnavailableError(), 502, 'Options unavailable'],
