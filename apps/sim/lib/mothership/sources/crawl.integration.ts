@@ -1301,7 +1301,7 @@ describe('places', () => {
         name: 'HR',
         description: { plain: { value: 'People team', representation: 'plain' } },
       },
-    ] as typeof confluence.spaces
+    ]
     await list(ada)
     expect([...memory.places.values()].map(({ meta }) => meta)).toEqual([
       { description: 'People team' },

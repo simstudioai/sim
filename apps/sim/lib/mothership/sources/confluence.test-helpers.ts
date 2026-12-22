@@ -13,7 +13,10 @@ export interface FakePage {
 
 /** A Confluence site that shows each person the pages they can open, at Atlassian's own addresses. */
 export class FakeConfluence {
-  spaces = [{ id: '5', key: 'HR', name: 'HR' }]
+  /** As Confluence lists them, a description in each format it was asked for. */
+  spaces: Array<{ id: string; key: string; name: string; description?: unknown }> = [
+    { id: '5', key: 'HR', name: 'HR' },
+  ]
   pages: FakePage[] = []
   /** Answers a call with this instead, or runs first when it answers nothing. */
   refuse?: (request: FakeRequest) => Response | undefined | Promise<Response | undefined>
