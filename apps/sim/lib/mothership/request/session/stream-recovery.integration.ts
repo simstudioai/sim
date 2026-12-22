@@ -62,6 +62,7 @@ import {
   completeOwnedSimToolCall,
   upsertAsyncToolCall,
 } from '@/lib/mothership/async-runs/repository'
+import { getLocalChatStreamLease } from '@/lib/mothership/request/session/abort'
 import { appendEvents, readEvents } from '@/lib/mothership/request/session/buffer'
 import { chatStreamLockKey } from '@/lib/mothership/request/session/controller-lease'
 import { createEvent } from '@/lib/mothership/request/session/event'
@@ -145,8 +146,12 @@ async function orphanedRunWithTrimmedRing() {
   return { chatId, streamId, runId, frame }
 }
 
-/** Opens a reconnect, which recovers the run, and waits for the recovered turn to finish. */
-async function recoverAndFinish(streamId: string, runId: string) {
+/**
+ * Opens a reconnect, which recovers the run, and waits for the recovered turn to finish: its run
+ * settled and its detached controller through teardown, which lets go of the chat only after
+ * marking the run terminal.
+ */
+async function recoverAndFinish(chatId: string, streamId: string, runId: string) {
   const reconnect = await streamGET(
     new NextRequest(
       `http://localhost:3000/api/mothership/chat/stream?streamId=${streamId}&after=4`
@@ -155,7 +160,11 @@ async function recoverAndFinish(streamId: string, runId: string) {
   )
   await reconnect.body?.cancel()
   let status: string | undefined
-  for (let attempt = 0; attempt < 150 && status !== 'complete'; attempt++) {
+  for (
+    let attempt = 0;
+    attempt < 150 && (status !== 'complete' || getLocalChatStreamLease(chatId, streamId));
+    attempt++
+  ) {
     await sleep(100)
     const [run] = await db
       .select({ status: copilotRuns.status })
@@ -236,7 +245,7 @@ describe('recovering a run whose ring lost its head', () => {
       ],
     }
 
-    expect(await recoverAndFinish(streamId, runId)).toBe('complete')
+    expect(await recoverAndFinish(chatId, streamId, runId)).toBe('complete')
 
     const [chat] = await db
       .select({ conversationId: copilotChats.conversationId })
@@ -320,7 +329,7 @@ describe('recovering a run whose ring lost its head', () => {
       ],
     }
 
-    expect(await recoverAndFinish(streamId, runId)).toBe('complete')
+    expect(await recoverAndFinish(chatId, streamId, runId)).toBe('complete')
 
     const [settled] = await db
       .select({
@@ -347,7 +356,7 @@ describe('recovering a run whose ring lost its head', () => {
   })
 
   it('numbers a recovered turn past a ring whose events are all unreadable', async () => {
-    const { streamId, runId, frame } = await orphanedRunWithTrimmedRing()
+    const { chatId, streamId, runId, frame } = await orphanedRunWithTrimmedRing()
     const redis = getRedisClient()
     const eventsKey = `mothership_stream:${streamId}:events`
     await redis.del(eventsKey)
@@ -360,7 +369,7 @@ describe('recovering a run whose ring lost its head', () => {
       ],
     }
 
-    expect(await recoverAndFinish(streamId, runId)).toBe('complete')
+    expect(await recoverAndFinish(chatId, streamId, runId)).toBe('complete')
 
     const recovered = await readEvents(streamId, '0')
     expect(recovered.length).toBeGreaterThan(0)
