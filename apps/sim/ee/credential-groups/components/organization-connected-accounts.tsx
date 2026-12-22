@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipSwitch } from '@sim/emcn'
+import { ChipTabs } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import {
   SettingsEmptyState,
@@ -62,18 +62,16 @@ export function OrganizationConnectedAccounts({
     )
   return (
     <div className='flex flex-col gap-8'>
-      <div>
-        <ChipSwitch
-          aria-label='Credential groups views'
-          value={tab}
-          onChange={(value) => void setView({ tab: value })}
-          options={[
-            { value: 'providers', label: 'Integrations' },
-            { value: 'people', label: 'People' },
-            { value: 'workspace-access', label: 'Access' },
-          ]}
-        />
-      </div>
+      <ChipTabs
+        aria-label='Credential groups views'
+        value={tab}
+        onChange={(value) => void setView({ tab: value })}
+        options={[
+          { value: 'providers', label: 'Integrations' },
+          { value: 'people', label: 'People' },
+          { value: 'workspace-access', label: 'Access' },
+        ]}
+      />
       {tab === 'providers' && (
         <OrganizationAccountProviders
           organizationId={organizationId}

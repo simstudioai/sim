@@ -580,7 +580,6 @@ function GrantForm({
           action={
             <ChipSwitch
               aria-label='Where the grant applies'
-              size='compact'
               options={WHERE_OPTIONS}
               value={draft.everywhere ? 'everywhere' : 'workspaces'}
               onChange={(value) => update({ everywhere: value === 'everywhere' })}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ActivityRow, Chip, ChipModalTabs, cn } from '@sim/emcn'
+import { ActivityRow, Chip, ChipTabs, cn } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -121,14 +121,14 @@ interface RestoredResourceEntry {
 }
 
 /** Labels for {@link RECENTLY_DELETED_FILTERS}, which owns the order. */
-const TABS: { id: ResourceType; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'chat', label: 'Chats' },
-  { id: 'table', label: 'Tables' },
-  { id: 'file', label: 'Files' },
-  { id: 'knowledge', label: 'Knowledge bases' },
-  { id: 'workflow', label: 'Workflows' },
-  { id: 'folder', label: 'Folders' },
+const TABS: { value: RecentlyDeletedFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'chat', label: 'Chats' },
+  { value: 'table', label: 'Tables' },
+  { value: 'file', label: 'Files' },
+  { value: 'knowledge', label: 'Knowledge bases' },
+  { value: 'workflow', label: 'Workflows' },
+  { value: 'folder', label: 'Folders' },
 ]
 
 const TYPE_LABEL: Record<Exclude<ResourceType, 'all'>, string> = {
@@ -370,10 +370,11 @@ export function RecentlyDeleted() {
         ),
       }}
     >
-      <ChipModalTabs
-        tabs={TABS.map((tab) => ({ value: tab.id, label: tab.label }))}
+      <ChipTabs
+        aria-label='Deleted item types'
+        options={TABS}
         value={activeTab}
-        onChange={(v) => setRecentlyDeletedFilters({ tab: v as RecentlyDeletedFilter })}
+        onChange={(tab) => setRecentlyDeletedFilters({ tab })}
       />
 
       {error && !deletedQuery.data ? (

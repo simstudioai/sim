@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipModalTabs, toast } from '@sim/emcn'
+import { ChipConfirmModal, ChipTabs, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryStates } from 'nuqs'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -142,16 +142,13 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
           variant='inline'
         />
       )}
-      <ChipModalTabs
-        tabs={SETTINGS_TABS.filter(
+      <ChipTabs
+        options={SETTINGS_TABS.filter(
           (entry) => entry.value !== 'provisioning' || provisioningAvailable
         )}
         value={tab}
-        onChange={(value) => {
-          const next = SETTINGS_TABS.find((entry) => entry.value === value)
-          if (next) void setParams({ tab: next.value })
-        }}
-        aria-label='Single sign-on settings'
+        onChange={(value) => void setParams({ tab: value })}
+        aria-label='Single sign-on views'
       />
 
       <div hidden={tab !== 'sign-in'}>

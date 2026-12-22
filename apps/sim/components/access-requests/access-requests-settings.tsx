@@ -1,6 +1,6 @@
 'use client'
 
-import { ActivityRow, Badge, Chip, ChipSwitch } from '@sim/emcn'
+import { ActivityRow, Badge, Chip, ChipTabs } from '@sim/emcn'
 import { Lock } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -76,7 +76,7 @@ export function AccessRequestsSettings({
   return (
     <div className='flex flex-col gap-8'>
       {(showCatalog || reviewOrganizationId) && (
-        <ChipSwitch
+        <ChipTabs
           aria-label='Access request views'
           options={[
             { value: 'requests', label: 'My requests' },

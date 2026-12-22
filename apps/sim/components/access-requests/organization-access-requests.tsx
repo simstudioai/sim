@@ -1,6 +1,7 @@
 'use client'
 
-import { ActivityRow, Badge, Chip, ChipDropdown, ChipSwitch, toast } from '@sim/emcn'
+import { ActivityRow, Badge, Chip, ChipDropdown, Switch, toast } from '@sim/emcn'
+import { formatDate } from '@sim/utils/formatting'
 import { useQueryStates } from 'nuqs'
 import { AccessRequestReview } from '@/components/access-requests/access-request-review'
 import {
@@ -11,13 +12,10 @@ import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/statu
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { ACCESS_REQUEST_MAX_SEARCH_LENGTH } from '@/lib/access-requests/constants'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
   ACCESS_REQUEST_PAGE_SIZE,
   useAccessRequestSettings,
@@ -60,9 +58,7 @@ export function OrganizationAccessRequests({
 
   const content = (
     <div className='flex flex-col gap-8'>
-      {settings.isPending ? (
-        <SettingsEmptyState variant='inline'>Loading request settings…</SettingsEmptyState>
-      ) : settings.isError ? (
+      {settings.isPending ? null : settings.isError ? (
         <SettingsQueryErrorState
           variant='inline'
           error={settings.error}
@@ -71,33 +67,28 @@ export function OrganizationAccessRequests({
           onRetry={() => void settings.refetch()}
         />
       ) : (
-        <SettingsResourceRow
-          title='Allow requests'
+        <SettingsRow
+          label='Allow requests'
+          htmlFor='allow-access-requests'
           description={
             settings.data.allowRequests === false
               ? 'New requests and approvals are paused. You can still decline pending requests.'
               : undefined
           }
-          trailing={
-            <ChipSwitch
-              aria-label='Allow requests'
-              size='compact'
-              options={[
-                { value: 'enabled', label: 'Enabled' },
-                { value: 'paused', label: 'Paused' },
-              ]}
-              value={settings.data.allowRequests ? 'enabled' : 'paused'}
-              onChange={(value) =>
-                updateSettings.mutate(value === 'enabled', {
-                  onError: (error) => toast.error(error.message),
-                })
-              }
-              disabled={updateSettings.isPending}
-            />
-          }
-        />
+        >
+          <Switch
+            id='allow-access-requests'
+            checked={settings.data.allowRequests}
+            onCheckedChange={(checked) =>
+              updateSettings.mutate(checked, {
+                onError: (error) => toast.error(error.message),
+              })
+            }
+            disabled={updateSettings.isPending}
+          />
+        </SettingsRow>
       )}
-      <div className='flex flex-col gap-5'>
+      <div className='flex flex-col gap-4'>
         <SettingsList
           title={requestLabel}
           empty={
@@ -140,6 +131,7 @@ export function OrganizationAccessRequests({
                 { value: 'all', label: 'All requests' },
               ]}
               aria-label='Filter request status'
+              variant='ghost'
             />
           }
         >
@@ -149,7 +141,7 @@ export function OrganizationAccessRequests({
                 key={request.id}
                 density='comfortable'
                 title={request.targetLabel}
-                detail={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${new Date(request.createdAt).toLocaleDateString()}`}
+                detail={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${formatDate(new Date(request.createdAt))}`}
                 textMetadata={<Badge>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</Badge>}
                 onOpen={() => void setParams({ 'request-id': request.id }, { history: 'push' })}
               />

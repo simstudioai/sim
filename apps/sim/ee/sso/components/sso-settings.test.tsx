@@ -100,28 +100,27 @@ vi.mock('@sim/emcn', () => ({
     placeholder?: string
   }) => <input id={id} placeholder={placeholder} value={value ?? ''} onChange={onChange} />,
   ChipDropdown: () => <div />,
-  ChipModalTabs: ({
-    tabs,
+  ChipTabs: ({
+    options,
     value,
     onChange,
   }: {
-    tabs: Array<{ label: string; value: string }>
+    options: Array<{ label: string; value: string }>
     value: string
     onChange: (value: string) => void
   }) => (
-    <div role='radiogroup'>
-      {tabs.map((tab) => (
+    <nav>
+      {options.map((option) => (
         <button
-          key={tab.value}
+          key={option.value}
           type='button'
-          role='radio'
-          aria-checked={tab.value === value}
-          onClick={() => onChange(tab.value)}
+          aria-current={option.value === value ? 'page' : undefined}
+          onClick={() => onChange(option.value)}
         >
-          {tab.label}
+          {option.label}
         </button>
       ))}
-    </div>
+    </nav>
   ),
   ChipSwitch: ({
     options,
