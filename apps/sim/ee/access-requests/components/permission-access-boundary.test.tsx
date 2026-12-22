@@ -26,7 +26,7 @@ vi.mock('@sim/emcn', () => ({
   ),
 }))
 vi.mock('@sim/emcn/icons', () => emcnIconsMock)
-vi.mock('@/ee/access-control/hooks/permission-groups', () => ({ useUserPermissionConfig: policy }))
+vi.mock('@/hooks/queries/permission-groups', () => ({ useUserPermissionConfig: policy }))
 vi.mock('@/hooks/queries/access-requests', () => ({
   useDiscoverAccessRequests: discovery,
 }))

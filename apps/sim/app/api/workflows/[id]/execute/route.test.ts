@@ -104,7 +104,7 @@ vi.mock('@/lib/auth/user-credential-policy', () => ({
   userCredentialRefusal: mockUserCredentialRefusal,
 }))
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 const mockPreprocessExecution = executionPreprocessingMockFns.mockPreprocessExecution
 

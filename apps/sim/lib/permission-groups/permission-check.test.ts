@@ -21,7 +21,6 @@ vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@/providers/utils', () => providersUtilsMock)
 
 import { PermissionGroupCapabilityError } from '@/lib/permission-groups/capability-error'
-import { withPermissionGroupScope } from '@/lib/permission-groups/request-scope.server'
 import {
   assertPermissionsAllowed,
   CustomToolsNotAllowedError,
@@ -39,7 +38,8 @@ import {
   validateInvitationsAllowed,
   validateModelProvider,
   validatePublicFileSharing,
-} from '@/ee/access-control/utils/permission-check'
+} from '@/lib/permission-groups/permission-check'
+import { withPermissionGroupScope } from '@/lib/permission-groups/request-scope.server'
 import { getModelSuccessor, PROVIDER_DEFINITIONS } from '@/providers/models'
 
 const mockIsOrganizationOnEnterprisePlan =

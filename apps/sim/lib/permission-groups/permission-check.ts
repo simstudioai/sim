@@ -39,10 +39,10 @@ import { getModelSuccessor, isAutoModel } from '@/providers/models'
 import { getProviderFromModel } from '@/providers/utils'
 
 /**
- * The permission-group resolution layer lives in `@/lib/permission-groups`
- * because ~24 domain `operations.ts` modules reach it through the authorization
- * funnel, and none of them may pull in this module's provider, block-registry
- * and billing imports. Re-exported here so the surfaces that already read the
+ * The permission-group resolution layer lives in `resolve.server.ts` because
+ * ~24 domain `operations.ts` modules reach it through the authorization funnel,
+ * and none of them may pull in this module's provider, block-registry and
+ * billing imports. Re-exported here so the surfaces that already read the
  * validators from one place keep doing so.
  */
 export {

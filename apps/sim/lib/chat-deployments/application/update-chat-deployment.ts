@@ -30,10 +30,10 @@ import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { validateChatDeployAuth } from '@/lib/permission-groups/permission-check'
 import { withWebhookTriggerAdmission } from '@/lib/workflows/application/deployments'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
 import { getWorkflowDeploymentSummary, performFullDeploy } from '@/lib/workflows/orchestration'
-import { validateChatDeployAuth } from '@/ee/access-control/utils/permission-check'
 
 const logger = createLogger('UpdateChatDeployment')
 

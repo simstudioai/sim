@@ -42,6 +42,7 @@ import {
   assertRoleFitsSeatClass,
   assertSeatClassAllowsWorkspaces,
 } from '@/lib/organizations/members/seat-class'
+import { validateInvitationsAllowed } from '@/lib/permission-groups/permission-check'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
   getEffectiveWorkspacePermission,
@@ -55,7 +56,6 @@ import {
   getWorkspaceInvitePolicy,
   type WorkspaceInvitePolicy,
 } from '@/lib/workspaces/policy'
-import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
 import { isScimDeploymentEnabled } from '@/ee/scim/lib/entitlement'
 import {
   assertInviteeNotScimManaged,

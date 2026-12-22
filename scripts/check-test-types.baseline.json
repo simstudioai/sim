@@ -586,9 +586,6 @@
   "apps/sim/ee/access-control/components/group-detail.test.tsx": {
     "TS2345": 1
   },
-  "apps/sim/ee/access-control/hooks/permission-groups.test.tsx": {
-    "TS2741": 3
-  },
   "apps/sim/ee/access-requests/lib/catalog.test.ts": {
     "TS2345": 1,
     "TS2740": 17
@@ -815,6 +812,9 @@
   },
   "apps/sim/hooks/queries/organization.test.tsx": {
     "TS2339": 7
+  },
+  "apps/sim/hooks/queries/permission-groups.test.tsx": {
+    "TS2741": 3
   },
   "apps/sim/hooks/queries/table-analytics.test.tsx": {
     "TS2741": 1

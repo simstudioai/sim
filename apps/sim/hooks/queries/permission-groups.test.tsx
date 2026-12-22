@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
 import { ApiClientError } from '@/lib/api/client/errors'
-import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
+import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson
 

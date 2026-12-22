@@ -1,10 +1,6 @@
 import { AuditAction, AuditResourceType, recordAccessDenied } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import {
-  type AuditedToolCallContext,
-  describeToolCall,
-} from '@/lib/tool-execution/audit-attribution'
-import {
   CustomToolsNotAllowedError,
   IntegrationNotAllowedError,
   McpToolsNotAllowedError,
@@ -13,7 +9,11 @@ import {
   ProviderNotAllowedError,
   SkillsNotAllowedError,
   ToolNotAllowedError,
-} from '@/ee/access-control/utils/permission-check'
+} from '@/lib/permission-groups/permission-check'
+import {
+  type AuditedToolCallContext,
+  describeToolCall,
+} from '@/lib/tool-execution/audit-attribution'
 
 const logger = createLogger('ToolRefusalAudit')
 

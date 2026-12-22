@@ -5,14 +5,14 @@ import { assertWorkflowMutable, WorkflowLockedError } from '@sim/platform-authz/
 import { eq } from 'drizzle-orm'
 import { ForbiddenOperationError } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  PublicApiNotAllowedError,
+  validatePublicApiAllowed,
+} from '@/lib/permission-groups/permission-check'
 import { notifyWorkflowUpdated } from '@/lib/realtime/notify'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { resolvePrincipalWorkflowContext } from '@/lib/workflows/application/principal-scope'
-import {
-  PublicApiNotAllowedError,
-  validatePublicApiAllowed,
-} from '@/ee/access-control/utils/permission-check'
 
 export interface UpdateWorkflowPublicApiInput {
   workflowId: string

@@ -51,6 +51,7 @@ import {
 import { createOrganizationInvitation } from '@/lib/organizations/application/invitations'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { InvitationsNotAllowedError } from '@/lib/permission-groups/permission-check'
 import {
   type ActiveWorkspaceApplicationContext,
   resolveActiveWorkspaceApplicationContext,
@@ -61,7 +62,6 @@ import {
   type WorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy } from '@/lib/workspaces/policy'
-import { InvitationsNotAllowedError } from '@/ee/access-control/utils/permission-check'
 import {
   fileWorkspaceMembershipRequest,
   findInvitee,

@@ -12,9 +12,9 @@ import {
 import { FilesEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/files-empty-state'
 import { KnowledgeEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/knowledge-empty-state'
 import { TablesEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/tables-empty-state'
-import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { RequestAccessAction } from '@/ee/access-requests/components/request-access-action'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
+import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import { workspaceFeatureDiscoveryQuery } from '@/hooks/queries/utils/access-request-keys'
 
 const PERMISSION_POLICY_REFRESH_INTERVAL = 30_000

@@ -13,9 +13,9 @@ import {
 } from '@/lib/invitations/core'
 import { WorkspaceInvitationError } from '@/lib/invitations/workspace-invitations'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
+import { validateInvitationsAllowed } from '@/lib/permission-groups/permission-check'
 import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy, WORKSPACE_MODE } from '@/lib/workspaces/policy'
-import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
 import {
   InvitationApprovalChangedError,
   invitationNeedsApproval,

@@ -25,7 +25,7 @@ import {
 } from '@/lib/invitations/workspace-invitations'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
 import { assertRoleFitsSeatClass } from '@/lib/organizations/members/seat-class'
-import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
+import { validateInvitationsAllowed } from '@/lib/permission-groups/permission-check'
 
 const logger = createLogger('OrganizationInvitations')
 

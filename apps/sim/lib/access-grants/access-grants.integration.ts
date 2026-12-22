@@ -63,6 +63,10 @@ import {
 } from '@/lib/mothership/auth/application-delegation'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
+  assertPermissionsAllowed,
+  validatePublicApiAllowed,
+} from '@/lib/permission-groups/permission-check'
+import {
   getUserPermissionConfig,
   getUserPermissionConfigForOrganization,
   resolvePersonalKeyAccess,
@@ -70,10 +74,6 @@ import {
 } from '@/lib/permission-groups/resolve.server'
 import { TABLE_DELEGATION_AUDIENCE } from '@/lib/table/application/authorization'
 import { listTablesUseCase } from '@/lib/table/application/tables'
-import {
-  assertPermissionsAllowed,
-  validatePublicApiAllowed,
-} from '@/ee/access-control/utils/permission-check'
 import { createAccessRequest } from '@/ee/access-requests/lib/application/requests'
 import {
   previewAccessRequest,

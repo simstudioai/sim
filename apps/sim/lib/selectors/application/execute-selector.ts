@@ -15,6 +15,7 @@ import { requireOrganizationMembership } from '@/lib/core/application/organizati
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { isUnavailableFailure, OrchestrationError } from '@/lib/core/orchestration/types'
 import { type CredentialAuditRequest, recordCredentialAccess } from '@/lib/oauth/token-resolution'
+import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import {
   SELECTOR_DELEGATION_AUDIENCE,
   selectorOperations,
@@ -45,7 +46,6 @@ import type {
   SelectorExecutionResult,
   SelectorRequest,
 } from '@/lib/selectors/types'
-import { IntegrationNotAllowedError } from '@/ee/access-control/utils/permission-check'
 
 const logger = createLogger('ExecuteSelector')
 

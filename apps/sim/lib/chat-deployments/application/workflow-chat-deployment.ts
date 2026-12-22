@@ -30,9 +30,9 @@ import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { resolveCopilotSecretReference } from '@/lib/core/application/environment-reference'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { validateChatDeployAuth } from '@/lib/permission-groups/permission-check'
 import { withDeployAdmission } from '@/lib/workflows/application/deployments'
 import { performChatDeploy, performChatUndeploy } from '@/lib/workflows/orchestration'
-import { validateChatDeployAuth } from '@/ee/access-control/utils/permission-check'
 
 /**
  * The chat singleton of a workflow.
