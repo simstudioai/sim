@@ -583,7 +583,7 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-primary-hover: #0a0a0a;
     /* A switch's tracks: the accent when on, the divider tint when off. */
     --switch-checked: #0066cc;
-    --switch-unchecked: #0000000f;
+    --switch-unchecked: #858585;
     --switch-thumb: #ffffff;
     --switch-thumb-checked: #ffffff;
     --switch-thumb-edge: #00000014;
@@ -612,7 +612,7 @@ html[data-sim-desktop-title-bar="inset"]
     --text-primary: #3b3b3b;
     --text-secondary: #6c6c6c;
     --text-tertiary: #6c6c6c;
-    --text-muted: #6c6c6c;
+    --text-muted: #666666;
     --text-subtle: #6c6c6c;
     --text-body: #3b3b3b;
     --text-icon: #6c6c6c;
@@ -633,7 +633,7 @@ html[data-sim-desktop-title-bar="inset"]
     --border-control: #0000001f; /* a control's or popup's edge (fields, outlined buttons, menus, dialogs): 12% black */
     --border-success: #e0e0e0;
     /* The keyboard focus ring: 30% ink. */
-    --focus-ring: #0a0a0a4d;
+    --focus-ring: #0a0a0a75;
 
     /** Legacy neutral-border aliases. New work should use --border. */
     --border-1: var(--border);
@@ -744,7 +744,7 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-primary: #e6e6e6;
     --surface-primary-hover: #d4d4d4;
     --switch-checked: #8abeff;
-    --switch-unchecked: #242424;
+    --switch-unchecked: #787878;
     --switch-thumb: #b0b0b0;
     --switch-thumb-checked: #141414;
     --switch-thumb-edge: #383838;

@@ -126,7 +126,7 @@ Icons are 16px (`size-4` or `size-[16px]`) in `--text-icon`, 6px (`gap-1.5`) fro
 |---|---|
 | Hover | the background takes `--surface-hover` (`tint-hover` over an opaque fill); text and icon ink stay put |
 | Selected / open | `--surface-active` (`Chip active`, `tint-active`), held through hover |
-| Focus | one keyboard ring on every button-like control (chips, buttons, tabs, segments, rows): `focusRingClass` (2px `--focus-ring`, inset: 30% ink light, the accent dark), or `focusRingOutsetClass` on a switch, checkbox or slider thumb. emcn components apply it; a hand-rolled control imports it, never an `outline-[var(--brand-blue)]` of its own. Text fields show no ring: the caret marks focus |
+| Focus | one keyboard ring on every button-like control (chips, buttons, tabs, segments, rows): `focusRingClass` (2px `--focus-ring`, inset: 46% ink light, the accent dark; Paper draws 30%, raised to meet the 3:1 non-text minimum), or `focusRingOutsetClass` on a switch, checkbox or slider thumb. emcn components apply it; a hand-rolled control imports it, never an `outline-[var(--brand-blue)]` of its own. Text fields show no ring: the caret marks focus |
 | Disabled | `opacity-40` with `cursor-not-allowed`, applied by the component. Never a page-level opacity |
 | Destructive | rests like its neighbours and turns red on a 10% red tint only on hover (`DESTRUCTIVE_HOVER_CLASS`, `DropdownMenuItem variant='destructive'`); solid `--destructive-fill` (white text) only as a dialog's confirm or a `destructive` chip |
 | Loading | a section or list renders nothing, not even its header, until its first load settles; a whole page or view shows `LoadingStatus`; a pending control shows `Spinner`. No skeletons |
