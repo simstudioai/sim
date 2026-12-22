@@ -211,7 +211,7 @@ export class McpOauthAuthorizationRequiredError extends McpError {
  * set. The author fixes it by setting them, so it is a {@link UserFailure}.
  */
 export class McpMissingEnvVarsError extends UserFailure {
-  constructor(public readonly missingVars: string[]) {
+  constructor(missingVars: string[]) {
     super(
       `Missing required environment variable${missingVars.length > 1 ? 's' : ''}: ${missingVars.join(', ')}. ` +
         `Please set ${missingVars.length > 1 ? 'these variables' : 'this variable'} in your workspace or personal environment settings.`
