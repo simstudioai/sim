@@ -25,6 +25,7 @@ import {
 import { wandGenerateStreamContract } from '@/lib/api/contracts/hotspots'
 import { fetchDeploymentVersionState } from '@/hooks/queries/utils/fetch-deployment-version-state'
 import { workflowKeys } from '@/hooks/queries/utils/workflow-keys'
+import { webhookKeys } from '@/hooks/queries/webhooks'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('DeploymentQueries')
@@ -58,7 +59,8 @@ export const deploymentKeys = {
 }
 
 /**
- * Invalidates the core deployment queries (info, deployedState, versions) for a workflow.
+ * Invalidates the core deployment queries (info, deployedState, versions) and the live trigger
+ * webhooks for a workflow.
  * Used by mutation onSuccess callbacks and manual invalidation after chat deployments.
  */
 export function invalidateDeploymentQueries(queryClient: QueryClient, workflowId: string) {
@@ -67,6 +69,7 @@ export function invalidateDeploymentQueries(queryClient: QueryClient, workflowId
     queryClient.invalidateQueries({ queryKey: deploymentKeys.deployedState(workflowId) }),
     queryClient.invalidateQueries({ queryKey: deploymentKeys.versions(workflowId) }),
     queryClient.invalidateQueries({ queryKey: deploymentKeys.chatStatus(workflowId) }),
+    queryClient.invalidateQueries({ queryKey: webhookKeys.byWorkflow(workflowId) }),
   ])
 }
 
