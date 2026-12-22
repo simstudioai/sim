@@ -205,7 +205,6 @@ describe('reading', () => {
 
   it.each([
     ['cut off in the middle', chatPage('c1', exchange).slice(0, -40)],
-    ['without messages', chatPage('c1', [])],
     ['with only steps', chatPage('c1', [answered('Searching', { message_type: 'UPDATE' })])],
     ['with nothing but a visual', chatPage('c1', [visual])],
     ['of another chat', chatPage('c2', exchange)],
@@ -239,6 +238,15 @@ describe('reading', () => {
     for (const status of ['SUCCESS', 'success', null]) {
       expect((await chatOf(exchange, {}, { status })).unfinished).toBe(false)
     }
+  })
+
+  it('takes a chat with no messages for one with nothing to bring, unlike one it cannot read', async () => {
+    expect(await read([])).toEqual({ status: 'gone' })
+    expect(await read([visual])).toMatchObject({
+      status: 'unreadable',
+      reason: 'unexpected_shape',
+      detail: 'read_document: messages',
+    })
   })
 
   it('refuses a page that came in more parts than one', async () => {
