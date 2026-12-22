@@ -842,7 +842,7 @@ export const Panel = memo(function Panel() {
             <div className='flex gap-1.5'>
               <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
                 <DropdownMenuTrigger asChild>
-                  <Button size='icon' mobileCompact aria-label='Workflow actions'>
+                  <Button variant='quiet' size='icon' mobileCompact aria-label='Workflow actions'>
                     <MoreHorizontal className='size-[14px]' />
                   </Button>
                 </DropdownMenuTrigger>
@@ -921,7 +921,7 @@ export const Panel = memo(function Panel() {
                 size='icon'
                 mobileCompact
                 aria-label={isChatOpen ? 'Close chat' : 'Open chat'}
-                variant={isChatOpen ? 'active' : 'default'}
+                variant={isChatOpen ? 'active' : 'quiet'}
                 onClick={() => {
                   setIsChatOpen(!isChatOpen)
                   setIsMobilePanelOpen(false)
@@ -1031,11 +1031,11 @@ export const Panel = memo(function Panel() {
                 {/* Copilot Header */}
                 <div className='mx-[-1px] flex shrink-0 items-center justify-between gap-2 border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
                   <h2 className='min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]'>
-                    {copilotChatTitle || 'New Chat'}
+                    {copilotChatTitle || 'New chat'}
                   </h2>
                   <div className='flex items-center gap-2'>
                     <Button
-                      aria-label='New Chat'
+                      aria-label='New chat'
                       variant='ghost'
                       className='p-0'
                       onClick={handleCopilotNewChat}
@@ -1089,7 +1089,7 @@ export const Panel = memo(function Panel() {
                                 }
                               >
                                 <ConversationListItem
-                                  title={chat.title || 'New Chat'}
+                                  title={chat.title || 'New chat'}
                                   isActive={Boolean(chat.activeStreamId)}
                                   titleClassName='text-small'
                                 />
