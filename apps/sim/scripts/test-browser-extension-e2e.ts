@@ -2883,10 +2883,8 @@ try {
   await checkCapture(
     'Large attachment stacks keep the composer reachable without nested desktop scrolling',
     async () => {
-      const names = Array.from(
-        { length: 20 },
-        (_, index) => `extension-qa-long-attachment-name-${index + 1}.txt`
-      )
+      const panelHeight = 844
+      const attachmentCap = 120
       const endpoint = `${base.origin}/api/mothership/chat`
       for (const [name, path, inputLabel, sendLabel] of [
         ['workspace-new', `/extension/${alphaId}`, 'Message', 'Send message'],
@@ -2894,17 +2892,28 @@ try {
         ['organization-new', `/extension/o/${organizationId}`, 'Ask Sim', 'Send'],
       ] as const) {
         await navigate(`${base.origin}${path}`)
-        await setPanelViewport(320, 844)
+        await setPanelViewport(320, panelHeight)
         await capture('shortcut')
-        for (const filename of names) await attachFile(filename)
-        const geometry = await attachments()
-          .first()
-          .evaluate((chip) => {
-            const strip = chip.parentElement?.parentElement
-            if (!strip) throw new Error('Missing attachment strip')
-            return { height: strip.clientHeight, contentHeight: strip.scrollHeight }
-          })
-        assert(geometry.contentHeight > 844, 'The fixture did not exceed the panel height')
+        const stripGeometry = () =>
+          attachments()
+            .first()
+            .evaluate((chip) => {
+              const strip = chip.parentElement?.parentElement
+              if (!strip) throw new Error('Missing attachment strip')
+              return { height: strip.clientHeight, contentHeight: strip.scrollHeight }
+            })
+        const names: string[] = []
+        let geometry = { height: 0, contentHeight: 0 }
+        while (geometry.contentHeight <= panelHeight && names.length < attachmentCap) {
+          const filename = `extension-qa-long-attachment-name-${names.length + 1}.txt`
+          await attachFile(filename)
+          names.push(filename)
+          geometry = await stripGeometry()
+        }
+        assert(
+          geometry.contentHeight > panelHeight,
+          `The fixture did not exceed the panel height with ${names.length} attachments`
+        )
         assert(
           geometry.contentHeight <= geometry.height + 1,
           'Desktop attachments gained nested scrolling'
