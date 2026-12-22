@@ -5376,6 +5376,63 @@ describe('useChat remount send recovery', () => {
       ])
     })
 
+    it('sends the message after a refused one when the next queued message is sent', async () => {
+      const chatId = 'chat-send-next'
+      const history = chatHistory(chatId, [userRow('running', 'Earlier question')], 'running')
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        Promise.resolve(contract.path === DETAIL_PATH ? { chat: history } : { chats: [] })
+      )
+      const posted: string[] = []
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.includes('/api/mothership/chat/stream')) return new Promise<Response>(() => {})
+        if (url !== '/api/mothership/chat' || init?.method !== 'POST') return fetchStub(input, init)
+        posted.push(JSON.parse(String(init.body)).message)
+        return new Promise<Response>(() => {})
+      })
+      useMothershipQueueStore.getState().enqueue(chatId, {
+        id: 'refused',
+        content: 'Refused question',
+        hold: 'refused',
+      })
+      useMothershipQueueStore.getState().enqueue(chatId, { id: 'next', content: 'Next question' })
+      const { getResult } = renderUseChatInChat(chatId, history)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20)
+      })
+      expect(posted).toEqual([])
+      await act(async () => {
+        void getResult().sendNow()
+        await vi.advanceTimersByTimeAsync(100)
+      })
+
+      expect(posted).toEqual(['Next question'])
+    })
+
+    it('stays quiet when a background refresh fails while the transcript is showing', async () => {
+      const chatId = 'chat-refresh-fails'
+      const history = chatHistory(chatId, [userRow('earlier', 'Earlier question')])
+      let failReads = false
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) => {
+        if (contract.path !== DETAIL_PATH) return Promise.resolve({ chats: [] })
+        return failReads
+          ? Promise.reject(new Error('Service unavailable'))
+          : Promise.resolve({ chat: history })
+      })
+      const { getResult } = renderUseChatInChat(chatId, history)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20)
+      })
+      failReads = true
+      await act(async () => {
+        await queryClient.refetchQueries({ queryKey: mothershipChatKeys.detail(chatId) })
+        await vi.advanceTimersByTimeAsync(20)
+      })
+
+      expect(getResult().messages.map(({ content }) => content)).toEqual(['Earlier question'])
+      expect(getResult().error).toBeNull()
+    })
+
     it('returns a refused message to its own chat after the user opened another', async () => {
       const history = chatHistory('chat-left')
       mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>

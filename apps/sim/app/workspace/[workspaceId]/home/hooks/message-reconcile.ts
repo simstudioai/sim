@@ -191,7 +191,6 @@ export function markMessageStopped(message: PersistedMessage): PersistedMessage 
 
   return normalizeMessage({
     ...message,
-    timestamp: new Date(stopTs).toISOString(),
     contentBlocks: nextBlocks,
   })
 }
