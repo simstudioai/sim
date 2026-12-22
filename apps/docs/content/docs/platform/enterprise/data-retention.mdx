@@ -78,7 +78,7 @@ Deletes Chat conversations with their run history, by last update, and inbox tas
 
 `fileVersionRetentionHours` is available through the data-retention API, including workspace overrides; it isn't a field on the settings page. Read or revert versions through the [Files API](/api-reference/files/listFileVersions), [CLI](/cli/files), or MCP.
 
-Edits are grouped into one version per editing session (up to ten minutes, ending after five idle minutes). Age cleanup always keeps the current version and the nine newest previous ones. A file keeps at most 500 previous versions, or 99 on Free, even with Forever.
+Edits are grouped into one version per editing session (up to ten minutes, ending after five idle minutes). Age cleanup always keeps the current version and the nine newest previous ones. Writes keep at most 500 previous versions; Free cleanup reduces that to at most 99. Forever prevents age expiry but does not remove these count limits.
 
 ### Unused document review
 
