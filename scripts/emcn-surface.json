@@ -8058,7 +8058,7 @@
         "row": "89654c107f34"
       },
       "src/components/button/button.module.css": {
-        "button": "2752f3f1ff76",
+        "button": "23d4eb1540a9",
         "frame": "021fdce5a3cf",
         "icon": "3eed9a064e7b",
         "indicator": "3bf88358cfc8",
@@ -8392,7 +8392,7 @@
       "src/components/breadcrumbs/breadcrumbs.module.css": "7aadce40c8cf",
       "src/components/breadcrumbs/breadcrumbs.tsx": "7144b2f584ab",
       "src/components/button/button-row.shared.module.css": "89654c107f34",
-      "src/components/button/button.module.css": "e2d3fbbcb640",
+      "src/components/button/button.module.css": "c296a2288f18",
       "src/components/button/button.shared.module.css": "be73b209a44a",
       "src/components/button/button.tsx": "585e1c39ab2d",
       "src/components/button/control-row.tsx": "cdfec065fb9e",

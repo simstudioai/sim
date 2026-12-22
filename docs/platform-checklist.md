@@ -99,7 +99,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] Forms auto-save on edit, or submit through a button (L431)
 - [x] View-only field with copy in the button options position (L433)
 - [x] Save and Cancel after the fields, form-gap apart; submit always visible, disabled when not available (L435)
-- [x] Disabled is only the not-allowed cursor; opacity only on a primary send or submit (L437)
+- [x] Disabled is only the not-allowed cursor; opacity only on a primary send or submit, or the solid red confirm in its place (L437)
 - [x] Invite modal: emails and role; replaces the thing between Details and Access (L443)
 - [x] Access: one DataTable (no people-with-access list, no invitations list), `--gap-section` above it (L445–447)
 - [x] DataTable: search left; buttons/menus right with a defined gap; select-all primary; "N selected" text (L449–451)

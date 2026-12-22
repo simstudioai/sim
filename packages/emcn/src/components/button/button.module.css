@@ -107,15 +107,13 @@
   color: var(--color-background);
 }
 
-/* Disabled shows only the cursor (L449); a primary send or submit also dims. */
+/* Disabled shows only the cursor (L449); a primary send or submit also dims, and so does the solid
+ * red confirm that takes its place in a dialog. */
 .button:disabled {
   cursor: not-allowed;
 }
-.button:disabled:hover {
-  background: transparent;
-}
-.button[data-variant="primary"]:disabled {
-  background: var(--color-primary);
+.button[data-variant="primary"]:disabled,
+.button[data-variant="destructive"][data-solid]:disabled {
   opacity: var(--opacity-disabled);
 }
 
