@@ -55,11 +55,12 @@ export function WorkspacesSection({
                 <Button
                   variant='quiet'
                   size='icon'
+                  className='size-6'
                   aria-label='New workspace'
                   disabled={!canCreate || isCreating}
                   onClick={openCreate}
                 >
-                  <Plus className='size-[16px]' />
+                  <Plus className='size-[14px]' />
                 </Button>
               </Tooltip.Trigger>
               <Tooltip.Content>
@@ -72,7 +73,7 @@ export function WorkspacesSection({
         {isCollapsed ? (
           <div className='px-2'>
             <CollapsedSidebarMenu
-              icon={<Workspaces className='size-[16px] shrink-0 text-[var(--text-icon)]' />}
+              icon={<Workspaces className='size-4 shrink-0 text-[var(--text-icon)]' />}
               hover={hover}
               ariaLabel='Workspaces'
               primaryAction={

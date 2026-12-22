@@ -52,9 +52,9 @@ export function buildDragResources(
 
 export type SidebarDragGhostIcon = { kind: 'workflow' } | { kind: 'folder' } | { kind: 'task' }
 
-const FOLDER_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>`
+const FOLDER_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>`
 
-const WORKFLOW_SVG = `<svg width="14" height="14" viewBox="-1 -2 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.25" y="0.75" width="18" height="18" rx="4"/><rect x="6.25" y="5.75" width="8" height="8" rx="2"/></svg>`
+const WORKFLOW_SVG = `<svg width="16" height="16" viewBox="-1 -2 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.25" y="0.75" width="18" height="18" rx="4"/><rect x="6.25" y="5.75" width="8" height="8" rx="2"/></svg>`
 
 /**
  * Creates a lightweight drag ghost pill showing an icon and label for the item(s) being dragged.
@@ -68,17 +68,17 @@ export function createSidebarDragGhost(label: string, icon?: SidebarDragGhostIco
     left: 0;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
+    gap: 8px;
+    height: 30px;
+    padding: 0 8px;
     background: var(--surface-active);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 8px;
-    font-family: system-ui, -apple-system, sans-serif;
-    font-size: 13px;
-    color: var(--text-body);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font: 14px/20px var(--font-geist, system-ui), system-ui, sans-serif;
+    color: var(--text-primary);
     white-space: nowrap;
     pointer-events: none;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    box-shadow: var(--shadow-medium);
     z-index: 9999;
   `
 
@@ -92,7 +92,7 @@ export function createSidebarDragGhost(label: string, icon?: SidebarDragGhostIco
     } else if (icon.kind === 'task') {
       const circle = document.createElement('div')
       circle.style.cssText = `
-        width: 14px; height: 14px; flex-shrink: 0;
+        width: 16px; height: 16px; flex-shrink: 0;
         border-radius: 9999px;
         border: 2px solid color-mix(in srgb, var(--text-icon) 38%, transparent);
         background: var(--text-icon); background-clip: padding-box;

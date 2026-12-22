@@ -15,7 +15,7 @@ import {
   Loader,
   OverflowText,
 } from '@sim/emcn'
-import { MoreHorizontal, Pencil, Pin, Plus, SquareArrowUpRight } from '@sim/emcn/icons'
+import { ArrowUpRight, MoreHorizontal, Pencil, Pin, Plus } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { ConversationListItem } from '@/app/workspace/[workspaceId]/components/conversation-list-item'
 import type { FlyoutEntry } from '@/app/workspace/[workspaceId]/components/folders'
@@ -81,7 +81,7 @@ export function CollapsedResourceFlyout({
   if (isLoading) {
     return (
       <DropdownMenuItem disabled>
-        <Loader className='size-[14px]' animate />
+        <Loader animate />
         Loading...
       </DropdownMenuItem>
     )
@@ -107,9 +107,7 @@ export function CollapsedResourceFlyout({
  * is an action on the row's own menu, not something a jump list offers.
  */
 function PinnedGlyph() {
-  return (
-    <Pin className='size-[12px] shrink-0 text-[var(--text-icon)]' role='img' aria-label='Pinned' />
-  )
+  return <Pin className='size-4 shrink-0 text-[var(--text-icon)]' role='img' aria-label='Pinned' />
 }
 
 function CollapsedFlyoutRows({
@@ -222,7 +220,7 @@ interface CollapsedWorkflowFlyoutItemProps {
 
 const EDIT_ROW_CLASS = cn(
   chipVariants({ active: true, fullWidth: true }),
-  'min-w-0 cursor-default text-small select-none'
+  'min-w-0 cursor-default text-sm select-none'
 )
 
 /**
@@ -286,7 +284,7 @@ export function CollapsedSidebarMenu({
       <DropdownMenuContent
         side='right'
         align='start'
-        className={cn('w-[220px]', SIDEBAR_NO_MOTION_CLASS)}
+        className={cn('w-60', SIDEBAR_NO_MOTION_CLASS)}
         sideOffset={8}
         {...hover.contentProps}
         onPointerMoveCapture={isEditing ? holdRowFocus : undefined}
@@ -295,7 +293,7 @@ export function CollapsedSidebarMenu({
         {primaryAction && (
           <>
             <DropdownMenuItem onSelect={primaryAction.onSelect}>
-              <Plus className='size-[14px]' />
+              <Plus />
               {primaryAction.label}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -339,7 +337,7 @@ export function CollapsedChatFlyoutItem({
             onEditKeyDown?.(e)
           }}
           onBlur={onEditBlur}
-          className='w-full min-w-0 border-0 bg-transparent p-0 text-small text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
+          className='w-full min-w-0 border-0 bg-transparent p-0 text-sm outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
           maxLength={100}
           disabled={isRenaming}
           onClick={(e) => {
@@ -422,7 +420,7 @@ export function CollapsedWorkflowFlyoutItem({
             onEditKeyDown?.(e)
           }}
           onBlur={onEditBlur}
-          className='w-full min-w-0 border-0 bg-transparent p-0 text-small text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
+          className='w-full min-w-0 border-0 bg-transparent p-0 text-sm outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
           maxLength={100}
           disabled={isRenaming}
           onClick={(e) => {
@@ -464,7 +462,7 @@ export function CollapsedWorkflowFlyoutItem({
             <DropdownMenuSubContent className={SIDEBAR_NO_MOTION_CLASS}>
               {onOpenInNewTab && (
                 <DropdownMenuItem onSelect={onOpenInNewTab}>
-                  <SquareArrowUpRight className='size-[14px]' />
+                  <ArrowUpRight />
                   Open in new tab
                 </DropdownMenuItem>
               )}
@@ -477,7 +475,7 @@ export function CollapsedWorkflowFlyoutItem({
                     onRename()
                   }}
                 >
-                  <Pencil className='size-[14px]' />
+                  <Pencil />
                   Rename
                 </DropdownMenuItem>
               )}

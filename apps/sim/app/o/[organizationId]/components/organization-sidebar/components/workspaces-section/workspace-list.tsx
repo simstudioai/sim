@@ -97,7 +97,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
             />
             <OverflowText
               label={workspace.name}
-              className='flex-1 text-[var(--text-body)]'
+              className='flex-1'
               focusTarget='nearest-interactive'
             />
           </>
@@ -150,7 +150,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
                 isPinned ? (
                   <Pin
                     aria-hidden={false}
-                    className='size-[12px] text-[var(--text-icon)]'
+                    className='size-4 text-[var(--text-icon)]'
                     aria-label='Pinned'
                     role='img'
                   />
@@ -190,6 +190,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
           >
             {label}
             <RowActions
+              size='md'
               open={isMenuOpen}
               indicator={
                 isPinned ? (
@@ -197,7 +198,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
                     role='img'
                     aria-label='Pinned'
                     aria-hidden={false}
-                    className='size-[12px] text-[var(--text-icon)]'
+                    className='size-4 text-[var(--text-icon)]'
                   />
                 ) : undefined
               }
@@ -217,7 +218,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
         <button
           type='button'
           onClick={() => setVisibleCount((count) => (hasMore ? count + PAGE_SIZE : PAGE_SIZE))}
-          className={cn(chipVariants({ fullWidth: true }), 'text-small text-[var(--text-muted)]')}
+          className={cn(chipVariants({ fullWidth: true }), 'text-sm')}
         >
           {hasMore ? 'See more' : 'See less'}
         </button>

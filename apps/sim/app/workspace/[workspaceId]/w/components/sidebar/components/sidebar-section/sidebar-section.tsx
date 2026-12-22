@@ -10,7 +10,7 @@ import { ChevronDown } from '@sim/emcn/icons'
  * row itself: the toggle stretches edge to edge and insets only its own content, so
  * the full width of the rail is clickable rather than just the text and chevron.
  */
-const TITLE_ROW_CLASS = 'flex h-full min-w-0 flex-1 items-center gap-2 px-4'
+const TITLE_ROW_CLASS = 'flex h-full min-w-0 flex-1 items-center gap-0.5 px-4'
 
 interface SidebarSectionProps {
   title: string
@@ -32,7 +32,7 @@ interface SidebarSectionProps {
  * and each settings group).
  *
  * Owns the section's vertical rhythm so every section matches: an 18px header row
- * — exactly the title's line box at `text-caption` — then a 6px gap to the content,
+ * — exactly the title's line box at `text-caption` — then an 8px gap to the content,
  * sitting between the 2px item gap and the 16px section gap. The gap rides inside
  * the collapsing content, so it closes along with it. Consumers supply only the
  * item container.
@@ -56,7 +56,7 @@ export function SidebarSection({
   const label = (
     <OverflowText
       label={title}
-      className='sidebar-collapse-hide text-caption text-[var(--text-muted)]'
+      className='sidebar-collapse-hide text-caption leading-[18px] text-[var(--text-muted)]'
     />
   )
 
@@ -89,7 +89,7 @@ export function SidebarSection({
           </button>
         )}
         {/* Carries the gutter the row gave up so the toggle can reach the rail's edge. */}
-        {action ? <div className='flex shrink-0 items-center pr-4'>{action}</div> : null}
+        {action ? <div className='flex shrink-0 items-center pr-[11px]'>{action}</div> : null}
       </div>
       {/* `animate-none!`: the disclosure opens and closes in one frame, like every
           other change of the rail's shape. */}
@@ -97,10 +97,10 @@ export function SidebarSection({
         <ExpandableContent className='animate-none!'>
           {/* The header gap pads an inner wrapper rather than the animated element:
               `collapsible-up`/`-down` interpolate height alone, so a margin here would
-              hold its full 6px for the whole close and then vanish on unmount, snapping
+              hold its full 8px for the whole close and then vanish on unmount, snapping
               the next section up. Padding on the content itself can't work either —
               border-box keeps it rendered at `height: 0`, so the section never shuts. */}
-          <div className='pt-1.5'>{children}</div>
+          <div className='pt-2'>{children}</div>
         </ExpandableContent>
       </Expandable>
     </div>

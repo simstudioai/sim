@@ -1,7 +1,7 @@
 'use client'
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@sim/emcn'
-import { Duplicate, SquareArrowUpRight } from '@sim/emcn/icons'
+import { ArrowUpRight, Duplicate } from '@sim/emcn/icons'
 
 interface NavItemContextMenuProps {
   isOpen: boolean
@@ -39,6 +39,7 @@ export function NavItemContextMenu({
         align='start'
         side='bottom'
         sideOffset={4}
+        className='w-60'
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
         <DropdownMenuItem
@@ -47,7 +48,7 @@ export function NavItemContextMenu({
             onClose()
           }}
         >
-          <SquareArrowUpRight />
+          <ArrowUpRight />
           Open in new tab
         </DropdownMenuItem>
         <DropdownMenuItem

@@ -218,7 +218,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
             <div
               inert={isCollapsed}
               className={cn(
-                'flex h-[30px] items-center gap-[1px] overflow-hidden max-md:hidden',
+                'flex h-[30px] items-center gap-0.5 overflow-hidden max-md:hidden',
                 isCollapsed
                   ? 'w-0 opacity-0'
                   : 'w-[32px] [[data-sim-desktop-title-bar=inset]_&]:w-0'
@@ -251,16 +251,12 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
             />
           ) : (
             <>
-              {/* The divider is the pinned block's bottom rule, not the scroll region's top one:
-              the region's edge fade masks its own first pixels, which would erase a rule
-              drawn there exactly when it should show. Same construction as the footer. */}
               <div
                 className={cn(
                   SIDEBAR_SECTION_GAP_CLASS,
                   SIDEBAR_ITEM_GAP_CLASS,
                   SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-                  'flex shrink-0 flex-col border-b px-2 transition-colors duration-150',
-                  !scrollEdges.top && 'border-transparent'
+                  'flex shrink-0 flex-col px-2'
                 )}
               >
                 {navItems.map((item) => {
@@ -310,7 +306,6 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
             </>
           )}
           <OrganizationFooter
-            showDivider={scrollEdges.bottom}
             isCollapsed={isCollapsed}
             showCollapsedTooltips={showCollapsedTooltips}
             onOpenDocs={handleOpenDocs}
@@ -336,7 +331,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
       {!isPeeking && (
         <div
           className={cn(
-            'absolute top-0 right-0 bottom-0 z-20 hidden w-[8px] translate-x-1/2 md:block',
+            'absolute top-0 right-0 bottom-0 z-20 hidden w-2 translate-x-1/2 md:block',
             isCollapsed ? 'cursor-e-resize' : 'cursor-ew-resize'
           )}
           onPointerDown={isCollapsed ? undefined : handlePointerDown}

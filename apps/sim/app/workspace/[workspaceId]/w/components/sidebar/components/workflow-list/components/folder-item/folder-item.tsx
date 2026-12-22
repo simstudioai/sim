@@ -538,7 +538,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
             onChange={(e) => setEditValue(e.target.value)}
             onKeyDown={handleRenameKeyDown}
             onBlur={handleInputBlur}
-            className='min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
+            className='min-w-0 flex-1 border-0 bg-transparent p-0 text-sm outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
             maxLength={50}
             disabled={isRenaming}
             onClick={(e) => {
@@ -556,15 +556,16 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
               className='flex min-w-0 flex-1 items-center gap-1'
               onDoubleClick={handleDoubleClick}
             >
-              <OverflowText label={folder.name} className='flex-1 text-[var(--text-body)]' />
+              <OverflowText label={folder.name} className='flex-1' />
             </div>
             <RowActions
+              size='md'
               open={isContextMenuOpen}
               revealOnHover={!isAnyDragActive}
               indicator={
                 folder.locked ? (
                   <Lock
-                    className='size-[14px] text-[var(--text-icon)]'
+                    className='size-4 text-[var(--text-icon)]'
                     role='img'
                     aria-label='Folder is locked'
                     aria-hidden={false}
@@ -577,7 +578,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
                 onPointerDown={handleMorePointerDown}
                 onClick={handleMoreClick}
               >
-                <MoreHorizontal className='size-[16px] text-[var(--text-icon)]' />
+                <MoreHorizontal className='size-[14px] text-[var(--text-icon)]' />
               </SidebarRowAction>
             </RowActions>
           </div>

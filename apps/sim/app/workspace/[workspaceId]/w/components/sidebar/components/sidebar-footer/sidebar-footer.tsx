@@ -54,13 +54,13 @@ function DesktopUpdateIcon({ className }: { className?: string }) {
     <div
       className={cn(
         className,
-        'flex size-[17px] shrink-0 items-center justify-center rounded-full',
+        'flex size-4 shrink-0 items-center justify-center rounded-full',
         chipPrimaryFillTokens
       )}
     >
       {/* Download's default viewBox is asymmetric around its paths. Center the
           artwork itself, not merely its SVG box, inside the avatar-sized circle. */}
-      <Download className='size-[11px]' viewBox='-1.75 -1.75 24 24' />
+      <Download className='size-[10px]' viewBox='-1.75 -1.75 24 24' />
     </div>
   )
 }
@@ -73,12 +73,6 @@ interface SidebarNavigationLink {
 }
 
 interface SidebarFooterProps {
-  /**
-   * True while the scroll region above still hides rows beyond its bottom edge —
-   * the same test the divider under the pinned nav applies at the top. The bar's
-   * top rule is drawn only then, so a list that fits meets the footer with no line.
-   */
-  showDivider: boolean
   isCollapsed: boolean
   showCollapsedTooltips: boolean
   accountSettingsHref: string
@@ -112,7 +106,6 @@ interface SidebarFooterProps {
  * than remounting a trigger mid-animation.
  */
 export function SidebarFooter({
-  showDivider,
   isCollapsed,
   showCollapsedTooltips,
   accountSettingsHref,
@@ -146,17 +139,17 @@ export function SidebarFooter({
    * left to see. The workspace header's logo sidesteps the same rule the same way.
    */
   const avatar = !profile ? (
-    <Skeleton className='size-[16px] shrink-0 rounded-full' />
+    <Skeleton className='size-4 shrink-0 rounded-full' />
   ) : profile.image ? (
     <img
       src={profile.image}
       alt=''
       referrerPolicy='no-referrer'
-      className='size-[16px] shrink-0 rounded-full object-cover'
+      className='size-4 shrink-0 rounded-full object-cover'
     />
   ) : (
     <div
-      className='flex size-[16px] shrink-0 items-center justify-center rounded-full text-[9px] leading-none text-white'
+      className='flex size-4 shrink-0 items-center justify-center rounded-full text-micro leading-none text-white'
       style={{ backgroundColor: getUserColor(profile.id) }}
     >
       {name.charAt(0).toUpperCase()}
@@ -208,12 +201,12 @@ export function SidebarFooter({
               />
             ) : (
               /* Fixed width — the chip hugs its content, so a flexible bar would collapse to nothing. */
-              <Skeleton className='sidebar-collapse-hide h-[14px] w-[96px] rounded-sm' />
+              <Skeleton className='sidebar-collapse-hide h-3.5 w-24 rounded-sm' />
             )}
           </button>
         </DropdownMenuTrigger>
       </SidebarTooltip>
-      <DropdownMenuContent align='start' side='top' sideOffset={4}>
+      <DropdownMenuContent align='start' side='top' sideOffset={4} className='w-60'>
         {[
           {
             label: 'Settings',
@@ -234,7 +227,7 @@ export function SidebarFooter({
                 })
               }}
             >
-              <Icon className='size-[14px]' />
+              <Icon />
               <DropdownMenuItemLabel label={label} />
             </SettingsIntentLink>
           </DropdownMenuItem>
@@ -247,7 +240,7 @@ export function SidebarFooter({
               })
             }}
           >
-            <LogOut className='size-[14px]' />
+            <LogOut />
             Sign out
           </DropdownMenuItem>
         )}
@@ -289,29 +282,34 @@ export function SidebarFooter({
         </DropdownMenuTrigger>
       </SidebarTooltip>
       {/* Anchored to whichever edge the trigger sits on, so the menu never overhangs the rail. */}
-      <DropdownMenuContent align={isCollapsed ? 'start' : 'end'} side='top' sideOffset={4}>
+      <DropdownMenuContent
+        align={isCollapsed ? 'start' : 'end'}
+        side='top'
+        sideOffset={4}
+        className='w-60'
+      >
         {updateAvailable && (
           <>
             <DropdownMenuItem
               onSelect={handleUpdateSelect}
               disabled={updateState.status === 'downloading'}
             >
-              <img src='/favicon/favicon-32x32.png' alt='' className='size-[14px] rounded-[3px]' />
+              <img src='/favicon/favicon-32x32.png' alt='' className='size-4 rounded-sm' />
               {desktopUpdateActionLabel(updateState)}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
         )}
         <DropdownMenuItem onSelect={onOpenDocs}>
-          <BookOpen className='size-[14px]' />
+          <BookOpen />
           Docs
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onJoinSlack}>
-          <SlackIcon className='size-[14px]' />
+          <SlackIcon />
           Join Slack
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onContactSupport}>
-          <HelpCircle className='size-[14px]' />
+          <HelpCircle />
           Contact support
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -321,8 +319,7 @@ export function SidebarFooter({
   return (
     <div
       className={cn(
-        'flex shrink-0 border-t px-2 pt-[9px] pb-2 transition-colors duration-150',
-        !showDivider && 'border-transparent',
+        'flex shrink-0 p-2',
         isCollapsed ? cn(SIDEBAR_ITEM_GAP_CLASS, 'flex-col-reverse') : 'items-center'
       )}
     >

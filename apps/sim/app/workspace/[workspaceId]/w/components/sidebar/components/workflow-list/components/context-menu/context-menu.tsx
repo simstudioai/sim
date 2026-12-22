@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@sim/emcn'
 import {
+  ArrowUpRight,
   Download,
   Duplicate,
   Eye,
@@ -21,7 +22,6 @@ import {
   Pin,
   PinOff,
   Plus,
-  SquareArrowUpRight,
   Trash,
   Unlock,
   X,
@@ -219,7 +219,7 @@ export function ContextMenu({
         align='start'
         side='bottom'
         sideOffset={4}
-        className='max-h-[var(--radix-dropdown-menu-content-available-height,400px)]'
+        className='max-h-[var(--radix-dropdown-menu-content-available-height,400px)] w-60'
         inert={!isOpen}
         onFocusOutside={(e) => {
           const target = e.target
@@ -245,7 +245,7 @@ export function ContextMenu({
               onClose()
             }}
           >
-            <SquareArrowUpRight />
+            <ArrowUpRight />
             {openInNewTabLabel}
           </DropdownMenuItem>
         )}
@@ -291,7 +291,7 @@ export function ContextMenu({
               onClose()
             }}
           >
-            {isPinned ? <PinOff className='size-[14px]' /> : <Pin className='size-[14px]' />}
+            {isPinned ? <PinOff /> : <Pin />}
             {isPinned ? 'Unpin' : 'Pin'}
           </DropdownMenuItem>
         )}
@@ -390,7 +390,7 @@ export function ContextMenu({
               onClose()
             }}
           >
-            <SquareArrowUpRight />
+            <ArrowUpRight />
             {openInNewTabLabel}
           </DropdownMenuItem>
         )}
