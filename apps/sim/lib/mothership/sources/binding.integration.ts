@@ -873,6 +873,20 @@ describe('refreshing one document', () => {
     expect(await observations()).toEqual([])
   })
 
+  it('takes away a document once it is gone though the answer to its first save was lost', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(mine)
+    memory.lose = ({ action }) => action === 'save'
+    await refresh()
+    memory.lose = undefined
+    expect(Object.keys(memory.readableBy(mine.token))).toEqual([issue.id])
+    linear.issues = []
+    await refresh()
+    expect(memory.readableBy(mine.token)).toEqual({})
+  })
+
   it("keeps a Linear issue's key when a tool's result about it leaves its address out", async () => {
     const mine = await bind(ada, 'linear')
     linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })

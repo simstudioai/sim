@@ -65,6 +65,8 @@ export class FakeMemory {
   refuse?: (item: SourceItem) => boolean
   /** Leaves the items this picks out of its answer, taking nothing of them. */
   omit?: (item: SourceItem) => boolean
+  /** Takes a request holding an item this picks, then answers as if it failed: the answer is lost. */
+  lose?: (item: SourceItem) => boolean
   requests: SourceBatchInput[] = []
   /** Why requests broke the contract. A suite expects none. */
   invalid: string[] = []
@@ -100,6 +102,8 @@ export class FakeMemory {
                 ? 'refused'
                 : this.take(input.organizationId, item),
         }))
+      if (input.items.some((item) => this.lose?.(item)))
+        return void response.writeHead(503).end('{}')
       response
         .writeHead(200, { 'content-type': 'application/json' })
         .end(JSON.stringify({ results }))
@@ -117,6 +121,7 @@ export class FakeMemory {
     this.reject = undefined
     this.refuse = undefined
     this.omit = undefined
+    this.lose = undefined
     this.organizationId = undefined
     this.requests = []
     this.invalid = []

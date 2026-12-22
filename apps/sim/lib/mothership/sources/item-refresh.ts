@@ -713,6 +713,17 @@ export async function saveDocument(
       ...partId(externalId, part),
       observedAt,
     })
+  /**
+   * The memory may hold what is sent before its answer is back, or when none comes: kept on record
+   * first, so that the document's removal goes when it does, whatever became of this save.
+   */
+  if (parts.length > row.deliveredParts)
+    await db
+      .update(assistantSourceItem)
+      .set({
+        deliveredParts: sql`greatest(${assistantSourceItem.deliveredParts}, ${parts.length})`,
+      })
+      .where(eq(assistantSourceItem.id, row.id))
   const size = perRequest(parts[0].length + access.join('').length)
   const outcomes: SourceOutcome[] = []
   for (let sent = 0; sent < items.length; sent += size) {
