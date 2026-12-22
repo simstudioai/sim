@@ -17,11 +17,11 @@ const SECRETS: ReadonlyArray<[pattern: RegExp, replacement: string]> = [
   ]),
   /** An authorization header or property: a quoted value whole, else what follows its scheme. */
   [
-    /\b((?:proxy-)?authorization["']?[ \t]*:[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/gi,
+    /\b((?:proxy-)?authorization["']?[ \t]*:[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\\n]|\\.)*`)/gi,
     `$1${REDACTED}`,
   ],
   [
-    /\b((?:proxy-)?authorization["']?[ \t]*:[ \t]*(?:[a-z]+[ \t]+)?)(?:\[REDACTED\]|[^\s"',}\]]+)/gi,
+    /\b((?:proxy-)?authorization["']?[ \t]*:[ \t]*(?:[a-z]+[ \t]+)?)(?:\[REDACTED\]|\S+?(?=["'`,}\]]{0,3}(?:\s|$)))/gi,
     `$1${REDACTED}`,
   ],
   /** A variable that names its value a secret, as in a pasted `.env` file. */
@@ -44,11 +44,20 @@ const SECRETS: ReadonlyArray<[pattern: RegExp, replacement: string]> = [
   ],
   /** A quoted key, as in JSON or YAML: `"token": "…"`. */
   [
-    /((["'])(?=[a-z0-9_-]*(?:password|passwd|secret|token|api[_-]?key|private[_-]?key|access[_-]?key|credentials?))[a-z0-9_-]+\2[ \t]*:[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s,}\]]+)/gi,
+    /((["'])(?=[a-z0-9_-]*(?:password|passwd|secret|token|api[_-]?key|private[_-]?key|access[_-]?key|credentials?))[a-z0-9_-]+\2[ \t]*:[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\[REDACTED\]|[^\s,}\]]+)/gi,
     `$1${REDACTED}`,
   ],
   [
-    /\b((?:password|passwd|pwd|token|secret|api[ _-]?key|access[ _-]?token|client[ _-]?secret)["']?[ \t]*(?:=(?![=>])|:)[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\[REDACTED\]|[^\s"'&,}\]]+)/gi,
+    /\b((?:password|passwd|pwd|api[ _-]?key|access[ _-]?token|client[ _-]?secret)(?:\*\*|__)?["']?[ \t]*(?:=(?![=>])|:)(?:\*\*|__)?[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\[REDACTED\]|[^\s"'&]+?(?=[,}\]]{0,3}(?:[\s"'&]|$)))/gi,
+    `$1${REDACTED}`,
+  ],
+  /**
+   * A bare `token` or `secret`, which also start titles and sentences ("Token: expiry handling"),
+   * so an unquoted value counts only where it looks like one: a digit among six or more
+   * characters, or twenty or more.
+   */
+  [
+    /\b((?:token|secret)(?:\*\*|__)?["']?[ \t]*(?:=(?![=>])|:)(?:\*\*|__)?[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\[REDACTED\]|(?=[^\s"'&,}\]]*\d)[^\s"'&,}\]]{6,}|[^\s"'&,}\]]{20,})/gi,
     `$1${REDACTED}`,
   ],
   /**

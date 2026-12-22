@@ -38,7 +38,14 @@ describe('withoutSecrets', () => {
       'curl -H "Authorization: Basic dXNlcjpwYXNz" x',
       'curl -H "Authorization: Basic [REDACTED]" x',
     ],
-    ['token = abc', 'token = [REDACTED]'],
+    ['token = s3cr3t-value', 'token = [REDACTED]'],
+    ['**Token:** abc123', '**Token:** [REDACTED]'],
+    /** A value is taken whole, its closing quote or bracket given back. */
+    ['Authorization: Token token="abc123secret"', 'Authorization: Token [REDACTED]"'],
+    ['password: Xy7]Lk9,Qm2', 'password: [REDACTED]'],
+    ['{password: abc}', '{password: [REDACTED]}'],
+    ['password: abc, next: 1', 'password: [REDACTED], next: 1'],
+    ['Authorization: `Bearer abc123secret`', 'Authorization: [REDACTED]'],
     ['secret: hunter2', 'secret: [REDACTED]'],
     ['xapp-1-A0123456789-0123456789-abcdef', '[REDACTED]'],
     /** Temporary AWS keys, as well as long-term ones. */
@@ -61,6 +68,10 @@ describe('withoutSecrets', () => {
     'sortKey=name',
     'tokens: 5',
     'a secret recipe',
+    'Token: expiry handling',
+    'Output token: 1,024',
+    'function f(token: string) {}',
+    'The secret: always test first',
     'if (refreshToken === null) return',
     'tokens.map(accessToken => accessToken.length)',
     'if (API_KEY == null) return',
@@ -83,6 +94,17 @@ describe('withoutSecrets', () => {
     const startedAt = performance.now()
     expect(withoutSecrets(text)).toBe(text)
     expect(performance.now() - startedAt).toBeLessThan(1_000)
+  })
+
+  it('takes time in proportion to a long value of closing brackets', () => {
+    for (const text of [
+      `password: a${']'.repeat(200_000)}x`,
+      `Authorization: ${'a]'.repeat(200_000)}`,
+    ]) {
+      const startedAt = performance.now()
+      withoutSecrets(text)
+      expect(performance.now() - startedAt).toBeLessThan(1_000)
+    }
   })
 
   it('takes time in proportion to an unclosed quoted value of escapes', () => {
