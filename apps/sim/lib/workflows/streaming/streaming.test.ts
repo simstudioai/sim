@@ -1,3 +1,4 @@
+import { createLogger } from '@sim/logger'
 import { loggerMock } from '@sim/testing'
 import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
@@ -342,7 +343,7 @@ describe('createStreamingResponse', () => {
 
   it('logs a run failure the execution already logged only once, not again as a stream error', async () => {
     const runFailure = new Error('Block failed')
-    logFailureOnce(loggerMock.createLogger('ExecutionCore'), 'Execution failed', runFailure, {
+    logFailureOnce(createLogger('ExecutionCore'), 'Execution failed', runFailure, {
       executionId: 'execution-logged',
     })
     const stream = await createStreamingResponse({
