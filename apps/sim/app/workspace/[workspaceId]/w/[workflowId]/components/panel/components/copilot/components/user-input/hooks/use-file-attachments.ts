@@ -55,16 +55,6 @@ function revokePreviewUrl(previewUrl?: string): void {
 }
 
 /**
- * File size units for formatting
- */
-const FILE_SIZE_UNITS = ['Bytes', 'KB', 'MB', 'GB'] as const
-
-/**
- * Kilobyte multiplier
- */
-const KILOBYTE = 1024
-
-/**
  * Attached file structure
  */
 export interface AttachedFile {
@@ -132,17 +122,6 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
       uploadControllers.clear()
       attachedFilesRef.current.forEach((f) => revokePreviewUrl(f.previewUrl))
     }
-  }, [])
-
-  /**
-   * Formats file size in bytes to human-readable format
-   * @param bytes - File size in bytes
-   * @returns Formatted string (e.g., "2.5 MB")
-   */
-  const formatFileSize = useCallback((bytes: number) => {
-    if (bytes === 0) return '0 Bytes'
-    const i = Math.floor(Math.log(bytes) / Math.log(KILOBYTE))
-    return `${Math.round((bytes / KILOBYTE ** i) * 100) / 100} ${FILE_SIZE_UNITS[i]}`
   }, [])
 
   /**
@@ -360,7 +339,6 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
     fileInputRef,
 
     // Operations
-    formatFileSize,
     getFileIconType,
     handleFileSelect,
     handleFileChange,

@@ -756,10 +756,7 @@ function FilesContent() {
                 pinned,
               },
               size: {
-                label:
-                  totalSize > 0
-                    ? formatFileSize(totalSize, { includeBytes: true })
-                    : EMPTY_CELL_PLACEHOLDER,
+                label: totalSize > 0 ? formatFileSize(totalSize) : EMPTY_CELL_PLACEHOLDER,
               },
               type: {
                 icon: FOLDER_ICON,
@@ -795,7 +792,7 @@ function FilesContent() {
               pinned,
             },
             size: {
-              label: formatFileSize(file.size, { includeBytes: true }),
+              label: formatFileSize(file.size),
             },
             type: {
               icon: <Icon className='size-[14px]' />,

@@ -23,7 +23,7 @@ export async function resolveDocumentRender<T>(
       )
     }
     if (isPayloadSizeLimitError(error)) {
-      const limit = formatFileSize(options.maxBytes, { includeBytes: true })
+      const limit = formatFileSize(options.maxBytes)
       throw new OrchestrationError(
         'payload_too_large',
         options.tooLargeMessage?.(limit) ??

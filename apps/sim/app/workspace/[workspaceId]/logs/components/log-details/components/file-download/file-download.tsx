@@ -8,7 +8,11 @@ import { contractUrl } from '@/lib/api/client/request'
 import { downloadWorkflowRunFileContract } from '@/lib/api/contracts/workflows'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { isUserFileWithMetadata } from '@/lib/core/utils/user-file'
-import { extractWorkspaceIdFromExecutionKey, getViewerUrl } from '@/lib/uploads/utils/file'
+import {
+  extractWorkspaceIdFromExecutionKey,
+  formatFileSize,
+  getViewerUrl,
+} from '@/lib/uploads/utils/file'
 import { isRunOutputFileKey } from '@/lib/workflows/executor/run-file-scope'
 
 const logger = createLogger('FileCards')
@@ -44,14 +48,6 @@ interface FileCardProps {
   isExecutionFile?: boolean
   run?: FileRun
   workspaceId?: string
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 B'
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return `${Number.parseFloat((bytes / k ** i).toFixed(1))} ${sizes[i]}`
 }
 
 function FileCard({ file, isExecutionFile = false, run, workspaceId }: FileCardProps) {
