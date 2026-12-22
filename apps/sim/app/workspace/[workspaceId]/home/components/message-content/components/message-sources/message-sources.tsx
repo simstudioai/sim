@@ -14,13 +14,13 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { BookOpen } from '@sim/emcn/icons'
-import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 import { SourceCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-card'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 
 /** The action-row button, matching the copy and vote buttons beside it with room for a count. */
-const BUTTON_CLASSES = `flex h-6 items-center gap-1 rounded-[6px] px-[5px] ${QUIET_TEXT_CLASS} text-caption leading-[18px] transition-colors hover-hover:bg-[var(--surface-hover)] focus-visible:outline-hidden data-[state=open]:bg-[var(--surface-active)] data-[state=open]:hover-hover:bg-[var(--surface-active)]`
+const BUTTON_CLASSES =
+  'flex h-[26px] items-center gap-1 rounded-[6px] px-1.5 text-[var(--text-icon)] text-caption transition-colors hover-hover:bg-[var(--surface-hover)] focus-visible:outline-hidden data-[state=open]:bg-[var(--surface-active)] data-[state=open]:hover-hover:bg-[var(--surface-active)]'
 
 interface MessageSourcesProps {
   sources: readonly SourceTagData[]

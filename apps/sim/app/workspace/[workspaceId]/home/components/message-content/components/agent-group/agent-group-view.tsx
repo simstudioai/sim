@@ -1,9 +1,8 @@
 'use client'
 
-import { type ComponentType, Fragment, type ReactNode, useState } from 'react'
-import { cn } from '@sim/emcn'
-import { ActivityTextColumn, QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
-import { InlineNotice } from '@/components/ui/inline-notice'
+import { type ComponentType, type ReactNode, useState } from 'react'
+import { ActivityTextColumn } from '@/components/ui/activity-status'
+import { ThinkingLoader } from '@/components/ui/thinking-loader'
 import { isBrowserAgentAvailable } from '@/lib/browser-agent/transport'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { readCallActivity } from '@/lib/mothership/tools/activity'
@@ -38,7 +37,10 @@ import {
   getActivityAttentionKey,
   needsToolInput,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-interactions'
-import { isToolDone } from '@/app/workspace/[workspaceId]/home/components/message-content/utils'
+import {
+  getAgentIcon,
+  isToolDone,
+} from '@/app/workspace/[workspaceId]/home/components/message-content/utils'
 import { type ToolCallData, ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
 import { useSmoothText } from '@/hooks/use-smooth-text'
 
@@ -120,6 +122,7 @@ export function AgentGroupView({
   standaloneToolIds,
   reviewedToolIds,
 }: AgentGroupViewProps) {
+  const AgentIcon = getAgentIcon(agentName)
   const isMainAgent = agentName === 'mothership'
   const tools = isMainAgent ? [] : collectGroupTools(items)
   const statusTool = getActivityStatusTool(tools)
@@ -205,8 +208,14 @@ export function AgentGroupView({
    */
   const inProgress =
     isLaneLive || (isWorking && statusTool !== undefined && !isToolDone(statusTool.status))
-  /** Only the browser's lane is marked, by the page it is on. */
-  const agentIcon = agentName === 'browser' ? <BrowserAgentIcon items={items} /> : undefined
+  const agentIcon =
+    headerActive && !statusTool ? (
+      <ThinkingLoader size={14} startVariant='corners' />
+    ) : agentName === 'browser' ? (
+      <BrowserAgentIcon items={items} />
+    ) : (
+      <AgentIcon className='size-full' />
+    )
 
   const meaningfulItems = items.filter(hasAgentGroupItemContent)
   if (meaningfulItems.length === 0 && !error) return null
@@ -263,14 +272,13 @@ export function AgentGroupView({
       )
     }
     if (!item.content.trim()) return null
-    const narration = (
-      <NarrationText content={item.content} isStreaming={isStreaming && idx === items.length - 1} />
-    )
-    /** Only the browser's lane has a header icon, so only its narration sits in the text column. */
-    return agentIcon ? (
-      <ActivityTextColumn key={`text-${idx}`}>{narration}</ActivityTextColumn>
-    ) : (
-      <Fragment key={`text-${idx}`}>{narration}</Fragment>
+    return (
+      <ActivityTextColumn key={`text-${idx}`}>
+        <NarrationText
+          content={item.content}
+          isStreaming={isStreaming && idx === items.length - 1}
+        />
+      </ActivityTextColumn>
     )
   }
 
@@ -334,7 +342,11 @@ export function AgentGroupView({
           {activity}
         </ActivityStream>
       )}
-      {error && <InlineNotice intent='danger' message={error} />}
+      {error && (
+        <ActivityTextColumn>
+          <p className='text-caption text-[var(--text-tertiary)]'>{error}</p>
+        </ActivityTextColumn>
+      )}
       {activeBrowserTakeover && (
         <div key={activeBrowserTakeover.id} className='animate-stream-fade-in'>
           {renderBrowserTakeover?.(activeBrowserTakeover.reason)}
@@ -359,7 +371,7 @@ function NarrationText({ content, isStreaming }: NarrationTextProps) {
   const revealed = useSmoothText(content, isStreaming)
 
   return (
-    <span className={cn('text-sm leading-5', QUIET_TEXT_CLASS)}>
+    <span className='text-base leading-5 text-[var(--text-tertiary)]'>
       {renderInlineMarkdown(revealed.trim())}
     </span>
   )

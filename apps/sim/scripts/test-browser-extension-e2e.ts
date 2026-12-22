@@ -1830,7 +1830,7 @@ try {
           if (!strip) throw new Error('Missing attachment strip')
           return { height: strip.clientHeight, contentHeight: strip.scrollHeight }
         })
-      assert(geometry.contentHeight > 62, 'The fixture did not exercise multiple attachment rows')
+      assert(geometry.contentHeight > 102, 'The fixture did not exercise multiple attachment rows')
       assert(
         geometry.contentHeight <= geometry.height + 1,
         'Desktop attachments require nested scrolling'
@@ -1861,8 +1861,8 @@ try {
           })
         assert.equal(
           touchGeometry.usableHeight,
-          62,
-          'Two 30px attachment rows and their gap must fit on touch'
+          102,
+          'Two 48px attachment rows and their gap must fit on touch'
         )
         assert(
           touchGeometry.contentHeight > touchGeometry.height,
@@ -2751,7 +2751,7 @@ try {
         ['organization-new', `/extension/o/${organizationId}`, 'Ask Sim', 'Send'],
       ] as const) {
         await navigate(`${base.origin}${path}`)
-        await setPanelViewport(320, 560)
+        await setPanelViewport(320, 844)
         await capture('shortcut')
         for (const filename of names) await attachFile(filename)
         const geometry = await attachments()
@@ -2761,13 +2761,13 @@ try {
             if (!strip) throw new Error('Missing attachment strip')
             return { height: strip.clientHeight, contentHeight: strip.scrollHeight }
           })
-        assert(geometry.contentHeight > 560, 'The fixture did not exceed the panel height')
+        assert(geometry.contentHeight > 844, 'The fixture did not exceed the panel height')
         assert(
           geometry.contentHeight <= geometry.height + 1,
           'Desktop attachments gained nested scrolling'
         )
         await shell.bringToFront()
-        await shell.mouse.move(160, 480)
+        await shell.mouse.move(160, 760)
         await expect
           .poll(() =>
             attachments()
@@ -3116,9 +3116,7 @@ try {
         assert.equal(chat.workspace_id, null)
         assert.equal(toRecord(chat.config).conversationMode, 'assistant')
         await expect(
-          frame()
-            .locator('[data-quote-role="assistant"]')
-            .getByRole('button', { name: 'Copy message', exact: true })
+          frame().getByRole('button', { name: 'Copy message', exact: true })
         ).toBeVisible({ timeout: 120_000 })
         await screenshot('organization-assistant-response')
       } else await shell.unroute('**/api/mothership/chat')
