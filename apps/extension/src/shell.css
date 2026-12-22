@@ -3,12 +3,14 @@
 @source ".";
 
 @font-face {
-  font-family: "Season Sans";
-  src: url("./SeasonSansUprightsVF.woff2") format("woff2");
-  font-weight: 300 800;
+  font-family: "Geist";
+  src: url("./geist.woff2") format("woff2");
+  font-weight: 100 900;
   font-display: block;
 }
 
+/* The web app sets these on <body> through next/font; the side panel shell sets them here. */
 :root {
-  --font-season: "Season Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-geist: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }

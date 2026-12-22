@@ -1230,8 +1230,8 @@ try {
             })
             assert(dimensions.scroll <= dimensions.width + 1, `Horizontal overflow at ${width}px`)
             assert(
-              /season/i.test(dimensions.font),
-              `Season font is not applied in ${surface === shell ? 'shell' : 'app'}: ${dimensions.font}`
+              /geist/i.test(dimensions.font),
+              `Geist font is not applied in ${surface === shell ? 'shell' : 'app'}: ${dimensions.font}`
             )
           }
           await expect(attachments()).toHaveCount(0)
