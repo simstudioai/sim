@@ -1,4 +1,4 @@
-import { Children, isValidElement, type ReactNode } from 'react'
+import { Children, isValidElement, type ReactNode, useId } from 'react'
 import { cn } from '../../lib/cn'
 import { ActivityRow } from '../activity-row/activity-row'
 
@@ -37,6 +37,7 @@ export function Section({
   rows,
   children,
 }: SectionProps) {
+  const headingId = useId()
   const entries = Children.toArray(children)
   const isList =
     rows ?? entries.some((entry) => isValidElement(entry) && entry.type === ActivityRow)
@@ -58,14 +59,16 @@ export function Section({
     )
 
   return (
-    <section aria-label={label} className='@container/section flex min-w-0 flex-col gap-2'>
+    <section aria-labelledby={headingId} className='@container/section flex min-w-0 flex-col gap-2'>
       <div
         className={cn(
           'flex items-center gap-0.5 pl-2 text-[var(--text-muted)]',
           size === 'sm' ? 'h-[18px] text-caption leading-[18px]' : 'h-5 text-sm'
         )}
       >
-        <h2 className='m-0 min-w-0 flex-1 truncate font-normal text-inherit'>{label}</h2>
+        <h2 id={headingId} className='m-0 min-w-0 flex-1 truncate font-normal text-inherit'>
+          {label}
+        </h2>
         {actions != null && (
           <div className={cn('flex items-center', size === 'sm' ? 'gap-0.5' : 'gap-2')}>
             {actions}
