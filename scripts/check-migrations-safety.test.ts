@@ -339,6 +339,7 @@ describe('migration safety audit', () => {
       'pg_constraint',
     ],
     ['CREATE TYPE', "CREATE TYPE \"job_kind\" AS ENUM ('a', 'b');", 'pg_type'],
+    ['CREATE DOMAIN', 'CREATE DOMAIN "job_slug" AS text CHECK (VALUE <> \'\');', 'pg_type'],
     [
       'CREATE TYPE in a DO block whose existence check guards something else',
       "DO $$ BEGIN\n  IF to_regclass('jobs') IS NULL THEN\n    RAISE NOTICE 'no jobs';\n  END IF;\n  CREATE TYPE \"job_kind\" AS ENUM ('a');\nEND $$;",
@@ -413,6 +414,7 @@ describe('migration safety audit', () => {
       'DO $$ BEGIN\n  IF NOT EXISTS (\n    SELECT 1 FROM pg_constraint WHERE conname = \'jobs_user_id_fk\' AND conrelid = \'jobs\'::regclass\n  ) THEN\n    ALTER TABLE "jobs" ADD CONSTRAINT "jobs_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id");\n  END IF;\nEND $$',
       'DO $$ BEGIN\n  CREATE TYPE "job_kind" AS ENUM (\'a\');\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$',
       "DO $$ BEGIN\n  IF to_regtype('job_state') IS NULL THEN\n    CREATE TYPE \"job_state\" AS ENUM ('open');\n  END IF;\nEND $$",
+      "DO $$ BEGIN\n  IF to_regtype('job_size') IS NULL THEN\n    IF to_regclass('jobs') IS NULL THEN\n      RAISE NOTICE 'no jobs';\n    END IF;\n    CREATE TYPE \"job_size\" AS ENUM ('s');\n  END IF;\nEND $$",
       'ALTER TYPE "job_kind" ADD VALUE IF NOT EXISTS \'b\'',
       'ALTER TABLE "jobs" ADD COLUMN IF NOT EXISTS "note" text',
       'CREATE INDEX IF NOT EXISTS "jobs_kind_idx" ON "jobs" USING btree ("kind")',

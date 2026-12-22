@@ -424,7 +424,8 @@ interface ReplayRule {
 }
 
 /** Kinds of object a `DROP … IF EXISTS` names; an index is dropped CONCURRENTLY, checked in `classify`. */
-const DROPPABLE = 'TABLE|TYPE|SEQUENCE|SCHEMA|EXTENSION|VIEW|FUNCTION|PROCEDURE|TRIGGER|CONSTRAINT'
+const DROPPABLE =
+  'TABLE|TYPE|DOMAIN|SEQUENCE|SCHEMA|EXTENSION|VIEW|FUNCTION|PROCEDURE|TRIGGER|CONSTRAINT'
 
 const REPLAY_RULES: ReplayRule[] = [
   {
@@ -450,7 +451,7 @@ const REPLAY_RULES: ReplayRule[] = [
     fix: 'Wrap it in a DO block that adds it only IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = ... AND conrelid = ...::regclass), as migration 0541 does.',
   },
   {
-    pattern: new RegExp(String.raw`\bCREATE (TYPE) ${TABLE_NAME}`, 'gi'),
+    pattern: new RegExp(String.raw`\bCREATE (TYPE|DOMAIN) ${TABLE_NAME}`, 'gi'),
     fix: 'Wrap it in a DO block that creates it only IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = ...).',
   },
   {
@@ -509,12 +510,32 @@ function objectKey(s: string, match: RegExpMatchArray): string | null {
   return `${kind} ${qualifiedName(name)} ${table ? qualifiedName(table) : ''}`
 }
 
+/** An `IF` that opens a statement, or the `END IF` that closes one. */
+const IF_BOUNDARY = /(?<=(?:;|\bBEGIN|\bTHEN|\bELSE|\bLOOP) )IF\b|\bEND IF\b/gi
+/** An `IF` whose condition is an existence check, such as `IF NOT EXISTS (SELECT …) THEN`. */
+const GUARDED_IF = /^IF\b[^;]*?(?:\bEXISTS ?\(|\bto_reg\w+ ?\()[^;]*?\bTHEN\b/i
+
 /**
- * An `IF` branch guarded by an existence check (`IF NOT EXISTS (SELECT …) THEN … END IF`,
- * `IF to_regtype(…) IS NULL THEN …`), as a DO block writes one.
+ * A DO block body without the `IF … END IF` branches guarded by an existence check, nested `IF`s
+ * included, since what such a branch creates is skipped when it already exists.
  */
-const GUARDED_BRANCH =
-  /(?<=(?:;|\bBEGIN|\bTHEN|\bELSE|\bLOOP) )IF\b[^;]*?(?:\bEXISTS ?\(|\bto_reg\w+ ?\()[^;]*?\bTHEN\b.*?\bEND IF\b/gi
+function withoutGuardedBranches(s: string): string {
+  const open: { start: number; guarded: boolean }[] = []
+  let kept = ''
+  let from = 0
+  for (const boundary of s.matchAll(IF_BOUNDARY)) {
+    const at = boundary.index ?? 0
+    if (/^IF\b/i.test(boundary[0])) {
+      open.push({ start: at, guarded: GUARDED_IF.test(s.slice(at)) })
+      continue
+    }
+    const branch = open.pop()
+    if (!branch?.guarded || open.some(({ guarded }) => guarded)) continue
+    kept += `${s.slice(from, branch.start)} `
+    from = at + boundary[0].length
+  }
+  return kept + s.slice(from)
+}
 
 const REPLAY_REASON =
   'A COMMIT; in this migration or an earlier new one ends the migration transaction, so a failed run replays this file from the top (see packages/db/scripts/migrate.ts), and this statement fails the second time.'
@@ -530,7 +551,7 @@ function replayMatches(sql: string, dropped: Set<string>): RawMatch[] {
   let s = executableSql(sql).replace(/\s+/g, ' ').trim()
   if (/^DO\b/i.test(s)) {
     if (/\bEXCEPTION WHEN\b/i.test(s)) return []
-    s = s.replace(GUARDED_BRANCH, ' ')
+    s = withoutGuardedBranches(s)
   } else if (/^CREATE (?:OR REPLACE )?(?:FUNCTION|PROCEDURE)\b/i.test(s)) {
     s = s.replace(/\$(\w*)\$[\s\S]*?\$\1\$/g, ' ')
   }
