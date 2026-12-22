@@ -10,10 +10,10 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipSwitch,
-  Label,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useInboxConfig, useToggleInbox } from '@/hooks/queries/inbox'
 
 const INBOX_OPTIONS = [
@@ -70,13 +70,10 @@ export function InboxEnableToggle() {
 
   return (
     <>
-      <div className='flex items-center justify-between'>
-        <div className='flex flex-col gap-1'>
-          <Label>Enable email inbox</Label>
-          <p className='text-caption text-[var(--text-muted)]'>
-            Allow this workspace to receive tasks via email
-          </p>
-        </div>
+      <SettingsRow
+        label='Enable email inbox'
+        description='Allow this workspace to receive tasks via email'
+      >
         <ChipSwitch
           aria-label='Enable email inbox'
           options={INBOX_OPTIONS}
@@ -84,7 +81,7 @@ export function InboxEnableToggle() {
           onChange={(value) => handleToggle(value === 'enabled')}
           disabled={toggleInbox.isPending}
         />
-      </div>
+      </SettingsRow>
 
       <ChipModal
         open={isEnableOpen}

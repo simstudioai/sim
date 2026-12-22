@@ -1,5 +1,6 @@
 import {
   ACCOUNT_SETTINGS_ITEMS,
+  ACCOUNT_SETTINGS_PATH_ALIASES,
   type AccountSettingsSection,
   getSettingsSectionMeta,
   isOrganizationSettingsSectionAvailable,
@@ -63,6 +64,7 @@ export function resolveOrganizationSurfaceSection(
     path,
     items: ORGANIZATION_SURFACE_ACCOUNT_ITEMS,
     defaultSection: null,
+    aliases: ACCOUNT_SETTINGS_PATH_ALIASES,
   })
   return account ? { plane: 'account', section: account } : null
 }

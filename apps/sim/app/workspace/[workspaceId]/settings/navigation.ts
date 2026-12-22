@@ -45,6 +45,10 @@ const SECTION_ALIASES: Readonly<Record<string, SettingsSection>> = {
   /** Verified domains moved into the SSO page. */
   domains: 'sso',
   sessions: 'security',
+  /** Mothership operations moved into Admin's super-user mode. */
+  mothership: 'admin',
+  /** Terminal moved into Desktop. */
+  terminal: 'desktop',
 }
 
 export interface ResolvedSettingsSection {

@@ -5,9 +5,7 @@ import {
   Chip,
   ChipLink,
   Credit,
-  Label,
   OverflowText,
-  Skeleton,
   Switch,
   toast,
   Tooltip,
@@ -62,6 +60,7 @@ import {
 import { UsageLimitField } from '@/app/workspace/[workspaceId]/settings/components/billing/components/usage-limit-field/usage-limit-field'
 import { getSubscriptionPermissions } from '@/app/workspace/[workspaceId]/settings/components/billing/subscription-permissions'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -173,6 +172,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   const sponsored = isOrganizationScope && organizationBillingData?.data.sponsored === true
   const {
     data: sponsorshipData,
+    error: sponsorshipError,
     isPending: isSponsorshipPending,
     isFetching: isSponsorshipFetching,
     refetch: refetchSponsorship,
@@ -533,12 +533,11 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     : 'Explore personal plans'
 
   const weeklyRefreshRow = subscription.isPaid && weeklyRefreshDollars > 0 && (
-    <div className='flex items-center justify-between'>
-      <span className='text-sm text-[var(--text-body)]'>Weekly refresh</span>
+    <SettingsRow label='Weekly refresh'>
       <span className='text-caption text-[var(--text-muted)]'>
         +{formatCreditCost(weeklyRefreshDollars)}
       </span>
-    </div>
+    </SettingsRow>
   )
 
   return (
@@ -595,8 +594,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
       {showOnDemand && (
         <SettingsSection label='Enable on-demand usage'>
-          <div className='flex items-center justify-between'>
-            <Label htmlFor='on-demand-usage'>Allow usage to go past included usage</Label>
+          <SettingsRow htmlFor='on-demand-usage' label='Allow usage to go past included usage'>
             {onDemandLockedOn ? (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
@@ -625,14 +623,13 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 onCheckedChange={handleToggleOnDemand}
               />
             )}
-          </div>
+          </SettingsRow>
         </SettingsSection>
       )}
 
       {!isOrganizationScope && !subscription.isFree && !subscription.isEnterprise && (
         <SettingsSection label='Usage notifications'>
-          <div className='flex items-center justify-between'>
-            <Label htmlFor='usage-notifications'>Email me when I reach 80% usage</Label>
+          <SettingsRow htmlFor='usage-notifications' label='Email me when I reach 80% usage'>
             <Switch
               id='usage-notifications'
               checked={!!billingUsageNotificationsEnabled}
@@ -646,7 +643,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 }
               }}
             />
-          </div>
+          </SettingsRow>
         </SettingsSection>
       )}
 
@@ -658,40 +655,28 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 <SponsorshipSubscriptionRows actions={sponsorshipActions}>
                   {weeklyRefreshRow}
                 </SponsorshipSubscriptionRows>
-              ) : isSponsorshipPending ? (
-                <div className='flex flex-col gap-2'>
-                  <Skeleton className='h-4 w-1/2' />
-                  <Skeleton className='h-4 w-1/3' />
-                </div>
-              ) : (
+              ) : isSponsorshipPending ? null : (
                 // Settled without a sponsorship (an error, or none while the summary still says
                 // sponsored): say so and offer a retry; the sponsored-only controls stay hidden.
-                <div className='flex items-center justify-between'>
-                  <span className='text-caption text-[var(--text-muted)]'>
-                    Couldn't load the sponsorship details
-                  </span>
-                  <Chip disabled={isSponsorshipFetching} onClick={() => void refetchSponsorship()}>
-                    Retry
-                  </Chip>
-                </div>
+                <SettingsQueryErrorState
+                  error={sponsorshipError}
+                  fallback="Couldn't load the sponsorship details"
+                  isRetrying={isSponsorshipFetching}
+                  onRetry={() => void refetchSponsorship()}
+                  variant='inline'
+                />
               ))}
 
             {periodEnd && !sponsored && (
-              <div className='flex items-center justify-between'>
-                <span className='text-sm text-[var(--text-body)]'>
-                  {getPeriodEndLabel(isCancelledAtPeriodEnd, isTrialing)}
-                </span>
+              <SettingsRow label={getPeriodEndLabel(isCancelledAtPeriodEnd, isTrialing)}>
                 <span className='text-caption text-[var(--text-muted)]'>
                   {new Date(periodEnd).toLocaleDateString()}
                 </span>
-              </div>
+              </SettingsRow>
             )}
 
             {isTrialing && !isOrganizationScope && canManageBilling && !isCancelledAtPeriodEnd && (
-              <div className='flex items-center justify-between'>
-                <span className='text-sm text-[var(--text-body)]'>
-                  End the trial and start paying today
-                </span>
+              <SettingsRow label='End the trial and start paying today'>
                 <Chip
                   disabled={endProTrial.isPending}
                   onClick={() =>
@@ -706,7 +691,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 >
                   Start paid plan
                 </Chip>
-              </div>
+              </SettingsRow>
             )}
 
             {!sponsored && weeklyRefreshRow}
@@ -717,10 +702,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 canManage={permissions.canManageEnterprisePayment}
               />
             ) : (
-              <div className='flex items-center justify-between'>
-                <span className='text-sm text-[var(--text-body)]'>
-                  {hasPaymentProblem ? paymentProblemLabel : 'Payment method'}
-                </span>
+              <SettingsRow label={hasPaymentProblem ? paymentProblemLabel : 'Payment method'}>
                 <Chip
                   variant={hasPaymentProblem ? 'primary' : undefined}
                   disabled={!canManageBilling || openBillingPortal.isPending}
@@ -728,14 +710,13 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 >
                   Manage in Stripe
                 </Chip>
-              </div>
+              </SettingsRow>
             )}
 
             {!subscription.isEnterprise && !sponsored && (
-              <div className='flex items-center justify-between'>
-                <span className='text-sm text-[var(--text-body)]'>
-                  {isCancelledAtPeriodEnd ? 'Subscription canceled' : 'Cancel subscription'}
-                </span>
+              <SettingsRow
+                label={isCancelledAtPeriodEnd ? 'Subscription canceled' : 'Cancel subscription'}
+              >
                 {isCancelledAtPeriodEnd ? (
                   <Chip disabled={!canManageBilling} onClick={handleRestoreSubscription}>
                     Restore
@@ -749,7 +730,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                     Cancel
                   </Chip>
                 )}
-              </div>
+              </SettingsRow>
             )}
           </div>
         </SettingsSection>

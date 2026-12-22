@@ -11,8 +11,8 @@ import { resolveSettingsSection } from '@/app/workspace/[workspaceId]/settings/n
 const TOP_LEVEL_REDIRECTS: Readonly<Record<string, (workspaceId: string) => string>> = {
   integrations: (workspaceId) => `/workspace/${workspaceId}/integrations`,
   skills: (workspaceId) => `/workspace/${workspaceId}/skills`,
-  /** Cookie preferences moved into General. */
-  privacy: (workspaceId) => `/workspace/${workspaceId}/settings/general?view=privacy`,
+  /** Privacy settings are a section of General. */
+  privacy: (workspaceId) => `/workspace/${workspaceId}/settings/general`,
   'authorized-apps': (workspaceId) =>
     `/workspace/${workspaceId}/settings/general?view=authorized-apps`,
 }

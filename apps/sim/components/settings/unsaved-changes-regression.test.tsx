@@ -252,6 +252,19 @@ function click(text: string) {
   act(() => button.click())
 }
 
+/** Opens a user row's actions menu and picks Impersonate (a no-op while that item is disabled). */
+function impersonateFromMenu(email: string) {
+  const trigger = container.querySelector<HTMLButtonElement>(`[aria-label="${email} actions"]`)
+  if (!trigger) throw new Error('Impersonation rows did not load')
+  act(() => trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((node) =>
+    ['Impersonate', 'Switching...'].includes(node.textContent?.trim() ?? '')
+  )
+  if (!item) throw new Error('Missing Impersonate action')
+  act(() => item.click())
+  act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+}
+
 function expectLeave(allowed: boolean) {
   let left = false
   act(() =>
@@ -914,12 +927,8 @@ it.each(['request', 'cleanup', 'reopened-request', 'reopened-cleanup', 'failed',
       await vi.advanceTimersByTimeAsync(10)
       await flushMicrotasks()
     })
-    const first = container.querySelector<HTMLButtonElement>(
-      '[aria-label="Impersonate a@example.com"]'
-    )
-    if (!first) throw new Error('Impersonation rows did not load')
+    impersonateFromMenu('a@example.com')
     await act(async () => {
-      first.click()
       await vi.advanceTimersByTimeAsync(10)
     })
     if (phase === 'failed') {
@@ -952,12 +961,8 @@ it.each(['request', 'cleanup', 'reopened-request', 'reopened-cleanup', 'failed',
         })
       }
     }
-    const second = container.querySelector<HTMLButtonElement>(
-      '[aria-label="Impersonate b@example.com"]'
-    )
-    if (!second) throw new Error('Impersonation rows did not load')
+    impersonateFromMenu('b@example.com')
     await act(async () => {
-      second.click()
       await vi.advanceTimersByTimeAsync(10)
     })
     const switchFailed = phase === 'failed' || phase === 'rejected'

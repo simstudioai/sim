@@ -1,6 +1,7 @@
 'use client'
 
 import type { OrganizationBillingSummary } from '@/lib/api/contracts/organization'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 interface EnterpriseSeatsSectionProps {
@@ -15,10 +16,9 @@ interface SeatRowProps {
 
 function SeatRow({ label, value }: SeatRowProps) {
   return (
-    <div className='flex items-center justify-between gap-3'>
-      <span className='text-sm text-[var(--text-body)]'>{label}</span>
+    <SettingsRow label={label}>
       <span className='text-caption text-[var(--text-muted)]'>{value}</span>
-    </div>
+    </SettingsRow>
   )
 }
 

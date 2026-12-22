@@ -23,9 +23,8 @@ import {
   Label,
   useCopyToClipboard,
 } from '@sim/emcn'
-import { ArrowLeft, Check, Clipboard, Plus, Server } from '@sim/emcn/icons'
+import { ArrowLeft, Check, Plus, Server } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { McpIcon } from '@/components/icons'
@@ -40,8 +39,14 @@ import {
   serverTabUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { CreateApiKeyModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsField,
+  SettingsRow,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
@@ -87,7 +92,10 @@ function ServerDetailView({
   onDelete,
   isDeleting,
 }: ServerDetailViewProps) {
-  const { data, isLoading, error } = useWorkflowMcpServer(workspaceId, serverId)
+  const { data, isLoading, isFetching, error, refetch } = useWorkflowMcpServer(
+    workspaceId,
+    serverId
+  )
   const { data: deployedWorkflows = [], isLoading: isLoadingWorkflows } =
     useDeployedWorkflows(workspaceId)
   const deleteToolMutation = useDeleteWorkflowMcpTool()
@@ -376,13 +384,20 @@ function ServerDetailView({
   )
 
   if (isLoading) {
-    return <SettingsPanel back={{ text: 'MCP servers', icon: ArrowLeft, onSelect: onBack }} />
+    return (
+      <SettingsPanel back={{ text: 'Published MCP servers', icon: ArrowLeft, onSelect: onBack }} />
+    )
   }
 
   if (error || !data) {
     return (
-      <SettingsPanel back={{ text: 'MCP servers', icon: ArrowLeft, onSelect: onBack }}>
-        <SettingsEmptyState>Failed to load server details</SettingsEmptyState>
+      <SettingsPanel back={{ text: 'Published MCP servers', icon: ArrowLeft, onSelect: onBack }}>
+        <SettingsQueryErrorState
+          error={error}
+          fallback='Failed to load server details'
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+        />
       </SettingsPanel>
     )
   }
@@ -392,7 +407,7 @@ function ServerDetailView({
   return (
     <>
       <SettingsPanel
-        back={{ text: 'MCP servers', icon: ArrowLeft, onSelect: onBack }}
+        back={{ text: 'Published MCP servers', icon: ArrowLeft, onSelect: onBack }}
         title={server.name}
         actions={
           canManage
@@ -490,12 +505,7 @@ function ServerDetailView({
                   {mcpServerUrl}
                 </SettingsField>
 
-                <div>
-                  <div className='mb-[6.5px] flex items-center justify-between'>
-                    <span className='block pl-0.5 text-caption text-[var(--text-muted)]'>
-                      MCP Client
-                    </span>
-                  </div>
+                <SettingsField label='MCP client'>
                   <ChipButtonGroup
                     value={activeConfigTab}
                     onValueChange={(v) => setActiveConfigTab(v as McpClientType)}
@@ -507,7 +517,7 @@ function ServerDetailView({
                     <ChipButtonGroupItem value='vscode'>VS Code</ChipButtonGroupItem>
                     <ChipButtonGroupItem value='sim'>Sim</ChipButtonGroupItem>
                   </ChipButtonGroup>
-                </div>
+                </SettingsField>
 
                 {activeConfigTab === 'sim' ? (
                   <div className='rounded-2xl bg-[var(--surface-5)] px-4 py-2.5'>
@@ -567,25 +577,12 @@ function ServerDetailView({
                     </div>
                   </div>
                 ) : (
-                  <div>
-                    <div className='mb-[6.5px] flex items-center justify-between'>
-                      <span className='block pl-0.5 text-sm text-[var(--text-primary)]'>
-                        Configuration
-                      </span>
-                      <Button
-                        variant='ghost'
-                        aria-label={copiedConfig ? 'Configuration copied' : 'Copy configuration'}
-                        onClick={() => handleCopyConfig(server.isPublic, server.name)}
-                        iconPadding='md'
-                        className='-my-1.5'
-                      >
-                        {copiedConfig ? (
-                          <Check className='size-[14px]' />
-                        ) : (
-                          <Clipboard className='size-[14px]' />
-                        )}
-                      </Button>
-                    </div>
+                  <div className='flex flex-col gap-2'>
+                    <SettingsRow label='Configuration'>
+                      <Chip onClick={() => handleCopyConfig(server.isPublic, server.name)}>
+                        {copiedConfig ? 'Copied' : 'Copy'}
+                      </Chip>
+                    </SettingsRow>
                     <div className='relative'>
                       <Code.Viewer
                         code={getConfigSnippet(activeConfigTab, server.isPublic, server.name)}
@@ -896,7 +893,14 @@ export function WorkflowMcpServers() {
   const workspacePermissions = useUserPermissionsContext()
   const canAdmin = canMutateWorkspaceSettingsSection('workflow-mcp-servers', workspacePermissions)
 
-  const { data: servers = [], isLoading, error } = useWorkflowMcpServers(workspaceId)
+  const {
+    data: serversData,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useWorkflowMcpServers(workspaceId)
+  const servers = serversData ?? []
   const { data: deployedWorkflows = [] } = useDeployedWorkflows(workspaceId)
   const deleteServerMutation = useDeleteWorkflowMcpServer()
 
@@ -1029,10 +1033,13 @@ export function WorkflowMcpServers() {
         actions={actions}
       >
         <div className='min-h-0 flex-1'>
-          {error ? (
-            <SettingsEmptyState>
-              {getErrorMessage(error, 'Failed to load MCP servers')}
-            </SettingsEmptyState>
+          {error && serversData === undefined ? (
+            <SettingsQueryErrorState
+              error={error}
+              fallback='Failed to load MCP servers'
+              isRetrying={isFetching}
+              onRetry={() => void refetch()}
+            />
           ) : isLoading ? null : showNoResults ? (
             <SettingsEmptyState variant='inline'>
               No servers found matching "{searchTerm}"

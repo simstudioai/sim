@@ -8,12 +8,14 @@ import type {
   DesktopPreferences,
   DesktopZoomPercent,
 } from '@sim/desktop-bridge'
-import { Chip, ChipConfirmModal, Label, Switch, toast } from '@sim/emcn'
+import { Chip, ChipConfirmModal, Switch, toast } from '@sim/emcn'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { getDesktopBridge } from '@/lib/desktop'
 import { AppearanceThemeSelect } from '@/app/workspace/[workspaceId]/settings/components/appearance-theme-select'
 import { PasswordsView } from '@/app/workspace/[workspaceId]/settings/components/browser/components/passwords-view/passwords-view'
 import { DefaultZoomSelect } from '@/app/workspace/[workspaceId]/settings/components/default-zoom-select'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
@@ -179,81 +181,77 @@ export function Browser() {
       <SettingsPanel actions={actions}>
         <SettingsSection label='General'>
           <div className='flex flex-col gap-3'>
-            <div className='flex items-center justify-between'>
-              <Label htmlFor='browser-enabled'>Let Chat browse the web</Label>
+            <SettingsRow htmlFor='browser-enabled' label='Let Chat browse the web'>
               <Switch
                 id='browser-enabled'
                 checked={enabled}
                 disabled={togglePending}
                 onCheckedChange={(checked) => void setEnabled(checked)}
               />
-            </div>
+            </SettingsRow>
 
             {supportsSearchSuggestions && (
-              <div className='flex items-center justify-between gap-4'>
-                <div className='flex min-w-0 flex-col gap-1'>
-                  <Label htmlFor='browser-search-suggestions'>Search suggestions</Label>
-                  <p className='text-caption text-[var(--text-muted)]'>
-                    Send address-bar typing to Google for live completions
-                  </p>
-                </div>
+              <SettingsRow
+                htmlFor='browser-search-suggestions'
+                label='Search suggestions'
+                description='Send address-bar typing to Google for live completions'
+              >
                 <Switch
                   id='browser-search-suggestions'
                   checked={preferences.browserSearchSuggestionsEnabled ?? true}
                   disabled={searchSuggestionsPending}
                   onCheckedChange={(checked) => void setSearchSuggestionsEnabled(checked)}
                 />
-              </div>
+              </SettingsRow>
             )}
 
-            <div className='flex items-center justify-between gap-4'>
-              <Label>Theme</Label>
+            <SettingsRow label='Theme'>
               <AppearanceThemeSelect
                 ariaLabel='Browser theme'
                 value={preferences.browserTheme}
                 disabled={themePending}
                 onChange={(theme) => void setTheme(theme)}
               />
-            </div>
+            </SettingsRow>
 
-            <div className='flex items-center justify-between gap-4'>
-              <Label>Default zoom</Label>
+            <SettingsRow label='Default zoom'>
               <DefaultZoomSelect
                 value={preferences.browserDefaultZoom}
                 onChange={(zoom) => void setDefaultZoom(zoom)}
                 disabled={zoomPending}
               />
-            </div>
+            </SettingsRow>
 
-            <div className='flex items-center justify-between gap-4'>
-              <div className='flex min-w-0 flex-col gap-1'>
-                <Label>Download location</Label>
-                <p
-                  className='max-w-[520px] truncate text-caption text-[var(--text-muted)]'
-                  title={preferences.browserDownloadDirectory}
-                >
+            <SettingsRow
+              label='Download location'
+              description={
+                <span className='block truncate' title={preferences.browserDownloadDirectory}>
                   {preferences.browserDownloadDirectory}
-                </p>
-              </div>
+                </span>
+              }
+            >
               <Chip
                 disabled={downloadDirectoryPending}
                 onClick={() => void chooseDownloadDirectory()}
               >
                 {downloadDirectoryPending ? 'Choosing...' : 'Change'}
               </Chip>
-            </div>
+            </SettingsRow>
           </div>
         </SettingsSection>
 
         <SettingsSection label='Browsing data'>
           <div className='flex flex-col gap-3'>
             {DATA_ROWS.map((row) => (
-              <div key={row.kind} className='flex items-center justify-between'>
-                <Label>{row.label}</Label>
-                <Chip disabled={clearPending} onClick={() => setConfirming(row)}>
+              <SettingsRow key={row.kind} label={row.label}>
+                <Chip
+                  disabled={clearPending}
+                  onClick={() => setConfirming(row)}
+                  className={DESTRUCTIVE_HOVER_CLASS}
+                >
                   {row.action}
                 </Chip>
-              </div>
+              </SettingsRow>
             ))}
           </div>
         </SettingsSection>

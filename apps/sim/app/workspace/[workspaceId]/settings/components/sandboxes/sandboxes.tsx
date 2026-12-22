@@ -31,7 +31,10 @@ import {
   type SandboxDraft,
   toSubmittedLines,
 } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/utils'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
@@ -54,7 +57,7 @@ export function Sandboxes() {
     ...sandboxIdUrlKeys,
   })
 
-  const { data, isLoading, error } = useSandboxes(workspaceId)
+  const { data, isLoading, isFetching, error, refetch } = useSandboxes(workspaceId)
   const createSandbox = useCreateSandbox()
   const updateSandbox = useUpdateSandbox()
   const deleteSandbox = useDeleteSandbox()
@@ -226,19 +229,18 @@ export function Sandboxes() {
   }, [sandboxes, searchTerm])
 
   if (isLoading) {
-    return (
-      <SettingsPanel>
-        <SettingsEmptyState>Loading sandboxes...</SettingsEmptyState>
-      </SettingsPanel>
-    )
+    return <SettingsPanel />
   }
 
   if (error && data === undefined) {
     return (
       <SettingsPanel>
-        <SettingsEmptyState>
-          {getErrorMessage(error, 'Failed to load sandboxes')}
-        </SettingsEmptyState>
+        <SettingsQueryErrorState
+          error={error}
+          fallback='Failed to load sandboxes'
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+        />
       </SettingsPanel>
     )
   }

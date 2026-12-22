@@ -1,32 +1,22 @@
 'use client'
 
 import { useMemo } from 'react'
-import { ActivityRow, Badge, ChipDropdown, ChipInput, Search } from '@sim/emcn'
+import { ActivityRow, Badge } from '@sim/emcn'
 import { Paperclip } from '@sim/emcn/icons'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import {
-  type InboxStatusFilter,
   inboxTaskParsers,
   inboxTaskUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/components/inbox/search-params'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { useInboxConfig, useInboxTasks } from '@/hooks/queries/inbox'
-import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
-
-const STATUS_OPTIONS = [
-  { value: 'all', label: 'All statuses' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'processing', label: 'Processing' },
-  { value: 'received', label: 'Received' },
-  { value: 'failed', label: 'Failed' },
-  { value: 'rejected', label: 'Rejected' },
-] as const
-
-type StatusFilter = InboxStatusFilter
 
 const STATUS_BADGES: Record<
   string,
@@ -43,22 +33,19 @@ export function InboxTaskList() {
   const params = useParams()
   const workspaceId = params.workspaceId as string
 
-  const [{ status: statusFilter, search: searchTerm }, setInboxFilters] = useQueryStates(
+  const [{ status: statusFilter, search: searchTerm }] = useQueryStates(
     inboxTaskParsers,
     inboxTaskUrlKeys
   )
 
-  /**
-   * The input is controlled directly by the instant nuqs value; only the URL
-   * write is debounced. Filtering below is cheap in-memory over the loaded
-   * tasks, so it reads the instant value too.
-   */
-  const setSearchTerm = useDebouncedSearchSetter((value, options) =>
-    setInboxFilters({ search: value }, options)
-  )
-
   const { data: config } = useInboxConfig(workspaceId)
-  const { data: tasksData, isLoading } = useInboxTasks(workspaceId, {
+  const {
+    data: tasksData,
+    isLoading,
+    error,
+    isFetching,
+    refetch,
+  } = useInboxTasks(workspaceId, {
     status: statusFilter,
   })
 
@@ -74,104 +61,91 @@ export function InboxTaskList() {
     )
   }, [tasksData?.tasks, searchTerm])
 
+  if (isLoading) return null
+  if (error && tasksData === undefined) {
+    return (
+      <SettingsQueryErrorState
+        error={error}
+        fallback='Failed to load email tasks'
+        isRetrying={isFetching}
+        onRetry={() => void refetch()}
+      />
+    )
+  }
+
   return (
-    <div className='flex flex-col gap-3'>
-      <div className='flex items-center gap-2'>
-        <ChipInput
-          icon={Search}
-          placeholder='Search tasks...'
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className='min-w-0 flex-1'
-        />
-        <ChipDropdown
-          align='start'
-          value={statusFilter}
-          onChange={(value) => {
-            if (STATUS_OPTIONS.some((option) => option.value === value)) {
-              setInboxFilters({ status: value as StatusFilter })
+    <>
+      {filteredTasks.length === 0 && searchTerm.trim() ? (
+        <SettingsEmptyState variant='inline'>{`No tasks matching "${searchTerm}"`}</SettingsEmptyState>
+      ) : (
+        <SettingsList
+          title='Email tasks'
+          empty={
+            config?.address
+              ? `No email tasks yet. Send an email to ${config.address} to get started.`
+              : 'No email tasks yet'
+          }
+        >
+          {filteredTasks.map((task) => {
+            const statusBadge = STATUS_BADGES[task.status] || STATUS_BADGES.received
+            const chatHref =
+              task.chatId && (task.status === 'completed' || task.status === 'failed')
+                ? `/workspace/${workspaceId}/chat/${task.chatId}`
+                : null
+            const row = {
+              density: 'comfortable' as const,
+              title: task.subject,
+              detail: (
+                <>
+                  <span className='block truncate'>{task.fromName || task.fromEmail}</span>
+                  {task.status === 'rejected' && task.rejectionReason && (
+                    <span className='block truncate line-through'>
+                      {formatRejectionReason(task.rejectionReason)}
+                    </span>
+                  )}
+                  {task.status === 'failed' && task.errorMessage && (
+                    <span className='block truncate text-[var(--text-error)]'>
+                      {task.errorMessage}
+                    </span>
+                  )}
+                  {task.status === 'completed' && task.resultSummary && (
+                    <span className='block truncate'>{task.resultSummary}</span>
+                  )}
+                  {task.status !== 'completed' &&
+                    task.status !== 'failed' &&
+                    task.status !== 'rejected' &&
+                    task.bodyPreview && <span className='block truncate'>{task.bodyPreview}</span>}
+                </>
+              ),
+              textMetadata: (
+                <>
+                  {task.hasAttachments && (
+                    <Paperclip aria-label='Has attachments' className='size-[14px] shrink-0' />
+                  )}
+                  <span className='whitespace-nowrap'>{formatRelativeTime(task.createdAt)}</span>
+                  <Badge variant={statusBadge.variant} size='sm'>
+                    {task.status === 'processing' && (
+                      <span className='mr-1 inline-block size-[6px] animate-pulse rounded-full bg-[var(--badge-amber-text)]' />
+                    )}
+                    {statusBadge.label}
+                  </Badge>
+                </>
+              ),
             }
-          }}
-          options={STATUS_OPTIONS.map((opt) => ({ label: opt.label, value: opt.value }))}
-          matchTriggerWidth={false}
-        />
-      </div>
 
-      <div className='min-h-0 flex-1 overflow-y-auto'>
-        {isLoading ? null : filteredTasks.length === 0 && searchTerm.trim() ? (
-          <SettingsEmptyState variant='inline'>{`No tasks matching "${searchTerm}"`}</SettingsEmptyState>
-        ) : (
-          <SettingsList
-            title='Tasks'
-            empty={
-              config?.address
-                ? `No email tasks yet. Send an email to ${config.address} to get started.`
-                : 'No email tasks yet'
-            }
-          >
-            {filteredTasks.map((task) => {
-              const statusBadge = STATUS_BADGES[task.status] || STATUS_BADGES.received
-              const chatHref =
-                task.chatId && (task.status === 'completed' || task.status === 'failed')
-                  ? `/workspace/${workspaceId}/chat/${task.chatId}`
-                  : null
-              const row = {
-                density: 'comfortable' as const,
-                title: task.subject,
-                detail: (
-                  <>
-                    <span className='block truncate'>{task.fromName || task.fromEmail}</span>
-                    {task.status === 'rejected' && task.rejectionReason && (
-                      <span className='block truncate line-through'>
-                        {formatRejectionReason(task.rejectionReason)}
-                      </span>
-                    )}
-                    {task.status === 'failed' && task.errorMessage && (
-                      <span className='block truncate text-[var(--text-error)]'>
-                        {task.errorMessage}
-                      </span>
-                    )}
-                    {task.status === 'completed' && task.resultSummary && (
-                      <span className='block truncate'>{task.resultSummary}</span>
-                    )}
-                    {task.status !== 'completed' &&
-                      task.status !== 'failed' &&
-                      task.status !== 'rejected' &&
-                      task.bodyPreview && (
-                        <span className='block truncate'>{task.bodyPreview}</span>
-                      )}
-                  </>
-                ),
-                textMetadata: (
-                  <>
-                    {task.hasAttachments && (
-                      <Paperclip aria-label='Has attachments' className='size-[14px] shrink-0' />
-                    )}
-                    <span className='whitespace-nowrap'>{formatRelativeTime(task.createdAt)}</span>
-                    <Badge variant={statusBadge.variant} size='sm'>
-                      {task.status === 'processing' && (
-                        <span className='mr-1 inline-block size-[6px] animate-pulse rounded-full bg-[var(--badge-amber-text)]' />
-                      )}
-                      {statusBadge.label}
-                    </Badge>
-                  </>
-                ),
-              }
-
-              return chatHref ? (
-                <ActivityRow
-                  key={task.id}
-                  {...row}
-                  render={<Link href={chatHref} prefetch={false} />}
-                />
-              ) : (
-                <ActivityRow key={task.id} {...row} readOnly />
-              )
-            })}
-          </SettingsList>
-        )}
-      </div>
-    </div>
+            return chatHref ? (
+              <ActivityRow
+                key={task.id}
+                {...row}
+                render={<Link href={chatHref} prefetch={false} />}
+              />
+            ) : (
+              <ActivityRow key={task.id} {...row} readOnly />
+            )
+          })}
+        </SettingsList>
+      )}
+    </>
   )
 }
 

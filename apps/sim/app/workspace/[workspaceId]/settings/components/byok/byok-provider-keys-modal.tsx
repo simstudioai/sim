@@ -8,6 +8,7 @@ import {
   ChipModalHeader,
   OverflowText,
 } from '@sim/emcn'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import type {
   BYOKManagerCapabilities,
   BYOKManagerKey,
@@ -49,8 +50,8 @@ export function BYOKProviderKeysModal({
   const atCapacity = keys.length >= maxKeys
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Manage API Keys'>
-      <ChipModalHeader onClose={close}>{provider && `${provider.name} API Keys`}</ChipModalHeader>
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Manage API keys'>
+      <ChipModalHeader onClose={close}>{provider && `${provider.name} API keys`}</ChipModalHeader>
       <ChipModalBody>
         <div className='flex flex-col gap-2 px-2'>
           {keys.map((key) => (
@@ -71,8 +72,12 @@ export function BYOKProviderKeysModal({
               </div>
               {(capabilities.update || capabilities.delete) && (
                 <div className='flex shrink-0 items-center gap-2'>
+                  {capabilities.delete && (
+                    <Chip className={DESTRUCTIVE_HOVER_CLASS} onClick={() => onDeleteKey(key)}>
+                      Delete
+                    </Chip>
+                  )}
                   {capabilities.update && <Chip onClick={() => onUpdateKey(key)}>Update</Chip>}
-                  {capabilities.delete && <Chip onClick={() => onDeleteKey(key)}>Delete</Chip>}
                 </div>
               )}
             </div>
@@ -88,7 +93,7 @@ export function BYOKProviderKeysModal({
         <ChipModalFooter
           onCancel={close}
           primaryAction={{
-            label: 'Add Key',
+            label: 'Add key',
             onClick: onAddKey,
             disabled: atCapacity,
           }}

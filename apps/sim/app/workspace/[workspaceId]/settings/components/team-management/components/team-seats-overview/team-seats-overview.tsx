@@ -1,6 +1,7 @@
 import { Badge, ChipLink } from '@sim/emcn'
 import { checkEnterprisePlan } from '@/lib/billing/subscriptions/utils'
 import { SegmentedMeter } from '@/app/workspace/[workspaceId]/settings/components/segmented-meter'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 type Subscription = {
@@ -42,15 +43,12 @@ export function TeamSeatsOverview({
   if (!subscriptionData) {
     return (
       <SettingsSection label='Seats'>
-        <div className='flex items-center justify-between gap-3'>
-          <div className='flex min-w-0 flex-col'>
-            <span className='text-sm text-[var(--text-body)]'>No active Team subscription</span>
-            <span className='text-caption text-[var(--text-muted)]'>
-              Purchase a Team plan to invite teammates to this organization.
-            </span>
-          </div>
+        <SettingsRow
+          label='No active Team subscription'
+          description='Purchase a Team plan to invite teammates to this organization.'
+        >
           {billingHref && <ChipLink href={billingHref}>View plans</ChipLink>}
-        </div>
+        </SettingsRow>
       </SettingsSection>
     )
   }
@@ -80,12 +78,9 @@ export function TeamSeatsOverview({
   if (!isEnterprise) {
     return (
       <SettingsSection label='Seats'>
-        <div className='flex items-center justify-between gap-2'>
-          <span className='text-sm text-[var(--text-body)] tabular-nums'>
-            {usedSeats} {usedSeats === 1 ? 'seat' : 'seats'}
-          </span>
+        <SettingsRow label={`${usedSeats} ${usedSeats === 1 ? 'seat' : 'seats'}`}>
           {pendingBadge}
-        </div>
+        </SettingsRow>
       </SettingsSection>
     )
   }
@@ -93,19 +88,14 @@ export function TeamSeatsOverview({
   return (
     <SettingsSection label='Seats'>
       <div className='flex flex-col gap-2.5'>
-        <div className='flex items-center justify-between gap-2'>
-          <span className='text-sm text-[var(--text-body)] tabular-nums'>
-            {usedSeats} used / {totalSeats} total
-          </span>
-          <div className='flex items-center gap-1.5'>
-            {pendingBadge}
-            {isOverLimit && (
-              <Badge variant='amber' size='sm'>
-                Over limit
-              </Badge>
-            )}
-          </div>
-        </div>
+        <SettingsRow label={`${usedSeats} used / ${totalSeats} total`}>
+          {pendingBadge}
+          {isOverLimit && (
+            <Badge variant='amber' size='sm'>
+              Over limit
+            </Badge>
+          )}
+        </SettingsRow>
 
         <SegmentedMeter used={usedSeats} total={totalSeats} segments={pillCount} />
 

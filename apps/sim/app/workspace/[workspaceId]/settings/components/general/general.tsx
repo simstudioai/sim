@@ -15,7 +15,6 @@ import {
   ChipModalHeader,
   cn,
   Input,
-  Label,
   Spinner,
   Switch,
   Tooltip,
@@ -27,13 +26,14 @@ import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { SIM_FOR_CHROME_URL } from '@/lib/navigation/browser-extension'
 import { DeleteAccountModal } from '@/app/workspace/[workspaceId]/settings/components/general/components/delete-account-modal'
-import { PrivacyView } from '@/app/workspace/[workspaceId]/settings/components/general/components/privacy-view'
+import { PrivacySettings } from '@/app/workspace/[workspaceId]/settings/components/general/components/privacy-settings'
 import { TwoFactorSettings } from '@/app/workspace/[workspaceId]/settings/components/general/components/two-factor-settings'
 import {
   generalViewParam,
@@ -43,6 +43,7 @@ import {
   getTimezonePickerPresentation,
   timezonePreferenceFromPickerValue,
 } from '@/app/workspace/[workspaceId]/settings/components/general/timezone-picker'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -81,7 +82,36 @@ const TIMEZONE_OPTIONS = getTimezoneOptions()
  * to grid) so they line up as one column instead of three differently-sized
  * pills. Wide enough for the longest common timezone label.
  */
-const DROPDOWN_TRIGGER_CLASS = 'w-full shrink-0 md:w-[240px]'
+const DROPDOWN_TRIGGER_CLASS = 'w-[240px]'
+
+interface PreferenceHintProps {
+  label: string
+  text: string
+  src: string
+  alt: string
+  loop?: boolean
+}
+
+/** The info tooltip beside a canvas preference, with a short clip of what it does. */
+function PreferenceHint({ label, text, src, alt, loop }: PreferenceHintProps) {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <button
+          type='button'
+          aria-label={label}
+          className='inline-flex cursor-default text-[var(--text-muted)]'
+        >
+          <CircleInfo className='size-[14px]' />
+        </button>
+      </Tooltip.Trigger>
+      <Tooltip.Content side='bottom' align='start'>
+        <p>{text}</p>
+        <Tooltip.Preview src={src} alt={alt} loop={loop} />
+      </Tooltip.Content>
+    </Tooltip.Root>
+  )
+}
 
 /**
  * Extracts initials from a user's name.
@@ -277,10 +307,6 @@ export function General() {
 
   const imageUrl = profilePictureUrl || profile?.image
 
-  if (view === 'privacy') {
-    return <PrivacyView onBack={() => setView(null, { history: 'replace' })} />
-  }
-
   if (view === 'authorized-apps' && !isAuthDisabled) {
     return <AuthorizedApps onBack={() => setView(null, { history: 'replace' })} />
   }
@@ -441,8 +467,7 @@ export function General() {
 
         <SettingsSection label='Preferences'>
           <div className='flex flex-col gap-4'>
-            <div className='flex flex-col gap-2 md:flex-row md:items-center md:justify-between'>
-              <Label>Theme</Label>
+            <SettingsRow label='Theme'>
               <div className={DROPDOWN_TRIGGER_CLASS}>
                 <ChipDropdown
                   aria-label='Theme'
@@ -458,14 +483,13 @@ export function General() {
                   ]}
                 />
               </div>
-            </div>
+            </SettingsRow>
 
-            <div className='flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-4'>
-              <Label>Timezone</Label>
+            <SettingsRow label='Timezone'>
               <div className={DROPDOWN_TRIGGER_CLASS}>
                 <ChipCombobox
                   align='start'
-                  dropdownWidth={240}
+                  matchTriggerWidth={false}
                   searchable
                   searchPlaceholder='Search timezones'
                   value={timezonePicker.value}
@@ -474,99 +498,68 @@ export function General() {
                   options={timezonePicker.options}
                 />
               </div>
-            </div>
+            </SettingsRow>
 
-            <div className='flex items-center justify-between'>
-              <div className='flex items-center gap-1.5'>
-                <Label htmlFor='auto-connect'>Auto-connect on drop</Label>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <button
-                      type='button'
-                      aria-label='About auto-connect on drop'
-                      className='inline-flex cursor-default text-[var(--text-muted)]'
-                    >
-                      <CircleInfo className='size-[14px]' />
-                    </button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content side='bottom' align='start'>
-                    <p>Automatically connect blocks when dropped near each other</p>
-                    <Tooltip.Preview
-                      src='/tooltips/auto-connect-on-drop.mp4'
-                      alt='Auto-connect on drop example'
-                      loop={true}
-                    />
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              </div>
+            <SettingsRow
+              label='Auto-connect on drop'
+              htmlFor='auto-connect'
+              accessory={
+                <PreferenceHint
+                  label='About auto-connect on drop'
+                  text='Automatically connect blocks when dropped near each other'
+                  src='/tooltips/auto-connect-on-drop.mp4'
+                  alt='Auto-connect on drop example'
+                  loop
+                />
+              }
+            >
               <Switch
                 id='auto-connect'
                 checked={settings?.autoConnect ?? true}
                 onCheckedChange={handleAutoConnectChange}
               />
-            </div>
+            </SettingsRow>
 
-            <div className='flex items-center justify-between'>
-              <div className='flex items-center gap-1.5'>
-                <Label htmlFor='auto-focus-on-click'>Auto-focus on click</Label>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <button
-                      type='button'
-                      aria-label='About auto-focus on click'
-                      className='inline-flex cursor-default text-[var(--text-muted)]'
-                    >
-                      <CircleInfo className='size-[14px]' />
-                    </button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content side='bottom' align='start'>
-                    <p>Center the canvas on a block when you click it</p>
-                    <Tooltip.Preview
-                      src='/tooltips/auto-focus-on-click.mp4'
-                      alt='Auto-focus on click example'
-                      loop={true}
-                    />
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              </div>
+            <SettingsRow
+              label='Auto-focus on click'
+              htmlFor='auto-focus-on-click'
+              accessory={
+                <PreferenceHint
+                  label='About auto-focus on click'
+                  text='Center the canvas on a block when you click it'
+                  src='/tooltips/auto-focus-on-click.mp4'
+                  alt='Auto-focus on click example'
+                  loop
+                />
+              }
+            >
               <Switch
                 id='auto-focus-on-click'
                 checked={settings?.autoFocusOnClick ?? true}
                 onCheckedChange={handleAutoFocusOnClickChange}
               />
-            </div>
+            </SettingsRow>
 
-            <div className='flex items-center justify-between'>
-              <div className='flex items-center gap-1.5'>
-                <Label htmlFor='error-notifications'>Canvas error notifications</Label>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <button
-                      type='button'
-                      aria-label='About canvas error notifications'
-                      className='inline-flex cursor-default text-[var(--text-muted)]'
-                    >
-                      <CircleInfo className='size-[14px]' />
-                    </button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content side='bottom' align='start'>
-                    <p>Show error popups on blocks when a workflow run fails</p>
-                    <Tooltip.Preview
-                      src='/tooltips/canvas-error-notification.mp4'
-                      alt='Canvas error notification example'
-                    />
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              </div>
+            <SettingsRow
+              label='Canvas error notifications'
+              htmlFor='error-notifications'
+              accessory={
+                <PreferenceHint
+                  label='About canvas error notifications'
+                  text='Show error popups on blocks when a workflow run fails'
+                  src='/tooltips/canvas-error-notification.mp4'
+                  alt='Canvas error notification example'
+                />
+              }
+            >
               <Switch
                 id='error-notifications'
                 checked={settings?.errorNotificationsEnabled ?? true}
                 onCheckedChange={handleErrorNotificationsChange}
               />
-            </div>
+            </SettingsRow>
 
-            <div className='flex flex-col gap-2 md:flex-row md:items-center md:justify-between'>
-              <Label>Snap to grid</Label>
+            <SettingsRow label='Snap to grid'>
               <div className={DROPDOWN_TRIGGER_CLASS}>
                 <ChipDropdown
                   aria-label='Snap to grid'
@@ -585,24 +578,22 @@ export function General() {
                   ]}
                 />
               </div>
-            </div>
+            </SettingsRow>
 
-            <div className='flex items-center justify-between'>
-              <Label htmlFor='show-action-bar'>Show canvas controls</Label>
+            <SettingsRow label='Show canvas controls' htmlFor='show-action-bar'>
               <Switch
                 id='show-action-bar'
                 checked={settings?.showActionBar ?? true}
                 onCheckedChange={handleShowActionBarChange}
               />
-            </div>
+            </SettingsRow>
           </div>
         </SettingsSection>
 
         {hosted && (
           <SettingsSection label='Chrome'>
             <div className='flex flex-col gap-4'>
-              <div className='flex items-center justify-between gap-3'>
-                <Label>Sim for Chrome</Label>
+              <SettingsRow label='Sim for Chrome'>
                 <ChipLink
                   href={SIM_FOR_CHROME_URL}
                   target='_blank'
@@ -611,9 +602,8 @@ export function General() {
                 >
                   Chrome Web Store
                 </ChipLink>
-              </div>
-              <div className='flex items-center justify-between gap-3'>
-                <Label>Sim Home in new tabs</Label>
+              </SettingsRow>
+              <SettingsRow label='Sim Home in new tabs'>
                 <ChipLink
                   href='https://docs.sim.ai/browser-extension#open-sim-home-in-new-tabs'
                   target='_blank'
@@ -622,34 +612,31 @@ export function General() {
                 >
                   Setup guide
                 </ChipLink>
-              </div>
+              </SettingsRow>
             </div>
           </SettingsSection>
         )}
 
-        <SettingsSection label='Privacy'>
-          <div className='flex items-center justify-between'>
-            <Label>Privacy settings</Label>
-            <Chip onClick={() => setView('privacy')}>Manage</Chip>
-          </div>
-        </SettingsSection>
+        <PrivacySettings />
 
         {!isAuthDisabled && (
           <SettingsSection label='Account'>
             <div className='flex flex-col gap-4'>
               <TwoFactorSettings />
-              <div className='flex items-center justify-between'>
-                <Label>Authorized apps</Label>
+              <SettingsRow label='Authorized apps'>
                 <Chip onClick={() => setView('authorized-apps')}>Manage</Chip>
-              </div>
-              <div className='flex items-center justify-between'>
-                <Label>Connected organization accounts</Label>
+              </SettingsRow>
+              <SettingsRow label='Connected organization accounts'>
                 <Chip onClick={() => setView('organization-accounts')}>Manage</Chip>
-              </div>
-              <div className='flex items-center justify-between'>
-                <Label>Delete account</Label>
-                <Chip onClick={() => setShowDeleteAccountModal(true)}>Delete</Chip>
-              </div>
+              </SettingsRow>
+              <SettingsRow label='Delete account'>
+                <Chip
+                  className={DESTRUCTIVE_HOVER_CLASS}
+                  onClick={() => setShowDeleteAccountModal(true)}
+                >
+                  Delete
+                </Chip>
+              </SettingsRow>
             </div>
           </SettingsSection>
         )}

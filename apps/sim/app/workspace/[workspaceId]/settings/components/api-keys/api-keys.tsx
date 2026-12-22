@@ -2,19 +2,9 @@
 
 import { useMemo, useState } from 'react'
 import { isGeneralApiScope, type PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
-import {
-  ActivityRow,
-  Chip,
-  ChipConfirmModal,
-  ChipTag,
-  Label,
-  Switch,
-  toast,
-  Tooltip,
-} from '@sim/emcn'
+import { ActivityRow, Chip, ChipConfirmModal, ChipTag, Switch, toast, Tooltip } from '@sim/emcn'
 import { CircleInfo, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
@@ -27,7 +17,11 @@ import {
   apiKeyTags,
   formatApiKeyCaption,
 } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
@@ -159,6 +153,7 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
     data: apiKeysData,
     isLoading: isLoadingKeys,
     error: apiKeysError,
+    isFetching: isFetchingKeys,
     refetch: refetchApiKeys,
   } = useApiKeys(workspaceId, scope, {
     enabled: requestedScope !== 'combined' || !permissionConfigQuery.isLoading,
@@ -307,12 +302,13 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
         actions={actions}
       >
         {apiKeysError && apiKeysData === undefined ? (
-          <SettingsEmptyState>
-            {getErrorMessage(apiKeysError, 'Failed to load API keys')}
-          </SettingsEmptyState>
-        ) : isLoading ? null : personalKeys.length === 0 && workspaceKeys.length === 0 ? (
-          <SettingsEmptyState>No API keys yet</SettingsEmptyState>
-        ) : (
+          <SettingsQueryErrorState
+            error={apiKeysError}
+            fallback='Failed to load API keys'
+            isRetrying={isFetchingKeys}
+            onRetry={() => void refetchApiKeys()}
+          />
+        ) : isLoading ? null : (
           <div className='flex flex-col gap-8'>
             {showsWorkspaceKeys && (!searchTerm.trim() || filteredWorkspaceKeys.length > 0) && (
               <SettingsList title='Workspace' empty='No workspace API keys yet'>
@@ -360,9 +356,10 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
         {showsWorkspaceKeys && !isLoading && canManageWorkspaceKeys && (
           <Tooltip.Provider delayDuration={150}>
             <SettingsSection label='Permissions'>
-              <div className='flex items-center justify-between'>
-                <div className='flex items-center gap-2'>
-                  <Label htmlFor='allow-personal-api-keys'>Allow personal API keys</Label>
+              <SettingsRow
+                label='Allow personal API keys'
+                htmlFor='allow-personal-api-keys'
+                accessory={
                   <Tooltip.Root>
                     <Tooltip.Trigger asChild>
                       <Chip leftIcon={CircleInfo} aria-label='About personal API keys' />
@@ -372,7 +369,8 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
                       limit.
                     </Tooltip.Content>
                   </Tooltip.Root>
-                </div>
+                }
+              >
                 <Switch
                   id='allow-personal-api-keys'
                   checked={storedAllowPersonalApiKeys}
@@ -388,7 +386,7 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
                     }
                   }}
                 />
-              </div>
+              </SettingsRow>
             </SettingsSection>
           </Tooltip.Provider>
         )}

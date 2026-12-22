@@ -2,7 +2,6 @@
 
 import { useMemo } from 'react'
 import { ChipTag } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import {
@@ -72,7 +71,7 @@ import {
   type BYOKManagerProvider,
   type BYOKProviderSection,
 } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
@@ -523,7 +522,8 @@ export function BYOK() {
   const upsertOrganizationKey = useUpsertOrganizationBYOKKey()
   const deleteOrganizationKey = useDeleteOrganizationBYOKKey()
 
-  const activeQueryData = isOrganizationScope ? organizationKeys.data : workspaceKeys.data
+  const activeQuery = isOrganizationScope ? organizationKeys : workspaceKeys
+  const activeQueryData = activeQuery.data
   const activeKeys = activeQueryData?.keys
   const isLoading = isOrganizationScope
     ? organizationKeys.isLoading
@@ -658,11 +658,20 @@ export function BYOK() {
             ]
           : undefined
       }
+      search={{
+        value: searchTerm,
+        onChange: setSearchTerm,
+        placeholder: 'Search providers...',
+        disabled: isLoading,
+      }}
     >
       {keysError && activeQueryData === undefined ? (
-        <SettingsEmptyState>
-          {getErrorMessage(keysError, 'Failed to load provider keys')}
-        </SettingsEmptyState>
+        <SettingsQueryErrorState
+          error={keysError}
+          fallback='Failed to load provider keys'
+          isRetrying={activeQuery.isFetching}
+          onRetry={() => void activeQuery.refetch()}
+        />
       ) : (
         <BYOKKeyManager
           key={`${workspaceId}:${effectiveScope}:${hostOrganizationId ?? 'none'}`}
@@ -679,7 +688,6 @@ export function BYOK() {
           keyUsageDescription={keyUsageDescription}
           lastKeyDeleteMessage={lastKeyDeleteMessage}
           searchTerm={searchTerm}
-          onSearchTermChange={setSearchTerm}
           onSaveKey={async ({ providerId, apiKey, baseUrl, keyId, name }) => {
             if (isOrganizationScope && organizationQueryId) {
               await upsertOrganizationKey.mutateAsync({

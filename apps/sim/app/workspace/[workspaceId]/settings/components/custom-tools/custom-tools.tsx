@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn'
 import { Plus, Wrench } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import dynamic from 'next/dynamic'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
@@ -13,7 +12,10 @@ import {
   customToolIdParam,
   customToolIdUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
@@ -38,7 +40,9 @@ export function CustomTools() {
   const workspacePermissions = useUserPermissionsContext()
   const canEdit = canMutateWorkspaceSettingsSection('custom-tools', workspacePermissions)
 
-  const { data: tools = [], isPending, isPlaceholderData, error } = useCustomTools(workspaceId)
+  const { data, isPending, isPlaceholderData, isFetching, error, refetch } =
+    useCustomTools(workspaceId)
+  const tools = data ?? []
   // Placeholder data is another workspace's tools reading as success — treat it as
   // loading, or a deep-linked id resolves against the workspace the user just left.
   const isLoading = isPending || isPlaceholderData
@@ -116,8 +120,13 @@ export function CustomTools() {
       }}
       actions={actions}
     >
-      {error ? (
-        <SettingsEmptyState>{getErrorMessage(error, 'Failed to load tools')}</SettingsEmptyState>
+      {error && data === undefined ? (
+        <SettingsQueryErrorState
+          error={error}
+          fallback='Failed to load tools'
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+        />
       ) : isLoading ? null : showNoResults ? (
         <SettingsEmptyState variant='inline'>
           No tools found matching "{searchTerm}"

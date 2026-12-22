@@ -10,7 +10,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  OverflowText,
   toast,
   Tooltip,
 } from '@sim/emcn'
@@ -24,6 +23,7 @@ import {
   formatSponsorshipDate,
 } from '@/lib/billing/sponsorships/dates'
 import { sponsorshipSetupReturnParam } from '@/app/workspace/[workspaceId]/settings/components/billing/search-params'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
   useContinueSponsorship,
   useStartSponsorshipContinuation,
@@ -236,12 +236,7 @@ interface RowProps {
 }
 
 function Row({ label, children }: RowProps) {
-  return (
-    <div className='flex items-center justify-between gap-3'>
-      <OverflowText label={label} className='text-sm text-[var(--text-body)]' />
-      {children}
-    </div>
-  )
+  return <SettingsRow label={label}>{children}</SettingsRow>
 }
 
 interface ValueProps {
@@ -327,15 +322,10 @@ export function SponsorshipSubscriptionRows({
       )}
       {children}
       {isTeam && (
-        <div className='flex items-center justify-between gap-3'>
-          <div className='flex min-w-0 flex-col'>
-            <span className='text-sm text-[var(--text-body)]'>Payment method</span>
-            <OverflowText
-              label={continuation?.cardLabel ?? 'No card on file'}
-              className='text-caption text-[var(--text-muted)]'
-            />
-          </div>
-        </div>
+        <SettingsRow
+          label='Payment method'
+          description={continuation?.cardLabel ?? 'No card on file'}
+        />
       )}
       {continuation ? (
         <Row label={`Continues on ${sponsorship.planName} after ${endShort}`}>

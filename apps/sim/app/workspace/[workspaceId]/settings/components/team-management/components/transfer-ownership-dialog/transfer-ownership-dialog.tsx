@@ -10,7 +10,6 @@ import {
   cn,
   OverflowText,
   Search,
-  Skeleton,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -140,17 +139,7 @@ export function TransferOwnershipDialog({
       }}
     >
       <div className='flex flex-col gap-4'>
-        {isLoadingMembers ? (
-          <div className='space-y-3'>
-            <Skeleton className='h-4 w-3/4' />
-            <Skeleton className='h-4 w-1/2' />
-            <div className='space-y-2 pt-2'>
-              <Skeleton className='h-10 w-full' />
-              <Skeleton className='h-10 w-full' />
-              <Skeleton className='h-10 w-full' />
-            </div>
-          </div>
-        ) : everyone.isLoadingError ? (
+        {isLoadingMembers ? null : everyone.isLoadingError ? (
           <SettingsQueryErrorState
             error={everyone.error}
             fallback='Could not load members'

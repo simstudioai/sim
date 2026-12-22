@@ -3,6 +3,7 @@
 import { Badge } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useAwsMarketplaceLicenses } from '@/hooks/queries/aws-marketplace'
 
@@ -55,17 +56,15 @@ export function AwsMarketplaceSubscriptionSection({
           ]
           return (
             <div key={license.id} className='flex flex-col gap-4'>
-              <div className='flex items-center justify-between'>
-                <span className='text-sm text-[var(--text-body)]'>Status</span>
+              <SettingsRow label='Status'>
                 <Badge variant={badge.variant} size='sm'>
                   {badge.label}
                 </Badge>
-              </div>
+              </SettingsRow>
               {rows.map((row) => (
-                <div key={row.label} className='flex items-center justify-between'>
-                  <span className='text-sm text-[var(--text-body)]'>{row.label}</span>
+                <SettingsRow key={row.label} label={row.label}>
                   <span className='text-caption text-[var(--text-muted)]'>{row.value}</span>
-                </div>
+                </SettingsRow>
               ))}
             </div>
           )

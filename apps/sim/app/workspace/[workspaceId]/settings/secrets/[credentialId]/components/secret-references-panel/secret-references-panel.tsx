@@ -8,7 +8,10 @@ import {
   customToolIdParam,
   mcpServerIdParam,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { focusBlockParam } from '@/app/workspace/[workspaceId]/w/[workflowId]/search-params'
 import { getBlockDisplay } from '@/blocks/display'
@@ -71,7 +74,7 @@ export function SecretReferencesPanel({
   secretName,
   shadowed,
 }: SecretReferencesPanelProps) {
-  const { data, isPending, isError } = useSecretReferences(
+  const { data, isPending, isError, error, isFetching, refetch } = useSecretReferences(
     { workspaceId, name: secretName },
     !shadowed
   )
@@ -83,12 +86,18 @@ export function SecretReferencesPanel({
   }
 
   if (isError) {
-    return <SettingsEmptyState variant='inline'>Could not load references.</SettingsEmptyState>
+    return (
+      <SettingsQueryErrorState
+        error={error}
+        fallback='Could not load references.'
+        isRetrying={isFetching}
+        onRetry={() => void refetch()}
+        variant='inline'
+      />
+    )
   }
 
-  if (isPending) {
-    return <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>
-  }
+  if (isPending) return null
 
   if (data.workflows.length === 0 && data.resources.length === 0) {
     return (

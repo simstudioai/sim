@@ -156,6 +156,7 @@ vi.mock('@sim/emcn', () => ({
   ExpandableContent: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   Info: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Label: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  Section: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
   Switch: () => <button type='button'>Switch</button>,
   cn: (...values: unknown[]) => values.filter(Boolean).join(' '),
   toast: {

@@ -13,6 +13,7 @@ vi.mock('@sim/emcn', () => ({
   ...emcnMock,
   Badge: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Chip: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  ChipLink: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Button: ({ children, ...props }: { children?: ReactNode }) => (
     <button type='button' {...props}>
       {children}
@@ -71,7 +72,7 @@ vi.mock('@sim/emcn', () => ({
     </div>
   ),
   Label: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
-  Skeleton: () => <div />,
+  Section: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
 }))
 
 vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-panel', () => ({

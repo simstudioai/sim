@@ -32,8 +32,6 @@ export const SECTION_MODULES = {
     import('@/app/workspace/[workspaceId]/settings/components/custom-tools/custom-tools'),
   inbox: () => import('@/app/workspace/[workspaceId]/settings/components/inbox/inbox'),
   mcp: () => import('@/app/workspace/[workspaceId]/settings/components/mcp/mcp'),
-  mothership: () =>
-    import('@/app/workspace/[workspaceId]/settings/components/mothership/mothership'),
   'recently-deleted': () =>
     import('@/app/workspace/[workspaceId]/settings/components/recently-deleted/recently-deleted'),
   'self-host': () =>
@@ -55,7 +53,6 @@ export const SECTION_MODULES = {
   usage: () => import('@/ee/organization-usage/components/usage-monitoring'),
   desktop: () => import('@/app/workspace/[workspaceId]/settings/components/desktop/desktop'),
   browser: () => import('@/app/workspace/[workspaceId]/settings/components/browser/browser'),
-  terminal: () => import('@/app/workspace/[workspaceId]/settings/components/terminal/terminal'),
 } satisfies Record<Exclude<SettingsSection, 'general'>, () => Promise<unknown>>
 
 /** Each section's first-content queries. */

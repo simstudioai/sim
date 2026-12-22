@@ -14,7 +14,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { Eye, EyeOff, Search } from '@sim/emcn/icons'
+import { Eye, EyeOff } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
@@ -83,15 +83,8 @@ interface BYOKKeyManagerBaseProps {
   keyUsageDescription?: string | ((providerId: string) => string | undefined)
   /** Consequence shown when deleting a provider's last stored key. */
   lastKeyDeleteMessage?: string
-  /** Show the provider search box (hidden when there are only a couple). */
-  showSearch?: boolean
-  /**
-   * Controlled search value + setter. The BYOK settings page passes the shared
-   * `?search=` binding (`useSettingsSearch`) so the search is deep-linkable;
-   * modal/embedded consumers omit both and keep local state.
-   */
-  searchTerm?: string
-  onSearchTermChange?: (value: string) => void
+  /** The page's provider search, applied to the rows. */
+  searchTerm: string
 }
 
 /** One key per provider; saving replaces the stored key. */
@@ -157,7 +150,7 @@ const DEFAULT_CAPABILITIES: BYOKManagerCapabilities = {
  * and the enterprise mothership BYOK tab (single-key mode) so the two stay
  * visually identical; only the provider set and the backing store differ.
  *
- * Renders content only (search, provider sections, modals) — the caller owns
+ * Renders content only (provider sections, modals) — the caller owns
  * the page chrome (background, scroll container, and `max-w` centering).
  */
 export function BYOKKeyManager(props: BYOKKeyManagerProps) {
@@ -171,12 +164,9 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
     description,
     keyUsageDescription,
     lastKeyDeleteMessage = 'This workspace will go back to using Sim’s keys.',
-    showSearch = true,
+    searchTerm,
   } = props
 
-  const [localSearchTerm, setLocalSearchTerm] = useState('')
-  const searchTerm = props.searchTerm ?? localSearchTerm
-  const setSearchTerm = props.onSearchTermChange ?? setLocalSearchTerm
   const [editing, setEditing] = useState<EditingState | null>(null)
   const [apiKeyInput, setApiKeyInput] = useState('')
   const [baseUrlInput, setBaseUrlInput] = useState('')
@@ -308,7 +298,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
   const renderActions = (provider: BYOKManagerProvider) => {
     if (!hasStoredKey(provider.id)) {
       if (!capabilities.add) return null
-      return <Chip onClick={() => openEditModal(provider.id)}>Add Key</Chip>
+      return <Chip onClick={() => openEditModal(provider.id)}>Add key</Chip>
     }
 
     if (props.multiKey) {
@@ -364,19 +354,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
 
   return (
     <>
-      <div className='flex flex-col gap-4.5'>
-        {showSearch && (
-          <ChipInput
-            icon={Search}
-            aria-label='Search providers'
-            placeholder='Search providers...'
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            disabled={isLoading}
-            className='w-full'
-          />
-        )}
-
+      <div className='flex flex-col gap-8'>
         {description && <p className='text-sm text-[var(--text-secondary)]'>{description}</p>}
 
         {isLoading ? null : showNoResults ? (

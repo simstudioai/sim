@@ -192,7 +192,7 @@ export function TerminalContextMenu({
 
         <DropdownMenuSeparator />
 
-        <DropdownMenuItem onSelect={run(() => navigateToSettings({ section: 'terminal' }))}>
+        <DropdownMenuItem onSelect={run(() => navigateToSettings({ section: 'desktop' }))}>
           <Settings />
           Terminal Settings
         </DropdownMenuItem>

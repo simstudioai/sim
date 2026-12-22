@@ -24,7 +24,6 @@ const Sandboxes = dynamic(() => SECTION_MODULES.sandboxes().then((m) => m.Sandbo
 const CustomTools = dynamic(() => SECTION_MODULES['custom-tools']().then((m) => m.CustomTools))
 const Inbox = dynamic(() => SECTION_MODULES.inbox().then((m) => m.Inbox))
 const MCP = dynamic(() => SECTION_MODULES.mcp().then((m) => m.MCP))
-const Mothership = dynamic(() => SECTION_MODULES.mothership().then((m) => m.Mothership))
 const RecentlyDeleted = dynamic(() =>
   SECTION_MODULES['recently-deleted']().then((m) => m.RecentlyDeleted)
 )
@@ -40,7 +39,6 @@ const AccessRequestsSettings = dynamic(() =>
 const CustomBlocks = dynamic(() => SECTION_MODULES['custom-blocks']().then((m) => m.CustomBlocks))
 const Desktop = dynamic(() => SECTION_MODULES.desktop().then((m) => m.Desktop))
 const Browser = dynamic(() => SECTION_MODULES.browser().then((m) => m.Browser))
-const Terminal = dynamic(() => SECTION_MODULES.terminal().then((m) => m.Terminal))
 
 interface SettingsPageProps {
   section: SettingsSection
@@ -62,16 +60,12 @@ function SettingsPageContent({ section }: SettingsPageProps) {
   const { billingEnabled } = useDeploymentShape()
 
   const isAdminRole = session?.user?.role === 'admin'
-  const normalizedSection: SettingsSection =
-    (section as string) === 'subscription' ? 'billing' : section
   const effectiveSection =
-    !billingEnabled && normalizedSection === 'billing'
+    !billingEnabled && section === 'billing'
       ? 'general'
-      : normalizedSection === 'admin' && !sessionLoading && !isAdminRole
+      : section === 'admin' && !sessionLoading && !isAdminRole
         ? 'general'
-        : normalizedSection === 'mothership' && !sessionLoading && !isAdminRole
-          ? 'general'
-          : normalizedSection
+        : section
   const organizationId = hostContext.hostOrganizationId
   const meta = getSettingsSectionMeta(effectiveSection)
 
@@ -117,8 +111,6 @@ function SettingsSectionBody({
       return <Desktop />
     case 'browser':
       return <Browser />
-    case 'terminal':
-      return <Terminal />
     case 'secrets':
       return <Secrets />
     case 'requests':
@@ -175,8 +167,6 @@ function SettingsSectionBody({
       return <SelfHost />
     case 'admin':
       return <Admin />
-    case 'mothership':
-      return <Mothership />
     default:
       section satisfies never
       return null
