@@ -51,13 +51,13 @@ export function QueuedMessages({
   return (
     <div
       ref={containerRef}
-      className='mx-3.5 -mb-3 overflow-hidden rounded-t-[16px] border border-b-0 border-[var(--border-1)] bg-[var(--surface-3)] pb-3'
+      className='mx-3.5 -mb-3 overflow-hidden rounded-t-[20px] border border-b-0 border-[var(--border)] bg-[var(--bg)] pb-3'
     >
       <button
         type='button'
         onClick={() => setIsExpanded(!isExpanded)}
         className={cn(
-          'flex w-full items-center gap-1.5 px-3.5 py-2 transition-colors',
+          'flex w-full items-center gap-2 px-3.5 py-1.5 transition-colors',
           chipHoverSurfaceClass
         )}
       >
@@ -66,7 +66,7 @@ export function QueuedMessages({
         ) : (
           <ChevronRight className='size-[14px] text-[var(--text-icon)]' />
         )}
-        <span className='text-small text-[var(--text-secondary)]'>
+        <span className='text-caption leading-[18px] text-[var(--text-muted)]'>
           {messageQueue.length} Queued
         </span>
       </button>
@@ -90,12 +90,11 @@ export function QueuedMessages({
                   isEditing ? chipActiveSurfaceClass : chipHoverSurfaceClass
                 )}
               >
-                <div className='flex size-[16px] shrink-0 items-center justify-center'>
+                <div className='flex size-4 shrink-0 items-center justify-center'>
                   <div
                     className={cn(
-                      'size-[10px] rounded-full border-[1.5px] border-[color-mix(in_srgb,var(--text-tertiary)_40%,transparent)]',
-                      isEditing &&
-                        'border-dashed border-[color-mix(in_srgb,var(--text-secondary)_60%,transparent)]'
+                      'size-2 rounded-full border border-[var(--border)]',
+                      isEditing && 'border-dashed'
                     )}
                   />
                 </div>
@@ -103,24 +102,24 @@ export function QueuedMessages({
                 <div className='min-w-0 flex-1 overflow-hidden'>
                   <UserMessageContent content={msg.content} contexts={msg.contexts} compact />
                   {msg.hold === 'refused' && (
-                    <span className='block text-caption text-[var(--text-error)]'>
+                    <span className='block text-caption leading-[18px] text-[var(--text-error)]'>
                       Not delivered
                     </span>
                   )}
                 </div>
 
                 {msg.fileAttachments && msg.fileAttachments.length > 0 && (
-                  <span className='inline-flex max-w-[40%] min-w-0 shrink items-center gap-1 rounded-[5px] bg-[var(--surface-5)] px-[5px] py-0.5 text-small text-[var(--text-primary)]'>
-                    <Paperclip className='size-[12px] shrink-0 text-[var(--text-icon)]' />
+                  <span className='inline-flex h-6 max-w-[40%] min-w-0 shrink items-center gap-1 rounded-lg bg-[var(--surface-5)] px-2 text-caption leading-[18px] text-[var(--text-primary)]'>
+                    <Paperclip className='size-[14px] shrink-0 text-[var(--text-icon)]' />
                     {isNarrow ? (
-                      <span className='shrink-0 text-[var(--text-secondary)]'>
+                      <span className='shrink-0 text-[var(--text-muted)]'>
                         {msg.fileAttachments.length}
                       </span>
                     ) : (
                       <>
                         <span className='truncate'>{msg.fileAttachments[0].filename}</span>
                         {msg.fileAttachments.length > 1 && (
-                          <span className='shrink-0 text-[var(--text-secondary)]'>
+                          <span className='shrink-0 text-[var(--text-muted)]'>
                             +{msg.fileAttachments.length - 1}
                           </span>
                         )}
@@ -140,9 +139,9 @@ export function QueuedMessages({
                             e.stopPropagation()
                             onCancelEdit()
                           }}
-                          className='rounded-md p-[5px] text-[var(--text-icon)] transition-colors hover-hover:bg-[var(--surface-active)] hover-hover:text-[var(--text-primary)]'
+                          className='flex size-6 items-center justify-center rounded-sm text-[var(--text-icon)] transition-colors hover-hover:bg-[var(--surface-hover)]'
                         >
-                          <X className='size-[13px]' />
+                          <X className='size-[14px]' />
                         </button>
                       </Tooltip.Trigger>
                       <Tooltip.Content side='top' sideOffset={4}>
@@ -164,9 +163,9 @@ export function QueuedMessages({
                               if (editBlocked) return
                               onEdit(msg.id)
                             }}
-                            className='rounded-md p-[5px] text-[var(--text-icon)] transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-40 hover-hover:bg-[var(--surface-active)] hover-hover:text-[var(--text-primary)] aria-disabled:hover-hover:bg-transparent aria-disabled:hover-hover:text-[var(--text-icon)]'
+                            className='flex size-6 items-center justify-center rounded-sm text-[var(--text-icon)] transition-colors aria-disabled:cursor-not-allowed hover-hover:bg-[var(--surface-hover)] aria-disabled:hover-hover:bg-transparent'
                           >
-                            <Pencil className='size-[13px]' />
+                            <Pencil className='size-[14px]' />
                           </button>
                         </Tooltip.Trigger>
                         <Tooltip.Content side='top' sideOffset={4}>
@@ -184,9 +183,9 @@ export function QueuedMessages({
                               e.stopPropagation()
                               void onSendNow(msg.id)
                             }}
-                            className='rounded-md p-[5px] text-[var(--text-icon)] transition-colors disabled:cursor-not-allowed disabled:opacity-40 hover-hover:bg-[var(--surface-active)] hover-hover:text-[var(--text-primary)] disabled:hover-hover:bg-transparent disabled:hover-hover:text-[var(--text-icon)]'
+                            className='flex size-6 items-center justify-center rounded-sm text-[var(--text-icon)] transition-colors disabled:cursor-not-allowed hover-hover:bg-[var(--surface-hover)] disabled:hover-hover:bg-transparent'
                           >
-                            <ArrowUp className='size-[13px]' />
+                            <ArrowUp className='size-[14px]' />
                           </button>
                         </Tooltip.Trigger>
                         <Tooltip.Content side='top' sideOffset={4}>
@@ -203,9 +202,9 @@ export function QueuedMessages({
                               e.stopPropagation()
                               onRemove(msg.id)
                             }}
-                            className='rounded-md p-[5px] text-[var(--text-icon)] transition-colors hover-hover:bg-[var(--surface-active)] hover-hover:text-[var(--text-primary)]'
+                            className='flex size-6 items-center justify-center rounded-sm text-[var(--text-icon)] transition-colors hover-hover:bg-[var(--surface-hover)]'
                           >
-                            <Trash className='size-[13px]' />
+                            <Trash className='size-[14px]' />
                           </button>
                         </Tooltip.Trigger>
                         <Tooltip.Content side='top' sideOffset={4}>

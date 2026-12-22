@@ -23,15 +23,15 @@ export function MicrophonePermissionHelp({ open, onOpenChange }: MicrophonePermi
     >
       <ChipModalHeader onClose={handleClose}>Allow microphone access</ChipModalHeader>
       <ChipModalBody>
-        <p id={descriptionId} className='px-2 text-sm text-[var(--text-secondary)]'>
+        <p id={descriptionId} className='px-2 text-sm text-[var(--text-muted)]'>
           Your browser is blocking the microphone.
         </p>
-        <ol className='mx-2 flex list-decimal flex-col gap-2 pl-5 text-sm text-[var(--text-body)]'>
+        <ol className='mx-2 flex list-decimal flex-col gap-2 pl-5 text-sm text-[var(--text-primary)]'>
           <li>Open the site controls beside the address bar.</li>
           <li>Set Microphone access for this site to Allow.</li>
           <li>Reload the page if prompted, then try voice input again.</li>
         </ol>
-        <p className='px-2 text-sm text-[var(--text-tertiary)]'>
+        <p className='px-2 text-sm text-[var(--text-muted)]'>
           In Safari, open Safari Settings, then Websites, then Microphone.
         </p>
       </ChipModalBody>
