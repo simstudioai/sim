@@ -2,7 +2,7 @@
 
 import { Chip, StatusPageContent } from '@sim/emcn'
 import { LogoShell } from '@/components/logo-shell'
-import { season } from '@/app/_styles/fonts/season/season'
+import { geist, geistMono } from '@/app/_styles/fonts/geist/geist'
 import { useReportBoundaryError } from '@/hooks/use-report-boundary-error'
 import '@/app/_styles/globals.css'
 
@@ -16,7 +16,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
 
   return (
     <html lang='en' className='light'>
-      <body className={`${season.variable} font-season`}>
+      <body className={`${geist.variable} ${geistMono.variable} font-sans`}>
         <LogoShell center>
           <StatusPageContent
             title='Something went wrong'

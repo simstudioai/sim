@@ -30,7 +30,7 @@ import {
   PublicEnvScript,
   RuntimePublicEnvScript,
 } from '@/app/_shell/public-env-script'
-import { season } from '@/app/_styles/fonts/season/season'
+import { geist, geistMono } from '@/app/_styles/fonts/geist/geist'
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -362,7 +362,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         {isHosted ? <PublicEnvScript /> : <RuntimePublicEnvScript />}
       </head>
-      <body className={`${season.variable} font-season`} suppressHydrationWarning>
+      <body
+        className={`${geist.variable} ${geistMono.variable} font-sans`}
+        suppressHydrationWarning
+      >
         <HydrationErrorHandler />
         <DesktopUpdateGate />
         <NuqsAdapter>

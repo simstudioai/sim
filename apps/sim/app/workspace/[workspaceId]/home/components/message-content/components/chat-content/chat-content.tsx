@@ -39,7 +39,7 @@ import {
   inlineChatImageUrl,
   isInlineFileReference,
 } from '@/lib/mothership/chat/inline-image-reference'
-import { inter } from '@/app/_styles/fonts/inter/inter'
+import { geist } from '@/app/_styles/fonts/geist/geist'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { sanitizeChatDisplayContent } from '@/app/workspace/[workspaceId]/home/components/message-content/components/chat-content/chat-sanitize'
 import {
@@ -785,7 +785,7 @@ function ChatContentInner({
         <WorkspaceRefsContext.Provider
           value={{ resources: workspaceRefs, onSelect: onWorkspaceResourceSelect }}
         >
-          <div className={cn('space-y-4', inter.className)}>
+          <div className={cn('space-y-4', geist.className)}>
             {groups.map((group, i) => {
               if (group.kind === 'inline') {
                 return (
