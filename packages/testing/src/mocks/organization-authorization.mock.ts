@@ -10,7 +10,9 @@ export class MockOrganizationMembershipNotFoundError extends Error {
   readonly code = 'not_found' as const
 
   constructor() {
-    super('Organization not found')
+    super(
+      'Organization not found for this account. Switch to an account that belongs to the organization.'
+    )
     this.name = 'OrchestrationError'
   }
 }
