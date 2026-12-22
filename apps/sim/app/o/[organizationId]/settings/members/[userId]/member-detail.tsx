@@ -129,7 +129,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
     } catch (error) {
       logger.error('Failed to find member workspace', { error })
       toast.error("Couldn't open member workspace", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+        description: getErrorMessage(error, 'Try again in a moment.'),
       })
     }
   }
@@ -290,7 +290,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
                                             toast.error("Couldn't remove from workspace", {
                                               description: getErrorMessage(
                                                 error,
-                                                'Please try again in a moment.'
+                                                'Try again in a moment.'
                                               ),
                                             })
                                           }),

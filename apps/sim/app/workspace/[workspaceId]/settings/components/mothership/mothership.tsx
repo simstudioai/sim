@@ -200,13 +200,13 @@ function OverviewTab({
     <div className='flex flex-col gap-5'>
       <div className='grid grid-cols-4 gap-3'>
         <StatCard
-          label='Total Requests'
+          label='Total requests'
           value={breakdown?.total_requests}
           loading={breakdownLoading}
         />
-        <StatCard label='Unique Users' value={breakdown?.total_users} loading={breakdownLoading} />
+        <StatCard label='Unique users' value={breakdown?.total_users} loading={breakdownLoading} />
         <StatCard
-          label='Total Cost'
+          label='Total cost'
           value={
             breakdown?.users
               ? formatCost(
@@ -220,7 +220,7 @@ function OverviewTab({
           loading={breakdownLoading}
         />
         <StatCard
-          label='Avg Cost/Request'
+          label='Avg cost per request'
           value={
             breakdown?.total_requests && breakdown.users
               ? formatCost(
@@ -235,7 +235,7 @@ function OverviewTab({
         />
       </div>
 
-      <SectionLabel>User Breakdown</SectionLabel>
+      <SectionLabel>User breakdown</SectionLabel>
       {breakdownLoading && (
         <div className='flex flex-col gap-2'>
           {Array.from({ length: 5 }).map((_, i) => (
@@ -249,7 +249,7 @@ function OverviewTab({
             <span className='flex-1'>User ID</span>
             <span className='w-[100px] text-right'>Requests</span>
             <span className='w-[100px] text-right'>Cost</span>
-            <span className='w-[160px] text-right'>Last Request</span>
+            <span className='w-[160px] text-right'>Last request</span>
           </div>
           {breakdown.users.map(
             (u: {
@@ -396,10 +396,10 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
 
   return (
     <div className='flex flex-col gap-5'>
-      <SectionLabel>Generate License</SectionLabel>
+      <SectionLabel>Generate license</SectionLabel>
       <div className='flex items-end gap-2'>
         <div className='flex flex-col gap-1'>
-          <Label className='text-caption text-[var(--text-secondary)]'>Enterprise Name</Label>
+          <Label className='text-caption text-[var(--text-secondary)]'>Enterprise name</Label>
           <ChipInput
             disabled={generateLicense.isPending}
             value={newName}
@@ -460,7 +460,7 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
       )}
 
       <Divider />
-      <SectionLabel>All Licenses</SectionLabel>
+      <SectionLabel>All licenses</SectionLabel>
 
       {isLoading && (
         <div className='flex flex-col gap-2'>

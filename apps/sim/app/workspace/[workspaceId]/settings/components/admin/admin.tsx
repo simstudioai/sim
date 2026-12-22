@@ -358,7 +358,7 @@ export function Admin() {
           <>
             <div className='flex items-center justify-between gap-3'>
               <div className='flex flex-col gap-1'>
-                <Label>Mothership Environment</Label>
+                <Label>Mothership environment</Label>
                 <p className='text-caption text-[var(--text-secondary)]'>
                   Default uses the configured Sim agent URL.
                 </p>
@@ -459,7 +459,7 @@ export function Admin() {
             <p className='text-small text-[var(--text-error)]'>
               {impersonationGuardError ||
                 (unbanUser.error || impersonateUser.error)?.message ||
-                'Action failed. Please try again.'}
+                'Action failed. Try again.'}
             </p>
           )}
 

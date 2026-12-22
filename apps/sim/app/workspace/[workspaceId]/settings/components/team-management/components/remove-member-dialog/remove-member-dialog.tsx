@@ -42,15 +42,15 @@ export function RemoveMemberDialog({
   isSubmitting = false,
 }: RemoveMemberDialogProps) {
   const title = isSelfRemoval
-    ? 'Leave Organization'
+    ? 'Leave organization'
     : isExternalRemoval
-      ? 'Remove External Member'
-      : 'Remove Team Member'
+      ? 'Remove external member'
+      : 'Remove member'
 
   const errorMessage = error ? getErrorMessage(error) || 'Failed to remove member' : null
 
   const credentialWarning = credentialImpactFailed
-    ? `Couldn't check which credentials ${isSelfRemoval ? 'you own' : 'they own'} will be affected — connected accounts backed by ${isSelfRemoval ? 'your' : 'their'} identity may stop working after removal.`
+    ? `Couldn't check which credentials this affects. Connected accounts tied to ${isSelfRemoval ? 'you' : 'them'} may stop working.`
     : breakingCredentials.length > 0
       ? `${breakingCredentials.length === 1 ? 'A credential' : `${breakingCredentials.length} credentials`} ${
           isSelfRemoval ? 'you own' : 'they own'
@@ -70,21 +70,21 @@ export function RemoveMemberDialog({
       title={title}
       text={
         isSelfRemoval
-          ? 'Leave this organization? You will lose access to all team resources. This cannot be undone.'
+          ? 'Leave this organization? You lose access to its resources. This cannot be undone.'
           : isExternalRemoval
             ? [
                 'Remove ',
                 { text: memberName, bold: true },
-                ' from all organization workspaces? Their workspace access and workspace credential access will be revoked. This cannot be undone.',
+                ' from all organization workspaces? They lose access to those workspaces and their credentials. This cannot be undone.',
               ]
             : [
                 'Remove ',
                 { text: memberName, bold: true },
-                ' from the team? This cannot be undone.',
+                ' from the organization? This cannot be undone.',
               ]
       }
       confirm={{
-        label: isSelfRemoval ? 'Leave Organization' : 'Remove',
+        label: isSelfRemoval ? 'Leave organization' : 'Remove',
         onClick: () => onConfirmRemove(),
         pending: isSubmitting,
         /**

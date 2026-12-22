@@ -111,8 +111,7 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
     return (
       <SettingsPanel back={back} title='Member accounts'>
         <SettingsEmptyState variant='inline'>
-          Members search all content their connected accounts can access. Manage this integration’s
-          account mode in Sources.
+          Members search all content their connected accounts can access.
         </SettingsEmptyState>
         <ChipLink href={backHref}>Manage sources</ChipLink>
       </SettingsPanel>

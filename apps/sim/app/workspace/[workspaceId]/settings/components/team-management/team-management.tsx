@@ -203,7 +203,7 @@ export function TeamManagement({
           portalWindow?.close()
           logger.error('Failed to open billing portal from transfer dialog', { error })
           setTransferPortalError(
-            getErrorMessage(error, 'Failed to open Stripe billing portal. Please try again.')
+            getErrorMessage(error, 'Failed to open the Stripe billing portal. Try again.')
           )
         },
       }

@@ -15,19 +15,20 @@ export type SandboxLanguage = Sandbox['language']
 /** Shared by the settings page and the picker's create modal so the wall reads identically. */
 export const SANDBOX_UPGRADE_TITLE = 'Sandboxes require an active Max plan'
 export const SANDBOX_UPGRADE_DESCRIPTION =
-  'Upgrade to Max and ensure billing is active to add dependencies, system packages, and managed CLI tools to Function blocks.'
+  'Upgrade to Max to add dependencies, system packages, and managed CLI tools to Function blocks.'
 
-/** Delete-confirmation copy, matching the custom tool detail's wording. Names the
- *  sandbox so the dialog is self-evidently about the one you opened it from. */
+/** Delete-confirmation copy. Names the sandbox so the dialog is self-evidently about
+ *  the one you opened it from. */
 export function sandboxDeleteConfirmText(name: string) {
   return [
-    'This will permanently delete ',
+    'This permanently deletes ',
     { text: name, bold: true },
+    '. ',
     {
-      text: ' and remove it from any Function blocks that are using it.',
+      text: 'Function blocks that use it fail until you pick another sandbox.',
       error: true,
     },
-    ' This action cannot be undone.',
+    ' This cannot be undone.',
   ]
 }
 

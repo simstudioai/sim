@@ -137,7 +137,7 @@ export function InboxSettingsTab() {
                       </button>
                     </Tooltip.Trigger>
                     <Tooltip.Content side='top'>
-                      <p>{copiedAddress ? 'Copied!' : 'Copy'}</p>
+                      <p>{copiedAddress ? 'Copied' : 'Copy'}</p>
                     </Tooltip.Content>
                   </Tooltip.Root>
                   <Tooltip.Root>
@@ -217,7 +217,7 @@ export function InboxSettingsTab() {
                   {sendersData?.workspaceMembers.length === 0 &&
                     sendersData?.senders.length === 0 && (
                       <div className='px-3 py-2.5 text-caption text-[var(--text-muted)]'>
-                        No allowed senders configured.
+                        No allowed senders
                       </div>
                     )}
                 </>
@@ -354,9 +354,9 @@ export function InboxSettingsTab() {
         </ChipModalHeader>
         <ChipModalBody>
           <p className='px-2 text-sm text-[var(--text-secondary)]'>
-            Changing your email address will create a new inbox.{' '}
+            This creates a new address.{' '}
             <span className='text-[var(--text-primary)]'>
-              The old address will stop receiving emails immediately.
+              The old address stops receiving email immediately.
             </span>
           </p>
           <ChipModalField

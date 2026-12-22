@@ -619,7 +619,7 @@ export function BYOK() {
 
   const description = isOrganizationScope
     ? organizationKeys.data?.entitled === false
-      ? 'Not in use without an active organization plan. Adding or updating keys needs a plan; existing keys can still be deleted.'
+      ? 'Organization keys need an active organization plan. Without one, they are not used and can only be deleted.'
       : 'Used by every workspace without its own key.'
     : inheritedStatus.isError
       ? 'Inherited key status unavailable. Refresh to try again.'

@@ -117,9 +117,9 @@ function getTestButtonLabel(
   isTestingConnection: boolean
 ): string {
   if (isTestingConnection) return 'Testing...'
-  if (testResult?.success) return 'Connection success'
+  if (testResult?.success) return 'Connected'
   if (testResult?.authRequired) return 'Requires OAuth'
-  if (testResult && !testResult.success) return 'No connection: retry'
+  if (testResult && !testResult.success) return 'Connection failed. Retry'
   return 'Test connection'
 }
 
@@ -538,7 +538,7 @@ export function McpServerFormModal({
 
       if (!connectionResult.success && !connectionResult.authRequired) {
         setSubmitError(
-          connectionResult.error || 'Connection test failed. Please check the URL and try again.'
+          connectionResult.error || 'Connection test failed. Check the URL and try again.'
         )
         return
       }
@@ -602,7 +602,7 @@ export function McpServerFormModal({
 
       if (!connectionResult.success && !connectionResult.authRequired) {
         setSubmitError(
-          connectionResult.error || 'Connection test failed. Please check the URL and try again.'
+          connectionResult.error || 'Connection test failed. Check the URL and try again.'
         )
         return
       }
@@ -712,14 +712,14 @@ export function McpServerFormModal({
             />
             <ChipModalField
               type='input'
-              title='Server Name'
+              title='Server name'
               value={formData.name}
               onChange={(value) => {
                 if (testResult) clearTestResult()
                 if (submitError) setSubmitError(null)
                 setFormData((prev) => ({ ...prev, name: value }))
               }}
-              placeholder='e.g., My MCP Server'
+              placeholder='e.g., My MCP server'
             />
 
             <ChipModalField
@@ -791,7 +791,7 @@ export function McpServerFormModal({
               <>
                 <ChipModalField type='custom' title='Client ID'>
                   <ChipInput
-                    placeholder='OAuth Client ID (optional)'
+                    placeholder='OAuth client ID (optional)'
                     value={formData.oauthClientId || ''}
                     name='mcp_oauth_client_id'
                     autoComplete='off'
@@ -808,11 +808,11 @@ export function McpServerFormModal({
                 </ChipModalField>
                 <ChipModalField
                   type='custom'
-                  title='Client Secret'
+                  title='Client secret'
                   hint="Only needed for servers that don't support automatic client registration."
                 >
                   <SecretInput
-                    placeholder='OAuth Client Secret (optional)'
+                    placeholder='OAuth client secret (optional)'
                     value={formData.oauthClientSecret || ''}
                     name='mcp_oauth_client_secret'
                     autoComplete='new-password'

@@ -60,7 +60,7 @@ export function EnterprisePaymentMethodRow({
         onError: (error) => {
           logger.error('Failed to start auto-pay setup', { error })
           toast.error("Couldn't open payment setup", {
-            description: getErrorMessage(error, 'Please try again in a moment.'),
+            description: getErrorMessage(error, 'Try again in a moment.'),
           })
         },
       }

@@ -71,9 +71,7 @@ export function Copilot() {
     const trimmedName = newKeyName.trim()
     const isDuplicate = keys.some((k) => k.name === trimmedName)
     if (isDuplicate) {
-      setCreateError(
-        `A Chat API key named "${trimmedName}" already exists. Please choose a different name.`
-      )
+      setCreateError(`An API key named "${trimmedName}" already exists.`)
       return
     }
 
@@ -89,7 +87,7 @@ export function Copilot() {
       }
     } catch (error) {
       logger.error('Failed to generate copilot API key', { error })
-      setCreateError('Failed to create API key. Please check your connection and try again.')
+      setCreateError('Failed to create API key. Try again.')
     }
   }
 
@@ -140,7 +138,7 @@ export function Copilot() {
             {filteredKeys.map((key) => (
               <SettingsResourceRow
                 key={key.id}
-                title={key.name || 'Unnamed Key'}
+                title={key.name || 'Unnamed key'}
                 description={key.displayKey}
                 badge={
                   <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
@@ -149,7 +147,7 @@ export function Copilot() {
                 }
                 trailing={
                   <RowActionsMenu
-                    label={`Actions for ${key.name || 'Unnamed Key'}`}
+                    label={`Actions for ${key.name || 'Unnamed key'}`}
                     actions={[
                       {
                         label: 'Delete',
@@ -176,10 +174,10 @@ export function Copilot() {
       <ChipModal
         open={isCreateDialogOpen}
         onOpenChange={setIsCreateDialogOpen}
-        srTitle='Create new API key'
+        srTitle='Create API key'
       >
         <ChipModalHeader onClose={() => setIsCreateDialogOpen(false)}>
-          Create new API key
+          Create API key
         </ChipModalHeader>
         <ChipModalBody>
           <ChipModalField
@@ -217,7 +215,7 @@ export function Copilot() {
             setNewKey(null)
           }
         }}
-        srTitle='Your API key has been created'
+        srTitle='API key created'
       >
         <ChipModalHeader
           onClose={() => {
@@ -225,7 +223,7 @@ export function Copilot() {
             setNewKey(null)
           }}
         >
-          Your API key has been created
+          API key created
         </ChipModalHeader>
         <ChipModalBody>
           <ChipModalField type='custom' title="Copy it now. You won't see it again.">
@@ -259,7 +257,7 @@ export function Copilot() {
         title='Delete API key'
         text={[
           'Deleting ',
-          { text: deleteKey?.name || 'Unnamed Key', bold: true },
+          { text: deleteKey?.name || 'Unnamed key', bold: true },
           ' ',
           { text: 'will immediately revoke access for any integrations using it.', error: true },
           ' This cannot be undone.',

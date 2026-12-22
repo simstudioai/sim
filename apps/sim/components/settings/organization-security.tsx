@@ -60,11 +60,11 @@ function membersPhrase(count: number): string {
 function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage: boolean): string {
   if (!policy.isEntitled) {
     return policy.requireTwoFactor
-      ? 'Not enforced. This requires an Enterprise plan.'
-      : 'This requires an Enterprise plan.'
+      ? 'Not enforced. Requires an Enterprise plan.'
+      : 'Requires an Enterprise plan.'
   }
   if (canManage && !policy.requireTwoFactor && !policy.viewerHasTwoFactor) {
-    return 'Set up two-factor authentication on your own account in General settings before requiring it.'
+    return 'Set up two-factor authentication on your own account in General first.'
   }
   const missing = policy.membersWithoutTwoFactor
   if (missing === null) {
