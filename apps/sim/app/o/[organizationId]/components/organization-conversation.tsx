@@ -5,6 +5,7 @@ import { ChipModal, ChipModalHeader, cn, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
+import dynamic from 'next/dynamic'
 import { createSerializer, useQueryStates } from 'nuqs'
 import { AssistantActionReviewProvider } from '@/components/assistant-actions'
 import { requestJson } from '@/lib/api/client/request'
@@ -27,8 +28,11 @@ import {
 } from '@/lib/uploads/shared/assistant-images'
 import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
 import { Composer } from '@/app/o/[organizationId]/home/components/composer'
-import { GetStarted } from '@/app/o/[organizationId]/home/components/get-started'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import {
+  organizationSearchParsers,
+  organizationSearchUrlKeys,
+} from '@/app/o/[organizationId]/search/search-params'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
 import {
@@ -65,15 +69,20 @@ import type {
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { useFileAttachments } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import { mentionifyIntegrations } from '@/blocks/integration-matcher'
-import {
-  organizationSearchParsers,
-  organizationSearchUrlKeys,
-} from '@/ee/sim-search/components/search/search-params'
 import { useMarkMothershipChatRead } from '@/hooks/queries/mothership-chats'
 import { type PrepareChatSubmission, useComposerSubmission } from '@/hooks/use-composer-submission'
 import { useHydrated } from '@/hooks/use-hydrated'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 import type { ChatContext } from '@/stores/panel'
+
+/** Search's onboarding list, loaded only in assistant mode, which needs Search. */
+const GetStarted = dynamic(
+  () =>
+    import('@/app/o/[organizationId]/home/components/get-started/get-started').then(
+      (m) => m.GetStarted
+    ),
+  { loading: () => null }
+)
 
 export interface OrganizationSummaryRequest {
   id: string

@@ -26,11 +26,12 @@ import { collectForkCustomBlockReconfigs } from '@/lib/workflows/references/cust
 import { collectForkDependentReconfigs } from '@/lib/workflows/references/dependent-reconfigs'
 import {
   createForkSubBlockTransform,
-  type ForkReference,
   type ForkReferenceResolver,
   type ForkRemapKind,
 } from '@/lib/workflows/references/remap-references'
 import { getMcpServerMetaByIds } from '@/lib/workflows/references/resources'
+import type { ForkEdge } from '@/lib/workspace-forking/edge'
+import type { ForkTriggerUrlChange, PromoteForkResult } from '@/lib/workspace-forking/results'
 import { lockActiveWorkspace } from '@/lib/workspaces/active-workspace'
 import {
   findWorkspaceOperationReceipt,
@@ -79,7 +80,6 @@ import { reconcileForkWorkflowMcpAttachments } from '@/ee/workspace-forking/lib/
 import {
   acquireForkEdgeLock,
   acquireForkTargetLock,
-  type ForkEdge,
   setForkLockTimeout,
 } from '@/ee/workspace-forking/lib/lineage/lineage'
 import {
@@ -131,7 +131,6 @@ import {
 import {
   buildForkTriggerPlan,
   type ForkTriggerMappingInput,
-  type ForkTriggerUrlChange,
   resolveForkTriggerPaths,
 } from '@/ee/workspace-forking/lib/promote/trigger-urls'
 import { buildForkBlockIdResolver } from '@/ee/workspace-forking/lib/remap/block-identity'
@@ -197,63 +196,6 @@ export interface PromoteForkParams {
     value: string
   }>
   expectedSourceVersions?: Array<{ workflowId: string; deploymentVersionId: string }>
-}
-
-export interface PromoteForkResult {
-  operation?: WorkspaceOperationReport
-  replayed?: boolean
-  promoteRunId: string
-  updated: number
-  created: number
-  archived: number
-  redeployed: number
-  /**
-   * Targets whose state was written but whose post-transaction deploy failed. The
-   * draft holds the synced state; the active deployment still runs the prior version
-   * until a redeploy. Surfaced (rather than swallowed) so the caller can warn.
-   */
-  deployFailed: number
-  /**
-   * Deploys that succeeded but left something pending - a cutover still activating, a side
-   * effect still queued - as `<workflow> — <warning>`. The target is not yet running what the
-   * sync wrote, so the sync's Activity row must not read as clean.
-   */
-  deployWarnings: string[]
-  unmappedRequired: Array<Pick<ForkReference, 'kind' | 'sourceId' | 'required' | 'blockName'>>
-  /**
-   * References the sync would have cleared in the target, so it was blocked without writing
-   * (`blocked: 'cleared-refs'`). The authoritative in-tx re-check of the diff's would-clear
-   * preview: normally the client blocks first, so a non-empty list means the state changed
-   * between preview and Sync.
-   */
-  blockers: ForkSyncBlocker[]
-  blocked: 'unmapped' | 'cleared-refs' | null
-  /** Names of the workflows the sync changed, by action, for the activity report. */
-  updatedNames: string[]
-  createdNames: string[]
-  archivedNames: string[]
-  /**
-   * Workflows whose required dependent fields a parent change cleared - the target
-   * must re-pick them. These were written but intentionally NOT redeployed (the prior
-   * version keeps running), so the sync never deploys a broken workflow.
-   */
-  needsConfiguration: Array<{ workflowName: string; blocks: string[] }>
-  /**
-   * Workflows whose OPTIONAL dependent fields a parent change cleared (e.g. a trigger
-   * label filter). Redeployed as-is, but surfaced so a cleared filter that would broaden
-   * behavior is never silent.
-   */
-  clearedOptional: Array<{ workflowName: string; blocks: string[] }>
-  /**
-   * Source-deleted references the user acknowledged dropping that this sync actually cleared in
-   * the target. Only entries whose source was verified gone in-transaction appear here.
-   */
-  droppedReferences: Array<{ kind: ForkRemapKind; sourceId: string }>
-  /**
-   * Public trigger URLs this sync stopped serving in the target - a URL that retired with no
-   * arriving trigger adopting it. Whatever calls it externally has to be repointed.
-   */
-  triggerUrlChanges: ForkTriggerUrlChange[]
 }
 
 interface SyncActivity {

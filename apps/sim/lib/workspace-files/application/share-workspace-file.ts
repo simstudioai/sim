@@ -11,6 +11,7 @@ import { resolveCopilotSecretReference } from '@/lib/core/application/environmen
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { parseExactEnvironmentReference } from '@/lib/environment/reference'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { validatePublicFileSharing } from '@/lib/permission-groups/permission-check'
 import {
   getShareForResource,
   getWorkspaceSharesForResources,
@@ -35,7 +36,6 @@ import { defineAuthorizedWorkspaceFileUseCase } from '@/lib/workspace-files/appl
 import { resolveActiveWorkspaceFileContext } from '@/lib/workspace-files/application/file-context'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
 import { MAX_WORKSPACE_FILE_BULK_AFFECTED_ITEMS } from '@/lib/workspace-files/limits'
-import { validatePublicFileSharing } from '@/ee/access-control/utils/permission-check'
 
 const logger = createLogger('WorkspaceFileShare')
 

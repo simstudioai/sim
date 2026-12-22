@@ -1,14 +1,14 @@
 /**
  * Resolves the permission group governing a user, and its config.
  *
- * Lives here rather than in `ee/access-control` because the authorization
- * funnel reads it: `capability-assertions.ts` and `config-scope.server.ts` sit
- * under `@/lib/core/application`, which ~24 domain `operations.ts` modules
- * import. `ee/access-control/utils/permission-check.ts` also holds the model,
- * block and tool gates, and those reach the provider registry, the block
- * registry and the billing barrel — a graph no authorization decision should
- * load. Splitting resolution out is what keeps the funnel light;
- * `scripts/check-application-graph.ts` fails the build if the edge returns.
+ * Lives apart from `permission-check.ts` because the authorization funnel
+ * reads it: `capability-assertions.ts` and `config-scope.server.ts` sit under
+ * `@/lib/core/application`, which ~24 domain `operations.ts` modules import.
+ * `permission-check.ts` holds the model, block and tool gates, and those reach
+ * the provider registry, the block registry and the billing barrel — a graph no
+ * authorization decision should load. Splitting resolution out is what keeps
+ * the funnel light; `scripts/check-application-graph.ts` fails the build if the
+ * edge returns.
  *
  * `permission-check.ts` re-exports these, so the surfaces that read every
  * validator from one module are unaffected.

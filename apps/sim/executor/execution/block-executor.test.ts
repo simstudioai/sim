@@ -14,9 +14,9 @@ import { clearLargeValueCacheForTests } from '@/lib/execution/payloads/cache'
 import { createLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest'
 import { isLargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 import { buildTraceSpans } from '@/lib/logs/execution/trace-spans/trace-spans'
+import { validateBlockType } from '@/lib/permission-groups/permission-check'
 import { FunctionBlock } from '@/blocks/blocks/function'
 import { getBlock } from '@/blocks/registry'
-import { validateBlockType } from '@/ee/access-control/utils/permission-check'
 import { BlockType, EDGE } from '@/executor/constants'
 import type { DAGNode } from '@/executor/dag/builder'
 import { ChildWorkflowPauseError } from '@/executor/errors/child-pause'
@@ -40,7 +40,7 @@ const blockExecutorBaseLogger =
   loggerMock.createLogger.mock.results[blockExecutorLoggerCallIndex]?.value
 if (!blockExecutorBaseLogger) throw new Error('BlockExecutor logger mock was not initialized')
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 /** The Function block's real config, whose declared error outputs every failure writes. */
 const registryGetBlock = vi.mocked(getBlock)

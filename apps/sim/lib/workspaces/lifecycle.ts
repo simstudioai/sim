@@ -18,6 +18,7 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { cancelPendingAccessRequestsTx } from '@/lib/access-requests/filing'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { withLockTimeout } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
@@ -43,7 +44,6 @@ import {
   recordRetiredWorkspaceDeletionTx,
   type WorkspaceArchiveActor,
 } from '@/lib/workspaces/retirement/outcomes'
-import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const logger = createLogger('WorkspaceLifecycle')
 

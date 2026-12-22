@@ -34,7 +34,7 @@ vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/uploads/contexts/workspace', () => workspaceUploadsMock)
 vi.mock('@/lib/mcp/queries', () => ({ getWorkspaceMcpServer: hoisted.getServer }))
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 vi.mock('@/lib/mcp/service', () => mcpServiceMock)
 vi.mock('@/lib/core/telemetry', () => telemetryMock)
 

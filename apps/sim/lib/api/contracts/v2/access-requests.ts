@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ACCESS_REQUEST_TARGET_KINDS } from '@/lib/access-requests/targets'
 import {
   ACCESS_REQUEST_STATUSES,
   accessRequestDiscoveryEntrySchema,
@@ -25,7 +26,6 @@ import {
   v2SearchSchema,
   v2SortFields,
 } from '@/lib/api/contracts/v2/shared'
-import { ACCESS_REQUEST_TARGET_KINDS } from '@/ee/access-requests/lib/targets'
 
 const v2AccessRequestSchema = accessRequestRecordSchema.meta({ id: 'V2AccessRequest' })
 const v2AccessRequestDiscoveryEntrySchema = accessRequestDiscoveryEntrySchema.meta({

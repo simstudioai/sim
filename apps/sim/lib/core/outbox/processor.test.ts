@@ -17,7 +17,7 @@ vi.mock('@/lib/glean/import/sweep', () => ({ sweepGleanImports: mocks.sweepGlean
 vi.mock('@/lib/knowledge/documents/processing-recovery', () => ({
   recoverKnowledgeDocumentProcessing: mocks.recover,
 }))
-vi.mock('@/ee/workspace-forking/lib/background-work/store', () => ({
+vi.mock('@/lib/workspace-forking/background-work', () => ({
   reapStaleBackgroundWork: mocks.reap,
 }))
 vi.mock('@/lib/knowledge/connectors/error', () => ({

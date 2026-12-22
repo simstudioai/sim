@@ -14,9 +14,9 @@ import {
   readWorkflowInputFieldsForTool,
   readWorkflowMetadataForTool,
 } from '@/lib/internal/workflows/read-tool-enrichment'
+import { validateBlockType } from '@/lib/permission-groups/permission-check'
 import { resolveCustomBlockToolBinding } from '@/lib/workflows/custom-blocks/operations'
 import { getAllBlocks } from '@/blocks/registry'
-import { validateBlockType } from '@/ee/access-control/utils/permission-check'
 import type { ToolInput } from '@/executor/handlers/agent/types'
 import type { PiToolResult, PiToolSpec } from '@/executor/handlers/pi/core/backend'
 import type { ExecutionContext } from '@/executor/types'

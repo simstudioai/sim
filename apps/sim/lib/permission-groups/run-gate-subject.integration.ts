@@ -59,11 +59,11 @@ import {
   governedSubjectHoldsGrants,
   governedSubjectUserId,
 } from '@/lib/permission-groups/governed-subject'
-import { TABLE_DELEGATION_AUDIENCE } from '@/lib/table/application/authorization'
 import {
   assertPermissionsAllowed,
   McpToolsNotAllowedError,
-} from '@/ee/access-control/utils/permission-check'
+} from '@/lib/permission-groups/permission-check'
+import { TABLE_DELEGATION_AUDIENCE } from '@/lib/table/application/authorization'
 import type { ExecutionContext } from '@/executor/types'
 
 const organizationId = generateId()

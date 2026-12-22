@@ -6,6 +6,10 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryStates } from 'nuqs'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
+  ssoSettingsParsers,
+  ssoSettingsUrlKeys,
+} from '@/app/o/[organizationId]/settings/components/sso/search-params'
+import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
@@ -16,7 +20,6 @@ import { SsoProviderList } from '@/ee/sso/components/sso-provider-list'
 import { SsoProviderSettings } from '@/ee/sso/components/sso-provider-settings'
 import { VerifiedDomainsSection } from '@/ee/sso/components/verified-domains-section'
 import { useDeleteSSOProvider, useSetPrimarySSOProvider, useSSOProviders } from '@/ee/sso/hooks/sso'
-import { ssoSettingsParsers, ssoSettingsUrlKeys } from '@/ee/sso/search-params'
 import { useOrganizationPlanSeats } from '@/hooks/queries/organization-plan-seats'
 
 const SETTINGS_TABS = [

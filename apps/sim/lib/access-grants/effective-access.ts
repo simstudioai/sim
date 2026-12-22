@@ -3,6 +3,11 @@ import { accessGrantMember, user } from '@sim/db/schema'
 import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { MAX_LISTED_ACCESS_GRANT_MEMBERS } from '@/lib/access-grants/constants'
 import type { AccessGrantDirectoryGroupRef } from '@/lib/access-grants/repository'
+import {
+  type AccessRequestCatalog,
+  getAccessItemState,
+  type PermissionGroupAccessState,
+} from '@/lib/access-requests/targets'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   type AccessGrantItemOutcome,
@@ -26,11 +31,6 @@ import {
   type ResolvedPermissionGroup,
   resolveWorkspaceGroup,
 } from '@/lib/permission-groups/resolve.server'
-import {
-  type AccessRequestCatalog,
-  getAccessItemState,
-  type PermissionGroupAccessState,
-} from '@/ee/access-requests/lib/targets'
 
 /** A grant that changed part of a setting for the person. */
 interface EffectiveAccessGrantSource {

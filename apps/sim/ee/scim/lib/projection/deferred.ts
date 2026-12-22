@@ -39,7 +39,7 @@ import {
   withOutboxHandlerTimeout,
 } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
-import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
+import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/lib/scim/projection/events'
 import {
   PROJECTION_BATCH_SIZE,
   reconcileUsersProjectionWithin,

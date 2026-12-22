@@ -1,14 +1,5 @@
-export const SLACK_SEARCH_SCOPES = [
-  'assistant:write',
-  'chat:write',
-  'channels:read',
-  'groups:read',
-  'im:history',
-  'im:write',
-  'app_mentions:read',
-  'users:read',
-  'users:read.email',
-] as const
+import { SLACK_SEARCH_SCOPES } from '@/lib/slack-search/constants'
+
 export const SLACK_SHARED_SEARCH_BOT_SCOPES = [...SLACK_SEARCH_SCOPES, 'commands'] as const
 export const SLACK_SEARCH_MAX_DURATION_SECONDS = 180
 export const SLACK_SEARCH_CONCURRENCY = 2

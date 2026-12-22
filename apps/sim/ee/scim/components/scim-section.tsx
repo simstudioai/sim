@@ -53,8 +53,8 @@ import {
   useReconcileScimConnection,
   useRevokeScimCredential,
   useScimActivity,
-  useScimConnection,
 } from '@/ee/scim/hooks/scim'
+import { useScimConnection } from '@/hooks/queries/scim'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 interface ScimSectionProps {

@@ -16,12 +16,14 @@ const hoisted = vi.hoisted(() => ({
   appAvailable: vi.fn(),
 }))
 vi.mock('@/lib/credentials/slack-search-installation', () => slackSearchInstallationMock)
-vi.mock('@/ee/slack-search/application/repository', () => ({
+vi.mock('@/lib/slack-search/application/repository', () => ({
   loadSlackSearchCredential: hoisted.credential,
 }))
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
-vi.mock('@/ee/slack-search/lib/shared-app', () => ({
+vi.mock('@/lib/slack-search/shared-app', () => ({
   requireSlackSearchAppAvailable: hoisted.appAvailable,
+}))
+vi.mock('@/ee/slack-search/lib/shared-app', () => ({
   findSharedSlackSearchInstallation: hoisted.replacement,
 }))
 

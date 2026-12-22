@@ -25,11 +25,11 @@ import {
 } from '@/lib/knowledge/search/connection-attempt'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
+import { refreshConnectedAccounts } from '@/hooks/queries/organization-accounts'
 import {
   useConnectPersonalSearchIntegration,
   usePersonalSearchIntegrations,
-} from '@/ee/sim-search/hooks/personal-search-integrations'
-import { refreshConnectedAccounts } from '@/hooks/queries/organization-accounts'
+} from '@/hooks/queries/personal-search-integrations'
 
 interface SearchIntegrationConnectionProps {
   organizationId: string

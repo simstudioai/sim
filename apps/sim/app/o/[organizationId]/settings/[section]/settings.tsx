@@ -63,7 +63,7 @@ const AccessGrants = dynamic(() =>
   import('@/ee/access-grants/components/access-grants').then((m) => m.AccessGrants)
 )
 const AccessRequestsSettings = dynamic(() =>
-  import('@/ee/access-requests/components/access-requests-settings').then(
+  import('@/components/access-requests/access-requests-settings').then(
     (m) => m.AccessRequestsSettings
   )
 )

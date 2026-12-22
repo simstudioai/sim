@@ -61,7 +61,7 @@ vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
 vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 const {
   mockAssertBillingAttributionSnapshot,

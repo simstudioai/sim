@@ -12,7 +12,6 @@ import {
   recordRejectedSlackCustomBotRequest,
 } from '@/lib/webhooks/slack-custom-ingress'
 import { getSlackDispatchResponse } from '@/lib/webhooks/slack-dispatch'
-import { dispatchSlackSearch } from '@/ee/slack-search/lib/dispatcher'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -84,16 +83,16 @@ async function handleSlackCustomBotWebhook(
       requestId,
       receivedAt,
     }),
-    findSlackSearchInstallation(credentialId).then(
-      (installation) =>
-        installation &&
-        dispatchSlackSearch({
-          credentialId,
-          credentialVersion: authentication.credentialVersion,
-          body,
-          receivedAt,
-        })
-    ),
+    findSlackSearchInstallation(credentialId).then(async (installation) => {
+      if (!installation) return installation
+      const { dispatchSlackSearch } = await import('@/ee/slack-search/lib/dispatcher')
+      return dispatchSlackSearch({
+        credentialId,
+        credentialVersion: authentication.credentialVersion,
+        body,
+        receivedAt,
+      })
+    }),
   ])
   return getSlackDispatchResponse(dispatchResults)
 }

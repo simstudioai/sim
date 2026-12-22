@@ -114,8 +114,6 @@
   "files.upload.cancel abortWorkspaceFileUploadOperation",
   "files.upload.create createWorkspaceFileUploadOperation",
   "files.upload.parts issueWorkspaceFileUploadPartsOperation",
-  "function-executions.execute executeFunction",
-  "function-executions.execute_chat executeChatFunction",
   "knowledge.connectors.members.enroll startKnowledgeConnectorMemberEnrollment",
   "knowledge.documents.upload admitKnowledgeDocumentUpload",
   "knowledge.documents.upload admitWorkspaceKnowledgeDocumentUpload",

@@ -18,6 +18,7 @@ import { compactBlockOutput } from '@/lib/execution/payloads/serializer'
 import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { redactLargeValueRefsInValue } from '@/lib/logs/execution/pii-large-values'
 import { redactObjectStrings } from '@/lib/logs/execution/pii-redaction'
+import { validateBlockType } from '@/lib/permission-groups/permission-check'
 import {
   containsUserFileWithMetadata,
   hydrateUserFilesWithBase64,
@@ -25,7 +26,6 @@ import {
 import { sanitizeInputFormat, sanitizeTools } from '@/lib/workflows/comparison/normalize'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
 import { getBlock } from '@/blocks/registry'
-import { validateBlockType } from '@/ee/access-control/utils/permission-check'
 import {
   BlockType,
   buildResumeApiUrl,

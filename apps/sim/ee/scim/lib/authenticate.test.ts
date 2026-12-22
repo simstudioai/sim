@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockIsEntitled } = vi.hoisted(() => ({ mockIsEntitled: vi.fn() }))
 
-vi.mock('@/ee/scim/lib/entitlement', () => ({
+vi.mock('@/lib/scim/entitlement', () => ({
   isScimEntitledForOrganization: mockIsEntitled,
 }))
 

@@ -86,6 +86,11 @@ import {
   type ForkReferenceResolver,
   rewriteEnvRefsInText,
 } from '@/lib/workflows/references/remap-references'
+import {
+  type ForkContentRefMaps,
+  rewriteForkContentRefs,
+  rewriteForkResourceUrls,
+} from '@/lib/workspace-forking/remap-content-refs'
 import { resolveForkFolderMapping } from '@/ee/workspace-forking/lib/copy/copy-workflows'
 import {
   assertForkCopyActive,
@@ -101,11 +106,6 @@ import {
   persistCopiedResourceMappings,
 } from '@/ee/workspace-forking/lib/mapping/mapping-store'
 import type { ForkBlockIdResolver } from '@/ee/workspace-forking/lib/remap/block-identity'
-import {
-  type ForkContentRefMaps,
-  rewriteForkContentRefs,
-  rewriteForkResourceUrls,
-} from '@/ee/workspace-forking/lib/remap/remap-content-refs'
 import { remapForkTableWorkflowGroups } from '@/ee/workspace-forking/lib/remap/remap-table-groups'
 
 const logger = createLogger('WorkspaceForkCopyResources')

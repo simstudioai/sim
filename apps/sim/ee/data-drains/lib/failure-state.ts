@@ -4,7 +4,7 @@ import { auditLog, dataDrainRuns, dataDrains } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, desc, eq, ne } from 'drizzle-orm'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
-import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/ee/data-drains/lib/failure-notice-event'
+import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/lib/data-drains/failure-notice-event'
 import { FAILING_RUN_THRESHOLD, isFailingStreak } from '@/ee/data-drains/lib/limits'
 
 const logger = createLogger('DataDrainFailureState')

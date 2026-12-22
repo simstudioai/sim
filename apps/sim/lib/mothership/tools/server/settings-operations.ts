@@ -52,6 +52,7 @@ import {
   workspaceKeySettingsActions,
 } from '@/lib/mothership/tools/server/settings-keys'
 import {
+  deferredSettingsOperation,
   type SettingsOperation,
   settingsOperation,
   settingsOrganizationId,
@@ -77,27 +78,6 @@ import {
   listRetiredWorkspaceReportItems,
   readRetiredWorkspaceReport,
 } from '@/lib/workspaces/member-workspaces/report'
-import {
-  deleteDataDrain,
-  getDataDrain,
-  listDataDrainRuns,
-  runDataDrain,
-  testDataDrain,
-  updateDataDrain,
-} from '@/ee/data-drains/application/drains'
-import {
-  dataDrainToolPatchSchema,
-  projectDataDrainForTool,
-  projectDataDrainRunForTool,
-} from '@/ee/data-drains/application/tool-projection'
-import { getOrganizationUsageBreakdown } from '@/ee/organization-usage/application/get-organization-usage-breakdown'
-import { getOrganizationUsageSummary } from '@/ee/organization-usage/application/get-organization-usage-summary'
-import { listOrganizationUsageEvents } from '@/ee/organization-usage/application/list-organization-usage-events'
-import {
-  configureSlackSearchInstallation,
-  removeSlackSearchInstallation,
-} from '@/ee/slack-search/application/installations'
-import { slackSearchSettingsPatchSchema } from '@/ee/slack-search/application/settings-projection'
 
 function dates<T extends { startDate?: string; endDate?: string }>(input: T) {
   return {
@@ -108,6 +88,15 @@ function dates<T extends { startDate?: string; endDate?: string }>(input: T) {
 }
 
 /** Collection actions are selected from code, never arbitrary routes, operation IDs or permission tags. */
+/** Data drains are an enterprise feature, so their code loads only when a drain is read or changed. */
+export async function loadDataDrains() {
+  const [drains, projection] = await Promise.all([
+    import('@/ee/data-drains/application/drains'),
+    import('@/ee/data-drains/application/tool-projection'),
+  ])
+  return { ...drains, ...projection }
+}
+
 export const settingsOperations: Record<string, Record<string, SettingsOperation>> = {
   'workspace/custom-blocks': customBlockSettingsActions,
   'organization/sso': organizationDomainSettingsActions,
@@ -123,20 +112,32 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
   'workspace/byok': workspaceByokSettingsActions,
   'organization/byok': organizationByokSettingsActions,
   'organization/search-slack': {
-    configure: settingsOperation('write', slackSearchSettingsPatchSchema, (context, input) =>
-      configureSlackSearchInstallation.execute({
-        principal: context.principal,
-        input: { ...input, organizationId: settingsOrganizationId(context) },
-      })
-    ),
+    configure: deferredSettingsOperation('write', async () => {
+      const [{ configureSlackSearchInstallation }, { slackSearchSettingsPatchSchema }] =
+        await Promise.all([
+          import('@/ee/slack-search/application/installations'),
+          import('@/ee/slack-search/application/settings-projection'),
+        ])
+      return {
+        schema: slackSearchSettingsPatchSchema,
+        execute: (context, input) =>
+          configureSlackSearchInstallation.execute({
+            principal: context.principal,
+            input: { ...input, organizationId: settingsOrganizationId(context) },
+          }),
+      }
+    }),
     remove: settingsOperation(
       'write',
       z.strictObject({ installationId: z.string().min(1).max(200) }),
-      (context, input) =>
-        removeSlackSearchInstallation.execute({
+      async (context, input) => {
+        const { removeSlackSearchInstallation } =
+          await import('@/ee/slack-search/application/installations')
+        return removeSlackSearchInstallation.execute({
           principal: context.principal,
           input: { ...input, organizationId: settingsOrganizationId(context) },
         })
+      }
     ),
   },
   'workspace/teammates': {
@@ -201,36 +202,44 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
     get: settingsOperation(
       'read',
       z.strictObject({ drainId: z.string().min(1) }),
-      async (context, input) =>
-        projectDataDrainForTool(
+      async (context, input) => {
+        const { getDataDrain, projectDataDrainForTool } = await loadDataDrains()
+        return projectDataDrainForTool(
           await getDataDrain.execute({
             principal: context.principal,
             input: { ...input, organizationId: settingsOrganizationId(context) },
           })
         )
+      }
     ),
-    update: settingsOperation(
-      'write',
-      z.strictObject({ drainId: z.string().min(1), changes: dataDrainToolPatchSchema }),
-      async (context, { drainId, changes }) =>
-        projectDataDrainForTool(
-          await updateDataDrain.execute({
-            principal: context.principal,
-            input: { drainId, organizationId: settingsOrganizationId(context), body: changes },
-          })
-        )
-    ),
+    update: deferredSettingsOperation('write', async () => {
+      const { updateDataDrain, dataDrainToolPatchSchema, projectDataDrainForTool } =
+        await loadDataDrains()
+      return {
+        schema: z.strictObject({ drainId: z.string().min(1), changes: dataDrainToolPatchSchema }),
+        execute: async (context, { drainId, changes }) =>
+          projectDataDrainForTool(
+            await updateDataDrain.execute({
+              principal: context.principal,
+              input: { drainId, organizationId: settingsOrganizationId(context), body: changes },
+            })
+          ),
+      }
+    }),
     delete: settingsOperation(
       'write',
       z.strictObject({ drainId: z.string().min(1) }),
-      async (context, input) => ({
-        deleted: (
-          await deleteDataDrain.execute({
-            principal: context.principal,
-            input: { ...input, organizationId: settingsOrganizationId(context) },
-          })
-        ).deleted,
-      })
+      async (context, input) => {
+        const { deleteDataDrain } = await loadDataDrains()
+        return {
+          deleted: (
+            await deleteDataDrain.execute({
+              principal: context.principal,
+              input: { ...input, organizationId: settingsOrganizationId(context) },
+            })
+          ).deleted,
+        }
+      }
     ),
     runs: settingsOperation(
       'read',
@@ -238,31 +247,37 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
         drainId: z.string().min(1),
         limit: z.number().int().min(1).max(200).default(25),
       }),
-      async (context, input) =>
-        (
+      async (context, input) => {
+        const { listDataDrainRuns, projectDataDrainRunForTool } = await loadDataDrains()
+        return (
           await listDataDrainRuns.execute({
             principal: context.principal,
             input: { ...input, organizationId: settingsOrganizationId(context) },
           })
         ).map(projectDataDrainRunForTool)
+      }
     ),
     run: settingsOperation(
       'write',
       z.strictObject({ drainId: z.string().min(1) }),
-      async (context, input) => ({
-        status: 'queued',
-        jobId: (
-          await runDataDrain.execute({
-            principal: context.principal,
-            input: { ...input, organizationId: settingsOrganizationId(context) },
-          })
-        ).jobId,
-      })
+      async (context, input) => {
+        const { runDataDrain } = await loadDataDrains()
+        return {
+          status: 'queued',
+          jobId: (
+            await runDataDrain.execute({
+              principal: context.principal,
+              input: { ...input, organizationId: settingsOrganizationId(context) },
+            })
+          ).jobId,
+        }
+      }
     ),
     test: settingsOperation(
       'read',
       z.strictObject({ drainId: z.string().min(1) }),
       async (context, input) => {
+        const { testDataDrain } = await loadDataDrains()
         const result = await testDataDrain.execute({
           principal: context.principal,
           input: { ...input, organizationId: settingsOrganizationId(context) },
@@ -471,31 +486,40 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
     summary: settingsOperation(
       'read',
       organizationUsageSummaryQuerySchema.strict(),
-      (context, input) =>
-        getOrganizationUsageSummary.execute({
+      async (context, input) => {
+        const { getOrganizationUsageSummary } =
+          await import('@/ee/organization-usage/application/get-organization-usage-summary')
+        return getOrganizationUsageSummary.execute({
           principal: context.principal,
           input: { ...dates(input), organizationId: settingsOrganizationId(context) },
         })
+      }
     ),
     breakdown: settingsOperation(
       'read',
       organizationUsageBreakdownQuerySchema.strict(),
-      async (context, input) =>
-        projectSettingsUsageBreakdown(
+      async (context, input) => {
+        const { getOrganizationUsageBreakdown } =
+          await import('@/ee/organization-usage/application/get-organization-usage-breakdown')
+        return projectSettingsUsageBreakdown(
           await getOrganizationUsageBreakdown.execute({
             principal: context.principal,
             input: { ...dates(input), organizationId: settingsOrganizationId(context) },
           })
         )
+      }
     ),
     events: settingsOperation(
       'read',
       organizationUsageEventsQuerySchema.strict(),
-      (context, input) =>
-        listOrganizationUsageEvents.execute({
+      async (context, input) => {
+        const { listOrganizationUsageEvents } =
+          await import('@/ee/organization-usage/application/list-organization-usage-events')
+        return listOrganizationUsageEvents.execute({
           principal: context.principal,
           input: { ...dates(input), organizationId: settingsOrganizationId(context) },
         })
+      }
     ),
   },
 }

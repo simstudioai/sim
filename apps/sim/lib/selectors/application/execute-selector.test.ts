@@ -61,6 +61,7 @@ const mockResolvePermissionGroupConfig =
 
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import { executeSelector } from '@/lib/selectors/application/execute-selector'
 import { SELECTOR_DELEGATION_AUDIENCE } from '@/lib/selectors/application/operations'
 import { getSelectorManifestEntry } from '@/lib/selectors/manifest'
@@ -70,7 +71,6 @@ import {
   SelectorOptionsUnavailableError,
 } from '@/lib/selectors/server/errors'
 import type { ExecuteServerSelectorArgs } from '@/lib/selectors/server/types'
-import { IntegrationNotAllowedError } from '@/ee/access-control/utils/permission-check'
 
 const mocks = {
   logger: getMockLogger('ExecuteSelector'),

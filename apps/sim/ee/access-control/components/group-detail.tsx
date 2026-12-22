@@ -19,6 +19,14 @@ import { getOrganizationSettingsHref } from '@/components/settings/navigation'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import {
+  type AccessRequestTarget,
+  describeAccessRequestTarget,
+  getAccessRequestTargetParents,
+  getPermissionGroupAccessState,
+  type PermissionGroupAccessState,
+  validateAccessRequestTarget,
+} from '@/lib/access-requests/targets'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
   isFeatureInertForGroup,
@@ -70,14 +78,6 @@ import {
   useUpdatePermissionGroup,
 } from '@/ee/access-control/hooks/permission-groups'
 import { withPermissionGroupAccessState } from '@/ee/access-control/utils/access-state'
-import {
-  type AccessRequestTarget,
-  describeAccessRequestTarget,
-  getAccessRequestTargetParents,
-  getPermissionGroupAccessState,
-  type PermissionGroupAccessState,
-  validateAccessRequestTarget,
-} from '@/ee/access-requests/lib/targets'
 import { SettingRow } from '@/ee/components/setting-row'
 import { useAccessRequestSettings } from '@/hooks/queries/access-requests'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'

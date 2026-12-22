@@ -12,6 +12,7 @@ import { and, count, eq, sql } from 'drizzle-orm'
 import type { ScimGroupMappingView } from '@/lib/api/contracts/organization-scim'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { MappingRow } from '@/lib/scim/projection/grants'
 import {
   assertWorkspaceInOrganization,
   requireConnection,
@@ -21,7 +22,6 @@ import {
   type ScimAdminUseCaseArgs,
 } from '@/ee/scim/lib/application/authorized-scim-admin-use-case'
 import { scimAdminOperations } from '@/ee/scim/lib/application/operations'
-import type { MappingRow } from '@/ee/scim/lib/projection/grants'
 import { reconcileUsersProjectionInBatches } from '@/ee/scim/lib/projection/reconcile-user'
 
 /**

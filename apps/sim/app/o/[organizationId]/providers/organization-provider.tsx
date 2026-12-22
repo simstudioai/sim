@@ -3,8 +3,8 @@
 import { createContext, type ReactNode, useContext } from 'react'
 import { useSession } from '@/lib/auth/client'
 import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
+import { SourceHistoryProvider } from '@/app/o/[organizationId]/providers/source-history-provider'
 import { SocketProvider } from '@/app/workspace/providers/socket-provider'
-import { SourceHistoryProvider } from '@/ee/sim-search/components/source-history-provider'
 import { useMothershipChatEvents } from '@/hooks/use-mothership-chat-events'
 import { useSeedDeploymentShape } from '@/hooks/use-seed-deployment-shape'
 

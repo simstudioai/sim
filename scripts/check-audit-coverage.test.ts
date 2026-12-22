@@ -93,6 +93,50 @@ describe('auditUseCases', () => {
     ).toEqual([])
   })
 
+  it('follows a record call through a module loaded on demand', () => {
+    expect(
+      unaudited({
+        operations: OPERATIONS,
+        store: `import { AuditAction, recordAudit } from '@sim/audit'
+          export function removeThing() { recordAudit({ action: AuditAction.FILE_DELETED }) }`,
+        cases: `import { operations } from './operations'
+          export const remove = defineAuthorizedWorkspaceUseCase({
+            operation: operations.remove,
+            async execute() {
+              const { removeThing: deleteThing } = await import('./store')
+              deleteThing()
+            },
+          })`,
+      })
+    ).toEqual([])
+  })
+
+  it('follows neither of two functions that load the same name from different modules', () => {
+    expect(
+      unaudited({
+        operations: OPERATIONS,
+        audited: `import { AuditAction, recordAudit } from '@sim/audit'
+          export function run() { recordAudit({ action: AuditAction.FILE_DELETED }) }`,
+        silent: `export function run() {}`,
+        cases: `import { operations } from './operations'
+          export const remove = defineAuthorizedWorkspaceUseCase({
+            operation: operations.remove,
+            async execute() {
+              const { run } = await import('./audited')
+              run()
+            },
+          })
+          export const rename = defineAuthorizedWorkspaceUseCase({
+            operation: operations.rename,
+            async execute() {
+              const { run } = await import('./silent')
+              run()
+            },
+          })`,
+      })
+    ).toEqual(expect.arrayContaining([expect.stringContaining('things.rename')]))
+  })
+
   it('checks each use case a local wrapper builds', () => {
     expect(
       unaudited({

@@ -7,15 +7,15 @@ import { eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
+  defineForkUseCase,
+  type ForkApplicationContext,
+} from '@/lib/workspace-forking/application/authorized-fork-use-case'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
+import {
   withWorkspaceOperationReplay,
   workspaceOperationRequestHash,
 } from '@/lib/workspaces/operations/receipts'
 import { getWorkspaceCreationPolicy } from '@/lib/workspaces/policy'
-import {
-  defineForkUseCase,
-  type ForkApplicationContext,
-} from '@/ee/workspace-forking/application/authorized-fork-use-case'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
 import { previewForkSync, type SyncChoices } from '@/ee/workspace-forking/application/preview-sync'
 import { loadForkPreviewRevision } from '@/ee/workspace-forking/application/revision'
 import { loadSourceDeployedStates } from '@/ee/workspace-forking/lib/copy/deploy-bridge'

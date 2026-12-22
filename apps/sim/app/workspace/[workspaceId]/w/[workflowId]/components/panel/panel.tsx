@@ -26,8 +26,14 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
+import { creditLimitTargetKind } from '@/components/access-requests/credit-limit-request-action'
+import {
+  RequestAccessModal,
+  REQUESTED_BY_ANOTHER_ADMIN,
+} from '@/components/access-requests/request-access-action'
 import { VariableIcon } from '@/components/icons'
 import { ThinkingLoader } from '@/components/ui'
+import { getMyAccessRequestHref } from '@/lib/access-requests/navigation'
 import { requestJson } from '@/lib/api/client/request'
 import { createWorkflowCopilotChatContract } from '@/lib/api/contracts/copilot'
 import { useSession } from '@/lib/auth/client'
@@ -68,12 +74,6 @@ import { useCurrentWorkflow } from '@/app/workspace/[workspaceId]/w/[workflowId]
 import { useWorkflowExecution } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-workflow-execution'
 import { getWorkflowLockToggleIds } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils'
 import { useDeleteWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
-import { creditLimitTargetKind } from '@/ee/access-requests/components/credit-limit-request-action'
-import {
-  RequestAccessModal,
-  REQUESTED_BY_ANOTHER_ADMIN,
-} from '@/ee/access-requests/components/request-access-action'
-import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import { useCopilotChatSelection } from '@/hooks/queries/copilot-chat-selection'
 import {

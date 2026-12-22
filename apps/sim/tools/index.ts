@@ -120,6 +120,7 @@ import {
   governedSubjectUserId,
 } from '@/lib/permission-groups/governed-subject'
 import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
+import { assertPermissionsAllowed } from '@/lib/permission-groups/permission-check'
 import type { SentToolWrite } from '@/lib/tool-execution/audit'
 import { type FalAICostMetadata, isFalAICostSource } from '@/lib/tools/falai-pricing'
 import { billUndeliveredFalAICost, scheduleFalAICostSettlement } from '@/lib/tools/falai-settlement'
@@ -127,7 +128,6 @@ import { resolveWorkspaceFileReference } from '@/lib/uploads/contexts/workspace/
 import { markWorkspaceFileSecretProvenanceUnknown } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
 import { getBlockTypesByToolName } from '@/blocks/registry'
-import { assertPermissionsAllowed } from '@/ee/access-control/utils/permission-check'
 import { isCustomTool, isMcpTool } from '@/executor/constants'
 import { resolveSkillContent } from '@/executor/handlers/agent/skills-resolver'
 import type { ExecutionContext, UserFile } from '@/executor/types'

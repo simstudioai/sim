@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ChipConfirmModal, ChipCopyInput, Label, Switch, toast } from '@sim/emcn'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
+import dynamic from 'next/dynamic'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { OrganizationTwoFactorPolicy } from '@/lib/api/contracts/organization'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -12,13 +13,21 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { SessionPolicySettings } from '@/ee/session-policy/components/session-policy-settings'
 import { useOrganizationSummary } from '@/hooks/queries/organization'
 import { useOrganizationNetwork } from '@/hooks/queries/organization-network'
 import {
   useOrganizationTwoFactorPolicy,
   useUpdateOrganizationTwoFactorPolicy,
 } from '@/hooks/queries/two-factor'
+
+/** Loaded only where session policies are offered. */
+const SessionPolicySettings = dynamic(
+  () =>
+    import('@/ee/session-policy/components/session-policy-settings').then(
+      (m) => m.SessionPolicySettings
+    ),
+  { loading: () => null }
+)
 
 interface OrganizationSecuritySettingsProps {
   organizationId: string

@@ -17,13 +17,12 @@ import {
 import { resolveManagedOAuthToken } from '@/lib/credentials/managed-oauth'
 import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/organization-managed'
 import { SEARCH_CONNECTORS } from '@/lib/knowledge/connectors/search-connectors'
-import { providerIdsForService } from '@/lib/oauth/utils'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
-import { listPersonalSearchIntegrations } from '@/ee/sim-search/application/personal-search-integrations'
 import {
   LIVE_SEARCH_SOURCE_TYPES,
   liveSearchSavedMemberProvider,
-} from '@/ee/sim-search/live/source-catalog'
+} from '@/lib/knowledge/live/source-catalog'
+import { providerIdsForService } from '@/lib/oauth/utils'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 
 /** Search's organization delegation can use only the member's currently available personal grant. */
 const organizationPersonalCredentialOperation = defineOrganizationOperation({
@@ -166,6 +165,8 @@ export const prepareOrganizationPersonalConnection = {
         )
     if (!provider && !saved)
       throw new OrchestrationError('validation', 'This integration is unavailable in Assistant.')
+    const { listPersonalSearchIntegrations } =
+      await import('@/ee/sim-search/application/personal-search-integrations')
     const inventory = await listPersonalSearchIntegrations.execute({
       principal,
       input: {
