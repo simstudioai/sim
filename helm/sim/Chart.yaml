@@ -2,7 +2,7 @@ apiVersion: v2
 name: sim
 description: A Helm chart for Sim - the open-source AI workspace where teams build, deploy, and manage AI agents
 type: application
-version: 1.26.6
+version: 1.26.7
 # The publish jobs stamp the release this chart ships with (scripts/sync-chart-appversion.ts).
 # From a source checkout the images default to `latest`; pin one release with the image tags.
 appVersion: "latest"

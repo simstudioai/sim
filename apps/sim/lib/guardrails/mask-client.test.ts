@@ -221,14 +221,22 @@ describe('maskPIIBatchViaHttp', () => {
 
     it('sends a chunk that outlasted the Presidio load balancer once, and still masks queued chunks', async () => {
       const presidioCalls = vi.fn()
-      const routeToPresidio = fetchMock.getMockImplementation()
-      fetchMock.mockImplementation(async (url: string, init: { body: string }) => {
-        if (url.startsWith('http://app.internal:3000')) return routeToPresidio?.(url, init)
-        const { texts } = JSON.parse(init.body) as { texts: string[] }
-        presidioCalls(texts[0])
-        if (texts[0].startsWith('failing')) return new Response('Gateway Time-out', { status: 504 })
-        return Response.json({ texts: texts.map((t) => `M(${t})`) })
-      })
+      fetchMock.mockImplementation(
+        async (url: string, init: { body: string; headers: Record<string, string> }) => {
+          if (url.startsWith('http://app.internal:3000')) {
+            return maskBatchRoute(
+              new NextRequest(url, { method: 'POST', body: init.body, headers: init.headers }),
+              createRouteContext({})
+            )
+          }
+          const { texts } = JSON.parse(init.body) as { texts: string[] }
+          presidioCalls(texts[0])
+          if (texts[0].startsWith('failing')) {
+            return new Response('Gateway Time-out', { status: 504 })
+          }
+          return Response.json({ texts: texts.map((t) => `M(${t})`) })
+        }
+      )
 
       const { masked } = await maskPIIBatchViaHttp(failingThenQueued(), [], undefined, undefined, {
         failedChunkPlaceholder: PLACEHOLDER,
