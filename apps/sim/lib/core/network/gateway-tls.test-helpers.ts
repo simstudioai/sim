@@ -23,6 +23,7 @@ export interface GatewayTlsFixture {
   cert: string
   certificatePath: string
   /** The certificate the proxy serves as `expired.invalid`, past its end date since 2020. */
+  expiredCert: string
   expiredCertificatePath: string
   proxyPort: number
   /** TCP connections the proxy accepted, including those whose TLS handshake failed. */
@@ -37,7 +38,7 @@ export interface GatewayTlsFixture {
 }
 
 /** `openssl req -x509` cannot backdate a certificate; a one-entry `openssl ca` can on every version. */
-async function createExpiredCertificate(directory: string) {
+async function createExpiredCertificate(directory: string, keyPath: string) {
   const file = (name: string) => join(directory, `expired-${name}`)
   writeFileSync(file('index'), '')
   writeFileSync(file('serial'), '01')
@@ -63,11 +64,8 @@ async function createExpiredCertificate(directory: string) {
   await run('openssl', [
     'req',
     '-new',
-    '-newkey',
-    'rsa:2048',
-    '-nodes',
-    '-keyout',
-    file('key.pem'),
+    '-key',
+    keyPath,
     '-out',
     file('request.pem'),
     '-subj',
@@ -81,7 +79,7 @@ async function createExpiredCertificate(directory: string) {
     '-config',
     file('ca.cnf'),
     '-keyfile',
-    file('key.pem'),
+    keyPath,
     '-in',
     file('request.pem'),
     '-out',
@@ -91,11 +89,7 @@ async function createExpiredCertificate(directory: string) {
     '-enddate',
     '20200102000000Z',
   ])
-  return {
-    path: file('cert.pem'),
-    cert: readFileSync(file('cert.pem'), 'utf8'),
-    key: readFileSync(file('key.pem'), 'utf8'),
-  }
+  return file('cert.pem')
 }
 
 /**
@@ -131,7 +125,8 @@ export async function startGatewayTlsFixture(
   ])
   const cert = readFileSync(certificatePath, 'utf8')
   const key = readFileSync(keyPath, 'utf8')
-  const expired = await createExpiredCertificate(certificateDirectory)
+  const expiredCertificatePath = await createExpiredCertificate(certificateDirectory, keyPath)
+  const expiredCert = readFileSync(expiredCertificatePath, 'utf8')
   const admittedAuthorizations = new Set(acceptedTokens.map((token) => `Bearer ${token}`))
   const sockets = new Set<Duplex>()
   const proxiedPorts = new Set<number>()
@@ -156,7 +151,7 @@ export async function startGatewayTlsFixture(
     res.end(req.method === 'POST' || req.method === 'PUT' ? Buffer.concat(chunks) : 'tls reached')
   })
   const proxy = httpsServer({ cert, key })
-  proxy.addContext('expired.invalid', { cert: expired.cert, key: expired.key })
+  proxy.addContext('expired.invalid', { cert: expiredCert, key })
   proxy.on('connect', (req, socket, head) => {
     socket.on('error', () => {})
     const tlsSocket = req.socket as Socket & { servername?: string }
@@ -206,7 +201,8 @@ export async function startGatewayTlsFixture(
   return {
     cert,
     certificatePath,
-    expiredCertificatePath: expired.path,
+    expiredCert,
+    expiredCertificatePath,
     get proxyConnections() {
       return proxyConnections
     },

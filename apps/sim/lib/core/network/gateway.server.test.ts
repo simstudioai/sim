@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import type { Socket } from 'node:net'
 import { getCACertificates, setDefaultCACertificates } from 'node:tls'
 import { GetCallerIdentityCommand, STSClient } from '@aws-sdk/client-sts'
@@ -321,14 +320,8 @@ describe('organization gateways over real TLS CONNECT sockets', () => {
   })
 
   it.each([
-    [
-      'has expired',
-      () => ({
-        servername: 'expired.invalid',
-        ca: readFileSync(fixture.expiredCertificatePath, 'utf8'),
-      }),
-    ],
-    ['is not the pinned one', () => ({ ca: readFileSync(fixture.expiredCertificatePath, 'utf8') })],
+    ['has expired', () => ({ servername: 'expired.invalid', ca: fixture.expiredCert })],
+    ['is not the pinned one', () => ({ ca: fixture.expiredCert })],
     ['names another host', () => ({ servername: 'other.invalid' })],
   ])('fails at once when the gateway certificate %s', async (_case, overrides) => {
     const connections = fixture.proxyConnections
@@ -345,6 +338,7 @@ describe('organization gateways over real TLS CONNECT sockets', () => {
   })
 
   it("does not blame the gateway certificate for the destination's own", async () => {
+    const start = fixture.admissions.length
     await expect(
       connectThroughGateway(
         gatewayFor('org_a'),
@@ -352,6 +346,7 @@ describe('organization gateways over real TLS CONNECT sockets', () => {
         { profile: 'selfHostedService', resolvedIP: '1.1.1.1' }
       )
     ).rejects.toMatchObject({ code: 'GATEWAY_UNAVAILABLE' })
+    expect(fixture.admissions.length).toBe(start + 1)
   })
 
   it('gives up after two failed CONNECT attempts', async () => {

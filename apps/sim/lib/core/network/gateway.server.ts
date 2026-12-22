@@ -102,31 +102,34 @@ export async function openGatewayTunnel(
   for (let attempt = 1; ; attempt++) {
     const result = await attemptGatewayConnect(gateway, `${address}:443`)
     if (result.socket) return result.socket
-    const errorCode = getErrorCode(result.error)
     logger.warn('Gateway CONNECT failed', {
       gatewayId: gateway.id,
       organizationId: gateway.organizationId,
       attempt,
       statusCode: result.statusCode,
       errorName: result.error?.name,
-      errorCode,
+      errorCode: getErrorCode(result.error),
     })
-    if (errorCode && CERTIFICATE_ERROR_CODES.has(errorCode)) {
-      throw new OutboundRoutingError('GATEWAY_CERTIFICATE_INVALID')
-    }
     if (!result.retryable || attempt >= MAX_CONNECT_ATTEMPTS) {
-      throw new OutboundRoutingError('GATEWAY_UNAVAILABLE')
+      throw new OutboundRoutingError(result.failure)
     }
   }
 }
 
 type GatewayConnectResult =
-  | { socket: Socket; statusCode?: never; error?: never; retryable?: never }
-  | { socket?: never; statusCode?: number; error?: Error; retryable: boolean }
+  | { socket: Socket; statusCode?: never; error?: never; retryable?: never; failure?: never }
+  | {
+      socket?: never
+      statusCode?: number
+      error?: Error
+      retryable: boolean
+      failure: 'GATEWAY_UNAVAILABLE' | 'GATEWAY_CERTIFICATE_INVALID'
+    }
 
 /**
  * A failure before the proxy answers 200 has sent no upstream bytes, so it is safe to retry.
- * Credential or admission rejections (4xx) are not transient and never retry.
+ * Credential or admission rejections (4xx) are not transient and never retry, and neither is a
+ * gateway certificate that fails verification.
  */
 async function attemptGatewayConnect(
   gateway: OutboundGateway,
@@ -147,9 +150,15 @@ async function attemptGatewayConnect(
     })
     if (statusCode === 200 && socket instanceof Socket) return { socket }
     socket.destroy()
-    return { statusCode, retryable: statusCode >= 500 }
+    return { statusCode, retryable: statusCode >= 500, failure: 'GATEWAY_UNAVAILABLE' }
   } catch (error) {
-    return { error: toError(error), retryable: true }
+    const cause = toError(error)
+    const certificateInvalid = CERTIFICATE_ERROR_CODES.has(getErrorCode(cause) ?? '')
+    return {
+      error: cause,
+      retryable: !certificateInvalid,
+      failure: certificateInvalid ? 'GATEWAY_CERTIFICATE_INVALID' : 'GATEWAY_UNAVAILABLE',
+    }
   } finally {
     /** An upgraded socket is detached from the dispatcher and now belongs to its caller. */
     await client.destroy()
