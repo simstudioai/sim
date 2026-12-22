@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
-import { ArrowRight, OverflowText } from '@sim/emcn'
+import { OverflowText } from '@sim/emcn'
 import { Table } from '@sim/emcn/icons'
 import { stripVersionSuffix } from '@sim/utils/string'
 import { useParams, useRouter } from 'next/navigation'
@@ -435,7 +435,6 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
                 className='flex-1 text-sm text-[var(--text-primary)]'
                 focusTarget='nearest-interactive'
               />
-              <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
             </button>
           )
         })}

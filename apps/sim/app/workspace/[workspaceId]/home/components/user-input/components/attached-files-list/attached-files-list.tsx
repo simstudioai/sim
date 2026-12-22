@@ -4,9 +4,9 @@ import React, { useRef, useState } from 'react'
 import {
   cn,
   Lightbox,
-  Loader,
   scrollFadeAttributes,
   scrollFadeClass,
+  Spinner,
   useScrollEdges,
 } from '@sim/emcn'
 import { TextQuote, X } from '@sim/emcn/icons'
@@ -191,7 +191,7 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
       )}
       {file.uploading && (
         <span className='absolute inset-0 flex items-center justify-center rounded-[inherit] bg-[var(--surface-5)]/70'>
-          <Loader className='size-[14px] text-[var(--text-icon)]' animate />
+          <Spinner />
         </span>
       )}
     </button>

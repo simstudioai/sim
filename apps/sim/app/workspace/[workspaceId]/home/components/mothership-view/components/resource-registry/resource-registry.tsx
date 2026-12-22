@@ -121,7 +121,7 @@ function LogDropdownItem({ item }: DropdownItemRenderProps) {
       {statusColor && (
         <div
           aria-hidden
-          className='ml-auto size-[5px] shrink-0 rounded-xs'
+          className='ml-auto size-2 shrink-0 rounded-full'
           style={{ backgroundColor: statusColor }}
         />
       )}
