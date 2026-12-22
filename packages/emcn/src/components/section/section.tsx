@@ -1,0 +1,71 @@
+import { Children, isValidElement, type ReactNode } from 'react'
+import { cn } from '../../lib/cn'
+import { ActivityRow } from '../activity-row/activity-row'
+
+interface SectionProps {
+  label: string
+  /**
+   * Quiet buttons on the header's right that act on the whole list, sized with the header:
+   * small buttons in an `sm` header, default buttons in a default one.
+   */
+  actions?: ReactNode
+  /** `list` stacks items; `columns` lays them in two once the section is wide enough. */
+  layout?: 'list' | 'columns'
+  /** The header's text size: `sm` in the sidebar, default on pages. */
+  size?: 'sm' | 'default'
+  /** The line shown where the first item would be when the section has none. */
+  empty: string
+  children?: ReactNode
+}
+
+/**
+ * A titled group: a muted header with optional actions, then a list of buttons or
+ * {@link ActivityRow}s 2px apart, 8px below the header. A section always renders, even empty:
+ * its `empty` line stands where the first row would.
+ */
+export function Section({
+  label,
+  actions,
+  layout = 'list',
+  size = 'sm',
+  empty,
+  children,
+}: SectionProps) {
+  const entries = Children.toArray(children)
+  const rows = entries.some((entry) => isValidElement(entry) && entry.type === ActivityRow)
+  const itemsClass = cn(
+    'm-0 min-w-0 p-0',
+    layout === 'columns'
+      ? 'grid grid-cols-1 gap-x-4 gap-y-0.5 @min-[40rem]/section:grid-cols-2'
+      : 'flex flex-col gap-0.5'
+  )
+  const items =
+    entries.length === 0 ? (
+      <p className='m-0 flex h-[30px] items-center pl-2 text-sm text-[var(--text-muted)]'>
+        {empty}
+      </p>
+    ) : rows ? (
+      <ul className={itemsClass}>{children}</ul>
+    ) : (
+      <div className={itemsClass}>{children}</div>
+    )
+
+  return (
+    <section aria-label={label} className='@container/section flex min-w-0 flex-col gap-2'>
+      <div
+        className={cn(
+          'flex items-center gap-0.5 pl-2 text-[var(--text-muted)]',
+          size === 'sm' ? 'h-[18px] text-caption leading-[18px]' : 'h-5 text-sm'
+        )}
+      >
+        <h2 className='m-0 min-w-0 flex-1 truncate font-normal text-inherit'>{label}</h2>
+        {actions != null && (
+          <div className={cn('flex items-center', size === 'sm' ? 'gap-0.5' : 'gap-2')}>
+            {actions}
+          </div>
+        )}
+      </div>
+      {items}
+    </section>
+  )
+}
