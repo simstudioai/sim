@@ -20,11 +20,12 @@ export function ChatSearchSnippet({ snippet }: SnippetProps) {
   const parts: ReactNode[] = []
   let at = 0
   for (const [start, end] of snippet.highlights) {
-    if (start < at) continue
-    if (start > at) parts.push(snippet.text.slice(at, start))
+    if (end <= at) continue
+    const from = Math.max(start, at)
+    if (from > at) parts.push(snippet.text.slice(at, from))
     parts.push(
-      <mark key={start} className='bg-transparent text-[var(--text-body)]'>
-        {snippet.text.slice(start, end)}
+      <mark key={from} className='bg-transparent text-[var(--text-body)]'>
+        {snippet.text.slice(from, end)}
       </mark>
     )
     at = end
