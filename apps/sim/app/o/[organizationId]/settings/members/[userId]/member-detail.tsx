@@ -221,7 +221,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
 
         {canManage && (
           <SettingsList
-            title={`Workspaces (${workspaces.length})`}
+            title='Workspaces'
             empty='No workspaces'
             actions={
               viewer.canInviteMembers &&
@@ -386,7 +386,7 @@ function PersonalGrants({ organizationId, userId, accessHref }: PersonalGrantsPr
   const grants = useAccessGrants(organizationId, userId)
   return (
     <SettingsList
-      title={grants.data ? `Personal grants (${grants.data.length})` : 'Personal grants'}
+      title='Personal grants'
       empty={grants.data ? 'No personal grants' : undefined}
       actions={<ChipLink href={accessHref}>Check access</ChipLink>}
       status={

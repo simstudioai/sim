@@ -120,7 +120,7 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
         <MemberPicker organizationId={organizationId} selected={null} onChange={viewMember} />
       </SettingsSection>
       <SettingsList
-        title={grants.data ? `Grants (${matching.length})` : 'Grants'}
+        title='Grants'
         empty={
           grants.isPending
             ? undefined

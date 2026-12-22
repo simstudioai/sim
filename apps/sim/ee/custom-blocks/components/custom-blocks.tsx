@@ -121,7 +121,7 @@ export function CustomBlocks() {
       }
     >
       <SettingsList
-        title={`Blocks (${blocks.length})`}
+        title='Blocks'
         empty={searchTerm ? `No blocks found matching "${searchTerm}"` : 'No custom blocks yet'}
       >
         {filtered.map((cb) => {

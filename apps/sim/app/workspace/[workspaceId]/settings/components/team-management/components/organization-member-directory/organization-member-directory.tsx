@@ -72,7 +72,6 @@ export function OrganizationMemberDirectory({
 
   const members = roster?.members ?? []
   const invitations = roster?.pendingInvitations ?? []
-  const rowCount = (roster?.memberTotal ?? members.length) + invitations.length
   const isActiveSearch = query.trim().length > 0
   const hasTeamWorkspaces = roster?.workspaces.some((workspace) => workspace.team) === true
 
@@ -173,7 +172,7 @@ export function OrganizationMemberDirectory({
       {members.length + invitations.length === 0 && isActiveSearch ? (
         <SettingsEmptyState variant='inline'>{`No members matching “${query}”`}</SettingsEmptyState>
       ) : (
-        <SettingsList title={`Members (${rowCount})`} empty='No members yet'>
+        <SettingsList title='Members' empty='No members yet'>
           {members.map(renderMemberRow)}
           {invitations.map(renderInviteRow)}
         </SettingsList>

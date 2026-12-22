@@ -287,7 +287,7 @@ function OverviewTab({
         )}
       </SettingsSection>
 
-      <SettingsSection label={requests ? `Recent requests (${requests.count})` : 'Recent requests'}>
+      <SettingsSection label='Recent requests'>
         {requestsQuery.isError && !requests && (
           <SettingsQueryErrorState
             error={requestsQuery.error}

@@ -516,7 +516,7 @@ function GrantForm({
 
         <div className='flex flex-col gap-2'>
           <SettingsList
-            title={`Items (${planned.length})`}
+            title='Items'
             empty={
               access.blacklistedProviders.isPending && planned.length > 0
                 ? undefined
@@ -611,7 +611,7 @@ function GrantForm({
         </SettingsSection>
 
         <SettingsSection
-          label={`People (${namedCount})`}
+          label='People'
           action={
             grant?.personalUserId ? undefined : (
               <Chip

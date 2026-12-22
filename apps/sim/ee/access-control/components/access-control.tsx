@@ -237,7 +237,7 @@ export function AccessControl({
       <SettingsPanel search={listSearch} actions={listActions}>
         {groupsErrorState}
         <SettingsList
-          title={`Permission groups (${permissionGroups.length})`}
+          title='Permission groups'
           empty={
             searchTerm ? `No groups found matching "${searchTerm}"` : 'No permission groups yet'
           }

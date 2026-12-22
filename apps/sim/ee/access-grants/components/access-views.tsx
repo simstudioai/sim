@@ -153,7 +153,7 @@ export function MemberAccess({
                 : 'No permission group governs them here'}
             </p>
           </SettingsSection>
-          <SettingsList title={`Grants (${data.grants.length})`} empty='No grants apply here'>
+          <SettingsList title='Grants' empty='No grants apply here'>
             {data.grants.map((grant) => (
               <ActivityRow
                 key={grant.grantId}
@@ -195,7 +195,7 @@ export function MemberAccess({
           ) : personalGrants.isPending ? null : (
             otherPersonalGrants.length > 0 && (
               <SettingsList
-                title={`Other personal grants (${otherPersonalGrants.length})`}
+                title='Other personal grants'
                 empty='No other personal grants'
               >
                 {otherPersonalGrants.map((grant) => grantRow(grant, onOpenGrant))}
@@ -304,7 +304,7 @@ export function ItemHolders({
         />
       ) : !data ? null : (
         <>
-          <SettingsSection label={`Permission groups (${data.groups.length})`}>
+          <SettingsSection label='Permission groups'>
             {data.groups.length === 0 ? (
               <SettingsEmptyState variant='inline'>
                 No permission group decides it here
@@ -332,7 +332,7 @@ export function ItemHolders({
               </Table>
             )}
           </SettingsSection>
-          <SettingsSection label={`Grants (${data.grants.length})`}>
+          <SettingsSection label='Grants'>
             {data.grants.length === 0 ? (
               <SettingsEmptyState variant='inline'>No grant gives it here</SettingsEmptyState>
             ) : (

@@ -517,7 +517,7 @@ export function MCP() {
           </div>
         </SettingsSection>
 
-        <SettingsSection label={`Tools (${tools.length})`}>
+        <SettingsSection label='Tools'>
           {tools.length === 0 ? (
             <SettingsEmptyState variant='inline'>No tools available</SettingsEmptyState>
           ) : (

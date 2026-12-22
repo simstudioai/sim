@@ -57,7 +57,6 @@ export function OrganizationAccessRequests({
   const status = params['request-status']
   const requestLabel =
     status === 'all' ? 'Requests' : `${ACCESS_REQUEST_STATUS_LABELS[status]} requests`
-  const requestCount = !searchPending && !requests.isError ? requests.data?.total : undefined
 
   const content = (
     <div className='flex flex-col gap-8'>
@@ -100,7 +99,7 @@ export function OrganizationAccessRequests({
       )}
       <div className='flex flex-col gap-5'>
         <SettingsList
-          title={requestCount === undefined ? requestLabel : `${requestLabel} (${requestCount})`}
+          title={requestLabel}
           empty={
             searchPending || requests.isPending
               ? null
