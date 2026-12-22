@@ -591,9 +591,7 @@ try {
       const data = readAssistantToolPermissionsContract.response.schema.parse(await response.json())
       assert.equal(data.account.credentialId, account.credentialId)
       assert.equal(data.tools.length > 0, account.supported, account.name)
-      await page
-        .getByRole('link', { name: `Open ${account.name} integration`, exact: true })
-        .click()
+      await page.getByRole('link', { name: new RegExp(`^${account.name}\\b`) }).click()
       const permissions = page.getByRole('textbox', { name: 'Search tools', exact: true })
       if (account.supported) {
         await expect(permissions).toBeVisible()
