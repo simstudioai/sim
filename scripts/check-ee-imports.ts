@@ -17,8 +17,8 @@
  * review. A listed entry that no longer matches an import also fails, so the list can't keep
  * allowing an import that was removed.
  *
- * Type-only imports are not counted: they are erased at build time and never run. Tests are not
- * counted either, since they don't ship.
+ * Type-only imports are not counted: they are erased at build time and never run. Tests, their
+ * helpers and fixtures, and the app's own scripts are not counted either, since they don't ship.
  */
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
@@ -27,7 +27,8 @@ const ROOT = path.resolve(import.meta.dir, '..')
 const BASELINE_PATH = path.join(ROOT, 'scripts/check-ee-imports.baseline.json')
 
 const SOURCE = /^apps\/sim\/.*\.(?:ts|tsx|js|jsx|mjs)$/
-const NOT_SHIPPED = /(?:\.test\.|\.spec\.|\.integration\.|\.live\.test\.|\/__tests__\/|\/e2e\/)/
+const NOT_SHIPPED =
+  /(?:\.test\.|\.spec\.|\.integration\.|\.test-helpers\.|\/__tests__\/|\/__integration__\/|\/e2e\/|^apps\/sim\/scripts\/)/
 const INSIDE_EE = /^apps\/sim\/ee\//
 
 /**

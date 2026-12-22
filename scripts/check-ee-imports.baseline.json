@@ -1,105 +1,190 @@
 {
-  "apps/sim/app/(auth)/sso/page.tsx": ["sso"],
-  "apps/sim/app/(interfaces)/chat/[identifier]/chat.tsx": ["sso"],
+  "apps/sim/app/(auth)/sso/page.tsx": [
+    "sso"
+  ],
+  "apps/sim/app/(interfaces)/chat/[identifier]/chat.tsx": [
+    "sso"
+  ],
   "apps/sim/app/.well-known/oauth-protected-resource/api/mcp/search/organizations/[organizationId]/route.ts": [
     "sim-search"
   ],
-  "apps/sim/app/access-requests/loading.tsx": ["access-requests"],
-  "apps/sim/app/access-requests/page.tsx": ["access-requests"],
-  "apps/sim/app/api/access-requests/[requestId]/cancel/route.ts": ["access-requests"],
-  "apps/sim/app/api/access-requests/discovery/route.ts": ["access-requests"],
-  "apps/sim/app/api/access-requests/route.ts": ["access-requests"],
-  "apps/sim/app/api/audit-logs/export/route.ts": ["audit-logs"],
-  "apps/sim/app/api/audit-logs/route.ts": ["audit-logs"],
-  "apps/sim/app/api/cron/expire-access-requests/route.ts": ["access-requests"],
-  "apps/sim/app/api/cron/run-data-drains/route.ts": ["data-drains"],
-  "apps/sim/app/api/cron/scim-reconcile/route.ts": ["scim"],
-  "apps/sim/app/api/knowledge/sim-search/index/route.ts": ["sim-search"],
-  "apps/sim/app/api/knowledge/sim-search/integrations/route.ts": ["sim-search"],
-  "apps/sim/app/api/knowledge/sim-search/personal-integrations/route.ts": ["sim-search"],
-  "apps/sim/app/api/knowledge/sim-search/prepare/route.ts": ["sim-search"],
-  "apps/sim/app/api/knowledge/sim-search/sources/route.ts": ["sim-search"],
-  "apps/sim/app/api/knowledge/slack/[installationId]/route.ts": ["slack-search"],
-  "apps/sim/app/api/knowledge/slack/oauth/callback/route.ts": ["slack-search"],
-  "apps/sim/app/api/knowledge/slack/oauth/route.ts": ["slack-search"],
-  "apps/sim/app/api/knowledge/slack/onboarding/retry/route.ts": ["slack-search"],
-  "apps/sim/app/api/knowledge/slack/onboarding/route.ts": ["slack-search"],
-  "apps/sim/app/api/knowledge/slack/route.ts": ["slack-search"],
-  "apps/sim/app/api/knowledge/slack/setup/connect/route.ts": ["slack-search"],
-  "apps/sim/app/api/knowledge/slack/setup/route.ts": ["slack-search"],
-  "apps/sim/app/api/mcp/search/organizations/[organizationId]/route.ts": ["sim-search"],
-  "apps/sim/app/api/mcp/serve/[serverId]/route.ts": ["access-control"],
-  "apps/sim/app/api/organizations/[id]/access-requests/[requestId]/preview/route.ts": [
-    "access-requests"
+  "apps/sim/app/api/audit-logs/export/route.ts": [
+    "audit-logs"
   ],
-  "apps/sim/app/api/organizations/[id]/access-requests/[requestId]/resolve/route.ts": [
-    "access-requests"
+  "apps/sim/app/api/audit-logs/route.ts": [
+    "audit-logs"
   ],
-  "apps/sim/app/api/organizations/[id]/access-requests/route.ts": ["access-requests"],
-  "apps/sim/app/api/organizations/[id]/access-requests/settings/route.ts": ["access-requests"],
-  "apps/sim/app/api/organizations/[id]/data-drains/[drainId]/route.ts": ["data-drains"],
-  "apps/sim/app/api/organizations/[id]/data-drains/[drainId]/run/route.ts": ["data-drains"],
-  "apps/sim/app/api/organizations/[id]/data-drains/[drainId]/runs/route.ts": ["data-drains"],
-  "apps/sim/app/api/organizations/[id]/data-drains/[drainId]/test/route.ts": ["data-drains"],
-  "apps/sim/app/api/organizations/[id]/data-drains/route.ts": ["data-drains"],
-  "apps/sim/app/api/organizations/[id]/scim/activity/route.ts": ["scim"],
-  "apps/sim/app/api/organizations/[id]/scim/credentials/[credentialId]/route.ts": ["scim"],
-  "apps/sim/app/api/organizations/[id]/scim/credentials/route.ts": ["scim"],
-  "apps/sim/app/api/organizations/[id]/scim/mappings/[mappingId]/route.ts": ["scim"],
-  "apps/sim/app/api/organizations/[id]/scim/mappings/route.ts": ["scim"],
-  "apps/sim/app/api/organizations/[id]/scim/reconcile/route.ts": ["scim"],
-  "apps/sim/app/api/organizations/[id]/scim/route.ts": ["scim"],
-  "apps/sim/app/api/organizations/[id]/search/history/route.ts": ["sim-search"],
-  "apps/sim/app/api/organizations/[id]/search/opens/route.ts": ["sim-search"],
-  "apps/sim/app/api/organizations/[id]/usage/activity/breakdown/route.ts": ["organization-usage"],
-  "apps/sim/app/api/organizations/[id]/usage/activity/summary/route.ts": ["organization-usage"],
-  "apps/sim/app/api/organizations/[id]/usage/adoption/breakdown/route.ts": ["organization-usage"],
-  "apps/sim/app/api/organizations/[id]/usage/adoption/export/route.ts": ["organization-usage"],
-  "apps/sim/app/api/organizations/[id]/usage/adoption/members/route.ts": ["organization-usage"],
-  "apps/sim/app/api/organizations/[id]/usage/adoption/summary/route.ts": ["organization-usage"],
-  "apps/sim/app/api/organizations/[id]/usage/breakdown/route.ts": ["organization-usage"],
-  "apps/sim/app/api/organizations/[id]/usage/calendar/route.ts": ["organization-usage"],
-  "apps/sim/app/api/organizations/[id]/usage/events/route.ts": ["organization-usage"],
-  "apps/sim/app/api/organizations/[id]/usage/export/route.ts": ["organization-usage"],
-  "apps/sim/app/api/organizations/[id]/usage/overview/route.ts": ["organization-usage"],
-  "apps/sim/app/api/organizations/[id]/usage/search-requests/route.ts": ["organization-usage"],
-  "apps/sim/app/api/scim/v2/Groups/[id]/route.ts": ["scim"],
-  "apps/sim/app/api/scim/v2/Groups/route.ts": ["scim"],
-  "apps/sim/app/api/scim/v2/ResourceTypes/[id]/route.ts": ["scim"],
-  "apps/sim/app/api/scim/v2/ResourceTypes/route.ts": ["scim"],
-  "apps/sim/app/api/scim/v2/Schemas/[id]/route.ts": ["scim"],
-  "apps/sim/app/api/scim/v2/Schemas/route.ts": ["scim"],
-  "apps/sim/app/api/scim/v2/ServiceProviderConfig/route.ts": ["scim"],
-  "apps/sim/app/api/scim/v2/Users/[id]/route.ts": ["scim"],
-  "apps/sim/app/api/scim/v2/Users/route.ts": ["scim"],
-  "apps/sim/app/api/selectors/execute/route.ts": ["access-control"],
-  "apps/sim/app/api/v1/audit-logs/auth.ts": ["audit-logs"],
-  "apps/sim/app/api/v2/audit-logs/[auditLogId]/route.ts": ["audit-logs"],
-  "apps/sim/app/api/v2/audit-logs/format.ts": ["audit-logs"],
-  "apps/sim/app/api/v2/audit-logs/route.ts": ["audit-logs"],
-  "apps/sim/app/api/v2/organizations/[organizationId]/access-requests/[requestId]/cancel/route.ts": [
-    "access-requests"
+  "apps/sim/app/api/cron/run-data-drains/route.ts": [
+    "data-drains"
   ],
-  "apps/sim/app/api/v2/organizations/[organizationId]/access-requests/[requestId]/preview/route.ts": [
-    "access-requests"
+  "apps/sim/app/api/cron/scim-reconcile/route.ts": [
+    "scim"
   ],
-  "apps/sim/app/api/v2/organizations/[organizationId]/access-requests/[requestId]/resolve/route.ts": [
-    "access-requests"
+  "apps/sim/app/api/knowledge/sim-search/index/route.ts": [
+    "sim-search"
   ],
-  "apps/sim/app/api/v2/organizations/[organizationId]/access-requests/discovery/route.ts": [
-    "access-requests"
+  "apps/sim/app/api/knowledge/sim-search/integrations/route.ts": [
+    "sim-search"
   ],
-  "apps/sim/app/api/v2/organizations/[organizationId]/access-requests/mine/route.ts": [
-    "access-requests"
+  "apps/sim/app/api/knowledge/sim-search/personal-integrations/route.ts": [
+    "sim-search"
   ],
-  "apps/sim/app/api/v2/organizations/[organizationId]/access-requests/route.ts": [
-    "access-requests"
+  "apps/sim/app/api/knowledge/sim-search/prepare/route.ts": [
+    "sim-search"
   ],
-  "apps/sim/app/api/v2/organizations/[organizationId]/access-requests/settings/route.ts": [
-    "access-requests"
+  "apps/sim/app/api/knowledge/sim-search/sources/route.ts": [
+    "sim-search"
   ],
-  "apps/sim/app/api/v2/organizations/[organizationId]/assistant/route.ts": ["sim-search"],
-  "apps/sim/app/api/v2/organizations/[organizationId]/search/route.ts": ["sim-search"],
+  "apps/sim/app/api/knowledge/slack/[installationId]/route.ts": [
+    "slack-search"
+  ],
+  "apps/sim/app/api/knowledge/slack/oauth/callback/route.ts": [
+    "slack-search"
+  ],
+  "apps/sim/app/api/knowledge/slack/oauth/route.ts": [
+    "slack-search"
+  ],
+  "apps/sim/app/api/knowledge/slack/onboarding/retry/route.ts": [
+    "slack-search"
+  ],
+  "apps/sim/app/api/knowledge/slack/onboarding/route.ts": [
+    "slack-search"
+  ],
+  "apps/sim/app/api/knowledge/slack/route.ts": [
+    "slack-search"
+  ],
+  "apps/sim/app/api/knowledge/slack/setup/connect/route.ts": [
+    "slack-search"
+  ],
+  "apps/sim/app/api/knowledge/slack/setup/route.ts": [
+    "slack-search"
+  ],
+  "apps/sim/app/api/mcp/search/organizations/[organizationId]/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/organizations/[id]/data-drains/[drainId]/route.ts": [
+    "data-drains"
+  ],
+  "apps/sim/app/api/organizations/[id]/data-drains/[drainId]/run/route.ts": [
+    "data-drains"
+  ],
+  "apps/sim/app/api/organizations/[id]/data-drains/[drainId]/runs/route.ts": [
+    "data-drains"
+  ],
+  "apps/sim/app/api/organizations/[id]/data-drains/[drainId]/test/route.ts": [
+    "data-drains"
+  ],
+  "apps/sim/app/api/organizations/[id]/data-drains/route.ts": [
+    "data-drains"
+  ],
+  "apps/sim/app/api/organizations/[id]/scim/activity/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/organizations/[id]/scim/credentials/[credentialId]/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/organizations/[id]/scim/credentials/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/organizations/[id]/scim/mappings/[mappingId]/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/organizations/[id]/scim/mappings/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/organizations/[id]/scim/reconcile/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/organizations/[id]/scim/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/organizations/[id]/search/history/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/organizations/[id]/search/opens/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/organizations/[id]/usage/activity/breakdown/route.ts": [
+    "organization-usage"
+  ],
+  "apps/sim/app/api/organizations/[id]/usage/activity/summary/route.ts": [
+    "organization-usage"
+  ],
+  "apps/sim/app/api/organizations/[id]/usage/adoption/breakdown/route.ts": [
+    "organization-usage"
+  ],
+  "apps/sim/app/api/organizations/[id]/usage/adoption/export/route.ts": [
+    "organization-usage"
+  ],
+  "apps/sim/app/api/organizations/[id]/usage/adoption/members/route.ts": [
+    "organization-usage"
+  ],
+  "apps/sim/app/api/organizations/[id]/usage/adoption/summary/route.ts": [
+    "organization-usage"
+  ],
+  "apps/sim/app/api/organizations/[id]/usage/breakdown/route.ts": [
+    "organization-usage"
+  ],
+  "apps/sim/app/api/organizations/[id]/usage/calendar/route.ts": [
+    "organization-usage"
+  ],
+  "apps/sim/app/api/organizations/[id]/usage/events/route.ts": [
+    "organization-usage"
+  ],
+  "apps/sim/app/api/organizations/[id]/usage/export/route.ts": [
+    "organization-usage"
+  ],
+  "apps/sim/app/api/organizations/[id]/usage/overview/route.ts": [
+    "organization-usage"
+  ],
+  "apps/sim/app/api/organizations/[id]/usage/search-requests/route.ts": [
+    "organization-usage"
+  ],
+  "apps/sim/app/api/scim/v2/Groups/[id]/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/scim/v2/Groups/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/scim/v2/ResourceTypes/[id]/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/scim/v2/ResourceTypes/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/scim/v2/Schemas/[id]/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/scim/v2/Schemas/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/scim/v2/ServiceProviderConfig/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/scim/v2/Users/[id]/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/scim/v2/Users/route.ts": [
+    "scim"
+  ],
+  "apps/sim/app/api/v1/audit-logs/auth.ts": [
+    "audit-logs"
+  ],
+  "apps/sim/app/api/v2/audit-logs/[auditLogId]/route.ts": [
+    "audit-logs"
+  ],
+  "apps/sim/app/api/v2/audit-logs/format.ts": [
+    "audit-logs"
+  ],
+  "apps/sim/app/api/v2/audit-logs/route.ts": [
+    "audit-logs"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/assistant/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/route.ts": [
+    "sim-search"
+  ],
   "apps/sim/app/api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions/imports/[importId]/complete/route.ts": [
     "sim-search"
   ],
@@ -118,7 +203,9 @@
   "apps/sim/app/api/v2/organizations/[organizationId]/search/sources/prepare/route.ts": [
     "sim-search"
   ],
-  "apps/sim/app/api/v2/organizations/[organizationId]/search/sources/route.ts": ["sim-search"],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/sources/route.ts": [
+    "sim-search"
+  ],
   "apps/sim/app/api/v2/organizations/[organizationId]/usage/breakdown/route.ts": [
     "organization-usage"
   ],
@@ -131,66 +218,117 @@
   "apps/sim/app/api/v2/organizations/[organizationId]/usage/summary/route.ts": [
     "organization-usage"
   ],
-  "apps/sim/app/api/v2/workflows/[workflowId]/execute/route.ts": ["access-control"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/access-requests/[requestId]/cancel/route.ts": [
-    "access-requests"
+  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/children/route.ts": [
+    "workspace-forking"
   ],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/access-requests/discovery/route.ts": [
-    "access-requests"
+  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/exclusions/route.ts": [
+    "workspace-forking"
   ],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/access-requests/route.ts": ["access-requests"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/availability/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/children/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/exclusions/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/lineage/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/mappings/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/preview/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/pull/preview/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/pull/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/push/preview/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/push/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/resources/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/rollback/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/unlink/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/webhooks/slack/custom/[credentialId]/route.ts": ["slack-search"],
-  "apps/sim/app/api/webhooks/slack/route.ts": ["slack-search"],
-  "apps/sim/app/api/workflows/[id]/execute/route.ts": ["access-control"],
-  "apps/sim/app/api/workspaces/[id]/background-work/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/workspaces/[id]/fork/availability/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/workspaces/[id]/fork/diff/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/workspaces/[id]/fork/excluded-workflows/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/workspaces/[id]/fork/lineage/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/workspaces/[id]/fork/mapping/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/workspaces/[id]/fork/promote/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/workspaces/[id]/fork/resources/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/workspaces/[id]/fork/rollback/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/workspaces/[id]/fork/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/workspaces/[id]/fork/sync-default/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/workspaces/[id]/fork/unlink/route.ts": ["workspace-forking"],
-  "apps/sim/app/api/workspaces/invitations/batch/route.ts": ["access-control"],
-  "apps/sim/app/extension/[workspaceId]/workspace.tsx": ["access-requests"],
-  "apps/sim/app/o/[organizationId]/access-requests/loading.tsx": ["access-requests"],
-  "apps/sim/app/o/[organizationId]/access-requests/page.tsx": ["access-requests"],
-  "apps/sim/app/o/[organizationId]/components/organization-conversation.tsx": ["sim-search"],
-  "apps/sim/app/o/[organizationId]/components/search-landing-history.tsx": ["sim-search"],
-  "apps/sim/app/o/[organizationId]/home/components/get-started/get-started.tsx": ["sim-search"],
-  "apps/sim/app/o/[organizationId]/integrations/account-connection-actions.tsx": ["sim-search"],
-  "apps/sim/app/o/[organizationId]/integrations/integration-detail.tsx": ["sim-search"],
-  "apps/sim/app/o/[organizationId]/integrations/integrations.tsx": ["slack-search"],
-  "apps/sim/app/o/[organizationId]/integrations/live-member-integrations.tsx": ["sim-search"],
-  "apps/sim/app/o/[organizationId]/integrations/page.tsx": ["slack-search"],
-  "apps/sim/app/o/[organizationId]/people/directory-sync-form.tsx": ["scim", "sso"],
-  "apps/sim/app/o/[organizationId]/people/import-source.tsx": ["sso"],
-  "apps/sim/app/o/[organizationId]/people/people-import-modal.tsx": ["scim"],
-  "apps/sim/app/o/[organizationId]/providers/organization-provider.tsx": ["sim-search"],
-  "apps/sim/app/o/[organizationId]/search/chat/[chatId]/page.tsx": ["sim-search"],
-  "apps/sim/app/o/[organizationId]/search/page.tsx": ["sim-search"],
-  "apps/sim/app/o/[organizationId]/settings/[section]/page.tsx": ["access-requests"],
+  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/lineage/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/mappings/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/preview/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/pull/preview/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/pull/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/push/preview/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/push/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/resources/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/rollback/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/v2/workspaces/[workspaceId]/fork/unlink/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/webhooks/slack/custom/[credentialId]/route.ts": [
+    "slack-search"
+  ],
+  "apps/sim/app/api/webhooks/slack/route.ts": [
+    "slack-search"
+  ],
+  "apps/sim/app/api/workspaces/[id]/background-work/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/workspaces/[id]/fork/diff/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/workspaces/[id]/fork/excluded-workflows/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/workspaces/[id]/fork/lineage/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/workspaces/[id]/fork/mapping/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/workspaces/[id]/fork/promote/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/workspaces/[id]/fork/resources/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/workspaces/[id]/fork/rollback/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/workspaces/[id]/fork/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/workspaces/[id]/fork/sync-default/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/api/workspaces/[id]/fork/unlink/route.ts": [
+    "workspace-forking"
+  ],
+  "apps/sim/app/o/[organizationId]/components/search-landing-history.tsx": [
+    "sim-search"
+  ],
+  "apps/sim/app/o/[organizationId]/home/components/get-started/get-started.tsx": [
+    "sim-search"
+  ],
+  "apps/sim/app/o/[organizationId]/integrations/account-connection-actions.tsx": [
+    "sim-search"
+  ],
+  "apps/sim/app/o/[organizationId]/integrations/integration-detail.tsx": [
+    "sim-search"
+  ],
+  "apps/sim/app/o/[organizationId]/integrations/integrations.tsx": [
+    "slack-search"
+  ],
+  "apps/sim/app/o/[organizationId]/integrations/live-member-integrations.tsx": [
+    "sim-search"
+  ],
+  "apps/sim/app/o/[organizationId]/integrations/page.tsx": [
+    "slack-search"
+  ],
+  "apps/sim/app/o/[organizationId]/providers/organization-provider.tsx": [
+    "sim-search"
+  ],
+  "apps/sim/app/o/[organizationId]/search/chat/[chatId]/page.tsx": [
+    "sim-search"
+  ],
+  "apps/sim/app/o/[organizationId]/search/page.tsx": [
+    "sim-search"
+  ],
   "apps/sim/app/o/[organizationId]/settings/[section]/settings.tsx": [
     "access-control",
     "access-grants",
-    "access-requests",
     "audit-logs",
     "credential-groups",
     "data-drains",
@@ -212,54 +350,26 @@
   "apps/sim/app/o/[organizationId]/settings/integrations/sources/[connectorId]/source-detail.tsx": [
     "sim-search"
   ],
-  "apps/sim/app/o/[organizationId]/settings/members/[userId]/member-detail.tsx": ["access-grants"],
-  "apps/sim/app/o/[organizationId]/settings/usage/events/page.tsx": ["organization-usage"],
+  "apps/sim/app/o/[organizationId]/settings/members/[userId]/member-detail.tsx": [
+    "access-grants"
+  ],
+  "apps/sim/app/o/[organizationId]/settings/usage/events/page.tsx": [
+    "organization-usage"
+  ],
   "apps/sim/app/o/[organizationId]/settings/workspaces/organization-workspaces.tsx": [
     "organization-usage"
   ],
-  "apps/sim/app/slack-search/connect/[token]/page.tsx": ["slack-search"],
-  "apps/sim/app/slack-search/install/[teamId]/page.tsx": ["slack-search"],
-  "apps/sim/app/workspace/[workspaceId]/access-requests/loading.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/access-requests/page.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/changelog/changelog.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/files/files.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/special-tags.tsx": [
-    "access-requests"
+  "apps/sim/app/slack-search/connect/[token]/page.tsx": [
+    "slack-search"
   ],
-  "apps/sim/app/workspace/[workspaceId]/home/home.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/integrations/[block]/integration-block-detail.tsx": [
-    "access-requests"
-  ],
-  "apps/sim/app/workspace/[workspaceId]/integrations/[block]/page.tsx": ["access-requests"],
   "apps/sim/app/workspace/[workspaceId]/integrations/components/saved-search-credential-modal.tsx": [
     "sim-search"
   ],
-  "apps/sim/app/workspace/[workspaceId]/integrations/connected/[credentialId]/page.tsx": [
-    "access-requests"
-  ],
-  "apps/sim/app/workspace/[workspaceId]/integrations/integrations.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/page.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/base.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/add-connector-modal/add-connector-modal.tsx": [
-    "access-requests"
-  ],
-  "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/page.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/knowledge/knowledge.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/prefetch-access.ts": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/prefetch.ts": ["workspace-forking"],
-  "apps/sim/app/workspace/[workspaceId]/settings/[section]/page.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/settings/[section]/settings.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/settings/components/api-keys/api-keys.tsx": [
-    "access-control"
-  ],
-  "apps/sim/app/workspace/[workspaceId]/settings/components/byok/byok.tsx": ["access-requests"],
   "apps/sim/app/workspace/[workspaceId]/settings/components/teammates/components/current-workspace-budget/current-workspace-budget.tsx": [
-    "access-requests",
     "organization-usage"
   ],
   "apps/sim/app/workspace/[workspaceId]/settings/section-warmers.ts": [
     "access-control",
-    "access-requests",
     "audit-logs",
     "credential-groups",
     "custom-blocks",
@@ -269,105 +379,74 @@
     "sso",
     "workspace-forking"
   ],
-  "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/page.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/tables/tables.tsx": ["access-requests"],
-  "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/toolbar/toolbar.tsx": [
-    "access-requests"
-  ],
-  "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/panel.tsx": [
-    "access-requests"
-  ],
-  "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-block/hooks/use-webhook-info.ts": [
-    "access-control"
-  ],
-  "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/search-modal.tsx": [
-    "access-requests"
-  ],
-  "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/settings-sidebar/settings-sidebar.tsx": [
-    "access-control",
-    "access-requests",
+  "apps/sim/background/fork-content-copy.ts": [
     "workspace-forking"
   ],
-  "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/sidebar.tsx": ["access-requests"],
-  "apps/sim/background/fork-content-copy.ts": ["workspace-forking"],
-  "apps/sim/background/run-data-drain.ts": ["data-drains"],
-  "apps/sim/background/slack-search.ts": ["slack-search"],
-  "apps/sim/components/settings/organization-security.tsx": ["session-policy"],
-  "apps/sim/executor/execution/block-executor.ts": ["access-control"],
-  "apps/sim/executor/handlers/agent/handler.ts": ["access-control"],
-  "apps/sim/executor/handlers/evaluator/handler.ts": ["access-control"],
-  "apps/sim/executor/handlers/pi/handler.ts": ["access-control"],
-  "apps/sim/executor/handlers/pi/local/sim-tools.ts": ["access-control"],
-  "apps/sim/executor/handlers/router/handler.ts": ["access-control"],
-  "apps/sim/executor/utils/model-fallbacks.ts": ["access-control"],
-  "apps/sim/hooks/queries/access-requests.ts": ["access-requests"],
-  "apps/sim/hooks/queries/custom-tools.ts": ["access-control"],
-  "apps/sim/hooks/use-integration-access.ts": ["access-control"],
-  "apps/sim/hooks/use-permission-config.ts": ["access-control"],
-  "apps/sim/hooks/use-search-integration-connection.ts": ["sim-search"],
-  "apps/sim/lib/access-grants/application/use-cases.ts": ["access-requests"],
-  "apps/sim/lib/access-grants/effective-access.ts": ["access-requests"],
-  "apps/sim/lib/access-grants/items.ts": ["access-requests"],
-  "apps/sim/lib/api/contracts/access-requests.ts": ["access-requests"],
-  "apps/sim/lib/api/contracts/data-drains.ts": ["data-drains"],
-  "apps/sim/lib/api/contracts/scim.ts": ["scim"],
-  "apps/sim/lib/api/contracts/v2/access-requests.ts": ["access-requests"],
-  "apps/sim/lib/api/contracts/v2/openapi/access-requests.ts": ["access-requests"],
-  "apps/sim/lib/api/contracts/v2/openapi/files-audit.ts": ["audit-logs"],
-  "apps/sim/lib/api/contracts/v2/openapi/organization-usage.ts": ["organization-usage"],
-  "apps/sim/lib/api/contracts/v2/openapi/workspace-sync.ts": ["workspace-forking"],
-  "apps/sim/lib/api/server/routes/organizations.ts": ["access-control"],
-  "apps/sim/lib/api/server/routes/scim-route.ts": ["scim"],
-  "apps/sim/lib/auth/auth.ts": ["sso"],
-  "apps/sim/lib/auth/sso/application/admit-sso-user.ts": ["scim"],
-  "apps/sim/lib/billing/application/workspace-budgets/use-cases.ts": ["access-requests"],
-  "apps/sim/lib/billing/core/organization-adoption.ts": ["sim-search"],
-  "apps/sim/lib/billing/organizations/membership.ts": ["access-requests", "scim"],
-  "apps/sim/lib/chat-deployments/application/update-chat-deployment.ts": ["access-control"],
-  "apps/sim/lib/chat-deployments/application/workflow-chat-deployment.ts": ["access-control"],
+  "apps/sim/background/run-data-drain.ts": [
+    "data-drains"
+  ],
+  "apps/sim/background/slack-search.ts": [
+    "slack-search"
+  ],
+  "apps/sim/components/access-requests/access-request-review.tsx": [
+    "access-control",
+    "access-grants",
+    "scim"
+  ],
+  "apps/sim/components/settings/organization-security.tsx": [
+    "session-policy"
+  ],
+  "apps/sim/hooks/use-search-integration-connection.ts": [
+    "sim-search"
+  ],
+  "apps/sim/lib/api/contracts/data-drains.ts": [
+    "data-drains"
+  ],
+  "apps/sim/lib/api/contracts/scim.ts": [
+    "scim"
+  ],
+  "apps/sim/lib/api/contracts/v2/openapi/files-audit.ts": [
+    "audit-logs"
+  ],
+  "apps/sim/lib/api/contracts/v2/openapi/organization-usage.ts": [
+    "organization-usage"
+  ],
+  "apps/sim/lib/billing/core/organization-adoption.ts": [
+    "sim-search"
+  ],
   "apps/sim/lib/core/outbox/handlers.ts": [
-    "access-requests",
     "data-drains",
     "scim",
     "slack-search",
     "workspace-forking"
   ],
-  "apps/sim/lib/core/outbox/processor.ts": ["workspace-forking"],
-  "apps/sim/lib/core/outbox/retention.ts": ["data-drains", "scim"],
-  "apps/sim/lib/credential-groups/member-integrations.ts": ["sim-search"],
-  "apps/sim/lib/credential-groups/provider-configuration.ts": ["slack-search"],
-  "apps/sim/lib/credential-groups/slack-managed-users.ts": ["slack-search"],
-  "apps/sim/lib/credentials/application/resolve-organization-personal-token.ts": ["sim-search"],
-  "apps/sim/lib/integrations/access.ts": ["access-requests"],
-  "apps/sim/lib/internal/guardrails/operations.ts": ["access-control"],
-  "apps/sim/lib/internal/llm/operations.ts": ["access-control"],
-  "apps/sim/lib/internal/principals/slack-asker.ts": ["slack-search"],
-  "apps/sim/lib/internal/slack/oauth.ts": ["slack-search"],
-  "apps/sim/lib/internal/slack/search-client.ts": ["slack-search"],
-  "apps/sim/lib/internal/tool-operations/registry.server.ts": ["sim-search"],
-  "apps/sim/lib/invitations/application/send-invitation-batch.ts": [
-    "access-control",
-    "access-requests"
+  "apps/sim/lib/credential-groups/member-integrations.ts": [
+    "sim-search"
   ],
-  "apps/sim/lib/invitations/core.ts": ["access-requests"],
-  "apps/sim/lib/invitations/organization-invitations.ts": ["access-control"],
-  "apps/sim/lib/invitations/resend-policy.ts": ["access-control", "access-requests"],
-  "apps/sim/lib/invitations/send.ts": ["access-requests"],
-  "apps/sim/lib/invitations/workspace-invitations.ts": ["access-control", "scim"],
-  "apps/sim/lib/knowledge/__integration__/gitlab-group.test-helpers.ts": ["sim-search"],
-  "apps/sim/lib/knowledge/application/source-discovery.ts": ["sim-search"],
-  "apps/sim/lib/mcp/application/execute-tool.ts": ["access-control"],
-  "apps/sim/lib/model-router/resolve.ts": ["access-control"],
-  "apps/sim/lib/mothership/agent-cli/curation.ts": ["access-control"],
-  "apps/sim/lib/mothership/application/execute-chat-history-use-case.ts": ["sim-search"],
-  "apps/sim/lib/mothership/application/load-search-integrations.ts": ["sim-search"],
-  "apps/sim/lib/mothership/chat/rewrite-file-references.ts": ["workspace-forking"],
-  "apps/sim/lib/mothership/integrations/application/catalog.ts": ["access-control"],
-  "apps/sim/lib/mothership/request/application/removal-stops-runs.test-helpers.ts": ["scim"],
-  "apps/sim/lib/mothership/tools/server/knowledge/experts.ts": ["sim-search"],
-  "apps/sim/lib/mothership/tools/server/knowledge/my-activity.ts": ["sim-search"],
-  "apps/sim/lib/mothership/tools/server/search-sources.ts": ["sim-search"],
-  "apps/sim/lib/mothership/tools/server/settings-access-requests.ts": ["access-requests"],
+  "apps/sim/lib/credentials/application/resolve-organization-personal-token.ts": [
+    "sim-search"
+  ],
+  "apps/sim/lib/internal/tool-operations/registry.server.ts": [
+    "sim-search"
+  ],
+  "apps/sim/lib/knowledge/application/source-discovery.ts": [
+    "sim-search"
+  ],
+  "apps/sim/lib/mothership/application/execute-chat-history-use-case.ts": [
+    "sim-search"
+  ],
+  "apps/sim/lib/mothership/application/load-search-integrations.ts": [
+    "sim-search"
+  ],
+  "apps/sim/lib/mothership/tools/server/knowledge/experts.ts": [
+    "sim-search"
+  ],
+  "apps/sim/lib/mothership/tools/server/knowledge/my-activity.ts": [
+    "sim-search"
+  ],
+  "apps/sim/lib/mothership/tools/server/search-sources.ts": [
+    "sim-search"
+  ],
   "apps/sim/lib/mothership/tools/server/settings-operations.ts": [
     "data-drains",
     "organization-usage",
@@ -378,41 +457,19 @@
     "organization-usage",
     "slack-search"
   ],
-  "apps/sim/lib/oauth/credential-service.ts": ["slack-search"],
-  "apps/sim/lib/organizations/application/member-roster.ts": ["scim"],
-  "apps/sim/lib/organizations/application/search-apps.ts": ["sim-search"],
-  "apps/sim/lib/organizations/member-activity/backfill.ts": ["sim-search"],
-  "apps/sim/lib/organizations/member-manager.ts": ["scim"],
-  "apps/sim/lib/organizations/members/lifecycle.ts": ["access-requests", "scim"],
-  "apps/sim/lib/people/application/use-cases.ts": ["scim"],
-  "apps/sim/lib/people/slack-identities.ts": ["slack-search"],
-  "apps/sim/lib/people/sync/runner.ts": ["scim"],
-  "apps/sim/lib/people/sync/service.ts": ["scim"],
-  "apps/sim/lib/permission-groups/application/read-user-config.ts": ["access-requests"],
-  "apps/sim/lib/selectors/api/error-policy.ts": ["access-control"],
-  "apps/sim/lib/selectors/application/execute-selector.ts": ["access-control"],
-  "apps/sim/lib/selectors/server/integration-access.ts": ["access-control"],
-  "apps/sim/lib/settings/application/workspace-section-access.ts": [
-    "access-control",
-    "access-requests",
-    "workspace-forking"
+  "apps/sim/lib/organizations/application/search-apps.ts": [
+    "sim-search"
   ],
-  "apps/sim/lib/tool-execution/refusal-audit.ts": ["access-control"],
-  "apps/sim/lib/workflow-tests/judge.ts": ["access-control"],
-  "apps/sim/lib/workflows/application/chat-deployments.ts": ["access-control"],
-  "apps/sim/lib/workflows/application/inspect-workflow-tools.ts": ["access-control"],
-  "apps/sim/lib/workflows/application/update-workflow-deployment-settings.ts": ["access-control"],
-  "apps/sim/lib/workflows/deployment-outbox.ts": ["workspace-forking"],
-  "apps/sim/lib/workspace-files/application/share-workspace-file.ts": ["access-control"],
-  "apps/sim/lib/workspaces/__integration__/fork-sync.test-helpers.ts": ["workspace-forking"],
-  "apps/sim/lib/workspaces/admin-move.ts": ["access-requests"],
-  "apps/sim/lib/workspaces/application/remove-member.ts": ["access-requests"],
-  "apps/sim/lib/workspaces/application/set-member.ts": ["access-requests"],
-  "apps/sim/lib/workspaces/lifecycle.ts": ["access-requests"],
-  "apps/sim/lib/workspaces/organization-workspaces.ts": ["access-requests"],
-  "apps/sim/lib/workspaces/permissions/management-store.ts": ["access-requests", "scim"],
-  "apps/sim/lib/workspaces/permissions/membership-store.ts": ["access-requests", "scim"],
-  "apps/sim/scripts/fixtures/desktop-source-connect.tsx": ["slack-search"],
-  "apps/sim/scripts/test-permission-aware-ui-e2e.ts": ["access-requests"],
-  "apps/sim/tools/index.ts": ["access-control"]
+  "apps/sim/lib/organizations/member-activity/backfill.ts": [
+    "sim-search"
+  ],
+  "apps/sim/lib/people/application/use-cases.ts": [
+    "scim"
+  ],
+  "apps/sim/lib/people/sync/runner.ts": [
+    "scim"
+  ],
+  "apps/sim/lib/workspace-forking/application/authorized-fork-use-case.ts": [
+    "workspace-forking"
+  ]
 }
