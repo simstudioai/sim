@@ -26,10 +26,16 @@ const SURFACE_COLUMNS = [
 
 const MEMBER_COLUMNS = [
   { key: 'member', label: 'Member', kind: 'text', primary: true },
-  { key: 'department', label: 'Department', kind: 'text', showFrom: 'wide' },
+  { key: 'department', label: 'Department', kind: 'text', dropOrder: 1 },
   { key: 'daysActive', label: 'Days active', kind: 'number' },
+  // After Department, the surfaces give way from the last.
   ...ADOPTION_SURFACE_COLUMNS.map(
-    (column) => ({ ...column, kind: 'number', showFrom: 'wide' }) as const
+    (column, index) =>
+      ({
+        ...column,
+        kind: 'number',
+        dropOrder: 1 + ADOPTION_SURFACE_COLUMNS.length - index,
+      }) as const
   ),
   { key: 'lastActive', label: 'Last active in period', kind: 'text' },
 ] as const

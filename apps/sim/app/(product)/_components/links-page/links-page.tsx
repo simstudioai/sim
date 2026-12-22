@@ -33,11 +33,11 @@ import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 
 const COLUMNS = [
   { key: 'name', label: 'Name', kind: 'text' },
-  { key: 'destination', label: 'Destination', kind: 'text', showFrom: 'compact', share: '27%' },
-  { key: 'description', label: 'Description', kind: 'text', showFrom: 'wide', share: '19%' },
-  { key: 'owner', label: 'Created by', kind: 'text', showFrom: 'wide' },
-  { key: 'access', label: 'Access', kind: 'text', showFrom: 'wide' },
-  { key: 'updated', label: 'Updated', kind: 'text', showFrom: 'wide' },
+  { key: 'destination', label: 'Destination', kind: 'text', dropOrder: 5 },
+  { key: 'description', label: 'Description', kind: 'text', dropOrder: 1 },
+  { key: 'owner', label: 'Created by', kind: 'text', width: 'compact', dropOrder: 3 },
+  { key: 'access', label: 'Access', kind: 'text', width: 'compact', dropOrder: 2 },
+  { key: 'updated', label: 'Updated', kind: 'text', width: 'compact', dropOrder: 4 },
 ] as const
 
 interface LinksTableProps extends RowActions {

@@ -53,11 +53,10 @@ const SORT_LABEL: Record<(typeof RUN_SORTS)[number], string> = {
 const COLUMNS = [
   { key: 'workflow', label: 'Workflow', kind: 'text', primary: true },
   { key: 'status', label: 'Status', kind: 'status' },
-  { key: 'trigger', label: 'Trigger', kind: 'text', showFrom: 'wide' },
-  { key: 'duration', label: 'Duration', kind: 'number', showFrom: 'compact' },
-  // Wide enough for its caption, which is longer than a number column's values.
-  { key: 'cu', label: 'Compute Units', kind: 'number', showFrom: 'wide', share: '11%' },
-  { key: 'started', label: 'Started', kind: 'number' },
+  { key: 'trigger', label: 'Trigger', kind: 'text', width: 'compact', dropOrder: 1 },
+  { key: 'duration', label: 'Duration', kind: 'number', dropOrder: 3 },
+  { key: 'cu', label: 'Compute Units', kind: 'number', dropOrder: 2 },
+  { key: 'started', label: 'Started', kind: 'number', dropOrder: 4 },
 ] as const
 
 const COLUMNS_WITHOUT_COST = COLUMNS.filter((column) => column.key !== 'cu')

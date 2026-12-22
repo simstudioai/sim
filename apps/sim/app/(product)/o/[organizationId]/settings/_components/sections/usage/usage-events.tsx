@@ -10,7 +10,7 @@ import styles from '@/app/(product)/o/[organizationId]/settings/_components/sect
 const COLUMNS = [
   { key: 'when', label: 'When', kind: 'text' },
   { key: 'label', label: 'Event', kind: 'text' },
-  { key: 'description', label: 'Description', kind: 'text', showFrom: 'compact' },
+  { key: 'description', label: 'Description', kind: 'text', dropOrder: 1 },
   { key: 'credits', label: 'Credits', kind: 'text' },
 ] as const
 

@@ -34,15 +34,15 @@ const VIEW = parseAsStringLiteral(MEETING_VIEWS.map(({ id }) => id))
   .withOptions({ history: 'push', clearOnDefault: true })
 
 const TITLE = { key: 'title', label: 'Title', kind: 'text', primary: true } as const
-const SUMMARY = { key: 'summary', label: 'Summary', kind: 'text', showFrom: 'wide' } as const
-const STATUS = { key: 'status', label: 'Status', kind: 'status', showFrom: 'compact' } as const
+const SUMMARY = { key: 'summary', label: 'Summary', kind: 'text', dropOrder: 1 } as const
+const STATUS = { key: 'status', label: 'Status', kind: 'status', dropOrder: 4 } as const
 const DATE = { key: 'date', label: 'Date', kind: 'text', width: 'compact' } as const
 const LENGTH = {
   key: 'length',
   label: 'Length',
   kind: 'text',
   width: 'compact',
-  showFrom: 'compact',
+  dropOrder: 3,
 } as const
 
 const COLUMNS = {
@@ -50,7 +50,7 @@ const COLUMNS = {
   shared: [
     TITLE,
     SUMMARY,
-    { key: 'owner', label: 'Owner', kind: 'text', showFrom: 'compact' },
+    { key: 'owner', label: 'Owner', kind: 'text', dropOrder: 2 },
     STATUS,
     DATE,
     LENGTH,

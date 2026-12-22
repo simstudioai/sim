@@ -17,12 +17,12 @@ const USER_COLUMNS = [
   { key: 'user', label: 'User ID', kind: 'text' },
   { key: 'requests', label: 'Requests', kind: 'number' },
   { key: 'cost', label: 'Cost', kind: 'currency', currency: 'USD' },
-  { key: 'time', label: 'Last request (UTC)', kind: 'text', showFrom: 'compact' },
+  { key: 'time', label: 'Last request (UTC)', kind: 'text', dropOrder: 1 },
 ] as const
 const REQUEST_COLUMNS = [
   { key: 'id', label: 'Request ID', kind: 'text' },
-  { key: 'model', label: 'Model', kind: 'text', showFrom: 'compact' },
-  { key: 'cost', label: 'Cost', kind: 'currency', currency: 'USD', showFrom: 'compact' },
+  { key: 'model', label: 'Model', kind: 'text', dropOrder: 1 },
+  { key: 'cost', label: 'Cost', kind: 'currency', currency: 'USD', dropOrder: 2 },
   { key: 'status', label: 'Status', kind: 'status' },
 ] as const
 const PAGE_SIZE = 10

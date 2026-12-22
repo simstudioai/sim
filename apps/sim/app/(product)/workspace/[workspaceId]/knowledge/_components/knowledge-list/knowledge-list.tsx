@@ -102,16 +102,16 @@ const EMPTY_FOLDERS: ResourceFolder[] = []
 const SEARCH_INDEX_FOLDER = 'Delete the search knowledge base first'
 
 const COLUMNS: readonly ResourceColumn[] = [
-  { id: 'documents', label: 'Documents', numeric: true },
-  { id: 'tokens', label: 'Tokens', numeric: true, optional: true },
-  { id: 'connectors', label: 'Connectors', optional: true },
-  { id: 'created', label: 'Created', optional: true },
-  { id: 'owner', label: 'Owner', optional: true },
-  { id: 'updated', label: 'Last updated', narrow: true },
+  { id: 'documents', label: 'Documents', numeric: true, dropOrder: 6 },
+  { id: 'tokens', label: 'Tokens', numeric: true, dropOrder: 3 },
+  { id: 'connectors', label: 'Connectors', dropOrder: 4 },
+  { id: 'created', label: 'Created', dropOrder: 1 },
+  { id: 'owner', label: 'Owner', dropOrder: 2 },
+  { id: 'updated', label: 'Last updated', dropOrder: 7 },
 ]
 const SEARCH_COLUMNS: readonly ResourceColumn[] = [
   ...COLUMNS,
-  { id: 'location', label: 'Location', optional: true },
+  { id: 'location', label: 'Location', dropOrder: 5 },
 ]
 const SORTS = [
   { id: 'name', label: 'Name' },

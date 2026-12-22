@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  type CSSProperties,
   type DragEvent,
   Fragment,
   type MouseEvent,
@@ -59,7 +58,10 @@ export function MetricGroup({ metrics }: MetricGroupProps) {
 interface TableLabelProps {
   leading?: ReactNode
   children: ReactNode
-  /** Keep a related hidden column readable below the compact table breakpoint. */
+  /**
+   * A second line under the label once the table drops a column, so the value that column held,
+   * such as an email, stays readable.
+   */
   compactDetail?: ReactNode
 }
 
@@ -89,12 +91,21 @@ export function TableLabel({ leading, children, compactDetail }: TableLabelProps
 type TableColumn = {
   key: string
   label: string
-  showFrom?: 'compact' | 'wide'
-  /** The column's share of a table wide enough for every column; narrower tables split evenly. */
-  share?: `${number}%`
-  /** The column a row is read by, wider than the columns that share the rest. */
+  /**
+   * The column's place in the order the table drops columns as it narrows: 1 goes first. The
+   * table measures its own width, not the window's, and drops the next order as soon as the
+   * columns it shows would fall below their widths, so a cell never squashes or wraps. Columns
+   * with the same order drop together. A column without one never drops, nor does the first,
+   * which opens the row.
+   */
+  dropOrder?: number
+  /** The column a row is read by: while it shares the table's room it keeps a menu's width. */
   primary?: boolean
-  /** Prefer a readable width while sharing narrower space with the other columns. */
+  /**
+   * Hold a text column at a compact (`--width-md`) or regular (`--size-menu`) width. A number or
+   * status column keeps `--width-sm`, and every other text column shares the room those leave.
+   * When no later column shares it, the first column gives up its width and takes the rest.
+   */
   width?: 'compact' | 'regular'
   /** Offer this column to `onSortChange`. The caller owns the order of `rows`. */
   sortable?: boolean
@@ -244,7 +255,88 @@ function cellText(value: string | number | null | undefined, format: Intl.Number
   return value === '' || value == null ? '—' : value
 }
 
-type TableField = TableColumn & { format: Intl.NumberFormat | null }
+/**
+ * A column's fixed width in registry pixels, from the tokens the CSS sets it with: a text column's
+ * `width`, else a number's or status's `--width-sm`. A text column without one shares the rest.
+ */
+function fixedWidth(column: TableColumn, format: Intl.NumberFormat | null) {
+  if (column.width === 'regular') return registry.sizeMenu
+  if (column.width === 'compact') return registry.widthMd
+  return format || column.kind === 'status' ? registry.widthSm : undefined
+}
+
+type TableField = TableColumn & { format: Intl.NumberFormat | null; fixedWidth?: number }
+
+/** The selection column's checkbox in its padding, and the action column's "…" with its end inset. */
+const SELECTION_WIDTH = registry.sizeIcon + 2 * registry.paddingControl
+const ACTION_WIDTH = registry.sizeControl + registry.paddingControl
+/** The root font size the registry's pixels assume, so a larger default font drops columns sooner. */
+const REGISTRY_ROOT_SIZE = 16
+const NO_KEYS: readonly string[] = []
+
+/**
+ * The width `fields` need beside `chrome`, the selection and action columns. Columns without a
+ * fixed width split the room evenly, so each needs the widest least width among them: a menu's
+ * for the primary column, a compact column's for the rest.
+ */
+function neededWidth(fields: readonly TableField[], chrome: number) {
+  let fixed = chrome
+  let shared = 0
+  let sharedLeast = 0
+  for (const field of fields) {
+    if (field.fixedWidth) {
+      fixed += field.fixedWidth
+    } else {
+      shared += 1
+      sharedLeast = Math.max(sharedLeast, field.primary ? registry.sizeMenu : registry.widthMd)
+    }
+  }
+  return fixed + shared * sharedLeast
+}
+
+/** The keys a table `room` wide drops: whole drop orders, lowest first, until the rest fit. */
+function droppedKeys(fields: readonly TableField[], room: number, chrome: number) {
+  const orders = [...new Set(fields.slice(1).flatMap((field) => field.dropOrder ?? []))].sort(
+    (left, right) => left - right
+  )
+  let shown = fields
+  for (const order of orders) {
+    if (neededWidth(shown, chrome) <= room) break
+    shown = shown.filter((field, index) => index === 0 || field.dropOrder !== order)
+  }
+  return shown.length === fields.length
+    ? NO_KEYS
+    : fields.filter((field) => !shown.includes(field)).map((field) => field.key)
+}
+
+/**
+ * The columns a table drops at the width its viewport measures, read before the first paint and
+ * again as the viewport resizes. A render follows only when that set changes, never on every
+ * resized pixel.
+ */
+function useDroppedColumns(
+  viewport: HTMLElement | null,
+  fields: readonly TableField[],
+  chrome: number
+) {
+  const [dropped, setDropped] = useState(NO_KEYS)
+  // What the drop depends on, so a render that rebuilds the same columns keeps the observer.
+  const sizing = `${chrome} ${fields.map((field) => `${field.key}:${field.dropOrder}:${field.fixedWidth}:${field.primary}`).join(' ')}`
+  useLayoutEffect(() => {
+    if (!viewport) return
+    const root = viewport.ownerDocument.documentElement
+    const measure = (width: number) => {
+      const scale = Number.parseFloat(getComputedStyle(root).fontSize) / REGISTRY_ROOT_SIZE || 1
+      const next = droppedKeys(fields, width / scale, chrome)
+      setDropped((current) => (current.join(' ') === next.join(' ') ? current : next))
+    }
+    measure(viewport.getBoundingClientRect().width)
+    const observer = new ResizeObserver(([entry]) => measure(entry.contentRect.width))
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [viewport, sizing])
+  return dropped
+}
 
 interface TableRowViewProps {
   row: TableRow
@@ -331,9 +423,6 @@ const TableRowView = memo(function TableRowView({
           <td
             key={column.key}
             data-kind={column.kind}
-            data-label={column.label}
-            data-from={column.showFrom}
-            data-primary={column.primary || undefined}
             data-column-width={column.width}
             data-numeric={Boolean(column.format)}
             data-empty={empty || undefined}
@@ -409,14 +498,8 @@ function TableHead({ fields, actionColumn, sort, onSortChange, selectionControl 
             <th
               key={column.key}
               scope='col'
-              style={
-                column.share ? ({ '--column-width': column.share } as CSSProperties) : undefined
-              }
-              data-width={column.share ? true : undefined}
               aria-sort={sortable ? ARIA_SORT[direction ?? 'none'] : undefined}
               data-kind={column.kind}
-              data-from={column.showFrom}
-              data-primary={column.primary || undefined}
               data-column-width={column.width}
               data-numeric={Boolean(column.format)}
             >
@@ -456,6 +539,10 @@ const INITIAL_VIEWPORT = { width: 0, height: 960 }
 
 interface VirtualTableProps extends TableHeadProps {
   title: string
+  /** Every column the table declares, shown or dropped, which sets its layout. */
+  columnCount: number
+  /** The table has dropped a column, so a label's compact detail shows. */
+  dropped: boolean
   rows: readonly TableRow[]
   rowChevron?: boolean
   selection?: TableSelection
@@ -472,6 +559,8 @@ interface VirtualTableProps extends TableHeadProps {
  */
 function VirtualTable({
   title,
+  columnCount,
+  dropped,
   rows,
   fields,
   actionColumn,
@@ -550,8 +639,8 @@ function VirtualTable({
       className={styles.table}
       aria-label={title}
       aria-rowcount={rows.length + 1}
-      data-columns={fields.length}
-      data-sized-columns={fields.some((field) => field.share) || undefined}
+      data-columns={columnCount}
+      data-dropped={dropped || undefined}
       data-sticky-head
     >
       <TableHead
@@ -602,9 +691,8 @@ interface VirtualSpacerProps {
 }
 
 /**
- * Stands in for rows outside the window, keeping the native table's scroll height. One cell per
- * column, hidden with its column: a spanning cell would make a fixed table lay out every hidden
- * column as an empty one, squeezing the visible ones.
+ * Stands in for rows outside the window, keeping the native table's scroll height, with one cell
+ * per shown column so the fixed layout keeps reading its widths from the header.
  */
 function VirtualSpacer({ blockSize, fields, actionColumn, selection }: VirtualSpacerProps) {
   if (blockSize <= 0) return null
@@ -617,7 +705,7 @@ function VirtualSpacer({ blockSize, fields, actionColumn, selection }: VirtualSp
     >
       {selection && <td />}
       {fields.map((column) => (
-        <td key={column.key} data-from={column.showFrom} />
+        <td key={column.key} />
       ))}
       {actionColumn && <td />}
     </tr>
@@ -645,9 +733,35 @@ export function DataTable({
   empty = 'No rows',
 }: DataTableProps) {
   const rowsScroller = useScrollEdges<HTMLDivElement>('vertical', { tabStop: true })
-  const fields = columns.map((column) => ({ ...column, format: columnFormat(column, locale) }))
+  const fields = columns.map((column): TableField => {
+    const format = columnFormat(column, locale)
+    return { ...column, format, fixedWidth: fixedWidth(column, format) }
+  })
   const actionColumn =
     Boolean(rowActions || rowChevron) || rows.some((row) => row.action || row.menu)
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
+  /** Measures the table for its columns and, when bounded, fades its scrolling rows. */
+  const attachViewport = useCallback(
+    (element: HTMLDivElement | null) => {
+      setViewport(element)
+      return bounded ? rowsScroller(element) : undefined
+    },
+    [bounded, rowsScroller]
+  )
+  const dropped = useDroppedColumns(
+    viewport,
+    fields,
+    (selection ? SELECTION_WIDTH : 0) + (actionColumn ? ACTION_WIDTH : 0)
+  )
+  const visible =
+    dropped.length > 0 ? fields.filter((field) => !dropped.includes(field.key)) : fields
+  const [lead, ...rest] = visible
+  // Once no later column shares the room, the first takes what the others leave, so a table of
+  // held widths never runs past its edge.
+  const shown =
+    lead?.width && rest.every((field) => field.fixedWidth)
+      ? [{ ...lead, width: undefined }, ...rest]
+      : visible
   const selectedIds = new Set(selection?.selectedIds)
   const selectable = rows.filter((row) => !row.selectionDisabled)
   const selectedCount = selectable.filter((row) => selectedIds.has(row.id)).length
@@ -685,11 +799,11 @@ export function DataTable({
       className={styles.table}
       aria-label={title}
       data-columns={fields.length}
-      data-sized-columns={fields.some((field) => field.share) || undefined}
+      data-dropped={dropped.length > 0 || undefined}
       data-sticky-head={bounded || undefined}
     >
       <TableHead
-        fields={fields}
+        fields={shown}
         actionColumn={actionColumn}
         sort={sort}
         onSortChange={onSortChange}
@@ -699,28 +813,16 @@ export function DataTable({
         {!rows.length && (
           <tr>
             {selection && <td data-kind='selection' />}
-            <td
-              data-kind='empty'
-              colSpan={Math.max(
-                1,
-                fields.filter((column) => !column.showFrom).length + (actionColumn ? 1 : 0)
-              )}
-            >
+            <td data-kind='empty' colSpan={shown.length + (actionColumn ? 1 : 0)}>
               {empty}
             </td>
-            {/* A column the width hides takes its own cell, so the empty row adds no column. */}
-            {fields
-              .filter((column) => column.showFrom)
-              .map((column) => (
-                <td key={column.key} data-from={column.showFrom} />
-              ))}
           </tr>
         )}
         {rows.map((row) => (
           <TableRowView
             key={row.id}
             row={row}
-            fields={fields}
+            fields={shown}
             actionColumn={actionColumn}
             rowChevron={rowChevron}
             selection={selection}
@@ -768,7 +870,7 @@ export function DataTable({
         </div>
       )}
       <div
-        ref={bounded ? rowsScroller : undefined}
+        ref={attachViewport}
         className={styles.tableViewport}
         data-bounded={bounded || undefined}
         // Set as it renders: a windowed table finds its scroller before this element's ref attaches.
@@ -781,8 +883,10 @@ export function DataTable({
           <>
             <VirtualTable
               title={title}
+              columnCount={fields.length}
+              dropped={dropped.length > 0}
               rows={rows}
-              fields={fields}
+              fields={shown}
               actionColumn={actionColumn}
               sort={sort}
               onSortChange={onSortChange}

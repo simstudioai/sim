@@ -34,10 +34,13 @@ export interface ResourceColumn {
   label: string
   /** Counts and sizes read against the trailing edge in tabular figures. */
   numeric?: boolean
-  /** The first to go as the list narrows. */
-  optional?: boolean
-  /** Still shown at the narrowest width, where every other column gives way to the name. */
-  narrow?: boolean
+  /** A short state, such as a document's processing status, held at a status column's width. */
+  status?: boolean
+  /**
+   * Its place in the order the list drops columns as it narrows, 1 first (DataTable's
+   * `dropOrder`). A column without one stays beside the name at every width.
+   */
+  dropOrder?: number
 }
 
 /** A folder or a resource. Folders open in place; resources navigate. */
@@ -166,8 +169,10 @@ export function ResourceTable({
       (column): TableColumn => ({
         key: column.id,
         label: column.label,
-        kind: column.numeric ? 'number' : 'text',
-        showFrom: column.narrow ? undefined : column.optional ? 'wide' : 'compact',
+        kind: column.numeric ? 'number' : column.status ? 'status' : 'text',
+        // Every column after the name holds one width, so only the name gives as the list narrows.
+        width: column.numeric || column.status ? undefined : 'compact',
+        dropOrder: column.dropOrder,
       })
     ),
   ]

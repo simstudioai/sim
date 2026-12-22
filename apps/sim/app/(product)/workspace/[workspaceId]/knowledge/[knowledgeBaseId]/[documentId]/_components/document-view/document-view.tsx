@@ -89,9 +89,9 @@ const SORT_FIELD = { index: 'chunkIndex', tokens: 'tokenCount', status: 'enabled
 
 /** The list's lanes after the content: index, tokens on the trailing edge, and whether it is searchable. */
 const CHUNK_COLUMNS: readonly ResourceColumn[] = [
-  { id: 'index', label: 'Index' },
-  { id: 'tokens', label: 'Tokens', numeric: true },
-  { id: 'status', label: 'Status', narrow: true },
+  { id: 'index', label: 'Index', numeric: true, dropOrder: 1 },
+  { id: 'tokens', label: 'Tokens', numeric: true, dropOrder: 2 },
+  { id: 'status', label: 'Status', status: true },
 ]
 
 /**

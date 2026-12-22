@@ -417,7 +417,7 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
           empty='No editors yet'
           columns={[
             { key: 'name', label: 'Name', kind: 'text', primary: true, width: 'regular' },
-            { key: 'email', label: 'Email', kind: 'text', showFrom: 'compact' },
+            { key: 'email', label: 'Email', kind: 'text', dropOrder: 1 },
           ]}
           selection={
             canEdit
