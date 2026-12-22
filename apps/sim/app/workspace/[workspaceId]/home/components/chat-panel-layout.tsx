@@ -155,7 +155,7 @@ export function ChatPanelContent({
         'relative z-10 flex h-full flex-col overflow-hidden border-[var(--border)] bg-[var(--bg)] transition-[width,min-width,border-width] duration-200 [transition-timing-function:cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none max-md:absolute max-md:inset-0 max-md:w-full! max-md:min-w-0! max-md:border-l-0 max-md:transition-none',
         collapsed
           ? 'w-0 min-w-0 border-l-0 max-md:hidden'
-          : 'w-1/2 border-l md:[--chat-panel-native-inset:calc(var(--chat-panel-divider-reach)-1px)]',
+          : 'w-1/2 border-l md:[--chat-panel-native-inset:calc(var(--chat-panel-divider-reach)-var(--border-width))]',
         '[--workspace-content-title-bar-inset:0px]',
         className
       )}
