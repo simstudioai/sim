@@ -266,6 +266,7 @@
         "@azure/storage-blob": "12.34.0",
         "@babel/parser": "7.29.9",
         "@babel/types": "7.29.8",
+        "@better-auth/core": "1.6.27",
         "@better-auth/oauth-provider": "1.6.27",
         "@better-auth/sso": "1.6.27",
         "@better-auth/stripe": "1.6.27",
