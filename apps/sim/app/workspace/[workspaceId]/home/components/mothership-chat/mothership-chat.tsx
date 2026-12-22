@@ -1055,7 +1055,7 @@ export function MothershipChat({
         onKeyDown={find.onKeyDown}
         tabIndex={-1}
         className={cn(
-          'relative flex h-full min-h-0 min-w-0 flex-col [&::highlight(chat-find)]:bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] [&::highlight(chat-find-active)]:bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] [&::highlight(chat-find-active)]:underline [&::highlight(chat-find-active)]:decoration-[var(--warning)] [&::highlight(chat-find-active)]:decoration-2',
+          'relative flex h-full min-h-0 min-w-0 flex-col [&::highlight(chat-find)]:bg-[var(--highlight-search)] [&::highlight(chat-find)]:text-[var(--text-primary)] [&::highlight(chat-find-active)]:bg-[var(--highlight-search-active)] [&::highlight(chat-find-active)]:text-[var(--text-primary)] [&::highlight(chat-find-active)]:underline [&::highlight(chat-find-active)]:decoration-[var(--warning)] [&::highlight(chat-find-active)]:decoration-2',
           layout === 'mothership-view' &&
             reserveResourceHeader &&
             'max-md:mt-[var(--resource-header-controls-height)] max-md:h-auto max-md:flex-1',

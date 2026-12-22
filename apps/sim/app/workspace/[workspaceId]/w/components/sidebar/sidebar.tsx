@@ -309,7 +309,6 @@ const SidebarChatItem = memo(function SidebarChatItem({
         <OverflowText label={chat.name} className='flex-1' />
         {chat.id !== 'new' && (
           <RowActions
-            size='md'
             open={isMenuOpen}
             indicator={
               desktopActivity ? (

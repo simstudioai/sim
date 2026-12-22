@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { cn, Spinner } from '@sim/emcn'
-import { CircleAlert, Globe, Loader, Volume2, VolumeX } from '@sim/emcn/icons'
+import { CircleAlert, Globe, Volume2, VolumeX } from '@sim/emcn/icons'
 import { browserTabHostname, shouldShowBrowserTabSpinner } from '@/lib/browser-agent/tab-label'
 import { faviconSrc } from '@/lib/favicon/url'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
@@ -77,11 +77,7 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
             />
           )}
           {showSpinner ? (
-            <Loader
-              animate
-              className='size-4 text-[var(--text-icon)] [--loader-duration:650ms]'
-              strokeWidth={2}
-            />
+            <Spinner />
           ) : !faviconLoaded || faviconFailed ? (
             <Globe className='size-4 text-[var(--text-icon)]' />
           ) : null}

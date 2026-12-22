@@ -119,7 +119,7 @@ export function GroupedCheckboxList({
         onClick={() => setOpen(true)}
         className={cn(
           'flex w-full cursor-pointer justify-between rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] font-sans text-sm text-[var(--text-primary)] focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-[var(--surface-5)]',
-          'hover-hover:bg-[var(--surface-active)]'
+          'hover-hover:tint-active'
         )}
       >
         <span className='flex flex-1 items-center gap-2 truncate text-[var(--text-muted)]'>

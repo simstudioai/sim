@@ -18,6 +18,10 @@ import {
   readPendingCredentialCreateRequest,
 } from '@/lib/credentials/client-state'
 import type { SecretChanges } from '@/lib/organization-secrets/validation'
+import {
+  type RowAction,
+  RowActionsMenu,
+} from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SecretValueField } from '@/app/workspace/[workspaceId]/settings/components/secrets/components/secret-value-field'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
@@ -38,6 +42,8 @@ function copyName(key: string) {
 }
 
 interface SecretRowActionsProps {
+  /** The secret's name, for the narrow-width menu's accessible label. */
+  name: string
   /** Copies the secret's name. */
   onCopyName: () => void
   /** Opens credential details; omit when the row has no backing credential. */
@@ -48,18 +54,29 @@ interface SecretRowActionsProps {
 
 /**
  * A secret row's trailing buttons, most destructive first: Delete, Copy name, then View
- * details when the row has a backing credential.
+ * details when the row has a backing credential. Below `md` they fold into a `...` menu so
+ * the name and value fields keep their width.
  */
-function SecretRowActions({ onCopyName, onViewDetails, onDelete }: SecretRowActionsProps) {
+function SecretRowActions({ name, onCopyName, onViewDetails, onDelete }: SecretRowActionsProps) {
+  const menuActions: RowAction[] = [
+    ...(onDelete ? [{ label: 'Delete', onSelect: onDelete, destructive: true }] : []),
+    { label: 'Copy name', onSelect: onCopyName },
+    ...(onViewDetails ? [{ label: 'View details', onSelect: onViewDetails }] : []),
+  ]
   return (
     <div className='ml-2 flex items-center justify-end gap-2'>
-      {onDelete && (
-        <Chip onClick={onDelete} className={DESTRUCTIVE_HOVER_CLASS}>
-          Delete
-        </Chip>
-      )}
-      <Chip onClick={onCopyName}>Copy name</Chip>
-      {onViewDetails && <Chip onClick={onViewDetails}>View details</Chip>}
+      <div className='hidden items-center gap-2 md:flex'>
+        {onDelete && (
+          <Chip onClick={onDelete} className={DESTRUCTIVE_HOVER_CLASS}>
+            Delete
+          </Chip>
+        )}
+        <Chip onClick={onCopyName}>Copy name</Chip>
+        {onViewDetails && <Chip onClick={onViewDetails}>View details</Chip>}
+      </div>
+      <div className='md:hidden'>
+        <RowActionsMenu label={`${name || 'Secret'} actions`} actions={menuActions} />
+      </div>
     </div>
   )
 }
@@ -263,6 +280,7 @@ function WorkspaceVariableRow({
         name={`workspace_env_value_${envKey}_${autofillSalt}`}
       />
       <SecretRowActions
+        name={envKey}
         onCopyName={() => copyName(envKey)}
         onViewDetails={hasCredential && onViewDetails ? () => onViewDetails(envKey) : undefined}
         onDelete={canEdit ? () => onDelete(envKey) : undefined}
@@ -324,6 +342,7 @@ function NewWorkspaceVariableRow({
       />
       {hasContent ? (
         <SecretRowActions
+          name={envVar.key}
           onCopyName={() => copyName(envVar.key)}
           onDelete={() => {
             onUpdate(index, 'key', '')
@@ -925,6 +944,7 @@ export function SecretsEditor({
         />
         {hasContent ? (
           <SecretRowActions
+            name={envVar.key}
             onCopyName={() => copyName(envVar.key)}
             onDelete={() => removeEnvVar(originalIndex)}
           />

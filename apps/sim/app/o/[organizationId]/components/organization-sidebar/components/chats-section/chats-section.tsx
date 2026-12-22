@@ -56,7 +56,6 @@ function ChatRow({
     >
       <OverflowText label={chat.name} className='flex-1' />
       <RowActions
-        size='md'
         open={isMenuOpen}
         indicator={chatStatusIndicator({
           isActive: chat.isActive,

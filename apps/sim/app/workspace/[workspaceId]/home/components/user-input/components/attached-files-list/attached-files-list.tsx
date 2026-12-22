@@ -18,8 +18,8 @@ import type { ChatQuoteContext } from '@/stores/panel'
 /** Chrome shared by every chip shape: the resting tint, no border. */
 const CHIP_FRAME = 'relative rounded-lg bg-[var(--surface-5)]'
 
-/** Hover lays the translucent `--surface-hover` over the resting tint, so it shows in both themes. */
-const CHIP_SURFACE = `${CHIP_FRAME} cursor-pointer transition-colors hover-hover:bg-[var(--surface-hover)]`
+/** Hover layers `--surface-hover` over the resting tint (`tint-hover`), so it shows in both themes. */
+const CHIP_SURFACE = `${CHIP_FRAME} cursor-pointer hover-hover:tint-hover`
 
 /** Leading icon of a labelled chip, in the icon column. */
 const CHIP_ICON = 'flex shrink-0 items-center text-[var(--text-icon)]'

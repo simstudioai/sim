@@ -190,7 +190,6 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
           >
             {label}
             <RowActions
-              size='md'
               open={isMenuOpen}
               indicator={
                 isPinned ? (

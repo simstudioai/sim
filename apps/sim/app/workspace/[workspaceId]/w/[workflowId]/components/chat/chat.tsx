@@ -938,7 +938,7 @@ export function Chat() {
           {shouldShowConfigureStartInputsButton && (
             <button
               type='button'
-              className='flex flex-none cursor-pointer items-center rounded-md border border-[var(--border-1)] bg-[var(--surface-5)] px-2.5 py-0.5 font-sans text-caption whitespace-nowrap text-[var(--text-primary)] max-md:pointer-coarse:min-h-11 hover-hover:bg-[var(--surface-active)]'
+              className='flex flex-none cursor-pointer items-center rounded-md border border-[var(--border-1)] bg-[var(--surface-5)] px-2.5 py-0.5 font-sans text-caption whitespace-nowrap text-[var(--text-primary)] max-md:pointer-coarse:min-h-11 hover-hover:tint-active'
               title='Add chat inputs to Start block'
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => {

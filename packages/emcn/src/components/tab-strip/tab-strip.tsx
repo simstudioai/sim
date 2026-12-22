@@ -475,7 +475,6 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       )}
       {closeable && (
         <RowActions
-          size='md'
           open={tab.active}
           indicator={
             tab.attention && !tab.active ? (

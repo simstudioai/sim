@@ -287,7 +287,7 @@ const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
                       'px-2 py-[5px] font-sans text-caption transition-colors',
                       ampm === period
                         ? 'bg-[var(--brand-secondary)] text-[var(--bg)]'
-                        : 'bg-[var(--surface-5)] text-[var(--text-secondary)] hover-hover:bg-[var(--surface-active)] hover-hover:text-[var(--text-primary)]'
+                        : 'bg-[var(--surface-5)] text-[var(--text-secondary)] hover-hover:tint-active hover-hover:text-[var(--text-primary)]'
                     )}
                   >
                     {period}
