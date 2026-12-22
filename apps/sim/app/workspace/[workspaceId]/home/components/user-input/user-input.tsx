@@ -98,7 +98,7 @@ interface UserInputProps {
   isSending: boolean
   onStopGeneration: () => void
   isInitialView?: boolean
-  /** Replaces the `Ask Sim to …` prompt, as Assistant does; Assistant runs no placeholder animation. */
+  /** A fixed prompt in place of the animated `Ask Sim to …` one, as Assistant uses. */
   placeholder?: string
   onSendQueuedHead?: () => void
   onEditQueuedTail?: () => boolean
@@ -168,7 +168,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     isSending,
     onStopGeneration,
     isInitialView = true,
-    placeholder = 'Ask Sim to ',
+    placeholder,
     onSendQueuedHead,
     onEditQueuedTail,
     getMessages,
@@ -811,16 +811,18 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
       onDragOver={handleContainerDragOver}
       onDrop={handleContainerDrop}
     >
-      <AnimatedPlaceholderEffect
-        textareaRef={textareaRef}
-        isInitialView={isInitialView && !assistant}
-      />
+      {!placeholder && (
+        <AnimatedPlaceholderEffect
+          textareaRef={textareaRef}
+          isInitialView={isInitialView && !assistant}
+        />
+      )}
       {attachedFilesList}
       <PromptEditor
         editor={editor}
         resourceActions={resourceActions}
         aria-label='Message'
-        placeholder={placeholder}
+        placeholder={placeholder ?? 'Ask Sim to '}
         onSubmit={handleEnterSubmit}
         onArrowUpOnEmpty={handleArrowUpOnEmpty}
         onNavigateHistory={hasAdditionalAttachments ? undefined : history.navigate}

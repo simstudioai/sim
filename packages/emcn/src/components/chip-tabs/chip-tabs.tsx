@@ -16,7 +16,7 @@ interface ChipTabsProps<T extends string = string> {
   options: readonly ChipTabsOption<T>[]
   /** The view on screen. */
   value: T
-  /** Called with the picked view. */
+  /** Called with the picked view; the current one is a no-op, so no duplicate history entry. */
   onChange: (value: T) => void
   /** Names the row for assistive tech, e.g. `Home modes`. */
   'aria-label': string
@@ -53,7 +53,9 @@ export function ChipTabs<T extends string>({
             aria-current={current ? 'page' : undefined}
             leftIcon={option.icon}
             mobileCompact
-            onClick={() => onChange(option.value)}
+            onClick={() => {
+              if (!current) onChange(option.value)
+            }}
           >
             {option.label}
           </Chip>

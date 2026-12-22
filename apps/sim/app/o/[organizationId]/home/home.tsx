@@ -144,17 +144,18 @@ export function OrganizationHome({ userId, userName, chatId }: OrganizationHomeP
           />
         )}
         {showNew && (
-          <Chip
-            className='ml-auto'
-            leftIcon={Plus}
-            aria-label={newLabel}
-            onClick={startNew}
-            disabled={isStartingNew}
-            mobileCompact
-          >
-            <span className='hidden md:inline'>{newLabel}</span>
-            <span className='md:hidden'>New</span>
-          </Chip>
+          <div className='ml-auto flex'>
+            <Chip
+              leftIcon={Plus}
+              aria-label={newLabel}
+              onClick={startNew}
+              disabled={isStartingNew}
+              mobileCompact
+            >
+              <span className='hidden md:inline'>{newLabel}</span>
+              <span className='md:hidden'>New</span>
+            </Chip>
+          </div>
         )}
       </>
     ) : undefined

@@ -1482,9 +1482,9 @@ try {
         'https://example.com/qa-evidence'
       )
       await shell.bringToFront()
-      await dialog.getByRole('link', { name: 'QA evidence' }).click({ button: 'right' })
+      await dialog.getByRole('button', { name: 'Actions for QA evidence' }).click()
       await frame().getByRole('menuitem', { name: 'Copy link', exact: true }).click()
-      await expect(frame().getByText('Link copied', { exact: true })).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Link copied', exact: true })).toBeVisible()
       await screenshot('source-link-copied')
       const recorded = await recordSnapshot(frame())
       assert(recorded.includes('"type":2'), 'Recorder did not produce a full DOM snapshot')

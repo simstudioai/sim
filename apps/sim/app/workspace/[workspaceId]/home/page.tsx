@@ -7,7 +7,7 @@ import { Home } from './home'
 import { HomeFallback } from './home-fallback'
 
 export const metadata: Metadata = {
-  title: 'New chat',
+  title: 'Home',
 }
 
 export default async function HomePage({ params }: { params: Promise<{ workspaceId: string }> }) {
