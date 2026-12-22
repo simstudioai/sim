@@ -42,7 +42,6 @@ export function ImportSourcePicker({ canProvision, onChoose }: ImportSourcePicke
                   title={name}
                   clickLabel={name}
                   onClick={() => onChoose(source)}
-                  navigable
                 />
               )
             })}

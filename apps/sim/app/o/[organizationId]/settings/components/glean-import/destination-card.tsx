@@ -33,13 +33,8 @@ export function DestinationCard({ state, report, stage }: DestinationCardProps) 
     <SettingsSection label={isAfter ? 'Imported to' : 'Imports to'}>
       <SettingsResourceRow
         flush
-        iconVariant='custom'
         icon={
-          <IdentityTile
-            size='lg'
-            initial={getWorkspaceInitial(workspace.name)}
-            logoUrl={workspace.logoUrl}
-          />
+          <IdentityTile initial={getWorkspaceInitial(workspace.name)} logoUrl={workspace.logoUrl} />
         }
         title={
           <span className='flex min-w-0 items-center gap-2'>

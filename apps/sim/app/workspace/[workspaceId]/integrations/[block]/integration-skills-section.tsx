@@ -3,8 +3,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { Chip, toast } from '@sim/emcn'
 import { Check, Plus } from '@sim/emcn/icons'
+import { AgentSkillsIcon } from '@/components/icons'
 import { captureEvent } from '@/lib/posthog/client'
-import { SkillTile } from '@/app/workspace/[workspaceId]/components/skill-tile'
 import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
@@ -32,8 +32,7 @@ interface SkillRowProps {
 function SkillRow({ skill, added, pending, disabled, onAdd }: SkillRowProps) {
   return (
     <SettingsResourceRow
-      iconVariant='custom'
-      icon={<SkillTile />}
+      icon={<AgentSkillsIcon />}
       title={skill.name}
       description={skill.description}
       trailing={

@@ -1,13 +1,18 @@
 'use client'
 
+import { useQueryStates } from 'nuqs'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { useOrganizationPageFilters } from '@/app/o/[organizationId]/components/organization-page'
 import { LiveMemberIntegrations } from '@/app/o/[organizationId]/integrations/live-member-integrations'
+import {
+  connectionsSearchParsers,
+  connectionsSearchUrlKeys,
+} from '@/app/o/[organizationId]/integrations/search-params'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { SearchIntegrationConnection } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
 import { SlackSearchActions } from '@/ee/slack-search/components/slack-search-actions'
 import { useDebounce } from '@/hooks/use-debounce'
+import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useDesktopOAuthConnectListener, useOAuthReturnRouter } from '@/hooks/use-oauth-return'
 
 interface OrganizationIntegrationsProps {
@@ -22,7 +27,11 @@ export function OrganizationIntegrations({
   useOAuthReturnRouter()
   useDesktopOAuthConnectListener()
   const { organization } = useOrganizationContext()
-  const { search } = useOrganizationPageFilters()
+  const [{ q: search }, setFilters] = useQueryStates(
+    connectionsSearchParsers,
+    connectionsSearchUrlKeys
+  )
+  const setSearch = useDebouncedSearchSetter((value, options) => setFilters({ q: value }, options))
   const sourceSearch = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS)
 
   return (
@@ -30,6 +39,7 @@ export function OrganizationIntegrations({
       organizationId={organization.id}
       search={sourceSearch}
       navigationSearch={search}
+      onSearchChange={setSearch}
       action={
         slackOnboarding && (
           <SlackSearchActions organizationId={organization.id} {...slackOnboarding} />

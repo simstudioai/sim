@@ -131,7 +131,6 @@ function PermissionRow({
         density='compact'
         flush={nested}
         icon={icon}
-        iconVariant='custom'
         title={
           <span className='flex min-w-0 items-center'>
             {children ? (

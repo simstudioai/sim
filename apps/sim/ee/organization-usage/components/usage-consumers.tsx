@@ -15,7 +15,7 @@ import {
   PopoverTrigger,
   useFloatingTooltip,
 } from '@sim/emcn'
-import { ArrowRight, ChevronDown, CircleInfo } from '@sim/emcn/icons'
+import { ChevronDown, CircleInfo } from '@sim/emcn/icons'
 import {
   AnthropicIcon,
   AzureIcon,
@@ -57,7 +57,6 @@ import type {
 } from '@/lib/api/contracts/organization-usage'
 import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { RESOURCE_ROW_ARROW_CLASSES } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { USAGE_TAB_EMPTY_COPY } from '@/ee/organization-usage/constants'
 
 /**
@@ -129,14 +128,10 @@ interface UsageConsumerRowProps {
 }
 
 /**
- * Width of each trailing affordance, so a list that carries one can reserve the
- * same slot on its `Other` row and keep every figure in one column.
+ * Width of the disclosure chevron on an expandable `Other` row, reserved on every row
+ * so each figure stays in one column.
  */
-const TRAILING_SLOT_CLASSES = {
-  arrow: 'size-4',
-  /** The disclosure chevron on an expandable `Other` row, at the default icon size. */
-  disclosure: 'size-[14px]',
-} as const
+const DISCLOSURE_SLOT_CLASS = 'size-[14px]'
 
 /**
  * Geometry of the bespoke tabular usage row — the sanctioned exception to
@@ -205,7 +200,7 @@ function UsageConsumerRow({
         : {})}
       className={cn(
         USAGE_ROW_CLASSES,
-        onSelect && 'transition-colors hover-hover:bg-[var(--surface-active)]'
+        onSelect && 'transition-colors hover-hover:bg-[var(--surface-hover)]'
       )}
     >
       {isMember ? (
@@ -247,11 +242,7 @@ function UsageConsumerRow({
       <span className='w-[72px] shrink-0 text-right text-caption text-[var(--text-muted)] tabular-nums'>
         {showTokensOnly ? formatChartCompactNumber(row.tokens ?? 0) : row.credits.toLocaleString()}
       </span>
-      {onSelect ? (
-        <ArrowRight className={RESOURCE_ROW_ARROW_CLASSES} />
-      ) : reservedTrailing ? (
-        <span className={cn(reservedTrailing, 'shrink-0')} aria-hidden='true' />
-      ) : null}
+      {reservedTrailing && <span className={cn(reservedTrailing, 'shrink-0')} aria-hidden='true' />}
     </Row>
   )
 }
@@ -297,11 +288,7 @@ export function UsageConsumers({
   }
 
   const showTokensOnly = dimension === 'byok'
-  const trailingSlot = onSelectRow
-    ? TRAILING_SLOT_CLASSES.arrow
-    : onExpandOther
-      ? TRAILING_SLOT_CLASSES.disclosure
-      : null
+  const trailingSlot = onExpandOther ? DISCLOSURE_SLOT_CLASS : null
 
   return (
     <div
@@ -359,12 +346,6 @@ export function UsageConsumers({
                   ? formatChartCompactNumber(breakdown.other.tokens)
                   : breakdown.other.credits.toLocaleString()}
               </span>
-              {/*
-                Centred in the slot the rows above reserve rather than sized to the
-                glyph: with a navigable list the reserved slot is
-                wider than the chevron, and drawing it bare pulled this row's figure
-                out of the column.
-              */}
               {trailingSlot && (
                 <span
                   className={cn(trailingSlot, 'flex shrink-0 items-center justify-center')}

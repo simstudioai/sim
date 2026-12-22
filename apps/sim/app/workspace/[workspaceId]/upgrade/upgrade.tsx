@@ -220,8 +220,8 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
         </Chip>
       </div>
 
-      <div className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-6'>
-        <div className='mx-auto flex w-full max-w-[960px] flex-col gap-7 pt-6 pb-3'>
+      <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'>
+        <div className='mx-auto flex w-full max-w-page flex-col gap-8 pb-page-block'>
           <div className='flex flex-col items-center gap-4'>
             <h1 className='text-center font-season text-[30px] text-balance text-[var(--text-primary)]'>
               {header}

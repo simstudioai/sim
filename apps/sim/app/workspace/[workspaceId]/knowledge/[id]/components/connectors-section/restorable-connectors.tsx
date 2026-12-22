@@ -4,8 +4,8 @@ import { Chip } from '@sim/emcn'
 import { format } from 'date-fns'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { BrandIcon } from '@/blocks/brand-icon'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { useRestoreConnector } from '@/hooks/queries/kb/connectors'
 
@@ -60,8 +60,7 @@ function RestorableConnectorRow({
   return (
     <div className='flex min-w-0 flex-col gap-2 py-2 first:pt-0 last:pb-0'>
       <SettingsResourceRow
-        icon={Icon && <IntegrationTile blockType={connector.connectorType} icon={Icon} />}
-        iconVariant='custom'
+        icon={Icon && <BrandIcon icon={Icon} />}
         title={connectorDef?.name || connector.connectorType}
         description={sourceDescription || undefined}
         trailing={

@@ -1,37 +1,20 @@
 import { type ReactNode, useId } from 'react'
 import { cn, OverflowText } from '@sim/emcn'
-import { ArrowRight } from '@sim/emcn/icons'
 import Link from 'next/link'
-import {
-  RESOURCE_TILE_BASE,
-  RESOURCE_TILE_PLAIN,
-} from '@/app/workspace/[workspaceId]/components/resource-tile'
 
 /**
- * The canonical settings "resource row": a rounded-bordered icon tile, a
- * title + muted description text block, and an optional trailing slot
- * (action chips, a {@link RowActionsMenu}, a status label, etc.).
- *
- * Single source of truth for the credential-style row shared by the BYOK key
- * manager and recently-deleted lists — never re-derive the
- * tile/text chrome per consumer. The tile force-sizes any `<svg>`/`<img>` it
- * contains to 20px, so callers pass their raw icon node without pre-sizing it.
+ * The canonical settings "resource row": a 16px mark, a title + muted description
+ * text block, and an optional trailing slot (action chips, a {@link RowActionsMenu},
+ * a status label, etc.). A row that opens something is the whole-row target: no
+ * trailing arrow.
  */
 interface SettingsResourceRowBaseProps {
   /**
-   * Icon node centered in the tile; a `<svg>` is normalized to 20px, an `<img>` to
-   * 20px. Omit it for rows whose resource has no
-   * identity glyph (an API key, a permission group) — the row then leads with text.
+   * The 16px mark in `--text-icon`; a `<svg>` or `<img>` is normalized to 16px, so
+   * callers pass their raw icon node. Never a tile. Omit it for rows whose resource
+   * has no identity glyph (an API key, a permission group).
    */
   icon?: ReactNode
-  /**
-   * Icon chrome. `tile` (default) is the bordered 36px tile for brand/logo and
-   * resource icons; `plain` drops the tile for a bare 16px glyph in
-   * `--text-icon`, for rows whose icon is a type marker rather than an identity
-   * (e.g. a folder on disk); `custom` renders `icon` verbatim, for callers that
-   * must supply their own tile (e.g. the brand-tinted `IntegrationTile`).
-   */
-  iconVariant?: 'tile' | 'plain' | 'custom'
   /** Primary line — truncates. */
   title: ReactNode
   /** Secondary muted line — truncates. */
@@ -51,12 +34,6 @@ interface SettingsResourceRowBaseProps {
    * edge into a dead zone.
    */
   badge?: ReactNode
-  /**
-   * Appends the canonical navigation chevron after `trailing`. Set it on rows that
-   * open a detail page; leave it off for rows whose `onClick` performs an action
-   * in place. The row owns the glyph so callers never pick an arrow themselves.
-   */
-  navigable?: boolean
   /**
    * Drops the row's `-mx-2` bleed and padding. For a row that is not in a list —
    * a detail heading — or one inside a fixed-height `overflow-y-auto` box, where
@@ -84,9 +61,6 @@ type SettingsResourceRowActivation =
 
 type SettingsResourceRowProps = SettingsResourceRowBaseProps & SettingsResourceRowActivation
 
-/** The one navigation chevron for every settings resource row. */
-export const RESOURCE_ROW_ARROW_CLASSES = 'size-4 shrink-0 text-[var(--text-icon)]'
-
 /**
  * Single-column list of {@link SettingsResourceRow}s. The rows carry their own
  * `-mx-2` bleed and padding, so the container only sets the rhythm.
@@ -106,12 +80,11 @@ export const RESOURCE_LIST_STACK = 'flex flex-col gap-y-0.5'
 export const RESOURCE_LIST_GRID =
   'grid grid-cols-[repeat(auto-fit,minmax(264px,1fr))] gap-x-6 gap-y-0.5'
 
-const PLAIN_BASE =
+const ICON_CLASS =
   'flex size-4 shrink-0 items-center justify-center text-[var(--text-icon)] [&_svg]:size-4 [&_img]:size-4'
 
 export function SettingsResourceRow({
   icon,
-  iconVariant = 'tile',
   title,
   description,
   trailing,
@@ -119,27 +92,15 @@ export function SettingsResourceRow({
   onClick,
   href,
   clickLabel,
-  navigable = false,
   flush = false,
   density = 'default',
   disabled = false,
 }: SettingsResourceRowProps) {
   const describedById = useId()
-  const isTile = iconVariant === 'tile'
   const isActivatable = !disabled && Boolean(onClick || href)
   const cluster = (
     <>
-      {icon == null ? null : iconVariant === 'custom' ? (
-        icon
-      ) : (
-        <div
-          className={
-            isTile ? cn(RESOURCE_TILE_BASE, RESOURCE_TILE_PLAIN, '[&_img]:size-5') : PLAIN_BASE
-          }
-        >
-          {icon}
-        </div>
-      )}
+      {icon != null && <div className={ICON_CLASS}>{icon}</div>}
       <div className='relative z-10 flex min-w-0 flex-col justify-center gap-0.5 text-left'>
         {typeof title === 'string' ? (
           <OverflowText
@@ -170,14 +131,13 @@ export function SettingsResourceRow({
     </>
   )
   const clusterClass = 'flex min-w-0 items-center gap-2'
-  const hasEnd = badge != null || trailing != null || navigable
-  // Decoration and the chevron stay click-through so the row's right edge never
+  const hasEnd = badge != null || trailing != null
+  // Decoration stays click-through so the row's right edge never
   // becomes a dead zone; only `trailing` takes pointer events back.
   const end = hasEnd ? (
     <div className='pointer-events-none relative z-20 flex shrink-0 items-center gap-2'>
       {badge}
       {trailing != null && <div className='pointer-events-auto flex items-center'>{trailing}</div>}
-      {navigable && <ArrowRight className={RESOURCE_ROW_ARROW_CLASSES} />}
     </div>
   ) : null
 

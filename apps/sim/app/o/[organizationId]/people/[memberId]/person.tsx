@@ -74,13 +74,11 @@ function PersonRows({ organizationId, originQuery, people, empty }: PersonRowsPr
       {people.map((person) => (
         <SettingsResourceRow
           key={person.memberId}
-          iconVariant='custom'
-          icon={<Avatar size='md' name={person.name} src={person.image} aria-hidden />}
+          icon={<Avatar size='xs' name={person.name} src={person.image} aria-hidden />}
           title={person.name}
           description={person.title ?? person.email}
           href={`${routes.person(person.memberId)}${originQuery}`}
           clickLabel={`Open ${person.name}`}
-          navigable
         />
       ))}
     </div>
@@ -126,6 +124,9 @@ export function Person({ organizationId, memberId }: PersonProps) {
             <ChipLink leftIcon={Workflow} href={chartHref}>
               View in org chart
             </ChipLink>
+            {viewer.isAdmin && data.person.userId && (
+              <ChipLink href={routes.member(data.person.userId)}>Manage member</ChipLink>
+            )}
             {viewer.isAdmin && !data.person.directorySource && (
               <Chip onClick={() => setEditing(true)}>Edit</Chip>
             )}

@@ -41,7 +41,6 @@ export function InvitationWorkspaceAccess({
                   logoUrl={grant.workspaceLogoUrl}
                 />
               }
-              iconVariant='custom'
               title={grant.workspaceName || 'Unnamed workspace'}
               badge={<ChipTag variant='gray'>{grant.permission} access</ChipTag>}
             />

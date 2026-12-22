@@ -57,11 +57,7 @@ export function AddOrganizationSourceModal({
             key={type}
             density='comfortable'
             leading={
-              type === GENERIC_SECRETS_SOURCE_TYPE ? (
-                <GenericSecretSourceIcon size='sm' />
-              ) : (
-                <meta.icon />
-              )
+              type === GENERIC_SECRETS_SOURCE_TYPE ? <GenericSecretSourceIcon /> : <meta.icon />
             }
             title={meta.name}
             detail={

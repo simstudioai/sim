@@ -131,7 +131,7 @@ function MissingSummary(props: MissingSummaryProps) {
           className='flex flex-1 flex-col items-center justify-center gap-6 px-6 py-8'
         >
           <SummaryWritingGraphic />
-          <p className='text-small text-[var(--text-muted)]'>Writing the summary…</p>
+          <p className='text-caption text-[var(--text-muted)]'>Writing the summary…</p>
         </div>
       )
     case 'failed':
@@ -159,7 +159,7 @@ function SummaryNotice({ children, action }: SummaryNoticeProps) {
   return (
     <div
       role='status'
-      className='mb-4 flex min-h-[30px] items-center justify-between gap-2 text-small text-[var(--text-muted)]'
+      className='mb-4 flex min-h-[30px] items-center justify-between gap-2 text-caption text-[var(--text-muted)]'
     >
       {children}
       {action}

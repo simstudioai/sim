@@ -177,9 +177,7 @@ export function SimLinkModal({
                   disabled={!canManage || mutation.isPending}
                   onCheckedChange={(checked) => change('unlisted', checked === true)}
                 />
-                <span className='text-small text-[var(--text-primary)]'>
-                  Hide from the Links page
-                </span>
+                <span className='text-sm text-[var(--text-primary)]'>Hide from the Links page</span>
               </label>
               <label htmlFor={restrictEditId} className='flex cursor-pointer items-center gap-2'>
                 <Checkbox
@@ -189,7 +187,7 @@ export function SimLinkModal({
                   disabled={!canManage || mutation.isPending}
                   onCheckedChange={(checked) => change('restrictEdit', checked === true)}
                 />
-                <span className='text-small text-[var(--text-primary)]'>
+                <span className='text-sm text-[var(--text-primary)]'>
                   Only the creator and admins can edit
                 </span>
               </label>

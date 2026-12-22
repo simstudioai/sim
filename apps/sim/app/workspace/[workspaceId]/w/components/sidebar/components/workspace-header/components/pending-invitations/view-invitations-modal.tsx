@@ -180,7 +180,6 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
                             />
                           )
                         }
-                        iconVariant='custom'
                         title={invitationLabel(inv)}
                         description={inv.inviterName ? `Invited by ${inv.inviterName}` : 'Invited'}
                         badge={

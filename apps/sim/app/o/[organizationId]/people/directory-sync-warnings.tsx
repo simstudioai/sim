@@ -64,7 +64,7 @@ function WarningSection({ title, total, issues, sync, note }: WarningSectionProp
             return (
               <li key={issue.externalId} className={ROW_CLASS}>
                 <div className='flex items-center gap-2'>
-                  <span className='min-w-0 text-small break-words text-[var(--text-body)]'>
+                  <span className='min-w-0 text-sm break-words text-[var(--text-body)]'>
                     {issue.name}
                   </span>
                   {href && (

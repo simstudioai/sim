@@ -1,6 +1,6 @@
 import type { MouseEvent, RefCallback } from 'react'
 import { Chip, ChipLink } from '@sim/emcn'
-import { ArrowUpRight, ChevronRight, RefreshCw, Upload } from '@sim/emcn/icons'
+import { RefreshCw, Upload } from '@sim/emcn/icons'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { PersonSummary } from '@/lib/api/contracts/people'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -81,11 +81,7 @@ export function ChartEmptyState({
       action={
         <div className='flex flex-wrap items-center justify-center gap-2'>
           {firstTeam ? (
-            <Chip
-              variant='primary'
-              rightIcon={ChevronRight}
-              onClick={(event) => onFocus(firstTeam.memberId, event)}
-            >
+            <Chip variant='primary' onClick={(event) => onFocus(firstTeam.memberId, event)}>
               Explore a team
             </Chip>
           ) : emptyOrganization && onSync ? (
@@ -102,7 +98,6 @@ export function ChartEmptyState({
             ref={currentPersonRef}
             href={`${routes.person(person.memberId)}${profileQuery}`}
             aria-label={`View profile for ${person.name}`}
-            rightIcon={ArrowUpRight}
           >
             View profile
           </ChipLink>

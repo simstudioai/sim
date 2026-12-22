@@ -52,12 +52,12 @@ function ChangelogContent({ workspaceId }: ChangelogProps) {
         <div
           ref={setScrollElement}
           className={cn(
-            '@container/changelog min-h-0 flex-1 overflow-y-auto py-10',
+            '@container/changelog min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline',
             scrollFadeClass
           )}
           {...scrollFadeAttributes(edges)}
         >
-          <div className='mx-auto flex max-w-[960px] flex-col gap-12 px-8'>
+          <div className='mx-auto flex w-full max-w-page flex-col gap-8 pb-page-block'>
             {releases.map((release) => (
               <ReleaseEntry
                 key={release.id}

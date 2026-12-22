@@ -254,7 +254,7 @@ export function OrganizationHeader({
           <DropdownMenuItem asChild>
             <SettingsGuardedLink href={getOrganizationSettingsHref(organization.id, 'members')}>
               <Settings />
-              Settings
+              Organization settings
             </SettingsGuardedLink>
           </DropdownMenuItem>
           {canInviteMembers && (
