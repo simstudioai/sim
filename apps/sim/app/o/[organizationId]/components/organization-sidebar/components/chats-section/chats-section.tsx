@@ -89,7 +89,7 @@ function ChatRow({
             onMoreClick(e, chat.id)
           }}
         >
-          <MoreHorizontal className='size-[14px] text-[var(--text-icon)]' />
+          <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
         </SidebarRowAction>
       </RowActions>
     </ChatNavigationLink>
@@ -172,7 +172,7 @@ export function ChatsSection({
                         }
                       }}
                     >
-                      <Search className='size-[14px]' />
+                      <Search className='size-4' />
                     </Button>
                   </Tooltip.Trigger>
                   <Tooltip.Content>
@@ -232,7 +232,7 @@ export function ChatsSection({
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={dismissSearch}
                   >
-                    <X className='size-[14px] text-[var(--text-icon)]' />
+                    <X className='size-4 text-[var(--text-icon)]' />
                   </SidebarRowAction>
                 }
                 value={searchQuery}

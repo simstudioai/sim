@@ -215,7 +215,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
           )}
           <div
             className={cn(
-              'relative flex shrink-0 items-center px-2 pt-2',
+              'relative flex shrink-0 items-center px-2 pt-3',
               !isPeeking &&
                 '[[data-sim-desktop-title-bar=inset]_&]:pt-[var(--desktop-title-bar-height)]'
             )}

@@ -316,7 +316,7 @@ export function SidebarFooter({
   return (
     <div
       className={cn(
-        'flex shrink-0 p-2',
+        'flex shrink-0 px-2 pt-2 pb-3',
         isCollapsed ? cn(SIDEBAR_ITEM_GAP_CLASS, 'flex-col-reverse') : 'items-center'
       )}
     >

@@ -6,8 +6,8 @@
  * rhythm changes, update these values and every consumer follows.
  */
 
-/** Vertical gap between sibling sidebar sections (16px). */
-export const SIDEBAR_SECTION_GAP_CLASS = 'mt-4'
+/** Vertical gap between sibling sidebar sections (20px, Paper's sidebar rhythm). */
+export const SIDEBAR_SECTION_GAP_CLASS = 'mt-5'
 
 /** Vertical gap between items within a sidebar section (2px). */
 export const SIDEBAR_ITEM_GAP_CLASS = 'gap-0.5'
@@ -21,8 +21,8 @@ export const SIDEBAR_ITEM_GAP_CLASS = 'gap-0.5'
  * scroll through the gap beneath the edge fade rather than stopping short of it.
  * Keep both in step with the section gap.
  */
-export const SIDEBAR_DIVIDER_PAD_ABOVE_CLASS = 'pb-2'
-export const SIDEBAR_DIVIDER_PAD_BELOW_CLASS = 'pt-2'
+export const SIDEBAR_DIVIDER_PAD_ABOVE_CLASS = 'pb-2.5'
+export const SIDEBAR_DIVIDER_PAD_BELOW_CLASS = 'pt-2.5'
 
 /**
  * Rail-chip geometry for the collapsed sidebar, gated by the `group/rail`
@@ -46,7 +46,7 @@ export const SIDEBAR_RAIL_CHIP_CLASS = 'group-data-[collapsed]/rail:w-[32px]'
  * Written as complete literal strings so Tailwind's JIT can detect them.
  */
 
-/** Matches {@link SIDEBAR_SECTION_GAP_CLASS} applied to adjacent cmdk groups. */
+/** 16px gap between adjacent cmdk groups. */
 export const CMDK_SECTION_GAP_CLASS = '[&_[cmdk-group]+[cmdk-group]]:mt-4'
 
 /** Matches {@link SIDEBAR_ITEM_GAP_CLASS} applied to cmdk item containers. */

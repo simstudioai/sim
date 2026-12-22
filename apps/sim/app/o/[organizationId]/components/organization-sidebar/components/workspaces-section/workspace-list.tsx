@@ -207,7 +207,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
                 onPointerDown={() => menu.preventDismiss()}
                 onClick={onMoreClick}
               >
-                <MoreHorizontal className='size-[14px] text-[var(--text-icon)]' />
+                <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
               </SidebarRowAction>
             </RowActions>
           </SettingsGuardedLink>

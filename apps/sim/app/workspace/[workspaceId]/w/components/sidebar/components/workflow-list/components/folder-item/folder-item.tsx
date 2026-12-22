@@ -577,7 +577,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
                 onPointerDown={handleMorePointerDown}
                 onClick={handleMoreClick}
               >
-                <MoreHorizontal className='size-[14px] text-[var(--text-icon)]' />
+                <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
               </SidebarRowAction>
             </RowActions>
           </div>

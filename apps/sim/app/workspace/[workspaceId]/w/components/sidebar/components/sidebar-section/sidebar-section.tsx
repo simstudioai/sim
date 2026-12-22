@@ -31,11 +31,10 @@ interface SidebarSectionProps {
  * A titled, collapsible group of sidebar items ("Chats", "Workspace", "Workflows",
  * and each settings group).
  *
- * Owns the section's vertical rhythm so every section matches: an 18px header row
- * — exactly the title's line box at `text-caption` — then an 8px gap to the content,
- * sitting between the 2px item gap and the 16px section gap. The gap rides inside
- * the collapsing content, so it closes along with it. Consumers supply only the
- * item container.
+ * Owns the section's vertical rhythm so every section matches: a 28px header row,
+ * then the 2px item gap to the content, with the 20px section gap between sections.
+ * The gap rides inside the collapsing content, so it closes along with it. Consumers
+ * supply only the item container.
  *
  * The title carries `sidebar-collapse-hide` so it fades out with the rail while the
  * row keeps its height, holding the collapsed rail on the expanded rail's grid.
@@ -62,7 +61,7 @@ export function SidebarSection({
 
   return (
     <div className={cn('group/section flex flex-col', className)}>
-      <div className='flex h-[18px] shrink-0 items-center max-md:pointer-coarse:h-11'>
+      <div className='flex h-7 shrink-0 items-center max-md:pointer-coarse:h-11'>
         {railCollapsed ? (
           <div className={TITLE_ROW_CLASS}>{label}</div>
         ) : (
@@ -90,7 +89,7 @@ export function SidebarSection({
         )}
         {/* Carries the gutter the row gave up so the toggle can reach the rail's edge. */}
         {action ? (
-          <div className='flex shrink-0 items-center pr-[11px]'>
+          <div className='flex shrink-0 items-center pr-4.5'>
             {typeof action === 'function' ? action(() => setExpanded(true)) : action}
           </div>
         ) : null}
@@ -101,10 +100,10 @@ export function SidebarSection({
         <ExpandableContent className='animate-none!'>
           {/* The header gap pads an inner wrapper rather than the animated element:
               `collapsible-up`/`-down` interpolate height alone, so a margin here would
-              hold its full 8px for the whole close and then vanish on unmount, snapping
+              hold its full gap for the whole close and then vanish on unmount, snapping
               the next section up. Padding on the content itself can't work either —
               border-box keeps it rendered at `height: 0`, so the section never shuts. */}
-          <div className='pt-2'>{children}</div>
+          <div className='pt-0.5'>{children}</div>
         </ExpandableContent>
       </Expandable>
     </div>

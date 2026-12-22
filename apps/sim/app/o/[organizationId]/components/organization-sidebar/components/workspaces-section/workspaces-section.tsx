@@ -59,7 +59,7 @@ export function WorkspacesSection({
                   disabled={!canCreate || isCreating}
                   onClick={openCreate}
                 >
-                  <Plus className='size-[14px]' />
+                  <Plus className='size-4' />
                 </Button>
               </Tooltip.Trigger>
               <Tooltip.Content>

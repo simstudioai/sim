@@ -326,7 +326,7 @@ const SidebarChatItem = memo(function SidebarChatItem({
                 onMoreClick(e, chat.id)
               }}
             >
-              <MoreHorizontal className='size-[14px] text-[var(--text-icon)]' />
+              <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
             </SidebarRowAction>
           </RowActions>
         )}
@@ -1412,7 +1412,7 @@ export const Sidebar = memo(function Sidebar({
             )}
             <div
               className={cn(
-                'relative flex shrink-0 items-center px-2 pt-2',
+                'relative flex shrink-0 items-center px-2 pt-3',
                 !isPeeking &&
                   '[[data-sim-desktop-title-bar=inset]_&]:pt-[var(--desktop-title-bar-height)]'
               )}
@@ -1724,7 +1724,7 @@ export const Sidebar = memo(function Sidebar({
                                       {isImporting || isCreatingFolder ? (
                                         <Spinner />
                                       ) : (
-                                        <MoreHorizontal className='size-[14px]' />
+                                        <MoreHorizontal className='size-4' />
                                       )}
                                     </Button>
                                   </DropdownMenuTrigger>
@@ -1761,7 +1761,7 @@ export const Sidebar = memo(function Sidebar({
                                   onClick={handleCreateWorkflow}
                                   disabled={isCreatingWorkflow || !canEdit}
                                 >
-                                  <Plus className='size-[14px]' />
+                                  <Plus className='size-4' />
                                 </Button>
                               </Tooltip.Trigger>
                               <Tooltip.Content>
