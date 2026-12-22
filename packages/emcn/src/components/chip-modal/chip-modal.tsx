@@ -244,7 +244,7 @@ export const ChipModalSurface = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      'flex min-h-0 w-full flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface-3)] text-small shadow-overlay',
+      'flex min-h-0 w-full flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface-popup)] text-small shadow-overlay',
       className
     )}
     onKeyDown={(event) => {
@@ -1278,7 +1278,7 @@ type ChipModalFooterProps = ChipModalFooterCommonProps &
   )
 
 /**
- * Shared footer chrome — the inset separator plus the tinted `--surface-3` bar
+ * Shared footer chrome — the inset separator plus the `--surface-popup` bar
  * with the standard gutter. Single source of truth so {@link ChipModalFooter}
  * and {@link ChipConfirmModal} render an identical footer surface. `leftSlot`
  * docks to the far-left (opposite the right-anchored button cluster); when
@@ -1298,7 +1298,7 @@ function ChipModalFooterShell({
       <ChipModalSeparator />
       <div
         className={cn(
-          'flex items-center gap-x-2 gap-y-1.5 bg-[var(--surface-3)] px-4 pt-2 pb-2',
+          'flex items-center gap-x-2 gap-y-1.5 bg-[var(--surface-popup)] px-4 pt-2 pb-2',
           leftSlot ? 'justify-between' : 'justify-end'
         )}
       >

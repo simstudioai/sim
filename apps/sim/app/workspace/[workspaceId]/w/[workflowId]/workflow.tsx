@@ -5051,7 +5051,7 @@ const WorkflowContent = React.memo(
               /* The in-flight line reads `--text-secondary`, not the `--workflow-edge`
                grey a resting edge uses: it has to stay legible over a subflow body
                as well as the canvas, and that grey is ~1.1:1 against one. */
-              className='relative flex-1 overflow-hidden [--connection-line-stroke:var(--text-secondary)] data-[connection-line=error]:[--connection-line-stroke:var(--text-error)] data-[connection-active=true]:[&_.react-flow__handle.source]:pointer-events-none'
+              className='workflow-palette relative flex-1 overflow-hidden [--connection-line-stroke:var(--text-secondary)] data-[connection-line=error]:[--connection-line-stroke:var(--text-error)] data-[connection-active=true]:[&_.react-flow__handle.source]:pointer-events-none'
             >
               {!isWorkflowReady && (
                 <div className='absolute inset-0 z-[5] flex items-center justify-center bg-[var(--bg)]'>
