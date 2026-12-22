@@ -6,7 +6,7 @@ import {
   type ComputerUseAppPermission,
   type ComputerUsePermission,
 } from '@sim/desktop-bridge'
-import { ActivityRow, Chip, ChipConfirmModal, ChipSwitch, toast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipConfirmModal, Switch, toast } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { ComputerUseActivity } from '@/components/computer-use/activity'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
@@ -17,11 +17,6 @@ import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { type ComputerUseOwner, useComputerUseAvailability } from '@/hooks/queries/computer-use'
 import { useComputerUseStatus } from '@/hooks/use-computer-use-status'
-
-const ON_OFF_OPTIONS = [
-  { value: 'off', label: 'Off' },
-  { value: 'on', label: 'On' },
-]
 
 /** The activity stays visible so an in-flight action can be stopped; the device controls need the permission group's consent. */
 /** Shells without app commands report no app-data permissions, so their rows stay hidden. */
@@ -101,13 +96,12 @@ function ComputerUseSettingsControls() {
                 : 'Sim can use any app except terminals, scripting apps, password managers, System Settings, and Sim itself.'
           }
         >
-          <ChipSwitch
+          <Switch
             aria-label='Use apps on this Mac'
-            options={ON_OFF_OPTIONS}
-            value={status?.enabled ? 'on' : 'off'}
+            checked={Boolean(status?.enabled)}
             disabled={pending || !status}
-            onChange={(value) =>
-              void update(async () => setStatus(await bridge.setEnabled(value === 'on')))
+            onCheckedChange={(enabled) =>
+              void update(async () => setStatus(await bridge.setEnabled(enabled)))
             }
           />
         </SettingsRow>
@@ -148,13 +142,12 @@ function ComputerUseSettingsControls() {
             })}
             {setAskForApps && askForApps !== undefined && (
               <SettingsRow label='Ask before using a new app'>
-                <ChipSwitch
+                <Switch
                   aria-label='Ask before using a new app'
-                  options={ON_OFF_OPTIONS}
-                  value={askForApps ? 'on' : 'off'}
+                  checked={askForApps}
                   disabled={pending}
-                  onChange={(value) =>
-                    void update(async () => setStatus(await setAskForApps(value === 'on')))
+                  onCheckedChange={(ask) =>
+                    void update(async () => setStatus(await setAskForApps(ask)))
                   }
                 />
               </SettingsRow>

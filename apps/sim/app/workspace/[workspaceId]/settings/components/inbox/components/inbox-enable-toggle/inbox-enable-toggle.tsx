@@ -10,17 +10,12 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSwitch,
+  Switch,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useInboxConfig, useToggleInbox } from '@/hooks/queries/inbox'
-
-const INBOX_OPTIONS = [
-  { value: 'enabled', label: 'On' },
-  { value: 'disabled', label: 'Off' },
-] as const
 
 export function InboxEnableToggle() {
   const params = useParams()
@@ -72,11 +67,10 @@ export function InboxEnableToggle() {
   return (
     <>
       <SettingsRow label='Enable Sim Mailer'>
-        <ChipSwitch
+        <Switch
           aria-label='Enable Sim Mailer'
-          options={INBOX_OPTIONS}
-          value={config?.enabled ? 'enabled' : 'disabled'}
-          onChange={(value) => handleToggle(value === 'enabled')}
+          checked={Boolean(config?.enabled)}
+          onCheckedChange={handleToggle}
           disabled={toggleInbox.isPending}
         />
       </SettingsRow>
