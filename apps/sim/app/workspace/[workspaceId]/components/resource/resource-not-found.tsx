@@ -1,7 +1,6 @@
-import type { ComponentType } from 'react'
+import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 
 interface ResourceNotFoundProps {
-  icon: ComponentType<{ className?: string }>
   title: string
   description: string
 }
@@ -14,14 +13,6 @@ interface ResourceNotFoundProps {
  * chrome and reports a failure *within* a page that still exists. This replaces the
  * page, so it is only right when the thing the page is about is the thing that is gone.
  */
-export function ResourceNotFound({ icon: Icon, title, description }: ResourceNotFoundProps) {
-  return (
-    <div className='flex h-full flex-col items-center justify-center gap-3'>
-      <Icon className='size-[32px] text-[var(--text-muted)]' />
-      <div className='flex flex-col items-center gap-1'>
-        <h2 className='text-[20px] text-[var(--text-secondary)]'>{title}</h2>
-        <p className='text-small text-[var(--text-muted)]'>{description}</p>
-      </div>
-    </div>
-  )
+export function ResourceNotFound({ title, description }: ResourceNotFoundProps) {
+  return <ErrorShell title={title} description={description} />
 }

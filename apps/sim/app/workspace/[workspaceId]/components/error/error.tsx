@@ -22,12 +22,14 @@ export interface ErrorStateProps extends ErrorBoundaryProps {
 interface ErrorShellProps {
   title: string
   description: string
-  children: ReactNode
+  /** Action chips. Omit for a state the reader cannot act on. */
+  children?: ReactNode
 }
 
 /**
- * Centered layout shared by the workspace error boundary and not-found page: the page title,
- * a muted line 2px under it, and the actions 12px below.
+ * The one centered page state: error boundaries, not-found pages, a missing
+ * resource and denied access all render it. A page heading, a muted line, and
+ * an optional row of action chips.
  */
 export function ErrorShell({ title, description, children }: ErrorShellProps) {
   return (
@@ -37,7 +39,9 @@ export function ErrorShell({ title, description, children }: ErrorShellProps) {
           <h2 className={pageHeadingClassName}>{title}</h2>
           <p className='text-sm text-[var(--text-muted)]'>{description}</p>
         </div>
-        <div className='flex flex-wrap items-center justify-center gap-2'>{children}</div>
+        {children && (
+          <div className='flex flex-wrap items-center justify-center gap-2 pt-1'>{children}</div>
+        )}
       </div>
     </div>
   )
