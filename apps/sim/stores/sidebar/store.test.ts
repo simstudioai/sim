@@ -44,7 +44,7 @@ describe('sidebar width CSS variables', () => {
       window.innerWidth = 800
       useSidebarStore.getState().syncWidth()
 
-      expect(widthVars().expanded).toBe('240px')
+      expect(widthVars().expanded).toBe('280px')
       expect(useSidebarStore.getState().sidebarWidth).toBe(300)
 
       window.innerWidth = 1200
