@@ -24,7 +24,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import { v1ListAuditLogsContract } from '@/lib/api/contracts/v1/audit-logs'
 import { parseRequest } from '@/lib/api/server'
-import { getOrgWorkspaceIds, queryAuditLogs } from '@/lib/audit-logs/query'
+import { queryAuditLogs } from '@/lib/audit-logs/query'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { validateV1EnterpriseAuditAccess } from '@/app/api/v1/audit-logs/auth'
 import { formatAuditLogEntry } from '@/app/api/v1/audit-logs/format'
@@ -82,17 +82,8 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       )
     }
 
-    const orgWorkspaceIds = await getOrgWorkspaceIds(organizationId)
-
-    if (params.workspaceId && !orgWorkspaceIds.includes(params.workspaceId)) {
-      return NextResponse.json(
-        { error: 'workspaceId does not belong to your organization' },
-        { status: 400 }
-      )
-    }
-
     const { data, nextCursor } = await queryAuditLogs(
-      { organizationId, orgWorkspaceIds, orgMemberIds, includeDeparted: params.includeDeparted },
+      { organizationId, orgMemberIds, includeDeparted: params.includeDeparted },
       {
         action: params.action,
         resourceType: params.resourceType,

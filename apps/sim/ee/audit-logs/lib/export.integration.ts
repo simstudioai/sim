@@ -1,8 +1,10 @@
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
 import { envFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { AUDIT_LOG_CSV_HEADER } from '@/ee/audit-logs/lib/csv'
 
 vi.mock('@/lib/auth', () => authMock)
 vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
@@ -54,6 +56,7 @@ describe('Organization audit CSV export in PostgreSQL', () => {
     })
     await db.insert(schema.auditLog).values({
       id: eventId,
+      organizationId,
       actorId: departedId,
       action: 'organization.updated',
       resourceType: 'organization',
@@ -100,13 +103,46 @@ describe('Organization audit CSV export in PostgreSQL', () => {
       expect(events[0].metadata).toMatchObject({ organizationId, rowCount: 1, truncated: false })
     })
   })
-  it('rejects workspace filters outside the authorized organization', async () => {
-    const response = await runtime.GET(
-      new NextRequest(
-        `http://localhost:3000/api/audit-logs/export?organizationId=${organizationId}&workspaceId=${generateId()}`
+
+  it("exports nothing for a filter on another organization's workspace", async () => {
+    const { db, schema, eq } = runtime
+    const otherOrganizationId = generateId()
+    const otherWorkspaceId = generateId()
+    const otherEntryId = generateId()
+    await db.insert(schema.organization).values({
+      id: otherOrganizationId,
+      name: 'Other audit export fixture',
+      slug: otherOrganizationId,
+      createdAt: new Date(),
+    })
+    try {
+      await insertWorkspaceFixture(db, {
+        id: otherWorkspaceId,
+        name: 'Other audit export fixture',
+        ownerId: departedId,
+        billedAccountUserId: departedId,
+        organizationId: otherOrganizationId,
+        workspaceMode: 'organization',
+      })
+      await db.insert(schema.auditLog).values({
+        id: otherEntryId,
+        organizationId: otherOrganizationId,
+        workspaceId: otherWorkspaceId,
+        action: 'workflow.updated',
+        resourceType: 'workflow',
+      })
+      const response = await runtime.GET(
+        new NextRequest(
+          `http://localhost:3000/api/audit-logs/export?organizationId=${organizationId}&includeDeparted=true&workspaceId=${otherWorkspaceId}`
+        )
       )
-    )
-    expect(response.status).toBe(400)
+      expect(response.status).toBe(200)
+      expect(await response.text()).toBe(AUDIT_LOG_CSV_HEADER)
+    } finally {
+      await db.delete(schema.auditLog).where(eq(schema.auditLog.id, otherEntryId))
+      await deleteWorkspaceFixture(db, eq(schema.workspace.id, otherWorkspaceId))
+      await db.delete(schema.organization).where(eq(schema.organization.id, otherOrganizationId))
+    }
   })
 
   it('rejects a departed actor unless historical access was requested', async () => {
@@ -150,6 +186,7 @@ describe('Organization audit CSV export in PostgreSQL', () => {
     const prefixId = generateId()
     await db.insert(schema.auditLog).values({
       id: prefixId,
+      organizationId,
       actorId: departedId,
       action: 'organization.updated',
       resourceType: 'organization',

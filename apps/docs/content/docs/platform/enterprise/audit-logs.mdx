@@ -20,7 +20,7 @@ Open **Settings → Organization → Audit logs**. Search actions, actors, resou
 
 The viewer and CSV export include everyone who acted on the organization: current and former members, external workspace members, Sim staff, and anonymous actions. API queries include only current members and anonymous actions unless they set `includeDeparted=true`.
 
-Which events an organization sees depends on current workspace ownership, so moving or deleting a workspace can change past results. Export events you must keep, or use a [data drain](/platform/enterprise/data-drains).
+An event belongs to the organization its workspace was in when Sim recorded it, or, for an organization-level event, to the organization it is about. It stays there after the workspace leaves or is deleted, and an organization that gains a workspace sees only what follows. Events from before Sim stored each event's organization were assigned once, during an upgrade, to the organization their workspace was in then. Export events you must keep, or use a [data drain](/platform/enterprise/data-drains).
 
 ## Export and integrate
 
@@ -44,7 +44,7 @@ The key's owner must be an organization owner or **Admin**; workspace API keys a
 | `action` | Event identifier, such as `workflow.created`. |
 | `resourceType` | Resource type; accepts comma-separated types. |
 | `resourceId` | Specific resource ID. |
-| `workspaceId` | Workspace in the caller's organization. |
+| `workspaceId` | Workspace the event happened in, including one that has since left the organization. |
 | `actorId` | Current organization member's user ID. Departed-actor filtering is supported by CSV with `includeDeparted=true`. |
 | `startDate`, `endDate` | ISO 8601 lower and upper date bounds. |
 | `includeDeparted` | Includes actors outside current organization membership; default `false`. |

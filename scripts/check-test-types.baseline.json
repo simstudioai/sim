@@ -245,7 +245,7 @@
   },
   "apps/sim/app/api/v1/audit-logs/route.test.ts": {
     "TS2345": 1,
-    "TS2554": 3
+    "TS2554": 2
   },
   "apps/sim/app/api/v1/capability-gate.test.ts": {
     "TS2345": 1,
