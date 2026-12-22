@@ -1,7 +1,18 @@
 export interface DesiredWebhookRegistration<TDesired = unknown> {
   triggerId: string
   fingerprint: string
+  /** The same registration's fingerprint in its other stored form, also accepted as a match. */
+  alternateFingerprint?: string | null
   desired: TDesired
+}
+
+/** Whether a stored fingerprint names `desired`, in either of its forms. */
+export function fingerprintMatches(
+  stored: string | null | undefined,
+  desired: Pick<DesiredWebhookRegistration, 'fingerprint' | 'alternateFingerprint'>
+): boolean {
+  if (!stored) return false
+  return stored === desired.fingerprint || stored === desired.alternateFingerprint
 }
 
 export interface ExistingWebhookRegistration<TRow extends { id: string }> {
@@ -88,7 +99,7 @@ export function planWebhookRegistrationReconciliation<
 
   for (const desired of input.desired) {
     const existing = existingByTriggerId.get(desired.triggerId)
-    if (existing?.fingerprint === desired.fingerprint) {
+    if (existing && fingerprintMatches(existing.fingerprint, desired)) {
       actions.push({
         kind: 'reuse',
         triggerId: desired.triggerId,

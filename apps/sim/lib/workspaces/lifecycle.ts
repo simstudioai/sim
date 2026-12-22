@@ -15,12 +15,19 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
+import { getPostgresErrorCode } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { withLockTimeout } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
+import {
+  acquireInvitationMutationLocks,
+  INVITATION_MUTATION_LOCK_TIMEOUT_MS,
+} from '@/lib/invitations/locks'
 import { mcpPubSub } from '@/lib/mcp/pubsub'
 import { mcpService } from '@/lib/mcp/service'
-import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
+import { stopLiveRunsTx, type StoppedRun } from '@/lib/mothership/async-runs/repository'
 import {
   archiveProjectWithLastEnvironment,
   lockWorkspaceProjectExclusive,
@@ -32,6 +39,11 @@ import {
   WORKFLOW_ARCHIVE_BATCH_SIZE,
 } from '@/lib/workflows/lifecycle'
 import { getWorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
+import {
+  recordRetiredWorkspaceDeletionTx,
+  type WorkspaceArchiveActor,
+} from '@/lib/workspaces/retirement/outcomes'
+import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const logger = createLogger('WorkspaceLifecycle')
 
@@ -49,7 +61,19 @@ export interface EnvironmentArchiveEffects {
 
 interface ArchiveWorkspaceOptions {
   requestId: string
+  /** Who the record of a retired workspace's deleted items names. */
+  actor: WorkspaceArchiveActor
   expectedOwnerId?: string
+  /**
+   * Archives only a workspace retired before this time, so a concurrent restore wins and a
+   * workspace retired again since it was read keeps its full retention window.
+   */
+  retiredBefore?: Date
+  /**
+   * Asked in the transaction before any project or workspace row is locked, so it may take a
+   * membership lock and hold its answer until commit; false archives nothing.
+   */
+  isStillDue?: (tx: DbTransaction) => Promise<boolean>
   /**
    * Starts delivering the Stop the archive committed for its live Chat runs, before the slower
    * post-commit cleanup. Injected because this module sits in page graphs that must not load
@@ -63,6 +87,55 @@ interface ArchiveWorkspaceResult {
   workspaceName?: string
   /** The Project archived with its last active environment, for the caller's audit. */
   archivedProject?: { id: string; name: string }
+}
+
+async function readPendingInvitationIds(
+  tx: DbTransaction,
+  workspaceIds: string[]
+): Promise<string[]> {
+  const rows = await tx
+    .selectDistinct({ id: invitation.id })
+    .from(invitation)
+    .innerJoin(invitationWorkspaceGrant, eq(invitationWorkspaceGrant.invitationId, invitation.id))
+    .where(
+      and(
+        eq(invitation.status, 'pending'),
+        inArray(invitationWorkspaceGrant.workspaceId, workspaceIds)
+      )
+    )
+  return rows.map((row) => row.id)
+}
+
+/**
+ * Takes the invitation locks of the workspaces `deleting` covers and of every pending invitation to
+ * them, ahead of the project and workspace rows: acceptance holds its invitation while it waits for
+ * the workspace, so cancelling that invitation with the row already held would deadlock. Sending an
+ * invitation takes the workspace's key, so the set cannot grow once it is held; if it grew before
+ * that, the deletion is refused, as the new invitation's own lock would now be taken out of order.
+ */
+export async function lockPendingWorkspaceInvitations(
+  tx: DbTransaction,
+  workspaceIds: string[],
+  deleting: 'workspace' | 'project'
+): Promise<void> {
+  const locked = new Set(await readPendingInvitationIds(tx, workspaceIds))
+  try {
+    await withLockTimeout(tx, INVITATION_MUTATION_LOCK_TIMEOUT_MS, () =>
+      acquireInvitationMutationLocks(tx, { invitationIds: [...locked], workspaceIds })
+    )
+  } catch (error) {
+    if (getPostgresErrorCode(error) !== '55P03') throw error
+    throw new OrchestrationError(
+      'conflict',
+      `Invitations to this ${deleting} are being changed. Try again.`
+    )
+  }
+  const current = await readPendingInvitationIds(tx, workspaceIds)
+  if (current.some((id) => !locked.has(id)))
+    throw new OrchestrationError(
+      'conflict',
+      `Someone was invited to this ${deleting} while it was being deleted. Try again.`
+    )
 }
 
 export async function archiveWorkspace(
@@ -79,15 +152,24 @@ export async function archiveWorkspace(
   const now = workspaceRecord.archivedAt ?? new Date()
 
   const outcome = await db.transaction(async (tx) => {
+    await lockPendingWorkspaceInvitations(tx, [workspaceId], 'workspace')
+    if (options.isStillDue && !(await options.isStillDue(tx))) return null
     const owningProject = await lockWorkspaceProjectExclusive(tx, workspaceId)
     /** Waits out in-flight workflow creation and restore, so their rows are archived too. */
     const [current] = await tx
-      .select({ ownerId: workspace.ownerId })
+      .select({ ownerId: workspace.ownerId, retiredAt: workspace.retiredAt })
       .from(workspace)
       .where(eq(workspace.id, workspaceId))
       .for('no key update')
     if (!current) return null
     if (options.expectedOwnerId && current.ownerId !== options.expectedOwnerId) return null
+    if (
+      options.retiredBefore &&
+      !(current.retiredAt && current.retiredAt < options.retiredBefore)
+    ) {
+      return null
+    }
+    await recordRetiredWorkspaceDeletionTx(tx, workspaceId, options.actor)
     const projectArchived =
       owningProject !== null &&
       (await archiveProjectWithLastEnvironment(tx, owningProject.id, workspaceId, now))
@@ -115,7 +197,9 @@ export async function archiveWorkspace(
 /**
  * Archives an environment, its active workflows and its live Chat runs in the caller's
  * transaction, batching the workflow statements; callers own the Project lifecycle. Announce
- * the returned effects with {@link finishEnvironmentArchive} after commit.
+ * the returned effects with {@link finishEnvironmentArchive} after commit. The Project backfill
+ * runs this before migrations, so it reads no column the oldest supported schema lacks; record a
+ * retired workspace's items with `recordRetiredWorkspaceDeletionTx` before calling it.
  */
 export async function archiveEnvironmentInTransaction(
   tx: DbTransaction,
@@ -259,6 +343,11 @@ async function archiveWorkspaceRecordsInTransaction(
           )`
       )
     )
+
+  await cancelPendingAccessRequestsTx(tx, {
+    workspaceIds: [workspaceId],
+    reason: 'The workspace was deleted.',
+  })
 
   await tx
     .delete(apiKey)

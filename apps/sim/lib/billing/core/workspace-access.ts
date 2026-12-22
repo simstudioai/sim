@@ -1,3 +1,4 @@
+import { db } from '@sim/db'
 import { getBillingEntityBlockStatus } from '@/lib/billing/core/access'
 import { resolveWorkspaceBillingPayer } from '@/lib/billing/core/attribution'
 import { isEnterprise, isPaid, isPro, isTeam } from '@/lib/billing/plan-helpers'
@@ -5,6 +6,7 @@ import {
   hasPaidSubscriptionStatus,
   resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
+import type { DbOrTx } from '@/lib/db/types'
 
 /**
  * The subscription access fields of a workspace's billed account, as a workspace-
@@ -39,15 +41,20 @@ export interface WorkspaceOwnerSubscriptionAccess {
  * here too — the same answer the server-side entitlement gates give.
  */
 export async function getWorkspaceOwnerSubscriptionAccess(
-  workspaceId: string
+  workspaceId: string,
+  executor: DbOrTx = db
 ): Promise<WorkspaceOwnerSubscriptionAccess> {
-  const payer = await resolveWorkspaceBillingPayer(workspaceId, { onMissing: 'return-null' })
+  const payer = await resolveWorkspaceBillingPayer(workspaceId, {
+    onMissing: 'return-null',
+    executor,
+  })
   const subscription = payer?.payerSubscription ?? null
   const billingStatus = payer
     ? await getBillingEntityBlockStatus(
         payer.organizationId
           ? { type: 'organization', id: payer.organizationId }
-          : { type: 'user', id: payer.billedAccountUserId }
+          : { type: 'user', id: payer.billedAccountUserId },
+        executor
       )
     : { billingBlocked: false, billingBlockedReason: null }
 

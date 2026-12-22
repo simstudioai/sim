@@ -25,6 +25,7 @@ import {
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('A2AOperations')
@@ -35,6 +36,8 @@ export interface A2AOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 async function resolveA2AFiles(
@@ -48,12 +51,7 @@ async function resolveA2AFiles(
 
   for (const userFile of userFiles) {
     context.signal?.throwIfAborted()
-    const denied = await assertToolFileAccess(
-      userFile.key,
-      context.userId,
-      context.requestId,
-      logger
-    )
+    const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
     context.signal?.throwIfAborted()
     if (denied) {
       let message = 'File not found'
@@ -72,7 +70,7 @@ async function resolveA2AFiles(
       userFile,
       context.requestId,
       logger,
-      { maxBytes: A2A_MAX_FILE_BYTES, signal: context.signal }
+      { reader: context.fileReader, maxBytes: A2A_MAX_FILE_BYTES, signal: context.signal }
     )
     totalBytes += buffer.length
     assertKnownSizeWithinLimit(totalBytes, MAX_BUFFERED_TRANSFER_BYTES, 'Total A2A attachment size')

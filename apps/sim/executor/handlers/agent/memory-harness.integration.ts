@@ -12,9 +12,11 @@ import { createHash } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { BedrockRuntimeClient, type ConverseCommand } from '@aws-sdk/client-bedrock-runtime'
 import * as schema from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createBlock } from '@sim/testing/factories/block.factory'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import { sql } from 'drizzle-orm'
@@ -28,6 +30,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 const fixture = vi.hoisted(() => ({
   database: undefined as PostgresJsDatabase<typeof schema> | undefined,
   uploads: '',
+  turnHistory: false,
 }))
 
 vi.mock('@sim/db', () => {
@@ -48,6 +51,14 @@ vi.mock('@/lib/uploads/core/setup.server', () => ({
     return fixture.uploads
   },
 }))
+vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
+  const isFeatureEnabled: typeof original.isFeatureEnabled = async (flag, flagContext) =>
+    flag === 'agent-memory-history'
+      ? fixture.turnHistory
+      : original.isFeatureEnabled(flag, flagContext)
+  return { ...original, isFeatureEnabled }
+})
 /** Fixture principals and explicit keys replace account configuration, not file authorization. */
 vi.mock('@/ee/access-control/utils/permission-check', () => ({
   assertPermissionsAllowed: async () => {},
@@ -64,15 +75,21 @@ vi.mock('@/lib/api-key/byok', () => ({
 }))
 
 import {
+  agentMemoryTurn,
+  executionLargeValueDependencies,
+  executionLargeValueReferences,
+  executionLargeValues,
   memory,
+  memoryArtifact,
+  memoryItem,
   memorySecretProvenance,
   project,
   resumeQueue,
   workflow,
   workflowExecutionLogs,
   workspace,
-  workspaceFileSecretProvenance,
   workspaceFiles,
+  workspaceFileSecretProvenance,
 } from '@sim/db/schema'
 import { hashDurableSecretProvenanceValue } from '@/lib/execution/durable-secret-provenance'
 import { StorageService } from '@/lib/uploads'
@@ -84,9 +101,15 @@ import {
 import { deleteFile, uploadFile } from '@/lib/uploads/core/storage-service'
 import { insertImmutableFileMetadata } from '@/lib/uploads/server/metadata'
 import { readWorkspaceFileRecordByKey } from '@/lib/workspace-files/application/read-workspace-file-record-by-key'
+import { AgentBlock } from '@/blocks/blocks/agent'
 import { AgentBlockHandler } from '@/executor/handlers/agent/handler'
-import type { AgentInputs, Message } from '@/executor/handlers/agent/types'
-import type { ExecutionContext, StreamingExecution, UserFile } from '@/executor/types'
+import type { AgentInputs, Message, ToolInput } from '@/executor/handlers/agent/types'
+import type {
+  BlockNodeMetadata,
+  ExecutionContext,
+  StreamingExecution,
+  UserFile,
+} from '@/executor/types'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { INLINE_ATTACHMENT_THRESHOLD_BYTES } from '@/providers/attachments'
 import {
@@ -95,6 +118,7 @@ import {
 } from '@/providers/file-attachments.server'
 import { createAgentStreamPump } from '@/providers/stream-pump'
 import type { ProviderRequest } from '@/providers/types'
+import { collectBlockFieldIssues, extractBlockParams } from '@/serializer'
 import type { SerializedBlock } from '@/serializer/types'
 
 const databaseUrl = readTestDatabaseUrl()
@@ -130,6 +154,30 @@ interface StoredConversation {
   content_hash: string
   status: string
   entries: unknown[]
+}
+const blankMessages: Message[] = [
+  { role: 'system', content: '' },
+  { role: 'user', content: '' },
+]
+const responseFormat = JSON.stringify({
+  type: 'object',
+  properties: { haiku: { type: 'string' } },
+  required: ['haiku'],
+  additionalProperties: false,
+})
+const olderFormat = JSON.stringify({ name: 'haiku', fields: [{ name: 'haiku', type: 'string' }] })
+const tool: ToolInput = {
+  type: 'custom-tool',
+  title: 'Lookup',
+  usageControl: 'auto',
+  schema: {
+    type: 'function',
+    function: {
+      name: 'lookup',
+      description: 'Look something up',
+      parameters: { type: 'object', properties: {} },
+    },
+  },
 }
 const report: Array<Record<string, unknown>> = []
 let outbound: WireRequest[] = []
@@ -171,9 +219,48 @@ function context(streaming = false): ExecutionContext {
   } as ExecutionContext
 }
 
+/** A deployed chat run, which may read and write the conversation's turns while it is active. */
+async function chatContext(streaming = false): Promise<ExecutionContext> {
+  const ctx = context(streaming)
+  ctx.principal = {
+    kind: 'system',
+    serviceId: 'chat',
+    workspaceId: scope.workspaceId,
+    workflowId: scope.workflowId,
+  }
+  const deploymentVersionId = generateId()
+  ctx.executorDelegationOrigin = {
+    workflowId: scope.workflowId,
+    executionId: ctx.executionId,
+    principal: ctx.principal,
+    currentWorkflow: {
+      workflowId: scope.workflowId,
+      mode: 'deployment',
+      deploymentVersionId,
+    },
+  }
+  await fixture.database!.insert(workflowExecutionLogs).values({
+    id: generateId(),
+    workflowId: scope.workflowId,
+    workspaceId: scope.workspaceId,
+    executionId: ctx.executionId!,
+    deploymentVersionId,
+    stateSnapshotId: generateId(),
+    level: 'info',
+    status: 'running',
+    trigger: 'chat',
+    startedAt: new Date(),
+  })
+  return ctx
+}
+
 /** Use the executor's stream pump and completion hook to persist streamed assistant turns. */
-async function executeTurn(ctx: ExecutionContext, inputs: AgentInputs): Promise<string> {
-  const result = await new AgentBlockHandler().execute(ctx, block, inputs)
+async function executeTurn(
+  ctx: ExecutionContext,
+  inputs: AgentInputs,
+  nodeMetadata?: BlockNodeMetadata
+): Promise<string> {
+  const result = await new AgentBlockHandler().execute(ctx, block, inputs, nodeMetadata)
   if (!ctx.stream) return String(isRecordLike(result) ? result.content : undefined)
   expect(result).toHaveProperty('stream')
   const streamingResult = result as StreamingExecution
@@ -205,7 +292,8 @@ async function createTable(table: PgTable): Promise<void> {
         : ` DEFAULT ${dialect.sqlToQuery(defaultValue.inlineParams()).sql}`
     const type =
       'enumValues' in column && Array.isArray(column.enumValues) ? 'text' : column.getSQLType()
-    return `"${column.name}" ${type}${column.primary ? ' PRIMARY KEY' : ''}${column.notNull ? ' NOT NULL' : ''}${defaultSql}`
+    const identity = column.generatedIdentity ? ' GENERATED ALWAYS AS IDENTITY' : ''
+    return `"${column.name}" ${type}${column.primary ? ' PRIMARY KEY' : ''}${column.notNull ? ' NOT NULL' : ''}${identity}${defaultSql}`
   })
   await connection.unsafe(`CREATE TABLE "${config.name}" (${columns.join(', ')})`)
 }
@@ -242,6 +330,32 @@ function requestFiles(request: WireRequest): string[] {
       return []
     })
   })
+}
+
+type BedrockMessages = NonNullable<ConverseCommand['input']['messages']>
+
+/** Records the messages of every Converse request, which the AWS SDK sends without `fetch`. */
+function interceptBedrock(): BedrockMessages[] {
+  const sent: BedrockMessages[] = []
+  vi.spyOn(BedrockRuntimeClient.prototype, 'send').mockImplementation((async (
+    command: ConverseCommand
+  ) => {
+    sent.push(structuredClone(command.input.messages ?? []))
+    return {
+      output: { message: { role: 'assistant', content: [{ text: transportReply }] } },
+      stopReason: 'end_turn',
+      usage: { inputTokens: 100, outputTokens: 8, totalTokens: 108 },
+    }
+  }) as never)
+  return sent
+}
+
+function bedrockRequestFiles(messages: BedrockMessages): string[] {
+  return messages.flatMap((message) =>
+    (message.content ?? []).flatMap(({ document }) =>
+      document?.source?.bytes ? [Buffer.from(document.source.bytes).toString('base64')] : []
+    )
+  )
 }
 
 async function interceptFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -327,6 +441,12 @@ describe('Agent memory through PostgreSQL, storage, and provider transports', ()
     for (const table of [
       memory,
       memorySecretProvenance,
+      memoryItem,
+      memoryArtifact,
+      agentMemoryTurn,
+      executionLargeValues,
+      executionLargeValueReferences,
+      executionLargeValueDependencies,
       workspaceFiles,
       workspaceFileSecretProvenance,
       project,
@@ -355,6 +475,9 @@ describe('Agent memory through PostgreSQL, storage, and provider transports', ()
     })
     await connection.unsafe(
       `CREATE UNIQUE INDEX memory_workspace_key_idx ON memory(workspace_id, key)`
+    )
+    await connection.unsafe(
+      `CREATE UNIQUE INDEX memory_item_append_unique ON memory_item(memory_id, append_key)`
     )
     await connection.unsafe(
       `CREATE UNIQUE INDEX workspace_files_key_active_unique ON workspace_files(key) WHERE deleted_at IS NULL`
@@ -441,39 +564,7 @@ describe('Agent memory through PostgreSQL, storage, and provider transports', ()
         type: 'application/pdf',
         context: 'workspace',
       }
-      const createChatContext = async () => {
-        const ctx = context(streaming)
-        ctx.principal = {
-          kind: 'system',
-          serviceId: 'chat',
-          workspaceId: scope.workspaceId,
-          workflowId: scope.workflowId,
-        }
-        const deploymentVersionId = generateId()
-        ctx.executorDelegationOrigin = {
-          workflowId: scope.workflowId,
-          executionId: ctx.executionId,
-          principal: ctx.principal,
-          currentWorkflow: {
-            workflowId: scope.workflowId,
-            mode: 'deployment',
-            deploymentVersionId,
-          },
-        }
-        await fixture.database!.insert(workflowExecutionLogs).values({
-          id: generateId(),
-          workflowId: scope.workflowId,
-          workspaceId: scope.workspaceId,
-          executionId: ctx.executionId!,
-          deploymentVersionId,
-          stateSnapshotId: generateId(),
-          level: 'info',
-          status: 'running',
-          trigger: 'chat',
-          startedAt: new Date(),
-        })
-        return ctx
-      }
+      const createChatContext = () => chatContext(streaming)
       const inputs: AgentInputs = {
         model: models[provider],
         apiKey: apiKey(provider),
@@ -788,5 +879,153 @@ describe('Agent memory through PostgreSQL, storage, and provider transports', ()
       })
     },
     150_000
+  )
+
+  const repeatedRuns = (['openai', 'bedrock'] as const).flatMap((provider) =>
+    ['an empty conversation', 'a conversation with a user turn'].flatMap((start) =>
+      ['the same file', 'a different file'].flatMap((files) =>
+        ['separate runs', 'one loop'].map((repeats) => ({ provider, start, files, repeats }))
+      )
+    )
+  )
+  it.skipIf(live).each(repeatedRuns)(
+    '$provider answers an Agent with files and only a system message 25 times in $start, with $files each time, in $repeats',
+    async ({ provider, start, files, repeats }) => {
+      vi.stubGlobal('fetch', interceptFetch)
+      outbound = []
+      transportReply = 'SUMMARY'
+      const converse = interceptBedrock()
+      const conversationId = generateId()
+      const inputs: AgentInputs = {
+        ...(provider === 'openai'
+          ? { model: models.openai, apiKey: 'synthetic-harness-key' }
+          : {
+              model: 'bedrock/anthropic.claude-haiku-4-5-20251001-v1:0',
+              bedrockAccessKeyId: 'synthetic-harness-key',
+              bedrockSecretKey: 'synthetic-harness-secret',
+              bedrockRegion: 'us-east-1',
+            }),
+        maxTokens: '128',
+        memoryType: 'conversation',
+        conversationId,
+        messages: [{ role: 'system', content: 'Summarize the file.' }],
+      }
+      const startsEmpty = start === 'an empty conversation'
+      if (!startsEmpty) {
+        await executeTurn(context(), {
+          ...inputs,
+          messages: [{ role: 'user', content: 'Keep every summary short.' }],
+        })
+        outbound = []
+        converse.length = 0
+      }
+
+      const uploaded: Array<{ file: UserFile; base64: string }> = []
+      for (let run = 0; run < (files === 'the same file' ? 1 : 25); run++) {
+        const buffer = Buffer.from(`%PDF-1.4 ${generateId()}`)
+        const file = await uploadExecutionFile(
+          {
+            workspaceId: scope.workspaceId,
+            workflowId: scope.workflowId,
+            executionId: generateId(),
+          },
+          buffer,
+          `file-${run}.pdf`,
+          'application/pdf',
+          scope.userId,
+          EXACT_EMPTY_WORKSPACE_FILE_SECRET_PROVENANCE
+        )
+        uploaded.push({ file, base64: buffer.toString('base64') })
+      }
+
+      const loop = context()
+      for (let run = 0; run < 25; run++) {
+        const { file } = uploaded[run % uploaded.length]
+        const ctx = repeats === 'one loop' ? loop : context()
+        ctx.fileKeys = [file.key]
+        await executeTurn(ctx, { ...inputs, files: [file] })
+      }
+
+      const sentFiles =
+        provider === 'openai' ? outbound.map(requestFiles) : converse.map(bedrockRequestFiles)
+      expect(sentFiles).toEqual(
+        Array.from({ length: 25 }, (_, run) => [uploaded[run % uploaded.length].base64])
+      )
+      if (startsEmpty) {
+        const sentRoles: Array<Array<string | undefined>> =
+          provider === 'openai'
+            ? outbound.map((request) => (request.body.input as Message[]).map(({ role }) => role))
+            : converse.map((messages) => messages.map(({ role }) => role))
+        expect(sentRoles.map((roles) => roles.filter((role) => role !== 'system'))).toEqual(
+          Array.from({ length: 25 }, (_, run) => [
+            ...Array.from({ length: run }, () => ['user', 'assistant']).flat(),
+            'user',
+          ])
+        )
+      }
+      const { data } = await readConversation(conversationId)
+      expect(data.map((message) => message.role)).toEqual([
+        ...(startsEmpty ? [] : ['user', 'assistant']),
+        ...Array.from({ length: 25 }, () => 'assistant'),
+      ])
+      expect(data.filter((message) => message.files)).toEqual([])
+    },
+    150_000
+  )
+
+  it.skipIf(live).each<[string, Partial<AgentInputs>, string[], string[]?]>([
+    ['no messages', {}, ['gpt-4.1-mini', 'gemini-2.5-flash']],
+    ['no messages but a tool', { tools: [tool] }, ['gpt-4.1-mini', 'gemini-2.5-flash']],
+    ['only blank messages', { messages: blankMessages }, ['gemini-2.5-flash']],
+    ['blank messages and a tool', { messages: blankMessages, tools: [tool] }, ['gemini-2.5-flash']],
+    ['no messages but a response schema', { responseFormat }, ['gpt-4.1-mini', 'gemini-2.5-flash']],
+    [
+      'blank messages and a response schema',
+      { messages: blankMessages, responseFormat },
+      ['gemini-2.5-flash'],
+    ],
+    /** Claude refuses this format for another reason, so it runs only on the models that could be marked. */
+    [
+      'a response format of the older kind, explained in the prompt',
+      { responseFormat: olderFormat },
+      [],
+      ['gpt-4.1-mini', 'gemini-2.5-flash'],
+    ],
+    ['only a system prompt', { messages: [{ role: 'system', content: 'Write a haiku.' }] }, []],
+    ['a prompt saved before Messages existed', { userPrompt: 'Write a haiku.' }, []],
+  ])(
+    'flags an Agent with %s exactly on the models that fail',
+    async (_label, inputs, failing, models) => {
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
+        new URL(new Request(input, init).url).hostname === 'generativelanguage.googleapis.com'
+          ? Response.json({
+              candidates: [
+                { content: { role: 'model', parts: [{ text: 'READY' }] }, finishReason: 'STOP' },
+              ],
+            })
+          : interceptFetch(input, init)
+      )
+      transportReply = 'READY'
+
+      for (const model of models ?? ['gpt-4.1-mini', 'gemini-2.5-flash', 'claude-haiku-4-5']) {
+        const values = { ...inputs, model, apiKey: 'synthetic-harness-key' }
+        const state = createBlock({
+          type: 'agent',
+          subBlocks: Object.fromEntries(
+            Object.entries(values).map(([id, value]) => [id, { id, type: 'short-input', value }])
+          ),
+        })
+        const params = extractBlockParams(state)
+        const found = collectBlockFieldIssues(state, AgentBlock, params, { mode: 'lint' })
+        const refuses = failing.includes(model)
+
+        expect(found.missingRequiredFields, model).toEqual(refuses ? ['Messages'] : [])
+        const run = executeTurn(context(), values)
+        if (refuses) await expect(run, model).rejects.toThrow('The Agent has no messages to send')
+        else await expect(run, model).resolves.toBe('READY')
+        /** A run and a deploy check the same block without lint, so the flag must not stop them. */
+        expect(collectBlockFieldIssues(state, AgentBlock, params).missingRequiredFields).toEqual([])
+      }
+    }
   )
 })

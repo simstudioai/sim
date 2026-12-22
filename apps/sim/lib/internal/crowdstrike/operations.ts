@@ -5,9 +5,9 @@ import { truncate } from '@sim/utils/string'
 import type { CrowdstrikeQueryBody } from '@/lib/api/contracts/tools/crowdstrike'
 import {
   buildUrl,
+  callCrowdStrike,
   CrowdStrikeAuthError,
   type CrowdStrikeCallResult,
-  callCrowdStrike,
   getAccessToken,
   getCloudBaseUrl,
   getCursorPagination,
@@ -26,6 +26,7 @@ import {
   normalizeAffectedEntity,
   normalizeAlert,
   normalizeCase,
+  normalizeDevice,
   normalizeHostGroup,
   normalizeIndicator,
   normalizeVulnerability,
@@ -573,6 +574,49 @@ export async function executeCrowdStrikeOperation(
       return {
         ok: true,
         output: { affected, count: affected.length, errors: getEnvelopeErrors(result.data) },
+      }
+    }
+
+    case 'crowdstrike_query_hosts': {
+      const result = await request({
+        method: 'GET',
+        path: '/devices/queries/devices/v1',
+        query: {
+          filter: body.filter,
+          limit: body.limit,
+          offset: body.offset,
+          sort: body.sort,
+        },
+      })
+      if (!result.ok) return fail(result, 'Failed to query CrowdStrike hosts')
+
+      const deviceIds = getStringResources(result.data)
+      if (failedWithoutResources(result, deviceIds.length)) {
+        return fail(result, 'Failed to query CrowdStrike hosts')
+      }
+
+      return {
+        ok: true,
+        output: { deviceIds, count: deviceIds.length, pagination: getPagination(result.data) },
+      }
+    }
+
+    case 'crowdstrike_get_host_details': {
+      const result = await request({
+        method: 'POST',
+        path: '/devices/entities/devices/v2',
+        body: { ids: body.deviceIds },
+      })
+      if (!result.ok) return fail(result, 'Failed to fetch CrowdStrike host details')
+
+      const devices = getRecordResources(result.data).map(normalizeDevice)
+      if (failedWithoutResources(result, devices.length)) {
+        return fail(result, 'Failed to fetch CrowdStrike host details')
+      }
+
+      return {
+        ok: true,
+        output: { devices, count: devices.length, errors: getEnvelopeErrors(result.data) },
       }
     }
 

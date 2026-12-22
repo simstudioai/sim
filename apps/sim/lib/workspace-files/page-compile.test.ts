@@ -6,6 +6,7 @@ import {
   isHandWrittenCompiledPage,
   isSimPageSource,
   SIM_PAGE_MARKER,
+  simPageHeaderError,
 } from '@/lib/workspace-files/page-compile'
 import { MarkdownMention } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/mention/mention-node'
 
@@ -38,7 +39,35 @@ describe('isSimPageSource', () => {
   })
 })
 
+describe('simPageHeaderError', () => {
+  it('accepts a valid page and content that never opened a header', () => {
+    expect(simPageHeaderError(SOURCE)).toBeNull()
+    expect(simPageHeaderError('<!DOCTYPE html><p>--- not a header</p>')).toBeNull()
+    expect(simPageHeaderError('')).toBeNull()
+  })
+
+  it.each([
+    ['an unclosed header', '---\ntitle: T\n<p>body</p>', 'no closing ---'],
+    ['text after the opening line', '---title: T\n---\n', 'not on a line of its own'],
+    ['a missing title', '---\nlayout: docs\n---\n', '"title"'],
+    ['an empty header', '---\n---\n<p>body</p>', '"title"'],
+    ['a layout from another tool', '---\ntitle: T\nlayout: post\n---\n', '"layout"'],
+    ['broken YAML', '---\ntitle: [T\n---\n', 'not valid YAML'],
+    ['a list instead of fields', '---\n- T\n---\n', '"name: value" fields'],
+  ])('names what is wrong with %s', (_case, source, reason) => {
+    expect(isSimPageSource(source)).toBe(false)
+    expect(simPageHeaderError(source)).toContain(reason)
+  })
+})
+
 describe('compileSimPage', () => {
+  it('compiles CRLF source exactly like its LF twin', () => {
+    const crlf = SOURCE.replaceAll('\n', '\r\n')
+    expect(isSimPageSource(crlf)).toBe(true)
+    expect(compileSimPage(SOURCE)).toContain('<table>')
+    expect(compileSimPage(crlf)).toBe(compileSimPage(SOURCE))
+  })
+
   // Authoring mistakes surface on the page the author reads, not in a log.
   // A malformed block renders NOTHING for the reader; the skip is reported
   // only through diagnostics, which apply_file_edit hands back to the agent.

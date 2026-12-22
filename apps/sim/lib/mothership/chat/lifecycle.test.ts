@@ -361,6 +361,7 @@ describe('owned chat cancellation policy', () => {
     dbChainMockFns.limit.mockResolvedValueOnce([orgChat])
     const principal = createTrustedOrganizationCopilotPrincipal(
       {
+        userIsActing: true,
         userId: USER_ID,
         organizationId: 'org-1',
         chatId: 'other-chat',

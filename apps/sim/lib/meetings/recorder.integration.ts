@@ -28,15 +28,24 @@ vi.mock('@/components/emails', () => emailTemplatesMock)
 vi.mock('@/lib/posthog/server', () => posthogServerMock)
 /** Stopping starts a summary, which has a suite of its own. */
 vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))
-vi.mock('@/lib/speech/provider-token', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/speech/provider-token')>()),
-  requestProviderToken: async () => 'single-use',
-}))
+/** ElevenLabs hands out a token; every other request goes out as it would. */
+vi.hoisted(() => {
+  const realFetch = globalThis.fetch
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input instanceof Request ? input.url : input).startsWith(
+      'https://api.elevenlabs.io/v1/single-use-token/'
+    )
+      ? Promise.resolve(Response.json({ token: 'single-use' }))
+      : realFetch(input, init)
+  )
+})
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
   const isFeatureEnabled: typeof original.isFeatureEnabled = async (flag, context) =>
     flag === 'meetings' ? state.meetings : original.isFeatureEnabled(flag, context)
-  return { ...original, isFeatureEnabled, isFeatureKnownEnabled: async () => false }
+  const isFeatureKnownEnabled: typeof original.isFeatureKnownEnabled = async (flag) =>
+    flag === 'meetings' && state.meetings
+  return { ...original, isFeatureEnabled, isFeatureKnownEnabled }
 })
 vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/billing/core/attribution')>()),
@@ -50,20 +59,20 @@ import {
   addMember,
   addOrganization,
   HOUR_MS,
-  MINUTE_MS,
   meetingRow,
+  MINUTE_MS,
   outboxEvents,
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
 import {
   buildRecorder,
   Mac,
-  PASSWORD,
   pass,
-  type Route,
-  type RouteHandler,
+  PASSWORD,
   removeMacs,
   removeRecorder,
+  type Route,
+  type RouteHandler,
   startClock,
 } from '@/lib/meetings/recorder.test-helpers'
 import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'

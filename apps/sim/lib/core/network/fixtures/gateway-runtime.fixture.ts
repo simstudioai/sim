@@ -2,12 +2,12 @@
 import { readFileSync } from 'node:fs'
 import { request as undiciRequest } from 'undici/index.js'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
-import { createGatewayDispatcher } from '@/lib/core/network/gateway.server'
+import { createGatewayDispatcher, openGatewayTunnel } from '@/lib/core/network/gateway.server'
 import { secureFetchWithPinnedIP } from '@/lib/core/security/input-validation.server'
 
-const [proxyPort, certificatePath] = process.argv.slice(2)
-if (!proxyPort || !certificatePath)
-  throw new Error('Local fixture proxy port and certificate are required')
+const [proxyPort, certificatePath, expiredCertificatePath] = process.argv.slice(2)
+if (!proxyPort || !certificatePath || !expiredCertificatePath)
+  throw new Error('Local fixture proxy port and certificates are required')
 const gateway = {
   id: 'synthetic',
   organizationId: 'org_test',
@@ -60,6 +60,17 @@ try {
     rejected = true
   }
   if (!rejected) throw new Error('Mismatched upstream certificate was accepted')
+
+  const expired = {
+    servername: 'expired.invalid',
+    ca: readFileSync(expiredCertificatePath, 'utf8'),
+  }
+  const failure = await openGatewayTunnel({ ...gateway, ...expired }, '1.1.1.1', 443).then(
+    () => undefined,
+    (error: { code?: string }) => error.code
+  )
+  if (failure !== 'GATEWAY_CERTIFICATE_INVALID')
+    throw new Error(`Expired gateway certificate reported ${failure}`)
 } finally {
   await dispatcher.destroy()
 }

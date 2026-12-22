@@ -21,6 +21,8 @@ authInternalMockFns.mockGenerateInternalDelegationToken.mockResolvedValue('signe
 
 const mockAreModelSafeWorkspaceFileKeys =
   workspaceFileSecretProvenanceMockFns.mockAreModelSafeWorkspaceFileKeys
+const mockIsOpaqueWorkspaceFileEgressSafe =
+  workspaceFileSecretProvenanceMockFns.mockIsOpaqueWorkspaceFileEgressSafe
 const mockGenerateId = idMockFns.mockGenerateId
 
 const BILLING_ATTRIBUTION = {
@@ -47,15 +49,15 @@ const PRIVATE_PROVENANCE = {
 const {
   mockBuildAuthHeaders,
   mockBuildAPIUrl,
-  mockDiscoverMcpServerToolsAsExecutor,
+  mockDiscoverMcpToolsForOperation,
   mockExtractAPIErrorMessage,
-  mockReadUserFileContent,
+  mockReadUserFileContentWithContributors,
 } = vi.hoisted(() => ({
   mockBuildAuthHeaders: vi.fn(),
   mockBuildAPIUrl: vi.fn(),
-  mockDiscoverMcpServerToolsAsExecutor: vi.fn(),
+  mockDiscoverMcpToolsForOperation: vi.fn(),
   mockExtractAPIErrorMessage: vi.fn(),
-  mockReadUserFileContent: vi.fn(),
+  mockReadUserFileContentWithContributors: vi.fn(),
 }))
 
 vi.mock('@/lib/auth/internal', () => authInternalMock)
@@ -66,7 +68,7 @@ vi.mock(
 )
 
 vi.mock('@/lib/internal/mcp/discover-tools', () => ({
-  discoverMcpServerToolsAsExecutor: mockDiscoverMcpServerToolsAsExecutor,
+  discoverMcpToolsForOperation: mockDiscoverMcpToolsForOperation,
 }))
 
 vi.mock('@/executor/utils/http', () => ({
@@ -78,7 +80,7 @@ vi.mock('@/executor/utils/http', () => ({
 vi.mock('@sim/utils/id', () => idMock)
 
 vi.mock('@/lib/execution/payloads/materialization.server', () => ({
-  readUserFileContent: mockReadUserFileContent,
+  readUserFileContentWithContributors: mockReadUserFileContentWithContributors,
 }))
 
 const mockMothershipLogger = getMockLogger('MothershipBlockHandler')
@@ -161,9 +163,10 @@ describe('MothershipBlockHandler', () => {
     mockBuildAPIUrl.mockReturnValue(new URL('/api/mothership/execute', 'http://localhost:3000'))
     mockExtractAPIErrorMessage.mockResolvedValue('boom')
     mockGenerateId.mockReset()
-    mockReadUserFileContent.mockReset()
+    mockReadUserFileContentWithContributors.mockReset()
     mockAreModelSafeWorkspaceFileKeys.mockReset()
     mockAreModelSafeWorkspaceFileKeys.mockResolvedValue(true)
+    mockIsOpaqueWorkspaceFileEgressSafe.mockReset()
     // The handler refuses to run without the mothership credential.
     setEnv({ COPILOT_API_KEY: 'test-copilot-key' })
 
@@ -467,6 +470,40 @@ describe('MothershipBlockHandler', () => {
     expect(JSON.stringify(result.execution.output)).not.toContain('encrypted-secret')
   })
 
+  it.each([
+    { stamped: 'held their grants', capabilityGovernedHoldsGrants: true, acting: true },
+    { stamped: 'did not hold their grants', capabilityGovernedHoldsGrants: false, acting: false },
+  ])(
+    "signs a table cell run's subject as acting only when the write that stamped it $stamped",
+    async ({ capabilityGovernedHoldsGrants, acting }) => {
+      context.principal = {
+        kind: 'system',
+        serviceId: 'table',
+        workspaceId: 'workspace-1',
+        workflowId: 'workflow-1',
+      }
+      context.metadata = {
+        ...context.metadata,
+        capabilityGovernedUserId: 'user-1',
+        capabilityGovernedHoldsGrants,
+      }
+      /** A parent Sim Chat turn's signed claim, which this block must decide afresh. */
+      const parentClaim = { actingUserId: 'parent-user' }
+      context.executorDelegationOrigin = {
+        workflowId: 'workflow-1',
+        subjectUserId: 'user-1',
+        executionId: 'execution-1',
+        ...parentClaim,
+      }
+      fetchMock.mockResolvedValue(createJsonResponse({ content: 'done', toolCalls: [] }))
+
+      await handler.execute(context, block, { prompt: 'Hello' })
+
+      const call = authInternalMockFns.mockGenerateInternalDelegationToken.mock.calls.at(-1)
+      expect(call?.[0].actingUserId).toBe(acting ? 'user-1' : undefined)
+    }
+  )
+
   it('rejects execution before the internal request when billing attribution is missing', async () => {
     context.metadata.billingAttribution = undefined
 
@@ -540,7 +577,7 @@ describe('MothershipBlockHandler', () => {
     'rejects an invalid variable mode before making requests: %s',
     async (mode) => {
       block.canonicalModes = { '0:agentToolUsageControl': 'advanced' }
-      mockDiscoverMcpServerToolsAsExecutor.mockClear()
+      mockDiscoverMcpToolsForOperation.mockClear()
       await expect(
         handler.execute(context, block, {
           prompt: 'Use tools',
@@ -554,7 +591,7 @@ describe('MothershipBlockHandler', () => {
         })
       ).rejects.toThrow('mode must resolve to Auto, Force, or None')
       expect(fetchMock).not.toHaveBeenCalled()
-      expect(mockDiscoverMcpServerToolsAsExecutor).not.toHaveBeenCalled()
+      expect(mockDiscoverMcpToolsForOperation).not.toHaveBeenCalled()
     }
   )
 
@@ -619,7 +656,7 @@ describe('MothershipBlockHandler', () => {
       .mockReturnValueOnce('message-uuid')
       .mockReturnValueOnce('request-uuid')
     const attachmentData = Buffer.from(`file contains ${secret}`, 'utf8').toString('base64')
-    mockReadUserFileContent.mockResolvedValueOnce(attachmentData)
+    mockReadUserFileContentWithContributors.mockResolvedValueOnce({ content: attachmentData })
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ content: 'done', toolCalls: [] }), {
         headers: { 'Content-Type': 'application/json' },
@@ -878,7 +915,7 @@ describe('MothershipBlockHandler', () => {
       .mockReturnValueOnce('message-uuid')
       .mockReturnValueOnce('request-uuid')
     const attachmentData = Buffer.from('ordinary bytes', 'utf8').toString('base64')
-    mockReadUserFileContent.mockResolvedValueOnce(attachmentData)
+    mockReadUserFileContentWithContributors.mockResolvedValueOnce({ content: attachmentData })
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ content: 'done', toolCalls: [] }), {
         headers: { 'Content-Type': 'application/json' },
@@ -897,7 +934,7 @@ describe('MothershipBlockHandler', () => {
       ],
     })
 
-    expect(mockReadUserFileContent).toHaveBeenCalledWith(
+    expect(mockReadUserFileContentWithContributors).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'report-x.txt',
         key: 'workspace/workspace-1/report.txt',
@@ -947,7 +984,7 @@ describe('MothershipBlockHandler', () => {
         ],
       })
     ).rejects.toThrow('Mothership inline file content cannot contain secret references')
-    expect(mockReadUserFileContent).not.toHaveBeenCalled()
+    expect(mockReadUserFileContentWithContributors).not.toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -971,7 +1008,40 @@ describe('MothershipBlockHandler', () => {
         ],
       })
     ).rejects.toThrow('File cannot be sent to a model because its secret provenance is unavailable')
-    expect(mockReadUserFileContent).not.toHaveBeenCalled()
+    expect(mockReadUserFileContentWithContributors).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects a document that embeds a file whose provenance is not model-safe', async () => {
+    mockGenerateId
+      .mockReturnValueOnce('chat-uuid')
+      .mockReturnValueOnce('message-uuid')
+      .mockReturnValueOnce('request-uuid')
+    const embedded = {
+      fileId: 'embedded-1',
+      key: 'workspace/workspace-1/embedded.png',
+      context: 'workspace' as const,
+    }
+    mockReadUserFileContentWithContributors.mockResolvedValueOnce({
+      content: Buffer.from('%PDF-1.7', 'utf8').toString('base64'),
+      renderedContributingFiles: [embedded],
+    })
+    mockIsOpaqueWorkspaceFileEgressSafe.mockResolvedValueOnce(false)
+
+    await expect(
+      handler.execute(context, block, {
+        prompt: 'Summarize this report',
+        files: [
+          {
+            name: 'report.pdf',
+            key: 'workspace/workspace-1/report.pdf',
+            size: 32,
+            type: 'application/pdf',
+          },
+        ],
+      })
+    ).rejects.toThrow('File cannot be sent to a model because its secret provenance is unavailable')
+    expect(mockIsOpaqueWorkspaceFileEgressSafe).toHaveBeenCalledWith('workspace-1', embedded)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

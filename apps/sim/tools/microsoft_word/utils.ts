@@ -1,4 +1,5 @@
 import { validatePathSegment } from '@/lib/core/security/input-validation'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { MicrosoftWordInputError } from '@/lib/internal/microsoft-word/errors'
 import { GRAPH_ID_PATTERN } from '@/tools/microsoft_excel/utils'
 import type {
@@ -8,13 +9,7 @@ import type {
 import { toIdentity } from '@/tools/onedrive/utils'
 import type { OutputProperty } from '@/tools/types'
 
-export const GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0'
-
-/**
- * Output properties of the metadata object every Word document operation returns.
- * Spread it into an inline object (`properties: { ...DOCUMENT_METADATA_PROPERTIES }`):
- * the integration docs generator reads tool files statically and only expands spreads.
- */
+/** Output properties of the metadata object every Word document operation returns. */
 export const DOCUMENT_METADATA_PROPERTIES: Record<string, OutputProperty> = {
   documentId: { type: 'string', description: 'The drive item ID of the document' },
   name: { type: 'string', description: 'The document file name', optional: true },
@@ -76,7 +71,7 @@ export function toDocumentMetadata(
  */
 export function getDriveBasePath(driveId?: string): string {
   const trimmed = driveId?.trim()
-  if (!trimmed) return `${GRAPH_BASE_URL}/me/drive`
+  if (!trimmed) return microsoftGraphUrl('/v1.0/me/drive')
 
   const validation = validatePathSegment(trimmed, {
     paramName: 'driveId',
@@ -85,7 +80,7 @@ export function getDriveBasePath(driveId?: string): string {
   if (!validation.isValid) {
     throw new MicrosoftWordInputError(validation.error as string)
   }
-  return `${GRAPH_BASE_URL}/drives/${trimmed}`
+  return microsoftGraphUrl(`/v1.0/drives/${trimmed}`)
 }
 
 /**

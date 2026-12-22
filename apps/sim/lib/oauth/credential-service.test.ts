@@ -318,10 +318,13 @@ describe('resolveCredentialTokenBundle selector privacy', () => {
     ).resolves.toEqual({ accessToken: 'new-access-token' })
 
     expect(mocks.refreshOAuthToken).toHaveBeenCalledWith('quickbooks', 'old-refresh-token', {
-      clientId: 'client-id',
-      clientSecret: 'client-secret',
-      environment: 'sandbox',
-      webhookVerifierToken: 'verifier-token',
+      clientOverride: {
+        clientId: 'client-id',
+        clientSecret: 'client-secret',
+        environment: 'sandbox',
+        webhookVerifierToken: 'verifier-token',
+      },
+      providerAccountId: expect.stringMatching(/^quickbooks:v2:/),
     })
     expect(dbChainMockFns.set).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -744,7 +747,14 @@ describe('OAuth access-token refresh headroom', () => {
       })
       expect(mocks.refreshOAuthToken).toHaveBeenCalledTimes(refresh ? 1 : 0)
       if (refresh)
-        expect(mocks.refreshOAuthToken).toHaveBeenCalledWith('slack', 'installation-refresh-token')
+        expect(mocks.refreshOAuthToken).toHaveBeenCalledWith(
+          'slack',
+          'installation-refresh-token',
+          {
+            clientOverride: undefined,
+            providerAccountId: expect.stringMatching(/^TEXAMPLE/),
+          }
+        )
       expect(fanOutSlackTokenChain).toHaveBeenCalledWith(
         'TEXAMPLE',
         expect.objectContaining({

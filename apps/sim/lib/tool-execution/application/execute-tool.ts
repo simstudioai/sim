@@ -20,12 +20,19 @@ import {
   defineAuthorizedWorkspaceUseCase,
   mustClassifyContent,
 } from '@/lib/core/application'
+import { copilotInvocationSecretAuthority } from '@/lib/core/application/copilot-workspace-invocation'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getEffectiveDecryptedEnv } from '@/lib/environment/utils'
 import { durableSecretProvenanceFromRegistry } from '@/lib/execution/durable-secret-provenance'
 import { principalUserId } from '@/lib/integrations/principal-scope.server'
+import {
+  filterSecretNamesByMountPolicy,
+  type TurnSecretAuthority,
+} from '@/lib/mothership/secret-mount-policy'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { TOOL_EXECUTION_DELEGATION_AUDIENCE } from '@/lib/tool-execution/application/authorization'
 import { toolExecutionOperations } from '@/lib/tool-execution/application/operations'
 import { isEnvVarReference } from '@/executor/constants'
 import { resolveEnvVarReferences } from '@/executor/utils/reference-validation'
@@ -104,8 +111,10 @@ async function resolveUserOnlyReferences(
   tool: ExecutableToolConfig,
   params: Record<string, unknown>,
   userId: string,
-  workspaceId: string
+  workspaceId: string,
+  secretAuthority: TurnSecretAuthority | undefined
 ): Promise<Record<string, unknown>> {
+  if (secretAuthority?.secretActorUserId === null) return params
   const referenced = Object.entries(tool.params ?? {})
     .filter(([name, declaration]) => {
       const value = params[name]
@@ -118,7 +127,12 @@ async function resolveUserOnlyReferences(
     .map(([name]) => name)
   if (referenced.length === 0) return params
 
-  const env = await getEffectiveDecryptedEnv(userId, workspaceId)
+  const available = await getEffectiveDecryptedEnv(userId, workspaceId)
+  const env = Object.fromEntries(
+    filterSecretNamesByMountPolicy(Object.keys(available), secretAuthority?.secretMountPolicy).map(
+      (name) => [name, available[name]]
+    )
+  )
   const resolved = { ...params }
   for (const name of referenced) {
     resolved[name] = resolveEnvVarReferences(params[name], env, { allowEmbedded: false })
@@ -316,7 +330,7 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
   resolveContext: ({ input }: { input: ExecuteToolInput }) =>
     loadCatalogWorkspaceContext(input.workspaceId),
   authorizationOptions: {
-    delegation: { audience: 'sim:tool-execution', isWithinScope: () => true },
+    delegation: { audience: TOOL_EXECUTION_DELEGATION_AUDIENCE, isWithinScope: () => true },
   },
   execute: async ({ principal, input, context }): Promise<ExecuteToolResult> => {
     const gate = await resolveCatalogGate(principal, context)
@@ -372,11 +386,14 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
       throw new OrchestrationError('forbidden', 'Tool execution requires an acting user')
     }
 
+    // A Copilot run's secret authority bounds every reference, as its own tools are bound.
+    const secretAuthority = copilotInvocationSecretAuthority(principal)
     const resolvedCallerParams = await resolveUserOnlyReferences(
       tool,
       callerParams,
       userId,
-      context.workspaceId
+      context.workspaceId,
+      secretAuthority
     )
     assertRequiredCallerInputsPresent(
       tool,
@@ -435,7 +452,9 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
          * accepts reads any identifier-shaped value as a variable lookup, which
          * would silently swap a caller's literal secret for a different one.
          */
-        envReferenceMode: 'explicit' as const,
+        envReferenceMode:
+          secretAuthority?.secretActorUserId === null ? ('off' as const) : ('explicit' as const),
+        ...(secretAuthority ? { secretMountPolicy: secretAuthority.secretMountPolicy } : {}),
         billingAttribution,
       },
     }
@@ -455,15 +474,16 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
       signal: AbortSignal.timeout((input.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000),
       operationContext: {
         /**
-         * No workflow owns this call. The empty string is what the Copilot
-         * in-band route already passes for the same reason — the field is
-         * required because most in-process tool operations run inside a run,
-         * and a direct API call is one of the few that does not.
+         * No workflow owns this call. The field is required because most
+         * in-process tool operations run inside a run, and a direct API call
+         * is one of the few that does not.
          */
         workflowId: '',
         callerPrincipal: principal,
         resolvedSecretTraceRegistry: registry,
         userId,
+        governedUserId: userId,
+        governedSubjectHoldsGrants: principalHoldsGrants(principal, userId),
         workspaceId: context.workspaceId,
         billingAttribution,
       },
@@ -535,6 +555,9 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
         status: result.status,
         effect: tool?.effect === 'read' ? 'read' : 'write',
         ...(input.credentialId ? { credentialId: input.credentialId } : {}),
+        ...(result.toolId === 'mcp_run_operation'
+          ? { mcpServerId: input.input.server, mcpToolName: input.input.tool }
+          : {}),
       },
     }
   },

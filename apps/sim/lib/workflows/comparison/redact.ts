@@ -12,8 +12,10 @@ interface PublicFieldChange {
   newValue: ComparisonValue
 }
 
-export interface PublicWorkflowDiffSummary
-  extends Omit<WorkflowDiffSummary, 'modifiedBlocks' | 'containerChanges'> {
+export interface PublicWorkflowDiffSummary extends Omit<
+  WorkflowDiffSummary,
+  'modifiedBlocks' | 'containerChanges'
+> {
   modifiedBlocks: Array<
     Omit<WorkflowDiffSummary['modifiedBlocks'][number], 'changes'> & {
       changes: Array<PublicFieldChange & { scope: 'block' | 'subblock' }>

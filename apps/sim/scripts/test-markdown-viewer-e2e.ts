@@ -144,7 +144,10 @@ async function check(name: string, run: () => Promise<void>, page?: Page) {
     checks.push({ name, passed: true, durationMs: performance.now() - start })
     logger.info('Check passed', { name })
   } catch (error) {
-    if (page) await page.screenshot({ path: resolve(artifactDir, `failure-${checks.length}.png`) })
+    logger.error('Check failed', { name, error: getErrorMessage(error) })
+    await page
+      ?.screenshot({ path: resolve(artifactDir, `failure-${checks.length}.png`) })
+      .catch(() => undefined)
     const browserState = await page
       ?.evaluate(() => {
         const selection = getSelection()
@@ -183,7 +186,6 @@ async function check(name: string, run: () => Promise<void>, page?: Page) {
       durationMs: performance.now() - start,
       error: `${getErrorMessage(error)}${browserState ? `\nBrowser state: ${JSON.stringify(browserState)}` : ''}`,
     })
-    logger.error('Check failed', { name, error: getErrorMessage(error) })
   }
 }
 
@@ -972,24 +974,26 @@ async function proveCollaborationScroll(page: Page) {
               wrapper.scrollLeft += caret.getBoundingClientRect().left - target
               return true
             }, edge),
-          { message: 'the caret is in the table viewport' }
+          { message: `the peer caret is attached in a table wrapper to scroll to the ${edge}` }
         )
         .toBe(true)
       await expect
-        .poll(() =>
-          label.evaluate((element) => {
-            const wrapper = element.closest('.tableWrapper')
-            if (!wrapper) return false
-            const bounds = wrapper.getBoundingClientRect()
-            const label = element.getBoundingClientRect()
-            return (
-              label.width > 0 &&
-              label.left >= bounds.left - 1 &&
-              label.right <= bounds.right + 1 &&
-              label.top >= bounds.top &&
-              label.bottom <= bounds.bottom
-            )
-          })
+        .poll(
+          () =>
+            label.evaluate((element) => {
+              const wrapper = element.closest('.tableWrapper')
+              if (!wrapper) return false
+              const bounds = wrapper.getBoundingClientRect()
+              const label = element.getBoundingClientRect()
+              return (
+                label.width > 0 &&
+                label.left >= bounds.left - 1 &&
+                label.right <= bounds.right + 1 &&
+                label.top >= bounds.top &&
+                label.bottom <= bounds.bottom
+              )
+            }),
+          { message: `the caret label is inside the table viewport after scrolling to the ${edge}` }
         )
         .toBe(true)
     }

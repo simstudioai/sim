@@ -15,9 +15,9 @@ import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
 import { DASHBOARD_RANGES, type DashboardRange } from '@/lib/dashboards/spec'
 import {
   DASHBOARD_RANGE_LABELS,
-  type DashboardTimeRange,
   dashboardRangeText,
   dashboardTimeLabel,
+  type DashboardTimeRange,
 } from '@/lib/dashboards/time'
 
 interface DashboardControlsProps {

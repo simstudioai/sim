@@ -1,5 +1,6 @@
 import type { Logger } from '@sim/logger'
 import type { OktaApiError, OktaGroupProfile, OktaGroupRule } from '@/tools/okta/types'
+import { readJsonObject } from '@/tools/shared/json-param'
 
 /**
  * Standard headers for every Okta Management API request.
@@ -144,4 +145,32 @@ export function mapOktaGroupRule(rule: OktaGroupRule) {
     excludedUserIds: rule.conditions?.people?.users?.exclude ?? [],
     excludedGroupIds: rule.conditions?.people?.groups?.exclude ?? [],
   }
+}
+
+/**
+ * Splits a comma or newline separated ID list into trimmed, non-empty entries.
+ * An agent may send the list as a JSON array instead, which is taken as is.
+ */
+export function parseIdList(value: unknown): string[] {
+  if (!value) return []
+  const entries = Array.isArray(value) ? value.map(String) : String(value).split(/[\n,]/)
+  return entries.map((id) => id.trim()).filter((id) => id.length > 0)
+}
+
+/**
+ * Reads the extra profile attributes a caller wants to set, as a plain object.
+ *
+ * The block's JSON editor hands over a string and an agent hands over an
+ * object, so both are accepted. Anything else (an array, a number, malformed
+ * JSON) is refused rather than sent, because Okta would answer with a
+ * validation error that points at the wrong field. Values inside the object are
+ * kept exactly as given, blanks and `null` included.
+ */
+export function parseOktaProfileAttributes(value: unknown): Record<string, unknown> {
+  return (
+    readJsonObject(
+      value,
+      'Profile Attributes must be a JSON object, such as {"costCenter": "CC-42"}'
+    ) ?? {}
+  )
 }

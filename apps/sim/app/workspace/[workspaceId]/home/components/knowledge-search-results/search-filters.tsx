@@ -1,6 +1,6 @@
 import { ChipDatePicker, ChipDropdown } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
-import { connectorDisplayName } from '@/lib/sim-search/connectors'
+import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
 import {
   resourceUrlKeys,
   searchFilterParsers,

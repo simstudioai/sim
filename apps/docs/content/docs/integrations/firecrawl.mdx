@@ -460,7 +460,7 @@ Retrieve the remaining and allocated Firecrawl credits for the team.
 
 ### Firecrawl Enrich
 
-Find work emails, phone numbers, LinkedIn profiles, company domains, and company information through Firecrawl Alexandria. Uses FullEnrich for contact lookups and People Data Labs for company, name-based profile, and single-part-name contact lookups. Provider terms must be enabled in Firecrawl. People Data Labs has a 50,000-record annual team limit.
+Find work emails, phone numbers, LinkedIn profiles, company domains, and company information through Firecrawl Alexandria. Work email and phone lookups try several data providers in turn and stop at the first that finds one. LinkedIn lookups use FullEnrich or People Data Labs, and company lookups use People Data Labs. Provider terms must be enabled in Firecrawl. People Data Labs has a 50,000-record annual team limit.
 
 <ReferenceDetails>
 
@@ -481,13 +481,14 @@ Find work emails, phone numbers, LinkedIn profiles, company domains, and company
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `email` | string | Work email, when found |
-| `emailVerified` | boolean | True only when FullEnrich reports DELIVERABLE; catch-all and high-probability addresses remain unverified |
-| `phone` | string | Phone number, preferring mobile when available |
+| `emailVerified` | boolean | True only when the provider confirmed the mailbox is deliverable; catch-all and high-probability addresses remain unverified |
+| `emailDomainMatch` | boolean | For a work email lookup, whether the address found is on the requested company domain; when false, email is withheld. Null when unknown |
+| `phone` | string | Mobile phone number, when found |
 | `linkedinUrl` | string | LinkedIn profile URL, when found |
 | `domain` | string | Company website domain, when found |
 | `employeeCount` | string | Company headcount or size range |
 | `description` | string | Company description |
-| `creditsUsed` | number | Firecrawl credits charged for this lookup |
+| `creditsUsed` | number | Firecrawl credits charged for this lookup, including provider charges not yet confirmed |
 | `statusCode` | number | Provider or HTTP response status code |
 
 </ReferenceDetails>

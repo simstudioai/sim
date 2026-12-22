@@ -1,4 +1,5 @@
 import type { Principal } from '@sim/auth/principal'
+import { recordContentUse } from '@/lib/content-use/record'
 import {
   requireAdmittedContributors,
   requireAdmittedWorkspaceFile,
@@ -41,6 +42,15 @@ export const readWorkspaceFileArtifact = defineAuthorizedWorkspaceFileUseCase({
       artifact.contributingFiles,
       'opaque'
     )
-    return { file: context.file, buffer: artifact.buffer, contentType: artifact.contentType }
+    return {
+      file: context.file,
+      buffer: artifact.buffer,
+      contentType: artifact.contentType,
+      contributingFiles: artifact.contributingFiles,
+    }
   },
+  afterSuccess: ({ result }) =>
+    recordContentUse({
+      fileIds: [result.file.id, ...(result.contributingFiles ?? []).map((file) => file.fileId)],
+    }),
 })

@@ -18,19 +18,18 @@ import {
   Duplicate,
   Layout,
   MoreHorizontal,
-  Trash,
   toast,
+  Trash,
 } from '@sim/emcn'
 import { BubbleChatDelay, Code as CodeIcon, Download, Lock, Plus, Unlock, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
+import { getErrorMessage, toError } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
 import { VariableIcon } from '@/components/icons'
 import { ThinkingLoader } from '@/components/ui'
 import { requestJson } from '@/lib/api/client/request'
 import { createWorkflowCopilotChatContract } from '@/lib/api/contracts/copilot'
-import { getWorkflowNormalizedStateContract } from '@/lib/api/contracts/workflows'
 import { useSession } from '@/lib/auth/client'
 import { getWorkspaceUsageLimitAction } from '@/lib/billing/workspace-permissions'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -42,8 +41,10 @@ import { captureEvent } from '@/lib/posthog/client'
 import { generateWorkflowJson } from '@/lib/workflows/operations/import-export'
 import { ConversationListItem } from '@/app/workspace/[workspaceId]/components/conversation-list-item'
 import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
+import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
 import { getWorkflowCopilotUseChatOptions, useChat } from '@/app/workspace/[workspaceId]/home/hooks'
+import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import type { FileAttachmentForApi } from '@/app/workspace/[workspaceId]/home/types'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -57,6 +58,7 @@ import {
   Toolbar,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components'
 import {
+  useCopilotChatSync,
   usePanelResize,
   useUsageLimits,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/hooks'
@@ -66,7 +68,11 @@ import { useCurrentWorkflow } from '@/app/workspace/[workspaceId]/w/[workflowId]
 import { useWorkflowExecution } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-workflow-execution'
 import { getWorkflowLockToggleIds } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils'
 import { useDeleteWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
-import { RequestAccessModal } from '@/ee/access-requests/components/request-access-action'
+import { creditLimitTargetKind } from '@/ee/access-requests/components/credit-limit-request-action'
+import {
+  RequestAccessModal,
+  REQUESTED_BY_ANOTHER_ADMIN,
+} from '@/ee/access-requests/components/request-access-action'
 import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import { useCopilotChatSelection } from '@/hooks/queries/copilot-chat-selection'
@@ -77,7 +83,7 @@ import {
   useDeleteCopilotChat,
 } from '@/hooks/queries/copilot-chats'
 import { useFolderMap } from '@/hooks/queries/folders'
-import { isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
+import { canDuplicateAny, isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
 import { fetchWorkflowSourceText } from '@/hooks/queries/workflow-source'
 import { useDuplicateWorkflowMutation, useWorkflowMap } from '@/hooks/queries/workflows'
 import { useCollaborativeWorkflow } from '@/hooks/use-collaborative-workflow'
@@ -89,15 +95,13 @@ import { useVariablesModalStore } from '@/stores/modals/variables/store'
 import type { ChatContext, PanelTab } from '@/stores/panel'
 import { usePanelStore } from '@/stores/panel'
 import { useVariablesStore } from '@/stores/variables/store'
-import { useWorkflowDiffStore } from '@/stores/workflow-diff/store'
-import { captureBaselineSnapshot } from '@/stores/workflow-diff/utils'
 import { useWorkflowSearchReplaceStore } from '@/stores/workflow-search-replace/store'
 import { getWorkflowWithValues } from '@/stores/workflows'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
-import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('Panel')
+
 const EMPTY_COPILOT_CHATS: readonly CopilotChatListItem[] = []
 
 /**
@@ -239,18 +243,24 @@ export const Panel = memo(function Panel() {
     scope: usageLimitScope,
     isLoading: isUsageGateLoading,
   } = useUsageLimits({ workspaceId })
-  const isMemberLimitExceeded = usageExceeded && usageLimitScope === 'member'
-  const memberLimitRequest = useDiscoverAccessRequests(
-    { kind: 'workspace', workspaceId, targetKind: 'usage_limit', limit: 1, offset: 0 },
-    isMemberLimitExceeded
+  const creditLimitKind = usageExceeded ? creditLimitTargetKind(usageLimitScope) : null
+  const creditLimitRequest = useDiscoverAccessRequests(
+    {
+      kind: 'workspace',
+      workspaceId,
+      targetKind: creditLimitKind ?? 'usage_limit',
+      limit: 1,
+      offset: 0,
+    },
+    creditLimitKind !== null
   )
   const [showLimitRequest, setShowLimitRequest] = useState(false)
-  const memberLimitTarget =
-    isMemberLimitExceeded && memberLimitRequest.isSuccess && memberLimitRequest.data.enabled
-      ? memberLimitRequest.data.entries.find((entry) => entry.state === 'requestable')
+  const creditLimitTarget =
+    creditLimitKind && creditLimitRequest.isSuccess && creditLimitRequest.data.enabled
+      ? creditLimitRequest.data.entries.find((entry) => entry.state === 'requestable')
       : undefined
 
-  if (showLimitRequest && !memberLimitTarget) {
+  if (showLimitRequest && !creditLimitTarget) {
     setShowLimitRequest(false)
   }
 
@@ -281,12 +291,14 @@ export const Panel = memo(function Panel() {
     if (isUsageGateLoading) return
 
     if (usageExceeded) {
-      if (usageLimitScope === 'member' && memberLimitTarget) {
-        if (memberLimitTarget.pendingRequestId) {
+      if (creditLimitTarget) {
+        if (creditLimitTarget.pendingRequestByAnother) {
+          toast.error(REQUESTED_BY_ANOTHER_ADMIN)
+        } else if (creditLimitTarget.pendingRequestId) {
           router.push(
             getMyAccessRequestHref(
               { kind: 'workspace', workspaceId },
-              memberLimitTarget.pendingRequestId
+              creditLimitTarget.pendingRequestId
             )
           )
         } else {
@@ -329,6 +341,9 @@ export const Panel = memo(function Panel() {
   const currentWorkflow = activeWorkflowId ? workflows[activeWorkflowId] : null
   const workflowLocked = isWorkflowEffectivelyLocked(currentWorkflow, folders)
   const canMutateWorkflow = userPermissions.canEdit && !workflowLocked
+  const isInLockedFolder = Boolean(
+    currentWorkflow && !canDuplicateAny([currentWorkflow], [], folders)
+  )
   const { isSnapshotView } = useCurrentWorkflow()
 
   const {
@@ -342,9 +357,13 @@ export const Panel = memo(function Panel() {
   const copilotDraftWorkflowId = activeWorkflowId ?? scopedWorkflowId ?? undefined
   const copilotDraftScopeKey = copilotDraftKey(workspaceId, copilotDraftWorkflowId, copilotChatId)
 
-  const { data: copilotChatList = EMPTY_COPILOT_CHATS } = useCopilotChats(
-    isCopilotTabAvailable ? (activeWorkflowId ?? undefined) : undefined
-  )
+  const {
+    data: copilotChatsRead,
+    isLoading: isCopilotChatListLoading,
+    isLoadingError: isCopilotChatListFailed,
+    refetch: refetchCopilotChatList,
+  } = useCopilotChats(isCopilotTabAvailable ? (activeWorkflowId ?? undefined) : undefined)
+  const copilotChatList = copilotChatsRead ?? EMPTY_COPILOT_CHATS
   const [isCopilotHistoryOpen, setIsCopilotHistoryOpen] = useState(false)
 
   const copilotChatTitle = useMemo(
@@ -359,29 +378,6 @@ export const Panel = memo(function Panel() {
     queryClient.invalidateQueries({ queryKey: copilotChatsKeys.list(activeWorkflowId) })
   }, [activeWorkflowId, queryClient])
 
-  // Auto-select most recent on first list arrival per workflow, and drop a
-  // selection that no longer matches anything in the current list (e.g. the
-  // chat was deleted in another tab).
-  const autoSelectAttemptedForRef = useRef<Set<string> | null>(null)
-  const autoSelectAttemptedFor = (autoSelectAttemptedForRef.current ??= new Set())
-  useEffect(() => {
-    // The list query is skipped when the tab is unavailable, so an empty list
-    // there means "not fetched", not "deleted elsewhere" — clearing on it would
-    // discard the selection and latch the ref against ever restoring it.
-    if (!activeWorkflowId || !isCopilotTabAvailable) return
-
-    if (copilotChatId && !copilotChatList.find((c) => c.id === copilotChatId)) {
-      setCopilotChatId(undefined)
-      return
-    }
-
-    if (copilotChatId) return
-    if (autoSelectAttemptedFor.has(activeWorkflowId)) return
-    if (copilotChatList.length === 0) return
-    autoSelectAttemptedFor.add(activeWorkflowId)
-    setCopilotChatId(copilotChatList[0].id)
-  }, [copilotChatList, copilotChatId, activeWorkflowId, isCopilotTabAvailable, setCopilotChatId])
-
   useEffect(() => {
     posthogRef.current = posthog
   }, [posthog])
@@ -394,6 +390,48 @@ export const Panel = memo(function Panel() {
     [setCopilotChatId]
   )
 
+  const {
+    messages: copilotMessages,
+    retryChatHistory: retryCopilotChatHistory,
+    error: copilotError,
+    isSending: copilotIsSending,
+    sendMessage: copilotSendMessage,
+    stopGeneration: copilotStopGeneration,
+    resolvedChatId: copilotResolvedChatId,
+    messageQueue: copilotMessageQueue,
+    removeFromQueue: copilotRemoveFromQueue,
+    sendNow: copilotSendNow,
+    editQueuedMessage: copilotEditQueuedMessage,
+    cancelQueueEdit: copilotCancelQueueEdit,
+    editingQueuedId: copilotEditingQueuedId,
+    dispatchingHeadId: copilotDispatchingHeadId,
+  } = useChat(
+    workspaceId,
+    copilotChatId,
+    getWorkflowCopilotUseChatOptions({
+      workflowId: activeWorkflowId || undefined,
+      onTitleUpdate: loadCopilotChats,
+      onRequestStarted: ({ requestId, userMessageId }) => {
+        captureEvent(posthogRef.current, 'task_request_started', {
+          workspace_id: workspaceId,
+          view: 'copilot',
+          request_id: requestId,
+          user_message_id: userMessageId,
+        })
+      },
+    })
+  )
+  useChatErrorToast({ error: copilotError })
+
+  const { listChat, skipAutoSelect } = useCopilotChatSync({
+    workflowId: activeWorkflowId ?? undefined,
+    enabled: isCopilotTabAvailable,
+    chats: copilotChatsRead,
+    chatId: copilotChatId,
+    resolvedChatId: copilotResolvedChatId,
+    setChatId: setCopilotChatId,
+  })
+
   const { mutate: deleteCopilotChat, isPending: isDeletingCopilotChat } = useDeleteCopilotChat()
   const handleCopilotDeleteChat = useCallback(
     (chatId: string) => {
@@ -401,7 +439,7 @@ export const Panel = memo(function Panel() {
       // Auto-select must not reopen it from the list while the delete is in flight.
       const wasOpen = copilotChatId === chatId
       if (wasOpen) {
-        if (activeWorkflowId) autoSelectAttemptedFor.add(activeWorkflowId)
+        skipAutoSelect()
         setCopilotChatId(undefined)
       }
       deleteCopilotChat(
@@ -422,7 +460,7 @@ export const Panel = memo(function Panel() {
     },
     [
       activeWorkflowId,
-      autoSelectAttemptedFor,
+      skipAutoSelect,
       copilotChatId,
       copilotDraftWorkflowId,
       deleteCopilotChat,
@@ -432,108 +470,19 @@ export const Panel = memo(function Panel() {
     ]
   )
 
-  const handleCopilotToolResult = useCallback(
-    (toolName: string, success: boolean, _output: unknown) => {
-      if (toolName !== 'edit_workflow' || !success) return
-      const workflowId = activeWorkflowId || useWorkflowRegistry.getState().activeWorkflowId
-      if (!workflowId) return
-
-      const baselineWorkflow = captureBaselineSnapshot(workflowId)
-
-      requestJson(getWorkflowNormalizedStateContract, { params: { id: workflowId } })
-        .then((freshState) => {
-          const diffStore = useWorkflowDiffStore.getState()
-          return diffStore.setProposedChanges(freshState as WorkflowState, undefined, {
-            baselineWorkflow,
-            skipPersist: true,
-          })
-        })
-        .catch((err) => {
-          logger.error('Failed to fetch/apply edit_workflow state', {
-            error: toError(err).message,
-            workflowId,
-          })
-        })
-    },
-    [activeWorkflowId]
-  )
-
-  const {
-    messages: copilotMessages,
-    isSending: copilotIsSending,
-    isReconnecting: copilotIsReconnecting,
-    sendMessage: copilotSendMessage,
-    stopGeneration: copilotStopGeneration,
-    resolvedChatId: copilotResolvedChatId,
-    messageQueue: copilotMessageQueue,
-    removeFromQueue: copilotRemoveFromQueue,
-    sendNow: copilotSendNow,
-    editQueuedMessage: copilotEditQueuedMessage,
-    cancelQueueEdit: copilotCancelQueueEdit,
-    editingQueuedId: copilotEditingQueuedId,
-    dispatchingHeadId: copilotDispatchingHeadId,
-  } = useChat(
-    workspaceId,
-    copilotChatId,
-    getWorkflowCopilotUseChatOptions({
-      workflowId: activeWorkflowId || undefined,
-      onTitleUpdate: loadCopilotChats,
-      onToolResult: handleCopilotToolResult,
-      onRequestStarted: ({ requestId, userMessageId }) => {
-        captureEvent(posthogRef.current, 'task_request_started', {
-          workspace_id: workspaceId,
-          view: 'copilot',
-          request_id: requestId,
-          user_message_id: userMessageId,
-        })
-      },
-    })
-  )
-
   const handleCopilotNewChat = useCallback(() => {
     if (!activeWorkflowId || !workspaceId) return
     requestJson(createWorkflowCopilotChatContract, {
       body: { workspaceId, workflowId: activeWorkflowId },
     })
       .then((data) => {
-        // Seed the new chat into the list cache before selecting it. Without this, the
-        // auto-select effect sees a selected id that isn't in the (still-stale) list and
-        // deselects it, which leaves the panel detached from the freshly created row.
-        queryClient.setQueryData<CopilotChatListItem[]>(
-          copilotChatsKeys.list(activeWorkflowId),
-          (prev) => [
-            {
-              id: data.id,
-              title: null,
-              workflowId: activeWorkflowId,
-              updatedAt: new Date().toISOString(),
-              activeStreamId: null,
-            },
-            ...(prev ?? []),
-          ]
-        )
+        listChat(data.id)
         setCopilotChatId(data.id)
-        loadCopilotChats()
       })
       .catch((err) => {
         logger.error('Failed to create copilot chat', { error: toError(err).message })
       })
-  }, [activeWorkflowId, workspaceId, loadCopilotChats, setCopilotChatId, queryClient])
-
-  const prevResolvedRef = useRef<string | undefined>(undefined)
-  useEffect(() => {
-    if (
-      copilotResolvedChatId &&
-      copilotResolvedChatId !== prevResolvedRef.current &&
-      !copilotChatId
-    ) {
-      prevResolvedRef.current = copilotResolvedChatId
-      setCopilotChatId(copilotResolvedChatId)
-      loadCopilotChats()
-    } else {
-      prevResolvedRef.current = copilotResolvedChatId
-    }
-  }, [copilotResolvedChatId, copilotChatId, loadCopilotChats, setCopilotChatId])
+  }, [activeWorkflowId, workspaceId, listChat, setCopilotChatId])
 
   useEffect(() => {
     copilotPanelIdleRef.current = !copilotIsSending && copilotMessages.length === 0
@@ -708,6 +657,7 @@ export const Panel = memo(function Panel() {
       logger.info('Workflow exported as JSON')
     } catch (error) {
       logger.error('Failed to export workflow as JSON:', error)
+      toast.error('Failed to export workflow')
     } finally {
       setIsExporting(false)
       setIsMenuOpen(false)
@@ -757,6 +707,9 @@ export const Panel = memo(function Panel() {
       }
     } catch (error) {
       logger.error('Error duplicating workflow:', error)
+      toast.error(`Failed to duplicate "${sourceWorkflow.name}"`, {
+        description: getErrorMessage(error, 'Try again.'),
+      })
     } finally {
       setIsDuplicating(false)
       setIsMenuOpen(false)
@@ -775,9 +728,7 @@ export const Panel = memo(function Panel() {
   }, [collaborativeBatchToggleLocked])
 
   const canRun = userPermissions.canRead
-  const isLoadingPermissions = userPermissions.isLoading
-  const isButtonDisabled =
-    !isExecuting && (isUsageGateLoading || (!canRun && !isLoadingPermissions))
+  const isButtonDisabled = !isExecuting && (isUsageGateLoading || !canRun)
 
   /**
    * Register global keyboard shortcuts using the central commands registry.
@@ -831,11 +782,11 @@ export const Panel = memo(function Panel() {
           Workflow
         </Chip>
       </div>
-      {showLimitRequest && memberLimitTarget && (
+      {showLimitRequest && creditLimitTarget && (
         <RequestAccessModal
           scope={{ kind: 'workspace', workspaceId }}
-          target={memberLimitTarget.target}
-          label={memberLimitTarget.label}
+          target={creditLimitTarget.target}
+          label={creditLimitTarget.label}
           onClose={() => setShowLimitRequest(false)}
         />
       )}
@@ -850,7 +801,7 @@ export const Panel = memo(function Panel() {
       >
         <div
           className={cn(
-            'flex h-full flex-col border-[var(--border)] border-l pt-3.5 max-md:pt-1',
+            'flex h-full flex-col border-l border-[var(--border)] pt-3.5 max-md:pt-1',
             isSearchingEditor && 'max-md:pt-0'
           )}
         >
@@ -860,7 +811,7 @@ export const Panel = memo(function Panel() {
               isSearchingEditor && 'max-md:hidden'
             )}
           >
-            <span className='text-[var(--text-body)] text-sm'>Workflow</span>
+            <span className='text-sm text-[var(--text-body)]'>Workflow</span>
             <Button
               variant='ghost'
               size='icon'
@@ -937,7 +888,11 @@ export const Panel = memo(function Panel() {
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={handleDuplicateWorkflow}
-                    disabled={!userPermissions.canEdit || isDuplicating}
+                    disabled={!userPermissions.canEdit || isDuplicating || isInLockedFolder}
+                    title={
+                      isInLockedFolder ? 'Unlock the containing folder to duplicate' : undefined
+                    }
+                    className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-default'
                   >
                     <Duplicate />
                     Duplicate workflow
@@ -1074,7 +1029,7 @@ export const Panel = memo(function Panel() {
               >
                 {/* Copilot Header */}
                 <div className='mx-[-1px] flex shrink-0 items-center justify-between gap-2 border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
-                  <h2 className='min-w-0 flex-1 truncate text-[var(--text-primary)] text-sm'>
+                  <h2 className='min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]'>
                     {copilotChatTitle || 'New Chat'}
                   </h2>
                   <div className='flex items-center gap-2'>
@@ -1104,8 +1059,15 @@ export const Panel = memo(function Panel() {
                         sideOffset={8}
                         className='max-h-[280px] w-[220px]'
                       >
-                        {copilotChatList.length === 0 ? (
-                          <DropdownMenuItem disabled>No chats yet</DropdownMenuItem>
+                        {isCopilotChatListLoading ? (
+                          <DropdownMenuItem disabled>Loading chats…</DropdownMenuItem>
+                        ) : copilotChatList.length === 0 ? (
+                          <SectionPlaceholder
+                            noun='chats'
+                            failed={isCopilotChatListFailed}
+                            onRetry={refetchCopilotChatList}
+                            inMenu
+                          />
                         ) : (
                           <>
                             <DropdownMenuLabel>Recent</DropdownMenuLabel>
@@ -1144,7 +1106,7 @@ export const Panel = memo(function Panel() {
                   workspaceId={workspaceId}
                   messages={copilotMessages}
                   isSending={copilotIsSending}
-                  isReconnecting={copilotIsReconnecting}
+                  onRetryLoad={retryCopilotChatHistory}
                   onSubmit={handleCopilotSubmit}
                   onStopGeneration={handleCopilotStopGeneration}
                   messageQueue={copilotMessageQueue}

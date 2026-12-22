@@ -60,13 +60,13 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { GET as discoverOrganization } from '@/app/api/v2/organizations/[organizationId]/access-requests/discovery/route'
 import { GET as listMyOrganization } from '@/app/api/v2/organizations/[organizationId]/access-requests/mine/route'
 import {
-  POST as createOrganization,
   GET as listOrganization,
+  POST as createOrganization,
 } from '@/app/api/v2/organizations/[organizationId]/access-requests/route'
 import { GET as discoverWorkspace } from '@/app/api/v2/workspaces/[workspaceId]/access-requests/discovery/route'
 import {
-  POST as createWorkspace,
   GET as listWorkspace,
+  POST as createWorkspace,
 } from '@/app/api/v2/workspaces/[workspaceId]/access-requests/route'
 
 const principal = {
@@ -94,6 +94,9 @@ const record: AccessRequestRecord = {
   decidedAt: null,
   groupName: 'Engineering',
   requester: { id: principal.userId, name: 'Caller', email: 'caller@example.com' },
+  filedBy: null,
+  decidedBy: null,
+  context: null,
 }
 const entry: AccessRequestDiscoveryEntry = {
   target,
@@ -101,6 +104,7 @@ const entry: AccessRequestDiscoveryEntry = {
   state: 'requestable',
   reason: null,
   pendingRequestId: null,
+  pendingRequestByAnother: false,
 }
 
 interface RouteCase {

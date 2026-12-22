@@ -221,6 +221,7 @@ vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScop
 
 vi.mock('@/lib/mothership/chat-status', () => mothershipChatStatusMock)
 
+import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { handleUnifiedChatPost } from './post'
@@ -367,6 +368,9 @@ describe('handleUnifiedChatPost', () => {
       expect.objectContaining({ organizationId: 'org-1', mode: 'agent' })
     )
     expect(getEffectiveEnvironmentSnapshot).not.toHaveBeenCalled()
+    expect(loadCopilotSearchIntegrations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ organizationId: 'org-1', actionAccountScope: 'workspace' })
+    )
   })
 
   it.each([
@@ -418,6 +422,9 @@ describe('handleUnifiedChatPost', () => {
     })
     expect(buildCopilotRequestPayload).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: 'org-1', mode: 'assistant', contexts: [] })
+    )
+    expect(loadCopilotSearchIntegrations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ organizationId: 'org-1', actionAccountScope: 'organization' })
     )
     expect(createSSEStream).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1098,6 +1105,7 @@ describe('handleUnifiedChatPost', () => {
       'table-1',
       'ws-1',
       'user-1',
+      true,
       'chat-1',
       'qualified-view',
       currentView
@@ -1168,12 +1176,14 @@ describe('handleUnifiedChatPost', () => {
         },
       ],
       'user-1',
+      true,
       'Explain these selections',
       'ws-1',
       'chat-1',
       expect.any(ResolvedSecretTraceRegistry),
       undefined,
-      'agent'
+      'agent',
+      false
     )
   })
 
@@ -1796,7 +1806,9 @@ describe('handleUnifiedChatPost copilot.use capability gate', () => {
 
     expect(response.status).toBe(403)
     await expect(response.json()).resolves.toEqual(REFUSAL_BODY)
-    expect(resolvePermissionGroupConfig).toHaveBeenCalledWith('user-1', 'ws-1', undefined)
+    expect(resolvePermissionGroupConfig).toHaveBeenCalledWith('user-1', 'ws-1', undefined, {
+      grants: true,
+    })
     expect(createSSEStream).not.toHaveBeenCalled()
   })
 

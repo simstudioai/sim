@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdConfirmUserCompromisedResponse,
   MicrosoftAdUserRiskParams,
@@ -19,6 +20,7 @@ export const confirmUserCompromisedTool: ToolConfig<
   oauth: {
     required: true,
     provider: 'microsoft-ad',
+    requiredScopes: ['IdentityRiskyUser.ReadWrite.All'],
   },
   params: {
     accessToken: {
@@ -35,7 +37,7 @@ export const confirmUserCompromisedTool: ToolConfig<
     },
   },
   request: {
-    url: 'https://graph.microsoft.com/v1.0/identityProtection/riskyUsers/confirmCompromised',
+    url: () => microsoftGraphUrl('/v1.0/identityProtection/riskyUsers/confirmCompromised'),
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

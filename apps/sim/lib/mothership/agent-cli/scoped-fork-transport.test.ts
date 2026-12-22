@@ -23,6 +23,7 @@ vi.mock('@/ee/workspace-forking/lib/lineage/lineage', () => workspaceForkingLine
 import { copilotRequestPrincipal } from '@/lib/api/server/routes/copilot-request'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { defineForkUseCase } from '@/ee/workspace-forking/application/authorized-fork-use-case'
 import { forkOperations } from '@/ee/workspace-forking/application/operations'
 
@@ -41,6 +42,7 @@ const transport = createScopedCliTransport(endpoint, {
   userId: 'actor',
   workspaceId,
   chatId: 'chat',
+  secretAuthority: NO_SECRET_AUTHORITY,
 })
 
 beforeEach(() => {

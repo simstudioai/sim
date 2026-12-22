@@ -2,33 +2,40 @@ import {
   PERMISSION_GROUP_FIELDS,
   type PermissionGroupConfig,
   type PermissionGroupConfigKey,
+  type PermissionGroupFields,
   type PlatformFeatureMeta,
 } from '@/lib/permission-groups/fields'
 
+/** The boolean keys that withhold access; a grant is boolean too, but means the opposite. */
 export type BooleanPermissionGroupConfigKey = {
-  [Key in keyof PermissionGroupConfig]: PermissionGroupConfig[Key] extends boolean ? Key : never
-}[keyof PermissionGroupConfig]
+  [
+    Key in PermissionGroupConfigKey
+  ]: PermissionGroupFields[Key]['kind'] extends 'boolean-restriction' ? Key : never
+}[PermissionGroupConfigKey]
 
 export interface PermissionGroupPlatformFeature extends PlatformFeatureMeta {
   configKey: BooleanPermissionGroupConfigKey
 }
 
 /**
- * The note a group editor shows beside an organization-scoped row.
- *
- * One sentence, in one place, so the editor and any other surface that has to
- * explain the row say the same thing.
+ * The config that decides which pages open. A group that withholds API keys still leaves a person
+ * the page when they have keys of their own to manage.
  */
-export const ORGANIZATION_SCOPED_FEATURE_NOTE = "Set in the organization's default group."
+export function pageAccessConfig<
+  Config extends Partial<Pick<PermissionGroupConfig, 'hideApiKeysTab'>> | null | undefined,
+>(config: Config, managesPersonalApiKeys: boolean): Config {
+  return config?.hideApiKeysTab && managesPersonalApiKeys
+    ? { ...config, hideApiKeysTab: false }
+    : config
+}
 
 /**
  * Whether a group editor can decide this key at all.
  *
  * An `organization`-scoped key is read from the organization's default group, so
- * on any other group the checkbox writes a value nothing will ever read. The
- * editor renders those rows inert and every bulk action skips them, both from
- * this one predicate — a second copy is how the row and the "Select All" it sits
- * under would come to disagree.
+ * on any other group a value set there would never be read. The editor leaves
+ * those rows out of every other group, and so out of every bulk action, from
+ * this one predicate.
  */
 export function isFeatureInertForGroup(
   feature: PermissionGroupPlatformFeature,
@@ -53,6 +60,7 @@ export const PLATFORM_CATEGORY_ORDER: readonly string[] = [
   'Logs',
   'Collaboration',
   'Credentials & Access',
+  'Privacy',
 ] as const
 
 const FIELD_ENTRIES = Object.entries(PERMISSION_GROUP_FIELDS) as Array<

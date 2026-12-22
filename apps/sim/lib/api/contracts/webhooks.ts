@@ -13,14 +13,16 @@ const webhooksByBlockQuerySchema = z.object({
 
 const webhookProviderConfigSchema = z.record(z.string(), z.unknown())
 
-const webhookDataSchema = z
-  .object({
-    id: z.string(),
-    path: z.string().optional(),
-    providerConfig: webhookProviderConfigSchema.optional(),
-    isActive: z.boolean().optional(),
-  })
-  .passthrough()
+const webhookDataSchema = z.object({
+  id: z.string(),
+  blockId: z.string().nullable().optional(),
+  provider: z.string().nullable().optional(),
+  /** Absent for providers that route by `routingKey`. */
+  path: z.string().optional(),
+  /** The trigger's settings. Its keys, tokens and signing secrets are never returned. */
+  providerConfig: webhookProviderConfigSchema.optional(),
+  isActive: z.boolean().optional(),
+})
 
 export type WebhookData = z.output<typeof webhookDataSchema>
 
@@ -33,16 +35,6 @@ const webhookListItemSchema = z.object({
     })
     .optional(),
 })
-
-const webhookUpsertBodySchema = z
-  .object({
-    workflowId: z.string().optional(),
-    path: z.string().optional(),
-    provider: z.string().optional(),
-    providerConfig: webhookProviderConfigSchema.optional(),
-    blockId: z.string().optional(),
-  })
-  .strict()
 
 const webhookIdParamsSchema = z.object({
   id: z.string().min(1),
@@ -151,20 +143,12 @@ const listWebhooksResponseSchema = z.object({
   webhooks: z.array(webhookListItemSchema),
 })
 
-const upsertWebhookResponseSchema = z.object({
-  webhook: webhookDataSchema,
-})
-
 const getWebhookResponseSchema = z.object({
   webhook: webhookListItemSchema,
 })
 
 const updateWebhookResponseSchema = z.object({
   webhook: webhookDataSchema,
-})
-
-const deleteWebhookResponseSchema = z.object({
-  success: z.literal(true),
 })
 
 const webhookPollingResponseSchema = z
@@ -200,16 +184,6 @@ export const listWebhooksContract = defineRouteContract({
   },
 })
 
-export const upsertWebhookContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/webhooks',
-  body: webhookUpsertBodySchema,
-  response: {
-    mode: 'json',
-    schema: upsertWebhookResponseSchema,
-  },
-})
-
 export const getWebhookContract = defineRouteContract({
   method: 'GET',
   path: '/api/webhooks/[id]',
@@ -228,16 +202,6 @@ export const updateWebhookContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: updateWebhookResponseSchema,
-  },
-})
-
-export const deleteWebhookContract = defineRouteContract({
-  method: 'DELETE',
-  path: '/api/webhooks/[id]',
-  params: webhookIdParamsSchema,
-  response: {
-    mode: 'json',
-    schema: deleteWebhookResponseSchema,
   },
 })
 

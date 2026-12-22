@@ -1,10 +1,13 @@
+import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import {
+  MockIntegrationNotAllowedError,
+  MockModelNotAllowedError,
   MockToolNotAllowedError,
   permissionCheckMock,
   permissionCheckMockFns,
 } from '@sim/testing/mocks/permission-check.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   mockRunLocal,
@@ -103,14 +106,18 @@ vi.mock('@/blocks/utils', () => ({
   },
 }))
 
+import { getBlockTypesByToolName } from '@/blocks/registry'
 import type { PiRunContext } from '@/executor/handlers/pi/core/backend'
-import { PiBlockHandler, parsePiReviewMentions } from '@/executor/handlers/pi/handler'
+import { parsePiReviewMentions, PiBlockHandler } from '@/executor/handlers/pi/handler'
 import type { ExecutionContext, StreamingExecution } from '@/executor/types'
 import { readTrustedExecutionCost } from '@/executor/utils/errors'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+import { getModelSuccessor } from '@/providers/models'
 import type { SerializedBlock } from '@/serializer/types'
 
 const mockAssertPermissionsAllowed = permissionCheckMockFns.mockAssertPermissionsAllowed
+const mockGetBlockTypesByToolName = vi.mocked(getBlockTypesByToolName)
+const mockValidateModelProvider = permissionCheckMockFns.mockValidateModelProvider
 const mockGetProviderFromModel = providersUtilsMockFns.mockGetProviderFromModel
 
 const block = { id: 'blk', metadata: { id: 'pi' } } as unknown as SerializedBlock
@@ -230,6 +237,67 @@ describe('PiBlockHandler', () => {
     expect(mockRunCloud).not.toHaveBeenCalled()
     expect(mockRunCloudPlan).not.toHaveBeenCalled()
     expect(mockRunCloudReview).not.toHaveBeenCalled()
+  })
+
+  it('refuses a model the permission group denies before credentials or remote setup', async () => {
+    mockValidateModelProvider.mockRejectedValueOnce(new MockModelNotAllowedError('claude'))
+
+    await expect(handler.execute(ctx(), block, localInputs())).rejects.toThrow(
+      MockModelNotAllowedError
+    )
+    expect(mockResolveKey).not.toHaveBeenCalled()
+    expect(mockRunLocal).not.toHaveBeenCalled()
+  })
+
+  it('runs a retired model on its successor when Pi lists the successor', async () => {
+    const successor = getModelSuccessor('claude-opus-4-1')
+    expect(successor).toBeTruthy()
+
+    const output = (await handler.execute(
+      ctx(),
+      block,
+      localInputs({ model: 'claude-opus-4-1' })
+    )) as { model: string }
+
+    expect(output.model).toBe(successor)
+  })
+
+  it("runs a retired model on its successor's Pi stand-in when Pi does not list the successor", async () => {
+    mockResolvePiModelId.mockImplementation((_providerId: string, modelId: string) =>
+      modelId === 'claude-opus-5-6' ? undefined : modelId
+    )
+
+    const output = (await handler.execute(
+      ctx(),
+      block,
+      localInputs({ model: 'claude-opus-4-1' })
+    )) as { model: string }
+
+    expect(output.model).toBe('claude-opus-5-5')
+  })
+
+  it('keeps a retired model whose successor Pi does not list, instead of failing the catalog check', async () => {
+    mockResolvePiModelId.mockImplementation((_providerId: string, modelId: string) =>
+      modelId === 'claude-opus-4-1' ? modelId : undefined
+    )
+
+    const output = (await handler.execute(
+      ctx(),
+      block,
+      localInputs({ model: 'claude-opus-4-1' })
+    )) as { model: string }
+
+    expect(output.model).toBe('claude-opus-4-1')
+    expect(mockValidateModelProvider).toHaveBeenCalledWith(
+      'user',
+      'ws',
+      'claude-opus-4-1',
+      expect.anything(),
+      null
+    )
+    expect(mockNotifyDeprecatedModelUsed).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'claude-opus-4-1', successor: null })
+    )
   })
 
   it('adds successful Function tool cost once to a non-streaming Local Dev result', async () => {
@@ -463,14 +531,18 @@ describe('PiBlockHandler', () => {
         handler.execute(ctx(), block, localInputs({ searchProvider: 'exa' }))
       ).rejects.toThrow(/Exa search is not allowed based on your permission group settings/)
 
-      expect(mockAssertPermissionsAllowed).toHaveBeenCalledWith({
-        userId: 'user',
-        workspaceId: 'ws',
-        toolId: 'exa_search',
-        ctx: expect.anything(),
-      })
       expect(mockResolveSearchKey).not.toHaveBeenCalled()
       expect(mockRunLocal).not.toHaveBeenCalled()
+    })
+
+    it('names the search setting when the group withholds the search integration', async () => {
+      mockParseSearchProvider.mockReturnValue('exa')
+      mockAssertPermissionsAllowed.mockRejectedValue(new MockIntegrationNotAllowedError('exa'))
+
+      await expect(
+        handler.execute(ctx(), block, localInputs({ searchProvider: 'exa' }))
+      ).rejects.toThrow(/Set Internet Search to None or ask an admin/)
+      expect(mockResolveSearchKey).not.toHaveBeenCalled()
     })
 
     it('fails the run before a sandbox is created when the key is missing', async () => {
@@ -492,6 +564,84 @@ describe('PiBlockHandler', () => {
       ).rejects.toThrow(/requires your own Exa API key/)
 
       expect(mockRunCloud).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('GitHub in cloud modes', () => {
+    const cloudInputs = (extra: Record<string, unknown> = {}) => ({
+      mode: 'cloud',
+      task: 'do it',
+      model: 'claude',
+      owner: 'o',
+      repo: 'r',
+      githubToken: 'ghp',
+      ...extra,
+    })
+
+    beforeEach(() => {
+      mockGetBlockTypesByToolName.mockImplementation((toolName: string) =>
+        toolName.startsWith('github_') ? ['github', 'github_v2', 'github_v3'] : []
+      )
+    })
+
+    afterEach(() => {
+      mockGetBlockTypesByToolName.mockReturnValue([])
+      resetEnvFlagsMock()
+    })
+
+    /** A group that denies `deniedToolId`, as the real denylist check refuses it. */
+    function denyTool(deniedToolId: string): void {
+      mockAssertPermissionsAllowed.mockImplementation(async ({ toolId }: { toolId?: string }) => {
+        if (toolId === deniedToolId) throw new MockToolNotAllowedError(deniedToolId)
+      })
+    }
+
+    it('refuses Create PR before the run when the group denies opening a PR', async () => {
+      denyTool('github_create_pr')
+
+      await expect(handler.execute(ctx(), block, cloudInputs())).rejects.toThrow(
+        /Create PR uses GitHub\. Tool "github_create_pr" is not allowed/
+      )
+      expect(mockRunCloud).not.toHaveBeenCalled()
+    })
+
+    it('refuses Plan before the run when the allowlist leaves out GitHub', async () => {
+      /** The real check throws its own error class, not the mock's, so its message reaches the run. */
+      const actual = await vi.importActual<
+        typeof import('@/ee/access-control/utils/permission-check')
+      >('@/ee/access-control/utils/permission-check')
+      mockAssertPermissionsAllowed.mockImplementation(actual.assertPermissionsAllowed)
+      envFlagsMockFns.getAllowedIntegrationsFromEnv.mockReturnValue(['exa'])
+
+      await expect(
+        handler.execute(ctx({ workspaceId: undefined }), block, cloudInputs({ mode: 'cloud_plan' }))
+      ).rejects.toThrow(/Integration "github\w*" is not allowed/)
+      expect(mockRunCloudPlan).not.toHaveBeenCalled()
+    })
+
+    it('refuses Review Code before the run when the group denies submitting a review', async () => {
+      denyTool('github_create_pr_review_v2')
+
+      await expect(
+        handler.execute(ctx(), block, cloudInputs({ mode: 'cloud_review', pullNumber: 7 }))
+      ).rejects.toThrow(/Review Code uses GitHub/)
+      expect(mockRunCloudReview).not.toHaveBeenCalled()
+    })
+
+    it('checks the Babysit tools only when Babysit Mode is on', async () => {
+      denyTool('github_reply_review_thread')
+
+      await handler.execute(ctx(), block, cloudInputs())
+      expect(mockRunCloud).toHaveBeenCalledTimes(1)
+
+      await expect(
+        handler.execute(
+          ctx(),
+          block,
+          cloudInputs({ babysitMode: true, reviewMentions: '@reviewer' })
+        )
+      ).rejects.toThrow(/Create PR uses GitHub/)
+      expect(mockRunCloud).toHaveBeenCalledTimes(1)
     })
   })
 

@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import {
+  auditLog,
   type DataRetentionSettings,
   meeting,
   meetingSegment,
@@ -11,6 +12,7 @@ import {
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
+import { expect, vi } from 'vitest'
 import { OUTBOX_HANDLER_GROUPS } from '@/lib/core/outbox/handlers'
 import { type OutboxHandlerRegistry, processOutboxEventById } from '@/lib/core/outbox/service'
 
@@ -56,7 +58,9 @@ export async function addMember(
 /** Removes everything added, and whatever hangs off it. */
 export async function removeFixtures(): Promise<void> {
   await db.delete(organization).where(inArray(organization.id, organizations.splice(0)))
-  await db.delete(user).where(inArray(user.id, users.splice(0)))
+  const added = users.splice(0)
+  await db.delete(auditLog).where(inArray(auditLog.actorId, added))
+  await db.delete(user).where(inArray(user.id, added))
 }
 
 export async function addMeeting(
@@ -105,6 +109,19 @@ export const backdate = (id: string, values: Partial<typeof meeting.$inferInsert
   db.update(meeting).set(values).where(eq(meeting.id, id))
 
 export const lineCount = (id: string) => db.$count(meetingSegment, eq(meetingSegment.meetingId, id))
+
+/** Waits until a query in this database, one that starts so, is held up by another's lock. */
+export const waitForBlockedQuery = (start = '') =>
+  vi.waitFor(
+    async () => {
+      const [{ waiting }] = await db.execute<{ waiting: number }>(
+        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock' AND starts_with(query, ${start})`
+      )
+      expect(waiting).toBeGreaterThan(0)
+    },
+    { timeout: 10_000 }
+  )
 
 /** The outbox events of one type whose payload has this value. */
 export const outboxEvents = (eventType: string, key: string, value: string) =>

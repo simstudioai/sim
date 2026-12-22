@@ -8,8 +8,8 @@ import {
 import { createLogger } from '@sim/logger'
 import {
   getTransientDatabaseFailure,
-  type TransientDatabaseFailureClass,
   toError,
+  type TransientDatabaseFailureClass,
 } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { randomInt } from '@sim/utils/random'
@@ -68,9 +68,9 @@ import {
   CONNECTOR_AUTO_DISABLED_ERROR,
   CONNECTOR_FAILURE_BACKOFF_CAP_MINUTES,
   CONNECTOR_SYNC_MAX_DURATION_SECONDS,
+  connectorFailureBackoffMinutes,
   CREDENTIAL_REMOVED_SYNC_ERROR,
   CREDENTIAL_REVOKED_SYNC_ERROR,
-  connectorFailureBackoffMinutes,
   EGRESS_RETRY_DELAY_MS,
   MAX_CONSECUTIVE_FAILURES,
 } from '@/lib/knowledge/connectors/sync-limits'
@@ -80,12 +80,12 @@ import {
   buildSyncUnscheduledUpdate,
   createContentSyncLease,
   holdsSyncLockToken,
-  LOCKABLE_CONNECTOR_STATUSES,
   leaseTransaction,
+  LOCKABLE_CONNECTOR_STATUSES,
   RUNNABLE_CONNECTOR_STATUSES,
+  stillHoldsSyncLock,
   SyncLockLostException,
   type SyncRunLease,
-  stillHoldsSyncLock,
 } from '@/lib/knowledge/connectors/sync-lock'
 import {
   type KnowledgeBaseOwner,
@@ -93,9 +93,8 @@ import {
   restoreWorkspaceDocumentAcls,
 } from '@/lib/knowledge/connectors/sync-persistence'
 import {
-  ConnectorDeletedException,
-  ConnectorSyncCapacityError,
   checkSyncTargetPresence,
+  ConnectorDeletedException,
   countLiveConnectorDocuments,
   keepsRecordedDocCount,
   RETRY_WINDOW_DAYS,
@@ -106,8 +105,10 @@ import { hardDeleteDocuments } from '@/lib/knowledge/documents/service'
 import { getRetryAfterMs, isRateLimitError } from '@/lib/knowledge/documents/utils'
 import { getCredentialTerminalRefreshError } from '@/lib/oauth/credential-service'
 import { isCredentialRevocationError } from '@/lib/oauth/refresh-error-codes'
+import { isWorkspaceRetired } from '@/lib/workspaces/retirement/state'
 import { connectorHasAuthSource, connectorUsesCredential } from '@/connectors/auth'
 import { CONNECTOR_REGISTRY } from '@/connectors/registry.server'
+import { ConnectorSyncCapacityError } from '@/connectors/source-error'
 import type {
   ConnectorAuthConfig,
   ConnectorConfig,
@@ -1005,6 +1006,26 @@ export async function executeSync(
 
   if (!requiresConnectorIndexing(kbRows[0].isSearchIndex))
     return { ...result, skipReason: 'connector_not_syncable' }
+
+  /**
+   * Queued before its workspace retired; the cron selects none while it is retired. Its claim is
+   * released, not failed, so the connector syncs as it was once the workspace is restored.
+   */
+  if (kbRows[0].workspaceId && (await isWorkspaceRetired(kbRows[0].workspaceId))) {
+    logger.info('Skipping sync: workspace is retired', { connectorId })
+    if (options.dispatchToken) {
+      await db
+        .update(knowledgeConnector)
+        .set({ syncLockToken: null, syncLockLeaseAt: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(knowledgeConnector.id, connectorId),
+            eq(knowledgeConnector.syncLockToken, options.dispatchToken)
+          )
+        )
+    }
+    return { ...result, skipReason: 'connector_not_syncable' }
+  }
 
   const userId = kbRows[0].userId
   // Resolved once per sync and threaded into add/updateDocument so every synced

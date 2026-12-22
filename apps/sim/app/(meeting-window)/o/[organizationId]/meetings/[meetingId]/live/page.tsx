@@ -2,8 +2,8 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { SettingsNavigationProvider } from '@/components/settings/settings-navigation-provider'
+import { meetingParams } from '@/lib/api/contracts/meetings'
 import { getSession } from '@/lib/auth'
-import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
@@ -33,6 +33,7 @@ interface MeetingWindowPageProps {
  */
 export default async function MeetingWindowPage({ params }: MeetingWindowPageProps) {
   const { organizationId, meetingId } = await params
+  if (!meetingParams.shape.meetingId.safeParse(meetingId).success) notFound()
   const session = await getSession()
   if (!session?.user)
     redirect(
@@ -42,7 +43,7 @@ export default async function MeetingWindowPage({ params }: MeetingWindowPagePro
       })
     )
   const context = await getOrganizationSurfaceContext(organizationId, session.user.id)
-  if (!context || !(await isMeetingsEnabled(organizationId))) notFound()
+  if (!context?.meetingsAvailable) notFound()
   return (
     <OrganizationProvider context={context}>
       <SettingsNavigationProvider navigationTarget='_blank'>

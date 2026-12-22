@@ -28,6 +28,7 @@ import {
   storeInlineChatImage,
 } from '@/lib/mothership/chat/inline-image-storage'
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { loadActiveWorkspaceFileContext } from '@/lib/uploads/contexts/workspace/file-manager'
 import { MAX_TEXT_EXTRACTION_BYTES } from '@/lib/uploads/utils/file'
 import { WORKSPACE_FILES_DELEGATION_AUDIENCE } from '@/lib/workspace-files/application/authorization'
@@ -86,6 +87,7 @@ export const materializeInlineChatImage = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.chats.publish_image',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'copilot.use',
     contentDelivery: 'sourced',
@@ -162,9 +164,11 @@ export const materializeInlineChatImage = defineAuthorizedChatUseCase({
             'not_found',
             'Use the canonical workspace file ID in organization chat image tags.'
           )
+        const userIsActing = principalHoldsGrants(principal, context.userId)
         await resolveInvocationWorkspace(
           {
             userId: context.userId,
+            userIsActing,
             organizationId: context.organizationId,
             chatId: context.chatId,
           },
@@ -173,6 +177,7 @@ export const materializeInlineChatImage = defineAuthorizedChatUseCase({
         workspaceId = canonical.workspaceId
         filePrincipal = createCopilotChatFilePrincipal({
           userId: context.userId,
+          userIsActing,
           workspaceId,
           chatId: context.chatId,
         })
@@ -196,7 +201,7 @@ export const materializeInlineChatImage = defineAuthorizedChatUseCase({
 
 /** Converts authenticated server ingestion identity into the existing chat-scoped file delegation. */
 export function materializeStreamImage(
-  context: { userId: string; chatId: string } & (
+  context: { userId: string; userIsActing: boolean; chatId: string } & (
     | { workspaceId: string; organizationId?: never }
     | { organizationId: string; workspaceId?: never }
   ),
@@ -227,6 +232,7 @@ export function materializeStreamImage(
           )
         : createCopilotChatFilePrincipal({
             userId: context.userId,
+            userIsActing: context.userIsActing,
             chatId: context.chatId,
             workspaceId: context.workspaceId!,
           }),

@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   CleanedOutlookAutoReplies,
@@ -35,7 +36,7 @@ export const outlookGetAutoRepliesTool: ToolConfig<
   },
 
   request: {
-    url: () => 'https://graph.microsoft.com/v1.0/me/mailboxSettings/automaticRepliesSetting',
+    url: () => microsoftGraphUrl('/v1.0/me/mailboxSettings/automaticRepliesSetting'),
     method: 'GET',
     headers: (params) => outlookGraphHeaders(params.accessToken),
   },

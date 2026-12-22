@@ -20,8 +20,8 @@ import { isOrganizationSettingsSectionAvailable } from '@/components/settings/na
 import { isApiClientError } from '@/lib/api/client/errors'
 import type { PeopleImportBody, PeopleImportResult } from '@/lib/api/contracts/people'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { saveBlob } from '@/lib/uploads/client/download'
-import { countLabel } from '@/app/o/[organizationId]/people/count-label'
 import {
   IMPORT_SOURCES,
   type ImportSource,

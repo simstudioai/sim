@@ -217,8 +217,11 @@ describe('createWorkspaceInvitation', () => {
     'rejects inviting an organization %s who already inherits workspace access',
     async (role) => {
       queueTableRows(userTable, [{ id: 'user-2', email: 'member@example.com' }])
-      queueTableRows(member, [{ role: 'owner' }])
-      queueTableRows(member, [{ role }])
+      /** The inviter's and invitee's rows, locked in one statement. */
+      queueTableRows(member, [
+        { id: 'member-1', userId: 'user-1', role: 'owner' },
+        { id: 'member-2', userId: 'user-2', role: role },
+      ])
       mockGetUserOrganization.mockResolvedValueOnce({
         organizationId: 'org-1',
         memberId: 'member-2',
@@ -247,8 +250,10 @@ describe('createWorkspaceInvitation', () => {
     'preserves current membership after a concurrent demotion in ordinary %s invitations',
     async (membership) => {
       queueTableRows(userTable, [{ id: 'user-2' }])
-      queueTableRows(member, [{ role: 'member' }])
-      queueTableRows(member, [{ role: 'member' }])
+      queueTableRows(member, [
+        { id: 'member-1', userId: 'user-1', role: 'member' },
+        { id: 'member-2', userId: 'user-2', role: 'member' },
+      ])
       mockGetUserOrganization.mockResolvedValueOnce({
         organizationId: 'org-1',
         memberId: 'member-2',
@@ -268,7 +273,7 @@ describe('createWorkspaceInvitation', () => {
         mockGrantWorkspaceAccessDirectly.mock.invocationCallOrder[0]
       )
       expect(mockGrantWorkspaceAccessDirectly).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ userId: 'user-2', existingPermissionPolicy: 'preserve' })
+        expect.objectContaining({ userId: 'user-2', permission: 'write' })
       )
       expect(dbChainMockFns.update).not.toHaveBeenCalled()
       expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
@@ -278,8 +283,10 @@ describe('createWorkspaceInvitation', () => {
 
   it('reconciles workspace access when an inherited admin was demoted before the locked check', async () => {
     queueTableRows(userTable, [{ id: 'user-2' }])
-    queueTableRows(member, [{ role: 'member' }])
-    queueTableRows(member, [{ role: 'member' }])
+    queueTableRows(member, [
+      { id: 'member-1', userId: 'user-1', role: 'member' },
+      { id: 'member-2', userId: 'user-2', role: 'member' },
+    ])
     mockGetUserOrganization.mockResolvedValueOnce({
       organizationId: 'org-1',
       memberId: 'member-2',
@@ -433,7 +440,8 @@ describe('createWorkspaceInvitation', () => {
     ).rejects.toBe(refusal)
     expect(validateLockedWorkspace).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
-      expect.objectContaining({ id: 'ws-1', organizationId: 'org-1' })
+      expect.objectContaining({ id: 'ws-1', organizationId: 'org-1' }),
+      'invite'
     )
     expect(mockAcquireOrganizationMutationLock.mock.invocationCallOrder[0]).toBeLessThan(
       validateLockedWorkspace.mock.invocationCallOrder[0]
@@ -525,7 +533,10 @@ describe('createWorkspaceInvitation', () => {
         }
       }
     )
-    mockFindPendingOrganizationInvitation.mockResolvedValueOnce({ id: 'inv-existing' })
+    mockFindPendingOrganizationInvitation.mockResolvedValueOnce({
+      id: 'inv-existing',
+      expiresAt: new Date(Date.now() + 86_400_000),
+    })
 
     await createWorkspaceInvitation({
       context,
@@ -689,11 +700,12 @@ describe('prepareWorkspaceInvitationContext refusal ordering', () => {
 
     await expect(
       prepareWorkspaceInvitationContext({
+        inviterHoldsGrants: true,
         workspaceIds: ['ws-1'],
         inviterId: 'user-1',
         inviterName: 'Owner',
       })
     ).rejects.toThrow('Sending invitations is not available under your permission group')
-    expect(validateInvitationsAllowed).toHaveBeenCalledWith('user-1', 'ws-1')
+    expect(validateInvitationsAllowed).toHaveBeenCalledWith('user-1', true, 'ws-1')
   })
 })

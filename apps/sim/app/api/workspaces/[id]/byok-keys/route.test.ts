@@ -34,7 +34,7 @@ vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 import { GET, POST } from '@/app/api/workspaces/[id]/byok-keys/route'
 
 const mockGetSession = authMockFns.mockGetSession
-const { mockGetUserEntityPermissions, mockGetWorkspaceById } = permissionsMockFns
+const { mockGetUserEntityPermissions } = permissionsMockFns
 const { mockEncryptSecret, mockDecryptSecret } = encryptionMockFns
 workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockImplementation(
   (...args: unknown[]) => mockGetUserEntityPermissions(...args)
@@ -64,7 +64,6 @@ describe('workspace BYOK keys route', () => {
 
     mockGetSession.mockResolvedValue({ user: { id: 'user-1' }, session: { id: 'session' } })
     mockGetUserEntityPermissions.mockResolvedValue('admin')
-    mockGetWorkspaceById.mockResolvedValue({ id: WORKSPACE_ID })
     mockEncryptSecret.mockResolvedValue({ encrypted: 'encrypted-value', iv: 'iv' })
     mockDecryptSecret.mockImplementation(async (encrypted: string) => ({
       decrypted: encrypted.replace('encrypted-', 'sk-decrypted-value-'),

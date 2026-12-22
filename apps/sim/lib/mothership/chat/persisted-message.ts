@@ -79,6 +79,8 @@ export interface PersistedMessageContext {
   fileName?: string
   tableName?: string
   tabId?: string
+  /** The page address on a whole-page `browser_tab` context. */
+  url?: string
   terminalId?: string
   selection?: BrowserTextSelection | TerminalTextSelection
   /**
@@ -137,6 +139,7 @@ export function copyPersistedMessageContext(c: PersistedMessageContext): Persist
     ...(c.fileName ? { fileName: c.fileName } : {}),
     ...(c.tableName ? { tableName: c.tableName } : {}),
     ...(c.tabId ? { tabId: c.tabId } : {}),
+    ...(c.kind === 'browser_tab' && c.url ? { url: c.url } : {}),
     ...(c.terminalId ? { terminalId: c.terminalId } : {}),
     ...(c.selection ? { selection: copyTextSelection(c.selection) } : {}),
     ...(c.kind === 'chat_quote' && c.text ? { text: c.text } : {}),

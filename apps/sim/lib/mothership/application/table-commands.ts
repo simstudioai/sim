@@ -1,8 +1,8 @@
 import { executeCopilotTableUseCase } from '@/lib/mothership/application/execute-table-use-case'
 import type { CopilotTableDelegationContext } from '@/lib/mothership/auth/table-delegation'
 import {
-  type ReplaceProjectedWireRowsInput,
   replaceProjectedWireRows,
+  type ReplaceProjectedWireRowsInput,
 } from '@/lib/table/application/rows'
 
 /**

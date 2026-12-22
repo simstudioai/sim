@@ -15,6 +15,7 @@ import {
 } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiClientError } from '@/lib/api/client/errors'
 
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
@@ -23,8 +24,10 @@ import {
   logKeys,
   NEW_LOG_COUNT_STALE_TIME,
   useCancelExecution,
+  useLogPanelDetail,
   useLogSnapshotUpdates,
   useLogsSnapshot,
+  useLogTraceSpans,
   useNewLogCount,
 } from '@/hooks/queries/logs'
 
@@ -350,5 +353,276 @@ describe('useCancelExecution', () => {
     expect(result().isError).toBe(true)
 
     unmount()
+  })
+})
+
+describe('trace span content', () => {
+  const outlineSpans = [{ id: 'span-1', name: 'Agent 1', type: 'agent' }]
+  const fullSpans = [{ ...outlineSpans[0], input: { prompt: 'hi' }, output: { content: 'hello' } }]
+  const outlineLog = {
+    id: 'log-1',
+    status: 'completed',
+    executionData: { traceSpans: outlineSpans, traceSpanContentOmitted: true as const },
+  }
+  let unmount: (() => void) | undefined
+  let failFullRead: boolean
+  let runStatus: string
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    failFullRead = false
+    runStatus = 'completed'
+    mockRequestJson.mockImplementation(async (_contract, { query }) => {
+      if (query.spans === 'outline') return { data: { ...outlineLog, status: runStatus } }
+      if (failFullRead) throw new Error('Read failed')
+      return {
+        data: { ...outlineLog, status: runStatus, executionData: { traceSpans: fullSpans } },
+      }
+    })
+  })
+
+  afterEach(() => {
+    unmount?.()
+    unmount = undefined
+    vi.useRealTimers()
+  })
+
+  function readsOf(shape: 'outline' | 'full'): number {
+    return mockRequestJson.mock.calls.filter(([, input]) =>
+      shape === 'outline' ? input.query.spans === 'outline' : input.query.spans === undefined
+    ).length
+  }
+
+  async function advance(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms)
+    })
+  }
+
+  it('reads the content only once a view shows it, reporting it loading until then', async () => {
+    let enabled = false
+    const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', enabled))
+    unmount = hook.unmount
+    await flushQueries()
+    expect(mockRequestJson).not.toHaveBeenCalled()
+
+    enabled = true
+    hook.rerender()
+    expect(hook.result()).toEqual({ status: 'loading' })
+    await flushQueries()
+
+    expect(readsOf('full')).toBe(1)
+    expect(hook.result()).toEqual({ status: 'ready', traceSpans: fullSpans })
+  })
+
+  it('never reads again for a log that already holds the content', async () => {
+    const wholeLog = { ...outlineLog, executionData: { traceSpans: fullSpans } }
+    const hook = renderHookWithClient(() => useLogTraceSpans(wholeLog, 'ws-1', true))
+    unmount = hook.unmount
+    await flushQueries()
+
+    expect(mockRequestJson).not.toHaveBeenCalled()
+    expect(hook.result()).toEqual({ status: 'ready', traceSpans: fullSpans })
+  })
+
+  it('reports a failed read with a retry instead of spans that look empty', async () => {
+    failFullRead = true
+    const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', true))
+    unmount = hook.unmount
+    await advance(10_000)
+
+    const failed = hook.result()
+    expect(failed.status).toBe('error')
+    failFullRead = false
+    if (failed.status === 'error') failed.retry()
+    await flushQueries()
+    expect(hook.result()).toEqual({ status: 'ready', traceSpans: fullSpans })
+  })
+
+  it('polls a running run with one read at a time, the full one while content shows', async () => {
+    runStatus = 'running'
+    let showsTraceContent = false
+    const hook = renderHookWithClient(() => {
+      const panel = useLogPanelDetail('log-1', 'ws-1', { enabled: true, showsTraceContent })
+      const trace = useLogTraceSpans(panel.data, 'ws-1', showsTraceContent)
+      return { panel, trace }
+    })
+    unmount = hook.unmount
+    await flushQueries()
+    await advance(6_000)
+    expect(readsOf('outline')).toBe(3)
+    expect(readsOf('full')).toBe(0)
+
+    showsTraceContent = true
+    hook.rerender()
+    await flushQueries()
+    expect(hook.result().panel.data?.executionData?.traceSpans).toEqual(fullSpans)
+    expect(hook.result().trace).toEqual({ status: 'ready', traceSpans: fullSpans })
+    const outlineReads = readsOf('outline')
+    const fullReads = readsOf('full')
+
+    await advance(9_000)
+    expect(readsOf('outline')).toBe(outlineReads)
+    expect(readsOf('full')).toBe(fullReads + 3)
+
+    // The full read stops on its own status, not the outline's.
+    runStatus = 'completed'
+    await advance(3_000)
+    const finalReads = readsOf('full')
+    await advance(9_000)
+    expect(readsOf('full')).toBe(finalReads)
+  })
+
+  it('reads the content again when it shows after the outline moved on, never stepping back', async () => {
+    runStatus = 'running'
+    let showsTraceContent = true
+    const hook = renderHookWithClient(() =>
+      useLogPanelDetail('log-1', 'ws-1', { enabled: true, showsTraceContent })
+    )
+    unmount = hook.unmount
+    await flushQueries()
+    expect(hook.result().data?.status).toBe('running')
+
+    runStatus = 'completed'
+    showsTraceContent = false
+    hook.rerender()
+    await flushQueries()
+    expect(hook.result().data?.status).toBe('completed')
+    const fullReads = readsOf('full')
+
+    showsTraceContent = true
+    hook.rerender()
+    // The cached full read is older than the outline, so it is never shown in its place.
+    expect(hook.result().data?.status).toBe('completed')
+    await flushQueries()
+    expect(readsOf('full')).toBe(fullReads + 1)
+    expect(hook.result().data?.executionData?.traceSpans).toEqual(fullSpans)
+  })
+
+  it('refreshes the read in use', async () => {
+    let showsTraceContent = false
+    const hook = renderHookWithClient(() =>
+      useLogPanelDetail('log-1', 'ws-1', { enabled: true, showsTraceContent })
+    )
+    unmount = hook.unmount
+    await flushQueries()
+    showsTraceContent = true
+    hook.rerender()
+    await flushQueries()
+    const fullReads = readsOf('full')
+    const outlineReads = readsOf('outline')
+
+    await act(async () => {
+      await hook.result().refetch()
+    })
+    expect(readsOf('full')).toBe(fullReads + 1)
+    expect(readsOf('outline')).toBe(outlineReads)
+  })
+
+  it('tries a failed content read again when a view shows it again', async () => {
+    failFullRead = true
+    let shown = true
+    const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', shown))
+    unmount = hook.unmount
+    await advance(10_000)
+    expect(hook.result().status).toBe('error')
+    // The app's client never retries a failed query on mount by default.
+    hook.queryClient.setDefaultOptions({ queries: { retry: false, retryOnMount: false } })
+
+    failFullRead = false
+    shown = false
+    hook.rerender()
+    shown = true
+    hook.rerender()
+    await flushQueries()
+    expect(hook.result()).toEqual({ status: 'ready', traceSpans: fullSpans })
+  })
+
+  it('never shows an older full read beside a newer outline, reading it again instead', async () => {
+    let shown = true
+    const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', shown))
+    unmount = hook.unmount
+    await flushQueries()
+    expect(hook.result()).toEqual({ status: 'ready', traceSpans: fullSpans })
+
+    // The trace closes and the outline moves on (the run finished); the full read stays as it was.
+    shown = false
+    hook.rerender()
+    await advance(1_000)
+    hook.queryClient.setQueryData(logKeys.detail('ws-1', 'log-1'), outlineLog)
+    failFullRead = true
+    const fullReads = readsOf('full')
+
+    shown = true
+    hook.rerender()
+    expect(hook.result().status).toBe('loading')
+    await advance(10_000)
+
+    expect(readsOf('full')).toBeGreaterThan(fullReads)
+    expect(hook.result().status).toBe('error')
+  })
+
+  it('does not read a deleted log again', async () => {
+    mockRequestJson.mockImplementation(async () => {
+      throw new ApiClientError({ status: 404, message: 'Not found', body: null, rawBody: '' })
+    })
+    let shown = false
+    const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', shown))
+    unmount = hook.unmount
+    // The app's client retries failed reads.
+    hook.queryClient.setDefaultOptions({ queries: { retry: 3 } })
+    shown = true
+    hook.rerender()
+    await advance(10_000)
+
+    expect(readsOf('full')).toBe(1)
+    expect(hook.result().status).toBe('error')
+  })
+
+  it('catches up when the outline moves on while the content is already shown', async () => {
+    const hook = renderHookWithClient(() => useLogTraceSpans(outlineLog, 'ws-1', true))
+    unmount = hook.unmount
+    await flushQueries()
+    const fullReads = readsOf('full')
+
+    // A refresh or a hover read moves the outline on; the full read stays enabled throughout.
+    await advance(1_000)
+    hook.queryClient.setQueryData(logKeys.detail('ws-1', 'log-1'), outlineLog)
+    hook.rerender()
+    expect(hook.result().status).toBe('loading')
+    await flushQueries()
+
+    expect(readsOf('full')).toBe(fullReads + 1)
+    expect(hook.result()).toEqual({ status: 'ready', traceSpans: fullSpans })
+  })
+
+  it('ends in an error with a retry when the detail never loaded and the content read fails', async () => {
+    const listRow = { id: 'log-1', status: 'completed' }
+    let failOutline = true
+    mockRequestJson.mockImplementation(async (_contract, { query }) => {
+      if (query.spans === 'outline' ? failOutline : failFullRead) throw new Error('Read failed')
+      return { data: { ...outlineLog, executionData: { traceSpans: fullSpans } } }
+    })
+    let showsTraceContent = false
+    const hook = renderHookWithClient(() => {
+      const panel = useLogPanelDetail('log-1', 'ws-1', { enabled: true, showsTraceContent })
+      return useLogTraceSpans(panel.data ?? listRow, 'ws-1', showsTraceContent)
+    })
+    unmount = hook.unmount
+    await advance(10_000)
+
+    failFullRead = true
+    showsTraceContent = true
+    hook.rerender()
+    expect(hook.result().status).toBe('loading')
+    await advance(10_000)
+
+    const failed = hook.result()
+    expect(failed.status).toBe('error')
+    failFullRead = false
+    failOutline = false
+    if (failed.status === 'error') failed.retry()
+    await advance(10)
+    expect(hook.result()).toEqual({ status: 'ready', traceSpans: fullSpans })
   })
 })

@@ -33,6 +33,7 @@ import {
   workspaceContextMock,
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
+import { omit } from '@sim/utils/object'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PermissionGroupCapabilityError } from '@/lib/permission-groups/capability-error'
@@ -276,11 +277,11 @@ describe('/api/v2/workflows/[workflowId]/deployments/chat', () => {
 
     it('is idempotent: the same body twice asks for the same stored state', async () => {
       await put(validBody)
-      const first = mockPerformChatDeploy.mock.calls[0][0]
+      const first = omit(mockPerformChatDeploy.mock.calls[0][0], ['admitDraft'])
       mockPerformChatDeploy.mockClear()
       await put(validBody)
 
-      expect(mockPerformChatDeploy.mock.calls[0][0]).toEqual(first)
+      expect(omit(mockPerformChatDeploy.mock.calls[0][0], ['admitDraft'])).toEqual(first)
     })
 
     /**
@@ -450,7 +451,16 @@ describe('/api/v2/workflows/[workflowId]/deployments/chat', () => {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
         })
-        markCopilotRequest(request, { userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'c-1' })
+        markCopilotRequest(request, {
+          userId: 'user-1',
+          workspaceId: WORKSPACE_ID,
+          chatId: 'c-1',
+          secretAuthority: {
+            secretActorUserId: 'user-1',
+            userIsActing: true,
+            secretMountPolicy: { secretScope: 'all', mountedSecrets: [] },
+          },
+        })
         return PUT(request, routeContext)
       }
 

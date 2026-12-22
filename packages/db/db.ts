@@ -60,6 +60,9 @@ if (!connectionString) {
  */
 const poolOptions = withUtcTimestamps({
   prepare: false,
+  // Our own pools only, never a customer's database. Saves a round trip per query; a raw `sql`
+  // bind is sent as text from its JavaScript type, so bind booleans as booleans, bytea as a Buffer.
+  describe_unsafe: false,
   fetch_types: false,
   idle_timeout: 20,
   connect_timeout: 30,

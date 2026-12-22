@@ -258,10 +258,7 @@ interface UserToolConfirmationEvent {
 export type ToolConfirmationResult = 'allow' | 'deny'
 
 export type OutboundSessionEvent =
-  | UserMessageEvent
-  | UserCustomToolResultEvent
-  | UserInterruptEvent
-  | UserToolConfirmationEvent
+  UserMessageEvent | UserCustomToolResultEvent | UserInterruptEvent | UserToolConfirmationEvent
 
 /** POST /v1/sessions/{id}/events with a single `user.message`. */
 export async function sendUserMessage(

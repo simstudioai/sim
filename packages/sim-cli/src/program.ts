@@ -90,7 +90,7 @@ best match rather than repeating similar searches, then run
  * Mothership command inventory still lists them, marked `unpublished`, because the worker routes
  * to them only when Sim enables the feature for a turn.
  */
-export const UNPUBLISHED_GROUPS: ReadonlySet<string> = new Set(['projects'])
+export const UNPUBLISHED_GROUPS: ReadonlySet<string> = new Set(['meetings', 'projects'])
 
 /** The root's own value-taking options, which consume the token after them. */
 const ROOT_VALUE_FLAGS: ReadonlySet<string> = new Set([

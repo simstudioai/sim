@@ -1,4 +1,9 @@
-import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-store.mock'
+import {
+  dbChainMockFns,
+  permissionGroupScopeMock,
+  permissionGroupScopeMockFns,
+  resetPermissionGroupScopeMock,
+} from '@sim/testing'
 /**
  * `logs.cost` is a PROJECTION, not a gate — `logOperations.readExecutionSnapshot`
  * correctly declares `capability: 'none'`, and the run stays readable while its
@@ -11,15 +16,9 @@ import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-stor
  * Projecting in the use case is what makes both doors inherit it, which is why
  * these exercise the use case against the real `resolveLogFieldProjection`.
  */
-
-import {
-  dbChainMockFns,
-  permissionGroupScopeMock,
-  permissionGroupScopeMockFns,
-  resetPermissionGroupScopeMock,
-} from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
+import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-store.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
   workspaceContextMock,

@@ -7,7 +7,7 @@ export const ThinkingBlock: BlockConfig = {
   description: 'Forces model to outline its thought process.',
   longDescription:
     'Adds a step where the model explicitly outlines its thought process before proceeding. This can improve reasoning quality by encouraging step-by-step analysis.',
-  docsLink: 'https://docs.sim.ai/integrations/thinking',
+  docsLink: 'https://docs.sim.ai/workflows/blocks/agent',
   category: 'blocks',
   bgColor: '#181C1E',
   icon: BrainIcon,

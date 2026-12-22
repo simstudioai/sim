@@ -3,7 +3,6 @@
 import { type ReactNode, useId, useMemo, useState } from 'react'
 import {
   ChipInput,
-  ChipTag,
   cn,
   Info,
   OverflowText,
@@ -12,10 +11,9 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { ChevronDown, Search } from '@sim/emcn/icons'
-import {
-  ORGANIZATION_SCOPED_FEATURE_NOTE,
-  type PermissionGroupPlatformFeature,
-} from '@/lib/permission-groups/features'
+import { CohereIcon, FalIcon } from '@/components/icons'
+import type { PermissionGroupPlatformFeature } from '@/lib/permission-groups/features'
+import type { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
@@ -79,7 +77,6 @@ interface PermissionRowProps extends PermissionEditorControls {
   description?: string
   icon?: ReactNode
   badge?: ReactNode
-  disabled?: boolean
   nested?: boolean
   children?: ReactNode
 }
@@ -106,7 +103,6 @@ function PermissionRow({
   description,
   icon,
   badge,
-  disabled,
   nested,
   children,
   ...controls
@@ -147,14 +143,12 @@ function PermissionRow({
                 aria-expanded={expanded}
                 aria-controls={detailsId}
                 onClick={() => setExpanded(!expanded)}
-                className='flex min-h-10 min-w-0 items-center gap-2 rounded-md text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--border)] focus-visible:ring-inset max-md:pointer-coarse:min-h-11'
+                className='flex min-h-10 min-w-0 items-center gap-2 rounded-md text-left focus-visible:ring-2 focus-visible:ring-[var(--border)] focus-visible:outline-hidden focus-visible:ring-inset max-md:pointer-coarse:min-h-11'
               >
                 {labelContent}
               </button>
             ) : (
-              <span className={cn('flex min-w-0 items-center gap-2', disabled && 'opacity-60')}>
-                {labelContent}
-              </span>
+              <span className='flex min-w-0 items-center gap-2'>{labelContent}</span>
             )}
             {(description || inheritedFrom) && (
               <Info interactive label={`About ${label}`}>
@@ -175,14 +169,14 @@ function PermissionRow({
           <AccessStateSelect
             label={label}
             value={controls.getState(target)}
-            disabled={disabled || controls.isInherited(target)}
+            disabled={controls.isInherited(target)}
             canRequest={controls.canRequest(target)}
             onChange={(state) => controls.onSet([target], state)}
           />
         }
       />
       {children && expanded && (
-        <div id={detailsId} className='my-2 ml-2 min-w-0 border-[var(--border)] border-l pl-4'>
+        <div id={detailsId} className='my-2 ml-2 min-w-0 border-l border-[var(--border)] pl-4'>
           {children}
         </div>
       )}
@@ -192,14 +186,12 @@ function PermissionRow({
 
 interface PlatformPermissionRowProps extends PermissionEditorControls {
   feature: PermissionGroupPlatformFeature
-  inert: boolean
   children?: ReactNode
 }
 
-/** Edits a platform feature with optional child controls; inert organization-only rows stay disabled. */
+/** Edits a platform feature with optional child controls. */
 export function PlatformPermissionRow({
   feature,
-  inert,
   children,
   ...controls
 }: PlatformPermissionRowProps) {
@@ -207,9 +199,7 @@ export function PlatformPermissionRow({
     <PermissionRow
       label={feature.label}
       target={{ kind: 'feature', configKey: feature.configKey }}
-      description={inert ? `${feature.hint} ${ORGANIZATION_SCOPED_FEATURE_NOTE}` : feature.hint}
-      badge={inert ? <ChipTag variant='gray'>Organization</ChipTag> : undefined}
-      disabled={inert}
+      description={feature.hint}
       {...controls}
     >
       {children}
@@ -265,7 +255,7 @@ export function PermissionGrid({
         ref={setScrollElement}
         role='region'
         aria-label='Permission options'
-        className={cn('scrollbar-none max-h-[280px] overflow-y-auto', scrollFadeClass)}
+        className={cn('max-h-[280px] scrollbar-none overflow-y-auto', scrollFadeClass)}
         {...scrollFadeAttributes(scrollEdges)}
       >
         <div className='flex flex-col gap-0.5'>
@@ -360,6 +350,43 @@ export function ProviderRow({ providerId, workspaceId, ...controls }: ProviderRo
   )
 }
 
+const VENDOR_ICONS = { cohere: CohereIcon, falai: FalIcon } as const
+
+interface ModelVendorRowProps extends PermissionEditorControls {
+  vendor: (typeof MODEL_VENDORS)[number]
+}
+
+/** Edits a vendor of non-chat models, which has no model choices of its own. */
+export function ModelVendorRow({ vendor, ...controls }: ModelVendorRowProps) {
+  const VendorIcon = VENDOR_ICONS[vendor.id]
+  return (
+    <PermissionRow
+      target={{ kind: 'provider', id: vendor.id }}
+      label={vendor.name}
+      description={vendor.description}
+      icon={<VendorIcon className='size-4 shrink-0' />}
+      {...controls}
+    />
+  )
+}
+
+/** A block's icon on its color, as the group editor and the grant picker show it. */
+interface BlockIconProps {
+  block: BlockConfig
+}
+
+export function BlockIcon({ block }: BlockIconProps) {
+  const Icon = block.icon
+  return (
+    <span
+      className='flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-sm'
+      style={{ background: block.bgColor }}
+    >
+      {Icon && <Icon className='size-[9px]! text-white' />}
+    </span>
+  )
+}
+
 interface BlockToolRowProps extends PermissionEditorControls {
   block: BlockConfig
 }
@@ -371,7 +398,6 @@ export function BlockToolRow({ block, ...controls }: BlockToolRowProps) {
     block.name,
     controls
   )
-  const Icon = block.icon
   const items = useMemo(
     () => (block.tools?.access ?? []).map((id) => ({ id, label: getToolMetadata(id)?.name ?? id })),
     [block.tools?.access]
@@ -381,17 +407,10 @@ export function BlockToolRow({ block, ...controls }: BlockToolRowProps) {
       target={{ kind: 'integration', id: block.type }}
       label={block.name}
       description={block.description}
-      icon={
-        <span
-          className='flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-sm'
-          style={{ background: block.bgColor }}
-        >
-          {Icon && <Icon className='size-[9px]! text-white' />}
-        </span>
-      }
+      icon={<BlockIcon block={block} />}
       badge={
         block.sourceWorkspaceName ? (
-          <span className='text-[var(--text-muted)] text-caption'>{block.sourceWorkspaceName}</span>
+          <span className='text-caption text-[var(--text-muted)]'>{block.sourceWorkspaceName}</span>
         ) : undefined
       }
       {...controls}

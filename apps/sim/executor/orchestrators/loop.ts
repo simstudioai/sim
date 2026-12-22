@@ -25,7 +25,6 @@ import type { ExecutionContext, NormalizedBlockOutput } from '@/executor/types'
 import { createReferencePattern } from '@/executor/utils/reference-validation'
 import { projectResolvedSecretDiagnosticError } from '@/executor/utils/resolved-secret-content-projection'
 import { addSubflowErrorLog, emitSubflowSuccessEvents } from '@/executor/utils/subflow'
-import { resolveArrayInputAsync } from '@/executor/utils/subflow.server'
 import {
   buildLoopSentinelEndId,
   buildLoopSentinelStartId,
@@ -37,6 +36,7 @@ import {
   stripOuterBranchSuffix,
 } from '@/executor/utils/subflow-node-id-codec'
 import { mergeSubflowSecretProvenance } from '@/executor/utils/subflow-secret-provenance'
+import { resolveArrayInputAsync } from '@/executor/utils/subflow.server'
 import type { VariableResolver } from '@/executor/variables/resolver'
 import { codeNetworkFor } from '@/tools/side-effects'
 

@@ -3,6 +3,8 @@ import { copilotChats, idempotencyKey } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { and, eq, isNull, sql } from 'drizzle-orm'
+import { openSearchAnswer } from '@/lib/billing/search-requests/record'
+import { appSearchSurface, searchRequester } from '@/lib/billing/search-requests/track'
 import { defineWorkspaceOperation } from '@/lib/core/application'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -10,18 +12,19 @@ import type { DbTransaction } from '@/lib/db/types'
 import { resolveTurnDesktopDevice } from '@/lib/desktop/application/executor'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { insertRunSegment, withRunAdmissionLock } from '@/lib/mothership/async-runs/repository'
+import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/authorized-chat-use-case'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
 import { withChatEffortChoice } from '@/lib/mothership/chat/intent'
 import { notAboutMeeting } from '@/lib/mothership/chat/kind'
+import { lockChatOwnersTx } from '@/lib/mothership/chat/lock-owners'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
 import { authorizeOrganizationChat } from '@/lib/mothership/chat/organization-chats'
 import {
   buildPersistedUserMessage,
   type UserMessageParams,
 } from '@/lib/mothership/chat/persisted-message'
-import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import type { MothershipEffort } from '@/lib/mothership/model-options'
 import {
   persistedStreamRecoveryConfig,
@@ -82,6 +85,11 @@ export async function moveChatToTurn(
   effortChoice?: MothershipEffort
 ): Promise<{ model: string | null }> {
   const turnConfig = sql`COALESCE(${copilotChats.config}, '{}'::jsonb) || jsonb_build_object('conversationMode', ${turn.mode ?? 'agent'}::text)`
+  /** The admission already holds the account; the update below checks these are the chat's owners. */
+  await lockChatOwnersTx(tx, {
+    workspaceId: chat.workspaceId,
+    organizationId: chat.organizationId,
+  })
   const [updated] = await tx
     .update(copilotChats)
     .set({
@@ -113,6 +121,7 @@ export const admitChatTurn = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.chats.admit_turn',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'copilot.use',
     principalKinds: ['session'],
@@ -152,7 +161,7 @@ export const admitChatTurn = defineAuthorizedChatUseCase({
     }
     await assertChatStreamLease(input.lease)
     const desktopDeviceId = await turnDesktopDevice(principal, workspaceId, input.desktopDeviceId)
-    return withRunAdmissionLock(userId, request.messageId, async (tx) => {
+    const run = await withRunAdmissionLock(userId, request.messageId, async (tx) => {
       const chat = await moveChatToTurn(tx, context, request, input.effortChoice)
       await appendCopilotChatMessages(
         chatId,
@@ -197,6 +206,16 @@ export const admitChatTurn = defineAuthorizedChatUseCase({
       if (!claim) throw new ChatSendSupersededError()
       return run
     })
+    if (organizationId && request.mode === 'assistant')
+      await openSearchAnswer(request.messageId, {
+        ...searchRequester(principal),
+        organizationId,
+        surface: appSearchSurface(),
+        chatId,
+        executionId: input.executionId,
+        startedAt: new Date(),
+      })
+    return run
   },
   async afterSuccess({ context, input }) {
     if (!input.notifyWorkspaceStatus) return

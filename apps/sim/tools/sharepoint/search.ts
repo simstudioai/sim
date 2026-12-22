@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   SharepointSearchHit,
   SharepointSearchResponse,
@@ -77,7 +78,7 @@ export const searchTool: ToolConfig<SharepointToolParams, SharepointSearchRespon
   },
 
   request: {
-    url: 'https://graph.microsoft.com/v1.0/search/query',
+    url: () => microsoftGraphUrl('/v1.0/search/query'),
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

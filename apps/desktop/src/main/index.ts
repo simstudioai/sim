@@ -11,8 +11,8 @@ import {
   crashReporter,
   dialog,
   globalShortcut,
-  Notification,
   net,
+  Notification,
   powerSaveBlocker,
   session,
   shell,
@@ -39,9 +39,9 @@ import {
 } from '@/main/app-routes'
 import {
   activateBrowserScope as activateAgentBrowserScope,
-  type ClearBrowserProfileOptions,
   cancelTool as cancelAgentBrowserTool,
   clearBrowserProfile as clearAgentBrowserProfile,
+  type ClearBrowserProfileOptions,
   closeBrowserSession as closeAgentBrowserSession,
   executeTool as executeAgentBrowserTool,
   hasBrowserScopeSession,
@@ -52,6 +52,7 @@ import {
 import {
   canReportPanelBounds,
   capturePanelSnapshot as captureBrowserAgentPanelSnapshot,
+  isPanelHeld as isBrowserPanelHeld,
   setPanelBounds as setBrowserAgentPanelBounds,
   setPanelOccluded as setBrowserAgentPanelOccluded,
 } from '@/main/browser-agent/panel'
@@ -60,8 +61,8 @@ import {
   handleFocusedShortcut as handleFocusedBrowserShortcut,
   isBrowserScopeSuspended,
   quiesceBrowserSessions,
-  setBrowserDefaultZoom as setAgentBrowserDefaultZoom,
   setBrowserAppearanceTheme as setAgentBrowserTheme,
+  setBrowserDefaultZoom as setAgentBrowserDefaultZoom,
   setPanelFocused as setBrowserAgentPanelFocused,
 } from '@/main/browser-agent/session'
 import { clearSignIns } from '@/main/browser-import'
@@ -121,7 +122,7 @@ import {
   createSessionLifecycleCoordinator,
   decideStartRoute,
   handleConnectIntercept,
-  isSessionCookieName,
+  onSessionTokenChanged,
   readSessionOrganizationId,
   readSessionUserId,
   resolveStartRoute,
@@ -640,6 +641,12 @@ function main(): void {
       if (command === 'browser-backward') handleFocusedBrowserShortcut('back', win)
       else if (command === 'browser-forward') handleFocusedBrowserShortcut('forward', win)
     })
+    // macOS reports a trackpad page swipe here only when "Swipe between pages"
+    // allows three fingers. Electron's `left` is the swipe Safari treats as Back.
+    win.on('swipe', (_event, direction) => {
+      if (direction === 'left') handleFocusedBrowserShortcut('back', win)
+      else if (direction === 'right') handleFocusedBrowserShortcut('forward', win)
+    })
     // A fresh document (reload, origin change, crash recovery) has no browser
     // panel mounted yet — hide the embedded agent-browser view immediately
     // rather than letting it linger over the loading page.
@@ -794,6 +801,8 @@ function main(): void {
     isQuickChatShortcutAvailable: quickChat.isShortcutAvailable,
     bindMeetingShortcuts: () => meetings?.bindShortcuts(),
     getMeetingShortcuts: () => meetings?.shortcuts(),
+    getMeetingSpeakerNames: () => meetings?.speakerNames() ?? null,
+    setMeetingSpeakerNames: (enabled) => meetings?.setSpeakerNames(enabled),
     setBrowserTheme: setAgentBrowserTheme,
     setBrowserDefaultZoom: setAgentBrowserDefaultZoom,
     setTerminalDefaultZoom: (zoom) => {
@@ -860,10 +869,7 @@ function main(): void {
       preferences: () => desktopSettings.getPreferences(),
       accountDataAvailable,
       browser: {
-        executeTool: (scopeId, tool, params, toolCallId) =>
-          executeAgentBrowserTool(scopeId, tool, params, toolCallId, undefined, {
-            background: true,
-          }),
+        executeTool: executeAgentBrowserTool,
         cancelTool: cancelAgentBrowserTool,
         hasSession: hasBrowserScopeSession,
         restoreScope: restoreAgentBrowserScope,
@@ -921,6 +927,8 @@ function main(): void {
       : readSessionOrganizationId(ses, appOrigin())
   }
 
+  /** Builds the app menu again; nothing until it is first installed. */
+  let refreshApplicationMenu = () => {}
   /** Meetings, where this Mac can record them. */
   const meetings: Meetings | undefined = desktopFeatures(process.platform).meetings
     ? createMeetings({
@@ -935,6 +943,7 @@ function main(): void {
         appPages: () => getWindows().map((win) => win.webContents),
         openMainWindow: (route) => void openMainWindowAt(route),
         onTrayChanged: () => tray?.refreshMeeting(),
+        onMenuChanged: () => refreshApplicationMenu(),
         preferences: () => desktopSettings.getPreferences(),
         panelHost,
       })
@@ -1323,30 +1332,40 @@ function main(): void {
         },
         setBounds: (sender, bounds, anchor, scopeId) => {
           const win = windowForContents(sender)
-          if (!win) return
+          if (!win) return false
           // A second window can keep reporting its old panel rect after this
           // task was soft-deleted elsewhere. Bounds are a heartbeat, not a
           // task-open signal, so they must never clear the suspension
           // tombstone and recreate the closed WebContents.
-          if (bounds !== null && isBrowserScopeSuspended(scopeId)) return
+          if (bounds !== null && isBrowserScopeSuspended(scopeId)) return false
           // A window may have become focused without its chat changing, so no
           // renderer activation effect reran. Its live bounds lease is the
-          // authoritative signal to move the singleton compositor now.
-          if (bounds !== null && focusedAppWindow() === win) {
+          // authoritative signal to move the singleton compositor now. A
+          // background window may take it too while no window holds it, so a
+          // second window that opened a chat without a browser does not leave
+          // this one blank. Once one window holds it the others are refused,
+          // so background windows cannot pass it back and forth.
+          const focused = focusedAppWindow() === win
+          if (bounds !== null && (focused || !isBrowserPanelHeld())) {
             activateAgentBrowserScope(scopeId)
           }
           if (bounds !== null && !canReportPanelBounds(win, focusedAppWindow(), scopeId)) {
-            return
+            // Another window holds the browser. A focused window always takes
+            // it, so only a background one is told it is displaced.
+            return !focused
           }
           setBrowserAgentPanelBounds(bounds, win, anchor, scopeId)
+          return false
         },
         setFocused: (sender, focused, scopeId) => {
           const win = windowForContents(sender)
           if (win) setBrowserAgentPanelFocused(focused, win, scopeId)
         },
-        captureSnapshot: (sender, scopeId) => {
+        captureSnapshot: (sender, scopeId, encoding) => {
           const win = windowForContents(sender)
-          return win ? captureBrowserAgentPanelSnapshot(win, scopeId) : Promise.resolve(null)
+          return win
+            ? captureBrowserAgentPanelSnapshot(win, scopeId, encoding)
+            : Promise.resolve(null)
         },
         setOccluded: (sender, occluded, scopeId, force) => {
           const win = windowForContents(sender)
@@ -1385,10 +1404,10 @@ function main(): void {
     })
     if (accountDataAvailable()) {
       // A sign-in, or a session rotation, binds the device to the new session.
-      ensureAppSession().cookies.on('changed', (_event, cookie, _cause, removed) => {
-        if (removed || !isSessionCookieName(cookie.name)) return
+      onSessionTokenChanged(ensureAppSession(), () => {
         desktopExecutor.refreshRegistration()
         void meetings?.refreshAccount()
+        tray?.resumeRecentChats()
       })
       desktopExecutor.start()
       meetings?.start()
@@ -1412,7 +1431,7 @@ function main(): void {
         error: getErrorMessage(error),
       })
     })
-    installApplicationMenu({
+    refreshApplicationMenu = installApplicationMenu({
       config,
       getMainWindow,
       isMainWindow: (win) => windows.has(win) && !win.isDestroyed(),
@@ -1434,6 +1453,7 @@ function main(): void {
       checkForUpdates: () =>
         checkForUpdatesInteractive({ getWindow: getMainWindow, events, handle: updater }),
       openDiagnostics: () => shell.showItemInFolder(events.filePath),
+      meetingsMenu: () => meetings?.meetingsMenu() ?? null,
     })
     installDocumentationHelpSearch()
     setTrayEnabled(config.get('trayEnabled') ?? true)

@@ -11,7 +11,7 @@ Connect an Okta SCIM 2.0 integration to create, update, and deactivate Sim organ
 
 ## Before you start
 
-- On Sim Cloud, use an Enterprise organization. Use an organization owner or admin account to configure provisioning.
+- On Sim Cloud, use an Enterprise organization. Use an organization owner or **Admin** account to configure provisioning.
 - [Verify each provisioned email domain](/platform/enterprise/verified-domains).
 - Use an Okta administrator with access to application provisioning.
 - Make the Sim deployment reachable by Okta over HTTPS. Self-hosted deployments must meet the [SCIM rollout requirements](/platform/enterprise/scim#deployment-and-upgrades).
@@ -108,13 +108,13 @@ Okta sends deactivation, not SCIM user `DELETE`. Sim suspends access while retai
 
 Use separate groups for app assignment and Group Push; Okta does not support using the same group for both. Assign accounts to the app first.
 
-For example, use `Sim users` to assign the app and `Finance` as the pushed group. Create a dedicated permission group in Sim with the restrictions and workspace scope Finance members need. A pushed directory group does not create that policy or its workspaces.
+For example, use `Sim users` to assign the app and `Finance` as the pushed group. Create the Finance workspace in Sim; its restrictions come from the [permission group](/platform/enterprise/access-control) that lists it. A pushed directory group does not create workspaces.
 
 1. Under **Push Groups → Find groups by name**, select the group.
 2. Leave **Push group memberships immediately** enabled. For a new downstream group, save with **Create Group** selected.
-3. In Sim, open **Single sign-on → Provisioning → Group mappings**. Add a **Workspace** mapping at the intended level and a **Permission group** mapping to the policy created above. A permission-group mapping alone does not grant workspace access. You can also map the organization admin role when that is intended.
-4. To match policies automatically, enable **Provisioning rules → Manage rules → Match permission groups by name**. The pushed name must exactly match an existing non-default Sim permission group, including case. Select **Reconcile now** for groups already synced. Workspace access still needs its own mapping or existing grant.
-5. Confirm a test member gains workspace access and the expected policy restrictions. Remove it from the pushed group while keeping its app assignment, then verify both directory-grant withdrawal and the [fallback policy](/platform/enterprise/scim#how-access-is-withdrawn) on any workspace it can still access. Add it back and verify access returns without another account being created.
+3. In Sim, open **Single sign-on → Provisioning → Group mappings**. Add a **Workspace** mapping at the intended level. You can also map the organization **Admin** role when that is intended.
+4. To give the group's members more than their workspaces allow, add the directory group to a grant under **Settings → Grants**. The grant follows its membership.
+5. Confirm a test member gains workspace access and the workspace's restrictions. Remove it from the pushed group while keeping its app assignment, then verify directory-grant withdrawal and [how access is withdrawn](/platform/enterprise/scim#how-access-is-withdrawn) on any workspace it can still access. Add it back and verify access returns without another account being created.
 
 <Image src="/static/enterprise/okta/group-push.png" alt="Header Auth Test App Group Push selecting an engineering group and Create Group for the downstream group" width={1001} height={927} maxWidth="xl" className="mx-auto h-auto w-full" />
 
@@ -133,8 +133,7 @@ Test credentials, save, and confirm a successful provisioning request before rev
 | Credential test fails | For Header Auth, include `Bearer `. Check the complete HTTPS URL, token expiry, provisioning switch, and network reachability. |
 | User creation fails | Verify the email domain, available seats, and whether the account belongs to another Sim organization. |
 | Member has no workspace access | Push the group and add a workspace mapping. App assignment creates organization membership. |
-| Member has access but the expected policy does not apply | Check **Group mappings** for unassigned members. Resolve overlapping membership or workspace scope under **Permission groups**, then select **Reconcile now**. For name matching, also check the exact group name. |
-| A removed mapping returns | Turn off name matching or use different names before removing a same-name mapping. See [mapping behavior](/platform/enterprise/scim#map-directory-groups). |
+| Member has access but the expected restrictions do not apply | Check which permission group lists the workspace under **Permission groups**; a workspace no group lists follows the default group. For extra access, check the member's grants under **Settings → Grants**. |
 | Name or membership updates do not arrive | Check app assignment, provisioning actions, attribute mappings, and Group Push status. |
 | A pushed group is missing members | Confirm those accounts are active and successfully assigned to the app. After activation, repush the group; see [Okta Group Push troubleshooting](https://help.okta.com/en-us/Content/Topics/users-groups-profiles/usgp-group-push-troubleshoot.htm). |
 | A deactivated member still uses a seat | Deactivation suspends access; remove organization membership to complete that offboarding step. |

@@ -101,7 +101,7 @@ export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
             aria-label='Allowed sign-in methods'
             options={OPTIONS}
           />
-          <p className='text-[var(--text-muted)] text-caption'>{describePolicy(data)}</p>
+          <p className='text-caption text-[var(--text-muted)]'>{describePolicy(data)}</p>
         </SettingRow>
       </SettingsSection>
 

@@ -25,14 +25,12 @@ describe('durable Gemini conversation history', () => {
             function: { name: 'lookup', arguments: JSON.stringify({ id }) },
           })),
         },
-        ...['a', 'b'].map(
-          (id): Message => ({
-            role: 'tool',
-            tool_call_id: id,
-            name: 'lookup',
-            content: JSON.stringify({ value: id }),
-          })
-        ),
+        ...['a', 'b'].map((id): Message => ({
+          role: 'tool',
+          tool_call_id: id,
+          name: 'lookup',
+          content: JSON.stringify({ value: id }),
+        })),
       ],
     })
 
@@ -106,14 +104,12 @@ describe('durable Gemini conversation history', () => {
       model: 'gemini-3.5-flash',
       messages: [
         message,
-        ...['internal-a', 'internal-b'].map(
-          (id): Message => ({
-            role: 'tool',
-            name: 'lookup',
-            tool_call_id: id,
-            content: '{"found":true}',
-          })
-        ),
+        ...['internal-a', 'internal-b'].map((id): Message => ({
+          role: 'tool',
+          name: 'lookup',
+          tool_call_id: id,
+          content: '{"found":true}',
+        })),
       ],
     })
     expect(contents[0]).toBe(native)

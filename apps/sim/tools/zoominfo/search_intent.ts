@@ -1,8 +1,13 @@
-import {
-  savedCredentialTokenParam,
-  ZOOMINFO_CREDENTIAL_OAUTH,
-} from '@/tools/shared/saved-credentials'
+import { ZOOMINFO_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { InternalToolConfig } from '@/tools/types'
+import { INTENT_OUTPUT } from '@/tools/zoominfo/outputs'
+import {
+  zoominfoAdditionalFiltersParam,
+  zoominfoAuthParams,
+  zoominfoFirmographicParams,
+  zoominfoPageParams,
+  zoominfoSignalParams,
+} from '@/tools/zoominfo/params'
 import type {
   ZoomInfoSearchIntentParams,
   ZoomInfoSearchIntentResponse,
@@ -26,99 +31,31 @@ export const zoominfoSearchIntentTool: InternalToolConfig<
   oauth: ZOOMINFO_CREDENTIAL_OAUTH,
 
   params: {
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'ZoomInfo OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'ZoomInfo OAuth client secret',
-    },
-    accessToken: savedCredentialTokenParam('ZoomInfo'),
+    ...zoominfoAuthParams,
     topics: {
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
       description:
-        'Up to 50 intent topics as JSON array or comma-separated list (e.g. ["CRM Software","Marketing Automation"])',
+        'Up to 50 intent topics as JSON array or comma-separated list (e.g. ["CRM Software","Marketing Automation"]). Use Lookup Data for accepted values.',
     },
-    signalStartDate: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Earliest signal date (YYYY-MM-DD)',
-    },
-    signalEndDate: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Latest signal date (YYYY-MM-DD)',
-    },
-    signalScoreMin: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Minimum signal score (60-100)',
-    },
-    signalScoreMax: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Maximum signal score (60-100)',
-    },
-    audienceStrengthMin: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Minimum audience strength (A-E, A is largest)',
-    },
-    audienceStrengthMax: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Maximum audience strength (A-E, A is largest)',
-    },
-    findRecommendedContacts: {
-      type: 'boolean',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Include recommended contacts (default true)',
-    },
-    country: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Country filter',
-    },
-    state: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'State filter',
-    },
-    industryCodes: {
+    ...zoominfoSignalParams,
+    ...zoominfoFirmographicParams,
+    ...zoominfoAdditionalFiltersParam,
+    sortBy: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Industry codes — JSON array or comma-separated list. Sent to the API as a comma-separated string.',
+        'Field to sort by: signalDate, companyName, signalScore, category, topic, or audienceStrength',
     },
-    page: {
-      type: 'number',
+    sortOrder: {
+      type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Page number (1-based)',
+      description: 'Sort order (asc or desc)',
     },
-    rpp: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Results per page (1-100, default 25)',
-    },
+    ...zoominfoPageParams,
   },
 
   operation: {
@@ -127,23 +64,14 @@ export const zoominfoSearchIntentTool: InternalToolConfig<
 
   transformResponse: async (response: Response) => {
     const { data } = await transformZoomInfoResponse(response)
-    const signals = extractDataArray(data)
-    const pagination = extractPagination(data)
     return {
       success: true,
-      output: {
-        signals,
-        ...pagination,
-      },
+      output: { signals: extractDataArray(data), ...extractPagination(data) },
     }
   },
 
   outputs: {
-    signals: {
-      type: 'array',
-      description: 'Intent signals with topic, score, audience strength, and company',
-      items: { type: 'json' },
-    },
+    signals: INTENT_OUTPUT,
     ...paginationOutputProperties,
   },
 }

@@ -5,6 +5,10 @@ import { awsCredentialFailureMessage, isTransientAwsFailure } from '@/lib/intern
 import { awsSigningKeys } from '@/lib/internal/aws/signing-keys'
 import { recordCredentialAccess } from '@/lib/oauth/token-resolution'
 import { AWS_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/oauth/types'
+import {
+  resolveToolCallAuditAttribution,
+  type ToolCallAuditContext,
+} from '@/lib/tool-execution/audit-attribution'
 import type { BedrockCredentialSession } from '@/providers/types'
 
 type BedrockCredentialFailure = 'unauthorized' | 'unusable' | 'unavailable'
@@ -36,6 +40,8 @@ export interface ResolveBedrockCredentialParams {
   workspaceId?: string
   /** Names the STS role session after the run, so it shows in the customer's CloudTrail. */
   executionId?: string
+  /** The run or chat turn the credential is for, which the audit trail names over `actingUserId`. */
+  auditContext?: ToolCallAuditContext
   signal?: AbortSignal
 }
 
@@ -58,6 +64,7 @@ export async function resolveBedrockCredentialSession({
   workflowId,
   workspaceId,
   executionId,
+  auditContext,
   signal,
 }: ResolveBedrockCredentialParams): Promise<BedrockCredentialSession> {
   if (!actingUserId) {
@@ -101,6 +108,7 @@ export async function resolveBedrockCredentialSession({
 
   recordCredentialAccess({
     actorId: actingUserId,
+    attribution: auditContext && resolveToolCallAuditAttribution(auditContext),
     workspaceId: access.workspaceId,
     resourceId: access.resolvedCredentialId,
     providerId: AWS_SERVICE_ACCOUNT_PROVIDER_ID,

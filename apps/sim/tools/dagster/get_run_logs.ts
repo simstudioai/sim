@@ -107,9 +107,7 @@ export const getRunLogsTool: ToolConfig<DagsterGetRunLogsParams, DagsterGetRunLo
     const data = await parseDagsterGraphqlResponse<{ logsForRun?: unknown }>(response)
 
     const result = data.data?.logsForRun as
-      | DagsterEventConnection
-      | { message?: string }
-      | undefined
+      DagsterEventConnection | { message?: string } | undefined
     if (!result || typeof result !== 'object') throw new Error('Unexpected response from Dagster')
 
     if (!('events' in result)) {

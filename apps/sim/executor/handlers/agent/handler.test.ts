@@ -16,8 +16,8 @@ import {
   permissionCheckMock,
   permissionCheckMockFns,
 } from '@sim/testing/mocks/permission-check.mock'
-import { providersMock, providersMockFns } from '@sim/testing/mocks/providers.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
+import { providersMock, providersMockFns } from '@sim/testing/mocks/providers.mock'
 import { toolsMock } from '@sim/testing/mocks/tools.mock'
 import {
   workspaceFileSecretProvenanceMock,
@@ -33,14 +33,17 @@ import {
   expect,
   it,
   type Mock,
+  onTestFinished,
   vi,
 } from 'vitest'
 import { resetDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { classifyFailure } from '@/lib/core/errors/failure-log'
 import type { AgentTurnSession } from '@/lib/memory/agent-turn-session'
 import { SIM_AUTO_SYSTEM_PREAMBLE } from '@/lib/model-router/resolve'
 import * as userFileBase64 from '@/lib/uploads/utils/user-file-base64.server'
 import { getAllBlocks, getBlock } from '@/blocks'
 import { BlockType } from '@/executor/constants'
+import { isRetryableBlockError } from '@/executor/execution/block-retry'
 import { AgentBlockHandler } from '@/executor/handlers/agent/handler'
 import * as agentMemory from '@/executor/handlers/agent/memory'
 import type { AgentInputs, Message } from '@/executor/handlers/agent/types'
@@ -77,8 +80,8 @@ providersUtilsMockFns.mockGetApiKey.mockReturnValue('mock-api-key')
 
 process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
 
-const { mockDiscoverMcpServerToolsAsExecutor, mockOpenAgentTurnSession } = vi.hoisted(() => ({
-  mockDiscoverMcpServerToolsAsExecutor: vi.fn().mockResolvedValue([]),
+const { mockDiscoverMcpToolsForOperation, mockOpenAgentTurnSession } = vi.hoisted(() => ({
+  mockDiscoverMcpToolsForOperation: vi.fn().mockResolvedValue([]),
   mockOpenAgentTurnSession: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -89,7 +92,7 @@ vi.mock('@/lib/memory/agent-turn-session', () => ({
 }))
 
 vi.mock('@/lib/internal/mcp/discover-tools', () => ({
-  discoverMcpServerToolsAsExecutor: mockDiscoverMcpServerToolsAsExecutor,
+  discoverMcpToolsForOperation: mockDiscoverMcpToolsForOperation,
 }))
 
 vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
@@ -189,7 +192,7 @@ describe('AgentBlockHandler', () => {
     handler = new AgentBlockHandler()
     mockOpenAgentTurnSession.mockReset().mockResolvedValue(undefined)
     mockValidateModelProvider.mockReset().mockResolvedValue(undefined)
-    mockDiscoverMcpServerToolsAsExecutor.mockImplementation(
+    mockDiscoverMcpToolsForOperation.mockImplementation(
       async ({ serverId }: { serverId: string }) =>
         [
           'read_file',
@@ -356,6 +359,17 @@ describe('AgentBlockHandler', () => {
       expect(mockExecuteProviderRequest).toHaveBeenCalledOnce()
     })
 
+    it('keeps the cloud account a decision model runs in', async () => {
+      const cloud = { vertexProject: 'acme-project', vertexLocation: 'eu' }
+      mockGetProviderFromModel.mockReturnValue('vertex')
+      await handler.execute(mockContext, mockBlock, {
+        ...inputs,
+        ...cloud,
+        model: 'vertex/gemini-decision-2',
+      })
+      expect(mockExecuteProviderRequest.mock.calls[0][1]).toMatchObject(cloud)
+    })
+
     it.each(['evaluationState', 'evaluationQuestions'] as const)(
       'projects secrets in %s before the provider boundary',
       async (field) => {
@@ -380,6 +394,113 @@ describe('AgentBlockHandler', () => {
         expect(request.apiKey).toBe('test-key')
       }
     )
+
+    describe('with files', () => {
+      const receipt = {
+        id: 'receipt',
+        name: 'receipt.pdf',
+        url: '/files/receipt.pdf',
+        size: 8,
+        type: 'application/pdf',
+        key: 'workspace/test-workspace/receipt.pdf',
+        base64: 'Zm9yZ2Vk',
+      }
+      const stored = 'JVBERi0xLjQ='
+      const source = {
+        fileId: 'source',
+        key: 'workspace/test-workspace/source.csv',
+        context: 'workspace' as const,
+      }
+      const hydrate = (generatedFrom?: typeof source) =>
+        vi
+          .spyOn(userFileBase64, 'hydrateUserFilesWithBase64')
+          .mockImplementation(async (value, options) => {
+            const files = value as (typeof receipt)[]
+            for (const file of files) {
+              if (generatedFrom) await options.onServableFileContributors?.(file, [generatedFrom])
+            }
+            return files.map((file) => ({ ...file, base64: stored })) as typeof value
+          })
+
+      it('sends a decision model that reads files their bytes from storage beside the state', async () => {
+        const read = hydrate()
+        mockGetProviderFromModel.mockReturnValue('google')
+        await handler.execute(mockContext, mockBlock, {
+          ...inputs,
+          model: 'gemini-decision-2',
+          files: [receipt],
+        })
+        expect(mockExecuteProviderRequest.mock.calls[0][1].evaluation).toEqual({
+          state: 'Task complete',
+          questions,
+          files: [expect.objectContaining({ key: receipt.key, base64: stored })],
+        })
+        expect(read.mock.calls[0][0]).toEqual([
+          expect.objectContaining({ key: receipt.key, base64: undefined }),
+        ])
+      })
+
+      it('shows a file name resolved from a secret as its placeholder', async () => {
+        const registry = new ResolvedSecretTraceRegistry([
+          { name: 'PRIVATE_TEXT', plaintext: 'private value', encryptedValue: 'encrypted' },
+        ])
+        const path = ['files', '0', 'name']
+        registry.recordResolvedAtInputPath('PRIVATE_TEXT', 'private value', path)
+        registry.recordResolvedInputProjection(path, 'private value', '{{PRIVATE_TEXT}}')
+        mockContext.resolvedSecretTraceRegistry = registry
+        hydrate()
+        mockGetProviderFromModel.mockReturnValue('google')
+        await handler.execute(mockContext, mockBlock, {
+          ...inputs,
+          model: 'gemini-decision-2',
+          files: [{ ...receipt, name: 'private value' }],
+        })
+        const { evaluation } = mockExecuteProviderRequest.mock.calls[0][1]
+        expect(JSON.stringify(evaluation)).not.toContain('private value')
+        expect(evaluation.files[0].name).toBe('{{PRIVATE_TEXT}}')
+      })
+
+      it('reads a generated PDF whose whole name is a secret, passing on only the placeholder', async () => {
+        const registry = new ResolvedSecretTraceRegistry([
+          { name: 'REPORT_NAME', plaintext: 'q4-report.pdf', encryptedValue: 'encrypted' },
+        ])
+        const path = ['files', '0', 'name']
+        registry.recordResolvedAtInputPath('REPORT_NAME', 'q4-report.pdf', path)
+        registry.recordResolvedInputProjection(path, 'q4-report.pdf', '{{REPORT_NAME}}')
+        mockContext.resolvedSecretTraceRegistry = registry
+        const read = hydrate()
+        mockGetProviderFromModel.mockReturnValue('google')
+        await handler.execute(mockContext, mockBlock, {
+          ...inputs,
+          model: 'gemini-decision-2',
+          files: [{ ...receipt, name: 'q4-report.pdf', type: 'text/x-pdflibjs' }],
+        })
+        expect(read.mock.calls[0][0]).toEqual([
+          expect.objectContaining({ name: '{{REPORT_NAME}}.pdf', type: 'text/x-pdflibjs' }),
+        ])
+        expect(JSON.stringify(read.mock.calls)).not.toContain('q4-report')
+        const { evaluation } = mockExecuteProviderRequest.mock.calls[0][1]
+        expect(JSON.stringify(evaluation)).not.toContain('q4-report')
+        expect(evaluation.files[0]).toMatchObject({
+          name: '{{REPORT_NAME}}.pdf',
+          type: 'application/pdf',
+        })
+      })
+
+      it('fails instead of deciding without a file that holds a secret', async () => {
+        hydrate(source)
+        mockImportWorkspaceFileSecretProvenanceForModelView.mockResolvedValueOnce(false)
+        mockGetProviderFromModel.mockReturnValue('google')
+        await expect(
+          handler.execute(mockContext, mockBlock, {
+            ...inputs,
+            model: 'gemini-decision-2',
+            files: [receipt],
+          })
+        ).rejects.toThrow('could not be verified for model use')
+        expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+      })
+    })
 
     it('refuses an evaluation model as a conversational fallback, without retry, before executing the primary', async () => {
       await expect(
@@ -1328,6 +1449,124 @@ describe('AgentBlockHandler', () => {
       expect(blockLog).toMatchObject({ modelFallbacks: ['gpt-4o'] })
     })
 
+    describe('an attached video the chosen model cannot watch', () => {
+      const video = {
+        id: 'file-video',
+        name: 'clip.mp4',
+        key: 'execution/test-workspace/test-workflow/exec-1/clip.mp4',
+        url: 'https://storage.example.com/clip.mp4',
+        size: 2048,
+        type: 'video/mp4',
+        context: 'execution',
+      }
+      let hydrate: ReturnType<typeof vi.spyOn>
+
+      beforeEach(() => {
+        mockGetProviderFromModel.mockImplementation((model: string) =>
+          model.startsWith('gemini') ? 'google' : providerFor(model)
+        )
+        hydrate = vi.spyOn(userFileBase64, 'hydrateUserFilesWithBase64').mockImplementation(
+          async (files) =>
+            (files as (typeof video)[]).map((file) => ({
+              ...file,
+              base64: 'AAAA',
+            })) as typeof files
+        )
+      })
+
+      afterEach(() => {
+        hydrate.mockRestore()
+      })
+
+      it('fails the block once with the reason, before downloading the file', async () => {
+        const failure = handler.execute(mockContext, mockBlock, {
+          ...baseInputs,
+          model: 'claude-sonnet-5-5',
+          files: [video],
+        })
+
+        await expect(failure).rejects.toThrow(
+          /claude-sonnet-5-5.*clip\.mp4|clip\.mp4.*claude-sonnet-5-5/
+        )
+        expect(isRetryableBlockError(await failure.catch((error: unknown) => error))).toBe(false)
+
+        expect(hydrate).not.toHaveBeenCalled()
+        expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+      })
+
+      it('skips a fallback that cannot watch it and runs the next one that can', async () => {
+        mockExecuteProviderRequest
+          .mockRejectedValueOnce(new Error('primary down'))
+          .mockResolvedValueOnce(providerResponse('gemini-3.8-flash', 'from gemini'))
+
+        const result = await handler.execute(mockContext, mockBlock, {
+          ...baseInputs,
+          model: 'gemini-4-carbon',
+          files: [video],
+          fallbackModels: [{ model: 'claude-sonnet-5-5' }, { model: 'gemini-3.8-flash' }],
+        })
+
+        expect(mockExecuteProviderRequest.mock.calls.map(([, request]) => request.model)).toEqual([
+          'gemini-4-carbon',
+          'gemini-3.8-flash',
+        ])
+        expect((result as { model: string }).model).toBe('gemini-3.8-flash')
+      })
+
+      it('hands a video the primary cannot watch to a fallback that can', async () => {
+        mockExecuteProviderRequest
+          .mockRejectedValueOnce(new Error('Claude refused the video'))
+          .mockResolvedValueOnce(providerResponse('gemini-3.8-flash', 'from gemini'))
+
+        const result = await handler.execute(mockContext, mockBlock, {
+          ...baseInputs,
+          model: 'claude-sonnet-5-5',
+          files: [video],
+          fallbackModels: [{ model: 'gemini-3.8-flash' }],
+        })
+
+        expect((result as { model: string }).model).toBe('gemini-3.8-flash')
+      })
+
+      it('runs an Auto follow-up on a model that can watch the video its memory replays', async () => {
+        setEnvFlags({ isHosted: true })
+        const fetch = vi.spyOn(agentMemory.memoryService, 'fetchMemoryMessages').mockResolvedValue([
+          { role: 'user', content: 'What happens here?', files: [video] },
+          { role: 'assistant', content: 'A cat jumps onto a table.' },
+        ])
+        const append = vi.spyOn(agentMemory.memoryService, 'appendToMemory').mockResolvedValue()
+        onTestFinished(() => {
+          fetch.mockRestore()
+          append.mockRestore()
+        })
+        mockExecuteProviderRequest.mockResolvedValueOnce(providerResponse('gemini-3.8-flash'))
+
+        await handler.execute(mockContext, mockBlock, {
+          model: SIM_AUTO_MODEL_ID,
+          memoryType: 'conversation',
+          conversationId: 'conversation-1',
+          userPrompt: 'And then what?',
+        })
+
+        const [[provider, request]] = mockExecuteProviderRequest.mock.calls
+        expect([provider, request.model]).toEqual(['google', 'gemini-3.8-flash'])
+      })
+
+      it('leaves a video on an assistant turn to a provider that does not send it', async () => {
+        await expect(
+          handler.execute(mockContext, mockBlock, {
+            ...baseInputs,
+            userPrompt: undefined,
+            messages: [
+              { role: 'user', content: 'Make a short clip.' },
+              { role: 'assistant', content: 'Here it is.', files: [video] },
+              { role: 'user', content: 'Describe it in one line.' },
+            ],
+          })
+        ).resolves.toMatchObject({ content: 'Mocked response content' })
+      })
+    })
+
     describe('a fallback whose provider cannot take the attached file', () => {
       const attachment = {
         id: 'file-1',
@@ -1664,6 +1903,21 @@ describe('AgentBlockHandler', () => {
       expect(signals.mediaKind).toBe('image')
     })
 
+    it.each([
+      ['a video', { id: 'f2', name: 'clip.mp4', type: 'video/mp4' }],
+      [
+        'a voice note typed with codec parameters',
+        { id: 'f3', name: 'voice.ogg', type: 'audio/ogg; codecs=opus' },
+      ],
+      ['an untyped video', { id: 'f4', name: 'clip.mov', type: '' }],
+    ])('sends %s to the models that can watch and hear it', async (_label, file) => {
+      const signals = buildAutoRoutingSignalsFor({
+        messages: [{ role: 'user' as const, content: 'What happens here?', files: [file] }],
+      })
+
+      expect(signals.mediaKind).toBe('media')
+    })
+
     it('overlays the routing charge on a streaming cost written after the fact', async () => {
       // Mirrors the real streaming shape: the policy accessor is installed at
       // provider-return time, the drain writes the final cost long after the
@@ -1699,6 +1953,37 @@ describe('AgentBlockHandler', () => {
         output: 0.02,
         total: expect.closeTo(0.032, 10),
         routing: 0.002,
+      })
+    })
+
+    it.each([
+      ['no messages', undefined],
+      ['only a system prompt', [{ role: 'system' as const, content: 'Read the receipt.' }]],
+    ])('sends files on an automatic user message when there is %s', async (_label, messages) => {
+      mockGetProviderFromModel.mockReturnValue('openai')
+
+      await handler.execute(mockContext, mockBlock, {
+        model: 'gpt-4o',
+        apiKey: 'test-api-key',
+        messages,
+        files: [
+          {
+            id: 'file-1',
+            key: 'workspace/ws-1/example.png',
+            name: 'example.png',
+            url: '/api/files/serve/workspace%2Fws-1%2Fexample.png?context=workspace',
+            size: 128,
+            type: 'image/png',
+            base64: 'aW1hZ2U=',
+          },
+        ],
+      })
+
+      const sent = mockExecuteProviderRequest.mock.calls[0][1].messages as Message[]
+      expect(sent.map((message) => message.role)).toEqual(['system', 'user'])
+      expect(sent[1]).toMatchObject({
+        content: 'See the attached files.',
+        files: [{ id: 'file-1', base64: 'aW1hZ2U=' }],
       })
     })
 
@@ -2000,7 +2285,7 @@ describe('AgentBlockHandler', () => {
       mockGetProviderFromModel.mockReturnValue('deepseek')
 
       await expect(handler.execute(mockContext, mockBlock, inputs)).rejects.toThrow(
-        'File attachments are not supported for provider "deepseek"'
+        'Model "deepseek-chat" can\'t read attached files such as "example.png".'
       )
     })
 
@@ -2228,7 +2513,7 @@ describe('AgentBlockHandler', () => {
       expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
       expect(mockTransformBlockTool).not.toHaveBeenCalled()
       expect(mockReadAvailableCustomToolsByIdsAsExecutor).not.toHaveBeenCalled()
-      expect(mockDiscoverMcpServerToolsAsExecutor).not.toHaveBeenCalled()
+      expect(mockDiscoverMcpToolsForOperation).not.toHaveBeenCalled()
     })
 
     it('settles a secret-derived permission without sending its expression to the provider', async () => {
@@ -3034,6 +3319,27 @@ describe('AgentBlockHandler', () => {
       expect(error.message).toContain('status=200')
     })
 
+    it.each([
+      [
+        'wraps it as the cause',
+        Object.assign(
+          new Error('Invalid API key', {
+            cause: Object.assign(new Error('Invalid API key'), { status: 401 }),
+          }),
+          { name: 'ProviderError' }
+        ),
+      ],
+      ['throws a plain status record', { status: 401, message: 'Invalid API key' }],
+    ])("logs a rejected provider key as Sim's failure when the provider %s", async (_, thrown) => {
+      const inputs = { model: 'gpt-4o', userPrompt: 'hi', apiKey: 'test-api-key' }
+      mockGetProviderFromModel.mockReturnValue('openai')
+      mockExecuteProviderRequest.mockRejectedValueOnce(thrown)
+
+      const error = await handler.execute(mockContext, mockBlock, inputs).catch((e) => e)
+
+      expect(classifyFailure(error)).toBe('internal')
+    })
+
     /**
      * A Stop rejects the provider call with the run's own abort, which is not a provider
      * timeout; rewriting it would hide it from the block executor's Stop handling.
@@ -3182,7 +3488,7 @@ describe('AgentBlockHandler', () => {
 
       await handler.execute(contextWithWorkspace, mockBlock, inputs)
 
-      expect(mockDiscoverMcpServerToolsAsExecutor).toHaveBeenCalledOnce()
+      expect(mockDiscoverMcpToolsForOperation).toHaveBeenCalledOnce()
       expect(mockExecuteProviderRequest).toHaveBeenCalled()
     })
 
@@ -3286,7 +3592,7 @@ describe('AgentBlockHandler', () => {
 
     it('expands every live tool from an explicitly selected managed MCP connection', async () => {
       const credentialId = 'mcp-cg-123456789012345678901'
-      mockDiscoverMcpServerToolsAsExecutor.mockResolvedValue([
+      mockDiscoverMcpToolsForOperation.mockResolvedValue([
         {
           name: 'search_transcripts',
           description: 'Search transcripts',
@@ -3333,7 +3639,7 @@ describe('AgentBlockHandler', () => {
         }
       )
 
-      expect(mockDiscoverMcpServerToolsAsExecutor).toHaveBeenCalledWith(
+      expect(mockDiscoverMcpToolsForOperation).toHaveBeenCalledWith(
         expect.objectContaining({
           serverId: credentialId,
           workspaceId: 'test-workspace-123',
@@ -3376,12 +3682,12 @@ describe('AgentBlockHandler', () => {
         )
       ).rejects.toThrow('requires params.serverId')
 
-      expect(mockDiscoverMcpServerToolsAsExecutor).not.toHaveBeenCalled()
+      expect(mockDiscoverMcpToolsForOperation).not.toHaveBeenCalled()
       expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
     })
 
     it('fails before invoking the model when no advanced operations are permitted', async () => {
-      mockDiscoverMcpServerToolsAsExecutor.mockResolvedValue([])
+      mockDiscoverMcpToolsForOperation.mockResolvedValue([])
       await expect(
         handler.execute(
           { ...mockContext, workspaceId: 'test-workspace-123', workflowId: 'test-workflow-456' },

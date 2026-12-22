@@ -3,8 +3,8 @@ import { createSortParams } from '@/lib/url-state'
 import { FILE_BROWSER_SIZES, FILE_BROWSER_TYPES } from '@/lib/workspace-files/browser'
 import {
   type WorkspaceFileListParams,
-  type WorkspaceFileListSortBy,
   workspaceFileListParams,
+  type WorkspaceFileListSortBy,
 } from '@/hooks/queries/utils/workspace-file-keys'
 import type { ResourceListPreferenceConfig } from '@/stores/resource-list-preferences'
 

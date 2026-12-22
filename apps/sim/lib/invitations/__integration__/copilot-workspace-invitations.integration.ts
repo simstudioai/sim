@@ -1,5 +1,6 @@
 /** Chat's in-process CLI inviting teammates through the public workspace invitation command. */
 
+import { UNATTRIBUTED_TURN_ACTOR_NAME } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   auditLog,
@@ -18,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import '@/app/api/v2/workspaces/[workspaceId]/invitations/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const ORIGIN = 'http://localhost:3000'
 const organizationId = generateId()
@@ -27,11 +29,17 @@ const writerId = generateId()
 const pendingInvitationId = generateId()
 const fixtureDomain = `${generateId()}.invite.test`
 const newInvitee = `new@${fixtureDomain}`
+const standInInvitee = `stand-in@${fixtureDomain}`
 const pendingInvitee = `pending@${fixtureDomain}`
 const writerInvitee = `writer-target@${fixtureDomain}`
 
-function inviteFromChat(userId: string, emails: string[]) {
-  const transport = createScopedCliTransport(ORIGIN, { userId, workspaceId, chatId: generateId() })
+function inviteFromChat(userId: string, emails: string[], userIsActing = true) {
+  const transport = createScopedCliTransport(ORIGIN, {
+    userId,
+    workspaceId,
+    chatId: generateId(),
+    secretAuthority: { ...NO_SECRET_AUTHORITY, userIsActing },
+  })
   return withWorkspaceInvocationScope({ workspaceId, organizationId }, () =>
     transport(`${ORIGIN}/api/v2/workspaces/${workspaceId}/invitations`, {
       method: 'POST',
@@ -130,7 +138,7 @@ describe('chat-delegated workspace invitations', () => {
   afterAll(async () => {
     await db
       .delete(invitation)
-      .where(inArray(invitation.email, [newInvitee, pendingInvitee, writerInvitee]))
+      .where(inArray(invitation.email, [newInvitee, standInInvitee, pendingInvitee, writerInvitee]))
     await db.delete(auditLog).where(eq(auditLog.workspaceId, workspaceId))
     await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
     await db.delete(organization).where(eq(organization.id, organizationId))
@@ -158,6 +166,30 @@ describe('chat-delegated workspace invitations', () => {
           operation: 'workspace_invitations.send_batch',
           actor: { kind: 'delegated', serviceId: 'copilot' },
         },
+      })
+    })
+  })
+
+  it('names no one in the entry of a turn that runs under a stand-in, whom the invitation keeps', async () => {
+    expect((await inviteFromChat(adminId, [standInInvitee], false)).status).toBe(200)
+
+    const [created] = await pendingInvitationsFor(standInInvitee)
+    expect(created.inviterId).toBe(adminId)
+    await vi.waitFor(async () => {
+      const [audit] = await db
+        .select({
+          actorId: auditLog.actorId,
+          actorName: auditLog.actorName,
+          actorEmail: auditLog.actorEmail,
+        })
+        .from(auditLog)
+        .where(
+          and(eq(auditLog.workspaceId, workspaceId), eq(auditLog.resourceName, standInInvitee))
+        )
+      expect(audit).toEqual({
+        actorId: null,
+        actorName: UNATTRIBUTED_TURN_ACTOR_NAME,
+        actorEmail: null,
       })
     })
   })

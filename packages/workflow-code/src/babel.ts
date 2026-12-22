@@ -24,13 +24,14 @@ export function babelMessage(error: BabelErrorShape): string {
   return message.replace(/ \(\d+:\d+\)$/, '')
 }
 
-const SKIPPED_KEYS = new Set([
+/** Where Babel hangs a node's comments. */
+export const COMMENT_KEYS: ReadonlySet<string> = new Set([
   'leadingComments',
   'trailingComments',
   'innerComments',
-  'loc',
-  'extra',
 ])
+
+const SKIPPED_KEYS = new Set([...COMMENT_KEYS, 'loc', 'extra'])
 
 function isNode(value: unknown): value is Node {
   return (

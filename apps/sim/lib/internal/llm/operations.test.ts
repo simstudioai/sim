@@ -97,6 +97,7 @@ describe('executeLlmProviderOperation', () => {
           actorUserId: 'user-1',
           headers: new Headers(),
           requestId: 'request-1',
+          grants: false,
         }
       )
     ).rejects.toMatchObject<LlmOperationError>({ status: 403, body: { error: 'Forbidden' } })
@@ -116,6 +117,7 @@ describe('executeLlmProviderOperation', () => {
         actorUserId: 'user-1',
         headers: new Headers(),
         requestId: 'request-1',
+        grants: false,
       }
     )
 
@@ -148,7 +150,7 @@ describe('executeLlmProviderOperation', () => {
           vertexCredential: 'credential-1',
           workspaceId: 'workspace-1',
         },
-        { actorUserId: 'user-1', headers: new Headers(), requestId: 'request-1' }
+        { actorUserId: 'user-1', headers: new Headers(), requestId: 'request-1', grants: false }
       )
     ).rejects.toMatchObject({ status: 503, body: { error: EGRESS_UNAVAILABLE_MESSAGE } })
     expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
@@ -168,6 +170,7 @@ describe('executeLlmProviderOperation', () => {
         actorUserId: 'user-1',
         headers: new Headers(),
         requestId: 'request-1',
+        grants: false,
         executionId: 'execution-1',
       }
     )
@@ -214,6 +217,7 @@ describe('executeLlmProviderOperation', () => {
           actorUserId: 'user-1',
           headers: new Headers(),
           requestId: 'request-1',
+          grants: false,
         })
       ).rejects.toMatchObject({ status: 401, body: { error: 'Credential access denied' } })
     }
@@ -230,6 +234,7 @@ describe('executeLlmProviderOperation', () => {
         actorUserId: 'user-1',
         headers: new Headers(),
         requestId: 'request-1',
+        grants: false,
       })
     ).rejects.toMatchObject({
       status: 400,
@@ -253,6 +258,7 @@ describe('executeLlmProviderOperation', () => {
         actorUserId: 'user-1',
         headers: new Headers(),
         requestId: 'request-1',
+        grants: false,
       })
     ).rejects.toMatchObject({
       status: 503,

@@ -6,7 +6,7 @@ description: Prove email-domain ownership for single sign-on and directory provi
 import { Callout } from '@/components/ui/callout'
 import { Image } from '@/components/ui/image'
 
-Verify an email domain before configuring SSO for it or provisioning members at that domain through SCIM. Organization owners and admins prove ownership with a DNS TXT record. On Sim Cloud, domain verification requires an Enterprise organization.
+Verify an email domain before configuring SSO for it or provisioning members at that domain through SCIM. Organization owners and **Admins** prove ownership with a DNS TXT record. On Sim Cloud, domain verification requires an Enterprise organization.
 
 A verified domain authorizes your organization to use its identity provider for addresses on that domain. Each domain belongs to one organization; subdomains such as `eng.acme.com` must be verified separately from `acme.com`.
 
@@ -27,8 +27,6 @@ Open **Settings → Organization → Single sign-on → Domains**. The **Verifie
 
 DNS changes can take time to propagate. If verification fails, check the record name and value, then wait and retry. Keep the record published. Sim checks it when you select **Verify**; removing the DNS record does not automatically revoke a completed verification.
 
-Domains configured for SSO before domain verification was introduced were preserved as verified by the migration. New claims require verification.
-
 ## Remove a verified domain
 
 Removing a domain in Sim stops new SSO sign-ins for that domain, including through an existing provider. SCIM can no longer create accounts or change an account's email to that domain until it is verified again. Existing sessions are not ended by domain removal.
@@ -43,9 +41,7 @@ Enable SSO to expose **Domains** in the single sign-on settings:
 SSO_ENABLED=true
 ```
 
-You can instead enable the enterprise suite with `ENTERPRISE_ENABLED=true`. The login page's SSO entry point reads the server's setting, so there is no browser variable to set. See [Self-hosted enterprise](/platform/enterprise/self-hosted).
-
-The older `/workspace/<workspaceId>/settings/domains` path still resolves to **Single sign-on → Domains**.
+You can instead enable the enterprise suite with `ENTERPRISE_ENABLED=true`. The sign-in page's SSO entry point reads the server's setting, so there is no browser variable to set. See [Self-hosted enterprise](/platform/enterprise/self-hosted).
 
 ### Restricted networks
 
@@ -56,10 +52,10 @@ Publish the TXT record in a publicly delegated zone. Private zones, including Ro
 ### Skip DNS verification
 
 <Callout type="warn">
-  This option delegates domain-claim authority to every organization owner and admin in the self-hosted instance. They can authorize an identity provider for any unclaimed email domain without proving ownership. Enable it only when the operator trusts those administrators to make that decision. It is off by default and ignored on Sim Cloud.
+  This option delegates domain-claim authority to every organization owner and **Admin** in the self-hosted instance. They can authorize an identity provider for any unclaimed email domain without proving ownership. Enable it only when the operator trusts those administrators to make that decision. It is off by default and ignored on Sim Cloud.
 </Callout>
 
-Set the server-only variable and restart the application:
+Set the server-only variable and recreate the app so it reads it:
 
 ```bash
 SSO_SKIP_DOMAIN_VERIFICATION=true

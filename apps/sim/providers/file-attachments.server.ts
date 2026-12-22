@@ -2,20 +2,23 @@ import { FileState, GoogleGenAI } from '@google/genai'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
+import { recordStorageKeyUse } from '@/lib/content-use/record'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { assertUserFileContentAccess } from '@/lib/execution/payloads/materialization.server'
 import { resolveExecutorFileMaterializationContext } from '@/lib/internal/file/materialization-context'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { StorageService } from '@/lib/uploads'
 import { resolveTrustedFileContext } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { verifyFileAccess } from '@/app/api/files/authorization'
 import type { ExecutionContext, UserFile } from '@/executor/types'
 import {
   formatAttachmentSizes,
   getProviderAttachmentMaxBytes,
   getProviderFileStrategy,
-  INLINE_ATTACHMENT_THRESHOLD_BYTES,
   inferAttachmentMimeType,
+  INLINE_ATTACHMENT_THRESHOLD_BYTES,
   LARGE_FILE_PATH_THRESHOLD_BYTES,
   shouldUseLargeFilePath,
 } from '@/providers/attachments'
@@ -63,11 +66,12 @@ export function canUseProviderLargeFilePath(providerId: ProviderId | string): bo
 }
 
 /**
- * Resolves every attachment that exceeds the inline threshold on a large-file-capable
+ * Resolves every message attachment that exceeds the inline threshold on a large-file-capable
  * provider to a short-lived signed URL on `file.remoteUrl`. `remote-url` providers send it
  * to the model directly; for `files-api` providers it marks the file for upload (the bytes
  * are read from storage at upload time). Every large-file path needs cloud storage to read the
- * bytes back, so without it the file is left for the inline base64 path instead.
+ * bytes back, so without it the file is left for the inline base64 path instead. Evaluation
+ * files always travel as bytes, so they only have their handles cleared.
  *
  * Runs for every request in {@link executeProviderRequest} (after the API key resolves), so
  * the server-only handle fields are first cleared on every file for every provider — a forged
@@ -78,7 +82,10 @@ export async function attachLargeFileRemoteUrls(
   providerId: ProviderId | string,
   executionContext?: ExecutionContext
 ): Promise<void> {
-  for (const file of iterateRequestFiles(request.messages)) {
+  for (const file of [
+    ...iterateRequestFiles(request.messages),
+    ...(request.evaluation?.files ?? []),
+  ]) {
     file.providerFileId = undefined
     file.providerFileUri = undefined
     file.remoteUrl = undefined
@@ -129,6 +136,7 @@ export async function attachLargeFileRemoteUrls(
       context,
       PRESIGNED_URL_EXPIRY_SECONDS
     )
+    recordStorageKeyUse(context, file.key)
   }
 }
 
@@ -159,6 +167,7 @@ export async function uploadLargeFilesToProvider(
   if (groups.length === 0) return
 
   const maxBytes = getProviderAttachmentMaxBytes(providerId)
+  const reader = executionContext ? createToolFileReader(executionContext) : () => null
   const ai =
     providerId === 'google'
       ? new GoogleGenAI({ apiKey: request.apiKey, httpOptions: { fetch: outboundFetch } })
@@ -172,11 +181,12 @@ export async function uploadLargeFilesToProvider(
         representative,
         request.apiKey,
         maxBytes,
+        reader,
         removals,
         request.abortSignal
       )
     } else if (ai) {
-      await uploadGeminiFile(representative, ai, maxBytes, removals, request.abortSignal)
+      await uploadGeminiFile(representative, ai, maxBytes, reader, removals, request.abortSignal)
     }
     for (const file of group) {
       file.providerFileId = representative.providerFileId
@@ -238,12 +248,16 @@ function groupUploadableFiles(messages: Message[] | undefined): UserFile[][] {
  * signed URL), so there is no server-side URL fetch to be an SSRF vector and internal
  * object storage works. Bounded by the provider's attachment ceiling.
  */
-async function downloadFileForUpload(file: UserFile, maxBytes: number): Promise<Blob> {
+async function downloadFileForUpload(
+  file: UserFile,
+  maxBytes: number,
+  reader: FileReader
+): Promise<Blob> {
   const { buffer, contentType } = await downloadServableFileFromStorage(
     file,
     'provider-file-upload',
     logger,
-    { maxBytes }
+    { maxBytes, reader }
   )
   return new Blob([new Uint8Array(buffer)], {
     type: contentType || file.type || inferAttachmentMimeType(file),
@@ -259,11 +273,12 @@ async function uploadOpenAIFile(
   file: UserFile,
   apiKey: string | undefined,
   maxBytes: number,
+  reader: FileReader,
   removals: ProviderFileRemoval[],
   signal?: AbortSignal
 ): Promise<void> {
   const mimeType = inferAttachmentMimeType(file)
-  const blob = await downloadFileForUpload(file, maxBytes)
+  const blob = await downloadFileForUpload(file, maxBytes, reader)
 
   const form = new FormData()
   form.append('purpose', mimeType.startsWith('image/') ? 'vision' : 'user_data')
@@ -311,11 +326,12 @@ async function uploadGeminiFile(
   file: UserFile,
   ai: GoogleGenAI,
   maxBytes: number,
+  reader: FileReader,
   removals: ProviderFileRemoval[],
   signal?: AbortSignal
 ): Promise<void> {
   const mimeType = inferAttachmentMimeType(file)
-  const blob = await downloadFileForUpload(file, maxBytes)
+  const blob = await downloadFileForUpload(file, maxBytes, reader)
   file.providerFileUri = await uploadGeminiBlob(ai, blob, mimeType, file.name, removals, signal)
 }
 

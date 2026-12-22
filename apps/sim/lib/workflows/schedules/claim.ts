@@ -1,5 +1,6 @@
 import { db, workflow, workflowDeploymentVersion, workflowSchedule } from '@sim/db'
 import { and, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { workflowWorkspaceNotRetired } from '@/lib/workspaces/retirement/state'
 
 /**
  * How long a schedule may hold the claim on its current occurrence before a tick re-examines it.
@@ -34,7 +35,8 @@ const workflowScheduleFilter = (queuedAt: Date) =>
   and(
     dueFilter(queuedAt),
     sql`(${workflowSchedule.sourceType} = 'workflow' OR ${workflowSchedule.sourceType} IS NULL)`,
-    activeWorkflowDeploymentFilter()
+    activeWorkflowDeploymentFilter(),
+    workflowWorkspaceNotRetired(workflowSchedule.workflowId)
   )
 
 /**

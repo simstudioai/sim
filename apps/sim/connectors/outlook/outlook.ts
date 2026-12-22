@@ -1,10 +1,12 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { DEFAULT_MAX_CONVERSATIONS, outlookConnectorMeta } from '@/connectors/outlook/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
+  assertMicrosoftGraphNextLink,
   BoundedLines,
   CONNECTOR_TEXT_DOCUMENT_MAX_BYTES,
   htmlToPlainText,
@@ -16,7 +18,6 @@ import {
 
 const logger = createLogger('OutlookConnector')
 
-const GRAPH_API_BASE = 'https://graph.microsoft.com/v1.0/me'
 const MESSAGES_PER_PAGE = 50
 /**
  * Fields requested when listing messages (no body — deferred to getDocument).
@@ -304,7 +305,7 @@ async function computeExcludedFolderIds(accessToken: string): Promise<ReadonlySe
   let requests = 0
 
   const rootPayload = await fetchFolderJson(
-    `${GRAPH_API_BASE}/mailFolders/${DELETED_ITEMS_FOLDER}?$select=id,childFolderCount`,
+    microsoftGraphUrl(`/v1.0/me/mailFolders/${DELETED_ITEMS_FOLDER}?$select=id,childFolderCount`),
     accessToken
   )
   requests++
@@ -327,8 +328,9 @@ async function computeExcludedFolderIds(accessToken: string): Promise<ReadonlySe
       $top: String(CHILD_FOLDER_PAGE_SIZE),
       includeHiddenFolders: 'true',
     })
-    let url: string | undefined =
-      `${GRAPH_API_BASE}/mailFolders/${encodeURIComponent(parentId)}/childFolders?${params.toString()}`
+    let url: string | undefined = microsoftGraphUrl(
+      `/v1.0/me/mailFolders/${encodeURIComponent(parentId)}/childFolders?${params.toString()}`
+    )
 
     while (url) {
       if (requests >= MAX_FOLDER_RESOLUTION_REQUESTS) {
@@ -352,7 +354,7 @@ async function computeExcludedFolderIds(accessToken: string): Promise<ReadonlySe
         if ((folder.childFolderCount ?? 0) > 0) pending.push(folder.id)
       }
 
-      url = nextLink
+      url = nextLink ? assertMicrosoftGraphNextLink(nextLink) : undefined
     }
   }
 
@@ -395,9 +397,9 @@ async function resolveExcludedFolderIds(
  */
 function buildMessagesBasePath(sourceConfig: Record<string, unknown>): string {
   const folder = resolveFolder(sourceConfig)
-  if (folder === 'all') return `${GRAPH_API_BASE}/messages`
+  if (folder === 'all') return microsoftGraphUrl(`/v1.0/me/messages`)
   const segment = WELL_KNOWN_FOLDERS[folder] ?? encodeURIComponent(folder)
-  return `${GRAPH_API_BASE}/mailFolders/${segment}/messages`
+  return microsoftGraphUrl(`/v1.0/me/mailFolders/${segment}/messages`)
 }
 
 /**
@@ -644,7 +646,7 @@ export const outlookConnector: ConnectorConfig = {
 
     // Phase 1: Fetch messages and accumulate by conversationId
     if (!syncContext?._fetchComplete) {
-      const url = cursor || buildInitialUrl(sourceConfig)
+      const url = cursor ? assertMicrosoftGraphNextLink(cursor) : buildInitialUrl(sourceConfig)
 
       logger.info('Fetching Outlook messages', {
         cursor: cursor ? 'continuation' : 'initial',

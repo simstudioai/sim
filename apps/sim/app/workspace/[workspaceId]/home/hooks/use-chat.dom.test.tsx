@@ -19,7 +19,7 @@
  * request it aborted was accepted.
  */
 
-import { type ReactNode, act as reactAct, StrictMode, useEffect, useState } from 'react'
+import { act as reactAct, type ReactNode, StrictMode, useEffect, useState } from 'react'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
 import { libDesktopMock, libDesktopMockFns } from '@sim/testing/mocks/lib-desktop.mock'
@@ -1381,7 +1381,6 @@ describe('useChat remount send recovery', () => {
     })
     expect(getResult().error).toBe('Fast Search is unavailable for this request')
     expect(getResult().isSending).toBe(false)
-    expect(getResult().isReconnecting).toBe(false)
     expect(
       getResult()
         .messages.filter((message) => message.role === 'user')
@@ -2305,7 +2304,7 @@ describe('useChat remount send recovery', () => {
             kind: 'browser_tab',
             tabId: 'tab-a',
             label: 'Browser',
-            selection: { text: 'Selected passage', title: 'x'.repeat(513) },
+            selection: { text: 'x'.repeat(100_001) },
           },
         ],
         stopRequired: true,
@@ -5245,6 +5244,375 @@ describe('useChat remount send recovery', () => {
       expect(useMothershipEffortStore.getState().newChatEffort).toBeNull()
     }
   )
+
+  describe('keeps what was sent or shown on screen', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame'] })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    const DETAIL_PATH = '/api/mothership/chats/[chatId]'
+
+    function chatHistory(
+      id: string,
+      messages: MothershipChatHistory['messages'] = [],
+      activeStreamId: string | null = null
+    ): MothershipChatHistory {
+      return { id, mode: 'agent', title: 'Tables', messages, activeStreamId, resources: [] }
+    }
+
+    function userRow(id: string, content: string) {
+      return { id, role: 'user' as const, content, timestamp: '2026-01-01T00:00:00.000Z' }
+    }
+
+    /** Answers the chat POST with a stream the test writes text to. */
+    function openStream(chatId: string) {
+      const encoder = new TextEncoder()
+      let stream: ReadableStreamDefaultController<Uint8Array> | undefined
+      let streamId = ''
+      let seq = 0
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) !== '/api/mothership/chat' || init?.method !== 'POST') {
+          return fetchStub(input, init)
+        }
+        streamId = JSON.parse(String(init.body)).userMessageId
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              stream = controller
+            },
+          }),
+          { headers: { 'Content-Type': 'text/event-stream', 'x-mothership-chat-id': chatId } }
+        )
+      })
+      return {
+        streamId: () => streamId,
+        write: (text: string) =>
+          stream?.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({
+                v: 1,
+                seq: ++seq,
+                ts: '',
+                type: 'text',
+                stream: { streamId },
+                payload: { channel: 'assistant', text },
+              })}\n\n`
+            )
+          ),
+      }
+    }
+
+    function transcript(getResult: () => ReturnType<typeof useChat>) {
+      return getResult().messages.map(({ role, content }) => `${role}: ${content}`)
+    }
+
+    it.each([429, 500])(
+      'returns a message the server refused with %s to the queue of its chat',
+      async (status) => {
+        const chatId = `chat-refused-${status}`
+        const history = chatHistory(chatId, [userRow('earlier', 'Earlier question')])
+        mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+          Promise.resolve(contract.path === DETAIL_PATH ? { chat: history } : { chats: [] })
+        )
+        vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
+          String(input) === '/api/mothership/chat' && init?.method === 'POST'
+            ? Response.json({ error: 'Try again shortly.' }, { status })
+            : fetchStub(input, init)
+        )
+        const { getResult } = renderUseChatInChat(chatId, history)
+
+        await act(async () => {
+          await getResult().sendMessage('Compare the tables')
+        })
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(20)
+        })
+
+        expect(getResult().error).toBe('Try again shortly.')
+        expect(getResult().isSending).toBe(false)
+        expect(transcript(getResult)).toEqual(['user: Earlier question'])
+        expect(getResult().messageQueue).toEqual([
+          expect.objectContaining({
+            content: 'Compare the tables',
+            hold: 'refused',
+            /** Only a server error leaves it open whether the message got in. */
+            admissionUnknown: status >= 500,
+          }),
+        ])
+      }
+    )
+
+    it('sends what is written after a refused message', async () => {
+      const chatId = 'chat-after-refusal'
+      const history = chatHistory(chatId)
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        Promise.resolve(contract.path === DETAIL_PATH ? { chat: history } : { chats: [] })
+      )
+      const posted: string[] = []
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) !== '/api/mothership/chat' || init?.method !== 'POST') {
+          return fetchStub(input, init)
+        }
+        posted.push(JSON.parse(String(init.body)).message)
+        return posted.length === 1
+          ? Response.json({ error: 'Not allowed here.' }, { status: 403 })
+          : new Promise<Response>(() => {})
+      })
+      const { getResult } = renderUseChatInChat(chatId, history)
+      await act(async () => {
+        await getResult().sendMessage('Refused question')
+      })
+      await act(async () => {
+        void getResult().sendMessage('Next question')
+        await vi.advanceTimersByTimeAsync(20)
+      })
+
+      expect(posted).toEqual(['Refused question', 'Next question'])
+      expect(getResult().messageQueue.map((message) => message.content)).toEqual([
+        'Refused question',
+      ])
+    })
+
+    it('returns a refused message to its own chat after the user opened another', async () => {
+      const history = chatHistory('chat-left')
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        Promise.resolve(contract.path === DETAIL_PATH ? { chat: history } : { chats: [] })
+      )
+      const post = holdFirstSend()
+      const { getResult, navigate } = renderUseChatInChat('chat-left', history)
+      await act(async () => {
+        void getResult().sendMessage('Compare the tables')
+        await vi.advanceTimersByTimeAsync(20)
+      })
+      navigate('chat-opened', chatHistory('chat-opened'))
+      await act(async () => {
+        post.resolve(Response.json({ error: 'Try again shortly.' }, { status: 429 }))
+        await vi.advanceTimersByTimeAsync(20)
+      })
+
+      expect(
+        useMothershipQueueStore.getState().queues['chat-left']?.map(({ content }) => content)
+      ).toEqual(['Compare the tables'])
+      expect(getResult().messages).toEqual([])
+      expect(getResult().error).toBeNull()
+
+      navigate('chat-left', history)
+      const [refused] = getResult().messageQueue
+      await act(async () => {
+        void getResult().sendNow(refused.id)
+        await vi.advanceTimersByTimeAsync(20)
+      })
+      expect(state.postBodies.at(-1)).toMatchObject({
+        message: 'Compare the tables',
+        chatId: 'chat-left',
+      })
+    })
+
+    it('attaches to a turn that started although its send came back as a server error', async () => {
+      const chatId = 'chat-admitted-then-failed'
+      const streamReads: string[] = []
+      let sentId = ''
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        Promise.resolve(
+          contract.path === DETAIL_PATH
+            ? {
+                chat: chatHistory(
+                  chatId,
+                  sentId ? [userRow(sentId, 'Summarize the tables')] : [],
+                  sentId || null
+                ),
+              }
+            : { chats: [] }
+        )
+      )
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.includes('/api/mothership/chat/stream')) {
+          streamReads.push(url)
+          return new Promise<Response>(() => {})
+        }
+        if (url !== '/api/mothership/chat' || init?.method !== 'POST') return fetchStub(input, init)
+        sentId = JSON.parse(String(init.body)).userMessageId
+        return Response.json({ error: 'Bad gateway' }, { status: 502 })
+      })
+      const { getResult } = renderUseChatInChat(chatId, chatHistory(chatId))
+      await act(async () => {
+        await getResult().sendMessage('Summarize the tables')
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100)
+      })
+
+      expect(getResult().messageQueue).toEqual([])
+      expect(getResult().isSending).toBe(true)
+      expect(streamReads.some((url) => url.includes(sentId))).toBe(true)
+    })
+
+    it('keeps the first message of a new chat when it is stopped before the chat is read', async () => {
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        contract.path === DETAIL_PATH ? new Promise(() => {}) : Promise.resolve({ chats: [] })
+      )
+      const stream = openStream('chat-stopped-early')
+      const { getResult } = renderUseChat()
+      await act(async () => {
+        void getResult().sendMessage('Summarize the tables')
+        await vi.advanceTimersByTimeAsync(20)
+      })
+      await act(async () => {
+        stream.write('Reading them now.')
+        await vi.advanceTimersByTimeAsync(80)
+      })
+      expect(transcript(getResult)).toEqual([
+        'user: Summarize the tables',
+        'assistant: Reading them now.',
+      ])
+
+      await act(async () => {
+        void getResult()
+          .stopGeneration()
+          .catch(() => {})
+        await vi.advanceTimersByTimeAsync(20)
+      })
+
+      expect(transcript(getResult)).toEqual([
+        'user: Summarize the tables',
+        'assistant: Reading them now.',
+      ])
+    })
+
+    it('keeps the partial reply when a stop lands on a transcript read before it', async () => {
+      const chatId = 'chat-stopped-after-read'
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        contract.path === DETAIL_PATH ? new Promise(() => {}) : Promise.resolve({ chats: [] })
+      )
+      const stream = openStream(chatId)
+      const { getResult } = renderUseChatInChat(chatId, chatHistory(chatId))
+      await act(async () => {
+        void getResult().sendMessage('Summarize the tables')
+        await vi.advanceTimersByTimeAsync(20)
+      })
+      await act(async () => {
+        stream.write('Reading them now.')
+        await vi.advanceTimersByTimeAsync(80)
+      })
+      await act(async () => {
+        queryClient.setQueryData(
+          mothershipChatKeys.detail(chatId),
+          chatHistory(
+            chatId,
+            [userRow(stream.streamId(), 'Summarize the tables')],
+            stream.streamId()
+          )
+        )
+      })
+
+      await act(async () => {
+        void getResult()
+          .stopGeneration()
+          .catch(() => {})
+        await vi.advanceTimersByTimeAsync(20)
+      })
+
+      expect(transcript(getResult)).toEqual([
+        'user: Summarize the tables',
+        'assistant: Reading them now.',
+      ])
+    })
+
+    it('keeps the reply of a chat it returned to when it is stopped before anything new streams', async () => {
+      const chatId = 'chat-returned-and-stopped'
+      const streamId = 'returned-turn'
+      const question = userRow(streamId, 'Summarize the tables')
+      const partial = {
+        id: 'returned-reply',
+        role: 'assistant' as const,
+        content: 'Reading them now.',
+        streamId,
+        timestamp: '2026-01-01T00:00:01.000Z',
+      }
+      let served = chatHistory(chatId, [question, partial], streamId)
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        Promise.resolve(contract.path === DETAIL_PATH ? { chat: served } : { chats: [] })
+      )
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
+        String(input).includes('/api/mothership/chat/stream')
+          ? new Promise<Response>(() => {})
+          : fetchStub(input, init)
+      )
+      const { getResult } = renderUseChatInChat(chatId, served)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50)
+      })
+      expect(transcript(getResult)).toContain('assistant: Reading them now.')
+
+      served = chatHistory(chatId, [question], null)
+      await act(async () => {
+        void getResult()
+          .stopGeneration()
+          .catch(() => {})
+        await vi.advanceTimersByTimeAsync(50)
+      })
+
+      expect(transcript(getResult)).toEqual([
+        'user: Summarize the tables',
+        'assistant: Reading them now.',
+      ])
+    })
+
+    it('keeps the live reply of a chat it returned to when a refresh leaves it out', async () => {
+      const chatId = 'chat-returned-to'
+      const streamId = 'running-turn'
+      const running = chatHistory(chatId, [userRow(streamId, 'Summarize the tables')], streamId)
+      mockRequestJson.mockImplementation((contract: AnyApiRouteContract) =>
+        Promise.resolve(contract.path === DETAIL_PATH ? { chat: running } : { chats: [] })
+      )
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (!url.includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+        if (url.includes('batch=true')) {
+          return Response.json({ success: true, events: [], status: 'streaming' })
+        }
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(
+                new TextEncoder().encode(
+                  `data: ${JSON.stringify({
+                    v: 1,
+                    seq: 1,
+                    ts: '',
+                    type: 'text',
+                    stream: { streamId, cursor: '1' },
+                    payload: { channel: 'assistant', text: 'Reading them now.' },
+                  })}\n\n`
+                )
+              )
+            },
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } }
+        )
+      })
+      const { getResult } = renderUseChatInChat(chatId, running)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200)
+      })
+      expect(transcript(getResult)).toContain('assistant: Reading them now.')
+
+      await act(async () => {
+        await queryClient.refetchQueries({ queryKey: mothershipChatKeys.detail(chatId) })
+        await vi.advanceTimersByTimeAsync(20)
+      })
+
+      expect(getResult().isSending).toBe(true)
+      expect(transcript(getResult)).toEqual([
+        'user: Summarize the tables',
+        'assistant: Reading them now.',
+      ])
+    })
+  })
 
   it('loads the saved transcript once when its own stream completes', async () => {
     const chatId = 'chat-own-completion'

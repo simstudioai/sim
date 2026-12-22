@@ -85,8 +85,7 @@ type CopilotWorkflowToolBindingError =
   (typeof COPILOT_WORKFLOW_TOOL_BINDING_ERRORS)[keyof typeof COPILOT_WORKFLOW_TOOL_BINDING_ERRORS]
 
 export type CopilotWorkflowToolBindingResult =
-  | { ok: true }
-  | { ok: false; rejection: CopilotWorkflowToolBindingError }
+  { ok: true } | { ok: false; rejection: CopilotWorkflowToolBindingError }
 
 interface WorkflowToolBindingCandidate {
   toolName: string

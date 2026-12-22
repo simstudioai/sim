@@ -5,16 +5,17 @@ import {
   workflowExecutionLogs,
   workflowExecutionSnapshots,
 } from '@sim/db/schema'
+import { openSealedJsonValue } from '@sim/db/sealed-json'
 import type { BlockState } from '@sim/workflow-types/workflow'
 import { and, asc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { WorkflowListItem } from '@/lib/api/contracts/workflows'
 import {
   type CursorKey,
-  type KeysetKey,
   keysetColumns,
+  type KeysetKey,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   numberKey,
   resumeKeyset,
   searchFilter,
@@ -25,7 +26,7 @@ import {
   loadWorkflowFromNormalizedTables,
   loadWorkflowsFromNormalizedTables,
 } from '@/lib/workflows/persistence/utils'
-import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
+import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
 
 type WorkflowListScope = 'active' | 'archived' | 'all'
 
@@ -183,7 +184,9 @@ export async function loadRunSnapshotBlocks(
       blocks: sql<Record<
         string,
         BlockState
-      > | null>`${workflowExecutionSnapshots.stateData} -> 'blocks'`,
+      > | null>`${workflowExecutionSnapshots.stateData} -> 'blocks'`.mapWith(
+        openSealedJsonValue<Record<string, BlockState> | null>
+      ),
     })
     .from(workflowExecutionLogs)
     .innerJoin(
@@ -362,14 +365,15 @@ export async function listWorkflowsForUser({
     return rows.map(toListItem)
   }
 
-  const accessibleRows = await listAccessibleWorkspaceRowsForUser(userId, 'all')
-  const workspaceIds = accessibleRows.map((row) => row.workspace.id)
-  if (workspaceIds.length === 0) return []
-
   const rows = await db
     .select(listColumns)
     .from(workflow)
-    .where(scopeCondition(scope, inArray(workflow.workspaceId, workspaceIds)))
+    .where(
+      scopeCondition(
+        scope,
+        inArray(workflow.workspaceId, accessibleWorkspaceIdsQuery(userId, 'all'))
+      )
+    )
     .orderBy(...orderByClause)
   return rows.map(toListItem)
 }

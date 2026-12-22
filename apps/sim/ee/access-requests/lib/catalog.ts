@@ -1,5 +1,6 @@
 import {
   isChatEnabled,
+  isHosted,
   isInboxEnabled,
   isInvitationsDisabled,
   isPublicApiDisabled,
@@ -23,7 +24,13 @@ export async function loadAccessRequestCatalog(
 ): Promise<AccessRequestCatalog> {
   if (
     targetKind &&
-    ['feature', 'usage_limit', 'file_share_auth', 'chat_deploy_auth'].includes(targetKind)
+    [
+      'feature',
+      'usage_limit',
+      'workspace_usage_limit',
+      'file_share_auth',
+      'chat_deploy_auth',
+    ].includes(targetKind)
   )
     return createAccessRequestCatalog({
       integrations: [],
@@ -33,30 +40,33 @@ export async function loadAccessRequestCatalog(
       knowledgeConnectors: [],
       unavailableFeatures: await listUnavailableFeatures(context.organizationId),
     })
-  const { loadAccessRequestRegistryCatalog } = await import(
-    '@/ee/access-requests/lib/catalog-registry'
-  )
+  const { loadAccessRequestRegistryCatalog } =
+    await import('@/ee/access-requests/lib/catalog-registry')
   return loadAccessRequestRegistryCatalog(context, targetKind)
 }
 
 /** Enumerates public targets; scope, role, current policy, usage, and pending state remain caller-owned. */
 export function listAccessRequestTargets(catalog: AccessRequestCatalog): AccessRequestTarget[] {
   return [
-    ...PLATFORM_FEATURES.map(
-      (feature): AccessRequestTarget => ({ kind: 'feature', configKey: feature.configKey })
-    ),
-    ...[...catalog.integrations.keys()].map(
-      (id): AccessRequestTarget => ({ kind: 'integration', id })
-    ),
+    ...PLATFORM_FEATURES.map((feature): AccessRequestTarget => ({
+      kind: 'feature',
+      configKey: feature.configKey,
+    })),
+    ...[...catalog.integrations.keys()].map((id): AccessRequestTarget => ({
+      kind: 'integration',
+      id,
+    })),
     ...[...catalog.providers.keys()].map((id): AccessRequestTarget => ({ kind: 'provider', id })),
     ...[...catalog.models.values()].map(({ id }): AccessRequestTarget => ({ kind: 'model', id })),
     ...[...catalog.tools.keys()].map((id): AccessRequestTarget => ({ kind: 'tool', id })),
-    ...[...catalog.knowledgeConnectors.keys()].map(
-      (id): AccessRequestTarget => ({ kind: 'knowledge_connector', id })
-    ),
+    ...[...catalog.knowledgeConnectors.keys()].map((id): AccessRequestTarget => ({
+      kind: 'knowledge_connector',
+      id,
+    })),
     ...FILE_SHARE_AUTH_TYPES.map((id): AccessRequestTarget => ({ kind: 'file_share_auth', id })),
     ...FILE_SHARE_AUTH_TYPES.map((id): AccessRequestTarget => ({ kind: 'chat_deploy_auth', id })),
     { kind: 'usage_limit', id: 'member' },
+    { kind: 'workspace_usage_limit', id: 'workspace' },
   ]
 }
 
@@ -71,6 +81,8 @@ export function getAccessRequestDeploymentUnavailableReason(
   ) {
     return 'SSO is not available on this deployment.'
   }
+  if (target.kind === 'workspace_usage_limit' && !isHosted)
+    return 'Workspace credit budgets are unavailable for this deployment.'
   if (target.kind !== 'feature') return null
   const disabled =
     (target.configKey === 'hideCopilot' && !isChatEnabled) ||

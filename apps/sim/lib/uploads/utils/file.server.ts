@@ -1,6 +1,6 @@
-import type { Principal } from '@sim/auth/principal'
 import { createLogger, type Logger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { recordContentUse, recordStorageKeyUse } from '@/lib/content-use/record'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import {
   secureFetchWithPinnedIP,
@@ -15,14 +15,12 @@ import {
 } from '@/lib/core/utils/stream-limits'
 import { StorageService } from '@/lib/uploads'
 import { isExecutionFile } from '@/lib/uploads/contexts/execution/utils'
-// This file is lazily imported back by `contexts/workspace/file-manager`, so that edge
-// stays dynamic on their side; these statics do not close a load-time cycle.
-import { parseWorkspaceFileKey } from '@/lib/uploads/contexts/workspace/file-manager'
 import {
   isModelSafeWorkspaceFileKey,
   MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE,
   type WorkspaceFileSecretProvenanceIdentity,
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
+import { resolveStoredFileOwner } from '@/lib/uploads/server/metadata'
 import {
   extractStorageKey,
   extractWorkspaceIdFromExecutionKey,
@@ -35,6 +33,7 @@ import {
   type RawFileInput,
   resolveTrustedFileContext,
 } from '@/lib/uploads/utils/file'
+import { embeddedFileReader, type FileReader } from '@/lib/workspace-files/file-reader'
 import { isSimPageSource } from '@/lib/workspace-files/page-compile'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { renderSimPageDocumentWithContributors } from '@/lib/workspace-files/page-document.server'
@@ -61,6 +60,8 @@ export interface ResolveFileInputOptions {
   file?: RawFileInput
   filePath?: string
   userId: string
+  /** The run's workspace: a stored file must belong to it; with none, no workspace file passes. */
+  workspaceId: string | undefined
   requestId: string
   logger: Logger
   /**
@@ -88,6 +89,7 @@ export async function resolveFileInputToUrl(
     file,
     filePath,
     userId,
+    workspaceId,
     requestId,
     logger,
     presignExpirySeconds = 5 * 60,
@@ -113,7 +115,9 @@ export async function resolveFileInputToUrl(
     // point at a different object than the verified key.
     if (userFile.key) {
       const context = resolveTrustedFileContext(userFile.key, userFile.context)
-      const hasAccess = await verifyFileAccess(userFile.key, userId, undefined, context)
+      const hasAccess = await verifyFileAccess(userFile.key, userId, undefined, context, {
+        workspaceId: workspaceId ?? null,
+      })
 
       if (!hasAccess) {
         logger.warn('Unauthorized presigned URL generation attempt', {
@@ -139,6 +143,7 @@ export async function resolveFileInputToUrl(
         context,
         presignExpirySeconds
       )
+      recordStorageKeyUse(context, userFile.key)
       return { fileUrl }
     }
 
@@ -149,7 +154,7 @@ export async function resolveFileInputToUrl(
     if (fileUrl && isInternalFileUrl(fileUrl)) {
       const resolution = await resolveInternalFileUrl(
         fileUrl,
-        userId,
+        { userId, workspaceId },
         requestId,
         logger,
         presignExpirySeconds
@@ -169,7 +174,7 @@ export async function resolveFileInputToUrl(
     if (isInternalFileUrl(filePath)) {
       const resolution = await resolveInternalFileUrl(
         filePath,
-        userId,
+        { userId, workspaceId },
         requestId,
         logger,
         presignExpirySeconds
@@ -313,9 +318,13 @@ export async function downloadFileFromUrl(
   })
 }
 
+/**
+ * Mints a presigned URL for an internal serve path the reader may access. `workspaceId` is the
+ * run's workspace, so an unattended run's billed account cannot reach another workspace's file.
+ */
 export async function resolveInternalFileUrl(
   filePath: string,
-  userId: string,
+  reader: { userId: string; workspaceId: string | undefined },
   requestId: string,
   logger: Logger,
   presignExpirySeconds = 5 * 60
@@ -327,7 +336,10 @@ export async function resolveInternalFileUrl(
   try {
     const storageKey = extractStorageKey(filePath)
     const context = inferContextFromKey(storageKey)
-    const hasAccess = await verifyFileAccess(storageKey, userId, undefined, context)
+    const { userId, workspaceId } = reader
+    const hasAccess = await verifyFileAccess(storageKey, userId, undefined, context, {
+      workspaceId: workspaceId ?? null,
+    })
 
     if (!hasAccess) {
       logger.warn('Unauthorized presigned URL generation attempt', {
@@ -344,6 +356,7 @@ export async function resolveInternalFileUrl(
       context,
       presignExpirySeconds
     )
+    recordStorageKeyUse(context, storageKey)
     logger.info(`Generated presigned URL for ${context} file`, { requestId })
     return { fileUrl }
   } catch (error) {
@@ -363,6 +376,11 @@ export async function resolveInternalFileUrl(
  * twice: against the declared size before any bytes move, and against the delivered
  * buffer, because the declared size comes from the caller and may be a lie.
  *
+ * A workspace file or knowledge base original read this way is recorded as used
+ * (`recordStorageKeyUse`): this is the delivery boundary for workflow, integration and provider
+ * reads, so a later caller-side rejection still counts the read (at worst a stamp a day early). A
+ * caller that only copies or re-renders the bytes passes `recordUse: false`.
+ *
  * @param userFile - UserFile object
  * @param requestId - Request ID for logging
  * @param logger - Logger instance
@@ -373,11 +391,12 @@ export async function downloadFileFromStorage(
   userFile: UserFile,
   requestId: string,
   logger: Logger,
-  options: { maxBytes: number; signal?: AbortSignal }
+  options: { maxBytes: number; signal?: AbortSignal; recordUse?: boolean }
 ): Promise<Buffer> {
   const { maxBytes, signal } = options
   signal?.throwIfAborted()
   let buffer: Buffer
+  let storageContext: string | undefined
   assertKnownSizeWithinLimit(userFile.size, maxBytes, 'storage file download')
 
   if (isExecutionFile(userFile)) {
@@ -386,6 +405,7 @@ export async function downloadFileFromStorage(
     buffer = await downloadExecutionFile(userFile, { maxBytes, signal })
   } else if (userFile.key) {
     const context = resolveTrustedFileContext(userFile.key, userFile.context)
+    storageContext = context
     logger.info(`Downloading from ${context} storage: ${userFile.key}`, { requestId })
 
     const { downloadFile } = await import('@/lib/uploads/core/storage-service')
@@ -401,6 +421,7 @@ export async function downloadFileFromStorage(
 
   assertKnownSizeWithinLimit(buffer.length, maxBytes, 'storage file download')
   signal?.throwIfAborted()
+  if (userFile.key && options.recordUse !== false) recordStorageKeyUse(storageContext, userFile.key)
 
   return buffer
 }
@@ -436,6 +457,10 @@ export interface ServableFile {
  * `maxBytes` is required for the reason given on {@link downloadFileFromStorage}: it
  * bounds the source read. A compiled artifact is re-checked against the same ceiling
  * below, since rendering can grow a small source into a large document.
+ *
+ * Once the read and any render succeed, the file and every file it was compiled from are recorded
+ * as used: like {@link downloadFileFromStorage}, this is the delivery boundary for workflow,
+ * integration and provider reads, so a later caller-side rejection still counts the read.
  */
 export async function downloadServableFileFromStorage(
   userFile: UserFile,
@@ -445,12 +470,57 @@ export async function downloadServableFileFromStorage(
     maxBytes: number
     signal?: AbortSignal
     ownerKey?: string
-    filePrincipal?: Principal
+    /** Who these bytes are for: a file the source embeds is read as them, and left out otherwise. */
+    reader: FileReader
+    /** False for a caller that only copies the bytes, or records their use itself once it succeeds. */
+    recordUse?: boolean
   }
+): Promise<ServableFile> {
+  const servable = await resolveServableFile(userFile, requestId, logger, options)
+  // The file and every file its rendered bytes were compiled from, once the render succeeded.
+  if (options.recordUse !== false) recordServableFileUse(userFile, servable.contributingFiles)
+  return servable
+}
+
+/** Records a servable read: the file by its storage key, and each contributor by id. */
+export function recordServableFileUse(
+  userFile: UserFile,
+  contributingFiles: ServableFile['contributingFiles']
+): void {
+  if (userFile.key && !isExecutionFile(userFile))
+    recordStorageKeyUse(resolveTrustedFileContext(userFile.key, userFile.context), userFile.key)
+  recordContentUse({ fileIds: (contributingFiles ?? []).map((source) => source.fileId) })
+}
+
+/**
+ * The workspace whose compiled artifacts and embedded files a stored file renders against, and who
+ * reads those files. The workspace is a workspace file's owner, which may have moved since its key
+ * was written, and the run's workspace for an execution file.
+ */
+async function resolveRenderScope(
+  key: string,
+  reader: FileReader
+): Promise<{ workspaceId: string | undefined; reader: FileReader }> {
+  if (key.startsWith('workspace/')) {
+    const { context, workspaceId } = await resolveStoredFileOwner(key)
+    return { workspaceId, reader: embeddedFileReader(context, reader) }
+  }
+  return {
+    workspaceId: extractWorkspaceIdFromExecutionKey(key) ?? undefined,
+    reader: embeddedFileReader('execution', reader),
+  }
+}
+
+async function resolveServableFile(
+  userFile: UserFile,
+  requestId: string,
+  logger: Logger,
+  options: { maxBytes: number; signal?: AbortSignal; ownerKey?: string; reader: FileReader }
 ): Promise<ServableFile> {
   const buffer = await downloadFileFromStorage(userFile, requestId, logger, {
     maxBytes: options.maxBytes,
     signal: options.signal,
+    recordUse: false,
   })
 
   // The pdf model for pages: a page file stores its source and downloads
@@ -460,12 +530,10 @@ export async function downloadServableFileFromStorage(
   if (userFile.name.toLowerCase().endsWith('.html') || userFile.type === SIM_PAGE_CONTENT_TYPE) {
     const text = buffer.toString('utf8')
     if (isSimPageSource(text)) {
-      const workspaceId = userFile.key
-        ? (parseWorkspaceFileKey(userFile.key) ??
-          extractWorkspaceIdFromExecutionKey(userFile.key) ??
-          undefined)
-        : undefined
-      const page = await renderSimPageDocumentWithContributors(text, { workspaceId })
+      const page = await renderSimPageDocumentWithContributors(
+        text,
+        await resolveRenderScope(userFile.key, options.reader)
+      )
       const rendered = Buffer.from(page.html, 'utf8')
       // Rendering inlines referenced assets, so a source well under the ceiling can
       // resolve to a document well over it.
@@ -487,11 +555,7 @@ export async function downloadServableFileFromStorage(
     return { buffer, contentType: userFile.type || getMimeTypeFromExtension(ext) }
   }
 
-  const workspaceId = userFile.key
-    ? (parseWorkspaceFileKey(userFile.key) ??
-      extractWorkspaceIdFromExecutionKey(userFile.key) ??
-      undefined)
-    : undefined
+  const { workspaceId, reader } = await resolveRenderScope(userFile.key, options.reader)
 
   const { resolveServableDocBytes } = await import('@/lib/uploads/documents/compile')
   const resolved = await resolveServableDocBytes({
@@ -499,7 +563,7 @@ export async function downloadServableFileFromStorage(
     fileName: userFile.name,
     sourceMime: userFile.type,
     workspaceId,
-    filePrincipal: options.filePrincipal,
+    reader,
     ownerKey: options.ownerKey,
     signal: options.signal,
   })
@@ -535,7 +599,7 @@ export async function downloadServableFilesWithinBudget(
   userFiles: readonly UserFile[],
   requestId: string,
   logger: Logger,
-  options: { totalMaxBytes: number; label: string; signal?: AbortSignal }
+  options: { totalMaxBytes: number; label: string; signal?: AbortSignal; reader: FileReader }
 ): Promise<ServableFile[]> {
   const resolved: ServableFile[] = []
   let spent = 0
@@ -546,6 +610,7 @@ export async function downloadServableFilesWithinBudget(
     try {
       servable = await downloadServableFileFromStorage(userFile, requestId, logger, {
         maxBytes: options.totalMaxBytes - spent,
+        reader: options.reader,
         signal: options.signal,
       })
     } catch (error) {

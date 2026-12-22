@@ -16,12 +16,12 @@ import {
   SANDBOX_RELEASE_GENERATION_ERROR,
 } from '@sim/utils/sandbox-references'
 import { DEPLOYMENT_SETTINGS } from './deployment-settings'
+import { isMicrosoftCloudId, MICROSOFT_CLOUD_IDS } from './microsoft-clouds'
 
 export type EnvCapabilityValue = string | number | boolean | null | undefined
 
 export type EnvCapabilityValues =
-  | ReadonlyMap<string, EnvCapabilityValue>
-  | Readonly<Record<string, EnvCapabilityValue>>
+  ReadonlyMap<string, EnvCapabilityValue> | Readonly<Record<string, EnvCapabilityValue>>
 
 type EnvValueValidation =
   | {
@@ -84,8 +84,7 @@ export interface AnyOfRequirement {
 type EnvRequirement = EnvFieldRequirement | AllOfRequirement | AnyOfRequirement
 
 type EnvProviderActivation =
-  | { mode: 'any-present'; keys: readonly string[] }
-  | { mode: 'enabled'; key: string }
+  { mode: 'any-present'; keys: readonly string[] } | { mode: 'enabled'; key: string }
 
 interface EnvProviderValidationIssue {
   kind: 'missing' | 'invalid'
@@ -122,8 +121,7 @@ export interface FallbackCapabilityDefinition<
 }
 
 type EnvDefaultProviderDefinition =
-  | { id: string; kind: 'built-in'; label: string }
-  | { id: string; kind: 'provider' }
+  { id: string; kind: 'built-in'; label: string } | { id: string; kind: 'provider' }
 
 export interface SelectedCapabilityDefinition<
   TId extends string = string,
@@ -1918,6 +1916,7 @@ export const OAUTH_CLIENT_CAPABILITIES = {
   reddit: ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET'],
   ramp: ['RAMP_CLIENT_ID', 'RAMP_CLIENT_SECRET'],
   helpscout: ['HELPSCOUT_CLIENT_ID', 'HELPSCOUT_CLIENT_SECRET'],
+  autodesk: ['AUTODESK_CLIENT_ID', 'AUTODESK_CLIENT_SECRET'],
   wealthbox: ['WEALTHBOX_CLIENT_ID', 'WEALTHBOX_CLIENT_SECRET'],
   webflow: ['WEBFLOW_CLIENT_ID', 'WEBFLOW_CLIENT_SECRET'],
   asana: ['ASANA_CLIENT_ID', 'ASANA_CLIENT_SECRET'],
@@ -1927,6 +1926,7 @@ export const OAUTH_CLIENT_CAPABILITIES = {
   linkedin: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
   instagram: ['INSTAGRAM_CLIENT_ID', 'INSTAGRAM_CLIENT_SECRET'],
   salesforce: ['SALESFORCE_CLIENT_ID', 'SALESFORCE_CLIENT_SECRET'],
+  bamboohr: ['BAMBOOHR_CLIENT_ID', 'BAMBOOHR_CLIENT_SECRET'],
   shopify: ['SHOPIFY_CLIENT_ID', 'SHOPIFY_CLIENT_SECRET'],
   zoom: ['ZOOM_CLIENT_ID', 'ZOOM_CLIENT_SECRET'],
   'zoom-mcp': ['ZOOM_MCP_CLIENT_ID', 'ZOOM_MCP_CLIENT_SECRET'],
@@ -1983,6 +1983,8 @@ export const DEPLOYMENT_CONFIGURATION_KEYS: readonly string[] = [
     ...DEPLOYMENT_SETTINGS.map((setting) => setting.key),
     ...ENV_CAPABILITIES.flatMap(capabilityKeys),
     'REDIS_TLS_SERVERNAME',
+    'MICROSOFT_CLOUD',
+    'MICROSOFT_TENANT_ID',
     'COPILOT_API_KEY',
     'EMAIL_VERIFICATION_ENABLED',
     'NEXT_PUBLIC_CHAT_DISABLED',
@@ -2024,6 +2026,7 @@ const GOOGLE_OAUTH_SERVICES = new Set([
   'google-groups',
   'google-meet',
   'google-chat',
+  'google-workspace-admin',
   'vertex-ai',
 ])
 
@@ -2042,6 +2045,69 @@ const MICROSOFT_OAUTH_SERVICES = new Set([
   'microsoft-powerbi',
   'microsoft-word',
 ])
+
+/**
+ * Microsoft services whose APIs are not Microsoft Graph and which Sim reaches only at their global
+ * hosts (Power BI at `api.powerbi.com`; Dataverse and Dynamics 365 at `*.dynamics.com`). Their
+ * national-cloud hosts differ, so they are offered only when `MICROSOFT_CLOUD` is `global`.
+ */
+const MICROSOFT_GLOBAL_CLOUD_ONLY_SERVICES: Readonly<Record<string, string>> = {
+  'microsoft-powerbi': 'Power BI',
+  'microsoft-dataverse': 'Dataverse and Dynamics 365',
+}
+
+/** A tenant GUID, or a verified domain such as `contoso.onmicrosoft.com`. */
+const MICROSOFT_TENANT_ID_PATTERN =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})$/i
+
+function readTrimmed(values: EnvCapabilityValues, key: string): string {
+  const value = readValue(values, key)
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/** Why `MICROSOFT_CLOUD` is unusable, or `null` when it is a known cloud or unset (`global`). */
+export function getMicrosoftCloudProblem(values: EnvCapabilityValues): string | null {
+  const cloud = readTrimmed(values, 'MICROSOFT_CLOUD')
+  if (!cloud || isMicrosoftCloudId(cloud)) return null
+  return `MICROSOFT_CLOUD must be one of ${MICROSOFT_CLOUD_IDS.join(', ')}; got "${cloud}"`
+}
+
+/** Why `MICROSOFT_TENANT_ID` is unusable, or `null` when it is a tenant GUID, a domain, or unset. */
+export function getMicrosoftTenantProblem(values: EnvCapabilityValues): string | null {
+  const tenant = readTrimmed(values, 'MICROSOFT_TENANT_ID')
+  if (!tenant || MICROSOFT_TENANT_ID_PATTERN.test(tenant)) return null
+  return 'MICROSOFT_TENANT_ID must be a tenant ID (a GUID) or a verified domain such as contoso.onmicrosoft.com'
+}
+
+/**
+ * Why `MICROSOFT_CLOUD` or `MICROSOFT_TENANT_ID` is unusable, or `null` when both are valid or
+ * unset. Member Microsoft connections are off while either is invalid.
+ */
+export function getMicrosoftConfigurationProblem(values: EnvCapabilityValues): string | null {
+  return getMicrosoftCloudProblem(values) ?? getMicrosoftTenantProblem(values)
+}
+
+/**
+ * Why a deployment cannot offer an OAuth service whose client is otherwise configured, or `null`
+ * when nothing stands in the way: invalid Microsoft settings turn off every Microsoft service, and
+ * a Microsoft service Sim reaches only in the global cloud is off when `MICROSOFT_CLOUD` names a
+ * national cloud.
+ */
+export function getOAuthServiceCloudRestriction(
+  serviceId: string,
+  values: EnvCapabilityValues
+): string | null {
+  const normalized = serviceId.toLowerCase().replace(/_/g, '-')
+  if (MICROSOFT_OAUTH_SERVICES.has(normalized)) {
+    const problem = getMicrosoftConfigurationProblem(values)
+    if (problem) return `Microsoft connections are off: ${problem}`
+  }
+  const label = MICROSOFT_GLOBAL_CLOUD_ONLY_SERVICES[normalized]
+  if (!label) return null
+  const configured = readTrimmed(values, 'MICROSOFT_CLOUD')
+  if (!configured || configured === 'global') return null
+  return `${label} is not available in this deployment: Sim supports it only in Microsoft's global cloud, and MICROSOFT_CLOUD is ${configured}.`
+}
 
 export function resolveOAuthClientCapabilityId(serviceId: string): OAuthClientCapabilityId | null {
   const normalized = serviceId.toLowerCase().replace(/_/g, '-')
@@ -2073,6 +2139,8 @@ export interface OAuthClientCapabilityInspection {
   state: ProviderConfigurationState
   missingFields: readonly string[]
   setupCommand: string
+  /** Set when the service is unavailable for a reason configuring its client cannot fix. */
+  unavailableReason?: string
 }
 
 function readOAuthClientFieldValue(values: EnvCapabilityValues, key: string): string | null {
@@ -2085,6 +2153,15 @@ export function inspectOAuthClientCapability(
   providerId: string,
   values: EnvCapabilityValues
 ): OAuthClientCapabilityInspection {
+  const unavailableReason = getOAuthServiceCloudRestriction(providerId, values)
+  if (unavailableReason) {
+    return {
+      state: 'absent',
+      missingFields: [],
+      setupCommand: `npx sim-setup add integration ${providerId}`,
+      unavailableReason,
+    }
+  }
   const capabilityId = resolveOAuthClientCapabilityId(providerId)
   const fields = capabilityId ? OAUTH_CLIENT_CAPABILITIES[capabilityId] : null
   if (!fields) {
@@ -2116,6 +2193,9 @@ export function requireOAuthClientCapability(
   values: EnvCapabilityValues
 ): ConfiguredOAuthClient {
   const inspection = inspectOAuthClientCapability(providerId, values)
+  if (inspection.unavailableReason) {
+    throw new EnvCapabilityConfigurationError('oauth', inspection.unavailableReason)
+  }
   if (inspection.state !== 'ready') {
     const detail =
       inspection.state === 'partial' || inspection.state === 'invalid'

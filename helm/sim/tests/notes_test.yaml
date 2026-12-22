@@ -7,6 +7,7 @@ release:
 defaults: &defaults
   app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.API_ENCRYPTION_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
   app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.CRON_SECRET: x
   postgresql.auth.password: xxxxxxxx
@@ -33,3 +34,103 @@ tests:
     asserts:
       - matchRegexRaw:
           pattern: "helm test t --namespace sim --logs --timeout 10m\\n"
+
+  - it: warns that the network policy blocks an external database
+    set:
+      <<: *defaults
+      networkPolicy.enabled: true
+      postgresql.enabled: false
+      externalDatabase.enabled: true
+      externalDatabase.host: db.example.com
+      externalDatabase.password: xxxxxxxx
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: networkPolicy.enabled allows outbound traffic only on port 443"
+
+  - it: stays quiet about the network policy once networkPolicy.egress has rules
+    set:
+      <<: *defaults
+      networkPolicy.enabled: true
+      networkPolicy.egress:
+        - ports: [{ protocol: TCP, port: 5432 }]
+      postgresql.enabled: false
+      externalDatabase.enabled: true
+      externalDatabase.host: db.example.com
+      externalDatabase.password: xxxxxxxx
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "networkPolicy.enabled allows"
+
+  - it: warns that the network policy blocks a Redis set through REDIS_URL alone
+    set:
+      <<: *defaults
+      networkPolicy.enabled: true
+      app.env.REDIS_URL: rediss://redis.example.com:6380
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: networkPolicy.enabled allows outbound traffic only on port 443"
+
+  # max_connections 200 holds about four app pods; an HPA can scale past that.
+  - it: warns when the app can scale past the bundled PostgreSQL's connection limit
+    template: NOTES.txt
+    set:
+      <<: *defaults
+      autoscaling.enabled: true
+      app.storage.allowLocalWithReplicas: true
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: up to 10 app pods can open about 400 database connections"
+
+  - it: warns when app pods alone would use every bundled PostgreSQL connection
+    template: NOTES.txt
+    set:
+      <<: *defaults
+      app.replicaCount: 5
+      app.storage.allowLocalWithReplicas: true
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: up to 5 app pods can open about 200 database connections"
+
+  - it: does not warn about connections for a default install
+    template: NOTES.txt
+    set:
+      <<: *defaults
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "database connections"
+
+  - it: lists CRON_SECRET and the bundled database password only when they are needed
+    template: NOTES.txt
+    set:
+      <<: *defaults
+      cron.enabled: false
+      postgresql.enabled: false
+      externalDatabase.enabled: true
+      externalDatabase.password: xxxxxxxx
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "CRON_SECRET, and"
+      - matchRegexRaw:
+          pattern: "INTERNAL_API_SECRET, and your database's credentials"
+
+  - it: does not warn about connections when the app is off
+    template: NOTES.txt
+    set:
+      <<: *defaults
+      app.enabled: false
+      autoscaling.enabled: true
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "database connections"
+
+  # Under External Secrets a non-empty app.env key must be mapped, so the URL goes in envDefaults.
+  - it: points External Secrets installs at app.envDefaults for the public URL
+    template: NOTES.txt
+    set:
+      <<: *defaults
+      ingress.enabled: true
+      ingress.app.host: sim.example.com
+      externalSecrets.enabled: true
+    asserts:
+      - matchRegexRaw:
+          pattern: "set app.envDefaults.NEXT_PUBLIC_APP_URL to the https:// address"

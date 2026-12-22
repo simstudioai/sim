@@ -16,12 +16,14 @@ export type QueuedMothershipMessage = QueuedMessage & {
   queuedSendHandoff?: QueuedSendHandoffSeed
   /**
    * Why it waits instead of draining. `user`: a failed dispatch stays until the
-   * user sends or edits it. `online`: its dispatch got no response while the
+   * user sends or edits it, and what was written after it waits too. `refused`:
+   * the server turned it down, so it stays until the user sends or edits it
+   * while later messages go out. `online`: its dispatch got no response while the
    * browser was offline, so the server may or may not have admitted it; the
    * browser coming online releases it under the same id (or the user does),
    * which the server deduplicates if it did.
    */
-  hold?: 'user' | 'online'
+  hold?: 'user' | 'refused' | 'online'
   /**
    * Set on a send held by a chatless surface, whose queue key dies with its
    * mount: the next chatless surface for the same owner and workflow adopts it.

@@ -1,4 +1,6 @@
 {{- if and .Values.copilot.enabled .Values.copilot.postgresql.enabled }}
+{{- $existingSecret := include "sim.copilot.postgresqlExistingSecret" . }}
+{{- if not $existingSecret }}
 apiVersion: v1
 kind: Secret
 metadata:
@@ -11,8 +13,10 @@ stringData:
   POSTGRES_USER: {{ .Values.copilot.postgresql.auth.username | quote }}
   POSTGRES_PASSWORD: {{ required "copilot.postgresql.auth.password is required when copilot is enabled" .Values.copilot.postgresql.auth.password | quote }}
   POSTGRES_DB: {{ .Values.copilot.postgresql.auth.database | quote }}
-  DATABASE_URL: "postgresql://{{ .Values.copilot.postgresql.auth.username }}:{{ .Values.copilot.postgresql.auth.password }}@{{ include "sim.fullname" . }}-copilot-postgresql:{{ .Values.copilot.postgresql.service.port }}/{{ .Values.copilot.postgresql.auth.database }}"
+  {{- /* Percent-encoded so any password parses; urlquery writes a space as "+", which a URL password does not decode. */}}
+  DATABASE_URL: {{ include "sim.copilot.postgresqlUrl" (dict "root" . "password" (.Values.copilot.postgresql.auth.password | urlquery | replace "+" "%20")) | quote }}
 ---
+{{- end }}
 # ClusterIP Service used by client workloads
 apiVersion: v1
 kind: Service
@@ -88,6 +92,8 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "sim.tolerations" .Values | nindent 6 }}
+      {{- include "sim.affinity" .Values | nindent 6 }}
       {{- include "sim.podSecurityContext" .Values.copilot.postgresql | nindent 6 }}
       containers:
         - name: postgresql
@@ -100,9 +106,21 @@ spec:
           env:
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
+            {{- if $existingSecret }}
+            - name: POSTGRES_USER
+              value: {{ .Values.copilot.postgresql.auth.username | quote }}
+            - name: POSTGRES_DB
+              value: {{ .Values.copilot.postgresql.auth.database | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $existingSecret }}
+                  key: POSTGRES_PASSWORD
+            {{- else }}
           envFrom:
             - secretRef:
                 name: {{ include "sim.fullname" . }}-copilot-postgresql-secret
+            {{- end }}
           {{- if .Values.copilot.postgresql.startupProbe }}
           startupProbe:
             {{- toYaml .Values.copilot.postgresql.startupProbe | nindent 12 }}

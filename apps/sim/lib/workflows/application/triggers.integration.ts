@@ -70,6 +70,7 @@ const candidateWebhookId = generateId()
 const retiredWebhookId = generateId()
 const oldWebhookId = generateId()
 const pollingWebhookId = generateId()
+const outlookWebhookId = generateId()
 const eventWebhookId = generateId()
 const twinWebhookIds = [generateId(), generateId()]
 const versionlessWebhookId = generateId()
@@ -211,7 +212,6 @@ beforeAll(async () => {
     createdBy: ownerId,
     name: 'Trigger health fixture',
     config: {},
-    membershipMode: 'inherit',
   })
   await db.insert(permissionGroupWorkspace).values({
     id: generateId(),
@@ -383,6 +383,19 @@ beforeAll(async () => {
     },
     {
       ...dormantWebhook,
+      id: outlookWebhookId,
+      blockId: 'outlook',
+      provider: 'outlook',
+      path: `${hookPath}-outlook`,
+      providerConfig: {
+        folderIds: ['inbox'],
+        lastCheckedTimestamp: new Date(now.getTime() - 7 * 86_400_000).toISOString(),
+        handledEmails: { 'message-1': now.getTime() - 7 * 86_400_000 },
+        pollSourceFailures: 2,
+      },
+    },
+    {
+      ...dormantWebhook,
       id: eventWebhookId,
       blockId: 'evt',
       provider: 'table',
@@ -462,6 +475,7 @@ check('lists only the live deployment’s rows, disabled ones included', async (
     ['exec', 'webhook', 'disabled'],
     ['flaky', 'polling', 'active'],
     ['hook', 'webhook', 'disabled'],
+    ['outlook', 'polling', 'disabled'],
     ['poll', 'polling', 'disabled'],
     ['scalar', 'polling', 'disabled'],
     ['sched', 'schedule', 'disabled'],
@@ -709,45 +723,65 @@ check('a workflow run’s executor delegation may enable, ungoverned by the grou
   }
 })
 
-check('the webhook capability gates enabling only, and only governed callers', async () => {
-  await setWebhookTriggersWithheld(true)
-  try {
-    await expect(setBlock('hook', true)).rejects.toMatchObject({
-      detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
-    })
-    expect((await webhookRow(liveWebhookId)).isActive).toBe(false)
+check(
+  'the webhook capability gates enabling only, for members and workspace keys alike',
+  async () => {
+    await setWebhookTriggersWithheld(true)
+    try {
+      await expect(setBlock('hook', true)).rejects.toMatchObject({
+        detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+      })
+      await expect(setBlock('hook', true, workspaceKey)).rejects.toMatchObject({
+        detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+      })
+      expect((await webhookRow(liveWebhookId)).isActive).toBe(false)
+    } finally {
+      await setWebhookTriggersWithheld(false)
+    }
 
     const byKey = await setBlock('hook', true, workspaceKey)
     expect(byKey.changes).toHaveLength(1)
     expect((await webhookRow(liveWebhookId)).isActive).toBe(true)
 
-    const disabled = await setBlock('hook', false)
-    expect(disabled.changes).toHaveLength(1)
-    expect((await webhookRow(liveWebhookId)).isActive).toBe(false)
-  } finally {
-    await setWebhookTriggersWithheld(false)
-  }
+    await setWebhookTriggersWithheld(true)
+    try {
+      const disabled = await setBlock('hook', false)
+      expect(disabled.changes).toHaveLength(1)
+      expect((await webhookRow(liveWebhookId)).isActive).toBe(false)
+    } finally {
+      await setWebhookTriggersWithheld(false)
+    }
 
-  const enabled = await setWorkflowTriggerEnabled.execute({
-    principal: writer,
-    input: { target: { kind: 'row', table: 'webhook', id: liveWebhookId }, enabled: true },
-  })
-  expect(enabled.trigger).toMatchObject({ kind: 'webhook', enabled: true })
-  for (const id of [candidateWebhookId, retiredWebhookId, oldWebhookId]) {
-    expect((await webhookRow(id)).isActive).toBe(false)
+    const enabled = await setWorkflowTriggerEnabled.execute({
+      principal: writer,
+      input: { target: { kind: 'row', table: 'webhook', id: liveWebhookId }, enabled: true },
+    })
+    expect(enabled.trigger).toMatchObject({ kind: 'webhook', enabled: true })
+    for (const id of [candidateWebhookId, retiredWebhookId, oldWebhookId]) {
+      expect((await webhookRow(id)).isActive).toBe(false)
+    }
+    await expect.poll(async () => (await auditRows(liveWebhookId)).length).toBe(3)
+    expect((await auditRows(liveWebhookId)).every((row) => row.action === 'webhook.updated')).toBe(
+      true
+    )
   }
-  await expect.poll(async () => (await auditRows(liveWebhookId)).length).toBe(3)
-  expect((await auditRows(liveWebhookId)).every((row) => row.action === 'webhook.updated')).toBe(
-    true
-  )
-})
+)
 
 check('enabling a poller clears its failures and backoff but keeps its config', async () => {
-  const result = await setBlock('poll', true)
+  // The group's webhook setting governs generic webhooks only, so it never holds a poller back.
+  await setWebhookTriggersWithheld(true)
+  const result = await setBlock('poll', true).finally(() => setWebhookTriggersWithheld(false))
   expect(result.trigger).toMatchObject({ kind: 'polling', enabled: true, failedCount: 0 })
   const row = await webhookRow(pollingWebhookId)
   expect(row).toMatchObject({ isActive: true, failedCount: 0 })
   expect(row.providerConfig).toEqual({ labelIds: ['INBOX'] })
+
+  /** Mail that arrived while an Outlook trigger was off is not run when it is turned back on. */
+  const enabledAt = Date.now()
+  await setBlock('outlook', true)
+  const outlook = (await webhookRow(outlookWebhookId)).providerConfig as Record<string, unknown>
+  expect(outlook).toEqual({ folderIds: ['inbox'], lastCheckedTimestamp: expect.any(String) })
+  expect(Date.parse(String(outlook.lastCheckedTimestamp))).toBeGreaterThanOrEqual(enabledAt - 1000)
 
   const scalar = await setBlock('scalar', true)
   expect(scalar.changes).toHaveLength(1)

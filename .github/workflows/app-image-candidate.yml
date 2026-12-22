@@ -1,0 +1,64 @@
+name: app-image-candidate
+
+# Builds the app image for a staging merge-queue entry while its checks run, so the push that lands
+# the entry copies this image into the app repository instead of spending 6-8 minutes building it
+# (`.github/scripts/reuse-app-image-candidate.sh`, in ci.yml's `image-amd64`). A separate workflow,
+# not a ci.yml job: the push admits the entry's ci run only once that run has concluded, and an
+# image build still running would hold it back.
+#
+# The role it assumes trusts only staging queue refs and can push only to the candidates
+# repository, whose tags are immutable: a queue run can't move a deploy tag or replace a candidate.
+# The push builds as before whenever no successful run exists for its exact commit.
+on:
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    if: github.event.merge_group.base_ref == 'refs/heads/staging'
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-16vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
+        with:
+          role-to-assume: ${{ secrets.STAGING_QUEUE_AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ secrets.STAGING_AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Same Dockerfile, platform and layer cache as the push build. Sharing the deploy cache is
+      # deliberate, unlike pull request builds (`cache-key-suffix`): once queue entries build the app
+      # image, staging pushes rarely do, and a separate disk would leave the deploy cache cold for
+      # the main release build, which reuses staging's layers. Only someone who can merge to staging can
+      # enqueue an entry, and the entry is what lands unless it is ejected. The entry brings its own copy
+      # of this workflow, so splitting the build from the push would not protect the role; its trust and
+      # permissions, described above, are the boundary.
+      - name: Build and push the candidate
+        uses: ./.github/actions/image
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          file: ./docker/app.Dockerfile
+          platforms: linux/amd64
+          tags: ${{ steps.login-ecr.outputs.registry }}/${{ secrets.ECR_APP_CANDIDATES }}:${{ github.sha }}
+          max-cache-size-mb: '102400'

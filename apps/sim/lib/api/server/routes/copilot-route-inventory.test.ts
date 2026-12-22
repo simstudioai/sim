@@ -66,8 +66,8 @@ vi.mock('@/lib/api/server/routes/v2-body-lifecycle-route', () => ({
 
 import { NextRequest } from 'next/server'
 import {
-  type CopilotRouteUseCase,
   copilotRouteAudience,
+  type CopilotRouteUseCase,
 } from '@/lib/api/server/routes/copilot-request'
 import { V2_ROUTES } from '@/lib/api/server/routes/v2-route-table.generated'
 import type { ApplicationOperation } from '@/lib/core/application/operation'
@@ -151,4 +151,16 @@ it('inventories private operation admission without executing use cases', async 
     .map(({ method, path, operation }) => ({ method, path, operation: operation.id }))
     .sort((a, b) => `${a.path} ${a.method}`.localeCompare(`${b.path} ${b.method}`))
   await expect(`${JSON.stringify(sourced, null, 2)}\n`).toMatchFileSnapshot(CONTENT_ROUTES_FILE)
+
+  /** Every other route is the General API, which a Search or Assistant key must not reach. */
+  expect(
+    inventory
+      .filter((route) => route.operation.personalApiKeyScopes)
+      .map(({ method, path }) => `${method} ${path}`)
+      .sort()
+  ).toEqual([
+    'GET /api/v2/meta',
+    'POST /api/v2/organizations/[organizationId]/assistant',
+    'POST /api/v2/organizations/[organizationId]/search',
+  ])
 }, 60000)

@@ -16,8 +16,8 @@ import { resolveDefaultPaymentMethod } from '@/lib/billing/stripe-payment-method
 import { hasPaidSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
-  type CancelAtPeriodEndSyncPayload,
   cancelAtPeriodEndSyncIdempotencyKey,
+  type CancelAtPeriodEndSyncPayload,
   readRecordedSyncValue,
   recordCancelAtPeriodEnd,
   type SubscriptionSeatsSyncPayload,

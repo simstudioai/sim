@@ -7,6 +7,7 @@ import {
   resolveSystemBillingAttribution,
 } from '@/lib/billing/core/attribution'
 import { checkSearchUsageLimits } from '@/lib/billing/core/usage-gate-cache'
+import { recordContentUse } from '@/lib/content-use/record'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { ALL_TAG_SLOTS } from '@/lib/knowledge/constants'
@@ -323,6 +324,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     if (retrieved.retrieval.status === 'partial') throw new SearchDeadlineError()
     const results = retrieved.rows
 
+    recordContentUse({ documentIds: results.map((result) => result.documentId) })
     return NextResponse.json({
       success: true,
       data: {

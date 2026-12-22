@@ -2,6 +2,8 @@ import { tableRowExecutions, userTableRows } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { tableBillingMock, tableBillingMockFns } from '@sim/testing/mocks/table-billing.mock'
 import { tableRowsLiveSchemaMock } from '@sim/testing/mocks/table-rows-live-schema.mock'
+import { tableTriggerMock } from '@sim/testing/mocks/table-trigger.mock'
+import { tableWorkflowColumnsMock } from '@sim/testing/mocks/table-workflow-columns.mock'
 import { sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { batchUpdateRows, replaceTableRows, updateRow, upsertRow } from '@/lib/table/rows/service'
@@ -17,6 +19,12 @@ tableBillingMockFns.mockWouldExceedRowLimit.mockReturnValue(false)
 vi.mock('@/lib/table/billing', () => tableBillingMock)
 
 vi.mock('@/lib/table/rows/live-schema', () => tableRowsLiveSchemaMock)
+
+// A write fires table triggers and workflow columns without awaiting them; the real modules load
+// more of the app in the background after the test has finished.
+vi.mock('@/lib/table/trigger', () => tableTriggerMock)
+
+vi.mock('@/lib/table/workflow-columns', () => tableWorkflowColumnsMock)
 
 vi.mock('@/lib/table/validation', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/table/validation')>()
@@ -60,8 +68,7 @@ function findExecutedSqlContaining(substring: string): boolean {
  */
 function lastSetDataSql(): { strings?: string[]; values?: unknown[] } | undefined {
   const payload = dbChainMockFns.set.mock.calls.at(-1)?.[0] as
-    | { data?: { strings?: string[]; values?: unknown[] } }
-    | undefined
+    { data?: { strings?: string[]; values?: unknown[] } } | undefined
   return payload?.data
 }
 
@@ -111,7 +118,15 @@ describe('updateRow — partial merge', () => {
       { ...EXISTING_ROW, data: { name: 'Alice', age: 31 }, updatedAt: PERSISTED_UPDATED_AT },
     ])
     const result = await updateRow(
-      { tableId: 'tbl-1', rowId: 'row-1', data: { age: 31 }, workspaceId: 'ws-1' },
+      {
+        secretProvenance: undefined,
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
+        tableId: 'tbl-1',
+        rowId: 'row-1',
+        data: { age: 31 },
+        workspaceId: 'ws-1',
+      },
       TABLE,
       'req-1'
     )
@@ -131,7 +146,15 @@ describe('updateRow — partial merge', () => {
   it('blanks an uncoercible cell for a first-party caller, as it always has', async () => {
     const { coerceRowToSchema } = await import('@/lib/table/validation')
     await updateRow(
-      { tableId: 'tbl-1', rowId: 'row-1', data: { age: 31 }, workspaceId: 'ws-1' },
+      {
+        secretProvenance: undefined,
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
+        tableId: 'tbl-1',
+        rowId: 'row-1',
+        data: { age: 31 },
+        workspaceId: 'ws-1',
+      },
       TABLE,
       'req-1'
     )
@@ -149,7 +172,15 @@ describe('updateRow — partial merge', () => {
     // of them belongs to an earlier write and must not decide this one.
     const { coerceRowToSchema } = await import('@/lib/table/validation')
     await updateRow(
-      { tableId: 'tbl-1', rowId: 'row-1', data: { age: 31 }, workspaceId: 'ws-1' },
+      {
+        secretProvenance: undefined,
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
+        tableId: 'tbl-1',
+        rowId: 'row-1',
+        data: { age: 31 },
+        workspaceId: 'ws-1',
+      },
       TABLE,
       'req-1',
       { uncoercibleValues: 'reject' }
@@ -188,6 +219,9 @@ describe('upsertRow — conflict target', () => {
     await expect(
       upsertRow(
         {
+          secretProvenance: undefined,
+          capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           tableId: 'tbl-1',
           workspaceId: 'ws-1',
           data: { col_9934c202: 'a@b.test' },
@@ -232,6 +266,8 @@ describe('batchUpdateRows — per-row partial merge', () => {
 
     await batchUpdateRows(
       {
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
         tableId: 'tbl-1',
         workspaceId: 'ws-1',
         updates: [
@@ -288,7 +324,15 @@ describe('updateRow — uniqueness probe scoping', () => {
 
   it('does not probe when the patch touches no unique column', async () => {
     await updateRow(
-      { tableId: 'tbl-1', rowId: 'row-1', data: { age: 31 }, workspaceId: 'ws-1' },
+      {
+        secretProvenance: undefined,
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
+        tableId: 'tbl-1',
+        rowId: 'row-1',
+        data: { age: 31 },
+        workspaceId: 'ws-1',
+      },
       TABLE,
       'req-1'
     )
@@ -298,7 +342,15 @@ describe('updateRow — uniqueness probe scoping', () => {
 
   it('probes against the merged row, so the excluded row is still the one being edited', async () => {
     await updateRow(
-      { tableId: 'tbl-1', rowId: 'row-1', data: { name: 'Grace' }, workspaceId: 'ws-1' },
+      {
+        secretProvenance: undefined,
+        capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
+        tableId: 'tbl-1',
+        rowId: 'row-1',
+        data: { name: 'Grace' },
+        workspaceId: 'ws-1',
+      },
       TABLE,
       'req-1'
     )
@@ -324,7 +376,15 @@ describe('updateRow — uniqueness probe scoping', () => {
 
     await expect(
       updateRow(
-        { tableId: 'tbl-1', rowId: 'row-1', data: { name: 'Grace' }, workspaceId: 'ws-1' },
+        {
+          secretProvenance: undefined,
+          capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
+          tableId: 'tbl-1',
+          rowId: 'row-1',
+          data: { name: 'Grace' },
+          workspaceId: 'ws-1',
+        },
         TABLE,
         'req-1'
       )

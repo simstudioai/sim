@@ -1,101 +1,146 @@
 ---
-title: Chat service
-description: Connect self-hosted Sim to the Sim-hosted Chat service, or run the Mothership in your own cluster
+title: Models, Chat, and knowledge bases
+description: Turn on Chat, connect model providers and local models, and set up knowledge base embeddings
 ---
 
-import { Tab, Tabs } from '@/components/ui/tabs'
 import { Callout } from '@/components/ui/callout'
 
-Chat, the Sim Chat workflow block, and Inbox run on a separate service, the Mothership. A self-hosted Sim connects either to the Mothership Sim hosts or to one you run beside it.
+A new install runs workflows without any of these. Turn on Chat with one key, give Agent blocks a model, and give knowledge bases an embedding provider.
 
-| | Sim-hosted Mothership | Your own Mothership |
+## Turn on Chat [#use-the-sim-hosted-service]
+
+Chat, the Sim Chat workflow block, Inbox, and **Assistant** in [Sim Search](/platform/self-hosting/integrations-oauth#turn-on-assistant) run on the Mothership, a separate Chat service. A self-hosted Sim connects to the Mothership on Sim Cloud with an API key. Chat appears in your deployment once the key is set.
+
+Chat needs a [sim.ai](https://www.sim.ai) account on a paid plan or with credits; Chat refuses a free account's key.
+
+- **Compose:** run `npx sim-setup add chat`. It opens sim.ai in your browser, creates the key once you sign in, and saves it to `.env` as `COPILOT_API_KEY`. Then run `npx sim-setup restart`.
+- **Helm:** create a key at [sim.ai/selfhost/settings/chat-keys](https://www.sim.ai/selfhost/settings/chat-keys) (the page exists only on Sim Cloud, not on your deployment). With inline values, set `app.env.COPILOT_API_KEY` and run `helm upgrade`. With an existing Secret or External Secrets, add the key there, then run `kubectl rollout restart deploy/sim-app -n simstudio`. See [Secret stores](/platform/self-hosting/kubernetes#secret-stores). If your values set `NEXT_PUBLIC_CHAT_DISABLED=true` (older Helm examples did), remove it, or Chat stays hidden.
+
+Reload Sim. Chat appears in every workspace.
+
+Sim reaches the Mothership at `https://www.copilot.sim.ai` over outbound HTTPS. The Mothership on Sim Cloud needs no route into your deployment: Sim collects its tool calls over that same outbound connection. Chat content goes to Sim's model providers. Chat attachments are stored with your other uploads; see [Object storage](/platform/self-hosting/storage#object-storage).
+
+### Hide Chat
+
+Without `COPILOT_API_KEY`, self-hosted Sim shows no Chat: workspaces open on their first workflow, with no chats list or editor Chat panel. To hide Chat even with a key set, set `NEXT_PUBLIC_CHAT_DISABLED=true` on the app.
+
+### Code tools and documents
+
+Chat's code tools and document generation run in Sim's [sandbox provider](/platform/self-hosting/sandboxes). On Kubernetes sandboxes they need two private images, pulled with a registry token from Sim; [contact us](https://www.sim.ai/enterprise) for one. See [Images](/platform/self-hosting/kubernetes-sandboxes#images). Without them the rest of Chat works: code tools report that they are not configured, and documents compile through a JavaScript path in Sim instead, which cannot run template-clone (`#!simdoc`) scripts.
+
+### Verify
+
+Open a new chat in a test workspace, ask it to list a workspace resource, and have it create a test workflow. Then reload the browser during a longer response and confirm the chat recovers.
+
+If Chat is missing or fails, see [Chat is missing or unavailable](/platform/self-hosting/troubleshooting#chat-is-unavailable).
+
+### Run your own Mothership [#run-the-mothership]
+
+<span id="connection-settings" /><span id="network-access" />
+
+Enterprise customers can run the Mothership in their own cluster, with their own model provider accounts. Its connection settings, deployment, and network access are in [Run your own Mothership](/platform/enterprise/mothership).
+
+## Model providers
+
+Agent blocks run on provider keys a workspace **Admin** saves under **Settings → BYOK**, or on a key entered in the block. To run them on the deployment's own credentials instead, configure [Amazon Bedrock](/platform/self-hosting/environment-variables#aws-bedrock) or [Azure](/platform/self-hosting/environment-variables#azure-openai). On Compose, `npx sim-setup add llm` writes a provider's keys to `.env`, and its **AWS Bedrock only** choice sends every model call the app makes to Bedrock. Chat through the Mothership on Sim Cloud still uses Sim's model providers; to run Chat on Bedrock, [run your own Mothership](/platform/enterprise/mothership). [AI providers](/platform/self-hosting/environment-variables#ai-providers) lists every variable, the default model, and how to limit which providers members see.
+
+## Local models
+
+Point Sim at a model server you run. Set these on the app, then recreate it; models appear in the model picker.
+
+| Server | Variables | Models appear as |
 | --- | --- | --- |
-| You run | Sim only | Sim, the Mothership, its PostgreSQL database, Redis, and model provider accounts |
-| From Sim you need | An API key you create yourself | A runtime license, a registry token for the private images, and the release bundle. [Contact us](https://www.sim.ai/enterprise) |
-| Model inference | Sim's model providers | The providers you configure, such as Amazon Bedrock in your own account |
+| Ollama | `OLLAMA_URL` | `ollama/<model>` |
+| vLLM or LM Studio | `VLLM_BASE_URL`, optional `VLLM_API_KEY` | `vllm/<model>` |
+| LiteLLM | `LITELLM_BASE_URL`, optional `LITELLM_API_KEY` | `litellm/<model>` |
 
-## Connection settings
-
-These are set on **Sim**, not on the Mothership.
-
-| Variable | Description |
-| --- | --- |
-| `COPILOT_API_KEY` | Sim-hosted: the customer API key issued to your account. Your own: the Mothership's `COPILOT_INBOUND_API_KEY`. A runtime license is never an API key |
-| `SIM_AGENT_API_URL` | The Mothership origin as the Sim server reaches it. Defaults to `https://www.copilot.sim.ai`, the Sim-hosted service. A malformed value is not replaced: the app self-check reports it when asked for the Mothership check (`/api/cron/self-check?mothership=1`, which `helm test` adds when `copilot.enabled` is true) |
-| `MOTHERSHIP_SIM_TRANSPORT` | How the Mothership reaches Sim. `direct`: it calls Sim at its own `SIM_ENDPOINT`. `checkpoint`: Sim collects workspace tool calls by polling the Mothership over outbound HTTPS, so the Sim-hosted service needs no route into Sim. A Mothership you run still reaches `SIM_ENDPOINT` for account validation and usage reporting with either transport. Self-hosted Sim defaults to `checkpoint` |
-| `INTERNAL_API_SECRET` | Sim's existing secret. Your own Mothership uses the same value |
-
-## Use the Sim-hosted service
-
-1. Sign in to [sim.ai](https://www.sim.ai) with an account on a paid plan or with credits (Chat refuses a free account's key) and create a key at [sim.ai/selfhost/settings/chat-keys](https://www.sim.ai/selfhost/settings/chat-keys). The page exists only on Sim Cloud, not on your deployment.
-2. Set `COPILOT_API_KEY` to it, keep the other defaults, and recreate the app. On Compose, `npx sim-setup add chat` writes it for you.
-3. Remove `NEXT_PUBLIC_CHAT_DISABLED`, or set it to `false`.
-
-Chat attachments are stored with your other uploads; see [Object storage](/platform/self-hosting/object-storage).
-
-## Hide Chat
-
-Without a Mothership, set `NEXT_PUBLIC_CHAT_DISABLED=true` on the app. Workspaces then open on their first workflow, with no chats list or editor Chat panel. Chat is shown when it is unset; `npx sim-setup` sets it when you skip the Chat key.
-
-## Run the Mothership
-
-<Tabs items={['Helm', 'Docker']}>
-  <Tab value="Helm">
-
-The chart's `copilot` values deploy the Mothership, its own PostgreSQL (bundled, or external through `copilot.database`), and a migrations Job. Start from `helm/sim/examples/values-copilot.yaml`.
-
-| Value | Notes |
-| --- | --- |
-| `copilot.enabled` | `true` |
-| `copilot.server.image.tag` or `.digest` | Required. The image is versioned apart from the chart: pin the `main-<commit>` tag from the Mothership release notes |
-| `copilot.server.imagePullSecrets` | A `docker.io` pull Secret with username `simstudioai` and the registry token from Sim. Applies to the Mothership pods only |
-| `copilot.server.env.LICENSE_KEY` | The runtime license, beginning `lic-` |
-| `copilot.server.env.COPILOT_INBOUND_API_KEY` | A random value, for example `openssl rand -hex 32` |
-| `copilot.postgresql.auth.password` | A password for the bundled database, or use `copilot.database` |
-| Provider credentials | For the models you route, for example `OPENAI_API_KEY` and `ANTHROPIC_API_KEY_1`. Claude on Bedrock signs with the pod's AWS identity and needs no key |
-
-Left empty, `INTERNAL_API_SECRET` is the app's (map it when you use External Secrets), `SIM_ENDPOINT` is the app's in-cluster Service, and `REDIS_URL` is the bundled Redis. Set `copilot.server.env.REDIS_URL` when you run Redis outside the chart.
-
-The image is Linux amd64 only, so set `copilot.server.nodeSelector` to `kubernetes.io/arch: amd64` on a cluster with Arm nodes.
-
-With the Mothership enabled, the chart points the app at it: `SIM_AGENT_API_URL` is the in-cluster Service, `MOTHERSHIP_SIM_TRANSPORT` is `direct`, and `COPILOT_API_KEY` comes from the Mothership's Secret. A key you set in `app.env` or map through `externalSecrets.remoteRefs.app` wins. With `app.secrets.existingSecret`, the chart sets none of them, so store them in that Secret. The app's NetworkPolicy also allows traffic to and from the Mothership pods.
-
-Each Mothership pod gets 120 seconds to hand its in-flight chats to another replica on shutdown (`copilot.server.terminationGracePeriodSeconds`). Keep it about 30 seconds above the Mothership's `COPILOT_SHUTDOWN_HANDOFF_MS`.
-
-  </Tab>
-  <Tab value="Docker">
-
-Run the image from the release bundle as its `ENTERPRISE.md` describes, with a dedicated PostgreSQL 16+ database and Redis 7+, then set the [connection settings](#connection-settings) on Sim: `SIM_AGENT_API_URL` to the Mothership origin, `COPILOT_API_KEY` to its `COPILOT_INBOUND_API_KEY`, and `MOTHERSHIP_SIM_TRANSPORT=direct` when the Mothership can reach Sim.
-
-  </Tab>
-</Tabs>
-
-Model routing, provider hosts (Anthropic, Amazon Bedrock, OpenAI, Azure OpenAI, and others), and every Mothership setting are documented in `ENTERPRISE.md` in the release bundle.
-
-## Code tools and documents
-
-Chat's code tools and document generation run in Sim's [sandbox provider](/platform/self-hosting/sandboxes), whichever Mothership you use. On Kubernetes they need two private images, pulled with a registry token from Sim. A token issued for your own Mothership already covers them; with the Sim-hosted service, [contact us](https://www.sim.ai/enterprise) for one. See [Images](/platform/self-hosting/sandboxes#images). Without them the rest of Chat works, and those two features report that they are not configured.
-
-## Network access
+`VLLM_BASE_URL` accepts the server root or its `/v1` URL. A workspace **Admin** can also add a LiteLLM or other OpenAI-compatible server for one workspace under **Workspace settings → BYOK → LiteLLM**; it takes precedence over `LITELLM_BASE_URL` in that workspace. A private address there is refused unless it is listed in `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`; see [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary).
 
 <Callout type="warn">
-  Running the Mothership yourself does not make Chat offline, and air-gapped installs are not supported. It validates its runtime license with `www.license.copilot.sim.ai` over HTTPS at startup and every hour. If that service is unreachable, a running Mothership keeps serving, but a new or restarted pod does not start. An invalid or expired license stops it.
+  Inside a container, `localhost` is the container itself. Use `host.docker.internal` for a server on the Docker host: the Compose files map it to the host on every platform.
 </Callout>
 
-| From | To | Why |
-| --- | --- | --- |
-| Sim | The Mothership origin | Chat requests, with long-lived streaming responses |
-| The Mothership | `SIM_ENDPOINT` | Account validation and usage reporting with either transport, and workspace tools with `direct` |
-| The Mothership | `www.license.copilot.sim.ai:443` | Runtime license and usage reporting |
-| The Mothership | Your model providers | Inference |
-| Your nodes | `docker.io` | Pulling the private image, unless you mirror it |
+### Ollama on the Docker host
 
-For AWS GovCloud (US), see [Reference architectures](/platform/self-hosting/reference-architectures#aws-govcloud-us).
+Save the address in `.env` beside `docker-compose.prod.yml`:
 
-Chat content goes to the model providers you configure. Each request also reports a user ID, a request ID, and its source to Sim's license service; that report contains no prompts, tool data, or provider credentials.
+```bash
+OLLAMA_URL=http://host.docker.internal:11434
+```
 
-## Verify
+Then run `npx sim-setup restart` (or `docker compose up -d`). Ollama must listen where the container reaches the host. On Linux, bind it to the Docker bridge address, usually `OLLAMA_HOST=172.17.0.1:11434` (check with `ip -4 addr show docker0`). Its API has no authentication, so bind `0.0.0.0` only behind a firewall that blocks port 11434 from outside the host.
 
-With the Helm chart, `helm test` confirms the app reaches the Mothership, which answers only once its license is valid.
+### Ollama in the Compose stack
 
-Open a new chat in a test workspace, ask it to list a workspace resource, and have it create a test workflow. Then reload the browser during a longer response and confirm the chat recovers. A health check alone does not exercise the license, provider credentials, or the connection back to Sim.
+`docker-compose.ollama.yml` adds an Ollama server to the production stack, reachable only inside the Compose network as `ollama:11434`. `sim-setup` does not install the overlay, so download it from the release in your `.env`'s `SIM_VERSION`, in the installation directory:
+
+```bash
+curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/<SIM_VERSION>/docker-compose.ollama.yml"
+```
+
+Use `main` in place of `<SIM_VERSION>` if `.env` leaves it unset or `latest`.
+
+Add the overlay, a server profile, and the address to `.env`; the overlay refuses to start without the address:
+
+```bash
+COMPOSE_FILE=docker-compose.prod.yml:docker-compose.ollama.yml
+# NVIDIA GPU (requires the NVIDIA Container Toolkit); use cpu without a GPU
+COMPOSE_PROFILES=gpu
+OLLAMA_URL=http://ollama:11434
+```
+
+On Windows, separate the files with `;` instead of `:`. `docker compose` and `npx sim-setup` commands then include Ollama. Start the stack, then pull the starter model, `gemma3:4b`:
+
+```bash
+docker compose up -d
+docker compose --profile setup run --rm model-setup
+```
+
+Pull other models inside the server's container, `ollama` for the GPU profile or `ollama-cpu` for the CPU profile:
+
+```bash
+docker compose exec ollama ollama pull llama3.2
+```
+
+### Ollama on Kubernetes
+
+Set `ollama.enabled: true` in the Helm values to deploy Ollama in the release; the chart points `OLLAMA_URL` at it. `ollama.gpu.enabled: true` adds GPU scheduling and the NVIDIA device plugin. The cloud example values carry GPU tolerations for it.
+
+### LM Studio
+
+Start [LM Studio's local server](https://lmstudio.ai/docs/developer/core/server), load a model, enable **Serve on Local Network**, and [turn on API authentication](https://lmstudio.ai/docs/developer/core/authentication). Then set:
+
+```bash
+VLLM_BASE_URL=http://host.docker.internal:1234
+VLLM_API_KEY=<lm-studio-api-token>
+```
+
+Select the discovered `vllm/<model>` entry in the model picker. A raw model ID typed by hand while the server is unreachable is treated as an Ollama model.
+
+### Check the connection
+
+```bash
+docker compose exec simstudio printenv OLLAMA_URL VLLM_BASE_URL
+```
+
+Each variable the container received prints one line. A missing line means it never reached the container: confirm it is in `.env` and run `npx sim-setup restart` (or `docker compose up -d`).
+
+## Knowledge bases
+
+Knowledge bases need an embedding provider and pgvector. With `OPENAI_API_KEY` set, new knowledge bases embed with OpenAI's `text-embedding-3-small`. To use another provider, set `KB_EMBEDDING_MODEL`:
+
+| Provider | Setting |
+| --- | --- |
+| OpenAI | `OPENAI_API_KEY`; the default |
+| Amazon Titan on Bedrock | `KB_EMBEDDING_MODEL=amazon.titan-embed-text-v2:0` and `BEDROCK_USE_DEPLOYMENT_CREDENTIALS=true` |
+| Your own Ollama | `KB_EMBEDDING_MODEL=ollama/<model>` and `OLLAMA_URL` |
+
+On Compose, `npx sim-setup add knowledge-embeddings` chooses a provider and writes its configuration. The model and vector width apply to new knowledge bases only; existing ones keep theirs. [Knowledge bases](/platform/self-hosting/environment-variables#knowledge-bases) has every variable, including Azure OpenAI, OpenRouter, Gemini, the vector widths each model supports, and the [embedding rate limits](/platform/self-hosting/environment-variables#embedding-admission).
+
+To check the setup, create a knowledge base and upload a PDF. Parsing and embedding should complete.
+
+## Related docs
+
+- [Environment variables](/platform/self-hosting/environment-variables)
+- [Run your own Mothership](/platform/enterprise/mothership)
+- [Code sandboxes](/platform/self-hosting/sandboxes)

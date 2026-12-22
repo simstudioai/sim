@@ -1,7 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
-import { decryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson } from '@/lib/core/security/encryption'
 import { requireConnectorCredential } from '@/lib/knowledge/application/connector-credential'
 import { rethrowGitHubInstallationSourceError } from '@/lib/knowledge/application/github-installation-error'
 import {
@@ -74,8 +74,9 @@ export async function prepareGitHubInstallationSource(
   const repository = input.sourceConfig.repository
   if (typeof repository !== 'string' || !repository.trim())
     throw new OrchestrationError('validation', 'Choose a GitHub repository for this source')
-  const { decrypted } = await decryptSecret(contentCredential.encryptedServiceAccountKey)
-  const binding = parseGitHubInstallationBinding(JSON.parse(decrypted))
+  const binding = parseGitHubInstallationBinding(
+    await decryptSecretJson(contentCredential.encryptedServiceAccountKey)
+  )
   if (
     binding.installationId !== contentCredential.providerSubjectId ||
     binding.accountId !== contentCredential.providerTenantId

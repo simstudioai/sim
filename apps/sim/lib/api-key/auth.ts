@@ -12,6 +12,7 @@ import {
   hashApiKey,
   isEncryptedApiKeyFormat,
   isLegacyApiKeyFormat,
+  isOrganizationApiKeyFormat,
 } from '@/lib/api-key/crypto'
 import { env } from '@/lib/core/config/env'
 
@@ -57,7 +58,7 @@ export async function createApiKey(useStorage = true): Promise<{
   encryptedKey?: string
 }> {
   try {
-    const hasEncryptionKey = Boolean(env.API_ENCRYPTION_KEY)
+    const hasEncryptionKey = Boolean(env.API_ENCRYPTION_KEY?.trim())
 
     const plainKey = hasEncryptionKey ? generateEncryptedApiKey() : generateApiKey()
 
@@ -70,21 +71,6 @@ export async function createApiKey(useStorage = true): Promise<{
   } catch (error) {
     logger.error('API key creation error:', { error })
     throw new Error('Failed to create API key')
-  }
-}
-
-/**
- * Decrypts an API key from storage for display purposes
- * @param encryptedKey - The encrypted API key from the database
- * @returns Promise<string> - The decrypted API key
- */
-async function decryptApiKeyFromStorage(encryptedKey: string): Promise<string> {
-  try {
-    const { decrypted } = await decryptApiKey(encryptedKey)
-    return decrypted
-  } catch (error) {
-    logger.error('API key decryption error:', { error })
-    throw new Error('Failed to decrypt API key')
   }
 }
 
@@ -105,8 +91,8 @@ function getApiKeyLast4(apiKey: string): string {
 export async function getApiKeyDisplayFormat(encryptedKey: string): Promise<string> {
   try {
     if (isEncryptedKey(encryptedKey)) {
-      const decryptedKey = await decryptApiKeyFromStorage(encryptedKey)
-      return formatApiKeyForDisplay(decryptedKey)
+      const { decrypted } = await decryptApiKey(encryptedKey)
+      return formatApiKeyForDisplay(decrypted)
     }
     // For plain text keys (legacy), format directly
     return formatApiKeyForDisplay(encryptedKey)
@@ -121,7 +107,10 @@ export async function getApiKeyDisplayFormat(encryptedKey: string): Promise<stri
  * @param apiKey - The API key (plain text)
  * @returns string - The display format like "sk-sim-...r6AA" or "sim_...r6AA"
  */
-function formatApiKeyForDisplay(apiKey: string): string {
+export function formatApiKeyForDisplay(apiKey: string): string {
+  if (isOrganizationApiKeyFormat(apiKey)) {
+    return `sk-sim-org-...${getApiKeyLast4(apiKey)}`
+  }
   if (isEncryptedApiKeyFormat(apiKey)) {
     // For sk-sim- format: "sk-sim-...r6AA"
     const last4 = getApiKeyLast4(apiKey)

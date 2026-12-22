@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { toRecordOrNull } from '@sim/utils/object'
-import { directoryOverride } from './arguments'
+import { directoryOverride, type LifecycleCommand } from './arguments'
 import {
   adoptUnmanagedComposeFile,
   ensureProductionComposeFile,
@@ -24,41 +24,44 @@ import {
 } from './compose-project'
 import { resolveSetupContextAtRoot, SETUP_CONTEXT } from './context'
 import { DB_CONTAINER, type Detection, REDIS_CONTAINER, runDetection } from './detect'
-import { archiveEnvFile, archiveFile, parseEnv, ROOT, upsertEnv, writeEnvFile } from './env-files'
+import {
+  archiveEnvFile,
+  archiveFile,
+  generateSecret,
+  LATE_REQUIRED_SECRET_KEYS,
+  parseEnv,
+  rejectEmptyExports,
+  ROOT,
+  upsertEnv,
+  writeEnvFile,
+} from './env-files'
 import { SetupError } from './errors'
 import { executableExists } from './executables'
-import { forwardCommands, isLocalKubeContext } from './modes/k8s'
+import {
+  forwardCommands,
+  isLocalKubeContext,
+  NAMESPACE as K8S_NAMESPACE,
+  RELEASE as K8S_RELEASE,
+  shq,
+} from './modes/k8s'
 import { httpHealth } from './probes'
 import * as p from './prompter'
+import {
+  fetchLatestRelease,
+  isOlderRelease,
+  isReleaseTag,
+  REQUIRED_STOPS,
+  skippedStops,
+} from './release'
 import { glyph, theme } from './theme'
 import { APP_URL, configuredAppUrl, signupUrl } from './urls'
 
 const REALTIME_HEALTH = 'http://localhost:3002/health'
+const UPGRADE_NOTES_DOCS =
+  'https://docs.sim.ai/platform/self-hosting/upgrades#configuration-changes'
+const ROLLBACK_DOCS = 'https://docs.sim.ai/platform/self-hosting/upgrades#rolling-back'
 const POSTGRES_VOLUME = 'sim-postgres-data'
 const COMPOSE_FILES = ['docker-compose.prod.yml', 'docker-compose.local.yml'] as const
-const K8S_RELEASE = 'sim-dev'
-const K8S_NAMESPACE = 'sim-dev'
-
-const LIFECYCLE_COMMANDS = [
-  'start',
-  'stop',
-  'restart',
-  'update',
-  'status',
-  'logs',
-  'down',
-  'reset',
-] as const
-export type LifecycleCommand = (typeof LIFECYCLE_COMMANDS)[number]
-
-/**
- * POSIX-quote a value for a copyable shell hint — a kube-context can contain
- * whitespace or metacharacters that would break a copied command.
- */
-function shq(value: string): string {
-  if (/^[A-Za-z0-9._/-]+$/.test(value)) return value
-  return `'${value.replace(/'/g, `'\\''`)}'`
-}
 
 /** Is the Docker daemon reachable? Distinguishes "nothing installed" from "can't see". */
 function dockerReachable(): boolean {
@@ -276,13 +279,12 @@ function installComposeFiles(install: ComposeInstall): string[] {
 }
 
 /**
- * `docker compose down` removes the project, and with it the record of which
- * overlays it ran with, so the next `start` would rebuild from the base file
- * alone. Saving a multi-file set as `COMPOSE_FILE` in the install's `.env`
- * keeps it; a `COMPOSE_FILE` the operator already set is left alone.
+ * Saves the install's Compose files as `COMPOSE_FILE` in its `.env`, so plain
+ * `docker compose` commands in its directory use them, and so overlays survive
+ * `docker compose down`, which erases the record of which files a project ran
+ * with. A `COMPOSE_FILE` the operator already set is left alone.
  */
 function persistComposeFiles(install: ComposeInstall, files: readonly string[]): void {
-  if (files.length <= 1) return
   const envPath = path.join(install.dir, '.env')
   const content = existsSync(envPath) ? readFileSync(envPath, 'utf8') : ''
   const vars = parseEnv(content)
@@ -293,7 +295,7 @@ function persistComposeFiles(install: ComposeInstall, files: readonly string[]):
     vars.get('COMPOSE_PATH_SEPARATOR') || undefined
   )
   writeEnvFile(envPath, upsertEnv(content, 'COMPOSE_FILE', value))
-  p.log.step(`Saved COMPOSE_FILE=${value} in ${envPath} so these files apply after down`)
+  p.log.step(`Saved COMPOSE_FILE=${value} in ${envPath} so plain docker compose uses these files`)
 }
 
 /**
@@ -334,6 +336,26 @@ function ensureComposePostgresPassword(install: ComposeInstall): void {
     user: postgresUser(vars.get('POSTGRES_USER')),
     envPath,
   })
+}
+
+/**
+ * Generates each late-required secret the install's Compose file requires (`${KEY:?…}`) but its
+ * `.env` lacks, so an install created before they were required starts instead of failing. Never
+ * replaces a value, and skips one exported in the shell, which Compose reads first; refuses an
+ * empty export, which Compose would read as missing.
+ */
+function ensureComposeSecrets(install: ComposeInstall): void {
+  const compose = readFileSync(install.file, 'utf8')
+  const envPath = path.join(install.dir, '.env')
+  let content = existsSync(envPath) ? readFileSync(envPath, 'utf8') : ''
+  const vars = parseEnv(content)
+  const required = LATE_REQUIRED_SECRET_KEYS.filter((key) => compose.includes(`\${${key}:?`))
+  rejectEmptyExports(required)
+  const generated = required.filter((key) => !vars.get(key) && !process.env[key])
+  if (generated.length === 0) return
+  for (const key of generated) content = upsertEnv(content, key, generateSecret())
+  writeEnvFile(envPath, content)
+  p.log.step(`Generated ${generated.join(', ')} in ${envPath}, which this Compose file requires`)
 }
 
 /** Dev mode owns the split env files and, usually, the managed Postgres/Redis. */
@@ -392,7 +414,7 @@ function scopeInstallsToInvocation(installs: Install[]): Install[] {
 function describeInstall(install: Install): string {
   if (install.kind === 'compose')
     return `Docker Compose (project ${install.project} in ${install.dir})`
-  if (install.kind === 'dev') return 'Local dev (managed Postgres/Redis)'
+  if (install.kind === 'dev') return 'Local dev (managed PostgreSQL/Redis)'
   // Naming a non-local cluster is the guard against acting on the wrong one after
   // an ambient context switch — every destructive confirm renders this string.
   const scope = install.local ? '' : ' — NOT a verified-local cluster'
@@ -445,9 +467,18 @@ function composeSignupUrl(install: ComposeInstall): string {
   return signupUrl(configuredAppUrl(vars))
 }
 
-function start(install: Install): void {
+async function start(
+  install: Install,
+  yes: boolean,
+  command: 'start' | 'restart' = 'start'
+): Promise<void> {
   if (install.kind === 'compose') {
+    if (!(await confirmUploadsCopied(install, appContainer(install), yes, command))) {
+      p.log.info(`${command === 'start' ? 'Start' : 'Restart'} cancelled.`)
+      return
+    }
     ensureComposePostgresPassword(install)
+    ensureComposeSecrets(install)
     persistComposeFiles(install, installComposeFiles(install))
     const spin = p.spinner()
     spin.start('Starting containers…')
@@ -511,14 +542,11 @@ function stop(install: Install): void {
   )
 }
 
-function restart(install: Install): void {
+async function restart(install: Install, yes: boolean): Promise<void> {
+  // `compose restart` keeps each container's old environment; `up -d`, as `start` runs it,
+  // recreates the containers whose settings changed in `.env`.
   if (install.kind === 'compose') {
-    ensureComposePostgresPassword(install)
-    const spin = p.spinner()
-    spin.start('Restarting containers…')
-    dockerRun(composeArgs(install, 'restart'), 'docker compose restart failed', install.dir)
-    spin.stop('Containers restarted')
-    p.note(`open ${composeSignupUrl(install)}`, 'Running')
+    await start(install, yes, 'restart')
     return
   }
   if (install.kind === 'dev') {
@@ -611,9 +639,9 @@ export function uploadsLostOnRecreate(
     .some((line) => /^[AC] /.test(line) && line.slice(2).startsWith(`${UPLOADS_PATH}/`))
 }
 
-/** Inspects the app container of `install`, running or stopped, for uploads an update would discard. */
-function inContainerUploadsAtRisk(install: ComposeInstall): boolean {
-  const container = dockerText([
+/** The app container of `install`, running or stopped, or `undefined` when there is none. */
+function appContainer(install: ComposeInstall): string | undefined {
+  return dockerText([
     'ps',
     '-a',
     '-q',
@@ -622,6 +650,10 @@ function inContainerUploadsAtRisk(install: ComposeInstall): boolean {
     '--filter',
     'label=com.docker.compose.service=simstudio',
   ])?.split('\n')[0]
+}
+
+/** Inspects the app container, running or stopped, for uploads an update would discard. */
+function inContainerUploadsAtRisk(container: string | undefined): boolean {
   if (!container) return false
   return uploadsLostOnRecreate(
     dockerText(['inspect', '--format', '{{json .Mounts}}', container]),
@@ -633,15 +665,20 @@ function inContainerUploadsAtRisk(install: ComposeInstall): boolean {
  * Stops an update that would discard in-container uploads until the operator
  * has copied them out, printing the copy commands. Returns whether to continue.
  */
-async function confirmUploadsCopied(install: ComposeInstall, yes: boolean): Promise<boolean> {
-  if (!inContainerUploadsAtRisk(install)) return true
+async function confirmUploadsCopied(
+  install: ComposeInstall,
+  container: string | undefined,
+  yes: boolean,
+  command: 'start' | 'restart' | 'update'
+): Promise<boolean> {
+  if (!inContainerUploadsAtRisk(container)) return true
   const compose = ['docker', ...composeArgs(install)].join(' ')
   p.note(
     [
-      'This app container stores uploads in its own filesystem. Updating recreates it',
-      'and mounts the sim_uploads volume, so those files would be lost. Copy them out first:',
+      'This app container stores uploads in its own filesystem, and recreating it to apply',
+      'a change discards them. Copy them out first:',
       `  ${compose} cp simstudio:${UPLOADS_PATH} ./uploads-backup`,
-      'then, after the update:',
+      'then, once the new container runs:',
       `  ${compose} cp ./uploads-backup/. simstudio:${UPLOADS_PATH}`,
       `  ${compose} exec -u 0 simstudio chown -R nextjs:nodejs ${UPLOADS_PATH}`,
     ].join('\n'),
@@ -649,14 +686,105 @@ async function confirmUploadsCopied(install: ComposeInstall, yes: boolean): Prom
   )
   if (yes) return true
   if (!process.stdin.isTTY) {
-    throw new SetupError('update would discard uploads stored inside the app container.', [
-      `copy them out as shown above, then re-run ${theme.command('npx sim-setup update --yes')}`,
+    throw new SetupError(`${command} would discard uploads stored inside the app container.`, [
+      `copy them out as shown above, then re-run ${theme.command(`npx sim-setup ${command} --yes`)}`,
     ])
   }
   return p.confirm({
     message: 'Have you copied the uploads out? Continuing discards the ones in the container.',
     initialValue: false,
   })
+}
+
+/** The release `container` runs, or `null` for `latest` or no container. */
+function runningRelease(container: string | undefined): string | null {
+  if (!container) return null
+  const image = dockerText(['inspect', '--format', '{{.Config.Image}}', container]) ?? ''
+  const tag = image.slice(image.lastIndexOf(':') + 1)
+  return isReleaseTag(tag) ? tag : null
+}
+
+/**
+ * The release a published install updates to: its `SIM_VERSION` when pinned, else the newest
+ * release, which `pin` names so it is written before pulling. Refuses an upgrade that skips a
+ * required stop, and confirms pinning when the running release is unknown. `null` when the
+ * operator declines.
+ */
+export async function chooseUpdateRelease(
+  envPath: string,
+  running: string | null,
+  yes: boolean
+): Promise<{ target: string | null; pin: boolean } | null> {
+  const written = existsSync(envPath)
+    ? parseEnv(readFileSync(envPath, 'utf8')).get('SIM_VERSION')
+    : undefined
+  // Compose reads a SIM_VERSION exported in the shell over the one in `.env`.
+  rejectEmptyExports(['SIM_VERSION'])
+  const exported = process.env.SIM_VERSION
+  if (exported && written && exported !== written) {
+    p.log.warn(
+      `SIM_VERSION=${exported} in your shell overrides SIM_VERSION=${written} in ${envPath}`
+    )
+  }
+  const pinned = exported || written
+  // With no container, as after `down`, the release `.env` pins is the one last applied.
+  const current = running ?? (written && isReleaseTag(written) ? written : null)
+  const target = pinned && pinned !== 'latest' ? pinned : await fetchLatestRelease()
+  if (!target) {
+    if (current) {
+      throw new SetupError(
+        `Could not look up which release latest is, so the update from ${current} cannot be checked against the releases it must stop at.`,
+        [`set SIM_VERSION in ${envPath} to a release tag, then try again`]
+      )
+    }
+    p.log.warn('Could not look up the newest release on GitHub, so this update pulls latest.')
+    return { target: null, pin: false }
+  }
+  if (current && isOlderRelease(target, current)) {
+    throw new SetupError(
+      `SIM_VERSION ${target} is older than the running ${current}, whose migrations it cannot undo.`,
+      [
+        `set SIM_VERSION=${current} or newer in ${envPath}`,
+        `to go back, restore the backup taken before the upgrade: ${ROLLBACK_DOCS}`,
+      ]
+    )
+  }
+  const skipped = current ? skippedStops(current, target) : []
+  if (skipped.length > 0) {
+    throw new SetupError(
+      `Updating from ${current} straight to ${target} skips ${skipped.join(' and ')}, which every install must run first.`,
+      [
+        `set SIM_VERSION=${skipped[0]} in ${envPath}, run ${theme.command('npx sim-setup update')}, then repeat for each later release up to ${target}`,
+        `why: ${UPGRADE_NOTES_DOCS}`,
+      ]
+    )
+  }
+  if (pinned) return { target: pinned, pin: false }
+  if (!current) {
+    p.note(
+      [
+        'This install runs latest, so sim-setup cannot tell which release it is on.',
+        `Updating pins SIM_VERSION=${target}. If it runs a release older than one of`,
+        `${REQUIRED_STOPS.join(', ')}, cancel, then set SIM_VERSION to each of those it is`,
+        `older than in turn and run update for each: ${UPGRADE_NOTES_DOCS}`,
+      ].join('\n'),
+      'Pinning the release'
+    )
+    if (!yes) {
+      if (!process.stdin.isTTY) {
+        throw new SetupError(
+          `update would pin SIM_VERSION=${target} on an install running latest.`,
+          [`re-run ${theme.command('npx sim-setup update --yes')} to pin it and update`]
+        )
+      }
+      const confirmed = await p.confirm({
+        message: `Pin SIM_VERSION=${target} and update?`,
+        initialValue: true,
+      })
+      if (!confirmed) return null
+    }
+  }
+  return { target, pin: true }
 }
 
 async function update(install: Install, yes: boolean): Promise<void> {
@@ -671,11 +799,19 @@ async function update(install: Install, yes: boolean): Promise<void> {
     ])
   }
 
-  if (!(await confirmUploadsCopied(install, yes))) {
+  const mode = getComposeUpdateMode(install.file)
+  const envPath = path.join(install.dir, '.env')
+  const container = appContainer(install)
+  const release =
+    mode === 'pull' ? await chooseUpdateRelease(envPath, runningRelease(container), yes) : null
+  if (mode === 'pull' && !release) {
     p.log.info('Update cancelled.')
     return
   }
-  const mode = getComposeUpdateMode(install.file)
+  if (!(await confirmUploadsCopied(install, container, yes, 'update'))) {
+    p.log.info('Update cancelled.')
+    return
+  }
   if (mode === 'pull') {
     const previous = path.resolve(install.file)
     const refreshed = await refreshComposeFileForUpdate(install.file, install.dir, yes)
@@ -688,7 +824,13 @@ async function update(install: Install, yes: boolean): Promise<void> {
       path.resolve(file) === previous ? install.file : file
     )
   }
+  if (release?.pin && release.target) {
+    const content = existsSync(envPath) ? readFileSync(envPath, 'utf8') : ''
+    writeEnvFile(envPath, upsertEnv(content, 'SIM_VERSION', release.target))
+    p.log.step(`Pinned SIM_VERSION=${release.target} in ${envPath}`)
+  }
   ensureComposePostgresPassword(install)
+  ensureComposeSecrets(install)
   const files = installComposeFiles(install)
   p.log.step(`Applying ${files.join(', ')}`)
   persistComposeFiles(install, files)
@@ -705,7 +847,7 @@ async function update(install: Install, yes: boolean): Promise<void> {
   spin.stop('Sim updated (data volumes kept)')
   p.note(
     [
-      `version: ${theme.command(`SIM_VERSION in ${path.join(install.dir, '.env')}`)} (latest when unset)`,
+      `version: ${theme.command(release?.target ?? (mode === 'pull' ? 'latest' : 'built from source'))}`,
       `check:   ${theme.command('npx sim-setup status')}`,
       `logs:    ${theme.command('npx sim-setup logs')}`,
     ].join('\n'),
@@ -773,7 +915,7 @@ async function down(install: Install, yes: boolean): Promise<void> {
     const names = managedNames(install)
     if (names.length) {
       dockerRun(['rm', '-f', ...names], 'docker rm failed')
-      p.log.step(`Removed ${names.join(', ')} (Postgres volume ${POSTGRES_VOLUME} kept)`)
+      p.log.step(`Removed ${names.join(', ')} (PostgreSQL volume ${POSTGRES_VOLUME} kept)`)
     } else {
       p.log.info('No managed containers to remove.')
     }
@@ -848,7 +990,7 @@ async function reset(install: Install | null, yes: boolean): Promise<void> {
         `could not remove the ${POSTGRES_VOLUME} volume: ${removal.stderr.trim()}`
       )
     }
-    p.log.step('Managed containers and Postgres volume removed')
+    p.log.step('Managed containers and PostgreSQL volume removed')
   } else if (install?.kind === 'k8s') {
     const uninstall = spawnSync(
       'helm',
@@ -956,13 +1098,13 @@ export async function runLifecycle(
   }
   switch (command) {
     case 'start':
-      start(install)
+      await start(install, yes)
       break
     case 'stop':
       stop(install)
       break
     case 'restart':
-      restart(install)
+      await restart(install, yes)
       break
     case 'update':
       await update(install, yes)

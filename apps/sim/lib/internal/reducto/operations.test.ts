@@ -17,7 +17,12 @@ const { mockSecureFetchWithPinnedIP, mockValidateUrlWithDNS } = inputValidationM
 
 import { executeReductoParse } from '@/lib/internal/reducto/operations'
 
-const context = { headers: new Headers(), requestId: 'req-1', userId: 'user-1' }
+const context = {
+  headers: new Headers(),
+  requestId: 'req-1',
+  userId: 'user-1',
+  workspaceId: 'workspace-1',
+}
 
 describe('executeReductoParse', () => {
   beforeEach(() => {

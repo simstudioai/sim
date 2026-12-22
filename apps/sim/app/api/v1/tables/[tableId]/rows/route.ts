@@ -30,6 +30,7 @@ import {
 } from '@/lib/table/column-keys'
 import { TableQueryValidationError } from '@/lib/table/errors'
 import { signalTableRowsChanged } from '@/lib/table/events'
+import { recordTableRowChange } from '@/lib/table/orchestration'
 import { createExactEmptyTableRowSecretProvenance } from '@/lib/table/rows/secret-provenance'
 import { queryRows } from '@/lib/table/rows/service'
 import { resolveFilterSelectValues } from '@/lib/table/select-values'
@@ -44,6 +45,8 @@ import {
   checkRateLimit,
   checkWorkspaceScope,
   createRateLimitResponse,
+  type RateLimitResult,
+  requireRateLimitPrincipal,
   requireWorkspaceRequestActor,
   tableAccessPrincipal,
   v1ValidationErrorResponse,
@@ -63,6 +66,7 @@ async function handleBatchInsert(
   requestId: string,
   tableId: string,
   validated: V1BatchInsertTableRowsBody,
+  rateLimit: RateLimitResult,
   principal: TableAccessPrincipal,
   actorUserId: string,
   /** The gate's subject; see {@link BatchInsertData.capabilityGovernedUserId}. */
@@ -97,12 +101,18 @@ async function handleBatchInsert(
         workspaceId: validated.workspaceId,
         userId: actorUserId,
         capabilityGovernedUserId: governedUserId,
+        /** Only a person's own session or key names a subject, so it holds their grants. */
+        capabilityGovernedHoldsGrants: governedUserId !== null,
         secretProvenance: rows.map(createExactEmptyTableRowSecretProvenance),
       },
       table,
       requestId
     )
     signalTableRowsChanged(tableId)
+    recordTableRowChange(requireRateLimitPrincipal(rateLimit), table, {
+      op: 'batch_insert',
+      rowsInserted: insertedRows.length,
+    })
 
     return NextResponse.json({
       success: true,
@@ -250,6 +260,7 @@ export const POST = withRouteHandler(
           requestId,
           tableId,
           batchValidated,
+          rateLimit,
           tableAccessPrincipal(rateLimit),
           actorUserId,
           capabilityGovernedUserId(rateLimit)
@@ -291,12 +302,19 @@ export const POST = withRouteHandler(
           workspaceId: validated.workspaceId,
           userId: actorUserId,
           capabilityGovernedUserId: capabilityGovernedUserId(rateLimit),
+          /** Only a person's own session or key names a subject, so it holds their grants. */
+          capabilityGovernedHoldsGrants: capabilityGovernedUserId(rateLimit) !== null,
           secretProvenance: createExactEmptyTableRowSecretProvenance(rowData),
         },
         table,
         requestId
       )
       signalTableRowsChanged(tableId)
+      recordTableRowChange(requireRateLimitPrincipal(rateLimit), table, {
+        op: 'insert',
+        rowId: row.id,
+        rowsInserted: 1,
+      })
 
       return NextResponse.json({
         success: true,
@@ -378,11 +396,17 @@ export const PUT = withRouteHandler(async (request: NextRequest, context: TableR
         limit: validated.limit,
         actorUserId,
         capabilityGovernedUserId: capabilityGovernedUserId(rateLimit),
+        /** Only a person's own session or key names a subject, so it holds their grants. */
+        capabilityGovernedHoldsGrants: capabilityGovernedUserId(rateLimit) !== null,
         secretProvenance: createExactEmptyTableRowSecretProvenance(patchData),
       },
       requestId
     )
     if (result.affectedCount > 0) signalTableRowsChanged(tableId)
+    recordTableRowChange(requireRateLimitPrincipal(rateLimit), table, {
+      op: 'update_by_filter',
+      rowsUpdated: result.affectedCount,
+    })
 
     if (result.affectedCount === 0) {
       return NextResponse.json({
@@ -455,6 +479,10 @@ export const DELETE = withRouteHandler(
           requestId
         )
         if (result.deletedCount > 0) signalTableRowsChanged(tableId)
+        recordTableRowChange(requireRateLimitPrincipal(rateLimit), table, {
+          op: 'delete_by_ids',
+          rowsDeleted: result.deletedCount,
+        })
 
         return NextResponse.json({
           success: true,
@@ -484,6 +512,10 @@ export const DELETE = withRouteHandler(
         requestId
       )
       if (result.affectedCount > 0) signalTableRowsChanged(tableId)
+      recordTableRowChange(requireRateLimitPrincipal(rateLimit), table, {
+        op: 'delete_by_filter',
+        rowsDeleted: result.affectedCount,
+      })
 
       return NextResponse.json({
         success: true,

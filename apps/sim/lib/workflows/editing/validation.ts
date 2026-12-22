@@ -34,6 +34,7 @@ import {
   type SelectorReference,
   validateSelectorIds,
 } from '@/lib/workflows/editing/selector-validator'
+import { findMetricProblems } from '@/lib/workflows/evaluator-metrics'
 import { containsReference } from '@/lib/workflows/sanitization/references'
 import { getSkillById } from '@/lib/workflows/skills/operations'
 import {
@@ -47,6 +48,8 @@ import type { SubBlockConfig } from '@/blocks/types'
 import { getAgentModelOptions, MODEL_OPTION_SOURCES } from '@/blocks/utils'
 import { overlayVisibility } from '@/blocks/visibility/context'
 import { BlockType, EDGE, normalizeName } from '@/executor/constants'
+import { findDecisionLimitProblems } from '@/providers/evaluation/limits'
+import { EVALUATION_QUESTIONS_FIELD, parseEvaluationQuestions } from '@/providers/evaluation/schema'
 import { hiddenModelReason } from '@/providers/model-visibility'
 import {
   findProviderFromModel,
@@ -329,14 +332,56 @@ export function validateInputsForBlock(
       blockId,
       existingValues[key]
     )
-    if (validationResult.valid) {
-      validatedInputs[key] = validationResult.value
-    } else if (validationResult.error) {
-      errors.push(validationResult.error)
+    if (!validationResult.valid) {
+      if (validationResult.error) errors.push(validationResult.error)
+      continue
+    }
+    validatedInputs[key] = validationResult.value
+  }
+
+  if (
+    subBlockMap.has(EVALUATION_QUESTIONS_FIELD) &&
+    (EVALUATION_QUESTIONS_FIELD in validatedInputs || 'model' in validatedInputs)
+  ) {
+    const questions =
+      EVALUATION_QUESTIONS_FIELD in validatedInputs
+        ? validatedInputs[EVALUATION_QUESTIONS_FIELD]
+        : existingValues[EVALUATION_QUESTIONS_FIELD]
+    const error = evaluationQuestionsError(questions, conditionValues.model)
+    if (error) {
+      errors.push({
+        blockId,
+        blockType,
+        field: EVALUATION_QUESTIONS_FIELD,
+        value: questions,
+        error,
+      })
+      const {
+        [EVALUATION_QUESTIONS_FIELD]: refusedQuestions,
+        model: refusedModel,
+        ...rest
+      } = validatedInputs
+      return { validInputs: rest, errors }
     }
   }
 
   return { validInputs: validatedInputs, errors }
+}
+
+/**
+ * Why literal questions for a decision model would be refused when the block runs, or null.
+ * Checked whenever the questions or the model change, since a model switch can bring stricter
+ * vendor limits. Questions that hold a reference are judged only once it resolves.
+ */
+function evaluationQuestionsError(value: unknown, model: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim() || containsReference(value)) return null
+  if (typeof model !== 'string' || !isEvaluationModel(model)) return null
+  const parsed = parseEvaluationQuestions(value)
+  const problems =
+    'problems' in parsed ? parsed.problems : findDecisionLimitProblems(model, parsed.questions)
+  return problems.length > 0
+    ? `Invalid ${EVALUATION_QUESTIONS_FIELD} for ${model}: ${problems.join('; ')}`
+    : null
 }
 
 /** Tool-entry `type` values that are valid but are not registry block types. */
@@ -831,6 +876,25 @@ export function validateValueForSubBlockType(
       }
 
       return { valid: true, value }
+    }
+
+    case 'eval-input': {
+      const metrics = parseArrayInput(value)
+      if (!Array.isArray(metrics)) return { valid: true, value }
+      const problems = findMetricProblems(metrics).map(
+        ({ index, message }) => `metrics[${index}]: ${message}`
+      )
+      if (problems.length === 0) return { valid: true, value }
+      return {
+        valid: false,
+        error: {
+          blockId,
+          blockType,
+          field: fieldName,
+          value,
+          error: `${problems.join('; ')}. Read blocks get evaluator for the metrics valueSchema.`,
+        },
+      }
     }
 
     case 'condition-input': {
@@ -1785,7 +1849,7 @@ async function resolveAdvisoryAgentToolReference(
   if (kind === 'custom-tool') {
     const found = await getCustomToolById({ toolId: value, ...context })
     if (!found)
-      return `custom tool id "${value}" does not resolve to a custom tool in this workspace - create it with manage_custom_tool and use the returned id, otherwise the agent will not see the tool`
+      return `custom tool id "${value}" does not resolve to a custom tool in this workspace - create it with \`custom-tools create\` and use the returned id, otherwise the agent will not see the tool`
   } else if (kind === 'mcp-tool') {
     const result = await validateSelectorIds('mcp-server-selector', value, context, options)
     if (result.invalid.length > 0)
@@ -1793,7 +1857,7 @@ async function resolveAdvisoryAgentToolReference(
   } else {
     const found = await getSkillById({ skillId: value, workspaceId: context.workspaceId })
     if (!found)
-      return `skill id "${value}" does not resolve to a builtin or workspace skill - use manage_skill (operation "list") to get valid ids`
+      return `skill id "${value}" does not resolve to a builtin or workspace skill - run \`skills list\` to get valid ids`
   }
   return undefined
 }
@@ -1945,7 +2009,7 @@ export async function preValidateCredentialInputs(
     for (const toolId of candidateToolIds) {
       const tool = getTool(toolId)
       if (!tool?.hosting) continue
-      // The enabled predicate is tool-defined; guard it so a throw can't break edit_workflow. On
+      // The enabled predicate is tool-defined; guard it so a throw can't break the edit. On
       // a throw the hosting state is unknown, so fail toward treating the key as managed (strip)
       // rather than preserving a key that may actually be platform-managed.
       if (tool.hosting.enabled) {

@@ -209,6 +209,11 @@ export function isTerminalWorkflowExecutionStatus(status: string): boolean {
   return (TERMINAL_WORKFLOW_EXECUTION_STATUSES as readonly string[]).includes(status)
 }
 
+/** Statuses of a run still in progress, whose log detail merges live progress markers. */
+export function isLiveWorkflowExecutionStatus(status: string | null | undefined): boolean {
+  return status === 'running' || status === 'pending' || status === 'redacting'
+}
+
 /**
  * In-flight statuses a crashed worker can strand, which the stale-execution
  * cron terminalizes. `pending` and `paused` are excluded: both are written as

@@ -1,6 +1,7 @@
 import { db, jobExecutionLogs, workflowSchedule } from '@sim/db'
 import { and, eq, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm'
 import { jobOccurrenceId, nextJobOccurrence } from '@/lib/mothership/jobs/occurrence'
+import { workspaceNotRetired } from '@/lib/workspaces/retirement/state'
 
 /** The trigger every job run record carries; the logs surface lists runs under it. */
 export const JOB_RUN_TRIGGER = 'mothership'
@@ -53,7 +54,8 @@ export async function claimDueJobOccurrences(
         sourceWorkspaceId: workflowSchedule.sourceWorkspaceId,
       })
       .from(workflowSchedule)
-      .where(dueJob(now))
+      /** Retirement is checked at the claim, not in `dueJob`, so the lane's probe stays index-only. */
+      .where(and(dueJob(now), workspaceNotRetired(workflowSchedule.sourceWorkspaceId)))
       .orderBy(workflowSchedule.nextRunAt)
       .limit(limit)
       .for('update', { skipLocked: true })

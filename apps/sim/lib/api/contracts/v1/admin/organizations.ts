@@ -364,6 +364,21 @@ export const adminV1DeleteOrganizationContract = defineRouteContract({
   },
 })
 
+/**
+ * Turns an organization's member workspaces on or off. Turning them on also creates one for every
+ * existing member, in the background.
+ */
+export const adminV1UpdateOrganizationMemberWorkspacesContract = defineRouteContract({
+  method: 'PATCH',
+  path: '/api/v1/admin/organizations/[id]/member-workspaces',
+  params: adminV1IdParamsSchema,
+  body: z.object({ enabled: z.boolean() }),
+  response: {
+    mode: 'json',
+    schema: adminV1SingleResponseSchema(adminV1OrganizationSettingsResultSchema),
+  },
+})
+
 export const adminV1UpdateOrganizationDataRetentionContract = defineRouteContract({
   method: 'PATCH',
   path: '/api/v1/admin/organizations/[id]/data-retention',

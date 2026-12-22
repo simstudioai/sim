@@ -26,8 +26,8 @@ import {
   assertSafeOauthServerUrl,
   getOrCreateOauthRow,
   loadPreregisteredClient,
-  McpOauthRedirectRequired,
   mcpAuthGuarded,
+  McpOauthRedirectRequired,
   withMcpOauthRefreshLock,
 } from '@/lib/mcp/oauth'
 import { ManagedMcpOauthProvider } from '@/lib/mcp/oauth/managed-provider'

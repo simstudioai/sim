@@ -1,7 +1,11 @@
+import { PrincipalSubjectUserRequiredError } from '@sim/auth/principal'
 import { omit } from '@sim/utils/object'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { CREDENTIAL_GROUP_DELEGATION_AUDIENCE } from '@/lib/credential-groups/application/authorization'
 import {
+  getAskerAccountConnectionStatus,
   getOrganizationAccountConnectionStatus,
+  NO_ASKER_MESSAGE,
   requestOrganizationAccountConnection,
 } from '@/lib/credential-groups/application/connection-requests'
 import { listCredentialGroupCredentials } from '@/lib/credential-groups/application/list-credentials'
@@ -12,7 +16,10 @@ import {
 } from '@/lib/credential-groups/connect-return'
 import { MAX_CREDENTIAL_GROUP_CREDENTIAL_PAGE_SIZE } from '@/lib/credential-groups/credentials'
 import { resolveWorkflowCredentials } from '@/lib/credentials/application/resolve-workflow-credentials'
-import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
+import {
+  createExecutorOrganizationPrincipal,
+  createExecutorPrincipalFromExecutionContext,
+} from '@/lib/internal/principals/executor'
 import type { BlockOutput } from '@/blocks/types'
 import { BlockType } from '@/executor/constants'
 import type { BlockHandler, ExecutionContext } from '@/executor/types'
@@ -162,6 +169,26 @@ export class CredentialBlockHandler implements BlockHandler {
         return operation === 'get_connection_status'
           ? getOrganizationAccountConnectionStatus.execute({ principal, input })
           : requestOrganizationAccountConnection.execute({ principal, input })
+      }
+      case 'get_asker_account': {
+        // Slack must confirm the asker wrote the message: a bot's signing secret can name anyone.
+        const asker = await createExecutorOrganizationPrincipal({
+          context: ctx,
+          audience: CREDENTIAL_GROUP_DELEGATION_AUDIENCE,
+        }).catch((error: unknown) => {
+          if (error instanceof PrincipalSubjectUserRequiredError)
+            throw new OrchestrationError('forbidden', NO_ASKER_MESSAGE)
+          throw error
+        })
+        return getAskerAccountConnectionStatus.execute({
+          principal,
+          input: {
+            workspaceId: ctx.workspaceId,
+            askerUserId: asker.subjectUserId,
+            providerId: requireString(inputs.organizationProvider, 'Integration'),
+            ...parseConnectReturnTo(inputs.returnTo),
+          },
+        })
       }
       case 'find_organization_mcp_connection':
       case 'list_organization_mcp_connections': {

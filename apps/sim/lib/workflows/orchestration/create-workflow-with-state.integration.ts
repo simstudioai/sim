@@ -17,7 +17,7 @@ import {
 const userId = generateId()
 const workspaceId = generateId()
 const archivedWorkspaceId = generateId()
-const governance = { workspaceId: null, subjectUserId: null }
+const governance = { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false }
 const emptyState: WorkflowState = { blocks: {}, edges: [], loops: {}, parallels: {} }
 const checks: { name: string; status: 'passed' | 'failed'; durationMs: number; error?: string }[] =
   []

@@ -37,12 +37,12 @@ export function PreviewPortRows({
         >
           <OverflowText
             label={row.removed ? `Removed ${row.title}` : row.title}
-            className='text-[var(--text-tertiary)] text-sm'
+            className='text-sm text-[var(--text-tertiary)]'
           />
           {!lightweight && (
             <OverflowText
               label={getDisplayValue(row.value)}
-              className='flex-1 text-right text-[var(--text-primary)] text-sm'
+              className='flex-1 text-right text-sm text-[var(--text-primary)]'
             />
           )}
         </div>
@@ -57,8 +57,8 @@ export function PreviewPortRows({
             className={cn(
               'z-[10]! h-5! w-[7px]! border-none! bg-[var(--workflow-edge)]!',
               row.type === 'target'
-                ? 'rounded-r-none! rounded-l-[2px]!'
-                : 'rounded-r-[2px]! rounded-l-none!',
+                ? 'rounded-l-[2px]! rounded-r-none!'
+                : 'rounded-l-none! rounded-r-[2px]!',
               row.removed && 'opacity-45!'
             )}
             style={{

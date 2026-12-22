@@ -762,7 +762,13 @@ Get the color IDs available for calendars and events, with their hex values.
 | --------- | ---- | ----------- |
 | `updated` | string | When the color palette last changed \(RFC3339\) |
 | `calendarColors` | array | Colors for calendars \(calendar colorId values\) |
+|   ↳ `id` | string | Color ID, used as colorId |
+|   ↳ `background` | string | Background color \(hex\) |
+|   ↳ `foreground` | string | Foreground color \(hex\) |
 | `eventColors` | array | Colors for events \(event colorId values\) |
+|   ↳ `id` | string | Color ID, used as colorId |
+|   ↳ `background` | string | Background color \(hex\) |
+|   ↳ `foreground` | string | Foreground color \(hex\) |
 
 </ReferenceDetails>
 
@@ -905,13 +911,12 @@ Triggers when events are created, updated, or cancelled in Google Calendar
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Connect your Google account to access Google Calendar. |
-| `calendarId` | file-selector | No | The calendar to monitor for event changes. |
-| `manualCalendarId` | string | No | The calendar to monitor for event changes. |
-| `eventTypeFilter` | string | No | Only trigger for specific event types. Defaults to all events. |
-| `searchTerm` | string | No | Optional: Filter events by text match across title, description, location, and attendees. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Credentials | Credential | Yes | Connect your Google account to access Google Calendar. |
+| Calendar | Selector or manual entry | No | The calendar to monitor for event changes. |
+| Event Type | Dropdown | No | Only trigger for specific event types. Defaults to all events. |
+| Search Term | Text | No | Optional: Filter events by text match across title, description, location, and attendees. |
 
 #### Output
 

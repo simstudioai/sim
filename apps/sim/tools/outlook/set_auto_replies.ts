@@ -1,4 +1,5 @@
 import { toRecord } from '@sim/utils/object'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import { buildGraphEventDateTime } from '@/tools/outlook/calendar-utils'
 import type {
@@ -97,7 +98,7 @@ export const outlookSetAutoRepliesTool: ToolConfig<
   },
 
   request: {
-    url: () => 'https://graph.microsoft.com/v1.0/me/mailboxSettings',
+    url: () => microsoftGraphUrl('/v1.0/me/mailboxSettings'),
     method: 'PATCH',
     headers: (params) => outlookGraphHeaders(params.accessToken, true),
     body: (params) => {

@@ -1,3 +1,4 @@
+import type { WorkflowExecutionPrincipal } from '@sim/auth/principal'
 import { vi } from 'vitest'
 import { authMockFns } from './auth.mock'
 
@@ -11,13 +12,27 @@ const AuthTypeMock = {
   INTERNAL_JWT: 'internal_jwt',
 } as const
 
+/** Mirrors `AuthResult` in `@/lib/auth/hybrid`. */
+interface MockAuthResult {
+  success: boolean
+  userId?: string
+  workspaceId?: string
+  userName?: string | null
+  userEmail?: string | null
+  authType?: (typeof AuthTypeMock)[keyof typeof AuthTypeMock]
+  apiKeyType?: 'personal' | 'workspace'
+  sandboxProfile?: string
+  principal?: WorkflowExecutionPrincipal
+  error?: string
+}
+
 /**
  * Default session-delegating implementation for `checkSessionOrInternalAuth`.
  * Mirrors the real function's session-auth path so tests that only mock
  * `getSession` (via `authMockFns.mockGetSession`) continue to work when the
  * hybrid module is globally mocked.
  */
-const defaultCheckSessionOrInternalAuth = async () => {
+const defaultCheckSessionOrInternalAuth = async (): Promise<MockAuthResult> => {
   const session = await authMockFns.mockGetSession()
   if (session?.user?.id) {
     return {

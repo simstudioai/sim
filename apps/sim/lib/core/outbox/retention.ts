@@ -10,6 +10,7 @@ import {
 } from '@/lib/cleanup/chat-backend-cleanup-event'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { CONNECTION_REQUEST_EMAIL_EVENT } from '@/lib/credential-groups/connection-request-event'
+import { GLEAN_IMPORT_NOTICE_EVENT } from '@/lib/glean/import/events'
 import {
   EMBEDDING_CHECKPOINT_CLEANUP_EVENT,
   OCR_CHECKPOINT_CLEANUP_OUTBOX_EVENT,
@@ -17,13 +18,23 @@ import {
 } from '@/lib/knowledge/documents/checkpoint-events'
 import { KNOWLEDGE_DOCUMENT_RECOVERY_OUTBOX_EVENT } from '@/lib/knowledge/documents/processing-recovery-event'
 import { KNOWLEDGE_STORAGE_CLEANUP_EVENT } from '@/lib/knowledge/documents/storage-cleanup-event'
+import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-review-event'
 import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
 import {
+  ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+  ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+} from '@/lib/organization-webhooks/events'
+import { INACTIVE_WORKSPACE_REPORT_EVENT } from '@/lib/organizations/inactive-workspace-report-event'
+import {
   WORKSPACE_FILE_LIVE_DOC_OUTBOX_EVENT,
   WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT,
 } from '@/lib/uploads/contexts/workspace/file-outbox-events'
+import { RETIRED_WORKSPACE_NOTICE_EVENT } from '@/lib/workspaces/retirement/notice-event'
+import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/ee/data-drains/lib/failure-notice-event'
+import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/ee/scim/lib/projection/events'
 
 const logger = createLogger('OutboxRetention')
 
@@ -64,6 +75,15 @@ const PRUNABLE_OUTBOX_EVENT_TYPES = [
   CONNECTION_REQUEST_EMAIL_EVENT,
   MEETING_SUMMARY_EVENT,
   MEETING_USAGE_EVENT,
+  GLEAN_IMPORT_NOTICE_EVENT,
+  ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+  ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+  ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  DATA_DRAIN_FAILING_NOTICE_EVENT,
+  INACTIVE_WORKSPACE_REPORT_EVENT,
+  UNUSED_DOCUMENT_DIGEST_EVENT,
+  RETIRED_WORKSPACE_NOTICE_EVENT,
+  SCIM_DEFERRED_PROJECTION_EVENT,
 ] as const
 
 /**

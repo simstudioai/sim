@@ -4,15 +4,28 @@ import {
   assertContentDeliveryDeclaration,
   assertOperationCapability,
   assertOperationOAuthPolicy,
+  assertOperationOrganizationApiKeyPolicy,
 } from '@/lib/core/application/operation'
 
 type OrganizationPrincipal = Extract<
   Principal,
-  { kind: 'session' | 'personal_api_key' | 'oauth_access_token' | 'organization_delegated' }
+  {
+    kind:
+      | 'session'
+      | 'personal_api_key'
+      | 'oauth_access_token'
+      | 'organization_delegated'
+      | 'organization_api_key'
+  }
 >
 
 export interface OrganizationOperation extends ApplicationOperation {
   readonly minimumRole: 'member' | 'admin'
+  /**
+   * Set where a Search-only member has no part in the operation: they are refused whatever their
+   * permission group allows. Absent, a Search-only member is a member like any other.
+   */
+  readonly requiresSeat?: true
   readonly principalKinds: readonly OrganizationPrincipal['kind'][]
   readonly delegationAudience?: string
   readonly delegatedServices?: readonly OrganizationDelegatedPrincipal['serviceId'][]
@@ -44,6 +57,7 @@ export function defineOrganizationOperation<const O extends OrganizationOperatio
     throw new Error(`Operation ${operation.id} requires distinct organization delegated services`)
   }
   if (operation.delegatedServices) Object.freeze(operation.delegatedServices)
+  assertOperationOrganizationApiKeyPolicy(operation)
   assertOperationOAuthPolicy(operation)
   assertContentDeliveryDeclaration(operation, operation.delegatedServices ?? [])
   Object.freeze(operation.principalKinds)

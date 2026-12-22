@@ -299,9 +299,7 @@ export async function runDesktop(flags: DesktopFlags): Promise<number> {
       `   ${theme.accent(appUrl)}`,
       '',
       theme.muted('Sim relaunches against your deployment and updates from it from then on.'),
-      theme.muted(
-        'The desktop app runs on macOS and Windows (x64, 10 1809 or later); the web app works everywhere.'
-      ),
+      theme.muted('The desktop app runs on macOS; the web app works everywhere.'),
     ].join('\n'),
     'Connect the desktop app'
   )

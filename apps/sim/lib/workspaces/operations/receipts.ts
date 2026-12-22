@@ -1,9 +1,10 @@
-import { createHash } from 'node:crypto'
 import { db } from '@sim/db'
 import { workspaceOperationReceipt } from '@sim/db/schema'
+import { sha256Hex } from '@sim/security/hash'
 import { sortObjectKeysDeep } from '@sim/utils/object'
 import { and, eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { type StoredDigest, storedDigest } from '@/lib/core/security/keyed-digest'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import type { DeploymentOperationStatus } from '@/lib/workflows/deployment-lifecycle'
@@ -12,16 +13,9 @@ import type { CreateForkResult } from '@/ee/workspace-forking/lib/create-fork'
 import type { PromoteForkResult } from '@/ee/workspace-forking/lib/promote/promote'
 
 type WorkspaceOperationKind =
-  | 'workflow_import'
-  | 'workspace_fork'
-  | 'workspace_push'
-  | 'workspace_pull'
+  'workflow_import' | 'workspace_fork' | 'workspace_push' | 'workspace_pull'
 type WorkspaceOperationStatus =
-  | 'processing'
-  | 'completed'
-  | 'completed_with_warnings'
-  | 'requires_configuration'
-  | 'failed'
+  'processing' | 'completed' | 'completed_with_warnings' | 'requires_configuration' | 'failed'
 
 interface WorkspaceOperationIssue {
   code: string
@@ -84,9 +78,15 @@ export class WorkspaceOperationConflict extends OrchestrationError {
 
 /** Hash only normalized domain input, excluding transport request IDs and timestamps. */
 export function workflowOperationFingerprint(value: unknown): string {
-  return createHash('sha256')
-    .update(JSON.stringify(sortObjectKeysDeep(value)))
-    .digest('hex')
+  return sha256Hex(JSON.stringify(sortObjectKeysDeep(value)))
+}
+
+/**
+ * The digest a receipt stores for its request. An import request carries the workflow's typed
+ * secrets, so it is keyed under a usable `ENCRYPTION_KEY` (`storedDigest`).
+ */
+export function workspaceOperationRequestHash(value: unknown): StoredDigest {
+  return storedDigest(JSON.stringify(sortObjectKeysDeep(value)), 'workspace-operation')
 }
 
 /** Serializes absent receipts as well as existing ones without a separately committed claim. */
@@ -107,7 +107,7 @@ export async function findWorkspaceOperationReceipt(
   executor: DbOrTx,
   workspaceId: string,
   requestId: string,
-  requestHash: string
+  requestHash: StoredDigest
 ): Promise<WorkspaceOperationReport | null> {
   const [row] = await executor
     .select({
@@ -123,7 +123,7 @@ export async function findWorkspaceOperationReceipt(
     )
     .limit(1)
   if (!row) return null
-  if (row.requestHash !== requestHash) {
+  if (row.requestHash !== requestHash.value && row.requestHash !== requestHash.alternate) {
     throw new WorkspaceOperationConflict('requestId was already used with different inputs', {
       requestId,
       reason: 'request_id_reused',
@@ -134,7 +134,7 @@ export async function findWorkspaceOperationReceipt(
 
 /** Call after authorization; a concurrent identical commit wins over a stale preflight refusal. */
 export async function withWorkspaceOperationReplay<T>(
-  scope: { workspaceId: string; requestId: string; requestHash: string },
+  scope: { workspaceId: string; requestId: string; requestHash: StoredDigest },
   replay: (report: WorkspaceOperationReport) => T,
   apply: () => Promise<T>
 ): Promise<T> {
@@ -162,7 +162,7 @@ export async function withWorkspaceOperationReplay<T>(
 /** The report stores resource identities and outcomes, never graph state or credentials. */
 export async function insertWorkspaceOperationReceipt(
   tx: DbOrTx,
-  requestHash: string,
+  requestHash: StoredDigest,
   report: WorkspaceOperationReport
 ): Promise<void> {
   if (Buffer.byteLength(JSON.stringify(report), 'utf8') > 1024 * 1024) {
@@ -172,7 +172,7 @@ export async function insertWorkspaceOperationReceipt(
     id: report.operationId,
     workspaceId: report.workspaceId,
     requestId: report.requestId,
-    requestHash,
+    requestHash: requestHash.value,
     kind: report.kind,
     report,
   })

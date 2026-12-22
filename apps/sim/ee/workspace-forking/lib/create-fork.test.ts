@@ -1,11 +1,11 @@
 import { workspace } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { workflowsPersistenceUtilsMock } from '@sim/testing/mocks/workflows-persistence-utils.mock'
+import { workspaceForkingLineageRootMock } from '@sim/testing/mocks/workspace-forking-lineage-root.mock'
 import {
   workspaceForkingLineageMock,
   workspaceForkingLineageMockFns,
 } from '@sim/testing/mocks/workspace-forking-lineage.mock'
-import { workspaceForkingLineageRootMock } from '@sim/testing/mocks/workspace-forking-lineage-root.mock'
 import {
   workspaceForkingMappingStoreMock,
   workspaceForkingMappingStoreMockFns,
@@ -277,7 +277,7 @@ describe('createFork storage headroom gate', () => {
       admission: {
         workspaceId: 'src-ws',
         requestId: 'req-1',
-        requestHash: 'hash-1',
+        requestHash: { value: 'hash-1', alternate: null },
         previewFingerprint: 'fp-1',
         choices: {},
       },

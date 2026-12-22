@@ -4,6 +4,7 @@ import {
   HostedKeyRequiresPaidPlanError,
   mayUseHostedKey,
 } from '@/lib/billing/core/hosted-key-access'
+import { recordContentUse } from '@/lib/content-use/record'
 import { isModelProviderAllowlisted } from '@/lib/core/config/model-providers'
 import { FalAccountRefusedError, MAX_MEDIA_BYTES } from '@/lib/media/falai'
 import { generateFalVideo } from '@/lib/media/falai-video'
@@ -22,6 +23,7 @@ import {
   validateCopilotWorkspaceFileWriteTarget,
   writeCopilotWorkspaceFileByPath,
 } from '@/lib/mothership/vfs/resource-writer'
+import { isModelVendorAllowed } from '@/lib/permission-groups/model-vendors.server'
 import {
   MOTHERSHIP_FAL_AT_COST_MULTIPLIER,
   scheduleFalAICostSettlement,
@@ -81,6 +83,18 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
         message: `Video generation is unavailable because this deployment's ALLOWED_MODEL_PROVIDERS does not include falai.`,
       }
     }
+    if (
+      !(await isModelVendorAllowed('falai', {
+        userId: context.userId,
+        workspaceId,
+        grants: context.userIsActing === true,
+      }))
+    ) {
+      return {
+        success: false,
+        message: `Video generation is not available under your organization's permission group.`,
+      }
+    }
     // Generation always draws Sim's own fal key, so only a paid payer past any trial may run it.
     if (!(await mayUseHostedKey(workspaceId, context.billingAttribution, { refuseTrials: true }))) {
       return {
@@ -124,6 +138,7 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
           },
           { fileId: fileRecord.id }
         )
+        recordContentUse({ fileIds: [fileRecord.id] })
         const mime = fileRecord.type || 'image/png'
         imageDataUri = `data:${mime};base64,${buffer.toString('base64')}`
       }

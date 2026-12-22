@@ -36,6 +36,7 @@ import {
 } from '@/lib/environment/utils'
 import { clearExecutionCancellation } from '@/lib/execution/cancellation'
 import { getStoredFileReferenceScope, processInputFileFields } from '@/lib/execution/files'
+import { waitForInFlightWork } from '@/lib/execution/in-flight-work'
 import { warmLargeValueRefs } from '@/lib/execution/payloads/hydration'
 import { parseLargeExecutionValue } from '@/lib/execution/payloads/large-execution-value'
 import { connectExecutionSignalHub } from '@/lib/execution/signal'
@@ -44,7 +45,6 @@ import { redactLargeValueRefsInValue } from '@/lib/logs/execution/pii-large-valu
 import { redactObjectStrings } from '@/lib/logs/execution/pii-redaction'
 import { buildTraceSpans } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { resolveActiveWorkflowApplicationContext } from '@/lib/workflows/application/context'
-import { waitForChildRuns } from '@/lib/workflows/custom-blocks/child-execution'
 import { getCustomBlockRowsForWorkspace } from '@/lib/workflows/custom-blocks/operations'
 import { resolveStartBlockRunIdentity } from '@/lib/workflows/executor/start-run-identity'
 import {
@@ -763,11 +763,10 @@ async function executeWorkflowCoreImpl(
     while (pendingLifecycleCallbacks.size > 0) {
       await Promise.allSettled([...pendingLifecycleCallbacks])
     }
-    // A custom block's child is a separate execution with its own log row, and
-    // the engine does not drain in-flight nodes on cancel/timeout — await it here
-    // (bounded) so the row is not left `running` when this run finishes or the
-    // worker exits.
-    await waitForChildRuns(executionId)
+    // The engine does not drain in-flight nodes on cancel/timeout, so await here
+    // (bounded) what must outlive them: a custom block's child, whose log row would
+    // be left `running`, and a hosted generation whose cost is still to be billed.
+    await waitForInFlightWork(executionId)
   }
 
   try {
@@ -1331,6 +1330,7 @@ async function executeWorkflowCoreImpl(
           ? { workflowId, mode: 'deployment', deploymentVersionId }
           : { workflowId, mode: 'draft' },
         ...(metadata.resumedBy ? { resumedBy: metadata.resumedBy } : {}),
+        ...(metadata.slackAsk ? { slackAsk: metadata.slackAsk } : {}),
       },
       isDeployedContext: metadata.useDraftState !== true,
       enforceCredentialAccess: metadata.enforceCredentialAccess ?? false,

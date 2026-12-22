@@ -23,8 +23,10 @@ import * as React from 'react'
 import { cn } from '../../lib/cn'
 import { chipFieldSurfaceClass, chipFieldTextClass } from '../chip/chrome'
 
-export interface ChipTextareaProps
-  extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'size'> {
+export interface ChipTextareaProps extends Omit<
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>,
+  'size'
+> {
   /** Marks the field invalid; swaps the border to the error token. */
   error?: boolean
   /** Allows vertical user resizing. Off by default. */

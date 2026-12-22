@@ -1,0 +1,4157 @@
+---
+title: Freshservice
+description: Manage tickets, assets, changes and requests in Freshservice
+integration:
+  type: "freshservice"
+  color: "#FFFFFF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+## Use the block [#usage-instructions]
+
+Create, find and update Freshservice tickets, reply to requesters, add notes and tasks, attach and download files, order from the service catalog, ask for approval, manage problems, changes and releases, keep assets and their relationships current, look after requesters and agents, write knowledge articles, and raise onboarding and offboarding requests. Approvals are decided by the approvers in Freshservice. A Freshservice workflow can also start a Sim workflow. What you can reach depends on your Freshservice plan and the role of the agent whose API key you connect.
+
+## Actions
+
+### Freshservice Create Ticket
+
+Create a ticket, optionally with files attached.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `subject` | string | Yes | Ticket subject |
+| `description` | string | Yes | Description; HTML is allowed |
+| `email` | string | No | Requester's email address; a new requester is created when none has it |
+| `requesterId` | number | No | User ID of an existing requester, instead of an email |
+| `phone` | string | No | Requester's phone number, when there is no email |
+| `requesterName` | string | No | Requester's name; required when only a phone number is given |
+| `status` | number | No | Status: 2 open, 3 pending, 4 resolved, 5 closed, or a custom status number \(default 2\) |
+| `priority` | number | No | Priority: 1 low, 2 medium, 3 high, 4 urgent \(default 1\) |
+| `urgency` | number | No | Urgency number |
+| `impact` | number | No | Impact number |
+| `source` | number | No | Channel number, such as 1 email, 2 portal, 3 phone, 4 chat |
+| `category` | string | No | Category |
+| `subCategory` | string | No | Sub-category |
+| `itemCategory` | string | No | Item category |
+| `groupId` | number | No | ID of the group to assign |
+| `responderId` | number | No | User ID of the agent to assign |
+| `departmentId` | number | No | Department ID |
+| `dueBy` | string | No | When the ticket is due \(ISO 8601\) |
+| `firstResponseDueBy` | string | No | When the first response is due \(ISO 8601\) |
+| `ccEmails` | string | No | Comma-separated email addresses to copy |
+| `tags` | string | No | Comma-separated tags |
+| `customFields` | json | No | Custom field values by field name, from List Ticket Fields |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted |
+| `assetIds` | string | No | Comma-separated display IDs of assets to link |
+| `files` | file[] | No | Files to attach, up to 40 MB in total |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticket` | object | The ticket |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `type` | string | Incident, Service Request or Major Incident |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or a custom status |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `urgency` | number | Urgency |
+|   ↳ `impact` | number | Impact |
+|   ↳ `source` | number | Channel the ticket came from |
+|   ↳ `requesterId` | number | User ID of the requester |
+|   ↳ `requestedForId` | number | User ID of the person it was raised for |
+|   ↳ `responderId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+|   ↳ `approvalStatusName` | string | Approval status of a service request |
+|   ↳ `resolutionNotes` | string | Resolution note |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+|   ↳ `requester` | json | Requester, when included |
+|   ↳ `requestedFor` | json | Person it was raised for, when included |
+|   ↳ `stats` | json | Response and resolution times, when included |
+|   ↳ `department` | json | Department, when included |
+|   ↳ `conversations` | json | First ten conversations, when included |
+|   ↳ `relatedTickets` | json | Parent or child tickets, when included |
+|   ↳ `assets` | json | Linked assets, when included |
+|   ↳ `impactedServices` | json | Impacted services, when included |
+|   ↳ `problem` | json | Linked problem, when included |
+|   ↳ `change` | json | Linked change, when included |
+|   ↳ `changes` | json | Linked changes, when included |
+|   ↳ `feedback` | json | Survey response, when included |
+|   ↳ `onboardingContext` | json | Onboarding details, when included |
+|   ↳ `offboardingContext` | json | Offboarding details, when included |
+
+</ReferenceDetails>
+
+### Freshservice Get Ticket
+
+Read a ticket by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+| `include` | string | No | Extra details to include, comma-separated: tags, requester, requested_for, stats, conversations, department, assets, impacted_services, problem, change, changes, related_tickets, feedback, onboarding_context, offboarding_context. Each one costs extra API calls |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticket` | object | The ticket |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `type` | string | Incident, Service Request or Major Incident |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or a custom status |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `urgency` | number | Urgency |
+|   ↳ `impact` | number | Impact |
+|   ↳ `source` | number | Channel the ticket came from |
+|   ↳ `requesterId` | number | User ID of the requester |
+|   ↳ `requestedForId` | number | User ID of the person it was raised for |
+|   ↳ `responderId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+|   ↳ `approvalStatusName` | string | Approval status of a service request |
+|   ↳ `resolutionNotes` | string | Resolution note |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+|   ↳ `requester` | json | Requester, when included |
+|   ↳ `requestedFor` | json | Person it was raised for, when included |
+|   ↳ `stats` | json | Response and resolution times, when included |
+|   ↳ `department` | json | Department, when included |
+|   ↳ `conversations` | json | First ten conversations, when included |
+|   ↳ `relatedTickets` | json | Parent or child tickets, when included |
+|   ↳ `assets` | json | Linked assets, when included |
+|   ↳ `impactedServices` | json | Impacted services, when included |
+|   ↳ `problem` | json | Linked problem, when included |
+|   ↳ `change` | json | Linked change, when included |
+|   ↳ `changes` | json | Linked changes, when included |
+|   ↳ `feedback` | json | Survey response, when included |
+|   ↳ `onboardingContext` | json | Onboarding details, when included |
+|   ↳ `offboardingContext` | json | Offboarding details, when included |
+
+</ReferenceDetails>
+
+### Freshservice List Tickets
+
+List tickets, newest first. Only tickets created in the past 30 days are returned unless updatedSince is set.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Ready-made filter: new_and_my_open, watching, spam or deleted |
+| `email` | string | No | Only tickets raised by this email address |
+| `requesterId` | number | No | Only tickets raised by this user ID |
+| `updatedSince` | string | No | Only tickets updated since this time \(ISO 8601\); needed to reach tickets older than 30 days |
+| `ticketType` | string | No | Only Incident or Service Request |
+| `orderType` | string | No | Sort order: asc or desc \(default\) |
+| `include` | string | No | Extra details to include, comma-separated: requester, requested_for, stats, department, tags, onboarding_context, offboarding_context. Each one costs extra API calls |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted, or 0 for every workspace |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tickets` | array | Tickets on this page |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `type` | string | Incident, Service Request or Major Incident |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or a custom status |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `urgency` | number | Urgency |
+|   ↳ `impact` | number | Impact |
+|   ↳ `source` | number | Channel the ticket came from |
+|   ↳ `requesterId` | number | User ID of the requester |
+|   ↳ `requestedForId` | number | User ID of the person it was raised for |
+|   ↳ `responderId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+|   ↳ `approvalStatusName` | string | Approval status of a service request |
+|   ↳ `resolutionNotes` | string | Resolution note |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+|   ↳ `requester` | json | Requester, when included |
+|   ↳ `requestedFor` | json | Person it was raised for, when included |
+|   ↳ `stats` | json | Response and resolution times, when included |
+|   ↳ `department` | json | Department, when included |
+|   ↳ `conversations` | json | First ten conversations, when included |
+|   ↳ `relatedTickets` | json | Parent or child tickets, when included |
+|   ↳ `assets` | json | Linked assets, when included |
+|   ↳ `impactedServices` | json | Impacted services, when included |
+|   ↳ `problem` | json | Linked problem, when included |
+|   ↳ `change` | json | Linked change, when included |
+|   ↳ `changes` | json | Linked changes, when included |
+|   ↳ `feedback` | json | Survey response, when included |
+|   ↳ `onboardingContext` | json | Onboarding details, when included |
+|   ↳ `offboardingContext` | json | Offboarding details, when included |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Search Tickets
+
+Find tickets with a filter query. Returns 30 per page.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Filter query of at most 512 characters, such as priority:4 AND status:2 or created_at:&gt;'2026-01-31'. Fields: status, priority, urgency, impact, agent_id, group_id, requester_id, email, tag, due_by, created_at, updated_at, and custom fields |
+| `page` | number | No | Page number, starting at 1 |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted, or 0 for every workspace |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tickets` | array | Tickets on this page |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `type` | string | Incident, Service Request or Major Incident |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or a custom status |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `urgency` | number | Urgency |
+|   ↳ `impact` | number | Impact |
+|   ↳ `source` | number | Channel the ticket came from |
+|   ↳ `requesterId` | number | User ID of the requester |
+|   ↳ `requestedForId` | number | User ID of the person it was raised for |
+|   ↳ `responderId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+|   ↳ `approvalStatusName` | string | Approval status of a service request |
+|   ↳ `resolutionNotes` | string | Resolution note |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+|   ↳ `requester` | json | Requester, when included |
+|   ↳ `requestedFor` | json | Person it was raised for, when included |
+|   ↳ `stats` | json | Response and resolution times, when included |
+|   ↳ `department` | json | Department, when included |
+|   ↳ `conversations` | json | First ten conversations, when included |
+|   ↳ `relatedTickets` | json | Parent or child tickets, when included |
+|   ↳ `assets` | json | Linked assets, when included |
+|   ↳ `impactedServices` | json | Impacted services, when included |
+|   ↳ `problem` | json | Linked problem, when included |
+|   ↳ `change` | json | Linked change, when included |
+|   ↳ `changes` | json | Linked changes, when included |
+|   ↳ `feedback` | json | Survey response, when included |
+|   ↳ `onboardingContext` | json | Onboarding details, when included |
+|   ↳ `offboardingContext` | json | Offboarding details, when included |
+| `total` | number | Number of matches |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Update Ticket
+
+Change the fields of a ticket. Fields left out stay as they are.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+| `subject` | string | No | Ticket subject |
+| `description` | string | No | Description; HTML is allowed |
+| `email` | string | No | Requester's email address |
+| `requesterId` | number | No | User ID of an existing requester, instead of an email |
+| `phone` | string | No | Requester's phone number |
+| `requesterName` | string | No | Requester's name |
+| `status` | number | No | Status: 2 open, 3 pending, 4 resolved, 5 closed, or a custom status number |
+| `priority` | number | No | Priority: 1 low, 2 medium, 3 high, 4 urgent |
+| `urgency` | number | No | Urgency number |
+| `impact` | number | No | Impact number |
+| `source` | number | No | Channel number, such as 1 email, 2 portal, 3 phone, 4 chat |
+| `category` | string | No | Category |
+| `subCategory` | string | No | Sub-category |
+| `itemCategory` | string | No | Item category |
+| `groupId` | number | No | ID of the group to assign |
+| `responderId` | number | No | User ID of the agent to assign |
+| `departmentId` | number | No | Department ID |
+| `dueBy` | string | No | When the ticket is due \(ISO 8601\) |
+| `firstResponseDueBy` | string | No | When the first response is due \(ISO 8601\) |
+| `ccEmails` | string | No | Comma-separated email addresses to copy |
+| `tags` | string | No | Comma-separated tags, replacing every tag on the ticket |
+| `customFields` | json | No | Custom field values by field name, from List Ticket Fields |
+| `bypassMandatory` | boolean | No | Skip required-field checks; the API key must belong to an admin |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticket` | object | The ticket |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `type` | string | Incident, Service Request or Major Incident |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or a custom status |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `urgency` | number | Urgency |
+|   ↳ `impact` | number | Impact |
+|   ↳ `source` | number | Channel the ticket came from |
+|   ↳ `requesterId` | number | User ID of the requester |
+|   ↳ `requestedForId` | number | User ID of the person it was raised for |
+|   ↳ `responderId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+|   ↳ `approvalStatusName` | string | Approval status of a service request |
+|   ↳ `resolutionNotes` | string | Resolution note |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+|   ↳ `requester` | json | Requester, when included |
+|   ↳ `requestedFor` | json | Person it was raised for, when included |
+|   ↳ `stats` | json | Response and resolution times, when included |
+|   ↳ `department` | json | Department, when included |
+|   ↳ `conversations` | json | First ten conversations, when included |
+|   ↳ `relatedTickets` | json | Parent or child tickets, when included |
+|   ↳ `assets` | json | Linked assets, when included |
+|   ↳ `impactedServices` | json | Impacted services, when included |
+|   ↳ `problem` | json | Linked problem, when included |
+|   ↳ `change` | json | Linked change, when included |
+|   ↳ `changes` | json | Linked changes, when included |
+|   ↳ `feedback` | json | Survey response, when included |
+|   ↳ `onboardingContext` | json | Onboarding details, when included |
+|   ↳ `offboardingContext` | json | Offboarding details, when included |
+
+</ReferenceDetails>
+
+### Freshservice Move Ticket
+
+Move a ticket to another workspace.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+| `workspaceId` | number | Yes | ID of the workspace to move it to |
+| `groupId` | number | No | ID of the group to assign |
+| `responderId` | number | No | User ID of the agent to assign |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticket` | object | The ticket |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `type` | string | Incident, Service Request or Major Incident |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or a custom status |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `urgency` | number | Urgency |
+|   ↳ `impact` | number | Impact |
+|   ↳ `source` | number | Channel the ticket came from |
+|   ↳ `requesterId` | number | User ID of the requester |
+|   ↳ `requestedForId` | number | User ID of the person it was raised for |
+|   ↳ `responderId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+|   ↳ `approvalStatusName` | string | Approval status of a service request |
+|   ↳ `resolutionNotes` | string | Resolution note |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+|   ↳ `requester` | json | Requester, when included |
+|   ↳ `requestedFor` | json | Person it was raised for, when included |
+|   ↳ `stats` | json | Response and resolution times, when included |
+|   ↳ `department` | json | Department, when included |
+|   ↳ `conversations` | json | First ten conversations, when included |
+|   ↳ `relatedTickets` | json | Parent or child tickets, when included |
+|   ↳ `assets` | json | Linked assets, when included |
+|   ↳ `impactedServices` | json | Impacted services, when included |
+|   ↳ `problem` | json | Linked problem, when included |
+|   ↳ `change` | json | Linked change, when included |
+|   ↳ `changes` | json | Linked changes, when included |
+|   ↳ `feedback` | json | Survey response, when included |
+|   ↳ `onboardingContext` | json | Onboarding details, when included |
+|   ↳ `offboardingContext` | json | Offboarding details, when included |
+
+</ReferenceDetails>
+
+### Freshservice Delete Ticket
+
+Move a ticket to the trash. Deleting a parent service request also deletes its child tickets.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticketId` | string | ID of the ticket |
+
+</ReferenceDetails>
+
+### Freshservice Restore Ticket
+
+Restore a ticket from the trash.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticketId` | string | ID of the ticket |
+
+</ReferenceDetails>
+
+### Freshservice Create Child Ticket
+
+Create a ticket under an existing ticket.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | ID of the parent ticket, such as 12 or INC-12 |
+| `subject` | string | Yes | Ticket subject |
+| `description` | string | Yes | Description; HTML is allowed |
+| `email` | string | No | Requester's email address; a new requester is created when none has it |
+| `requesterId` | number | No | User ID of an existing requester, instead of an email |
+| `phone` | string | No | Requester's phone number, when there is no email |
+| `requesterName` | string | No | Requester's name; required when only a phone number is given |
+| `status` | number | No | Status: 2 open, 3 pending, 4 resolved, 5 closed, or a custom status number \(default 2\) |
+| `priority` | number | No | Priority: 1 low, 2 medium, 3 high, 4 urgent \(default 1\) |
+| `urgency` | number | No | Urgency number |
+| `impact` | number | No | Impact number |
+| `source` | number | No | Channel number, such as 1 email, 2 portal, 3 phone, 4 chat |
+| `category` | string | No | Category |
+| `subCategory` | string | No | Sub-category |
+| `itemCategory` | string | No | Item category |
+| `groupId` | number | No | ID of the group to assign |
+| `responderId` | number | No | User ID of the agent to assign |
+| `departmentId` | number | No | Department ID |
+| `dueBy` | string | No | When the ticket is due \(ISO 8601\) |
+| `firstResponseDueBy` | string | No | When the first response is due \(ISO 8601\) |
+| `ccEmails` | string | No | Comma-separated email addresses to copy |
+| `tags` | string | No | Comma-separated tags |
+| `customFields` | json | No | Custom field values by field name, from List Ticket Fields |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ticket` | object | The ticket |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `type` | string | Incident, Service Request or Major Incident |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or a custom status |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `urgency` | number | Urgency |
+|   ↳ `impact` | number | Impact |
+|   ↳ `source` | number | Channel the ticket came from |
+|   ↳ `requesterId` | number | User ID of the requester |
+|   ↳ `requestedForId` | number | User ID of the person it was raised for |
+|   ↳ `responderId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+|   ↳ `approvalStatusName` | string | Approval status of a service request |
+|   ↳ `resolutionNotes` | string | Resolution note |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+|   ↳ `requester` | json | Requester, when included |
+|   ↳ `requestedFor` | json | Person it was raised for, when included |
+|   ↳ `stats` | json | Response and resolution times, when included |
+|   ↳ `department` | json | Department, when included |
+|   ↳ `conversations` | json | First ten conversations, when included |
+|   ↳ `relatedTickets` | json | Parent or child tickets, when included |
+|   ↳ `assets` | json | Linked assets, when included |
+|   ↳ `impactedServices` | json | Impacted services, when included |
+|   ↳ `problem` | json | Linked problem, when included |
+|   ↳ `change` | json | Linked change, when included |
+|   ↳ `changes` | json | Linked changes, when included |
+|   ↳ `feedback` | json | Survey response, when included |
+|   ↳ `onboardingContext` | json | Onboarding details, when included |
+|   ↳ `offboardingContext` | json | Offboarding details, when included |
+
+</ReferenceDetails>
+
+### Freshservice List Ticket Fields
+
+List ticket fields, with the names and allowed values of custom fields and statuses.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workspaceId` | number | No | Workspace ID; global fields and the primary workspace when omitted |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fields` | array | Ticket fields |
+|   ↳ `id` | number | Field ID |
+|   ↳ `name` | string | Field name to use in customFields and queries |
+|   ↳ `label` | string | Label agents see |
+|   ↳ `description` | string | Description |
+|   ↳ `fieldType` | string | Field type |
+|   ↳ `workspaceId` | number | Workspace ID, or null when global |
+|   ↳ `defaultField` | boolean | False for a custom field |
+|   ↳ `requiredForAgents` | boolean | Whether agents must fill it |
+|   ↳ `requiredForClosure` | boolean | Whether it must be filled to close |
+|   ↳ `choices` | json | Allowed values |
+|   ↳ `nestedFields` | json | Dependent fields |
+
+</ReferenceDetails>
+
+### Freshservice List Ticket Activities
+
+Read the history of a ticket, 20 entries at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+| `startToken` | string | No | nextToken from the previous call |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `activities` | array | Activities, newest first |
+|   ↳ `actor` | object | Who acted |
+|     ↳ `id` | number | User ID, or 0 for a workflow |
+|     ↳ `name` | string | Name |
+|   ↳ `content` | string | What happened |
+|   ↳ `subContents` | array | Further details |
+|   ↳ `createdAt` | string | When it happened |
+| `nextToken` | string | Pass as startToken to read older entries, or null at the end |
+
+</ReferenceDetails>
+
+### Freshservice List Conversations
+
+List the replies and notes on a ticket.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `conversations` | array | Replies and notes on this page |
+|   ↳ `id` | number | Conversation ID |
+|   ↳ `ticketId` | number | Ticket ID |
+|   ↳ `userId` | number | User ID of the author |
+|   ↳ `body` | string | Content as HTML |
+|   ↳ `bodyText` | string | Content as plain text |
+|   ↳ `incoming` | boolean | Whether it came from the requester |
+|   ↳ `private` | boolean | Whether only agents can see it |
+|   ↳ `source` | number | 0 email, 1 form, 2 note, 3 status, 4 meta, 5 feedback, 6 forwarded email |
+|   ↳ `fromEmail` | string | Sender address |
+|   ↳ `toEmails` | array | Recipient addresses |
+|   ↳ `ccEmails` | array | Copied addresses |
+|   ↳ `bccEmails` | array | Blind-copied addresses |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+|   ↳ `createdAt` | string | When it was added |
+|   ↳ `updatedAt` | string | When it was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Reply to Ticket
+
+Send a reply to the requester of a ticket by email.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+| `body` | string | Yes | Reply as HTML |
+| `fromEmail` | string | No | Support address to send from; the account default when omitted |
+| `userId` | number | No | User ID of the agent replying |
+| `ccEmails` | string | No | Comma-separated email addresses to copy |
+| `bccEmails` | string | No | Comma-separated email addresses to blind-copy |
+| `files` | file[] | No | Files to attach, up to 40 MB in total |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `conversation` | object | The reply or note |
+|   ↳ `id` | number | Conversation ID |
+|   ↳ `ticketId` | number | Ticket ID |
+|   ↳ `userId` | number | User ID of the author |
+|   ↳ `body` | string | Content as HTML |
+|   ↳ `bodyText` | string | Content as plain text |
+|   ↳ `incoming` | boolean | Whether it came from the requester |
+|   ↳ `private` | boolean | Whether only agents can see it |
+|   ↳ `source` | number | 0 email, 1 form, 2 note, 3 status, 4 meta, 5 feedback, 6 forwarded email |
+|   ↳ `fromEmail` | string | Sender address |
+|   ↳ `toEmails` | array | Recipient addresses |
+|   ↳ `ccEmails` | array | Copied addresses |
+|   ↳ `bccEmails` | array | Blind-copied addresses |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+|   ↳ `createdAt` | string | When it was added |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice Add Ticket Note
+
+Add a note to a ticket. Notes are private to agents unless made public.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+| `body` | string | Yes | Note as HTML |
+| `private` | boolean | No | Whether only agents can see the note \(default true\) |
+| `notifyEmails` | string | No | Comma-separated email addresses to notify |
+| `userId` | number | No | User ID of the agent adding the note |
+| `files` | file[] | No | Files to attach, up to 40 MB in total |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `conversation` | object | The reply or note |
+|   ↳ `id` | number | Conversation ID |
+|   ↳ `ticketId` | number | Ticket ID |
+|   ↳ `userId` | number | User ID of the author |
+|   ↳ `body` | string | Content as HTML |
+|   ↳ `bodyText` | string | Content as plain text |
+|   ↳ `incoming` | boolean | Whether it came from the requester |
+|   ↳ `private` | boolean | Whether only agents can see it |
+|   ↳ `source` | number | 0 email, 1 form, 2 note, 3 status, 4 meta, 5 feedback, 6 forwarded email |
+|   ↳ `fromEmail` | string | Sender address |
+|   ↳ `toEmails` | array | Recipient addresses |
+|   ↳ `ccEmails` | array | Copied addresses |
+|   ↳ `bccEmails` | array | Blind-copied addresses |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+|   ↳ `createdAt` | string | When it was added |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice Update Conversation
+
+Edit a note on a ticket. Replies cannot be edited.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `conversationId` | string | Yes | ID of the note |
+| `body` | string | Yes | New content as HTML |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `conversation` | object | The reply or note |
+|   ↳ `id` | number | Conversation ID |
+|   ↳ `ticketId` | number | Ticket ID |
+|   ↳ `userId` | number | User ID of the author |
+|   ↳ `body` | string | Content as HTML |
+|   ↳ `bodyText` | string | Content as plain text |
+|   ↳ `incoming` | boolean | Whether it came from the requester |
+|   ↳ `private` | boolean | Whether only agents can see it |
+|   ↳ `source` | number | 0 email, 1 form, 2 note, 3 status, 4 meta, 5 feedback, 6 forwarded email |
+|   ↳ `fromEmail` | string | Sender address |
+|   ↳ `toEmails` | array | Recipient addresses |
+|   ↳ `ccEmails` | array | Copied addresses |
+|   ↳ `bccEmails` | array | Blind-copied addresses |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+|   ↳ `createdAt` | string | When it was added |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice Create Task
+
+Add a task to a ticket, problem, change or release.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordType` | string | No | Record type: ticket \(default\), problem, change or release |
+| `recordId` | string | Yes | ID of the record, such as 12 or INC-12 |
+| `title` | string | Yes | Task title |
+| `description` | string | No | Task description |
+| `status` | number | No | 1 open, 2 in progress, 3 completed |
+| `dueDate` | string | No | When it is due \(ISO 8601\) |
+| `notifyBefore` | number | No | Seconds before the due date to send a reminder |
+| `agentId` | number | No | User ID of the agent to assign |
+| `groupId` | number | No | ID of the group to assign |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `task` | object | The task |
+|   ↳ `id` | number | Task ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `status` | number | 1 open, 2 in progress, 3 completed, 4 blocked |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `dueDate` | string | When it is due |
+|   ↳ `notifyBefore` | number | Seconds before the due date to send a reminder |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `closedAt` | string | When it was completed |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice List Tasks
+
+List the tasks on a ticket, problem, change or release.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordType` | string | No | Record type: ticket \(default\), problem, change or release |
+| `recordId` | string | Yes | ID of the record, such as 12 or INC-12 |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tasks` | array | Tasks on this page |
+|   ↳ `id` | number | Task ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `status` | number | 1 open, 2 in progress, 3 completed, 4 blocked |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `dueDate` | string | When it is due |
+|   ↳ `notifyBefore` | number | Seconds before the due date to send a reminder |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `closedAt` | string | When it was completed |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Update Task
+
+Change a task on a ticket, problem, change or release.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordType` | string | No | Record type: ticket \(default\), problem, change or release |
+| `recordId` | string | Yes | ID of the record, such as 12 or INC-12 |
+| `taskId` | string | Yes | Task ID |
+| `title` | string | No | Task title |
+| `description` | string | No | Task description |
+| `status` | number | No | 1 open, 2 in progress, 3 completed |
+| `dueDate` | string | No | When it is due \(ISO 8601\) |
+| `notifyBefore` | number | No | Seconds before the due date to send a reminder |
+| `agentId` | number | No | User ID of the agent to assign |
+| `groupId` | number | No | ID of the group to assign |
+| `workspaceId` | number | No | Workspace ID to move the task to; the task stays in its workspace when omitted |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `task` | object | The task |
+|   ↳ `id` | number | Task ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Description |
+|   ↳ `status` | number | 1 open, 2 in progress, 3 completed, 4 blocked |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `dueDate` | string | When it is due |
+|   ↳ `notifyBefore` | number | Seconds before the due date to send a reminder |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `closedAt` | string | When it was completed |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice List Time Entries
+
+List the time logged on a ticket.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `timeEntries` | array | Time entries on this page |
+|   ↳ `id` | number | Time entry ID |
+|   ↳ `agentId` | number | User ID of the agent the time belongs to |
+|   ↳ `timeSpent` | string | Time spent as hours and minutes, such as 03:00 |
+|   ↳ `billable` | boolean | Whether the time is billable |
+|   ↳ `timerRunning` | boolean | Whether a timer is running |
+|   ↳ `note` | string | What the time was spent on |
+|   ↳ `executedAt` | string | When the work was done |
+|   ↳ `startTime` | string | When the time entry or timer started |
+|   ↳ `taskId` | number | ID of the linked task |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it last changed |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Create Time Entry
+
+Log time an agent spent on a ticket.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+| `agentId` | number | Yes | User ID of the agent the time belongs to |
+| `timeSpent` | string | Yes | Time spent as hours and minutes, such as 01:30 |
+| `note` | string | No | What the time was spent on |
+| `billable` | boolean | No | Whether the time is billable \(default true\) |
+| `executedAt` | string | No | When the work was done, in ISO 8601, no later than now \(default now\) |
+| `taskId` | string | No | ID of a task on the ticket assigned to the same agent |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `timeEntry` | object | The time entry |
+|   ↳ `id` | number | Time entry ID |
+|   ↳ `agentId` | number | User ID of the agent the time belongs to |
+|   ↳ `timeSpent` | string | Time spent as hours and minutes, such as 03:00 |
+|   ↳ `billable` | boolean | Whether the time is billable |
+|   ↳ `timerRunning` | boolean | Whether a timer is running |
+|   ↳ `note` | string | What the time was spent on |
+|   ↳ `executedAt` | string | When the work was done |
+|   ↳ `startTime` | string | When the time entry or timer started |
+|   ↳ `taskId` | number | ID of the linked task |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it last changed |
+
+</ReferenceDetails>
+
+### Freshservice Get Time Entry
+
+Read one time entry on a ticket.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+| `timeEntryId` | string | Yes | Time entry ID, from List Time Entries |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `timeEntry` | object | The time entry |
+|   ↳ `id` | number | Time entry ID |
+|   ↳ `agentId` | number | User ID of the agent the time belongs to |
+|   ↳ `timeSpent` | string | Time spent as hours and minutes, such as 03:00 |
+|   ↳ `billable` | boolean | Whether the time is billable |
+|   ↳ `timerRunning` | boolean | Whether a timer is running |
+|   ↳ `note` | string | What the time was spent on |
+|   ↳ `executedAt` | string | When the work was done |
+|   ↳ `startTime` | string | When the time entry or timer started |
+|   ↳ `taskId` | number | ID of the linked task |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it last changed |
+
+</ReferenceDetails>
+
+### Freshservice Update Time Entry
+
+Change a time entry on a ticket. Freshservice needs the agent the time belongs to on every update; a running timer must be stopped before its time spent can change.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+| `timeEntryId` | string | Yes | Time entry ID, from List Time Entries |
+| `agentId` | number | Yes | User ID of the agent the time belongs to |
+| `timeSpent` | string | No | Time spent as hours and minutes, such as 01:30 |
+| `note` | string | No | What the time was spent on |
+| `billable` | boolean | No | Whether the time is billable |
+| `executedAt` | string | No | When the work was done, in ISO 8601, no later than now |
+| `taskId` | string | No | ID of a task on the ticket assigned to the same agent |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `timeEntry` | object | The updated time entry |
+|   ↳ `id` | number | Time entry ID |
+|   ↳ `agentId` | number | User ID of the agent the time belongs to |
+|   ↳ `timeSpent` | string | Time spent as hours and minutes, such as 03:00 |
+|   ↳ `billable` | boolean | Whether the time is billable |
+|   ↳ `timerRunning` | boolean | Whether a timer is running |
+|   ↳ `note` | string | What the time was spent on |
+|   ↳ `executedAt` | string | When the work was done |
+|   ↳ `startTime` | string | When the time entry or timer started |
+|   ↳ `taskId` | number | ID of the linked task |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it last changed |
+
+</ReferenceDetails>
+
+### Freshservice Delete Time Entry
+
+Permanently delete a time entry from a ticket. It cannot be restored.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Ticket ID, such as 12 or INC-12 |
+| `timeEntryId` | string | Yes | Time entry ID, from List Time Entries |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `timeEntryId` | string | ID of the deleted time entry |
+
+</ReferenceDetails>
+
+### Freshservice Download Attachment
+
+Download a file attached to a ticket, problem, change, release, solution article or asset.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `attachmentId` | string | Yes | Attachment ID |
+| `fileName` | string | No | Name for the downloaded file |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `file` | file | The downloaded file |
+
+</ReferenceDetails>
+
+### Freshservice List Service Items
+
+List the items in the service catalog.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `categoryId` | number | No | Only items in this category |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 30 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `serviceItems` | array | Service items on this page |
+|   ↳ `id` | number | Internal ID |
+|   ↳ `displayId` | number | Item ID to use in other operations |
+|   ↳ `name` | string | Name |
+|   ↳ `shortDescription` | string | Short description |
+|   ↳ `description` | string | Description |
+|   ↳ `categoryId` | number | Category ID |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `visibility` | number | 1 draft, 2 published |
+|   ↳ `itemType` | number | 1 normal, 2 loaner |
+|   ↳ `deliveryTime` | number | Estimated delivery hours |
+|   ↳ `cost` | string | Cost |
+|   ↳ `allowQuantity` | boolean | Whether more than one can be requested |
+|   ↳ `isBundle` | boolean | Whether it contains child items |
+|   ↳ `deleted` | boolean | Whether it is deleted |
+|   ↳ `customFields` | json | Fields of the request form |
+|   ↳ `childItems` | json | Items in the bundle |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Get Service Item
+
+Read a service catalog item and the fields its request form asks for.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `serviceItemId` | string | Yes | Service item display ID, from List Service Items |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `serviceItem` | object | The service item |
+|   ↳ `id` | number | Internal ID |
+|   ↳ `displayId` | number | Item ID to use in other operations |
+|   ↳ `name` | string | Name |
+|   ↳ `shortDescription` | string | Short description |
+|   ↳ `description` | string | Description |
+|   ↳ `categoryId` | number | Category ID |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `visibility` | number | 1 draft, 2 published |
+|   ↳ `itemType` | number | 1 normal, 2 loaner |
+|   ↳ `deliveryTime` | number | Estimated delivery hours |
+|   ↳ `cost` | string | Cost |
+|   ↳ `allowQuantity` | boolean | Whether more than one can be requested |
+|   ↳ `isBundle` | boolean | Whether it contains child items |
+|   ↳ `deleted` | boolean | Whether it is deleted |
+|   ↳ `customFields` | json | Fields of the request form |
+|   ↳ `childItems` | json | Items in the bundle |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice List Service Categories
+
+List the categories in the service catalog.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `serviceCategories` | array | Service categories |
+|   ↳ `id` | number | Category ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `position` | number | Position in the catalog |
+|   ↳ `parentId` | number | Parent category ID |
+|   ↳ `workspaceId` | number | Workspace ID |
+
+</ReferenceDetails>
+
+### Freshservice Create Service Request
+
+Request an item from the service catalog.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `serviceItemId` | string | Yes | Service item display ID, from List Service Items |
+| `email` | string | No | Requester's email address; the API key's agent when omitted |
+| `requestedFor` | string | No | Email address of the person it is for |
+| `quantity` | number | No | How many \(default 1\) |
+| `customFields` | json | No | Request form values by field name, from Get Service Item. Fields hidden in the portal but marked required must be filled too |
+| `childItems` | json | No | JSON array of bundled items, each with service_item_id |
+| `parentTicketId` | string | No | ID of a parent ticket, to raise this as a child request |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `serviceRequest` | object | The service request, which is a ticket |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `type` | string | Incident, Service Request or Major Incident |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed, or a custom status |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `urgency` | number | Urgency |
+|   ↳ `impact` | number | Impact |
+|   ↳ `source` | number | Channel the ticket came from |
+|   ↳ `requesterId` | number | User ID of the requester |
+|   ↳ `requestedForId` | number | User ID of the person it was raised for |
+|   ↳ `responderId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `dueBy` | string | When the ticket is due |
+|   ↳ `frDueBy` | string | When the first response is due |
+|   ↳ `isEscalated` | boolean | Whether the ticket was escalated |
+|   ↳ `frEscalated` | boolean | Whether the first response was late |
+|   ↳ `spam` | boolean | Whether the ticket is marked as spam |
+|   ↳ `deleted` | boolean | Whether the ticket is in the trash |
+|   ↳ `ccEmails` | array | Copied email addresses |
+|   ↳ `toEmails` | array | Addresses the ticket was sent to |
+|   ↳ `tags` | array | Tags |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+|   ↳ `approvalStatusName` | string | Approval status of a service request |
+|   ↳ `resolutionNotes` | string | Resolution note |
+|   ↳ `createdAt` | string | When the ticket was created |
+|   ↳ `updatedAt` | string | When the ticket was last updated |
+|   ↳ `requester` | json | Requester, when included |
+|   ↳ `requestedFor` | json | Person it was raised for, when included |
+|   ↳ `stats` | json | Response and resolution times, when included |
+|   ↳ `department` | json | Department, when included |
+|   ↳ `conversations` | json | First ten conversations, when included |
+|   ↳ `relatedTickets` | json | Parent or child tickets, when included |
+|   ↳ `assets` | json | Linked assets, when included |
+|   ↳ `impactedServices` | json | Impacted services, when included |
+|   ↳ `problem` | json | Linked problem, when included |
+|   ↳ `change` | json | Linked change, when included |
+|   ↳ `changes` | json | Linked changes, when included |
+|   ↳ `feedback` | json | Survey response, when included |
+|   ↳ `onboardingContext` | json | Onboarding details, when included |
+|   ↳ `offboardingContext` | json | Offboarding details, when included |
+
+</ReferenceDetails>
+
+### Freshservice List Requested Items
+
+List the items in a service request.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Service request ID, such as 12 or SR-12 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requestedItems` | array | Requested items |
+|   ↳ `id` | number | Requested item ID |
+|   ↳ `createdAt` | string | When it was added, when listed |
+|   ↳ `updatedAt` | string | When it last changed, when listed |
+|   ↳ `quantity` | number | Quantity |
+|   ↳ `stage` | json | Stage: 1 requested, 2 delivered, 3 cancelled, 4 fulfilled, 5 partially fulfilled. A number when listed, an object with id and name after a change |
+|   ↳ `serviceItemId` | number | Service item ID, when listed |
+|   ↳ `itemId` | number | Service item ID, after a change |
+|   ↳ `item` | json | Service item, after a change |
+|   ↳ `loaned` | boolean | Whether it is a loaner |
+|   ↳ `costPerRequest` | number | Cost, when listed |
+|   ↳ `deliveryTime` | number | Estimated delivery time in hours, when listed |
+|   ↳ `serviceRequestId` | number | ID of the service request, after a change |
+|   ↳ `isParent` | boolean | Whether it is the main item |
+|   ↳ `remarks` | string | Remarks |
+|   ↳ `customFields` | json | Request form values |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+
+</ReferenceDetails>
+
+### Freshservice Add Requested Item
+
+Add a catalog item to a service request.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Service request ID, such as 12 or SR-12 |
+| `serviceItemId` | string | Yes | Service item display ID, from List Service Items |
+| `customFields` | json | No | Request form values by field name |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requestedItem` | object | The requested item |
+|   ↳ `id` | number | Requested item ID |
+|   ↳ `createdAt` | string | When it was added, when listed |
+|   ↳ `updatedAt` | string | When it last changed, when listed |
+|   ↳ `quantity` | number | Quantity |
+|   ↳ `stage` | json | Stage: 1 requested, 2 delivered, 3 cancelled, 4 fulfilled, 5 partially fulfilled. A number when listed, an object with id and name after a change |
+|   ↳ `serviceItemId` | number | Service item ID, when listed |
+|   ↳ `itemId` | number | Service item ID, after a change |
+|   ↳ `item` | json | Service item, after a change |
+|   ↳ `loaned` | boolean | Whether it is a loaner |
+|   ↳ `costPerRequest` | number | Cost, when listed |
+|   ↳ `deliveryTime` | number | Estimated delivery time in hours, when listed |
+|   ↳ `serviceRequestId` | number | ID of the service request, after a change |
+|   ↳ `isParent` | boolean | Whether it is the main item |
+|   ↳ `remarks` | string | Remarks |
+|   ↳ `customFields` | json | Request form values |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+
+</ReferenceDetails>
+
+### Freshservice Update Requested Item
+
+Change the quantity, stage or form values of an item in a service request.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ticketId` | string | Yes | Service request ID, such as 12 or SR-12 |
+| `requestedItemId` | string | Yes | Requested item ID, from List Requested Items |
+| `quantity` | number | No | How many |
+| `stage` | number | No | 1 requested, 2 delivered, 3 cancelled, 4 fulfilled, 5 partially fulfilled |
+| `customFields` | json | No | Request form values by field name |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requestedItem` | object | The requested item |
+|   ↳ `id` | number | Requested item ID |
+|   ↳ `createdAt` | string | When it was added, when listed |
+|   ↳ `updatedAt` | string | When it last changed, when listed |
+|   ↳ `quantity` | number | Quantity |
+|   ↳ `stage` | json | Stage: 1 requested, 2 delivered, 3 cancelled, 4 fulfilled, 5 partially fulfilled. A number when listed, an object with id and name after a change |
+|   ↳ `serviceItemId` | number | Service item ID, when listed |
+|   ↳ `itemId` | number | Service item ID, after a change |
+|   ↳ `item` | json | Service item, after a change |
+|   ↳ `loaned` | boolean | Whether it is a loaner |
+|   ↳ `costPerRequest` | number | Cost, when listed |
+|   ↳ `deliveryTime` | number | Estimated delivery time in hours, when listed |
+|   ↳ `serviceRequestId` | number | ID of the service request, after a change |
+|   ↳ `isParent` | boolean | Whether it is the main item |
+|   ↳ `remarks` | string | Remarks |
+|   ↳ `customFields` | json | Request form values |
+|   ↳ `attachments` | array | Attached files |
+|     ↳ `id` | number | Attachment ID, for Download Attachment |
+|     ↳ `name` | string | File name |
+|     ↳ `content_type` | string | MIME type |
+|     ↳ `size` | number | Size in bytes |
+|     ↳ `attachment_url` | string | Link to the file |
+|     ↳ `created_at` | string | When the file was attached |
+
+</ReferenceDetails>
+
+### Freshservice List Approvals
+
+Find approval requests across tickets or changes. Returns up to 30 per page. Set at least one of status, approverId, parentId or delegateeId.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `parent` | string | Yes | Where to look: ticket or change |
+| `status` | string | No | requested, approved, rejected or cancelled |
+| `approverId` | number | No | User ID of the approver |
+| `parentId` | string | No | ID of the ticket or change |
+| `delegateeId` | number | No | User ID of the person approving on their behalf |
+| `level` | number | No | Approval level |
+| `page` | number | No | Page number, starting at 1 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `approvals` | array | Approvals on this page |
+|   ↳ `id` | number | Approval ID |
+|   ↳ `parent` | string | ticket or change |
+|   ↳ `parentId` | number | ID of the ticket or change |
+|   ↳ `approverId` | number | User ID of the approver |
+|   ↳ `approverName` | string | Name of the approver |
+|   ↳ `approvalStatus` | object | 0 requested, 1 approved, 2 rejected, 3 cancelled |
+|     ↳ `id` | number | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `approvalType` | number | Who must approve: 1 everyone, 2 anyone, 3 majority, 4 first responder |
+|   ↳ `approvalGroup` | object | Approval group |
+|     ↳ `id` | number | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `level` | number | Approval level |
+|   ↳ `delegatee` | object | Person approving on their behalf |
+|     ↳ `id` | number | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `latestRemark` | string | Latest remark |
+|   ↳ `userId` | number | User ID of the person who asked |
+|   ↳ `userName` | string | Name of the person who asked |
+|   ↳ `createdAt` | string | When it was requested |
+|   ↳ `updatedAt` | string | When it last changed |
+| `total` | number | Number of matches |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice List Record Approvals
+
+List the approvals on a service request or change.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordType` | string | No | Record type: ticket \(default\) or change |
+| `recordId` | string | Yes | ID of the record, such as 12 or INC-12 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `approvals` | array | Approvals on the record |
+|   ↳ `id` | number | Approval ID |
+|   ↳ `parent` | string | ticket or change |
+|   ↳ `parentId` | number | ID of the ticket or change |
+|   ↳ `approverId` | number | User ID of the approver |
+|   ↳ `approverName` | string | Name of the approver |
+|   ↳ `approvalStatus` | object | 0 requested, 1 approved, 2 rejected, 3 cancelled |
+|     ↳ `id` | number | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `approvalType` | number | Who must approve: 1 everyone, 2 anyone, 3 majority, 4 first responder |
+|   ↳ `approvalGroup` | object | Approval group |
+|     ↳ `id` | number | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `level` | number | Approval level |
+|   ↳ `delegatee` | object | Person approving on their behalf |
+|     ↳ `id` | number | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `latestRemark` | string | Latest remark |
+|   ↳ `userId` | number | User ID of the person who asked |
+|   ↳ `userName` | string | Name of the person who asked |
+|   ↳ `createdAt` | string | When it was requested |
+|   ↳ `updatedAt` | string | When it last changed |
+
+</ReferenceDetails>
+
+### Freshservice List Approval Groups
+
+List the approval groups on a service request or change.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordType` | string | No | Record type: ticket \(default\) or change |
+| `recordId` | string | Yes | ID of the record, such as 12 or INC-12 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `approvalGroups` | array | Approval groups |
+|   ↳ `id` | number | Approval group ID |
+|   ↳ `name` | string | Name |
+|   ↳ `approvalStatus` | object | 0 requested, 1 approved, 2 rejected, 3 cancelled |
+|     ↳ `id` | number | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `approvalType` | number | Who must approve: 1 everyone, 2 anyone, 3 majority, 4 first responder |
+|   ↳ `level` | number | Approval level |
+|   ↳ `approvals` | json | Approvals in the group |
+
+</ReferenceDetails>
+
+### Freshservice Request Approval
+
+Ask a group of people to approve a service request or change. Only the approvers can approve or reject it, in Freshservice.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordType` | string | No | Record type: ticket \(default\) or change |
+| `recordId` | string | Yes | ID of the record, such as 12 or INC-12 |
+| `groupName` | string | Yes | Name of the approval group |
+| `approverIds` | string | Yes | Comma-separated user IDs of the approvers |
+| `approvalType` | number | No | Who must approve: 1 everyone \(default\), 2 anyone, 3 majority, 4 first responder |
+| `emailContent` | string | No | HTML of the email to send; the account default when omitted |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `approvalGroup` | object | The approval group |
+|   ↳ `id` | number | Approval group ID |
+|   ↳ `name` | string | Name |
+|   ↳ `approvalStatus` | object | 0 requested, 1 approved, 2 rejected, 3 cancelled |
+|     ↳ `id` | number | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `approvalType` | number | Who must approve: 1 everyone, 2 anyone, 3 majority, 4 first responder |
+|   ↳ `level` | number | Approval level |
+|   ↳ `approvals` | json | Approvals in the group |
+
+</ReferenceDetails>
+
+### Freshservice Send Approval Reminder
+
+Remind an approver about a pending approval.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordType` | string | No | Record type: ticket \(default\) or change |
+| `recordId` | string | Yes | ID of the record, such as 12 or INC-12 |
+| `approvalId` | string | Yes | Approval ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `approvalId` | string | ID of the approval |
+
+</ReferenceDetails>
+
+### Freshservice Cancel Approval
+
+Cancel a pending approval. Approving and rejecting are only possible in Freshservice.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordType` | string | No | Record type: ticket \(default\) or change |
+| `recordId` | string | Yes | ID of the record, such as 12 or INC-12 |
+| `approvalId` | string | Yes | Approval ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `approval` | object | The approval |
+|   ↳ `id` | number | Approval ID |
+|   ↳ `parent` | string | ticket or change |
+|   ↳ `parentId` | number | ID of the ticket or change |
+|   ↳ `approverId` | number | User ID of the approver |
+|   ↳ `approverName` | string | Name of the approver |
+|   ↳ `approvalStatus` | object | 0 requested, 1 approved, 2 rejected, 3 cancelled |
+|     ↳ `id` | number | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `approvalType` | number | Who must approve: 1 everyone, 2 anyone, 3 majority, 4 first responder |
+|   ↳ `approvalGroup` | object | Approval group |
+|     ↳ `id` | number | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `level` | number | Approval level |
+|   ↳ `delegatee` | object | Person approving on their behalf |
+|     ↳ `id` | number | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `latestRemark` | string | Latest remark |
+|   ↳ `userId` | number | User ID of the person who asked |
+|   ↳ `userName` | string | Name of the person who asked |
+|   ↳ `createdAt` | string | When it was requested |
+|   ↳ `updatedAt` | string | When it last changed |
+
+</ReferenceDetails>
+
+### Freshservice Create Problem
+
+Create a problem.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `subject` | string | Yes | Subject |
+| `description` | string | Yes | Description; HTML is allowed |
+| `email` | string | No | Email of the person raising it |
+| `requesterId` | number | No | User ID of the person raising it, instead of an email |
+| `priority` | number | Yes | 1 low, 2 medium, 3 high, 4 urgent |
+| `status` | number | Yes | 1 open, 2 change requested, 3 closed |
+| `impact` | number | Yes | 1 low, 2 medium, 3 high |
+| `dueBy` | string | Yes | When it is due \(ISO 8601\) |
+| `knownError` | boolean | No | Whether it is a known error |
+| `agentId` | number | No | User ID of the agent to assign |
+| `groupId` | number | No | ID of the group to assign |
+| `departmentId` | number | No | Department ID |
+| `category` | string | No | Category |
+| `subCategory` | string | No | Sub-category |
+| `itemCategory` | string | No | Item category |
+| `customFields` | json | No | Custom field values by field name, from List Record Fields |
+| `analysisFields` | json | No | Cause, symptom and impact, as \{"problem_cause": \{"description": "..."\}, ...\} |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `problem` | object | The problem |
+|   ↳ `id` | number | ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `requesterId` | number | User ID of the person who raised it |
+|   ↳ `status` | number | 1 open, 2 change requested, 3 closed |
+|   ↳ `impact` | number | 1 low, 2 medium, 3 high |
+|   ↳ `dueBy` | string | When it is due |
+|   ↳ `knownError` | boolean | Whether it is a known error |
+|   ↳ `associatedChange` | number | ID of the linked change |
+|   ↳ `analysisFields` | json | Cause, symptom and impact |
+|   ↳ `assets` | json | Linked assets |
+
+</ReferenceDetails>
+
+### Freshservice Get Problem
+
+Read a problem by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `problemId` | string | Yes | Problem ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `problem` | object | The problem |
+|   ↳ `id` | number | ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `requesterId` | number | User ID of the person who raised it |
+|   ↳ `status` | number | 1 open, 2 change requested, 3 closed |
+|   ↳ `impact` | number | 1 low, 2 medium, 3 high |
+|   ↳ `dueBy` | string | When it is due |
+|   ↳ `knownError` | boolean | Whether it is a known error |
+|   ↳ `associatedChange` | number | ID of the linked change |
+|   ↳ `analysisFields` | json | Cause, symptom and impact |
+|   ↳ `assets` | json | Linked assets |
+
+</ReferenceDetails>
+
+### Freshservice List Problems
+
+List problems.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted, or 0 for every workspace |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `problems` | array | Problems on this page |
+|   ↳ `id` | number | ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `requesterId` | number | User ID of the person who raised it |
+|   ↳ `status` | number | 1 open, 2 change requested, 3 closed |
+|   ↳ `impact` | number | 1 low, 2 medium, 3 high |
+|   ↳ `dueBy` | string | When it is due |
+|   ↳ `knownError` | boolean | Whether it is a known error |
+|   ↳ `associatedChange` | number | ID of the linked change |
+|   ↳ `analysisFields` | json | Cause, symptom and impact |
+|   ↳ `assets` | json | Linked assets |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Update Problem
+
+Change the fields of a problem. Fields left out stay as they are.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `problemId` | string | Yes | Problem ID |
+| `subject` | string | No | Subject |
+| `description` | string | No | Description; HTML is allowed |
+| `email` | string | No | Email of the person raising it |
+| `requesterId` | number | No | User ID of the person raising it, instead of an email |
+| `priority` | number | No | 1 low, 2 medium, 3 high, 4 urgent |
+| `status` | number | No | 1 open, 2 change requested, 3 closed |
+| `impact` | number | No | 1 low, 2 medium, 3 high |
+| `dueBy` | string | No | When it is due \(ISO 8601\) |
+| `knownError` | boolean | No | Whether it is a known error |
+| `agentId` | number | No | User ID of the agent to assign |
+| `groupId` | number | No | ID of the group to assign |
+| `departmentId` | number | No | Department ID |
+| `category` | string | No | Category |
+| `subCategory` | string | No | Sub-category |
+| `itemCategory` | string | No | Item category |
+| `customFields` | json | No | Custom field values by field name, from List Record Fields |
+| `analysisFields` | json | No | Cause, symptom and impact, as \{"problem_cause": \{"description": "..."\}, ...\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `problem` | object | The problem |
+|   ↳ `id` | number | ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `requesterId` | number | User ID of the person who raised it |
+|   ↳ `status` | number | 1 open, 2 change requested, 3 closed |
+|   ↳ `impact` | number | 1 low, 2 medium, 3 high |
+|   ↳ `dueBy` | string | When it is due |
+|   ↳ `knownError` | boolean | Whether it is a known error |
+|   ↳ `associatedChange` | number | ID of the linked change |
+|   ↳ `analysisFields` | json | Cause, symptom and impact |
+|   ↳ `assets` | json | Linked assets |
+
+</ReferenceDetails>
+
+### Freshservice Create Change
+
+Create a change.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `subject` | string | No | Subject |
+| `description` | string | No | Description; HTML is allowed |
+| `email` | string | No | Email of the person raising it |
+| `requesterId` | number | No | User ID of the person raising it, instead of an email |
+| `priority` | number | Yes | 1 low, 2 medium, 3 high, 4 urgent |
+| `status` | number | Yes | 1 open, 2 planning, 3 approval, 4 pending release, 5 pending review, 6 closed |
+| `impact` | number | Yes | 1 low, 2 medium, 3 high |
+| `risk` | number | Yes | 1 low, 2 medium, 3 high, 4 very high |
+| `changeType` | number | Yes | 1 minor, 2 standard, 3 major, 4 emergency |
+| `plannedStartDate` | string | No | Planned start \(ISO 8601\) |
+| `plannedEndDate` | string | No | Planned end \(ISO 8601\) |
+| `agentId` | number | No | User ID of the agent to assign |
+| `groupId` | number | No | ID of the group to assign |
+| `departmentId` | number | No | Department ID |
+| `category` | string | No | Category |
+| `subCategory` | string | No | Sub-category |
+| `itemCategory` | string | No | Item category |
+| `customFields` | json | No | Custom field values by field name, from List Record Fields |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `change` | object | The change |
+|   ↳ `id` | number | ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `requesterId` | number | User ID of the person who raised it |
+|   ↳ `status` | number | 1 open, 2 planning, 3 approval, 4 pending release, 5 pending review, 6 closed |
+|   ↳ `impact` | number | 1 low, 2 medium, 3 high |
+|   ↳ `risk` | number | 1 low, 2 medium, 3 high, 4 very high |
+|   ↳ `changeType` | number | 1 minor, 2 standard, 3 major, 4 emergency |
+|   ↳ `approvalStatus` | number | Approval status |
+|   ↳ `plannedStartDate` | string | Planned start |
+|   ↳ `plannedEndDate` | string | Planned end |
+|   ↳ `maintenanceWindow` | json | Linked maintenance window |
+|   ↳ `blackoutWindow` | json | Overlapping blackout window |
+|   ↳ `assets` | json | Linked assets |
+|   ↳ `impactedServices` | json | Impacted services |
+|   ↳ `planningFields` | json | Planning fields |
+
+</ReferenceDetails>
+
+### Freshservice Get Change
+
+Read a change by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `changeId` | string | Yes | Change ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `change` | object | The change |
+|   ↳ `id` | number | ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `requesterId` | number | User ID of the person who raised it |
+|   ↳ `status` | number | 1 open, 2 planning, 3 approval, 4 pending release, 5 pending review, 6 closed |
+|   ↳ `impact` | number | 1 low, 2 medium, 3 high |
+|   ↳ `risk` | number | 1 low, 2 medium, 3 high, 4 very high |
+|   ↳ `changeType` | number | 1 minor, 2 standard, 3 major, 4 emergency |
+|   ↳ `approvalStatus` | number | Approval status |
+|   ↳ `plannedStartDate` | string | Planned start |
+|   ↳ `plannedEndDate` | string | Planned end |
+|   ↳ `maintenanceWindow` | json | Linked maintenance window |
+|   ↳ `blackoutWindow` | json | Overlapping blackout window |
+|   ↳ `assets` | json | Linked assets |
+|   ↳ `impactedServices` | json | Impacted services |
+|   ↳ `planningFields` | json | Planning fields |
+
+</ReferenceDetails>
+
+### Freshservice List Changes
+
+List changes. Use query or view, not both.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | No | Filter query, such as priority:4 OR status:1; not with view |
+| `view` | string | No | Name or ID of a saved view, such as my_open; not with query |
+| `updatedSince` | string | No | Only changes updated since this time \(ISO 8601\) |
+| `orderBy` | string | No | Field to sort by, such as created_at |
+| `orderType` | string | No | asc or desc \(default\) |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted, or 0 for every workspace |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `changes` | array | Changes on this page |
+|   ↳ `id` | number | ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `requesterId` | number | User ID of the person who raised it |
+|   ↳ `status` | number | 1 open, 2 planning, 3 approval, 4 pending release, 5 pending review, 6 closed |
+|   ↳ `impact` | number | 1 low, 2 medium, 3 high |
+|   ↳ `risk` | number | 1 low, 2 medium, 3 high, 4 very high |
+|   ↳ `changeType` | number | 1 minor, 2 standard, 3 major, 4 emergency |
+|   ↳ `approvalStatus` | number | Approval status |
+|   ↳ `plannedStartDate` | string | Planned start |
+|   ↳ `plannedEndDate` | string | Planned end |
+|   ↳ `maintenanceWindow` | json | Linked maintenance window |
+|   ↳ `blackoutWindow` | json | Overlapping blackout window |
+|   ↳ `assets` | json | Linked assets |
+|   ↳ `impactedServices` | json | Impacted services |
+|   ↳ `planningFields` | json | Planning fields |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Update Change
+
+Change the fields of a change. Fields left out stay as they are.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `changeId` | string | Yes | Change ID |
+| `subject` | string | No | Subject |
+| `description` | string | No | Description; HTML is allowed |
+| `email` | string | No | Email of the person raising it |
+| `requesterId` | number | No | User ID of the person raising it, instead of an email |
+| `priority` | number | No | 1 low, 2 medium, 3 high, 4 urgent |
+| `status` | number | No | 1 open, 2 planning, 3 approval, 4 pending release, 5 pending review, 6 closed |
+| `impact` | number | No | 1 low, 2 medium, 3 high |
+| `risk` | number | No | 1 low, 2 medium, 3 high, 4 very high |
+| `changeType` | number | No | 1 minor, 2 standard, 3 major, 4 emergency |
+| `plannedStartDate` | string | No | Planned start \(ISO 8601\) |
+| `plannedEndDate` | string | No | Planned end \(ISO 8601\) |
+| `agentId` | number | No | User ID of the agent to assign |
+| `groupId` | number | No | ID of the group to assign |
+| `departmentId` | number | No | Department ID |
+| `category` | string | No | Category |
+| `subCategory` | string | No | Sub-category |
+| `itemCategory` | string | No | Item category |
+| `customFields` | json | No | Custom field values by field name, from List Record Fields |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `change` | object | The change |
+|   ↳ `id` | number | ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `requesterId` | number | User ID of the person who raised it |
+|   ↳ `status` | number | 1 open, 2 planning, 3 approval, 4 pending release, 5 pending review, 6 closed |
+|   ↳ `impact` | number | 1 low, 2 medium, 3 high |
+|   ↳ `risk` | number | 1 low, 2 medium, 3 high, 4 very high |
+|   ↳ `changeType` | number | 1 minor, 2 standard, 3 major, 4 emergency |
+|   ↳ `approvalStatus` | number | Approval status |
+|   ↳ `plannedStartDate` | string | Planned start |
+|   ↳ `plannedEndDate` | string | Planned end |
+|   ↳ `maintenanceWindow` | json | Linked maintenance window |
+|   ↳ `blackoutWindow` | json | Overlapping blackout window |
+|   ↳ `assets` | json | Linked assets |
+|   ↳ `impactedServices` | json | Impacted services |
+|   ↳ `planningFields` | json | Planning fields |
+
+</ReferenceDetails>
+
+### Freshservice Create Release
+
+Create a release.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `subject` | string | Yes | Subject |
+| `description` | string | No | Description; HTML is allowed |
+| `priority` | number | No | 1 low, 2 medium, 3 high, 4 urgent |
+| `status` | number | No | 1 open, 2 on hold, 3 in progress, 4 incomplete, 5 completed |
+| `releaseType` | number | No | 1 minor, 2 standard, 3 major, 4 emergency |
+| `plannedStartDate` | string | No | Planned start \(ISO 8601\) |
+| `plannedEndDate` | string | No | Planned end \(ISO 8601\) |
+| `workStartDate` | string | No | When work started \(ISO 8601\) |
+| `workEndDate` | string | No | When work ended \(ISO 8601\) |
+| `agentId` | number | No | User ID of the agent to assign |
+| `groupId` | number | No | ID of the group to assign |
+| `departmentId` | number | No | Department ID |
+| `category` | string | No | Category |
+| `subCategory` | string | No | Sub-category |
+| `itemCategory` | string | No | Item category |
+| `customFields` | json | No | Custom field values by field name, from List Record Fields |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `release` | object | The release |
+|   ↳ `id` | number | ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `status` | number | 1 open, 2 on hold, 3 in progress, 4 incomplete, 5 completed |
+|   ↳ `releaseType` | number | 1 minor, 2 standard, 3 major, 4 emergency |
+|   ↳ `plannedStartDate` | string | Planned start |
+|   ↳ `plannedEndDate` | string | Planned end |
+|   ↳ `workStartDate` | string | When work started |
+|   ↳ `workEndDate` | string | When work ended |
+|   ↳ `associatedAssets` | array | IDs of linked assets |
+|   ↳ `associatedChanges` | array | IDs of linked changes |
+|   ↳ `planningFields` | json | Build and test plans |
+
+</ReferenceDetails>
+
+### Freshservice Get Release
+
+Read a release by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `releaseId` | string | Yes | Release ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `release` | object | The release |
+|   ↳ `id` | number | ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `status` | number | 1 open, 2 on hold, 3 in progress, 4 incomplete, 5 completed |
+|   ↳ `releaseType` | number | 1 minor, 2 standard, 3 major, 4 emergency |
+|   ↳ `plannedStartDate` | string | Planned start |
+|   ↳ `plannedEndDate` | string | Planned end |
+|   ↳ `workStartDate` | string | When work started |
+|   ↳ `workEndDate` | string | When work ended |
+|   ↳ `associatedAssets` | array | IDs of linked assets |
+|   ↳ `associatedChanges` | array | IDs of linked changes |
+|   ↳ `planningFields` | json | Build and test plans |
+
+</ReferenceDetails>
+
+### Freshservice List Releases
+
+List releases.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted, or 0 for every workspace |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `releases` | array | Releases on this page |
+|   ↳ `id` | number | ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `status` | number | 1 open, 2 on hold, 3 in progress, 4 incomplete, 5 completed |
+|   ↳ `releaseType` | number | 1 minor, 2 standard, 3 major, 4 emergency |
+|   ↳ `plannedStartDate` | string | Planned start |
+|   ↳ `plannedEndDate` | string | Planned end |
+|   ↳ `workStartDate` | string | When work started |
+|   ↳ `workEndDate` | string | When work ended |
+|   ↳ `associatedAssets` | array | IDs of linked assets |
+|   ↳ `associatedChanges` | array | IDs of linked changes |
+|   ↳ `planningFields` | json | Build and test plans |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Update Release
+
+Change the fields of a release. Fields left out stay as they are.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `releaseId` | string | Yes | Release ID |
+| `subject` | string | No | Subject |
+| `description` | string | No | Description; HTML is allowed |
+| `priority` | number | No | 1 low, 2 medium, 3 high, 4 urgent |
+| `status` | number | No | 1 open, 2 on hold, 3 in progress, 4 incomplete, 5 completed |
+| `releaseType` | number | No | 1 minor, 2 standard, 3 major, 4 emergency |
+| `plannedStartDate` | string | No | Planned start \(ISO 8601\) |
+| `plannedEndDate` | string | No | Planned end \(ISO 8601\) |
+| `workStartDate` | string | No | When work started \(ISO 8601\) |
+| `workEndDate` | string | No | When work ended \(ISO 8601\) |
+| `agentId` | number | No | User ID of the agent to assign |
+| `groupId` | number | No | ID of the group to assign |
+| `departmentId` | number | No | Department ID |
+| `category` | string | No | Category |
+| `subCategory` | string | No | Sub-category |
+| `itemCategory` | string | No | Item category |
+| `customFields` | json | No | Custom field values by field name, from List Record Fields |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `release` | object | The release |
+|   ↳ `id` | number | ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `description` | string | Description as HTML |
+|   ↳ `descriptionText` | string | Description as plain text |
+|   ↳ `priority` | number | 1 low, 2 medium, 3 high, 4 urgent |
+|   ↳ `agentId` | number | User ID of the assigned agent |
+|   ↳ `groupId` | number | ID of the assigned group |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `category` | string | Category |
+|   ↳ `subCategory` | string | Sub-category |
+|   ↳ `itemCategory` | string | Item category |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+|   ↳ `status` | number | 1 open, 2 on hold, 3 in progress, 4 incomplete, 5 completed |
+|   ↳ `releaseType` | number | 1 minor, 2 standard, 3 major, 4 emergency |
+|   ↳ `plannedStartDate` | string | Planned start |
+|   ↳ `plannedEndDate` | string | Planned end |
+|   ↳ `workStartDate` | string | When work started |
+|   ↳ `workEndDate` | string | When work ended |
+|   ↳ `associatedAssets` | array | IDs of linked assets |
+|   ↳ `associatedChanges` | array | IDs of linked changes |
+|   ↳ `planningFields` | json | Build and test plans |
+
+</ReferenceDetails>
+
+### Freshservice List Record Fields
+
+List the fields of problems, changes or releases, with the names and allowed values of custom fields.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordType` | string | Yes | Record type: problem, change or release |
+| `workspaceId` | number | No | Workspace ID; global fields and the primary workspace when omitted |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fields` | array | Fields |
+|   ↳ `id` | number | Field ID |
+|   ↳ `name` | string | Field name to use in customFields |
+|   ↳ `label` | string | Label agents see |
+|   ↳ `description` | string | Description |
+|   ↳ `fieldType` | string | Field type |
+|   ↳ `workspaceId` | number | Workspace ID, or null when global |
+|   ↳ `defaultField` | boolean | False for a custom field |
+|   ↳ `required` | boolean | Whether the field must be filled |
+|   ↳ `requiredForClosure` | boolean | Whether it must be filled to close |
+|   ↳ `choices` | json | Allowed values |
+|   ↳ `nestedFields` | json | Dependent fields |
+
+</ReferenceDetails>
+
+### Freshservice Add Record Note
+
+Add a note to a problem, change or release.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordType` | string | Yes | Record type: problem, change or release |
+| `recordId` | string | Yes | ID of the record |
+| `body` | string | Yes | Note as HTML |
+| `notifyEmails` | string | No | Comma-separated email addresses to notify |
+| `private` | boolean | No | Changes only: whether only agents can see the note |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `note` | object | The note |
+|   ↳ `id` | number | Note ID |
+|   ↳ `body` | string | Content as HTML |
+|   ↳ `bodyText` | string | Content as plain text |
+|   ↳ `userId` | number | User ID of the author |
+|   ↳ `notifyEmails` | array | Addresses notified |
+|   ↳ `private` | boolean | Whether only agents can see it \(changes only\) |
+|   ↳ `createdAt` | string | When it was added |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice List Record Notes
+
+List the notes on a problem, change or release.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordType` | string | Yes | Record type: problem, change or release |
+| `recordId` | string | Yes | ID of the record |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `notes` | array | Notes |
+|   ↳ `id` | number | Note ID |
+|   ↳ `body` | string | Content as HTML |
+|   ↳ `bodyText` | string | Content as plain text |
+|   ↳ `userId` | number | User ID of the author |
+|   ↳ `notifyEmails` | array | Addresses notified |
+|   ↳ `private` | boolean | Whether only agents can see it \(changes only\) |
+|   ↳ `createdAt` | string | When it was added |
+|   ↳ `updatedAt` | string | When it was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice List Assets
+
+List assets, newest first, optionally searched or filtered. Searches and filters return 30 per page; filters stop at page 40. For accounts created before 31 March 2026; newer accounts use the IT Asset Management API.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `search` | string | No | Search, such as name:'dell' or serial_number:'HSN'. Fields: name, asset_tag, serial_number, mac_addresses, ip_addresses, uuid, item_id, imei_number |
+| `filter` | string | No | Filter, such as asset_state:'IN STOCK' AND created_at:&gt;'2026-01-01' |
+| `includeTypeFields` | boolean | No | Include the fields of each asset type; costs extra API calls |
+| `trashed` | boolean | No | List assets in the trash |
+| `orderBy` | string | No | id, created_at or updated_at |
+| `orderType` | string | No | asc or desc \(default\) |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted, or 0 for every workspace |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `assets` | array | Assets on this page |
+|   ↳ `id` | number | Internal ID |
+|   ↳ `displayId` | number | Asset ID to use in other operations |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `assetTypeId` | number | Asset type ID |
+|   ↳ `assetTag` | string | Asset tag |
+|   ↳ `impact` | string | low, medium or high |
+|   ↳ `usageType` | string | permanent or loaner |
+|   ↳ `authorType` | string | Whether a user or a discovery tool created it |
+|   ↳ `userId` | number | User ID of the person using it |
+|   ↳ `agentId` | number | User ID of the agent managing it |
+|   ↳ `groupId` | number | ID of the group managing it |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `assignedOn` | string | When it was assigned |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `typeFields` | json | Fields of its asset type, when included |
+|   ↳ `sources` | array | Where its data came from |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Get Asset
+
+Read an asset by its display ID. For accounts created before 31 March 2026; newer accounts use the IT Asset Management API.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `assetId` | string | Yes | Asset display ID, such as 12 |
+| `includeTypeFields` | boolean | No | Include the fields of its asset type; costs an extra API call |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `asset` | object | The asset |
+|   ↳ `id` | number | Internal ID |
+|   ↳ `displayId` | number | Asset ID to use in other operations |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `assetTypeId` | number | Asset type ID |
+|   ↳ `assetTag` | string | Asset tag |
+|   ↳ `impact` | string | low, medium or high |
+|   ↳ `usageType` | string | permanent or loaner |
+|   ↳ `authorType` | string | Whether a user or a discovery tool created it |
+|   ↳ `userId` | number | User ID of the person using it |
+|   ↳ `agentId` | number | User ID of the agent managing it |
+|   ↳ `groupId` | number | ID of the group managing it |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `assignedOn` | string | When it was assigned |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `typeFields` | json | Fields of its asset type, when included |
+|   ↳ `sources` | array | Where its data came from |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice Create Asset
+
+Create an asset. For accounts created before 31 March 2026; newer accounts use the IT Asset Management API.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Asset name |
+| `assetTypeId` | number | Yes | Asset type ID, from List Asset Types |
+| `assetTag` | string | No | Asset tag |
+| `description` | string | No | Description |
+| `impact` | string | No | low, medium or high |
+| `usageType` | string | No | permanent or loaner |
+| `userId` | number | No | User ID of the person using it |
+| `agentId` | number | No | User ID of the agent managing it |
+| `groupId` | number | No | ID of the group managing it |
+| `departmentId` | number | No | Department ID |
+| `locationId` | number | No | Location ID |
+| `assignedOn` | string | No | When it was assigned \(ISO 8601\) |
+| `typeFields` | json | No | Fields of its asset type, such as \{"serial_number_25": "SN1"\}, from List Asset Type Fields |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `asset` | object | The asset |
+|   ↳ `id` | number | Internal ID |
+|   ↳ `displayId` | number | Asset ID to use in other operations |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `assetTypeId` | number | Asset type ID |
+|   ↳ `assetTag` | string | Asset tag |
+|   ↳ `impact` | string | low, medium or high |
+|   ↳ `usageType` | string | permanent or loaner |
+|   ↳ `authorType` | string | Whether a user or a discovery tool created it |
+|   ↳ `userId` | number | User ID of the person using it |
+|   ↳ `agentId` | number | User ID of the agent managing it |
+|   ↳ `groupId` | number | ID of the group managing it |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `assignedOn` | string | When it was assigned |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `typeFields` | json | Fields of its asset type, when included |
+|   ↳ `sources` | array | Where its data came from |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice Update Asset
+
+Change the fields of an asset. Fields left out stay as they are. For accounts created before 31 March 2026; newer accounts use the IT Asset Management API.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `assetId` | string | Yes | Asset display ID, such as 12 |
+| `name` | string | No | Asset name |
+| `assetTypeId` | number | No | Asset type ID, from List Asset Types |
+| `assetTag` | string | No | Asset tag |
+| `description` | string | No | Description |
+| `impact` | string | No | low, medium or high |
+| `usageType` | string | No | permanent or loaner |
+| `userId` | number | No | User ID of the person using it |
+| `agentId` | number | No | User ID of the agent managing it |
+| `groupId` | number | No | ID of the group managing it |
+| `departmentId` | number | No | Department ID |
+| `locationId` | number | No | Location ID |
+| `assignedOn` | string | No | When it was assigned \(ISO 8601\) |
+| `typeFields` | json | No | Fields of its asset type, such as \{"serial_number_25": "SN1"\}, from List Asset Type Fields |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `asset` | object | The asset |
+|   ↳ `id` | number | Internal ID |
+|   ↳ `displayId` | number | Asset ID to use in other operations |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `assetTypeId` | number | Asset type ID |
+|   ↳ `assetTag` | string | Asset tag |
+|   ↳ `impact` | string | low, medium or high |
+|   ↳ `usageType` | string | permanent or loaner |
+|   ↳ `authorType` | string | Whether a user or a discovery tool created it |
+|   ↳ `userId` | number | User ID of the person using it |
+|   ↳ `agentId` | number | User ID of the agent managing it |
+|   ↳ `groupId` | number | ID of the group managing it |
+|   ↳ `departmentId` | number | Department ID |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `assignedOn` | string | When it was assigned |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `typeFields` | json | Fields of its asset type, when included |
+|   ↳ `sources` | array | Where its data came from |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice Delete Asset
+
+Move an asset to the trash. For accounts created before 31 March 2026; newer accounts use the IT Asset Management API.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `assetId` | string | Yes | Asset display ID, such as 12 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `assetId` | string | Display ID of the deleted asset |
+
+</ReferenceDetails>
+
+### Freshservice List Asset Types
+
+List asset types.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `assetTypes` | array | Asset types on this page |
+|   ↳ `id` | number | Asset type ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `parentAssetTypeId` | number | Parent asset type ID |
+|   ↳ `visible` | boolean | Whether it is shown |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice List Asset Type Fields
+
+List the fields of an asset type, grouped by section.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `assetTypeId` | string | Yes | Asset type ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sections` | array | Field sections |
+|   ↳ `fieldHeader` | string | Section name |
+|   ↳ `fields` | json | Fields in the section \(name, label, field_type, data_type, required, choices\) |
+
+</ReferenceDetails>
+
+### Freshservice List Asset Requests
+
+List the tickets, problems and changes linked to an asset.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `assetId` | string | Yes | Asset display ID, such as 12 |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requests` | array | Linked requests |
+|   ↳ `id` | number | Link ID |
+|   ↳ `requestType` | string | Ticket, Problem, Change or another type |
+|   ↳ `requestId` | string | Display ID of the request, such as INC-61 |
+|   ↳ `requestDetails` | string | Subject of the request |
+|   ↳ `requestStatus` | string | Status of the request |
+|   ↳ `createdAt` | string | When it was linked |
+|   ↳ `updatedAt` | string | When it was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice List Asset Relationships
+
+List the relationships of an asset.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `assetId` | string | Yes | Asset display ID, such as 12 |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `relationships` | array | Relationships |
+|   ↳ `id` | number | Relationship ID |
+|   ↳ `relationshipTypeId` | number | Relationship type ID |
+|   ↳ `primaryId` | number | ID of the first item |
+|   ↳ `primaryType` | string | asset, requester, agent, department or software |
+|   ↳ `secondaryId` | number | ID of the second item |
+|   ↳ `secondaryType` | string | asset, requester, agent, department or software |
+|   ↳ `createdAt` | string | When it was created |
+|   ↳ `updatedAt` | string | When it was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice List Relationship Types
+
+List relationship types.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `relationshipTypes` | array | Relationship types |
+|   ↳ `id` | number | Relationship type ID |
+|   ↳ `isDefault` | boolean | Whether it is built in |
+|   ↳ `description` | string | Description |
+|   ↳ `downstreamRelation` | string | Name read from the first item |
+|   ↳ `upstreamRelation` | string | Name read from the second item |
+|   ↳ `downstreamImpact` | boolean | Whether impact flows downstream |
+|   ↳ `upstreamImpact` | boolean | Whether impact flows upstream |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Create Relationships
+
+Create relationships in the background. Pass the returned jobId to Get Job to see the result within an hour.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `relationships` | json | Yes | JSON array of \{relationship_type_id, primary_id, primary_type, secondary_id, secondary_type\}; types are asset, requester, agent, department or software |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `jobId` | string | Pass to Get Job to see the result |
+
+</ReferenceDetails>
+
+### Freshservice Get Job
+
+Read the result of a background job, such as Create Relationships.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `jobId` | string | Yes | Job ID from Create Relationships |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `status` | string | queued, in progress, partial, success or failed |
+| `relationships` | array | One result per relationship: success, and the relationship or its errors |
+|   ↳ `success` | boolean | Whether it was created |
+|   ↳ `relationship` | json | The relationship, when created |
+|   ↳ `errors` | json | Why it was not created |
+
+</ReferenceDetails>
+
+### Freshservice Delete Relationships
+
+Delete relationships by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `relationshipIds` | string | Yes | Comma-separated relationship IDs |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `relationshipIds` | string | Comma-separated IDs of the deleted relationships |
+
+</ReferenceDetails>
+
+### Freshservice List IT Asset Management Records
+
+List assets or devices in the IT Asset Management API, for accounts created after 31 March 2026.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordType` | string | No | assets \(default\) or devices |
+| `includeCols` | string | No | Comma-separated properties to return, such as name,serial_no |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `records` | array | Assets \(asset_id, name, type, serial_no, asset_no, service_level, workspace_id, custom_fields, ...\) or devices \(device_id, name, type, serial_no, uuid, ...\), as Freshservice returns them |
+| `total` | number | Number of records |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Get IT Asset Management Record
+
+Read an asset or device in the IT Asset Management API, for accounts created after 31 March 2026.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordType` | string | No | assets \(default\) or devices |
+| `recordId` | string | Yes | Asset or device ID |
+| `includeCols` | string | No | Comma-separated properties to return, such as name,serial_no |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `record` | json | The asset or device, with the fields Freshservice returns for it |
+
+</ReferenceDetails>
+
+### Freshservice List Requesters
+
+List requesters, or find them with a query. Queries return 30 per page and stop at page 40; results can lag recent changes by a few minutes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | No | Only the requester with this email |
+| `query` | string | No | Filter query, such as primary_email:'a@acme.com' or ~\[first_name\|last_name\]:'ann' for starts-with |
+| `includeAgents` | boolean | No | Include agents; needs the Manage Agents permission |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requesters` | array | Requesters on this page |
+|   ↳ `id` | number | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `primaryEmail` | string | Email address |
+|   ↳ `secondaryEmails` | array | Other email addresses |
+|   ↳ `workPhoneNumber` | string | Work phone number |
+|   ↳ `mobilePhoneNumber` | string | Mobile phone number |
+|   ↳ `departmentIds` | array | Department IDs |
+|   ↳ `reportingManagerId` | number | User ID of their manager |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `language` | string | Language code |
+|   ↳ `active` | boolean | Whether the account is active |
+|   ↳ `isAgent` | boolean | Whether they are also an agent |
+|   ↳ `hasLoggedIn` | boolean | Whether they have ever signed in |
+|   ↳ `customFields` | json | Custom field values by field name |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Create Requester
+
+Create a requester. Give an email or a phone number.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `firstName` | string | Yes | First name |
+| `lastName` | string | No | Last name |
+| `jobTitle` | string | No | Job title |
+| `primaryEmail` | string | No | Email address |
+| `secondaryEmails` | string | No | Comma-separated other email addresses |
+| `workPhone` | string | No | Work phone number |
+| `mobilePhone` | string | No | Mobile phone number |
+| `departmentIds` | string | No | Comma-separated department IDs |
+| `reportingManagerId` | number | No | User ID of their manager |
+| `locationId` | number | No | Location ID |
+| `timeZone` | string | No | Time zone, such as Eastern Time \(US & Canada\) |
+| `language` | string | No | Language code, such as en |
+| `address` | string | No | Address |
+| `customFields` | json | No | Custom field values by field name |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requester` | object | The requester |
+|   ↳ `id` | number | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `primaryEmail` | string | Email address |
+|   ↳ `secondaryEmails` | array | Other email addresses |
+|   ↳ `workPhoneNumber` | string | Work phone number |
+|   ↳ `mobilePhoneNumber` | string | Mobile phone number |
+|   ↳ `departmentIds` | array | Department IDs |
+|   ↳ `reportingManagerId` | number | User ID of their manager |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `language` | string | Language code |
+|   ↳ `active` | boolean | Whether the account is active |
+|   ↳ `isAgent` | boolean | Whether they are also an agent |
+|   ↳ `hasLoggedIn` | boolean | Whether they have ever signed in |
+|   ↳ `customFields` | json | Custom field values by field name |
+
+</ReferenceDetails>
+
+### Freshservice Get Requester
+
+Read a requester by user ID, including whether the account is active.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requesterId` | string | Yes | Requester ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requester` | object | The requester |
+|   ↳ `id` | number | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `primaryEmail` | string | Email address |
+|   ↳ `secondaryEmails` | array | Other email addresses |
+|   ↳ `workPhoneNumber` | string | Work phone number |
+|   ↳ `mobilePhoneNumber` | string | Mobile phone number |
+|   ↳ `departmentIds` | array | Department IDs |
+|   ↳ `reportingManagerId` | number | User ID of their manager |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `language` | string | Language code |
+|   ↳ `active` | boolean | Whether the account is active |
+|   ↳ `isAgent` | boolean | Whether they are also an agent |
+|   ↳ `hasLoggedIn` | boolean | Whether they have ever signed in |
+|   ↳ `customFields` | json | Custom field values by field name |
+
+</ReferenceDetails>
+
+### Freshservice Update Requester
+
+Change the fields of a requester. Fields left out stay as they are.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requesterId` | string | Yes | Requester ID |
+| `firstName` | string | No | First name |
+| `lastName` | string | No | Last name |
+| `jobTitle` | string | No | Job title |
+| `primaryEmail` | string | No | Email address |
+| `secondaryEmails` | string | No | Comma-separated other email addresses |
+| `workPhone` | string | No | Work phone number |
+| `mobilePhone` | string | No | Mobile phone number |
+| `departmentIds` | string | No | Comma-separated department IDs |
+| `reportingManagerId` | number | No | User ID of their manager |
+| `locationId` | number | No | Location ID |
+| `timeZone` | string | No | Time zone, such as Eastern Time \(US & Canada\) |
+| `language` | string | No | Language code, such as en |
+| `address` | string | No | Address |
+| `customFields` | json | No | Custom field values by field name |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requester` | object | The requester |
+|   ↳ `id` | number | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `primaryEmail` | string | Email address |
+|   ↳ `secondaryEmails` | array | Other email addresses |
+|   ↳ `workPhoneNumber` | string | Work phone number |
+|   ↳ `mobilePhoneNumber` | string | Mobile phone number |
+|   ↳ `departmentIds` | array | Department IDs |
+|   ↳ `reportingManagerId` | number | User ID of their manager |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `language` | string | Language code |
+|   ↳ `active` | boolean | Whether the account is active |
+|   ↳ `isAgent` | boolean | Whether they are also an agent |
+|   ↳ `hasLoggedIn` | boolean | Whether they have ever signed in |
+|   ↳ `customFields` | json | Custom field values by field name |
+
+</ReferenceDetails>
+
+### Freshservice Deactivate Requester
+
+Deactivate a requester. The requester stays on record with active set to false, and Reactivate Requester undoes it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requesterId` | string | Yes | Requester ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requesterId` | string | ID of the deactivated requester |
+
+</ReferenceDetails>
+
+### Freshservice Reactivate Requester
+
+Reactivate a deactivated requester.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requesterId` | string | Yes | Requester ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requester` | object | The reactivated requester |
+|   ↳ `id` | number | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `primaryEmail` | string | Email address |
+|   ↳ `secondaryEmails` | array | Other email addresses |
+|   ↳ `workPhoneNumber` | string | Work phone number |
+|   ↳ `mobilePhoneNumber` | string | Mobile phone number |
+|   ↳ `departmentIds` | array | Department IDs |
+|   ↳ `reportingManagerId` | number | User ID of their manager |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `language` | string | Language code |
+|   ↳ `active` | boolean | Whether the account is active |
+|   ↳ `isAgent` | boolean | Whether they are also an agent |
+|   ↳ `hasLoggedIn` | boolean | Whether they have ever signed in |
+|   ↳ `customFields` | json | Custom field values by field name |
+
+</ReferenceDetails>
+
+### Freshservice Convert Requester to Agent
+
+Turn a requester into an occasional agent with the SD Agent role and no group memberships, keeping the same user ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requesterId` | string | Yes | Requester ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `agent` | object | The person, now an occasional agent |
+|   ↳ `id` | number | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `email` | string | Email address |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `occasional` | boolean | Whether they are an occasional agent |
+|   ↳ `active` | boolean | Whether the account is active |
+|   ↳ `departmentIds` | array | Department IDs |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `memberOf` | array | IDs of groups they belong to |
+|   ↳ `observerOf` | array | IDs of groups they observe |
+|   ↳ `roles` | json | Roles \(role_id, assignment_scope, groups\) |
+|   ↳ `workPhoneNumber` | string | Work phone number |
+|   ↳ `mobilePhoneNumber` | string | Mobile phone number |
+|   ↳ `reportingManagerId` | number | User ID of their manager |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `hasLoggedIn` | boolean | Whether they have ever signed in |
+|   ↳ `lastLoginAt` | string | When they last signed in |
+|   ↳ `lastActiveAt` | string | When they were last active |
+
+</ReferenceDetails>
+
+### Freshservice Forget Requester
+
+Permanently delete a requester and every ticket they requested, such as for a data erasure request. This cannot be undone; Deactivate Requester keeps the record instead.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requesterId` | string | Yes | Requester ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requesterId` | string | ID of the deleted requester |
+
+</ReferenceDetails>
+
+### Freshservice List Agents
+
+List agents, or find them with a query. Queries return 30 per page and stop at page 40. Needs the Manage Agents permission.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | No | Only the agent with this email |
+| `active` | boolean | No | Only active \(true\) or deactivated \(false\) agents |
+| `state` | string | No | fulltime or occasional |
+| `query` | string | No | Filter query, such as email:'a@acme.com' or ~\[name\]:'ann' for starts-with |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `agents` | array | Agents on this page |
+|   ↳ `id` | number | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `email` | string | Email address |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `occasional` | boolean | Whether they are an occasional agent |
+|   ↳ `active` | boolean | Whether the account is active |
+|   ↳ `departmentIds` | array | Department IDs |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `memberOf` | array | IDs of groups they belong to |
+|   ↳ `observerOf` | array | IDs of groups they observe |
+|   ↳ `roles` | json | Roles \(role_id, assignment_scope, groups\) |
+|   ↳ `workPhoneNumber` | string | Work phone number |
+|   ↳ `mobilePhoneNumber` | string | Mobile phone number |
+|   ↳ `reportingManagerId` | number | User ID of their manager |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `hasLoggedIn` | boolean | Whether they have ever signed in |
+|   ↳ `lastLoginAt` | string | When they last signed in |
+|   ↳ `lastActiveAt` | string | When they were last active |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Get Agent
+
+Read an agent by user ID, including whether the account is active. Needs the Manage Agents permission.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `agentId` | string | Yes | User ID of the agent |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `agent` | object | The agent |
+|   ↳ `id` | number | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `email` | string | Email address |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `occasional` | boolean | Whether they are an occasional agent |
+|   ↳ `active` | boolean | Whether the account is active |
+|   ↳ `departmentIds` | array | Department IDs |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `memberOf` | array | IDs of groups they belong to |
+|   ↳ `observerOf` | array | IDs of groups they observe |
+|   ↳ `roles` | json | Roles \(role_id, assignment_scope, groups\) |
+|   ↳ `workPhoneNumber` | string | Work phone number |
+|   ↳ `mobilePhoneNumber` | string | Mobile phone number |
+|   ↳ `reportingManagerId` | number | User ID of their manager |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `hasLoggedIn` | boolean | Whether they have ever signed in |
+|   ↳ `lastLoginAt` | string | When they last signed in |
+|   ↳ `lastActiveAt` | string | When they were last active |
+
+</ReferenceDetails>
+
+### Freshservice Deactivate Agent
+
+Deactivate an agent. The agent stays on record with active set to false, and Reactivate Agent undoes it. Needs the Manage Agents permission.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `agentId` | string | Yes | User ID of the agent |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `agent` | object | The deactivated agent |
+|   ↳ `id` | number | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `email` | string | Email address |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `occasional` | boolean | Whether they are an occasional agent |
+|   ↳ `active` | boolean | Whether the account is active |
+|   ↳ `departmentIds` | array | Department IDs |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `memberOf` | array | IDs of groups they belong to |
+|   ↳ `observerOf` | array | IDs of groups they observe |
+|   ↳ `roles` | json | Roles \(role_id, assignment_scope, groups\) |
+|   ↳ `workPhoneNumber` | string | Work phone number |
+|   ↳ `mobilePhoneNumber` | string | Mobile phone number |
+|   ↳ `reportingManagerId` | number | User ID of their manager |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `hasLoggedIn` | boolean | Whether they have ever signed in |
+|   ↳ `lastLoginAt` | string | When they last signed in |
+|   ↳ `lastActiveAt` | string | When they were last active |
+
+</ReferenceDetails>
+
+### Freshservice Reactivate Agent
+
+Reactivate a deactivated agent. Needs the Manage Agents permission.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `agentId` | string | Yes | User ID of the agent |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `agent` | object | The reactivated agent |
+|   ↳ `id` | number | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `email` | string | Email address |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `occasional` | boolean | Whether they are an occasional agent |
+|   ↳ `active` | boolean | Whether the account is active |
+|   ↳ `departmentIds` | array | Department IDs |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `memberOf` | array | IDs of groups they belong to |
+|   ↳ `observerOf` | array | IDs of groups they observe |
+|   ↳ `roles` | json | Roles \(role_id, assignment_scope, groups\) |
+|   ↳ `workPhoneNumber` | string | Work phone number |
+|   ↳ `mobilePhoneNumber` | string | Mobile phone number |
+|   ↳ `reportingManagerId` | number | User ID of their manager |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `hasLoggedIn` | boolean | Whether they have ever signed in |
+|   ↳ `lastLoginAt` | string | When they last signed in |
+|   ↳ `lastActiveAt` | string | When they were last active |
+
+</ReferenceDetails>
+
+### Freshservice Convert Agent to Requester
+
+Turn an agent into a requester, keeping the same user ID. Needs the Manage Agents permission.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `agentId` | string | Yes | User ID of the agent |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requester` | object | The person, now a requester |
+|   ↳ `id` | number | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `primaryEmail` | string | Email address |
+|   ↳ `secondaryEmails` | array | Other email addresses |
+|   ↳ `workPhoneNumber` | string | Work phone number |
+|   ↳ `mobilePhoneNumber` | string | Mobile phone number |
+|   ↳ `departmentIds` | array | Department IDs |
+|   ↳ `reportingManagerId` | number | User ID of their manager |
+|   ↳ `locationId` | number | Location ID |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `language` | string | Language code |
+|   ↳ `active` | boolean | Whether the account is active |
+|   ↳ `isAgent` | boolean | Whether they are also an agent |
+|   ↳ `hasLoggedIn` | boolean | Whether they have ever signed in |
+|   ↳ `customFields` | json | Custom field values by field name |
+
+</ReferenceDetails>
+
+### Freshservice Forget Agent
+
+Permanently delete an agent and every ticket they requested, such as for a data erasure request. This cannot be undone; Deactivate Agent keeps the record instead. Needs the Manage Agents permission.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `agentId` | string | Yes | User ID of the agent |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `agentId` | string | User ID of the deleted agent |
+
+</ReferenceDetails>
+
+### Freshservice List Agent Groups
+
+List agent groups in a workspace.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `groups` | array | Agent groups on this page |
+|   ↳ `id` | number | Group ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `members` | array | User IDs of members |
+|   ↳ `observers` | array | User IDs of observers |
+|   ↳ `leaders` | array | User IDs of leaders |
+|   ↳ `restricted` | boolean | Whether the group is restricted |
+|   ↳ `escalateTo` | number | User ID escalated to when unassigned |
+|   ↳ `unassignedFor` | string | How long before escalation |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice List Requester Groups
+
+List requester groups.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requesterGroups` | array | Requester groups on this page |
+|   ↳ `id` | number | Requester group ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `type` | string | manual or rule_based |
+|   ↳ `workspaceId` | number | Workspace ID |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice List Requester Group Members
+
+List the members of a requester group.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requesterGroupId` | string | Yes | Requester group ID |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `members` | array | Members on this page |
+|   ↳ `id` | number | User ID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `email` | string | Email address |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Add Requester to Group
+
+Add a requester to a manual requester group.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requesterGroupId` | string | Yes | Requester group ID |
+| `requesterId` | string | Yes | Requester ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requesterId` | string | ID of the requester |
+
+</ReferenceDetails>
+
+### Freshservice Remove Requester from Group
+
+Remove a requester from a requester group.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requesterGroupId` | string | Yes | Requester group ID |
+| `requesterId` | string | Yes | Requester ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requesterId` | string | ID of the requester |
+
+</ReferenceDetails>
+
+### Freshservice List Departments
+
+List departments.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workspaceId` | number | No | Workspace ID; for MSP accounts, the client |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `departments` | array | Departments on this page |
+|   ↳ `id` | number | Department ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `headUserId` | number | User ID of the head |
+|   ↳ `primeUserId` | number | User ID of the prime user |
+|   ↳ `domains` | array | Email domains |
+|   ↳ `customFields` | json | Custom field values by field name |
+|   ↳ `workspaceId` | number | Workspace ID |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice List Locations
+
+List locations.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `locations` | array | Locations on this page |
+|   ↳ `id` | number | Location ID |
+|   ↳ `name` | string | Name |
+|   ↳ `parentLocationId` | number | Parent location ID |
+|   ↳ `primaryContactId` | number | User ID of the main contact |
+|   ↳ `address` | json | Address \(line1, line2, city, state, country, zipcode\) |
+|   ↳ `workspaceId` | number | Workspace ID |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice List Workspaces
+
+List workspaces, and find the primary one.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `workspaces` | array | Workspaces |
+|   ↳ `id` | number | Workspace ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `primary` | boolean | Whether it is the primary workspace |
+|   ↳ `restricted` | boolean | Whether it is restricted |
+|   ↳ `state` | string | active or inactive |
+|   ↳ `templateName` | string | Template, such as it or hr |
+|   ↳ `type` | string | workspace or client |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Search Articles
+
+Search published solution articles.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `searchTerm` | string | Yes | Words to search for |
+| `userEmail` | string | No | Search as this user; the API key must be allowed to act for them |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `articles` | array | Articles on this page |
+|   ↳ `id` | number | Article ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Content as HTML |
+|   ↳ `descriptionText` | string | Content as plain text |
+|   ↳ `status` | number | 1 draft, 2 published |
+|   ↳ `articleType` | number | 1 permanent, 2 workaround |
+|   ↳ `approvalStatus` | number | 0 requested, 1 approved, 2 rejected |
+|   ↳ `folderId` | number | Folder ID |
+|   ↳ `categoryId` | number | Category ID |
+|   ↳ `tags` | array | Tags |
+|   ↳ `keywords` | array | Keywords |
+|   ↳ `url` | string | External link, for an article that points elsewhere |
+|   ↳ `views` | number | Number of views |
+|   ↳ `thumbsUp` | number | Upvotes |
+|   ↳ `thumbsDown` | number | Downvotes |
+|   ↳ `reviewDate` | string | When to review it next |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `createdAt` | string | When it was written |
+|   ↳ `updatedAt` | string | When it was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Get Article
+
+Read a solution article.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `articleId` | string | Yes | Article ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `article` | object | The article |
+|   ↳ `id` | number | Article ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Content as HTML |
+|   ↳ `descriptionText` | string | Content as plain text |
+|   ↳ `status` | number | 1 draft, 2 published |
+|   ↳ `articleType` | number | 1 permanent, 2 workaround |
+|   ↳ `approvalStatus` | number | 0 requested, 1 approved, 2 rejected |
+|   ↳ `folderId` | number | Folder ID |
+|   ↳ `categoryId` | number | Category ID |
+|   ↳ `tags` | array | Tags |
+|   ↳ `keywords` | array | Keywords |
+|   ↳ `url` | string | External link, for an article that points elsewhere |
+|   ↳ `views` | number | Number of views |
+|   ↳ `thumbsUp` | number | Upvotes |
+|   ↳ `thumbsDown` | number | Downvotes |
+|   ↳ `reviewDate` | string | When to review it next |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `createdAt` | string | When it was written |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice List Solution Categories
+
+List solution categories.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workspaceId` | number | No | Workspace ID; the primary workspace when omitted |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `categories` | array | Categories |
+|   ↳ `id` | number | Category ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `position` | number | Position |
+|   ↳ `defaultCategory` | boolean | Whether it is the default category |
+|   ↳ `workspaceId` | number | Workspace ID |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice List Solution Folders
+
+List solution folders.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `categoryId` | string | No | Only folders in this category |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `folders` | array | Folders on this page |
+|   ↳ `id` | number | Folder ID |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description |
+|   ↳ `categoryId` | number | Category ID |
+|   ↳ `position` | number | Position |
+|   ↳ `visibility` | number | Who can see it |
+|   ↳ `defaultFolder` | boolean | Whether it is the default folder |
+|   ↳ `workspaceId` | number | Workspace ID |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice List Articles
+
+List the articles in a solution folder.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `folderId` | string | Yes | Folder ID |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `articles` | array | Articles on this page |
+|   ↳ `id` | number | Article ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Content as HTML |
+|   ↳ `descriptionText` | string | Content as plain text |
+|   ↳ `status` | number | 1 draft, 2 published |
+|   ↳ `articleType` | number | 1 permanent, 2 workaround |
+|   ↳ `approvalStatus` | number | 0 requested, 1 approved, 2 rejected |
+|   ↳ `folderId` | number | Folder ID |
+|   ↳ `categoryId` | number | Category ID |
+|   ↳ `tags` | array | Tags |
+|   ↳ `keywords` | array | Keywords |
+|   ↳ `url` | string | External link, for an article that points elsewhere |
+|   ↳ `views` | number | Number of views |
+|   ↳ `thumbsUp` | number | Upvotes |
+|   ↳ `thumbsDown` | number | Downvotes |
+|   ↳ `reviewDate` | string | When to review it next |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `createdAt` | string | When it was written |
+|   ↳ `updatedAt` | string | When it was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice Create Article
+
+Write a solution article.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `title` | string | Yes | Title |
+| `description` | string | Yes | Content as HTML |
+| `folderId` | string | Yes | Folder ID |
+| `status` | number | No | 1 draft, 2 published |
+| `articleType` | number | No | 1 permanent, 2 workaround |
+| `tags` | string | No | Comma-separated tags |
+| `keywords` | string | No | Comma-separated keywords |
+| `reviewDate` | string | No | When to review it next \(YYYY-MM-DD\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `article` | object | The article |
+|   ↳ `id` | number | Article ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Content as HTML |
+|   ↳ `descriptionText` | string | Content as plain text |
+|   ↳ `status` | number | 1 draft, 2 published |
+|   ↳ `articleType` | number | 1 permanent, 2 workaround |
+|   ↳ `approvalStatus` | number | 0 requested, 1 approved, 2 rejected |
+|   ↳ `folderId` | number | Folder ID |
+|   ↳ `categoryId` | number | Category ID |
+|   ↳ `tags` | array | Tags |
+|   ↳ `keywords` | array | Keywords |
+|   ↳ `url` | string | External link, for an article that points elsewhere |
+|   ↳ `views` | number | Number of views |
+|   ↳ `thumbsUp` | number | Upvotes |
+|   ↳ `thumbsDown` | number | Downvotes |
+|   ↳ `reviewDate` | string | When to review it next |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `createdAt` | string | When it was written |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice Update Article
+
+Change a solution article, or publish it by setting status to 2.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `articleId` | string | Yes | Article ID |
+| `title` | string | No | Title |
+| `description` | string | No | Content as HTML |
+| `folderId` | string | No | Folder ID |
+| `status` | number | No | 1 draft, 2 published |
+| `articleType` | number | No | 1 permanent, 2 workaround |
+| `tags` | string | No | Comma-separated tags |
+| `keywords` | string | No | Comma-separated keywords |
+| `reviewDate` | string | No | When to review it next \(YYYY-MM-DD\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `article` | object | The article |
+|   ↳ `id` | number | Article ID |
+|   ↳ `title` | string | Title |
+|   ↳ `description` | string | Content as HTML |
+|   ↳ `descriptionText` | string | Content as plain text |
+|   ↳ `status` | number | 1 draft, 2 published |
+|   ↳ `articleType` | number | 1 permanent, 2 workaround |
+|   ↳ `approvalStatus` | number | 0 requested, 1 approved, 2 rejected |
+|   ↳ `folderId` | number | Folder ID |
+|   ↳ `categoryId` | number | Category ID |
+|   ↳ `tags` | array | Tags |
+|   ↳ `keywords` | array | Keywords |
+|   ↳ `url` | string | External link, for an article that points elsewhere |
+|   ↳ `views` | number | Number of views |
+|   ↳ `thumbsUp` | number | Upvotes |
+|   ↳ `thumbsDown` | number | Downvotes |
+|   ↳ `reviewDate` | string | When to review it next |
+|   ↳ `workspaceId` | number | Workspace ID |
+|   ↳ `createdAt` | string | When it was written |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice Get Lifecycle Form
+
+Read the fields an onboarding or offboarding request takes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requestType` | string | No | onboarding \(default\) or offboarding |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fields` | array | Form fields |
+|   ↳ `name` | string | Field name to use in Create Lifecycle Request |
+|   ↳ `label` | string | Label |
+|   ↳ `fieldType` | string | Field type |
+|   ↳ `required` | boolean | Whether it must be filled |
+|   ↳ `placeholder` | string | Placeholder |
+|   ↳ `position` | number | Position on the form |
+|   ↳ `dataSource` | number | For lookups: 1 locations, 2 requesters, 3 agents, 4 assets, 5 all users, 6 departments |
+|   ↳ `choices` | json | Allowed values |
+
+</ReferenceDetails>
+
+### Freshservice Create Lifecycle Request
+
+Raise an onboarding or offboarding request.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requestType` | string | No | onboarding \(default\) or offboarding |
+| `fields` | json | Yes | Form values by field name, from Get Lifecycle Form |
+| `initiatorId` | number | No | User ID to raise it for; the API key must belong to an admin |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `request` | object | The request |
+|   ↳ `id` | number | Request ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `status` | number | 1 awaiting information, 2 cancelled, 3 in progress |
+|   ↳ `ticketId` | number | ID of its ticket, once raised |
+|   ↳ `fields` | json | Form values by field name |
+|   ↳ `actors` | json | People who must respond, by role |
+|   ↳ `lookupValues` | json | Details of looked-up records |
+|   ↳ `createdAt` | string | When it was raised |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice Get Lifecycle Request
+
+Read an onboarding or offboarding request.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requestType` | string | No | onboarding \(default\) or offboarding |
+| `requestId` | string | Yes | Request ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `request` | object | The request |
+|   ↳ `id` | number | Request ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `status` | number | 1 awaiting information, 2 cancelled, 3 in progress |
+|   ↳ `ticketId` | number | ID of its ticket, once raised |
+|   ↳ `fields` | json | Form values by field name |
+|   ↳ `actors` | json | People who must respond, by role |
+|   ↳ `lookupValues` | json | Details of looked-up records |
+|   ↳ `createdAt` | string | When it was raised |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+### Freshservice List Lifecycle Requests
+
+List onboarding or offboarding requests.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requestType` | string | No | onboarding \(default\) or offboarding |
+| `page` | number | No | Page number, starting at 1. Pass nextPage from the previous call to continue |
+| `perPage` | number | No | Results per page, from 1 to 100 \(default 30\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requests` | array | Requests |
+|   ↳ `id` | number | Request ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `status` | number | 1 awaiting information, 2 cancelled, 3 in progress |
+|   ↳ `ticketId` | number | ID of its ticket, once raised |
+|   ↳ `fields` | json | Form values by field name |
+|   ↳ `actors` | json | People who must respond, by role |
+|   ↳ `lookupValues` | json | Details of looked-up records |
+|   ↳ `createdAt` | string | When it was raised |
+|   ↳ `updatedAt` | string | When it was last updated |
+| `nextPage` | number | Page to ask for next, or null on the last page |
+
+</ReferenceDetails>
+
+### Freshservice List Lifecycle Tickets
+
+List the tickets of an onboarding or offboarding request.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requestType` | string | No | onboarding \(default\) or offboarding |
+| `requestId` | string | Yes | Request ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tickets` | array | Tickets of the request |
+|   ↳ `id` | number | Ticket ID |
+|   ↳ `subject` | string | Subject |
+|   ↳ `status` | number | 2 open, 3 pending, 4 resolved, 5 closed |
+|   ↳ `responderEmail` | string | Email of the assigned agent |
+|   ↳ `predecessorTicketId` | number | Ticket that must finish first |
+|   ↳ `successorTicketIds` | array | Tickets that follow |
+|   ↳ `createdAt` | string | When it was raised |
+|   ↳ `updatedAt` | string | When it was last updated |
+
+</ReferenceDetails>
+
+
+
+## Triggers
+
+A trigger starts a workflow when a supported event occurs in this service.
+
+### Freshservice Webhook
+
+Start a workflow from a Freshservice Workflow Automator rule
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | Yes | Freshservice sends this as the API key of the Web Request node. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `event` | string | Event name from the request body |
+| `module` | string | Record type from the request body, such as ticket |
+| `recordId` | string | Record ID to pass to Freshservice operations, such as 12 |
+| `displayId` | string | Record ID as Freshservice sent it, such as INC-12 |
+| `payload` | json | Everything in the request body |
+
+</ReferenceDetails>
+

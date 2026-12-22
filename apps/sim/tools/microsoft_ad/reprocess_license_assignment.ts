@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdReprocessLicenseAssignmentParams,
   MicrosoftAdReprocessLicenseAssignmentResponse,
@@ -38,7 +39,9 @@ export const reprocessLicenseAssignmentTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/reprocessLicenseAssignment`
+      return microsoftGraphUrl(
+        `/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/reprocessLicenseAssignment`
+      )
     },
     method: 'POST',
     headers: (params) => ({

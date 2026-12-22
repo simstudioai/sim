@@ -55,6 +55,11 @@ Scrape a web page with Browserless. It tries a plain fetch first and moves to a 
 | `summary` | string | Summary of the page |
 | `screenshot` | string | Base64 screenshot when the screenshot format was requested |
 | `metadata` | object | Page metadata |
+|   ↳ `title` | string | Page title |
+|   ↳ `description` | string | Meta description |
+|   ↳ `language` | string | Page language |
+|   ↳ `sourceURL` | string | URL that was fetched |
+|   ↳ `statusCode` | number | HTTP status of the page |
 | `message` | string | Message from Browserless, if any |
 | `failureReason` | string | Why the scrape failed, when it did |
 | `retryable` | boolean | Whether retrying the scrape may succeed |
@@ -90,8 +95,38 @@ Search the web with Browserless and get ranked results from the web, news, or im
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `web` | array | Web results |
+|   ↳ `title` | string | Result title |
+|   ↳ `url` | string | Result URL |
+|   ↳ `description` | string | Result snippet |
+|   ↳ `position` | number | Rank in the results |
+|   ↳ `date` | string | Publish date, for news results |
+|   ↳ `imageUrl` | string | Image URL, for image results |
+|   ↳ `markdown` | string | Page content as markdown, when scraping was requested |
+|   ↳ `html` | string | Page HTML, when scraping was requested |
+|   ↳ `links` | array | Links on the page, when scraping was requested |
+|   ↳ `screenshot` | string | Base64 screenshot of the result page, when the screenshot format was requested |
 | `news` | array | News results |
+|   ↳ `title` | string | Result title |
+|   ↳ `url` | string | Result URL |
+|   ↳ `description` | string | Result snippet |
+|   ↳ `position` | number | Rank in the results |
+|   ↳ `date` | string | Publish date, for news results |
+|   ↳ `imageUrl` | string | Image URL, for image results |
+|   ↳ `markdown` | string | Page content as markdown, when scraping was requested |
+|   ↳ `html` | string | Page HTML, when scraping was requested |
+|   ↳ `links` | array | Links on the page, when scraping was requested |
+|   ↳ `screenshot` | string | Base64 screenshot of the result page, when the screenshot format was requested |
 | `images` | array | Image results |
+|   ↳ `title` | string | Result title |
+|   ↳ `url` | string | Result URL |
+|   ↳ `description` | string | Result snippet |
+|   ↳ `position` | number | Rank in the results |
+|   ↳ `date` | string | Publish date, for news results |
+|   ↳ `imageUrl` | string | Image URL, for image results |
+|   ↳ `markdown` | string | Page content as markdown, when scraping was requested |
+|   ↳ `html` | string | Page HTML, when scraping was requested |
+|   ↳ `links` | array | Links on the page, when scraping was requested |
+|   ↳ `screenshot` | string | Base64 screenshot of the result page, when the screenshot format was requested |
 | `totalResults` | number | Number of results returned |
 | `errorCode` | string | no_results when nothing matched, otherwise empty |
 
@@ -217,6 +252,13 @@ List recent Browserless crawls with their status and page counts.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `crawls` | array | Crawls, newest first |
+|   ↳ `id` | string | Crawl ID |
+|   ↳ `url` | string | Starting URL |
+|   ↳ `status` | string | Crawl status: in-progress, completed, failed, or cancelled |
+|   ↳ `total` | number | Pages found so far |
+|   ↳ `completed` | number | Pages scraped so far |
+|   ↳ `createdAt` | string | When the crawl started |
+|   ↳ `completedAt` | string | When the crawl finished |
 | `nextCursor` | string | Cursor for the next page; empty when there are no more |
 
 </ReferenceDetails>

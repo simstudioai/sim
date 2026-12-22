@@ -34,6 +34,12 @@ export class ConnectorSourceError extends Error {
   }
 }
 
+/**
+ * A source over a fixed size limit. Retrying or reconnecting cannot help, so the sync engines show
+ * the message as written and unschedule the connector instead of counting toward auto-disable.
+ */
+export class ConnectorSyncCapacityError extends Error {}
+
 /** Keeps directory failures distinct from document-content failures through cause wrapping. */
 export class ConnectorDirectoryError extends Error {}
 

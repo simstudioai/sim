@@ -6,6 +6,7 @@ import { env, envNumber } from '@/lib/core/config/env'
 import type { ConversationUsageTotal } from '@/lib/memory/conversation-types'
 import { filterModelSafeWorkspaceFileAttachments } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { appendUnavailableAttachmentNotice } from '@/lib/uploads/utils/model-input'
+import { resolveFallbackTuning } from '@/lib/workflows/blocks/fallback-models'
 import type { StreamingExecution } from '@/executor/types'
 import {
   continuePendingConversationCalls,
@@ -37,7 +38,12 @@ import {
   type ProviderFileRemoval,
   uploadLargeFilesToProvider,
 } from '@/providers/file-attachments.server'
-import { isEvaluationModel, isKnownModelId, supportsTemperature } from '@/providers/models'
+import {
+  getModelSuccessor,
+  isEvaluationModel,
+  isKnownModelId,
+  supportsTemperature,
+} from '@/providers/models'
 import { getProviderExecutor } from '@/providers/registry'
 import {
   addSettledCost,
@@ -48,6 +54,7 @@ import {
   type ProviderRuntimeContext,
   runWithProviderRuntimeContext,
 } from '@/providers/runtime-context'
+import { isStreamingExecution } from '@/providers/streaming-execution'
 import {
   assignProviderToolIdentities,
   projectProviderResponseToolIdentities,
@@ -99,7 +106,11 @@ function addPriorConversationUsage(
 }
 
 async function prepareProviderFileAttachments(request: ProviderRequest): Promise<ProviderRequest> {
-  const attachments = (request.messages ?? []).flatMap((message) => message.files ?? [])
+  const evaluationFiles = request.evaluation?.files ?? []
+  const attachments = [
+    ...(request.messages ?? []).flatMap((message) => message.files ?? []),
+    ...evaluationFiles,
+  ]
   if (attachments.length === 0) return request
 
   let safeAttachments: typeof attachments
@@ -118,6 +129,11 @@ async function prepareProviderFileAttachments(request: ProviderRequest): Promise
 
   if (safeAttachments.length === attachments.length) return request
   const safe = new Set(safeAttachments)
+  // A decision has no message to carry a notice, and an answer about some of its files is wrong.
+  const withheld = evaluationFiles.find((file) => !safe.has(file))
+  if (withheld) {
+    throw new Error(`File "${withheld.name}" could not be verified for model use`)
+  }
   logger.warn('Omitting model attachments with unsafe secret provenance', {
     attachmentCount: attachments.length,
     omittedCount: attachments.length - safeAttachments.length,
@@ -204,8 +220,34 @@ function sanitizeRequest(request: ProviderRequest): ProviderRequest {
   return sanitizedRequest
 }
 
-function isStreamingExecution(response: any): response is StreamingExecution {
-  return response && typeof response === 'object' && 'stream' in response && 'execution' in response
+/**
+ * Points a request for a retired model at the successor its catalog entry names, so a
+ * workflow pinned to it keeps running. The request's tuning carries over the way it does
+ * to a fallback model: kept where the successor accepts it, left to the provider default
+ * where it does not, and temperature and max tokens clamped to the successor's caps.
+ * Everything after this — key resolution, pricing, the response's `model` — sees the
+ * successor.
+ */
+function retargetRetiredModel(request: ProviderRequest): ProviderRequest {
+  const successor = getModelSuccessor(request.model)
+  if (!successor) return request
+  const { adjustments, ...tuning } = resolveFallbackTuning(
+    { model: successor },
+    request.model,
+    request
+  )
+  logger.info('Retired model runs on its successor', {
+    retiredModel: request.model,
+    model: successor,
+    adjustments,
+  })
+  return {
+    ...request,
+    ...tuning,
+    temperature: tuning.temperature === undefined ? undefined : Number(tuning.temperature),
+    maxTokens: tuning.maxTokens === undefined ? undefined : Number(tuning.maxTokens),
+    model: successor,
+  }
 }
 
 function isReadableStream(response: any): response is ReadableStream {
@@ -241,9 +283,10 @@ function applyStreamingCostPolicy(
 
 export async function executeProviderRequest(
   providerId: string,
-  request: ProviderRequest,
+  requested: ProviderRequest,
   runtimeContext?: ProviderRuntimeContext
 ): Promise<ProviderResponse | ReadableStream | StreamingExecution> {
+  const request = retargetRetiredModel(requested)
   const provider = await getProviderExecutor(providerId as ProviderId)
   if (!provider) {
     throw new Error(`Provider not found: ${providerId}`)
@@ -510,7 +553,12 @@ export async function executeProviderRequest(
     return response
   }
 
-  const costPolicy = resolveModelCostPolicy(response.model, isBYOK)
+  /**
+   * Billed by the model the run asked for, as streamed runs are. The returned name can differ: a
+   * vendor answers an alias with a version the catalog may not list yet, and Vertex answers with
+   * the bare Gemini id, which Sim hosts.
+   */
+  const costPolicy = resolveModelCostPolicy(sanitizedRequest.model, isBYOK)
   projectProviderResponseToolIdentities(response, toolIdentities)
 
   if (response.tokens) {
@@ -528,7 +576,9 @@ export async function executeProviderRequest(
      */
     response.cost = response.cost
       ? (applyModelCostPolicy(withoutToolCost(response.cost), costPolicy) as typeof response.cost)
-      : calculateBillableModelCost(response.model, promptTokens, completionTokens, { isBYOK })
+      : calculateBillableModelCost(sanitizedRequest.model, promptTokens, completionTokens, {
+          isBYOK,
+        })
 
     if (!costPolicy.billable) {
       logger.info(

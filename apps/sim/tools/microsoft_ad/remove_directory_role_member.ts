@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdRemoveDirectoryRoleMemberParams,
   MicrosoftAdRemoveDirectoryRoleMemberResponse,
@@ -46,7 +47,9 @@ export const removeDirectoryRoleMemberTool: ToolConfig<
       const memberId = params.memberId?.trim()
       if (!directoryRoleId) throw new Error('Directory role ID is required')
       if (!memberId) throw new Error('Member ID is required')
-      return `https://graph.microsoft.com/v1.0/directoryRoles/${safeUrlPathSegment(directoryRoleId, 'directoryRoleId')}/members/${safeUrlPathSegment(memberId, 'memberId')}/$ref`
+      return microsoftGraphUrl(
+        `/v1.0/directoryRoles/${safeUrlPathSegment(directoryRoleId, 'directoryRoleId')}/members/${safeUrlPathSegment(memberId, 'memberId')}/$ref`
+      )
     },
     method: 'DELETE',
     headers: (params) => ({

@@ -109,6 +109,7 @@ import {
   SELECTOR_TYPES_HYDRATION_REQUIRED,
   type SubBlockConfig,
 } from '@/blocks/types'
+import { BlockType } from '@/executor/constants'
 import { useKnowledgeBase } from '@/hooks/kb/use-knowledge'
 import { useCustomTools } from '@/hooks/queries/custom-tools'
 import { useDeployWorkflow } from '@/hooks/queries/deployments'
@@ -123,7 +124,8 @@ import { useWorkflowMap } from '@/hooks/queries/workflows'
 import { usePostHog } from '@/hooks/use-posthog'
 import { useReactiveConditions } from '@/hooks/use-reactive-conditions'
 import { useSelectorDisplayName } from '@/hooks/use-selector-display-name'
-import { getModelSunsetStatus } from '@/providers/models'
+import { getModelSuccessor, getModelSunsetStatus } from '@/providers/models'
+import { getPiModelSuccessor } from '@/providers/pi-successor'
 import { useIsCurrentWorkflowExecuting } from '@/stores/execution'
 import { usePanelEditorStore, usePanelStore } from '@/stores/panel'
 import { useVariablesStore } from '@/stores/variables/store'
@@ -252,6 +254,16 @@ function getBlockSunset(
   if (typeof model === 'string') {
     const modelStatus = getModelSunsetStatus(model)
     if (modelStatus === 'deprecated') {
+      const successor =
+        config.type === BlockType.PI ? getPiModelSuccessor(model) : getModelSuccessor(model)
+      if (successor) {
+        return {
+          status: 'deprecated',
+          kind: 'model',
+          tooltip: `${model} was retired and now runs on ${successor}. Click to switch models`,
+          prompt: `The "${name}" block uses "${model}", which the provider has retired; it now runs on "${successor}" instead. Switch the block to "${successor}" or another current equivalent model.`,
+        }
+      }
       return {
         status: 'deprecated',
         kind: 'model',
@@ -1202,7 +1214,7 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       <>
         {chipBlocks.map((subBlock, index) => (
           <Fragment key={`statement-${subBlock.id}`}>
-            {index > 0 && <span className='shrink-0 text-[var(--text-muted)] text-sm'>·</span>}
+            {index > 0 && <span className='shrink-0 text-sm text-[var(--text-muted)]'>·</span>}
             <SubBlockRow
               title={getCanvasRowTitle(subBlock)}
               value={getDisplayValue(subBlockState[subBlock.id]?.value)}

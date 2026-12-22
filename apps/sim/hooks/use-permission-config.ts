@@ -15,12 +15,14 @@ import {
   type PermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
 import { createModelAccessGate } from '@/lib/permission-groups/model-access'
+import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import {
   type IntegrationAccessPolicyState,
   useIntegrationAccessPolicy,
 } from '@/hooks/use-integration-access'
+import { isGenericWebhookTrigger } from '@/triggers/constants'
 
 export interface PermissionConfigResult {
   config: PermissionGroupConfig
@@ -29,6 +31,12 @@ export interface PermissionConfigResult {
   isPermissionReady: boolean
   refetchPermissionConfig: ReturnType<typeof useUserPermissionConfig>['refetch']
   isInPermissionGroup: boolean
+  /**
+   * The blocks the viewer may add: integrations the group allows, without the
+   * Generic Webhook trigger when the group withholds webhook triggers. For the
+   * add surfaces only (toolbar, search, tool pickers), never blocks already on
+   * the canvas.
+   */
   filterBlocks: <T extends { type: string }>(blocks: T[]) => T[]
   /**
    * Whether the viewer may use a capability, decided by the rule the server
@@ -37,9 +45,8 @@ export interface PermissionConfigResult {
    * loads, like the other predicates here.
    */
   isCapabilityAllowed: IsCapabilityAllowed
+  /** Whether the group allows a chat model provider or a vendor of other models, such as Cohere. */
   isModelProviderAllowed: (providerId: string) => boolean
-  /** Whether the group allows any knowledge base connector, for an entry point that lists them. */
-  hasAllowedKnowledgeConnector: boolean
   /**
    * Whether a block's integration access is `available`. Fails open while the
    * policies load, as the workflow toolbar and tool pickers always have; a
@@ -56,6 +63,13 @@ export interface PermissionConfigResult {
   isModelUsable: (model: string) => boolean
   isToolAllowed: (toolId: string) => boolean
   isInvitationsDisabled: boolean
+  /**
+   * Whether inviting people to this workspace is withheld: only when no invitation could succeed.
+   * Where the viewer's group requires approval, invitations become requests, except that an
+   * organization owner or admin adds existing members directly; their inviting anyone else still
+   * depends on `invitations.send`, checked per address.
+   */
+  isWorkspaceInvitationsDisabled: boolean
   isPublicApiDisabled: boolean
   integrationAvailability: ReadonlyMap<string, IntegrationAvailabilityResponse>
   oauthServiceAvailability: ReadonlyMap<string, boolean>
@@ -136,24 +150,37 @@ export function usePermissionConfig(): PermissionConfigResult {
     [config.deniedTools]
   )
 
-  const filterBlocks = useMemo(() => {
-    return <T extends { type: string }>(blocks: T[]): T[] => {
-      return blocks.filter((block) => isBlockAllowed(block.type))
-    }
-  }, [isBlockAllowed])
-
   const isCapabilityAllowed = useMemo(() => createCapabilityGate(config), [config])
 
-  const isModelProviderAllowed = useMemo(
-    () => (providerId: string) => !allowlistDenies(config.allowedModelProviders, providerId),
-    [config.allowedModelProviders]
-  )
+  const filterBlocks = useMemo(() => {
+    const webhookTriggersWithheld = !isCapabilityAllowed('triggers.webhook')
+    return <T extends { type: string }>(blocks: T[]): T[] =>
+      blocks.filter(
+        (block) =>
+          isBlockAllowed(block.type) &&
+          !(webhookTriggersWithheld && isGenericWebhookTrigger({ triggerId: block.type }))
+      )
+  }, [isBlockAllowed, isCapabilityAllowed])
 
-  const hasAllowedKnowledgeConnector =
-    isCapabilityAllowed('knowledge.use') && config.allowedKnowledgeConnectors?.length !== 0
+  const isModelProviderAllowed = useMemo(
+    () => (providerId: string) => {
+      const vendor = asModelVendorId(providerId)
+      return vendor
+        ? !config.deniedModelVendors.includes(vendor)
+        : !allowlistDenies(config.allowedModelProviders, providerId)
+    },
+    [config.allowedModelProviders, config.deniedModelVendors]
+  )
 
   const isInvitationsDisabled =
     Boolean(deployment.invitationsDisabled) || !isCapabilityAllowed('invitations.send')
+  const invitationApproval = permissionData?.invitationApproval
+  const isWorkspaceInvitationsDisabled =
+    Boolean(deployment.invitationsDisabled) ||
+    invitationApproval === 'unavailable' ||
+    (invitationApproval === 'none'
+      ? !isCapabilityAllowed('invitations.send')
+      : !isCapabilityAllowed('invitations.workspace'))
   const isPublicApiDisabled =
     Boolean(deployment.publicApiDisabled) || !isCapabilityAllowed('public_api.use')
 
@@ -173,12 +200,12 @@ export function usePermissionConfig(): PermissionConfigResult {
       filterBlocks,
       isCapabilityAllowed,
       isModelProviderAllowed,
-      hasAllowedKnowledgeConnector,
       isBlockAllowed,
       isBlockRequestable,
       isModelUsable,
       isToolAllowed,
       isInvitationsDisabled,
+      isWorkspaceInvitationsDisabled,
       isPublicApiDisabled,
       integrationAvailability: policy.availability,
       oauthServiceAvailability,
@@ -198,12 +225,12 @@ export function usePermissionConfig(): PermissionConfigResult {
       filterBlocks,
       isCapabilityAllowed,
       isModelProviderAllowed,
-      hasAllowedKnowledgeConnector,
       isBlockAllowed,
       isBlockRequestable,
       isModelUsable,
       isToolAllowed,
       isInvitationsDisabled,
+      isWorkspaceInvitationsDisabled,
       isPublicApiDisabled,
       policy.availability,
       oauthServiceAvailability,

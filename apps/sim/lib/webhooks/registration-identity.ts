@@ -1,5 +1,5 @@
-import { sha256Hex } from '@sim/security/hash'
 import { isPlainRecord } from '@sim/utils/object'
+import { type StoredDigest, storedDigest } from '@/lib/core/security/keyed-digest'
 
 export interface DesiredWebhookRegistrationIdentity {
   provider: string
@@ -76,24 +76,31 @@ function canonicalize(value: unknown, ancestors: Set<object>): CanonicalValue {
   )
 }
 
+function canonicalIdentityText(identity: DesiredWebhookRegistrationIdentity): string {
+  return JSON.stringify(
+    canonicalize(
+      {
+        provider: identity.provider,
+        path: normalizeWebhookRegistrationPath(identity.path),
+        routingKey: identity.routingKey,
+        desiredConfig: identity.desiredConfig,
+      },
+      new Set()
+    )
+  )
+}
+
 /**
- * Returns a deterministic fingerprint for a desired webhook registration.
+ * Returns a deterministic fingerprint for a desired webhook registration, in the form to store
+ * (`storedDigest`: keyed under a usable `ENCRYPTION_KEY`, since the config it covers holds the
+ * trigger's secrets) and the unkeyed form older rows store, which reconciliation also accepts as a
+ * match so an unchanged trigger is never re-registered.
  *
  * The caller must pass the explicit user-controlled config projection built from the trigger,
  * never a persisted providerConfig row that may contain mutable provider or polling state.
  */
 export function fingerprintDesiredWebhookRegistration(
   identity: DesiredWebhookRegistrationIdentity
-): string {
-  const canonicalIdentity = canonicalize(
-    {
-      provider: identity.provider,
-      path: normalizeWebhookRegistrationPath(identity.path),
-      routingKey: identity.routingKey,
-      desiredConfig: identity.desiredConfig,
-    },
-    new Set()
-  )
-
-  return sha256Hex(JSON.stringify(canonicalIdentity))
+): StoredDigest {
+  return storedDigest(canonicalIdentityText(identity), 'webhook-registration')
 }

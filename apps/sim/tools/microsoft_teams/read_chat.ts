@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import {
   AttachmentDownloadBudget,
   rethrowAttachmentDownloadError,
@@ -69,7 +70,9 @@ export const readChatTool: ToolConfig<MicrosoftTeamsToolParams, MicrosoftTeamsRe
       const chatId = safeUrlPathSegment(params.chatId ?? '', 'Chat ID')
       const pageToken = params.pageToken?.trim()
       const skipToken = pageToken ? `&$skiptoken=${encodeURIComponent(pageToken)}` : ''
-      return `https://graph.microsoft.com/v1.0/chats/${chatId}/messages?$top=${resolvePageSize(params.top)}&$orderby=createdDateTime desc${skipToken}`
+      return microsoftGraphUrl(
+        `/v1.0/chats/${chatId}/messages?$top=${resolvePageSize(params.top)}&$orderby=createdDateTime desc${skipToken}`
+      )
     },
     method: 'GET',
     headers: (params) => {

@@ -1,3 +1,4 @@
+import daytonaSdkManifest from '@daytona/sdk/package.json'
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http'
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
@@ -227,13 +228,21 @@ export default defineConfig({
       createLogger('TriggerInit').error('Could not distrust compromised CA roots', tlsTrust)
     }
     markInsideTriggerRun()
-    const { reportAccountTokenSealing } = await import('@sim/db/sealed-text')
-    reportAccountTokenSealing()
+    const { reportSecretSealing } = await import('@sim/db/sealed-text')
+    reportSecretSealing()
     const { prepareTriggerAttempt } = await import('./lib/core/config/trigger-attempt')
     await prepareTriggerAttempt()
   },
   ...(grafanaTelemetry ? { telemetry: grafanaTelemetry } : {}),
   build: {
+    /**
+     * Every native or WebAssembly package the bundle reaches is listed in `external` instead.
+     * Auto-detection runs a JavaScript module resolution for every bare import on esbuild's
+     * single plugin thread, which took about five of the deploy's seven minutes; with it off and
+     * the two packages it found added below, the bundle is byte-identical. A new native or
+     * WebAssembly dependency of a task must be added here: bundled, it can fail at run time.
+     */
+    autoDetectExternal: false,
     external: [
       'isolated-vm',
       '@earendil-works/pi-ai',
@@ -244,7 +253,6 @@ export default defineConfig({
       // Same reason `next.config.ts` keeps these in `serverExternalPackages`.
       'e2b',
       '@e2b/code-interpreter',
-      '@daytona/sdk',
       // Loaded only by the Kubernetes sandbox provider, which refuses to run inside a worker
       // before importing it; external so its lazy chunk stays out of the worker bundle.
       '@kubernetes/client-node',
@@ -254,6 +262,10 @@ export default defineConfig({
       '@napi-rs/canvas',
       // Native libvips binding; knowledge processing reads and downscales images with it.
       'sharp',
+      // WebAssembly core of the 1Password SDK.
+      '@1password/sdk-core',
+      // Optional native addon `ws` loads when it is installed.
+      'bufferutil',
     ],
     extensions: [
       nodeBinary(),
@@ -284,7 +296,10 @@ export default defineConfig({
           '@earendil-works/pi-ai',
           '@earendil-works/pi-coding-agent',
           '@e2b/code-interpreter',
-          '@daytona/sdk',
+          // Bundled, not external: the CLI can't read this SDK's version, so it skips the package
+          // in `external` and installs `latest` here unless the version is spelled out. The install
+          // supplies `form-data` and `busboy`, which the bundled SDK requires at run time.
+          `@daytona/sdk@${daytonaSdkManifest.version}`,
           'pdfjs-dist',
           '@napi-rs/canvas',
           'sharp',

@@ -4,11 +4,20 @@ import { awsIamAttachUserPolicyContract } from '@/lib/api/contracts/tools/aws/ia
 import { awsIamCreateAccessKeyContract } from '@/lib/api/contracts/tools/aws/iam-create-access-key'
 import { awsIamCreateRoleContract } from '@/lib/api/contracts/tools/aws/iam-create-role'
 import { awsIamCreateUserContract } from '@/lib/api/contracts/tools/aws/iam-create-user'
+import { awsIamDeactivateMfaDeviceContract } from '@/lib/api/contracts/tools/aws/iam-deactivate-mfa-device'
 import { awsIamDeleteAccessKeyContract } from '@/lib/api/contracts/tools/aws/iam-delete-access-key'
+import { awsIamDeleteLoginProfileContract } from '@/lib/api/contracts/tools/aws/iam-delete-login-profile'
 import { awsIamDeleteRoleContract } from '@/lib/api/contracts/tools/aws/iam-delete-role'
+import { awsIamDeleteServiceSpecificCredentialContract } from '@/lib/api/contracts/tools/aws/iam-delete-service-specific-credential'
+import { awsIamDeleteSigningCertificateContract } from '@/lib/api/contracts/tools/aws/iam-delete-signing-certificate'
+import { awsIamDeleteSshPublicKeyContract } from '@/lib/api/contracts/tools/aws/iam-delete-ssh-public-key'
 import { awsIamDeleteUserContract } from '@/lib/api/contracts/tools/aws/iam-delete-user'
+import { awsIamDeleteUserPermissionsBoundaryContract } from '@/lib/api/contracts/tools/aws/iam-delete-user-permissions-boundary'
+import { awsIamDeleteUserPolicyContract } from '@/lib/api/contracts/tools/aws/iam-delete-user-policy'
+import { awsIamDeleteVirtualMfaDeviceContract } from '@/lib/api/contracts/tools/aws/iam-delete-virtual-mfa-device'
 import { awsIamDetachRolePolicyContract } from '@/lib/api/contracts/tools/aws/iam-detach-role-policy'
 import { awsIamDetachUserPolicyContract } from '@/lib/api/contracts/tools/aws/iam-detach-user-policy'
+import { awsIamGetAccessKeyLastUsedContract } from '@/lib/api/contracts/tools/aws/iam-get-access-key-last-used'
 import { awsIamGetPolicyContract } from '@/lib/api/contracts/tools/aws/iam-get-policy'
 import { awsIamGetRoleContract } from '@/lib/api/contracts/tools/aws/iam-get-role'
 import { awsIamGetUserContract } from '@/lib/api/contracts/tools/aws/iam-get-user'
@@ -16,9 +25,16 @@ import { awsIamListAccessKeysContract } from '@/lib/api/contracts/tools/aws/iam-
 import { awsIamListAttachedRolePoliciesContract } from '@/lib/api/contracts/tools/aws/iam-list-attached-role-policies'
 import { awsIamListAttachedUserPoliciesContract } from '@/lib/api/contracts/tools/aws/iam-list-attached-user-policies'
 import { awsIamListGroupsContract } from '@/lib/api/contracts/tools/aws/iam-list-groups'
+import { awsIamListGroupsForUserContract } from '@/lib/api/contracts/tools/aws/iam-list-groups-for-user'
+import { awsIamListMfaDevicesContract } from '@/lib/api/contracts/tools/aws/iam-list-mfa-devices'
 import { awsIamListPoliciesContract } from '@/lib/api/contracts/tools/aws/iam-list-policies'
 import { awsIamListRolesContract } from '@/lib/api/contracts/tools/aws/iam-list-roles'
+import { awsIamListServiceSpecificCredentialsContract } from '@/lib/api/contracts/tools/aws/iam-list-service-specific-credentials'
+import { awsIamListSigningCertificatesContract } from '@/lib/api/contracts/tools/aws/iam-list-signing-certificates'
+import { awsIamListSshPublicKeysContract } from '@/lib/api/contracts/tools/aws/iam-list-ssh-public-keys'
+import { awsIamListUserPoliciesContract } from '@/lib/api/contracts/tools/aws/iam-list-user-policies'
 import { awsIamListUsersContract } from '@/lib/api/contracts/tools/aws/iam-list-users'
+import { awsIamListVirtualMfaDevicesContract } from '@/lib/api/contracts/tools/aws/iam-list-virtual-mfa-devices'
 import { awsIamRemoveUserFromGroupContract } from '@/lib/api/contracts/tools/aws/iam-remove-user-from-group'
 import { awsIamSimulatePrincipalPolicyContract } from '@/lib/api/contracts/tools/aws/iam-simulate-principal-policy'
 import { awsIamUpdateAccessKeyContract } from '@/lib/api/contracts/tools/aws/iam-update-access-key'
@@ -29,11 +45,20 @@ import {
   executeIamCreateAccessKey,
   executeIamCreateRole,
   executeIamCreateUser,
+  executeIamDeactivateMfaDevice,
   executeIamDeleteAccessKey,
+  executeIamDeleteLoginProfile,
   executeIamDeleteRole,
+  executeIamDeleteServiceSpecificCredential,
+  executeIamDeleteSigningCertificate,
+  executeIamDeleteSshPublicKey,
   executeIamDeleteUser,
+  executeIamDeleteUserPermissionsBoundary,
+  executeIamDeleteUserPolicy,
+  executeIamDeleteVirtualMfaDevice,
   executeIamDetachRolePolicy,
   executeIamDetachUserPolicy,
+  executeIamGetAccessKeyLastUsed,
   executeIamGetPolicy,
   executeIamGetRole,
   executeIamGetUser,
@@ -41,9 +66,16 @@ import {
   executeIamListAttachedRolePolicies,
   executeIamListAttachedUserPolicies,
   executeIamListGroups,
+  executeIamListGroupsForUser,
+  executeIamListMfaDevices,
   executeIamListPolicies,
   executeIamListRoles,
+  executeIamListServiceSpecificCredentials,
+  executeIamListSigningCertificates,
+  executeIamListSshPublicKeys,
+  executeIamListUserPolicies,
   executeIamListUsers,
+  executeIamListVirtualMfaDevices,
   executeIamRemoveUserFromGroup,
   executeIamSimulatePrincipalPolicy,
   executeIamUpdateAccessKey,
@@ -245,6 +277,134 @@ export const executeIamTool: InternalToolOperationHandler = async ({ toolId, inp
         input,
         executeIamUpdateAccessKey,
         'Failed to update access key',
+        signal
+      )
+    case 'iam_deactivate_mfa_device':
+      return executeInternalJsonToolOperation(
+        awsIamDeactivateMfaDeviceContract,
+        input,
+        executeIamDeactivateMfaDevice,
+        'Failed to deactivate MFA device',
+        signal
+      )
+    case 'iam_delete_login_profile':
+      return executeInternalJsonToolOperation(
+        awsIamDeleteLoginProfileContract,
+        input,
+        executeIamDeleteLoginProfile,
+        'Failed to delete login profile',
+        signal
+      )
+    case 'iam_delete_service_specific_credential':
+      return executeInternalJsonToolOperation(
+        awsIamDeleteServiceSpecificCredentialContract,
+        input,
+        executeIamDeleteServiceSpecificCredential,
+        'Failed to delete service-specific credential',
+        signal
+      )
+    case 'iam_delete_signing_certificate':
+      return executeInternalJsonToolOperation(
+        awsIamDeleteSigningCertificateContract,
+        input,
+        executeIamDeleteSigningCertificate,
+        'Failed to delete signing certificate',
+        signal
+      )
+    case 'iam_delete_ssh_public_key':
+      return executeInternalJsonToolOperation(
+        awsIamDeleteSshPublicKeyContract,
+        input,
+        executeIamDeleteSshPublicKey,
+        'Failed to delete SSH public key',
+        signal
+      )
+    case 'iam_delete_user_policy':
+      return executeInternalJsonToolOperation(
+        awsIamDeleteUserPolicyContract,
+        input,
+        executeIamDeleteUserPolicy,
+        'Failed to delete inline user policy',
+        signal
+      )
+    case 'iam_delete_virtual_mfa_device':
+      return executeInternalJsonToolOperation(
+        awsIamDeleteVirtualMfaDeviceContract,
+        input,
+        executeIamDeleteVirtualMfaDevice,
+        'Failed to delete virtual MFA device',
+        signal
+      )
+    case 'iam_get_access_key_last_used':
+      return executeInternalJsonToolOperation(
+        awsIamGetAccessKeyLastUsedContract,
+        input,
+        executeIamGetAccessKeyLastUsed,
+        'Failed to get access key last used',
+        signal
+      )
+    case 'iam_list_groups_for_user':
+      return executeInternalJsonToolOperation(
+        awsIamListGroupsForUserContract,
+        input,
+        executeIamListGroupsForUser,
+        'Failed to list groups for user',
+        signal
+      )
+    case 'iam_list_mfa_devices':
+      return executeInternalJsonToolOperation(
+        awsIamListMfaDevicesContract,
+        input,
+        executeIamListMfaDevices,
+        'Failed to list MFA devices',
+        signal
+      )
+    case 'iam_list_service_specific_credentials':
+      return executeInternalJsonToolOperation(
+        awsIamListServiceSpecificCredentialsContract,
+        input,
+        executeIamListServiceSpecificCredentials,
+        'Failed to list service-specific credentials',
+        signal
+      )
+    case 'iam_list_signing_certificates':
+      return executeInternalJsonToolOperation(
+        awsIamListSigningCertificatesContract,
+        input,
+        executeIamListSigningCertificates,
+        'Failed to list signing certificates',
+        signal
+      )
+    case 'iam_list_ssh_public_keys':
+      return executeInternalJsonToolOperation(
+        awsIamListSshPublicKeysContract,
+        input,
+        executeIamListSshPublicKeys,
+        'Failed to list SSH public keys',
+        signal
+      )
+    case 'iam_list_user_policies':
+      return executeInternalJsonToolOperation(
+        awsIamListUserPoliciesContract,
+        input,
+        executeIamListUserPolicies,
+        'Failed to list inline user policies',
+        signal
+      )
+    case 'iam_delete_user_permissions_boundary':
+      return executeInternalJsonToolOperation(
+        awsIamDeleteUserPermissionsBoundaryContract,
+        input,
+        executeIamDeleteUserPermissionsBoundary,
+        'Failed to delete user permissions boundary',
+        signal
+      )
+    case 'iam_list_virtual_mfa_devices':
+      return executeInternalJsonToolOperation(
+        awsIamListVirtualMfaDevicesContract,
+        input,
+        executeIamListVirtualMfaDevices,
+        'Failed to list virtual MFA devices',
         signal
       )
     default:

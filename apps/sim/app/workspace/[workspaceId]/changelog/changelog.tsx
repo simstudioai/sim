@@ -43,7 +43,7 @@ function ChangelogContent({ workspaceId }: ChangelogProps) {
       <Resource.Header icon={Rss} title='Changelog' />
       {query.error && !query.data ? (
         <div role='alert' className='flex flex-col items-center gap-3 p-6'>
-          <p className='text-[var(--text-error)] text-small'>{query.error.message}</p>
+          <p className='text-small text-[var(--text-error)]'>{query.error.message}</p>
           <Chip onClick={() => query.refetch()}>Retry</Chip>
         </div>
       ) : releases.length === 0 ? (
@@ -73,7 +73,7 @@ function ChangelogContent({ workspaceId }: ChangelogProps) {
                   {query.isFetchingNextPage ? 'Loading...' : 'Show older releases'}
                 </Chip>
                 {query.isFetchNextPageError && (
-                  <p role='alert' className='text-[var(--text-error)] text-small'>
+                  <p role='alert' className='text-small text-[var(--text-error)]'>
                     {query.error?.message}
                   </p>
                 )}

@@ -29,7 +29,7 @@ export const quickbooksVoidBillPaymentTool: ToolConfig<
 > = {
   id: 'quickbooks_void_bill_payment',
   name: 'QuickBooks Void Bill Payment',
-  description: 'Void a bill payment after explicit confirmation',
+  description: 'Void a bill payment',
   version: '1.0.0',
   effect: 'write',
   params: {
@@ -63,12 +63,6 @@ export const quickbooksVoidBillPaymentTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Current BillPayment sync token',
     },
-    confirmVoid: {
-      type: 'boolean',
-      required: true,
-      visibility: 'user-only',
-      description: 'Explicit confirmation that the bill payment should be voided',
-    },
   },
   oauth: {
     required: true,
@@ -87,9 +81,6 @@ export const quickbooksVoidBillPaymentTool: ToolConfig<
     method: 'POST',
     headers: (params) => getQuickBooksToolHeaders(params.accessToken, 'application/json'),
     body: (params) => {
-      if (params.confirmVoid !== true) {
-        throw new Error('Confirm void before voiding the bill payment')
-      }
       const body = {
         Id: requiredQuickBooksString(params.transactionId, 'transactionId'),
         SyncToken: requiredQuickBooksString(params.syncToken, 'syncToken'),

@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListUserLicensesParams,
   MicrosoftAdListUserLicensesResponse,
@@ -46,7 +47,7 @@ export const listUserLicensesTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/licenseDetails`
+      return microsoftGraphUrl(`/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/licenseDetails`)
     },
     method: 'GET',
     headers: (params) => ({

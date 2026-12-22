@@ -22,9 +22,11 @@ async function loadRuntime() {
   const [
     { removeOrganizationMemberRecord },
     { removeUserFromOrganization, transferOrganizationOwnership },
+    { readOrganizationRoster },
   ] = await Promise.all([
     import('@/lib/organizations/member-manager'),
     import('@/lib/billing/organizations/membership'),
+    import('@/lib/organizations/application/member-roster'),
   ])
   return {
     db,
@@ -37,6 +39,7 @@ async function loadRuntime() {
     removeOrganizationMemberRecord,
     removeUserFromOrganization,
     transferOrganizationOwnership,
+    readOrganizationRoster,
     ...membership,
     ...entitlement,
   }
@@ -245,6 +248,7 @@ describe('SCIM managed membership in PostgreSQL', () => {
           organizationId: orgId,
           userId: managedUserId,
           actorUserId: managedUserId,
+          auditActor: { actorId: managedUserId },
         })
       ).rejects.toMatchObject({
         detailCode: 'SCIM_MANAGED_MEMBERSHIP',
@@ -260,6 +264,7 @@ describe('SCIM managed membership in PostgreSQL', () => {
           organizationId: orgId,
           userId: managedUserId,
           actorUserId: adminUserId,
+          auditActor: { actorId: adminUserId },
         })
       ).resolves.toMatchObject({ membershipType: 'internal' })
       expect(await isMember(managedUserId)).toBe(false)
@@ -272,9 +277,42 @@ describe('SCIM managed membership in PostgreSQL', () => {
           organizationId: orgId,
           userId: unmanagedUserId,
           actorUserId: unmanagedUserId,
+          auditActor: { actorId: unmanagedUserId },
         })
       ).resolves.toMatchObject({ membershipType: 'internal' })
       expect(await isMember(unmanagedUserId)).toBe(false)
+    })
+  })
+
+  describe('reading the roster', () => {
+    beforeEach(async () => {
+      const { db, schema } = runtime
+      await db.insert(schema.member).values([
+        { id: generateId(), organizationId: orgId, userId: adminUserId, role: 'owner' },
+        { id: generateId(), organizationId: orgId, userId: managedUserId, role: 'member' },
+        { id: generateId(), organizationId: orgId, userId: unmanagedUserId, role: 'member' },
+      ])
+    })
+
+    async function directoryManagedMembers() {
+      const { members } = await runtime.readOrganizationRoster.execute({
+        principal: { kind: 'session', userId: adminUserId, sessionId: 'scim-roster' },
+        input: { organizationId: orgId },
+      })
+      return members.filter((row) => row.isRoleDirectoryManaged).map((row) => row.userId)
+    }
+
+    it('marks only the member whose role the directory refuses to change', async () => {
+      expect(await directoryManagedMembers()).toEqual([managedUserId])
+    })
+
+    it('marks nobody once the plan no longer includes directory provisioning', async () => {
+      const { db, schema, eq } = runtime
+      await db
+        .update(schema.subscription)
+        .set({ status: 'canceled' })
+        .where(eq(schema.subscription.referenceId, orgId))
+      expect(await directoryManagedMembers()).toEqual([])
     })
   })
 
@@ -296,9 +334,13 @@ describe('SCIM managed membership in PostgreSQL', () => {
       return row?.role
     }
 
-    it('transfers a managed owner’s ownership but keeps them as admin when they try to leave', async () => {
+    it('transfers a managed owner’s ownership but keeps them as admin, with no credit limit, when they try to leave', async () => {
       const { db, schema, and, eq, transferOrganizationOwnership, removeUserFromOrganization } =
         runtime
+      await db
+        .update(schema.organization)
+        .set({ defaultMemberUsageLimit: '1' })
+        .where(eq(schema.organization.id, orgId))
       await expect(
         transferOrganizationOwnership({
           organizationId: orgId,
@@ -326,6 +368,13 @@ describe('SCIM managed membership in PostgreSQL', () => {
       })
       expect(await roleOf(managedUserId)).toBe('admin')
       expect(await roleOf(adminUserId)).toBe('owner')
+      const limits = schema.organizationMemberUsageLimit
+      expect(
+        await db
+          .select({ userId: limits.userId, usageLimit: limits.usageLimit })
+          .from(limits)
+          .where(eq(limits.organizationId, orgId))
+      ).toEqual([{ userId: managedUserId, usageLimit: null }])
     })
 
     it('lets a managed owner transfer ownership and stay', async () => {

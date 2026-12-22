@@ -5,6 +5,7 @@ release:
 defaults: &defaults
   app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.API_ENCRYPTION_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
   app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.CRON_SECRET: x
   postgresql.auth.password: xxxxxxxx
@@ -97,3 +98,21 @@ tests:
           of: StatefulSet
       - exists:
           path: spec.template.metadata.annotations["checksum/config"]
+
+  - it: Ollama stops the old pod before starting the new one, which needs the same GPU and RWO volume
+    template: deployment-ollama.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      <<: *defaults
+      ollama.enabled: true
+    asserts:
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+      - exists:
+          path: spec.strategy.rollingUpdate
+      - equal:
+          path: spec.strategy.rollingUpdate
+          value: null

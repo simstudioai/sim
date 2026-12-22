@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { generateId, generateShortId, isValidUuid } from '@sim/utils/id'
-import { isRecordLike, sortObjectKeysDeep } from '@sim/utils/object'
+import { isRecordLike } from '@sim/utils/object'
 import { buildCanonicalIndex, isCanonicalPair } from '@sim/workflow-code/catalog/canonical-index'
 import {
   type BlockRetryConfig,
@@ -429,7 +429,7 @@ const ARRAY_WITH_ID_SUBBLOCK_TYPES = new Set([
   'variables', // table or variables-input: Rows/assignments with id
   'tagFilters', // knowledge-tag-filters: Filters with id, tagName, etc.
   'documentTags', // document-tag-entry: Tags with id, tagName, etc.
-  'metrics', // eval-input: Metrics with id, name, description, range
+  'metrics', // eval-input: Metrics with id, name, description, type and its fields
   'conditions', // condition-input: Condition branches with id, title, value
   'routes', // router-input: Router routes with id, title, value
 ])
@@ -662,9 +662,9 @@ export function applyEditedBranchRows(
 }
 
 /**
- * Normalize responseFormat to ensure consistent storage
- * Handles both string (JSON) and object formats
- * Returns pretty-printed JSON for better UI readability
+ * Normalizes a responseFormat, given as JSON text or an object, to pretty-printed JSON text.
+ * Keys keep the order the author wrote: structured outputs generate properties in schema
+ * order, so reordering them changes what the model writes first.
  */
 export function normalizeResponseFormat(value: any): string {
   try {
@@ -679,11 +679,8 @@ export function normalizeResponseFormat(value: any): string {
       obj = JSON.parse(trimmed)
     }
 
-    // If it's an object, stringify it with consistent formatting
     if (obj && typeof obj === 'object') {
-      // Return pretty-printed with 2-space indentation for UI readability
-      // The sanitizer will normalize it to minified format for comparison
-      return JSON.stringify(sortObjectKeysDeep(obj), null, 2)
+      return JSON.stringify(obj, null, 2)
     }
 
     return String(value)
@@ -716,7 +713,7 @@ export function createValidatedEdge(
 ): boolean {
   if (!modifiedState.blocks[targetBlockId]) {
     // The target doesn't exist yet. It may be created by a later operation in
-    // this batch or by a future edit_workflow call. Record the connection as
+    // this batch or by a later batch. Record the connection as
     // pending on the source block (persisted in block.data) so it is resolved
     // automatically once the target appears, instead of being silently dropped.
     const pendingSource = modifiedState.blocks[sourceBlockId]

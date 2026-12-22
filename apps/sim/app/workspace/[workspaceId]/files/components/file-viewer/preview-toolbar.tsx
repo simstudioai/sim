@@ -30,7 +30,7 @@ export function PreviewToolbar({ navigation, zoom, className }: PreviewToolbarPr
   return (
     <div
       className={cn(
-        'flex h-[41px] shrink-0 items-center justify-between border-[var(--border)] border-b bg-[var(--surface-1)] px-2 max-md:h-auto max-md:min-h-[45px] max-md:flex-wrap max-md:gap-x-2',
+        'flex h-[41px] shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface-1)] px-2 max-md:h-auto max-md:min-h-[45px] max-md:flex-wrap max-md:gap-x-2',
         className
       )}
     >
@@ -61,7 +61,7 @@ function PreviewNavigationControls({
         disabled={!canPrevious}
         aria-label={`Previous ${label}`}
       />
-      <span className='min-w-[4.5rem] text-center text-[var(--text-body)] text-sm'>
+      <span className='min-w-[4.5rem] text-center text-sm text-[var(--text-body)]'>
         {total > 0 ? `${current} / ${total}` : '0 / 0'}
       </span>
       <Chip
@@ -90,7 +90,7 @@ function PreviewZoomControls({
         </Chip>
       )}
       <Chip leftIcon={ZoomOut} onClick={onZoomOut} disabled={!canZoomOut} aria-label='Zoom out' />
-      <span className='min-w-[3.25rem] text-center text-[var(--text-body)] text-sm'>{label}</span>
+      <span className='min-w-[3.25rem] text-center text-sm text-[var(--text-body)]'>{label}</span>
       <Chip leftIcon={ZoomIn} onClick={onZoomIn} disabled={!canZoomIn} aria-label='Zoom in' />
     </>
   )

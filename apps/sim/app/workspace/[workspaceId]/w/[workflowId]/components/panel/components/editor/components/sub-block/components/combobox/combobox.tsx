@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Combobox, type ComboboxOption, cn, OptionDetail } from '@sim/emcn'
+import { cn, Combobox, type ComboboxOption, OptionDetail } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useReactFlow } from '@xyflow/react'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -323,19 +323,23 @@ export const ComboBox = memo(function ComboBox({
     return typeof option === 'string' ? option : option.id
   }, [])
 
-  const deploymentDefaultModel = deploymentShape.defaultModel ?? DEFAULT_BLOCK_MODEL
+  const modelDefaults = deploymentShape.modelDefaults
+  const deploymentDefaultModel = modelDefaults?.[DEFAULT_BLOCK_MODEL] ?? DEFAULT_BLOCK_MODEL
 
   /**
    * Determines the default option value to use.
    * Priority: explicit defaultValue > the deployment's default model for model field > first
-   * option. A model field declaring the built-in default runs the deployment's default instead.
+   * option. A model field declaring a built-in default runs the deployment's for it instead
+   * (the shape's `modelDefaults`).
    * Names the model an empty field runs on; a new block's Auto start is seeded at creation.
    */
   const defaultOptionValue = useMemo(() => {
     const declaredDefault =
-      subBlockId === 'model' && defaultValue === DEFAULT_BLOCK_MODEL
-        ? deploymentDefaultModel
+      subBlockId === 'model' && defaultValue !== undefined
+        ? (modelDefaults?.[defaultValue] ?? defaultValue)
         : defaultValue
+    // The deployment maps this default to no model it can run, so the field starts empty.
+    if (subBlockId === 'model' && declaredDefault === '') return undefined
     if (declaredDefault !== undefined) {
       // Validate that the default value exists in the available (filtered) options
       const defaultInOptions = evaluatedOptions.find(
@@ -375,6 +379,7 @@ export const ComboBox = memo(function ComboBox({
   }, [
     defaultValue,
     deploymentDefaultModel,
+    modelDefaults,
     evaluatedOptions,
     subBlockId,
     getOptionValue,
@@ -509,7 +514,7 @@ export const ComboBox = memo(function ComboBox({
       label: displayLabel,
     })
     return (
-      <div className='flex w-full items-center truncate [scrollbar-width:none]'>
+      <div className='flex w-full [scrollbar-width:none] items-center truncate'>
         {SelectedIcon && <SelectedIcon className='mr-2 size-3 shrink-0' />}
         <div className='truncate'>
           {formatDisplayText(displayLabel, {

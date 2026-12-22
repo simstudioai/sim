@@ -15,7 +15,7 @@ import {
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import type { DbTransaction } from '@/lib/db/types'
@@ -26,7 +26,6 @@ import {
   unshareMeeting,
 } from '@/lib/meetings/application/shares'
 import { getMeeting, listMeetings } from '@/lib/meetings/application/use-cases'
-import { MEETING_STT_MODEL } from '@/lib/meetings/constants'
 import {
   addMember,
   addOrganization,
@@ -56,15 +55,12 @@ let organizationId: string
 let owner: string
 let colleague: string
 let other: string
-/** Their audit entries are kept apart from them. */
-const createdMeetings: string[] = []
 
 const emailOf = (userId: string) => `${userId}@example.test`
 
 /** A meeting its owner just stopped, unless told otherwise. */
 async function addMeeting(values: Partial<typeof meeting.$inferInsert> = {}): Promise<string> {
   const id = generateId()
-  createdMeetings.push(id)
   const now = new Date()
   await db.insert(meeting).values({
     id,
@@ -73,7 +69,7 @@ async function addMeeting(values: Partial<typeof meeting.$inferInsert> = {}): Pr
     title: 'Roadmap',
     timeZone: 'UTC',
     recorderDeviceId: MAC,
-    sttModel: MEETING_STT_MODEL,
+    sttModel: 'scribe_v3_live',
     status: 'processing',
     startedAt: now,
     endedAt: now,
@@ -174,10 +170,7 @@ beforeEach(async () => {
   mockSendEmail.mockReset().mockResolvedValue({ success: true, message: 'sent' })
 })
 
-afterEach(async () => {
-  await db.delete(auditLog).where(inArray(auditLog.resourceId, createdMeetings.splice(0)))
-  await removeFixtures()
-})
+afterEach(removeFixtures)
 
 afterAll(() => {
   vi.unstubAllEnvs()

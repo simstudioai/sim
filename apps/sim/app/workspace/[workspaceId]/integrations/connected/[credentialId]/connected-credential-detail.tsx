@@ -1,16 +1,22 @@
 'use client'
 
-import { type ComponentType, useCallback, useMemo, useState } from 'react'
+import { type ComponentType, useCallback, useMemo, useRef, useState } from 'react'
 import {
   Chip,
   ChipConfirmModal,
   ChipCopyInput,
   ChipInput,
   ChipLink,
+  ChipModalField,
+  ChipTag,
   ChipTextarea,
   cn,
+  OverflowText,
+  scrollFadeAttributes,
+  scrollFadeClass,
   Send,
   toast,
+  useScrollEdges,
 } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -18,6 +24,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
+import type { CredentialWorkflowUsage } from '@/lib/api/contracts/credentials'
 import { writeOAuthReturnContext } from '@/lib/credentials/client-state'
 import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
@@ -43,6 +50,7 @@ import { useSavedTokenExpiryLabel } from '@/app/workspace/[workspaceId]/integrat
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import {
   useCreateCredentialDraft,
+  useCredentialWorkflowUsage,
   useDeleteWorkspaceCredential,
   useWorkspaceCredentials,
   type WorkspaceCredential,
@@ -57,6 +65,47 @@ import {
 import { useOAuthReturnRouter } from '@/hooks/use-oauth-return'
 
 const logger = createLogger('ConnectedCredentialDetail')
+
+/**
+ * The consequence sentence for a disconnect that breaks deployed workflows. Says "until" rather
+ * than "permanently": choosing another account and redeploying restores each one.
+ */
+function describeWorkflowUsage(total: number): string {
+  return total === 1
+    ? '1 deployed workflow in this workspace uses this account and will stop working until it is given another account and redeployed.'
+    : `${total} deployed workflows in this workspace use this account and will stop working until each is given another account and redeployed.`
+}
+
+interface WorkflowUsageListProps {
+  usage: CredentialWorkflowUsage
+}
+
+/** The workflows a disconnect would break, scheduled ones tagged, with a count of any not listed. */
+function WorkflowUsageList({ usage }: WorkflowUsageListProps) {
+  const { workflows, total } = usage
+  const scrollRef = useRef<HTMLUListElement>(null)
+  const scrollEdges = useScrollEdges(scrollRef)
+  return (
+    <ul
+      ref={scrollRef}
+      {...scrollFadeAttributes(scrollEdges)}
+      className={cn('flex max-h-[200px] flex-col gap-1 overflow-y-auto', scrollFadeClass)}
+    >
+      {workflows.map((workflow) => (
+        <li key={workflow.workflowId} className='flex min-w-0 items-center gap-2'>
+          <OverflowText
+            label={workflow.workflowName}
+            className='text-small text-[var(--text-body)]'
+          />
+          {workflow.hasActiveSchedule && <ChipTag variant='gray'>Scheduled</ChipTag>}
+        </li>
+      ))}
+      {total > workflows.length && (
+        <li className='text-small text-[var(--text-muted)]'>and {total - workflows.length} more</li>
+      )}
+    </ul>
+  )
+}
 
 interface ConnectedCredentialDetailProps {
   workspaceId: string
@@ -103,6 +152,22 @@ export function ConnectedCredentialDetail({
   const expiryLabel = useSavedTokenExpiryLabel(credential?.expiresAt)
 
   const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false)
+  // Secrets are referenced by name, not credential id, so the usage read refuses them.
+  const isSecret = credential?.type === 'env_workspace' || credential?.type === 'env_personal'
+  const workflowUsage = useCredentialWorkflowUsage(
+    { credentialId, workspaceId },
+    showDeleteConfirmDialog && !isSecret
+  )
+  /**
+   * Every open refetches, and only a settled, successful check is shown: a cached list from an
+   * earlier open may be stale. `isFetching`, not `isPending`, so a query that cannot run never
+   * holds Disconnect.
+   */
+  const checkingUsage = showDeleteConfirmDialog && workflowUsage.isFetching
+  const usageSettled = showDeleteConfirmDialog && !workflowUsage.isFetching
+  const usageCheckFailed = usageSettled && workflowUsage.isError
+  const usage =
+    usageSettled && !workflowUsage.isError && workflowUsage.data?.total ? workflowUsage.data : null
   const [isShareModalOpen, setIsShareModalOpen] = useState(false)
   const [reconnectOpen, setReconnectOpen] = useState(false)
 
@@ -281,7 +346,7 @@ export function ConnectedCredentialDetail({
               <IntegrationTile blockType={integrationBlockType} icon={display.icon} />
             ) : (
               <div className={cn(RESOURCE_TILE_BASE, RESOURCE_TILE_PLAIN)}>
-                <span className='text-[var(--text-tertiary)] text-small'>
+                <span className='text-small text-[var(--text-tertiary)]'>
                   {resolveProviderLabel(credential.providerId).slice(0, 1) || '?'}
                 </span>
               </div>
@@ -293,7 +358,7 @@ export function ConnectedCredentialDetail({
 
         {credential.needsReconnect && (
           <DetailSection title='Status'>
-            <span className='text-[var(--text-secondary)] text-small'>
+            <span className='text-small text-[var(--text-secondary)]'>
               This connection stopped working. Agents and workflows that use it will fail until it
               is reconnected.
             </span>
@@ -344,7 +409,7 @@ export function ConnectedCredentialDetail({
         )}
         {credential.expiresAt && (
           <DetailSection title='Token expiry'>
-            <span className='text-[var(--text-secondary)] text-small'>
+            <span className='text-small text-[var(--text-secondary)]'>
               {formatDateTime(new Date(credential.expiresAt), 'UTC')} · {expiryLabel}
             </span>
           </DetailSection>
@@ -359,19 +424,39 @@ export function ConnectedCredentialDetail({
         text={[
           'Disconnect ',
           { text: credential.displayName, bold: true },
-          '? This cannot be undone.',
+          '?',
+          usage && { text: ` ${describeWorkflowUsage(usage.total)}`, error: true },
+          ' This cannot be undone.',
         ]}
         confirm={{
           label: 'Disconnect',
           onClick: handleConfirmDelete,
           pending: deleteCredential.isPending,
           pendingLabel: 'Disconnecting...',
+          disabled: checkingUsage,
+          disabledTooltip: 'Checking which deployed workflows use this account',
         }}
-      />
+      >
+        {checkingUsage && (
+          <p className='px-2 text-small text-[var(--text-muted)]'>Checking deployed workflows...</p>
+        )}
+        {usageCheckFailed && (
+          <p className='px-2 text-small text-[var(--text-muted)]'>
+            Couldn't check which deployed workflows use this account.
+          </p>
+        )}
+        {usage && (
+          <ChipModalField type='custom' title='Deployed workflows'>
+            <WorkflowUsageList usage={usage} />
+          </ChipModalField>
+        )}
+      </ChipConfirmModal>
 
       {credential.type !== 'personal_token' && (
         <AddPeopleModal
           credentialId={credential.id}
+          kind='integration'
+          name={credential.displayName}
           open={isShareModalOpen}
           onOpenChange={setIsShareModalOpen}
         />

@@ -6,6 +6,7 @@ import { ArrowDown } from '@sim/emcn/icons'
 import {
   type ChatMessage,
   ClientChatMessage,
+  isMessageVisible,
 } from '@/app/(interfaces)/chat/components/message/message'
 
 interface ChatMessageContainerProps {
@@ -29,6 +30,10 @@ export function ChatMessageContainer({
   scrollToBottom,
   chatConfig,
 }: ChatMessageContainerProps) {
+  const lastMessage = messages.at(-1)
+  const isAwaitingReply =
+    isLoading || Boolean(lastMessage?.isStreaming && !isMessageVisible(lastMessage))
+
   return (
     <div className='relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
       <div
@@ -39,8 +44,8 @@ export function ChatMessageContainer({
           {messages.length === 0 ? (
             <div className='flex flex-col items-center justify-center py-10'>
               <div className='space-y-2 text-center'>
-                <h3 className='text-[var(--text-primary)] text-lg'>How can I help you today?</h3>
-                <p className='text-[var(--text-muted)] text-sm'>
+                <h3 className='text-lg text-[var(--text-primary)]'>How can I help you today?</h3>
+                <p className='text-sm text-[var(--text-muted)]'>
                   {chatConfig?.description || 'Ask me anything.'}
                 </p>
               </div>
@@ -49,7 +54,7 @@ export function ChatMessageContainer({
             messages.map((message) => <ClientChatMessage key={message.id} message={message} />)
           )}
 
-          {isLoading && (
+          {isAwaitingReply && (
             <div className='px-4 py-5'>
               <div className='mx-auto max-w-3xl'>
                 <div className='flex'>
@@ -68,7 +73,7 @@ export function ChatMessageContainer({
       </div>
 
       {showScrollButton && (
-        <div className='-translate-x-1/2 absolute bottom-4 left-1/2 z-20 md:bottom-16'>
+        <div className='absolute bottom-4 left-1/2 z-20 -translate-x-1/2 md:bottom-16'>
           <Button
             onClick={scrollToBottom}
             size='sm'

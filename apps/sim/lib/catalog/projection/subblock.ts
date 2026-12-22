@@ -140,7 +140,7 @@ export function normalizeCondition(
  * files such a field under the operation that reveals it, where it is required
  * outright. Mirrors `operationGate` in `block-detail`.
  */
-function isOperationGate(condition: CatalogCondition): boolean {
+export function isOperationGate(condition: Pick<CatalogCondition, 'field' | 'not'>): boolean {
   return condition.field === 'operation' && !condition.not
 }
 
@@ -322,8 +322,7 @@ export function resolveSubBlockOptions(
     rawOptions =
       typeof subBlock.options === 'function'
         ? (callOptionsWithFallback(subBlock.options as () => CatalogSubBlockOption[]) as
-            | SubBlockConfig['options']
-            | undefined)
+            SubBlockConfig['options'] | undefined)
         : subBlock.options
   } catch (error) {
     if (error instanceof AsyncOptionsFunctionError) throw error

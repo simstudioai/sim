@@ -1,7 +1,7 @@
+import { MICROSOFT_CLOUD_IDS } from '@sim/deployment-config/microsoft-clouds'
 import { z } from 'zod'
 import { organizationIdSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
-import { MICROSOFT_CLOUD_IDS } from '@/lib/credentials/microsoft-clouds'
 import {
   ATLASSIAN_PRODUCTS,
   getMissingServiceAccountFields,
@@ -542,6 +542,37 @@ export const listWorkspaceCredentialMembersContract = defineRouteContract({
     }),
   },
 })
+
+/** How many workflows a credential's usage lookup returns; `total` counts the rest. */
+export const CREDENTIAL_WORKFLOW_USAGE_LIMIT = 20
+
+const credentialWorkflowUsageSchema = z.object({
+  workflowId: z.string().min(1, 'workflowId cannot be empty'),
+  workflowName: z.string(),
+  hasActiveSchedule: z.boolean(),
+})
+
+/**
+ * Deployed workflows in the workspace whose live version uses the credential, so the
+ * disconnect dialog can say which runs will fail once it is gone.
+ */
+export const getCredentialWorkflowUsageContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/credentials/[id]/workflow-usage',
+  params: credentialIdParamsSchema,
+  query: z.object({ workspaceId: workspaceIdSchema }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      workflows: z.array(credentialWorkflowUsageSchema).max(CREDENTIAL_WORKFLOW_USAGE_LIMIT),
+      total: z.number().int().min(0),
+    }),
+  },
+})
+
+export type CredentialWorkflowUsage = z.output<
+  typeof getCredentialWorkflowUsageContract.response.schema
+>
 
 export const createCredentialDraftContract = defineRouteContract({
   method: 'POST',

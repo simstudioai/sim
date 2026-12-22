@@ -11,6 +11,7 @@ import { chunkArray } from '@sim/utils/helpers'
 import { task } from '@trigger.dev/sdk'
 import { and, inArray, lt } from 'drizzle-orm'
 import type { CleanupJobPayload } from '@/lib/billing/cleanup-dispatcher'
+import { type RetentionTally, withRetentionAudit } from '@/lib/cleanup/audit'
 import {
   batchDeleteByWorkspaceAndTimestamp,
   DEFAULT_DELETE_CHUNK_SIZE,
@@ -18,6 +19,7 @@ import {
   selectRowsByIdChunks,
   type TableCleanupResult,
 } from '@/lib/cleanup/batch-delete'
+import { deleteChatsForRemoval } from '@/lib/cleanup/chat-backend-cleanup'
 import { prepareChatCleanup } from '@/lib/cleanup/chat-cleanup'
 import { cleanupOwnerCondition, resolveCleanupOwnerScope } from '@/lib/cleanup/resource-scope'
 
@@ -73,9 +75,17 @@ async function cleanupRunChildren(
   )
 }
 
-export async function runCleanupTasks(payload: CleanupJobPayload): Promise<void> {
+export function runCleanupTasks(payload: CleanupJobPayload): Promise<void> {
+  return withRetentionAudit(payload, (tally, cutoff) => cleanupExpiredTasks(payload, cutoff, tally))
+}
+
+async function cleanupExpiredTasks(
+  payload: CleanupJobPayload,
+  retentionDate: Date,
+  tally: RetentionTally
+): Promise<void> {
   const startTime = Date.now()
-  const { workspaceIds, retentionHours, label } = payload
+  const { workspaceIds, label } = payload
   const scope = resolveCleanupOwnerScope(payload)
 
   if (scope.ids.length === 0) {
@@ -83,7 +93,6 @@ export async function runCleanupTasks(payload: CleanupJobPayload): Promise<void>
     return
   }
 
-  const retentionDate = new Date(Date.now() - retentionHours * 60 * 60 * 1000)
   logger.info(
     `Processing ${scope.ids.length} ${scope.kind} owners, cutoff: ${retentionDate.toISOString()}`,
     { label }
@@ -125,6 +134,7 @@ export async function runCleanupTasks(payload: CleanupJobPayload): Promise<void>
           dbClient: cleanupDb,
         })
       : { deleted: 0, failed: 0 }
+  tally('assistantRuns', runsResult.deleted)
 
   /**
    * Delete the selected chats only if their owner and cutoff still match.
@@ -134,17 +144,13 @@ export async function runCleanupTasks(payload: CleanupJobPayload): Promise<void>
   const chatsResult = { deleted: 0, failed: 0 }
   for (const batch of chunkArray(doomedChatIds, DEFAULT_DELETE_CHUNK_SIZE)) {
     try {
-      const deleted = await cleanupDb
-        .delete(copilotChats)
-        .where(
-          and(
-            inArray(copilotChats.id, batch),
-            cleanupOwnerCondition(copilotChats, scope),
-            lt(copilotChats.updatedAt, retentionDate)
-          )
-        )
-        .returning({ id: copilotChats.id })
+      const deleted = await deleteChatsForRemoval(
+        cleanupDb,
+        batch,
+        and(cleanupOwnerCondition(copilotChats, scope), lt(copilotChats.updatedAt, retentionDate))
+      )
       chatsResult.deleted += deleted.length
+      tally('chats', deleted.length)
     } catch (error) {
       chatsResult.failed += batch.length
       logger.error('Chat retention delete failed', { label: `${label}/copilotChats`, error })
@@ -163,6 +169,7 @@ export async function runCleanupTasks(payload: CleanupJobPayload): Promise<void>
           dbClient: cleanupDb,
         })
       : { deleted: 0, failed: 0 }
+  tally('inboxTasks', inboxResult.deleted)
 
   const totalDeleted =
     runChildResults.reduce((s, r) => s + r.deleted, 0) +

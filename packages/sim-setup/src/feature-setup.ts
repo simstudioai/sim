@@ -16,16 +16,26 @@ import {
   type SetupFeatureId,
 } from './capability-config'
 import {
+  type EnvCapabilitySetupTransition,
   markCurrentlyUsed,
   promptCapabilityProviderSetup,
   promptCapabilitySetup,
 } from './capability-setup'
 import { isBedrockOnly } from './capability-status'
 import { type ConfigurationSource, discoverConfigurationSources } from './configuration-sources'
-import { type EnvTarget, readEnvFile, reconcileEnvValues } from './env-files'
+import { type EnvTarget, holdsReference, readEnvFile, reconcileEnvValues } from './env-files'
 import * as p from './prompter'
-import { chatFlagValues, mothershipOverride, promptCopilotKey } from './steps'
-import { theme } from './theme'
+import {
+  chatFlagValues,
+  mothershipOverride,
+  promptCopilotKey,
+  promptMicrosoftCloud,
+  promptMicrosoftTenancy,
+} from './steps'
+import { link, theme } from './theme'
+
+/** Each OAuth provider's callback URIs, scopes and extra setup. */
+const OAUTH_SETUP_DOCS = 'https://docs.sim.ai/platform/self-hosting/integrations-oauth'
 
 function isSetupFeatureId(value: string): value is SetupFeatureId {
   return SETUP_FEATURES.some((feature) => feature.id === value)
@@ -34,7 +44,7 @@ function isSetupFeatureId(value: string): value is SetupFeatureId {
 async function setupIntegration(
   requestedId: string | undefined,
   vars: Map<string, string>
-): Promise<Record<string, string>> {
+): Promise<EnvCapabilitySetupTransition> {
   if (!requestedId) {
     throw new Error('Missing integration id. Example: npx sim-setup add integration slack')
   }
@@ -45,6 +55,10 @@ async function setupIntegration(
     )
   }
   const fields = getOAuthClientSetupFields(providerId)
+  p.log.info(
+    `Register this deployment's callback URIs on the OAuth app: ${link(OAUTH_SETUP_DOCS, OAUTH_SETUP_DOCS)}`
+  )
+  const cloud = providerId === 'microsoft' ? await promptMicrosoftCloud(vars) : null
 
   const values: Record<string, string> = {}
   for (const field of fields) {
@@ -65,22 +79,18 @@ async function setupIntegration(
       })
     }
   }
+  const tenancy = cloud ? await promptMicrosoftTenancy(vars, cloud) : { values: {}, remove: [] }
   p.log.info(`Configured the ${providerId} OAuth client.`)
-  return values
+  return { values: { ...values, ...tenancy.values }, remove: tenancy.remove }
 }
 
 type LlmKeyPoolId = keyof typeof LLM_KEY_POOLS
-
-interface LlmSetupResult {
-  remove: readonly string[]
-  values: Record<string, string>
-}
 
 /** Reconciles every rotation and legacy fallback key owned by the selected pool. */
 function reconcileLlmSetup(
   providerId: LlmKeyPoolId,
   values: Record<string, string>
-): LlmSetupResult {
+): EnvCapabilitySetupTransition {
   const pool = LLM_KEY_POOLS[providerId]
   const fields = [...pool.keys, ...('fallbackKey' in pool ? [pool.fallbackKey] : [])]
   return {
@@ -96,7 +106,9 @@ const BEDROCK_DEFAULT_MODEL = 'bedrock/anthropic.claude-sonnet-5-5'
  * lends the deployment's AWS credentials, plus the default model and the provider allowlist. A
  * Bedrock `DEFAULT_MODEL` the operator already chose is kept.
  */
-async function setupBedrockOnly(vars: ReadonlyMap<string, string>): Promise<LlmSetupResult> {
+async function setupBedrockOnly(
+  vars: ReadonlyMap<string, string>
+): Promise<EnvCapabilitySetupTransition> {
   if (!isBedrockOnly(vars) || knowledgeEmbeddingFamily(vars) !== 'bedrock') {
     p.log.warn("Existing knowledge bases that use another provider's embeddings stop working.")
   }
@@ -141,7 +153,7 @@ async function promptAllowProvider(
   return { ALLOWED_MODEL_PROVIDERS: [...allowed, provider].join(',') }
 }
 
-async function setupLlm(vars: Map<string, string>): Promise<LlmSetupResult> {
+async function setupLlm(vars: Map<string, string>): Promise<EnvCapabilitySetupTransition> {
   const currentProvider = Object.entries(LLM_KEY_POOLS).find(([, pool]) =>
     [...pool.keys, ...('fallbackKey' in pool ? [pool.fallbackKey] : [])].some((key) =>
       vars.has(key)
@@ -199,7 +211,7 @@ async function setupChat(vars: Map<string, string>): Promise<Record<string, stri
   return {
     ...overrides,
     COPILOT_API_KEY: copilotKey,
-    ...chatFlagValues(copilotKey),
+    ...chatFlagValues(copilotKey, vars.get('COPILOT_API_KEY')),
   }
 }
 
@@ -261,6 +273,24 @@ export function resolveFeatureSetupDestination(
   return { source, target: 'sim', vars: source.values, deployment: 'development' }
 }
 
+/** Swaps each kept value back to the reference it was resolved from, also when its key is renamed. */
+function restoreReferences(
+  { target, vars }: FeatureSetupDestination,
+  remove: readonly string[],
+  values: Record<string, string>
+): Record<string, string> {
+  const file = readEnvFile(target)
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => {
+      const candidates = file.vars.has(key) ? [key] : remove
+      const source = candidates.find(
+        (name) => holdsReference(file, name) && vars.get(name) === value
+      )
+      return [key, (source && file.vars.get(source)) ?? value]
+    })
+  )
+}
+
 export async function runFeatureSetup(feature: string, args: readonly string[]): Promise<void> {
   if (!isSetupFeatureId(feature)) {
     throw new Error(`Unknown setup feature "${feature}". Expected: ${SETUP_FEATURE_USAGE}`)
@@ -284,8 +314,9 @@ export async function runFeatureSetup(feature: string, args: readonly string[]):
     values = await setupChat(vars)
     remove = []
   } else if (feature === 'integration') {
-    values = await setupIntegration(args[0], vars)
-    remove = []
+    const result = await setupIntegration(args[0], vars)
+    values = result.values
+    remove = result.remove
   } else if (feature === 'llm') {
     const result = await setupLlm(vars)
     values = result.values
@@ -294,12 +325,12 @@ export async function runFeatureSetup(feature: string, args: readonly string[]):
     throw new Error(`Setup feature ${feature} has no handler`)
   }
 
-  reconcileEnvValues(target, remove, values)
+  reconcileEnvValues(target, remove, restoreReferences(destination, remove, values))
   const label = SETUP_FEATURES.find((item) => item.id === feature)?.label
   p.outro(
     theme.accent(
       destination.deployment === 'compose'
-        ? `${label} written to .env. Recreate the app container for it to take effect.`
+        ? `${label} written to .env. Run npx sim-setup restart to apply it.`
         : `${label} configured.`
     )
   )

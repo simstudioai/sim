@@ -3,9 +3,12 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Badge,
+  cellIconNodeClass,
   Chip,
   ChipConfirmModal,
   type ChipConfirmTextSegment,
+  chipContentGap,
+  chipContentLabelClass,
   ChipDatePicker,
   ChipDropdown,
   type ChipDropdownOption,
@@ -13,9 +16,6 @@ import {
   ChipModal,
   ChipModalBody,
   ChipModalHeader,
-  cellIconNodeClass,
-  chipContentGap,
-  chipContentLabelClass,
   cn,
   FloatingTooltip,
   isTextClipped,
@@ -42,12 +42,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import type { BulkDocumentFilter } from '@/lib/api/contracts/knowledge'
-import {
-  ALL_TAG_SLOTS,
-  type AllTagSlot,
-  getFieldTypeForSlot,
-  KNOWLEDGE_DOCUMENT_PROCESSING_STALE_THRESHOLD_MS,
-} from '@/lib/knowledge/constants'
+import { ALL_TAG_SLOTS, type AllTagSlot, getFieldTypeForSlot } from '@/lib/knowledge/constants'
 import {
   type DocumentSortField,
   getDocumentIndexingStatus,
@@ -58,8 +53,8 @@ import type { DocumentData } from '@/lib/knowledge/types'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
-  FOLDERED_RESOURCE_HEADERS,
   folderBreadcrumbItems,
+  FOLDERED_RESOURCE_HEADERS,
   folderedResourceListHref,
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
@@ -105,6 +100,7 @@ import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/provide
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import { useKnowledgeConnectorAccess } from '@/ee/access-requests/components/use-knowledge-connector-access'
 import {
   hasProcessingDocuments,
   useKnowledgeBase,
@@ -115,7 +111,11 @@ import {
   useKnowledgeBaseTagDefinitions,
 } from '@/hooks/kb/use-knowledge-base-tag-definitions'
 import type { ConnectorData } from '@/hooks/queries/kb/connectors'
-import { isConnectorSyncingOrPending, useConnectorList } from '@/hooks/queries/kb/connectors'
+import {
+  isConnectorSyncingOrPending,
+  useConnectorList,
+  useRestorableConnectorList,
+} from '@/hooks/queries/kb/connectors'
 import type { DocumentTagFilter } from '@/hooks/queries/kb/knowledge'
 import {
   downloadKnowledgeBaseExport,
@@ -135,17 +135,6 @@ import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useUrlSort } from '@/hooks/use-url-sort'
 
 const logger = createLogger('KnowledgeBase')
-
-/**
- * Identifies one processing *run*, not one document.
- *
- * Keying on the attempt's start time makes the reported-set self-invalidating:
- * a document that is retried gets a new `processingStartedAt`, so a later stall
- * is reportable again without the set needing to be pruned.
- */
-function deadProcessKey(doc: Pick<DocumentData, 'id' | 'processingStartedAt'>) {
-  return `${doc.id}:${doc.processingStartedAt ?? ''}`
-}
 
 const DOCUMENTS_PER_PAGE = 50
 
@@ -242,7 +231,7 @@ function DocumentTagsCell({ tags }: { tags: TagValue[] }) {
     <>
       <span
         role='presentation'
-        className='block max-w-full truncate text-[var(--text-secondary)] text-caption'
+        className='block max-w-full truncate text-caption text-[var(--text-secondary)]'
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         {...handlers}
@@ -319,7 +308,11 @@ export function KnowledgeBase({
 
   useOAuthReturnForKBConnectors(id)
   const userPermissions = useUserPermissionsContext()
-  const { isCapabilityAllowed, hasAllowedKnowledgeConnector } = usePermissionConfig()
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
+    scope: { kind: 'workspace', workspaceId },
+    enabled: userPermissions.canEdit,
+  })
   const canUploadDocuments = isCapabilityAllowed('knowledge.upload')
   const canExport = isCapabilityAllowed('knowledge.export')
 
@@ -470,8 +463,18 @@ export function KnowledgeBase({
   } = useKnowledgeBase(id)
   const canDeleteBase = canDeleteKnowledgeBase(knowledgeBase, userPermissions)
 
-  const { data: connectors = EMPTY_CONNECTORS, isLoading: isLoadingConnectors } =
-    useConnectorList(id)
+  const {
+    data: connectors = EMPTY_CONNECTORS,
+    isLoading: isLoadingConnectors,
+    isFetching: isFetchingConnectors,
+  } = useConnectorList(id)
+  const { data: restorableConnectors = EMPTY_CONNECTORS, isFetching: isFetchingRestorable } =
+    useRestorableConnectorList(id)
+  /** A connector moving between the lists can leave both empty until the slower one refetches. */
+  const isSettlingConnectors =
+    connectors.length === 0 &&
+    restorableConnectors.length === 0 &&
+    (isFetchingConnectors || isFetchingRestorable)
   const hasSyncingConnectors = connectors.some(isConnectorSyncingOrPending)
   const hasSyncingConnectorsRef = useRef(hasSyncingConnectors)
   hasSyncingConnectorsRef.current = hasSyncingConnectors
@@ -490,6 +493,7 @@ export function KnowledgeBase({
     offset: (currentPage - 1) * DOCUMENTS_PER_PAGE,
     sortBy: sortColumn as DocumentSortField,
     sortOrder: sortDirection as SortOrder,
+    // rq-lint-allow: ends when each document settles or is processingStalled (a run Trigger.dev accepted has no TTL, so that one polls until it settles); a sync ends when the scheduler reclaims its lease
     refetchInterval: (data) => {
       if (isDeleting) return false
       if (hasProcessingDocuments(data?.documents ?? [])) return PROCESSING_POLL_INTERVAL_MS
@@ -510,6 +514,9 @@ export function KnowledgeBase({
   const contextMenuDocument = contextMenuDocumentId
     ? (documents.find((doc) => doc.id === contextMenuDocumentId) ?? null)
     : null
+  const contextMenuStatus = contextMenuDocument
+    ? getDocumentIndexingStatus(contextMenuDocument)
+    : undefined
 
   const prevHadSyncingRef = useRef(false)
   useEffect(() => {
@@ -548,61 +555,6 @@ export function KnowledgeBase({
 
   const totalPages = Math.ceil(pagination.total / pagination.limit)
 
-  /**
-   * Processing runs already reported as timed out.
-   *
-   * The list below polls every few seconds while anything is processing, and
-   * each poll hands this effect a new array. Without this the same stale
-   * document is re-reported on every tick until the server's new status comes
-   * back — one redundant write per poll, per open tab.
-   */
-  const reportedDeadProcessesRef = useRef<Set<string> | null>(null)
-
-  const checkForDeadProcesses = useCallback(
-    (docsToCheck: DocumentData[]) => {
-      const reported = (reportedDeadProcessesRef.current ??= new Set())
-      const nowMs = Date.now()
-
-      const staleDocuments = docsToCheck.filter((doc) => {
-        if (doc.processingStatus !== 'processing' || !doc.processingStartedAt) return false
-        if (reported.has(deadProcessKey(doc))) return false
-        return (
-          nowMs - new Date(doc.processingStartedAt).getTime() >
-          KNOWLEDGE_DOCUMENT_PROCESSING_STALE_THRESHOLD_MS
-        )
-      })
-
-      if (staleDocuments.length === 0) return
-
-      logger.warn(`Found ${staleDocuments.length} documents with dead processes`)
-
-      staleDocuments.forEach((doc) => {
-        reported.add(deadProcessKey(doc))
-        updateDocumentMutation(
-          {
-            knowledgeBaseId: id,
-            documentId: doc.id,
-            updates: { markFailedDueToTimeout: true },
-          },
-          {
-            onSuccess: () => {
-              logger.info(
-                `Successfully marked dead process as failed for document: ${doc.filename}`
-              )
-            },
-            /** Retried on the next poll rather than left silently unreported. */
-            onError: () => reported.delete(deadProcessKey(doc)),
-          }
-        )
-      })
-    },
-    [id, updateDocumentMutation]
-  )
-
-  useEffect(() => {
-    checkForDeadProcesses(documents)
-  }, [documents, checkForDeadProcesses])
-
   const handleToggleEnabled = (docId: string) => {
     const document = documents.find((doc) => doc.id === docId)
     if (!document) return
@@ -628,6 +580,7 @@ export function KnowledgeBase({
   const handleRetryDocument = (docId: string) => {
     updateDocument(docId, {
       processingStatus: 'pending',
+      processingStalled: false,
       processingError: null,
       processingStartedAt: null,
       processingCompletedAt: null,
@@ -998,18 +951,16 @@ export function KnowledgeBase({
                 }
               : undefined,
             dropdownItems: [
-              ...(userPermissions.canEdit || userPermissions.isLoading
+              ...(userPermissions.canEdit
                 ? [
                     {
                       label: 'Rename',
                       icon: Pencil,
-                      disabled: !userPermissions.canEdit,
                       onClick: () => kbRename.startRename(id, knowledgeBaseName),
                     },
                     {
                       label: 'Tags',
                       icon: TagIcon,
-                      disabled: !userPermissions.canEdit,
                       onClick: () => setShowTagsModal(true),
                     },
                   ]
@@ -1035,7 +986,6 @@ export function KnowledgeBase({
       kbRename.cancelRename,
       kbRename.startRename,
       userPermissions.canEdit,
-      userPermissions.isLoading,
       canDeleteBase,
     ]
   )
@@ -1045,12 +995,11 @@ export function KnowledgeBase({
       ...(canExport
         ? [{ text: 'Export', icon: Download, onSelect: () => downloadKnowledgeBaseExport(id) }]
         : []),
-      ...(hasAllowedKnowledgeConnector && (userPermissions.canEdit || userPermissions.isLoading)
+      ...(canAddConnector && userPermissions.canEdit
         ? [
             {
               text: 'New connector',
               icon: Plus,
-              disabled: !userPermissions.canEdit,
               onSelect: () => setShowAddConnectorModal(true),
             },
           ]
@@ -1071,9 +1020,8 @@ export function KnowledgeBase({
       id,
       canExport,
       canUploadDocuments,
-      hasAllowedKnowledgeConnector,
+      canAddConnector,
       userPermissions.canEdit,
-      userPermissions.isLoading,
       setShowAddConnectorModal,
       handleAddDocuments,
     ]
@@ -1144,7 +1092,7 @@ export function KnowledgeBase({
   )
 
   const connectorBadges =
-    connectors.length > 0 ? (
+    connectors.length > 0 || restorableConnectors.length > 0 ? (
       <>
         {connectors.map((connector) => {
           const def = CONNECTOR_META_REGISTRY[connector.connectorType]
@@ -1165,7 +1113,7 @@ export function KnowledgeBase({
                   {connector.status !== 'active' && !syncInFlight && (
                     <span
                       className={cn(
-                        '-right-0.5 -top-0.5 absolute size-1.5 rounded-xs border border-[var(--surface-2)]',
+                        'absolute -top-0.5 -right-0.5 size-1.5 rounded-xs border border-[var(--surface-2)]',
                         connector.status === 'error'
                           ? 'bg-[var(--text-error)]'
                           : connector.status === 'disabled'
@@ -1181,6 +1129,9 @@ export function KnowledgeBase({
             </Chip>
           )
         })}
+        {restorableConnectors.length > 0 && (
+          <Chip onClick={() => setShowConnectorsModal(true)}>Disconnected</Chip>
+        )}
       </>
     ) : null
 
@@ -1302,7 +1253,7 @@ export function KnowledgeBase({
               content: (
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
-                    <span className='text-[var(--text-secondary)] text-sm'>
+                    <span className='text-sm text-[var(--text-secondary)]'>
                       {format(new Date(doc.uploadedAt), 'MMM d')}
                     </span>
                   </Tooltip.Trigger>
@@ -1480,7 +1431,7 @@ export function KnowledgeBase({
         knowledgeBaseId={id}
       />
 
-      {showAddConnectorModal && hasAllowedKnowledgeConnector && knowledgeBase && (
+      {showAddConnectorModal && canAddConnector && userPermissions.canEdit && knowledgeBase && (
         <AddConnectorModal
           open
           onOpenChange={setShowAddConnectorModal}
@@ -1525,8 +1476,9 @@ export function KnowledgeBase({
             workspaceId={workspaceId}
             knowledgeBaseId={id}
             connectors={connectors}
+            restorableConnectors={restorableConnectors}
             isSearchIndex={knowledgeBase?.isSearchIndex}
-            isLoading={isLoadingConnectors}
+            isLoading={isLoadingConnectors || isSettlingConnectors}
             canEdit={userPermissions.canEdit}
             className='mt-0'
           />
@@ -1583,7 +1535,7 @@ export function KnowledgeBase({
         }
         onRetry={
           contextMenuDocument &&
-          getDocumentIndexingStatus(contextMenuDocument) === 'failed' &&
+          contextMenuStatus === 'failed' &&
           selectedDocumentCount === 1 &&
           userPermissions.canEdit
             ? () => handleRetryDocument(contextMenuDocument.id)
@@ -1600,12 +1552,10 @@ export function KnowledgeBase({
         disableRename={!userPermissions.canEdit}
         disableToggleEnabled={
           !userPermissions.canEdit ||
-          contextMenuDocument?.processingStatus === 'processing' ||
-          contextMenuDocument?.processingStatus === 'pending'
+          contextMenuStatus === 'processing' ||
+          contextMenuStatus === 'pending'
         }
-        disableDelete={
-          !userPermissions.canEdit || contextMenuDocument?.processingStatus === 'processing'
-        }
+        disableDelete={!userPermissions.canEdit || contextMenuStatus === 'processing'}
         disableAddDocument={!userPermissions.canEdit}
       />
     </>
@@ -1621,7 +1571,7 @@ export function KnowledgeBase({
  * animating.
  */
 function AutoWidthPanel({ children }: { children: ReactNode }) {
-  return <div className='flex w-max min-w-[280px] max-w-[420px] flex-col p-3'>{children}</div>
+  return <div className='flex w-max max-w-[420px] min-w-[280px] flex-col p-3'>{children}</div>
 }
 
 interface TagFilterEntry {
@@ -1685,7 +1635,7 @@ function TagFilterValueControl({ entry, onChange }: TagFilterValueControlProps) 
             placeholder='From'
             fullWidth
           />
-          <span className='shrink-0 text-[var(--text-muted)] text-caption'>to</span>
+          <span className='shrink-0 text-caption text-[var(--text-muted)]'>to</span>
           <ChipDatePicker
             value={entry.valueTo || undefined}
             onChange={(value) => onChange({ valueTo: value })}
@@ -1714,7 +1664,7 @@ function TagFilterValueControl({ entry, onChange }: TagFilterValueControlProps) 
           onChange={(event) => onChange({ value: event.target.value })}
           placeholder='From'
         />
-        <span className='shrink-0 text-[var(--text-muted)] text-caption'>to</span>
+        <span className='shrink-0 text-caption text-[var(--text-muted)]'>to</span>
         <ChipInput
           value={entry.valueTo}
           onChange={(event) => onChange({ valueTo: event.target.value })}
@@ -1803,7 +1753,7 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
   if (tagDefinitions.length === 0) return null
 
   return (
-    <div className='mt-3 border-[var(--border-1)] border-t pt-3'>
+    <div className='mt-3 border-t border-[var(--border-1)] pt-3'>
       <div className='flex items-center justify-between'>
         <span className={FILTER_SECTION_LABEL_CLASS}>Filter by tags</span>
         {activeCount > 0 && <Chip onClick={() => onChange([])}>Clear all</Chip>}
@@ -1811,7 +1761,7 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
 
       <div
         ref={scrollRef}
-        className='mt-2 flex max-h-[300px] flex-col gap-2 overflow-y-auto overflow-x-hidden'
+        className='mt-2 flex max-h-[300px] flex-col gap-2 overflow-x-hidden overflow-y-auto'
       >
         {filtersToShow.map((entry, index) => {
           const operators = getOperatorsForFieldType(entry.fieldType)
@@ -1824,7 +1774,7 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
             <div key={entry.id} className='flex flex-col gap-2'>
               {index > 0 && (
                 <div className='flex items-center gap-2'>
-                  <span className='shrink-0 text-[var(--text-muted)] text-caption leading-none'>
+                  <span className='shrink-0 text-caption leading-none text-[var(--text-muted)]'>
                     and
                   </span>
                   <div className='h-px flex-1 bg-[var(--border-1)]' />

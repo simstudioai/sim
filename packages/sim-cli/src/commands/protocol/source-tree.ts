@@ -15,9 +15,9 @@ import { catalogBlock } from '@sim/workflow-code/catalog/view'
 import { SOURCE_BASE_FILE } from '@sim/workflow-code/limits'
 import { SDK_MAJOR } from '@sim/workflow-code/sdk'
 import {
+  checkedBlockTypes,
   COOKBOOK_EXAMPLES,
   CORE_DTS,
-  checkedBlockTypes,
   defaultBlockFiles,
   fullBlockFiles,
   generateSdkTypes,
@@ -44,11 +44,11 @@ import {
   FILE_CONCURRENCY,
   readSourceJson,
   readSourceText,
-  SOURCE_SDK_DIR as SDK_DIR,
   SOURCE_AGENTS_FILE,
   SOURCE_EXAMPLES_DIR,
   SOURCE_GITATTRIBUTES_FILE,
   SOURCE_GITIGNORE_FILE,
+  SOURCE_SDK_DIR as SDK_DIR,
   type SourceDirChange,
   updateSourceDir,
   withMissingLines,
@@ -57,9 +57,9 @@ import {
   AGENTS_POINTER_MARKER,
   agentsPointer,
   CLI_LOOP_RUN,
+  primerFor,
   type PrimerKind,
   type PrimerSurface,
-  primerFor,
   primerSurface,
 } from './source-primer'
 import { shellWord } from './source-ui'
@@ -576,6 +576,25 @@ async function sdkCacheIndex(catalog: BlockCatalog): Promise<string | null> {
   }
 }
 
+/** Where `tsconfig.full.json` finds every block, and so which blocks the directory holds itself. */
+interface FullSdk {
+  /** The `index.d.ts` of every block; `null` where `tsconfig.full.json` is not written. */
+  index: string | null
+  /** Whether the directory holds only the blocks its source uses. */
+  usedOnly: boolean
+}
+
+/**
+ * The {@link FullSdk} of `catalog` on this surface: the cached one, else the directory's own.
+ * Mothership's chat has none: it never reads one, generating every block takes seconds in each new
+ * workbench, and a check declares a block as soon as the source uses it.
+ */
+async function fullSdk(catalog: BlockCatalog): Promise<FullSdk> {
+  if (primerSurface() === 'chat') return { index: null, usedOnly: true }
+  const cached = await sdkCacheIndex(catalog)
+  return { index: cached ?? SDK_INDEX_PATH, usedOnly: cached !== null }
+}
+
 /** What a tree write reports: the same fields after a get and a create scaffold. */
 export interface SourceTree {
   /** How many files were written. */
@@ -668,33 +687,38 @@ export interface SourceTreeProfile {
 }
 
 /**
- * The SDK files each written tsconfig includes for source that uses the `used` block types:
- * `tsconfig.json` the models, `workspace.d.ts` and only those blocks (plus the core builders'),
- * which the directory holds, so `tsc` reads a few dozen files instead of every block;
- * `tsconfig.full.json` every current block for adding one the source does not use yet, through
- * `fullIndex` (the cached index, else the directory's own).
+ * The SDK files `tsconfig.json` includes for source that uses the `used` block types: the models,
+ * `workspace.d.ts` and only those blocks (plus the core builders'), which the directory holds, so
+ * `tsc` reads a few dozen files instead of every block.
  */
-function sdkIncludes(
+function defaultIncludes(
+  catalog: BlockCatalog,
+  used: readonly string[],
+  hasWorkspaceTypes: boolean
+): string[] {
+  return [
+    `${SDK_DIR}/${SDK_MODELS_FILE}`,
+    ...(hasWorkspaceTypes ? [WORKSPACE_TYPES_FILE] : []),
+    ...defaultBlockFiles(catalog, used).map((file) => `${SDK_DIR}/${file}`),
+  ]
+}
+
+/**
+ * The SDK files `tsconfig.full.json` includes: every current block, for adding one the source does
+ * not use yet, through `fullIndex`.
+ */
+function fullIncludes(
   catalog: BlockCatalog,
   used: readonly string[],
   hasWorkspaceTypes: boolean,
   fullIndex: string
-): { tsconfig: string[]; full: string[] } {
-  const workspace = hasWorkspaceTypes ? [WORKSPACE_TYPES_FILE] : []
-  const inSdk = (files: readonly string[]) => files.map((file) => `${SDK_DIR}/${file}`)
-  return {
-    tsconfig: [
-      ...inSdk([SDK_MODELS_FILE]),
-      ...workspace,
-      ...inSdk(defaultBlockFiles(catalog, used)),
-    ],
-    full: [
-      ...fullBlockFiles(catalog, used).map((file) =>
-        file === SDK_INDEX_FILE ? fullIndex : `${SDK_DIR}/${file}`
-      ),
-      ...workspace,
-    ],
-  }
+): string[] {
+  return [
+    ...fullBlockFiles(catalog, used).map((file) =>
+      file === SDK_INDEX_FILE ? fullIndex : `${SDK_DIR}/${file}`
+    ),
+    ...(hasWorkspaceTypes ? [WORKSPACE_TYPES_FILE] : []),
+  ]
 }
 
 /** The block types source that uses `use` names: the server's, and the builders it calls. */
@@ -711,38 +735,38 @@ function tsconfigWrites(
   hasWorkspaceTypes: boolean,
   profile: Pick<SourceTreeProfile, 'tsconfig'>,
   used: readonly string[],
-  fullIndex: string,
+  fullIndex: string | null,
   current: { tsconfig: string | null; full: string | null }
 ): { write: Array<readonly [string, string]>; ownsTsconfig: boolean } {
-  const includes = sdkIncludes(catalog, used, hasWorkspaceTypes, fullIndex)
   const owned = (text: string | null) => text === null || text.startsWith(TSCONFIG_MARKER)
   const write: Array<readonly [string, string]> = []
   const ownsTsconfig = owned(current.tsconfig)
-  if (ownsTsconfig) write.push([TSCONFIG_FILE, profile.tsconfig(includes.tsconfig)])
-  if (owned(current.full)) write.push([TSCONFIG_FULL_FILE, profile.tsconfig(includes.full)])
+  if (ownsTsconfig) {
+    const include = defaultIncludes(catalog, used, hasWorkspaceTypes)
+    write.push([TSCONFIG_FILE, profile.tsconfig(include)])
+  }
+  if (fullIndex !== null && owned(current.full)) {
+    const include = fullIncludes(catalog, used, hasWorkspaceTypes, fullIndex)
+    write.push([TSCONFIG_FULL_FILE, profile.tsconfig(include)])
+  }
   return { write, ownsTsconfig }
 }
 
 /**
  * The generated declarations a directory holds for the `used` block types, under the SDK
  * directory: the models, an index and `INDEX.md` of its blocks, and the file of each block
- * `tsconfig.json` includes. Without a cache (`cached` false) every block, as the full config then
- * reads the directory's own index.
+ * `tsconfig.json` includes. Every block when not `usedOnly`, as the full config then reads the
+ * directory's own index.
  */
 function localSdkFiles(
   catalog: BlockCatalog,
   used: readonly string[],
-  cached: boolean
+  usedOnly: boolean
 ): Array<readonly [string, string]> {
-  const blockTypes = cached ? new Set(checkedBlockTypes(catalog, used)) : undefined
+  const blockTypes = usedOnly ? new Set(checkedBlockTypes(catalog, used)) : undefined
   return sdkTypeFiles(catalog, blockTypes).map(
     ([path, text]) => [`${SDK_DIR}/${path}`, text] as const
   )
-}
-
-/** `tsconfig.full.json`'s index: the cached one, else the directory's own. */
-function fullIndexPath(cacheIndex: string | null): string {
-  return cacheIndex ?? SDK_INDEX_PATH
 }
 
 /**
@@ -766,33 +790,29 @@ export async function refreshTsconfigs(
 ): Promise<void> {
   const catalog = (await cachedSourceCatalog(dir)) ?? cachedCatalog(workspaceId)
   if (!catalog) return
-  const [tsconfig, full, workspaceTypes, index, cacheIndex] = await Promise.all([
+  const [tsconfig, full, workspaceTypes, index, sdk] = await Promise.all([
     readSourceText(dir, TSCONFIG_FILE),
     readSourceText(dir, TSCONFIG_FULL_FILE),
     readSourceText(dir, WORKSPACE_TYPES_FILE),
     readSourceText(dir, SDK_INDEX_PATH),
-    sdkCacheIndex(catalog),
+    fullSdk(catalog),
   ])
   const kept = options.incremental ? includedBlockTypes(tsconfig) : []
   const used = usedBlockTypes(catalog, {
     ...use,
     blockTypes: [...(use.blockTypes ?? []), ...kept],
   })
-  const { write } = tsconfigWrites(
-    catalog,
-    workspaceTypes !== null,
-    profile,
-    used,
-    fullIndexPath(cacheIndex),
-    { tsconfig, full }
-  )
+  const { write } = tsconfigWrites(catalog, workspaceTypes !== null, profile, used, sdk.index, {
+    tsconfig,
+    full,
+  })
   const current = new Map<string, string | null>([
     [TSCONFIG_FILE, tsconfig],
     [TSCONFIG_FULL_FILE, full],
   ])
   const sdkCurrent = index?.startsWith(`${sdkIndexHead(catalog)}\n`) === true
   const declarations =
-    sdkCurrent && cacheIndex !== null
+    sdkCurrent && sdk.usedOnly
       ? localSdkFiles(catalog, used, true).filter(([path]) => path.startsWith(`${SDK_DIR}/blocks/`))
       : []
   const texts = await mapWithConcurrency(declarations, FILE_CONCURRENCY, ([path]) =>
@@ -813,7 +833,7 @@ export async function refreshTsconfigs(
       ...changed,
       [`${SDK_DIR}/core.d.ts`, CORE_DTS],
       ...(profile.sdk ?? []),
-      ...localSdkFiles(catalog, used, cacheIndex !== null),
+      ...localSdkFiles(catalog, used, sdk.usedOnly),
     ],
     remove: [`${SDK_DIR}/blocks`],
   })
@@ -849,7 +869,7 @@ export interface SourceTreeUse {
  * Everything beside the printed source that makes a directory editable: the agent guide (the
  * primer for the builders `use` calls, then the profile's reference) and the example workflows
  * (both rewritten every time and never in `.sim/written.json`), the declarations of the blocks
- * the source uses (every block's are cached once per catalog, for `tsconfig.full.json`),
+ * the source uses (every block's are cached once per catalog, for {@link fullSdk}),
  * `workspace.d.ts`, the CLI's `tsconfig.json` and `tsconfig.full.json`, and the LF lines.
  * Declarations of another catalog or generator are removed whole; otherwise only the block files,
  * so a block the source no longer uses loses its file. `incremental` (a write that leaves
@@ -878,14 +898,14 @@ export async function sourceTreeChange(
     ...(profile.sdk ?? []),
   ]
   const remove: string[] = []
-  const [gitattributes, gitignore, index, tsconfig, tsconfigFull, cacheIndex, rootAgents] =
+  const [gitattributes, gitignore, index, tsconfig, tsconfigFull, sdk, rootAgents] =
     await Promise.all([
       readSourceText(dir, SOURCE_GITATTRIBUTES_FILE),
       profile.gitignore ? readSourceText(dir, SOURCE_GITIGNORE_FILE) : null,
       readSourceText(dir, SDK_INDEX_PATH),
       readSourceText(dir, TSCONFIG_FILE),
       readSourceText(dir, TSCONFIG_FULL_FILE),
-      sdkCacheIndex(catalog),
+      fullSdk(catalog),
       readUserOwnedText(dir, ROOT_AGENTS_FILE),
     ])
   if (rootAgents === null || rootAgents.startsWith(AGENTS_POINTER_MARKER)) {
@@ -896,14 +916,10 @@ export async function sourceTreeChange(
     sources,
     blockTypes: [...(use.blockTypes ?? []), ...kept],
   })
-  const tsconfigs = tsconfigWrites(
-    catalog,
-    workspaceTypes !== null,
-    profile,
-    used,
-    fullIndexPath(cacheIndex),
-    { tsconfig, full: tsconfigFull }
-  )
+  const tsconfigs = tsconfigWrites(catalog, workspaceTypes !== null, profile, used, sdk.index, {
+    tsconfig,
+    full: tsconfigFull,
+  })
   write.push(...tsconfigs.write)
   const ownsTsconfig = tsconfigs.ownsTsconfig
   const mergedAttributes = withMissingLines(gitattributes, profile.gitattributes)
@@ -912,7 +928,7 @@ export async function sourceTreeChange(
   if (mergedIgnore !== null) write.push([SOURCE_GITIGNORE_FILE, mergedIgnore])
   const current = index?.startsWith(`${sdkIndexHead(catalog)}\n`) === true
   if (!current) remove.push(SDK_DIR)
-  if (cacheIndex !== null) {
+  if (sdk.usedOnly) {
     if (current) remove.push(`${SDK_DIR}/blocks`)
     write.push(...localSdkFiles(catalog, used, true))
   } else if (!current) {

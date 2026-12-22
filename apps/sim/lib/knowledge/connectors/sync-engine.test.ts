@@ -17,11 +17,11 @@ import {
 } from '@sim/testing/mocks/knowledge-documents-service.mock'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { triggerAvailabilityMock } from '@sim/testing/mocks/trigger-availability.mock'
-import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import {
   uploadsMetadataMock,
   uploadsMetadataMockFns,
 } from '@sim/testing/mocks/uploads-metadata.mock'
+import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import { generateShortId } from '@sim/utils/id'
 import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -52,6 +52,7 @@ import {
   selectStuckDocumentSweepCandidates,
   stuckDocumentSweepAgeAnchor,
 } from '@/lib/knowledge/connectors/sync-primitives'
+import { ConnectorSyncCapacityError } from '@/connectors/source-error'
 import type { ExternalDocument } from '@/connectors/types'
 
 const mockProcessDocumentsWithQueue = knowledgeDocumentsServiceMockFns.mockProcessDocumentsWithQueue
@@ -499,18 +500,16 @@ describe('chunkOpsByByteBudget', () => {
 
 describe('connector sync working-set bounds', () => {
   it('reserves one sentinel row beyond the remaining corpus budget', async () => {
-    const { CONNECTOR_SYNC_MAX_CORPUS_DOCUMENTS, sourcePageFitsSyncWorkingSet } = await import(
-      '@/lib/knowledge/connectors/sync-primitives'
-    )
+    const { CONNECTOR_SYNC_MAX_CORPUS_DOCUMENTS, sourcePageFitsSyncWorkingSet } =
+      await import('@/lib/knowledge/connectors/sync-primitives')
 
     expect(sourcePageFitsSyncWorkingSet(CONNECTOR_SYNC_MAX_CORPUS_DOCUMENTS - 1, 1)).toBe(true)
     expect(sourcePageFitsSyncWorkingSet(CONNECTOR_SYNC_MAX_CORPUS_DOCUMENTS, 1)).toBe(false)
   })
 
   it('counts retained source payload in UTF-8 bytes', async () => {
-    const { addSourcePagePayloadBytes, CONNECTOR_SYNC_MAX_SOURCE_PAYLOAD_BYTES } = await import(
-      '@/lib/knowledge/connectors/sync-primitives'
-    )
+    const { addSourcePagePayloadBytes, CONNECTOR_SYNC_MAX_SOURCE_PAYLOAD_BYTES } =
+      await import('@/lib/knowledge/connectors/sync-primitives')
     const document = {
       externalId: '',
       title: '',
@@ -760,6 +759,7 @@ describe('executeSync database failures', () => {
     const terminal = dbChainMockFns.set.mock.calls
       .map(([value]) => value as Record<string, unknown>)
       .find((value) => 'consecutiveFailures' in value)
+    if (!terminal) throw new Error('the sync never recorded its failure')
     return { result, terminal, MAX_CONSECUTIVE_FAILURES }
   }
 
@@ -771,6 +771,19 @@ describe('executeSync database failures', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('shows why a source is too large instead of asking for a reconnect at the breaker', async () => {
+    const { result, terminal, MAX_CONSECUTIVE_FAILURES } = await failSyncWith(
+      new ConnectorSyncCapacityError('source is too large')
+    )
+    expect(result.error).toBe('source is too large')
+    expect(terminal).toMatchObject({
+      status: 'error',
+      lastSyncError: 'source is too large',
+      nextSyncAt: null,
+      consecutiveFailures: MAX_CONSECUTIVE_FAILURES - 1,
+    })
   })
 
   it('does not disable a connector one failure from the breaker over a database timeout', async () => {
@@ -787,7 +800,7 @@ describe('executeSync database failures', () => {
       lastSyncError: 'Database request failed (SQLSTATE 57014).',
       consecutiveFailures: MAX_CONSECUTIVE_FAILURES - 1,
     })
-    expect((terminal?.nextSyncAt as Date).getTime()).toBeGreaterThan(NOW.getTime())
+    expect((terminal.nextSyncAt as Date).getTime()).toBeGreaterThan(NOW.getTime())
   })
 
   it('backs a repeated database failure off by the streak in the run log', async () => {
@@ -804,7 +817,7 @@ describe('executeSync database failures', () => {
     const { terminal } = await failSyncWith(timeout, 0)
 
     /** Two failed runs before this one: the third rung, with the breaker still at zero. */
-    const delay = (terminal?.nextSyncAt as Date).getTime() - NOW.getTime()
+    const delay = (terminal.nextSyncAt as Date).getTime() - NOW.getTime()
     expect(delay).toBeGreaterThanOrEqual(90 * 60 * 1000)
     expect(delay).toBeLessThanOrEqual(91 * 60 * 1000)
     expect(terminal).toMatchObject({ status: 'error', consecutiveFailures: 0 })
@@ -823,7 +836,7 @@ describe('executeSync database failures', () => {
       lastSyncError: EGRESS_UNAVAILABLE_MESSAGE,
       consecutiveFailures: MAX_CONSECUTIVE_FAILURES - 1,
     })
-    expect((terminal?.nextSyncAt as Date).getTime()).toBeGreaterThan(NOW.getTime())
+    expect((terminal.nextSyncAt as Date).getTime()).toBeGreaterThan(NOW.getTime())
   })
 })
 
@@ -838,9 +851,8 @@ describe('previous complete listing evidence', () => {
   ])(
     'uses complete-cycle count %s without confusing an empty final worker for an empty source',
     async (listedCount, expected) => {
-      const { loadPreviousListingObservation } = await import(
-        '@/lib/knowledge/connectors/sync-primitives'
-      )
+      const { loadPreviousListingObservation } =
+        await import('@/lib/knowledge/connectors/sync-primitives')
       queueTableRows(schemaMock.knowledgeConnectorSyncLog, [
         {
           listedCount,
@@ -1180,9 +1192,8 @@ describe('selectStuckDocumentSweepCandidates', () => {
 
 describe('resolveReconciliationDeleteCap', () => {
   it('scales with the owned corpus above the absolute floor', async () => {
-    const { resolveReconciliationDeleteCap } = await import(
-      '@/lib/knowledge/connectors/sync-primitives'
-    )
+    const { resolveReconciliationDeleteCap } =
+      await import('@/lib/knowledge/connectors/sync-primitives')
 
     expect(resolveReconciliationDeleteCap(1000)).toBe(250)
     expect(resolveReconciliationDeleteCap(400)).toBe(100)
@@ -1190,9 +1201,8 @@ describe('resolveReconciliationDeleteCap', () => {
   })
 
   it('never drops below the absolute floor on a small corpus', async () => {
-    const { resolveReconciliationDeleteCap } = await import(
-      '@/lib/knowledge/connectors/sync-primitives'
-    )
+    const { resolveReconciliationDeleteCap } =
+      await import('@/lib/knowledge/connectors/sync-primitives')
 
     expect(resolveReconciliationDeleteCap(0)).toBe(25)
     expect(resolveReconciliationDeleteCap(4)).toBe(25)
@@ -1214,9 +1224,8 @@ describe('resolvePreviousOwnedCount', () => {
 
 describe('connectorDocumentSyncTarget', () => {
   it('cannot refresh a detached, moved, excluded, or archived document', async () => {
-    const { connectorDocumentSyncTarget } = await import(
-      '@/lib/knowledge/connectors/sync-persistence'
-    )
+    const { connectorDocumentSyncTarget } =
+      await import('@/lib/knowledge/connectors/sync-persistence')
 
     const condition = connectorDocumentSyncTarget('doc-1', 'kb-1', 'connector-1')
     for (const [column, value] of [
@@ -2116,9 +2125,8 @@ describe('executeSync heartbeats during the listing phase', () => {
 
 describe('resolveStaleProcessingMinutes', () => {
   it('always exceeds the longest a legitimate run can take', async () => {
-    const { resolveStaleProcessingMinutes, worstCaseProcessingMinutes } = await import(
-      '@/lib/knowledge/connectors/sync-engine'
-    )
+    const { resolveStaleProcessingMinutes, worstCaseProcessingMinutes } =
+      await import('@/lib/knowledge/connectors/sync-engine')
 
     /**
      * The sweep reclaims by deleting embeddings and re-dispatching, so a value
@@ -2141,9 +2149,8 @@ describe('resolveStaleProcessingMinutes', () => {
 
 describe('SWEEPABLE_PROCESSING_STATUSES', () => {
   it('covers every non-terminal state so nothing is stranded', async () => {
-    const { SWEEPABLE_PROCESSING_STATUSES } = await import(
-      '@/lib/knowledge/connectors/sync-primitives'
-    )
+    const { SWEEPABLE_PROCESSING_STATUSES } =
+      await import('@/lib/knowledge/connectors/sync-primitives')
     const { DOCUMENT_PROCESSING_STATUSES } = await import('@/lib/knowledge/documents/types')
 
     const unreclaimable = DOCUMENT_PROCESSING_STATUSES.filter(
@@ -2268,9 +2275,8 @@ describe('executeSync hard-delete reconciliation', () => {
 
   it('bounds and orders the stuck-document sweep instead of draining a backlog at once', async () => {
     const { executeSync } = await import('@/lib/knowledge/connectors/sync-engine')
-    const { STUCK_RETRY_MAX_CANDIDATES_PER_SYNC } = await import(
-      '@/lib/knowledge/connectors/sync-primitives'
-    )
+    const { STUCK_RETRY_MAX_CANDIDATES_PER_SYNC } =
+      await import('@/lib/knowledge/connectors/sync-primitives')
     const { hardDeleteDocuments } = await import('@/lib/knowledge/documents/service')
 
     primeReconciliation()

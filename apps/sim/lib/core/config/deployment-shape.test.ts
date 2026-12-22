@@ -1,5 +1,5 @@
 import { REGISTRATION_MODES } from '@sim/deployment-config/registration'
-import { resetEnvFlagsMock, resetEnvMock, setEnv, setEnvFlags } from '@sim/testing'
+import { envFlagsMockFns, resetEnvFlagsMock, resetEnvMock, setEnv, setEnvFlags } from '@sim/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   getDeploymentShape,
@@ -7,7 +7,8 @@ import {
   seedDeploymentShape,
 } from '@/lib/core/config/deployment-shape'
 import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
-import { isKnownModelId } from '@/providers/models'
+import { DEFAULT_BLOCK_MODEL, PI_DEFAULT_MODEL } from '@/providers/default-model'
+import { isKnownModelId, PROVIDER_DEFINITIONS } from '@/providers/models'
 
 afterEach(() => {
   resetEnvFlagsMock()
@@ -19,8 +20,16 @@ const ENUM_FIELDS: Record<string, readonly string[]> = {
   registrationMode: REGISTRATION_MODES,
 }
 
-/** Fields that may carry a catalog model id, which every visitor may see in the pickers anyway. */
-const MODEL_ID_FIELDS = new Set(['defaultModel'])
+/**
+ * Maps whose keys and values may only be catalog model ids, which every visitor may see in the
+ * pickers anyway; an empty value means no model.
+ */
+const MODEL_ID_MAP_FIELDS = new Set(['modelDefaults'])
+
+/** Whether `value` is a catalog model id, never a URL, credential or other free text. */
+function isPublicModelId(value: unknown): boolean {
+  return typeof value === 'string' && isKnownModelId(value) && !/[@\s]|:\/\//.test(value)
+}
 
 /** The only nested objects the shape may carry; every value inside one must be a boolean. */
 const BOOLEAN_MAP_FIELDS = new Set(['features'])
@@ -38,9 +47,11 @@ function nonPublicValues(shape: Record<string, unknown>): string[] {
       if (!ENUM_FIELDS[key].includes(value as string)) findings.push(`${key}: ${String(value)}`)
       continue
     }
-    if (MODEL_ID_FIELDS.has(key)) {
-      if (typeof value !== 'string' || !isKnownModelId(value) || /[@\s]|:\/\//.test(value)) {
-        findings.push(`${key}: ${JSON.stringify(value)}`)
+    if (MODEL_ID_MAP_FIELDS.has(key) && value && typeof value === 'object') {
+      for (const [declared, resolved] of Object.entries(value)) {
+        if (!isPublicModelId(declared) || (resolved !== '' && !isPublicModelId(resolved))) {
+          findings.push(`${key}.${declared}: ${JSON.stringify(resolved)}`)
+        }
       }
       continue
     }
@@ -113,5 +124,15 @@ describe('provider credentials the deployment supplies', () => {
 
   it('reports Bedrock deployment credentials off by default', () => {
     expect(resolveDeploymentShape().bedrockDeploymentCredentials).toBe(false)
+  })
+})
+
+describe('model defaults the server projects for the browser', () => {
+  it('maps Pi to no model when the deployment allows none it can run', () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    expect(resolveServerDeploymentShape().modelDefaults).toEqual({
+      [DEFAULT_BLOCK_MODEL]: PROVIDER_DEFINITIONS.bedrock.defaultModel,
+      [PI_DEFAULT_MODEL]: '',
+    })
   })
 })

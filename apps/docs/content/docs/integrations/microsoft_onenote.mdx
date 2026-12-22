@@ -19,7 +19,7 @@ With the Microsoft OneNote block, you can:
 - **Read pages**: list the pages in a section and read a page's content as HTML
 - **Clean up**: delete pages you no longer need
 
-Connect with a Microsoft account, work or school or personal. The block works on your own notebooks; notebooks that belong to a Microsoft 365 group or SharePoint site are not available yet. OneNote has no app-only access, so the block always acts as the person who connected the account.
+Connect with a Microsoft account, work or school or personal. The block works on your own notebooks; notebooks that belong to a Microsoft 365 group or SharePoint site are not available. OneNote has no app-only access, so the block always acts as the person who connected the account.
 
 Microsoft limits OneNote to 120 requests per minute and 400 per hour for each person, and each request to 4 MB. A section holds a limited number of pages; when one is full, create the page in another section.
 
@@ -67,6 +67,14 @@ List the signed-in user's OneNote notebooks, sorted by name
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `notebooks` | array | The user's notebooks |
+|   ↳ `id` | string | Notebook ID |
+|   ↳ `displayName` | string | Notebook name |
+|   ↳ `isDefault` | boolean | Whether this is the user's default notebook |
+|   ↳ `isShared` | boolean | Whether the notebook is shared with other people |
+|   ↳ `userRole` | string | The user's role on the notebook: Owner, Contributor, Reader, or None |
+|   ↳ `createdDateTime` | string | When the notebook was created |
+|   ↳ `lastModifiedDateTime` | string | When the notebook was last changed |
+|   ↳ `webUrl` | string | Link that opens the item in OneNote on the web |
 | `hasMore` | boolean | Whether more notebooks exist; raise skip by the number returned to read them |
 
 </ReferenceDetails>
@@ -88,6 +96,14 @@ Create a notebook in the signed-in user's OneNote
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `notebook` | object | The created notebook |
+|   ↳ `id` | string | Notebook ID |
+|   ↳ `displayName` | string | Notebook name |
+|   ↳ `isDefault` | boolean | Whether this is the user's default notebook |
+|   ↳ `isShared` | boolean | Whether the notebook is shared with other people |
+|   ↳ `userRole` | string | The user's role on the notebook: Owner, Contributor, Reader, or None |
+|   ↳ `createdDateTime` | string | When the notebook was created |
+|   ↳ `lastModifiedDateTime` | string | When the notebook was last changed |
+|   ↳ `webUrl` | string | Link that opens the item in OneNote on the web |
 
 </ReferenceDetails>
 
@@ -110,6 +126,14 @@ List the sections in a OneNote notebook, sorted by name
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `sections` | array | Sections in the notebook |
+|   ↳ `id` | string | Section ID |
+|   ↳ `displayName` | string | Section name |
+|   ↳ `isDefault` | boolean | Whether this is the user's default section |
+|   ↳ `createdDateTime` | string | When the section was created |
+|   ↳ `lastModifiedDateTime` | string | When the section was last changed |
+|   ↳ `webUrl` | string | Link that opens the item in OneNote on the web |
+|   ↳ `notebookId` | string | ID of the notebook it belongs to |
+|   ↳ `notebookName` | string | Name of the notebook it belongs to |
 | `hasMore` | boolean | Whether more sections exist; raise skip by the number returned to read them |
 
 </ReferenceDetails>
@@ -132,6 +156,14 @@ Create a section in a OneNote notebook
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `section` | object | The created section |
+|   ↳ `id` | string | Section ID |
+|   ↳ `displayName` | string | Section name |
+|   ↳ `isDefault` | boolean | Whether this is the user's default section |
+|   ↳ `createdDateTime` | string | When the section was created |
+|   ↳ `lastModifiedDateTime` | string | When the section was last changed |
+|   ↳ `webUrl` | string | Link that opens the item in OneNote on the web |
+|   ↳ `notebookId` | string | ID of the notebook it belongs to |
+|   ↳ `notebookName` | string | Name of the notebook it belongs to |
 
 </ReferenceDetails>
 
@@ -154,6 +186,14 @@ List the pages in a OneNote section, most recently changed first
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `pages` | array | Pages in the section |
+|   ↳ `id` | string | Page ID |
+|   ↳ `title` | string | Page title |
+|   ↳ `createdDateTime` | string | When the page was created |
+|   ↳ `lastModifiedDateTime` | string | When the page was last changed |
+|   ↳ `level` | number | Indent level of the page in its section |
+|   ↳ `order` | number | Position of the page in its section |
+|   ↳ `webUrl` | string | Link that opens the item in OneNote on the web |
+|   ↳ `sectionId` | string | ID of the section it belongs to |
 | `hasMore` | boolean | Whether more pages exist; raise skip by the number returned to read them |
 
 </ReferenceDetails>
@@ -178,6 +218,14 @@ Create a page in a OneNote section from HTML or plain text
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `page` | object | The created page |
+|   ↳ `id` | string | Page ID |
+|   ↳ `title` | string | Page title |
+|   ↳ `createdDateTime` | string | When the page was created |
+|   ↳ `lastModifiedDateTime` | string | When the page was last changed |
+|   ↳ `level` | number | Indent level of the page in its section |
+|   ↳ `order` | number | Position of the page in its section |
+|   ↳ `webUrl` | string | Link that opens the item in OneNote on the web |
+|   ↳ `sectionId` | string | ID of the section it belongs to |
 
 </ReferenceDetails>
 

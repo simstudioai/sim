@@ -121,6 +121,49 @@ describe('performUpdateTableColumn', () => {
     expect(mockUpdateColumnType).not.toHaveBeenCalled()
   })
 
+  it('rejects a name already taken before any write runs', async () => {
+    const result = await performUpdateTableColumn({
+      table: {
+        ...TABLE,
+        schema: {
+          columns: [
+            { id: 'col_a', name: 'amount', type: 'currency' },
+            { id: 'col_b', name: 'taken', type: 'string' },
+          ],
+        },
+      } as TableDefinition,
+      columnName: 'amount',
+      userId: 'user-1',
+      updates: { name: 'taken', currencyCode: 'EUR' },
+      requestId: 'req-1',
+    })
+
+    expect(result).toMatchObject({ success: false, errorCode: 'validation' })
+    expect(result.error).toContain('already exists')
+    // The typed write would otherwise have committed under a rename that fails.
+    expect(mockUpdateColumnCurrency).not.toHaveBeenCalled()
+    expect(mockRenameColumn).not.toHaveBeenCalled()
+  })
+
+  it('rejects constraint changes on a workflow-output column before any write', async () => {
+    const result = await performUpdateTableColumn({
+      table: {
+        ...TABLE,
+        schema: {
+          columns: [{ id: 'col_a', name: 'amount', type: 'number', workflowGroupId: 'g1' }],
+        },
+      } as TableDefinition,
+      columnName: 'amount',
+      userId: 'user-1',
+      updates: { type: 'string', required: true },
+      requestId: 'req-1',
+    })
+
+    expect(result).toMatchObject({ success: false, errorCode: 'validation' })
+    expect(result.error).toContain('workflow-output column')
+    expect(mockUpdateColumnType).not.toHaveBeenCalled()
+  })
+
   it('classifies a table lock as locked and does not audit', async () => {
     mockUpdateColumnConstraints.mockRejectedValue(new TableLockedError('update'))
 

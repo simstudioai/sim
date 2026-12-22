@@ -10,11 +10,9 @@ import type {
   OrganizationOAuthCredentialsQuery,
   UpdateOrganizationCredentialBody,
 } from '@/lib/api/contracts/organization-credentials'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import {
-  authorizeOrganizationOperation,
-  requireOrganizationMembership,
-} from '@/lib/core/application/organization-authorization'
+import { requireOrganizationMembership } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
@@ -96,7 +94,7 @@ export const listOrganizationCredentials: OperationUseCase<
 > = {
   operation: organizationCredentialOperations.list,
   async execute({ principal, input }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationCredentialOperations.list,
       input
@@ -212,7 +210,7 @@ export const createOrganizationCredential: OperationUseCase<
 > = {
   operation: organizationCredentialOperations.create,
   async execute({ principal, input, request }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationCredentialOperations.create,
       input
@@ -292,7 +290,7 @@ export const saveOrganizationCredentialDraft: OperationUseCase<
 > = {
   operation: organizationCredentialOperations.saveDraft,
   async execute({ principal, input }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationCredentialOperations.saveDraft,
       input
@@ -312,7 +310,7 @@ export async function launchOrganizationCredentialConnection(
   const draft = await getActiveConnectDraft(draftId, principal.userId)
   if (!draft?.organizationId || draft.workspaceId)
     throw new OrchestrationError('not_found', 'OAuth connection link is invalid or expired')
-  const context = await authorizeOrganizationOperation(
+  const context = await authorizeOrganizationAttempt(
     principal,
     organizationCredentialOperations.launch,
     { organizationId: draft.organizationId }
@@ -340,7 +338,7 @@ export async function authorizeOrganizationCredentialUse(input: {
   impersonateEmail?: string
   purpose?: 'browsing'
 }) {
-  const context = await authorizeOrganizationOperation(
+  const context = await authorizeOrganizationAttempt(
     input.principal,
     organizationCredentialOperations.use,
     input
@@ -423,7 +421,7 @@ export const updateOrganizationCredential: OperationUseCase<
 > = {
   operation: organizationCredentialOperations.update,
   async execute({ principal, input, request }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationCredentialOperations.update,
       input

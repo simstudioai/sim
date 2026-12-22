@@ -16,6 +16,7 @@ import {
   Tooltip,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import type { WorkflowDeploymentVersionResponse } from '@/lib/workflows/persistence/utils'
 import {
   type ComparePair,
@@ -33,9 +34,9 @@ const logger = createLogger('GeneralDeploy')
 
 /** The comparison canvas is heavy and rarely opened, so it stays out of the editor's initial bundle. */
 const CompareVersionsModal = lazy(() =>
-  import(
-    '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/components/compare-versions-modal'
-  ).then((module) => ({ default: module.CompareVersionsModal }))
+  import('@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/components/compare-versions-modal').then(
+    (module) => ({ default: module.CompareVersionsModal })
+  )
 )
 
 interface GeneralDeployProps {
@@ -50,7 +51,7 @@ interface GeneralDeployProps {
   deployReadiness: DeployReadiness
   onPromoteToLive: (version: number) => Promise<void>
   onLoadDeploymentComplete: () => void
-  onLoadDeploymentBlocked: (message: string) => void
+  onLoadDeploymentError: (message: string | null) => void
 }
 
 type PreviewMode = 'active' | 'selected'
@@ -69,7 +70,7 @@ export function GeneralDeploy({
   deployReadiness,
   onPromoteToLive,
   onLoadDeploymentComplete,
-  onLoadDeploymentBlocked,
+  onLoadDeploymentError,
 }: GeneralDeployProps) {
   const expandedPreviewDescriptionId = useId()
   const [comparePair, setComparePair] = useState<ComparePair | null>(null)
@@ -129,7 +130,7 @@ export function GeneralDeploy({
         setVersionToLoad(null)
         return
       }
-      onLoadDeploymentBlocked(deployReadiness.tooltip)
+      onLoadDeploymentError(deployReadiness.tooltip)
       return
     }
     if (
@@ -143,12 +144,15 @@ export function GeneralDeploy({
 
     setShowLoadDialog(false)
     setVersionToLoad(null)
+    onLoadDeploymentError(null)
 
     try {
       await revertMutation.mutateAsync({ workflowId: target.workflowId, version: target.version })
       onLoadDeploymentComplete()
     } catch (error) {
+      if (useWorkflowRegistry.getState().activeWorkflowId !== target.workflowId) return
       logger.error('Failed to load deployment:', error)
+      onLoadDeploymentError(getErrorMessage(error, `Failed to load v${target.version}`))
     }
   }
 
@@ -270,7 +274,7 @@ export function GeneralDeploy({
                 </Tooltip.Root>
               </>
             ) : (
-              <div className='flex h-full items-center justify-center text-[var(--text-placeholder)] text-small'>
+              <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
                 Deploy your workflow to see a preview
               </div>
             )}

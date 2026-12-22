@@ -20,6 +20,7 @@ import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/comp
 import { SuggestedActions } from '@/app/workspace/[workspaceId]/home/components/suggested-actions'
 import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
 import { sendPayload } from '@/app/workspace/[workspaceId]/home/hooks/send-queue-policy'
+import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import {
   useChatResourcePanel,
   useResourcePanelController,
@@ -135,8 +136,9 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
   const {
     messages,
     isChatHistoryPending,
+    retryChatHistory,
+    error,
     isSending,
-    isReconnecting,
     sendMessage,
     stopGeneration,
     resolvedChatId,
@@ -150,6 +152,7 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
     dispatchingHeadId,
     getCurrentRequestId,
   } = chat
+  useChatErrorToast({ error })
   const panel = useChatResourcePanel(chat, controller, userId)
   const {
     isResourceCollapsed,
@@ -375,7 +378,7 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
   // used to return early, which meant the resource panel and its toggle did
   // not exist until the first message — so there was no way to open a resource
   // while composing the very prompt that needed one.
-  const showEmptyState = !hasMessages && !showChatSkeleton
+  const showEmptyState = !hasMessages && !showChatSkeleton && !retryChatHistory
 
   return (
     <ChatResourcePanel workspaceId={workspaceId} chat={chat} panel={panel}>
@@ -400,7 +403,7 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
           </div>
         )}
         {showEmptyState ? (
-          <div className='h-full overflow-y-auto [scrollbar-gutter:stable_both-edges]'>
+          <div className='h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto'>
             {/* Asymmetric padding biases the group up so the full cluster (heading + input + suggestions) sits at the optical center */}
             <div className='flex min-h-full flex-col items-center justify-center px-3 pt-14 pb-8 md:px-6 md:pt-[2vh] md:pb-[22vh]'>
               <h1 className={cn(pageHeadingClassName, 'mb-7 max-w-chat')}>
@@ -457,8 +460,8 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
             workspaceId={workspaceId}
             messages={messages}
             isSending={isSending}
-            isReconnecting={isReconnecting}
             isLoading={showChatSkeleton}
+            onRetryLoad={retryChatHistory}
             onSubmit={handleSubmit}
             onStopGeneration={handleStopGeneration}
             messageQueue={messageQueue}

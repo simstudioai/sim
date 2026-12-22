@@ -92,7 +92,9 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
      */
     if (
       governedUserId &&
-      (await isWorkspaceCapabilityWithheld(governedUserId, workspaceId, 'tables.create'))
+      (await isWorkspaceCapabilityWithheld(governedUserId, workspaceId, 'tables.create', {
+        grants: true,
+      }))
     ) {
       return capabilityRefusalResponse('tables.create')
     }
@@ -152,6 +154,8 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
        * to re-argue.
        */
       capabilityGovernedUserId: governedUserId,
+      /** Only a person's own session or key names a subject, so it holds their grants. */
+      capabilityGovernedHoldsGrants: governedUserId !== null,
     })
 
     if (!outcome.success) {

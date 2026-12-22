@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
+import { isSpeechProviderUrl, type SpeechSession } from '@sim/speech-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import type { Session, WebFrameMain } from 'electron'
@@ -14,16 +15,22 @@ import {
   type CaptureCommand,
   type CaptureEvent,
   MEETING_TRACKS,
+  type Microphone,
   type NoSpeechSession,
   PAUSE_LINGER_MS,
-  type SpeechSession,
 } from '@/shared/meeting-capture'
 
 const logger = createLogger('MeetingCapture')
 
 /** Never saved to disk, and shared with no other window. */
 const PARTITION = 'meeting-recorder'
-const SPEECH_HOSTS = { urls: ['wss://*.elevenlabs.io/*'] }
+/**
+ * Every speech-to-text provider's hosts, coarser than the allowlist that cancels anything else:
+ * a filter pattern cannot name Transcribe's Regions one by one.
+ */
+const SPEECH_HOSTS = {
+  urls: ['wss://*.elevenlabs.io/*', 'wss://api.openai.com/*', 'wss://*.amazonaws.com/*'],
+}
 const PAGE_URL = localPageUrl('recorder.html')
 /** Longer than the page itself waits for the last words. */
 const HALT_TIMEOUT_MS = 4_000
@@ -34,11 +41,16 @@ interface CaptureWindowDeps {
   onEvent(event: CaptureEvent): void
   onCrash(): void
   openSpeechSession(track: DesktopMeetingTrack): Promise<SpeechSession | NoSpeechSession>
+  /** The microphone chosen to hear the person through; null is this Mac's default. */
+  microphone(): string | null
+  /** The microphones this Mac has, as the page last saw them. */
+  onMicrophones(microphones: Microphone[]): void
 }
 
 /**
- * Connects to speech-to-text as the app it is. Chromium would name the bundled page as the web
- * origin, which is no web site and which a provider may refuse.
+ * Connects to speech-to-text as the app it is, with no Origin, as native clients do. Chromium
+ * would name the bundled page as the web origin, which is no web site and which a provider may
+ * refuse. No provider needs one: each takes its credential in the URL or the handshake.
  */
 function asNativeClient(headers: Record<string, string>): Record<string, string> {
   return Object.fromEntries(
@@ -63,10 +75,8 @@ function isRecorderFrame(frame: WebFrameMain | null | undefined): boolean {
 function configureSession(ses: Session): void {
   attachLocalPageProtocol(ses)
   ses.webRequest.onBeforeRequest(({ url }, callback) => {
-    const { protocol, hostname } = new URL(url)
     const isPage = url.startsWith(`${LOCAL_PAGE_ORIGIN}/`)
-    const isSpeech = protocol === 'wss:' && hostname.endsWith('.elevenlabs.io')
-    callback({ cancel: !isPage && !isSpeech })
+    callback({ cancel: !isPage && !isSpeechProviderUrl(url) })
   })
   ses.webRequest.onBeforeSendHeaders(SPEECH_HOSTS, ({ requestHeaders }, callback) => {
     callback({ requestHeaders: asNativeClient(requestHeaders) })
@@ -123,6 +133,8 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
       setTimeout(() => {
         if (hearing) command({ type: 'retry', track })
       }, retryInMs)
+    } else if (event.type === 'microphones') {
+      deps.onMicrophones(event.microphones)
     } else {
       deps.onEvent(event)
     }
@@ -202,15 +214,21 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
   }
 
   return {
-    start(elapsedMs) {
+    start(elapsedMs, keepAudio) {
       if (lingering) clearTimeout(lingering)
       win ??= open()
       hearing = true
       turn += 1
-      command({ type: 'start', elapsedMs })
+      command({ type: 'start', elapsedMs, microphone: deps.microphone(), keepAudio })
+    },
+    switchMicrophone(microphone) {
+      command({ type: 'microphone', microphone })
     },
     retry(track) {
       command({ type: 'retry', track })
+    },
+    updateKeyterms(keyterms) {
+      command({ type: 'keyterms', keyterms: [...keyterms] })
     },
     async flush() {
       const target = win

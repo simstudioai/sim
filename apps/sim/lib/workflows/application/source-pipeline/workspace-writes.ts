@@ -15,10 +15,10 @@ import { commitSource } from '@/lib/workflows/application/source-pipeline/commit
 import {
   afterSourceApply,
   afterSourceCreate,
-  type SourceProvenance,
   sourceAnalyticsFacts,
   sourceApplyAudit,
   sourceCreateAudit,
+  type SourceProvenance,
 } from '@/lib/workflows/application/source-pipeline/effects'
 import type { PendingResource } from '@/lib/workflows/application/source-pipeline/evaluate'
 import {
@@ -28,8 +28,8 @@ import {
 } from '@/lib/workflows/application/source-pipeline/load'
 import type { SourceOutcome } from '@/lib/workflows/application/source-pipeline/outcome'
 import {
-  type PlannedSource,
   planForCommit,
+  type PlannedSource,
   planSource,
   type RefusedSource,
 } from '@/lib/workflows/application/source-pipeline/plan'

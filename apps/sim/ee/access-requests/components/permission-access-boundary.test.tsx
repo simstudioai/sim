@@ -75,6 +75,7 @@ describe('PermissionAccessBoundary', () => {
             state: 'requestable',
             reason: null,
             pendingRequestId: null,
+            pendingRequestByAnother: false,
           },
         ],
       },

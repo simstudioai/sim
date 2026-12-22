@@ -35,7 +35,7 @@ registerBlockOverlayResolver({
  * workflow containing a custom block can serialize and execute.
  *
  * Execution passes bare rows: `inputMapping` is schema-agnostic, so no per-field
- * editors are needed. Agent-facing callers (`get_blocks_metadata`, `edit_workflow`)
+ * editors are needed. Agent-facing callers (the block catalog and workflow edits)
  * pass rows carrying `inputFields` so `getBlock` exposes the real input sub-blocks —
  * matching what the VFS block files show — instead of an empty schema.
  */

@@ -15,13 +15,6 @@ import type { OAuthServiceConfig } from '../apps/sim/lib/oauth/types'
 import type { ToolOutputProperty } from '../apps/sim/tools/types'
 import { formatGeneratedSource } from './format-generated-source'
 
-/**
- * Cache for resolved const definitions from types files.
- * Key: "toolPrefix:constName" (e.g., "calcom:SCHEDULE_DATA_OUTPUT_PROPERTIES")
- * Value: The resolved properties object
- */
-const constResolutionCache = new Map<string, Record<string, any>>()
-
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const rootDir = path.resolve(__dirname, '..')
@@ -54,29 +47,23 @@ interface SourceObjectDeclaration {
   start: number
   end: number
   content: string
-  satisfies: boolean
   blockConfig: boolean
 }
 
 const sourceObjectCache = new Map<string, SourceObjectDeclaration[]>()
 
 /** Type assertions and satisfies checks do not change an initializer's runtime value. */
-function unwrapExpression(expression: ts.Expression): {
-  expression: ts.Expression
-  satisfies: boolean
-} {
+function unwrapExpression(expression: ts.Expression): ts.Expression {
   let current = expression
-  let satisfies = false
   while (
     ts.isAsExpression(current) ||
     ts.isSatisfiesExpression(current) ||
     ts.isParenthesizedExpression(current) ||
     ts.isTypeAssertionExpression(current)
   ) {
-    satisfies ||= ts.isSatisfiesExpression(current)
     current = current.expression
   }
-  return { expression: current, satisfies }
+  return current
 }
 
 /** Reads exported object initializers without executing integration modules. */
@@ -93,7 +80,7 @@ function sourceObjectDeclarations(content: string): SourceObjectDeclaration[] {
       continue
     for (const declaration of statement.declarationList.declarations) {
       if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
-      const { expression: initializer, satisfies } = unwrapExpression(declaration.initializer)
+      const initializer = unwrapExpression(declaration.initializer)
       if (!ts.isObjectLiteralExpression(initializer)) continue
       const start = initializer.getStart(source)
       const end = initializer.getEnd()
@@ -102,7 +89,6 @@ function sourceObjectDeclarations(content: string): SourceObjectDeclaration[] {
         start,
         end,
         content: content.slice(start, end),
-        satisfies,
         blockConfig:
           /^BlockConfig\b/.test(declaration.type?.getText(source) ?? '') ||
           /\bsatisfies\s+BlockConfig\b/.test(content.slice(end, declaration.getEnd())),
@@ -163,24 +149,31 @@ const integrationNavigation = JSON.parse(
 const HANDWRITTEN_INTEGRATION_DOCS = new Set([
   'index',
   'a2a',
+  'translate',
   ...Object.keys(integrationNavigation.guides),
 ])
 
 /**
- * Native Sim resource blocks (category 'blocks') that still get a generated
- * integration page. The writer's filter, the stale-doc cleanup, and the icon
- * map must all honor this set: cleanup would otherwise delete what the writer
- * emits (losing manual content), and an icon map that omits these types leaves
- * their pages rendering the two-letter text fallback instead of the icon.
+ * Native Sim blocks (category 'blocks') that still get a generated integration
+ * page. The writer's filter, the stale-doc cleanup, and the icon map must all
+ * honor this set: cleanup would otherwise delete what the writer emits (losing
+ * manual content), and an icon map that omits these types leaves their pages
+ * rendering the two-letter text fallback instead of the icon.
  */
-const NATIVE_RESOURCE_BLOCK_TYPES = new Set([
+const DOCUMENTED_NATIVE_BLOCK_TYPES = new Set([
   'memory',
   'knowledge',
+  'embeddings',
   'table',
   'enrichment',
   'logs',
   'deployments',
   'organization',
+  'search',
+  'tts',
+  'stt',
+  'image_generator',
+  'video_generator',
 ])
 
 /** Trigger doc pages that are hand-written and must never be overwritten. */
@@ -370,8 +363,9 @@ interface TriggerInfo {
 }
 
 interface TriggerConfigField {
-  id: string
+  /** The label the editor shows for the field. */
   title: string
+  /** Reader-facing control type, such as `Selector` or `Text`. */
   type: string
   required: boolean
   description?: string
@@ -389,6 +383,9 @@ interface RegistrySubBlock {
   required?: unknown
   hidden?: boolean
   readOnly?: boolean
+  mode?: string
+  /** Shared by a selector and its manual-entry twin; the editor shows one at a time. */
+  canonicalParamId?: string
 }
 
 interface RegistryTrigger {
@@ -502,7 +499,7 @@ interface IntegrationEntry {
   operationCount: number
   triggers: TriggerInfo[]
   triggerCount: number
-  authType: 'oauth' | 'api-key' | 'none'
+  authType: 'oauth' | 'api-key' | 'credentials' | 'none'
   oauthServiceId?: string
   category: BlockCategory
   integrationType: IntegrationType
@@ -715,14 +712,14 @@ export async function generateIconMappings(): Promise<{
           }
 
           // Exclude first-party `blocks`-category primitives (except the native
-          // resource blocks that still get a generated docs page) and
+          // blocks that still get a generated docs page) and
           // core/plumbing types. Keying the exception off
-          // `NATIVE_RESOURCE_BLOCK_TYPES` — the same set the docs writer uses —
+          // `DOCUMENTED_NATIVE_BLOCK_TYPES` — the same set the docs writer uses —
           // keeps the icon map from drifting behind the pages that consume it.
           const baseType = stripVersionSuffix(blockType)
           if (
             (category === 'blocks' &&
-              !NATIVE_RESOURCE_BLOCK_TYPES.has(baseType) &&
+              !DOCUMENTED_NATIVE_BLOCK_TYPES.has(baseType) &&
               !HANDWRITTEN_INTEGRATION_DOCS.has(baseType)) ||
             ICON_MAP_EXCLUDED_TYPES.has(blockType)
           ) {
@@ -757,21 +754,6 @@ export async function generateIconMappings(): Promise<{
     console.error('Error generating icon mapping:', error)
     return { docs: {}, visible: {}, coreBlockTypes: [] }
   }
-}
-
-/**
- * Sort strings to match Biome's organizeImports order:
- * case-insensitive character-by-character, uppercase before lowercase as tiebreaker.
- */
-function biomeSortCompare(a: string, b: string): number {
-  const minLen = Math.min(a.length, b.length)
-  for (let i = 0; i < minLen; i++) {
-    const al = a[i].toLowerCase()
-    const bl = b[i].toLowerCase()
-    if (al !== bl) return al < bl ? -1 : 1
-    if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1
-  }
-  return a.length - b.length
 }
 
 /**
@@ -822,7 +804,7 @@ ${coreTypeEntries}
 ])
 `
 
-    emitGeneratedFile(iconMappingPath, content)
+    emitGeneratedFile(iconMappingPath, formatGeneratedSource(content, iconMappingPath, rootDir))
     if (!CHECK_ONLY) console.log('✓ Icon mapping file written to docs app')
   } catch (error) {
     console.error('Error writing icon mapping:', error)
@@ -1449,71 +1431,17 @@ function extractSwitchCaseToolMapping(fileContent: string): Map<string, string> 
 }
 
 /**
- * Scan all tool files under apps/sim/tools/ and build a map from tool ID to description.
- * Used to enrich operation entries with descriptions.
- */
-interface ToolMaps {
-  desc: Map<string, string>
-  name: Map<string, string>
-}
-
-async function buildToolDescriptionMap(): Promise<ToolMaps> {
-  const toolsDir = path.join(rootDir, 'apps/sim/tools')
-  const desc = new Map<string, string>()
-  const name = new Map<string, string>()
-  try {
-    const toolFiles = await sourceGlob(`${toolsDir}/**/*.ts`)
-    for (const file of toolFiles) {
-      const basename = path.basename(file)
-      if (basename === 'index.ts' || basename === 'types.ts' || basename.includes('.test.'))
-        continue
-      const content = readSourceFile(file)
-
-      // Find every `id: 'tool_id'` occurrence in the file. For each, search
-      // the next ~600 characters for `name:` and `description:` fields, cutting
-      // off at the first `params:` block within that window. This handles both
-      // the simple inline pattern (id → description → params in one object) and
-      // the two-step pattern (base object holds params, ToolConfig export holds
-      // id + description after the base object).
-      const idRegex = /\bid\s*:\s*['"]([^'"]+)['"]/g
-      let idMatch: RegExpExecArray | null
-      while ((idMatch = idRegex.exec(content)) !== null) {
-        const toolId = idMatch[1]
-        if (desc.has(toolId)) continue
-        const windowStart = idMatch.index
-        const windowEnd = Math.min(windowStart + 600, content.length)
-        const window = content.substring(windowStart, windowEnd)
-        // Stop before any params block so we don't pick up param-level values
-        const paramsOffset = window.search(/\bparams\s*:\s*\{/)
-        const searchWindow = paramsOffset > 0 ? window.substring(0, paramsOffset) : window
-        // Match against the actual opening quote so apostrophes inside a
-        // double-quoted description (e.g. "Find someone's email") are preserved
-        // rather than being treated as the closing quote and truncating the value.
-        const descMatch = searchWindow.match(
-          /\bdescription\s*:\s*(?:'([^']{5,})'|"([^"]{5,})"|`([^`]{5,})`)/
-        )
-        const nameMatch = searchWindow.match(/\bname\s*:\s*(?:'([^']+)'|"([^"]+)"|`([^`]+)`)/)
-        if (descMatch) desc.set(toolId, descMatch[1] ?? descMatch[2] ?? descMatch[3] ?? '')
-        if (nameMatch) name.set(toolId, nameMatch[1] ?? nameMatch[2] ?? nameMatch[3] ?? '')
-      }
-    }
-  } catch {
-    // Non-fatal: descriptions will be empty strings
-  }
-  return { desc, name }
-}
-
-/**
  * Detect the authentication type from block content.
- * Returns 'oauth' if the block uses oauth-input credentials,
- * 'api-key' if it uses a plain API key field, or 'none' otherwise.
+ * Returns 'oauth' if the block uses oauth-input credentials, 'api-key' if it uses a plain API key
+ * field, 'credentials' if it asks for another secret (such as a password), or 'none' otherwise.
  */
-function extractAuthType(blockContent: string): 'oauth' | 'api-key' | 'none' {
+function extractAuthType(blockContent: string): IntegrationEntry['authType'] {
   if (/authMode\s*:\s*AuthMode\.OAuth\b/.test(blockContent)) return 'oauth'
   if (/authMode\s*:\s*AuthMode\.(?:ApiKey|BotToken)\b/.test(blockContent)) return 'api-key'
   // Fall back to credential subBlock heuristics for blocks without authMode.
   if (/type\s*:\s*['"]oauth-input['"]/.test(blockContent)) return 'oauth'
   if (/\bid\s*:\s*['"](?:apiKey|api_key|accessToken)['"]/.test(blockContent)) return 'api-key'
+  if (/\bpassword\s*:\s*true\b/.test(blockContent)) return 'credentials'
   return 'none'
 }
 
@@ -1534,7 +1462,7 @@ function compareCatalogNames(a: string, b: string): number {
  * `'\n'` is deliberate and load-bearing: a line-leading `/` is treated as opening a regex.
  * A newline is recorded as the previous significant character rather than skipped, so this
  * entry — not the `(` before it — is what decides a wrapped `value.match(` newline `/re/`.
- * Prettier and Biome both emit a binary `/` at end-of-line, never at the start of the next
+ * `bun fmt` (like Prettier) emits a binary `/` at end-of-line, never at the start of the next
  * one, so in this repo's formatted sources every line-leading `/` really is a regex, without
  * exception — `blocks/table.ts` and `blocks/table_v2.ts` both wrap a `.match(` argument this
  * way, and removing `'\n'` makes them lex as division and silently mis-scan. It is a
@@ -2045,7 +1973,7 @@ export const blockTypeToIconMap: Record<string, IconComponent> = {
 ${mappingEntries}
 }
 `
-    emitGeneratedFile(iconMappingPath, content)
+    emitGeneratedFile(iconMappingPath, formatGeneratedSource(content, iconMappingPath, rootDir))
     if (!CHECK_ONLY) console.log('✓ Integration icon mapping written')
   } catch (error) {
     console.error('Error writing integration icon mapping:', error)
@@ -2064,8 +1992,8 @@ async function writeIntegrationsJson(iconMapping: Record<string, IconRef>): Prom
     }
 
     const triggerRegistry = await buildTriggerRegistry()
-    const { desc: toolDescMap, name: toolNameMap } = await buildToolDescriptionMap()
     const toolMetadataById = await loadToolMetadata()
+    const describeTool = (toolId: string) => toolMetadataById[toolId]?.description ?? ''
 
     const integrations: IntegrationEntry[] = []
     const seenBaseTypes = new Set<string>()
@@ -2126,16 +2054,16 @@ async function writeIntegrationsJson(iconMapping: Record<string, IconRef>): Prom
         const toolsAccess: string[] = (config as any).tools?.access || []
         const operations: OperationInfo[] = rawOps.map(({ label, id }) => {
           const toolId = `${baseType}_${id}`
-          let opDesc = toolDescMap.get(toolId) || toolDescMap.get(id) || ''
+          let opDesc = describeTool(toolId) || describeTool(id)
 
           if (!opDesc) {
             const switchMappedId = switchCaseMap.get(id)
             if (switchMappedId) {
-              opDesc = toolDescMap.get(switchMappedId) || ''
+              opDesc = describeTool(switchMappedId)
               if (!opDesc) {
                 for (const tId of toolsAccess) {
                   if (tId === switchMappedId || tId.startsWith(`${switchMappedId}_v`)) {
-                    opDesc = toolDescMap.get(tId) || ''
+                    opDesc = describeTool(tId)
                     if (opDesc) break
                   }
                 }
@@ -2147,10 +2075,10 @@ async function writeIntegrationsJson(iconMapping: Record<string, IconRef>): Prom
             for (const tId of toolsAccess) {
               if (
                 [label, `${config.name} ${label}`].some(
-                  (name) => toolNameMap.get(tId)?.toLowerCase() === name.toLowerCase()
+                  (name) => toolMetadataById[tId]?.name?.toLowerCase() === name.toLowerCase()
                 )
               ) {
-                opDesc = toolDescMap.get(tId) || ''
+                opDesc = describeTool(tId)
                 if (opDesc) break
               }
             }
@@ -2238,7 +2166,7 @@ export interface IntegrationMetadata {
   type: string
   slug: string
   name: string
-  authType: 'oauth' | 'api-key' | 'none'
+  authType: 'oauth' | 'api-key' | 'credentials' | 'none'
   /**
    * \`OAUTH_PROVIDERS\` service behind the block's credential picker. Present for
    * every block with one, including API-key blocks that save a service-account credential.
@@ -2279,10 +2207,8 @@ export const INTEGRATION_TOTALS = ${JSON.stringify(totals)} as const
     )
 
     const jsonPath = path.join(INTEGRATIONS_CATALOG_PATH, 'integrations.json')
-    // `JSON.stringify` always expands every array across multiple lines, but Biome's
-    // JSON formatter inlines short arrays of primitive strings. Pre-collapse those
-    // arrays here so the emitted file is already in Biome's canonical shape and
-    // `bun run check` does not churn it on every commit.
+    // `JSON.stringify` expands every array across lines; short string arrays stay inline
+    // to keep the committed catalog compact.
     const serialize = (value: unknown) =>
       JSON.stringify(value, null, 2).replace(
         /\[\n(\s+"[^"\n]*"(?:,\n\s+"[^"\n]*")*)\n\s+\]/g,
@@ -2824,9 +2750,6 @@ function resolveIconSource(fileContent: string, iconName: string): string {
   return DEFAULT_ICON_SOURCE
 }
 
-/** Biome's configured `formatter.lineWidth` for this repo. */
-const BIOME_LINE_WIDTH = 100
-
 /**
  * Quote an icon-map key that is not a bare JS identifier. Trigger providers use
  * hyphenated ids (`google-drive`, `microsoft-teams`) that would otherwise emit
@@ -2837,12 +2760,9 @@ function formatIconMapKey(key: string): string {
 }
 
 /**
- * Render grouped `import { ... } from '...'` statements for every icon
- * referenced by a mapping, so icons sourced outside `@/components/icons`
- * (e.g. `@sim/emcn/icons`) resolve in the generated file. Output is emitted
- * pre-formatted — package specifiers before `@/` aliases, specifiers sorted,
- * and collapsed to one line when it fits — because these files are written
- * verbatim and never passed through Biome.
+ * Render one `import { ... } from '...'` per source for every icon referenced by a mapping, so
+ * icons sourced outside `@/components/icons` (e.g. `@sim/emcn/icons`) resolve in the generated
+ * file. The caller runs the file through `bun fmt`, which orders and wraps them.
  */
 function renderIconImports(iconRefs: IconRef[]): string {
   const bySource = new Map<string, Set<string>>()
@@ -2854,16 +2774,8 @@ function renderIconImports(iconRefs: IconRef[]): string {
     }
     names.add(ref.name)
   }
-  const isAlias = (source: string) => source.startsWith('@/') || source.startsWith('.')
   return [...bySource.entries()]
-    .sort(([a], [b]) => Number(isAlias(a)) - Number(isAlias(b)) || biomeSortCompare(a, b))
-    .map(([source, names]) => {
-      const sorted = [...names].sort(biomeSortCompare)
-      const singleLine = `import { ${sorted.join(', ')} } from '${source}'`
-      if (singleLine.length <= BIOME_LINE_WIDTH) return singleLine
-      const specifiers = sorted.map((name) => `  ${name},`).join('\n')
-      return `import {\n${specifiers}\n} from '${source}'`
-    })
+    .map(([source, names]) => `import { ${[...names].join(', ')} } from '${source}'`)
     .join('\n')
 }
 
@@ -2933,7 +2845,7 @@ function resolveConstStringArray(source: ts.SourceFile, name: string): string[] 
     for (const declaration of statement.declarationList.declarations) {
       if (!ts.isIdentifier(declaration.name) || declaration.name.text !== name) continue
       if (!declaration.initializer) return null
-      const array = unwrapExpression(declaration.initializer).expression
+      const array = unwrapExpression(declaration.initializer)
       if (!ts.isArrayLiteralExpression(array)) return null
       const ids = array.elements.flatMap((element) =>
         ts.isStringLiteral(element) ? [element.text] : []
@@ -3003,246 +2915,6 @@ function extractToolsAccessFromContent(
 }
 
 /**
- * Get the tool prefix (service name) from a tool name.
- * e.g., "calcom_list_schedules" -> "calcom"
- */
-function getToolPrefixFromName(toolName: string): string {
-  const parts = toolName.split('_')
-
-  for (let i = parts.length - 1; i >= 1; i--) {
-    const possiblePrefix = parts.slice(0, i).join('_')
-    const toolDirPath = path.join(rootDir, `apps/sim/tools/${possiblePrefix}`)
-
-    if (fs.existsSync(toolDirPath) && fs.statSync(toolDirPath).isDirectory()) {
-      return possiblePrefix
-    }
-  }
-
-  return parts[0]
-}
-
-/**
- * Resolve a const reference from a types file.
- * Handles nested const references recursively.
- *
- * @param constName - The const name to resolve (e.g., "SCHEDULE_DATA_OUTPUT_PROPERTIES")
- * @param toolPrefix - The tool prefix/service name (e.g., "calcom")
- * @param depth - Recursion depth to prevent infinite loops
- * @returns Resolved properties object or null if not found
- */
-function resolveConstReference(
-  constName: string,
-  toolPrefix: string,
-  depth = 0
-): Record<string, any> | null {
-  if (depth > 10) {
-    console.warn(`Max recursion depth reached resolving const: ${constName}`)
-    return null
-  }
-
-  const cacheKey = `${toolPrefix}:${constName}`
-  if (constResolutionCache.has(cacheKey)) {
-    return constResolutionCache.get(cacheKey)!
-  }
-
-  const constRegex = new RegExp(`export\\s+const\\s+${constName}\\s*(?::\\s*[^=]+)?\\s*=\\s*\\{`)
-  let typesContent = ''
-  let constMatch: RegExpExecArray | null = null
-  for (const fileName of ['types.ts', 'outputs.ts']) {
-    const sourcePath = path.join(rootDir, `apps/sim/tools/${toolPrefix}/${fileName}`)
-    if (!fs.existsSync(sourcePath)) continue
-    const content = readSourceFile(sourcePath)
-    const match = constRegex.exec(content)
-    if (match) {
-      typesContent = content
-      constMatch = match
-      break
-    }
-  }
-
-  if (!constMatch) {
-    return null
-  }
-
-  const startIndex = constMatch.index + constMatch[0].length - 1
-  const endIndex = findMatchingClose(typesContent, startIndex)
-
-  if (endIndex === -1) {
-    return null
-  }
-
-  const constContent = typesContent.substring(startIndex + 1, endIndex - 1).trim()
-
-  // Check if this const defines a complete output field (has type property)
-  // like EVENT_TYPE_OUTPUT = { type: 'object', description: '...', properties: {...} }
-  const typeMatch = constContent.match(/^\s*type\s*:\s*['"]([^'"]+)['"]/)
-  if (typeMatch) {
-    // This is a complete output definition - use parseConstFieldContent
-    const result = parseConstFieldContent(constContent, toolPrefix, typesContent, depth + 1)
-    if (result) {
-      constResolutionCache.set(cacheKey, result)
-    }
-    return result
-  }
-
-  // Otherwise, this is a properties object - use parseConstProperties
-  const properties = parseConstProperties(constContent, toolPrefix, typesContent, depth + 1)
-
-  constResolutionCache.set(cacheKey, properties)
-
-  return properties
-}
-
-/**
- * Parse properties from a const definition, resolving nested const references.
- */
-export function parseConstProperties(
-  content: string,
-  toolPrefix: string,
-  typesContent: string,
-  depth: number
-): Record<string, any> {
-  const properties: Record<string, any> = {}
-
-  // First, handle spread operators (e.g., "...COMMENT_OUTPUT_PROPERTIES,")
-  const spreadRegex = /\.\.\.([A-Z][A-Z_0-9]+)\s*(?:,|$)/g
-  let spreadMatch
-  while ((spreadMatch = spreadRegex.exec(content)) !== null) {
-    const constName = spreadMatch[1]
-
-    const beforeMatch = content.substring(0, spreadMatch.index)
-    const openBraces = (beforeMatch.match(/\{/g) || []).length
-    const closeBraces = (beforeMatch.match(/\}/g) || []).length
-    if (openBraces !== closeBraces) {
-      continue
-    }
-
-    const resolvedConst = resolveConstFromTypesContent(constName, typesContent, toolPrefix, depth)
-    if (resolvedConst && typeof resolvedConst === 'object') {
-      Object.assign(properties, resolvedConst)
-    }
-  }
-
-  const propRegex = /(\w+)\s*:\s*(?:\{|([A-Z][A-Z_0-9]+)(?:\s*,|\s*$))/g
-  let match
-
-  while ((match = propRegex.exec(content)) !== null) {
-    const propName = match[1]
-    const constRef = match[2]
-
-    const beforeMatch = content.substring(0, match.index)
-    const openBraces = (beforeMatch.match(/\{/g) || []).length
-    const closeBraces = (beforeMatch.match(/\}/g) || []).length
-    if (openBraces !== closeBraces) {
-      continue // Skip - this is a nested property
-    }
-
-    // For 'properties' or 'type', check if it's an output field definition vs a keyword
-    // Output field definitions have 'type:' inside (e.g., { type: 'string', description: '...' })
-    if ((propName === 'properties' || propName === 'type') && !constRef) {
-      const startPos = match.index + match[0].length - 1
-      const endPos = findMatchingClose(content, startPos)
-      if (endPos !== -1) {
-        const propContent = content.substring(startPos + 1, endPos - 1).trim()
-        // If it starts with 'type:', it's an output field definition - process it
-        if (propContent.match(/^\s*type\s*:/)) {
-          const parsedProp = parseConstFieldContent(
-            propContent,
-            toolPrefix,
-            typesContent,
-            depth,
-            propName
-          )
-          if (parsedProp) {
-            properties[propName] = parsedProp
-          }
-        }
-        // Otherwise, it's a keyword usage (nested properties block or type specifier) - skip it
-      }
-      continue
-    }
-
-    if (constRef) {
-      // This property references a const (e.g., "attendees: ATTENDEES_OUTPUT")
-      const resolvedConst = resolveConstFromTypesContent(constRef, typesContent, toolPrefix, depth)
-      if (resolvedConst) {
-        properties[propName] = resolvedConst
-      }
-    } else {
-      const startPos = match.index + match[0].length - 1
-      const endPos = findMatchingClose(content, startPos)
-
-      if (endPos !== -1) {
-        const propContent = content.substring(startPos + 1, endPos - 1).trim()
-        const parsedProp = parseConstFieldContent(
-          propContent,
-          toolPrefix,
-          typesContent,
-          depth,
-          propName
-        )
-        if (parsedProp) {
-          properties[propName] = parsedProp
-        }
-      }
-    }
-  }
-
-  return properties
-}
-
-/**
- * Resolve a const from the types content (for nested references within the same file).
- */
-function resolveConstFromTypesContent(
-  constName: string,
-  typesContent: string,
-  toolPrefix: string,
-  depth: number
-): Record<string, any> | null {
-  if (depth > 10) return null
-
-  const cacheKey = `${toolPrefix}:${constName}`
-  if (constResolutionCache.has(cacheKey)) {
-    return constResolutionCache.get(cacheKey)!
-  }
-
-  const constRegex = new RegExp(
-    `\\b(?:export\\s+)?const\\s+${constName}\\s*(?::\\s*[^=]+)?\\s*=\\s*\\{`,
-    'g'
-  )
-  const constMatch = constRegex.exec(typesContent)
-
-  if (!constMatch) {
-    return null
-  }
-
-  const startIndex = constMatch.index + constMatch[0].length - 1
-  const endIndex = findMatchingClose(typesContent, startIndex)
-
-  if (endIndex === -1) return null
-
-  const constContent = typesContent.substring(startIndex + 1, endIndex - 1).trim()
-
-  // Check if this const defines a complete output field (has type property)
-  const typeMatch = constContent.match(/^\s*type\s*:\s*['"]([^'"]+)['"]/)
-  if (typeMatch) {
-    const result = parseConstFieldContent(constContent, toolPrefix, typesContent, depth)
-    if (result) {
-      constResolutionCache.set(cacheKey, result)
-    }
-    return result
-  }
-
-  const properties = parseConstProperties(constContent, toolPrefix, typesContent, depth + 1)
-  constResolutionCache.set(cacheKey, properties)
-  return properties
-}
-
-/**
- * Parse a field content from a const, resolving nested const references.
- */
-/**
  * Extract description from field content, handling quoted strings properly.
  * Handles single quotes, double quotes, and backticks, preserving internal quotes.
  */
@@ -3259,564 +2931,7 @@ function extractDescription(fieldContent: string): string | null {
   return null
 }
 
-function parseConstFieldContent(
-  fieldContent: string,
-  toolPrefix: string,
-  typesContent: string,
-  depth: number,
-  propertyName?: string
-): any {
-  const typeMatch = fieldContent.match(/type\s*:\s*['"]([^'"]+)['"]/)
-  const description = extractDescription(fieldContent)
-
-  if (!typeMatch) return null
-
-  const fieldType = typeMatch[1]
-
-  const result: any = {
-    type: fieldType,
-    description: description || '',
-  }
-
-  if (fieldType === 'object' || fieldType === 'json') {
-    const propsConstMatch = findTopLevelMatch(fieldContent, PROPERTIES_CONST_PATTERN)
-    if (propsConstMatch) {
-      const resolvedProps = resolveConstFromTypesContent(
-        propsConstMatch[1],
-        typesContent,
-        toolPrefix,
-        depth + 1
-      )
-      if (resolvedProps) {
-        result.properties = resolvedProps
-      }
-    } else {
-      const propertiesStart = findSchemaKeyword(
-        fieldContent,
-        propertyName,
-        PROPERTIES_INLINE_PATTERN
-      )
-      if (propertiesStart !== -1) {
-        const braceStart = fieldContent.indexOf('{', propertiesStart)
-        const braceEnd = findMatchingClose(fieldContent, braceStart)
-
-        if (braceEnd !== -1) {
-          const propertiesContent = fieldContent.substring(braceStart + 1, braceEnd - 1).trim()
-          result.properties = parseConstProperties(
-            propertiesContent,
-            toolPrefix,
-            typesContent,
-            depth + 1
-          )
-        }
-      }
-    }
-  }
-
-  const itemsConstMatch = matchSchemaKeyword(fieldContent, propertyName, ITEMS_CONST_PATTERN)
-  if (itemsConstMatch) {
-    const resolvedItems = resolveConstFromTypesContent(
-      itemsConstMatch[1],
-      typesContent,
-      toolPrefix,
-      depth + 1
-    )
-    if (resolvedItems) {
-      result.items = resolvedItems
-    }
-  } else {
-    const itemsStart = findSchemaKeyword(fieldContent, propertyName, ITEMS_INLINE_PATTERN)
-    if (itemsStart !== -1) {
-      const braceStart = fieldContent.indexOf('{', itemsStart)
-      const braceEnd = findMatchingClose(fieldContent, braceStart)
-
-      if (braceEnd !== -1) {
-        const itemsContent = fieldContent.substring(braceStart + 1, braceEnd - 1).trim()
-        const itemsType = itemsContent.match(/type\s*:\s*['"]([^'"]+)['"]/)
-        const itemsDesc = extractDescription(itemsContent)
-
-        result.items = {
-          type: itemsType ? itemsType[1] : 'object',
-          description: itemsDesc || '',
-        }
-
-        // Check for properties in items - either inline or const reference
-        const itemsPropsConstMatch = findTopLevelMatch(itemsContent, PROPERTIES_CONST_PATTERN)
-        if (itemsPropsConstMatch) {
-          const resolvedProps = resolveConstFromTypesContent(
-            itemsPropsConstMatch[1],
-            typesContent,
-            toolPrefix,
-            depth + 1
-          )
-          if (resolvedProps) {
-            result.items.properties = resolvedProps
-          }
-        } else {
-          const itemsPropsStart = itemsContent.search(/properties\s*:\s*\{/)
-          if (itemsPropsStart !== -1) {
-            const propsBraceStart = itemsContent.indexOf('{', itemsPropsStart)
-            let propsBraceCount = 1
-            let propsBraceEnd = propsBraceStart + 1
-
-            while (propsBraceEnd < itemsContent.length && propsBraceCount > 0) {
-              if (itemsContent[propsBraceEnd] === '{') propsBraceCount++
-              else if (itemsContent[propsBraceEnd] === '}') propsBraceCount--
-              propsBraceEnd++
-            }
-
-            if (propsBraceCount === 0) {
-              const itemsPropsContent = itemsContent
-                .substring(propsBraceStart + 1, propsBraceEnd - 1)
-                .trim()
-              result.items.properties = parseConstProperties(
-                itemsPropsContent,
-                toolPrefix,
-                typesContent,
-                depth + 1
-              )
-            }
-          }
-        }
-      }
-    }
-  }
-
-  return result
-}
-
-/**
- * Extract outputs from a tool content block by trying:
- * 1. Const reference (e.g., `outputs: GIT_REF_OUTPUT_PROPERTIES,`)
- * 2. Inline object (e.g., `outputs: { id: { type: 'string', ... } }`), with `...sharedConst`
- *    spreads inlined by `expandSpreads` when the caller can resolve them
- */
-function extractOutputsFromToolContent(
-  content: string,
-  toolPrefix: string,
-  expandSpreads: (body: string) => string = (body) => body
-): Record<string, any> {
-  const constMatch = content.match(/(?<![a-zA-Z_])outputs\s*:\s*([A-Z][A-Z_0-9]+)\s*(?:,|\}|$)/)
-  if (constMatch) {
-    const resolved = resolveConstReference(constMatch[1], toolPrefix)
-    if (resolved && typeof resolved === 'object') {
-      return resolved
-    }
-  }
-
-  const outputsStart = content.search(/(?<![a-zA-Z_])outputs\s*:\s*{/)
-  if (outputsStart !== -1) {
-    const openBracePos = content.indexOf('{', outputsStart)
-    if (openBracePos !== -1) {
-      const closePos = findMatchingClose(content, openBracePos)
-      if (closePos !== -1) {
-        const outputsContent = content.substring(openBracePos + 1, closePos - 1).trim()
-        return parseToolOutputsField(expandSpreads(outputsContent), toolPrefix)
-      }
-    }
-  }
-
-  return {}
-}
-
-/**
- * Resolves the module a tool delegates its config to, for tools built by a
- * factory instead of an inline object literal:
- *
- *   export const embeddingsOpenAITool = createEmbeddingTool({ id, provider, ... })
- *
- * The `params` block lives in the factory's module, so a file-local search finds
- * nothing and the docs page renders an empty Input table. This follows the
- * factory's import the way {@link extractSpreadBase} follows a same-file spread.
- * Returns null when the tool declares its own config, which is the common case.
- */
-function resolveFactorySource(fileContent: string, toolFilePath: string, rootDir: string): string {
-  const factoryCall = fileContent.match(/=\s*(create\w+)\s*\(\s*\{/)
-  if (!factoryCall) return ''
-
-  const factoryName = factoryCall[1]
-  const importMatch = fileContent.match(
-    new RegExp(`import\\s*\\{[^}]*\\b${factoryName}\\b[^}]*\\}\\s*from\\s*['"]([^'"]+)['"]`)
-  )
-  if (!importMatch) return ''
-
-  const specifier = importMatch[1]
-  const resolved = specifier.startsWith('@/')
-    ? path.join(rootDir, 'apps/sim', specifier.slice(2))
-    : path.resolve(path.dirname(toolFilePath), specifier)
-
-  for (const candidate of [`${resolved}.ts`, path.join(resolved, 'index.ts')]) {
-    if (fs.existsSync(candidate)) return readSourceFile(candidate)
-  }
-  return ''
-}
-
-/**
- * Reads the module a symbol is imported from, so a spread of a shared const
- * declared in a sibling module can be followed. Returns an empty string when
- * the symbol is not imported or the module cannot be located on disk.
- */
-function readImportedModuleSource(
-  fileContent: string,
-  symbol: string,
-  toolFilePath: string,
-  rootDir: string
-): string {
-  const importMatch = fileContent.match(
-    new RegExp(`import\\s*(?:type\\s*)?\\{[^}]*\\b${symbol}\\b[^}]*\\}\\s*from\\s*['"]([^'"]+)['"]`)
-  )
-  if (!importMatch) return ''
-
-  const specifier = importMatch[1]
-  const resolved = specifier.startsWith('@/')
-    ? path.join(rootDir, 'apps/sim', specifier.slice(2))
-    : specifier.startsWith('.')
-      ? path.resolve(path.dirname(toolFilePath), specifier)
-      : ''
-  if (!resolved) return ''
-
-  for (const candidate of [`${resolved}.ts`, path.join(resolved, 'index.ts')]) {
-    if (fs.existsSync(candidate)) return readSourceFile(candidate)
-  }
-  return ''
-}
-
-/**
- * Inlines `...sharedConst` spreads inside a `params:` or `outputs:` object body.
- *
- * Tools increasingly hoist their repeated auth/paging/output declarations into a
- * sibling `params.ts`. This generator reads tool *source* rather than importing
- * it, so an unresolved spread silently drops every one of those rows from the
- * published table. Follows same-file declarations first, then the module the
- * symbol is imported from, and recurses so a shared const may itself spread.
- */
-function expandSpreadConsts(
-  objectBody: string,
-  fileContent: string,
-  toolFilePath: string,
-  rootDir: string,
-  seen: Set<string> = new Set()
-): string {
-  return objectBody.replace(/\.\.\.(\w+)\s*,?/g, (whole, symbol: string) => {
-    if (seen.has(symbol)) return ''
-    const declRegex = new RegExp(`(?:export\\s+)?const\\s+${symbol}(?=[^a-zA-Z0-9_])[^=]*=\\s*\\{`)
-
-    for (const source of [
-      fileContent,
-      readImportedModuleSource(fileContent, symbol, toolFilePath, rootDir),
-    ]) {
-      if (!source) continue
-      const declMatch = source.match(declRegex)
-      if (!declMatch || declMatch.index === undefined) continue
-      const open = declMatch.index + declMatch[0].length - 1
-      const close = findMatchingClose(source, open)
-      if (close === -1) continue
-      const body = source.substring(open + 1, close - 1)
-      return `${expandSpreadConsts(body, source, toolFilePath, rootDir, new Set([...seen, symbol]))},`
-    }
-    return whole
-  })
-}
-
-function extractObjectPropertyBody(content: string, propertyName: string): string | null {
-  const propertyMatch = content.match(new RegExp(`\\b${propertyName}\\s*:\\s*{`))
-  if (!propertyMatch || propertyMatch.index === undefined) return null
-
-  const open = propertyMatch.index + propertyMatch[0].length - 1
-  const close = findMatchingClose(content, open)
-  return close === -1 ? null : content.substring(open + 1, close - 1)
-}
-
-export function extractToolInfo(
-  toolName: string,
-  fileContent: string,
-  factorySource = '',
-  toolFilePath = '',
-  rootDir = '',
-  userSettableParamIdSet: ReadonlySet<string> | null = null
-): {
-  description: string
-  params: Array<{ name: string; type: string; required: boolean; description: string }>
-  outputs: Record<string, ToolOutputProperty>
-} | null {
-  try {
-    const declarations = sourceObjectDeclarations(fileContent)
-    const declaration = declarations.find(
-      (candidate) => extractStringPropertyFromContent(candidate.content, 'id', true) === toolName
-    )
-    const omittedBase = declaration?.content.match(/\boutputs\s*:\s*omit\(\s*(\w+)\.outputs!?\s*,/)
-    const baseDeclaration =
-      omittedBase && declarations.find((candidate) => candidate.name === omittedBase[1])
-    const baseId =
-      baseDeclaration && extractStringPropertyFromContent(baseDeclaration.content, 'id', true)
-    if (declaration && baseId && baseId !== toolName) {
-      const baseInfo = extractToolInfo(
-        baseId,
-        baseDeclaration.content,
-        factorySource,
-        toolFilePath,
-        rootDir,
-        userSettableParamIdSet
-      )
-      const outputs = extractOmittedOutputs(declaration.content, baseInfo?.outputs)
-      if (baseInfo && outputs) {
-        return {
-          ...baseInfo,
-          description:
-            extractStringPropertyFromContent(declaration.content, 'description', true) ||
-            baseInfo.description,
-          outputs,
-        }
-      }
-    }
-    // First, try to find the specific tool definition by its ID
-    // Look for: id: 'toolName' or id: "toolName"
-    const toolIdRegex = new RegExp(`id:\\s*['"]${toolName}['"]`)
-    const toolIdMatch = fileContent.match(toolIdRegex)
-
-    let toolContent = fileContent
-    if (toolIdMatch && toolIdMatch.index !== undefined) {
-      // Find the tool definition block that contains this ID
-      // Search backwards for 'export const' or start of object
-      const beforeId = fileContent.substring(0, toolIdMatch.index)
-      const exportMatch = beforeId.match(/export\s+const\s+\w+[^=]*=\s*\{[\s\S]*$/)
-
-      if (exportMatch && exportMatch.index !== undefined) {
-        const startIndex = exportMatch.index + exportMatch[0].length - 1
-        const endIndex = findMatchingClose(fileContent, startIndex)
-
-        if (endIndex !== -1) {
-          toolContent = fileContent.substring(startIndex, endIndex)
-        }
-      }
-    }
-
-    // Prefer the params block scoped to this specific tool so that files
-    // defining multiple tools (e.g. file_compress + file_decompress in
-    // compress.ts) don't all inherit the first tool's params. Fall back to the
-    // full file for tools that inherit params via spread from a base object.
-    const paramsBody =
-      extractObjectPropertyBody(toolContent, 'params') ??
-      extractObjectPropertyBody(fileContent, 'params') ??
-      extractObjectPropertyBody(factorySource, 'params')
-
-    // Description should come from the specific tool block if found
-    // Only search before nested objects (params, outputs, request, etc.) to avoid matching
-    // descriptions inside outputs or params
-    let descriptionSearchContent = toolContent
-    const nestedObjectPatterns = [
-      /\bparams\s*:\s*[{]/,
-      /\boutputs\s*:\s*\{/,
-      /\brequest\s*:\s*\{/,
-      /\boauth\s*:\s*\{/,
-      /\btransformResponse\s*:/,
-    ]
-    let cutoffIndex = toolContent.length
-    for (const pattern of nestedObjectPatterns) {
-      const match = toolContent.match(pattern)
-      if (match && match.index !== undefined && match.index < cutoffIndex) {
-        cutoffIndex = match.index
-      }
-    }
-    descriptionSearchContent = toolContent.substring(0, cutoffIndex)
-
-    // Match against the actual opening quote so apostrophes inside a double-quoted
-    // description (e.g. "Find someone's email") are not treated as the closing quote.
-    const descriptionRegex = /description\s*:\s*(?:'([^']*)'|"([^"]*)"|`([^`]*)`)/
-    let descriptionMatch = descriptionSearchContent.match(descriptionRegex)
-
-    // If description isn't found as a literal (might be inherited like description: baseTool.description),
-    // try to find the referenced tool's description
-    if (!descriptionMatch) {
-      const inheritedDescMatch = descriptionSearchContent.match(
-        /description\s*:\s*(\w+)Tool\.description/
-      )
-      if (inheritedDescMatch) {
-        const baseTool = inheritedDescMatch[1]
-        const baseToolDescRegex = new RegExp(
-          `export\\s+const\\s+${baseTool}Tool[^{]*\\{[\\s\\S]*?description\\s*:\\s*(?:'([^']+)'|"([^"]+)"|\`([^\`]+)\`)`,
-          'i'
-        )
-        const baseToolMatch = fileContent.match(baseToolDescRegex)
-        if (baseToolMatch) {
-          descriptionMatch = baseToolMatch
-        }
-      }
-    }
-
-    const description = descriptionMatch
-      ? (descriptionMatch[1] ??
-        descriptionMatch[2] ??
-        descriptionMatch[3] ??
-        'No description available')
-      : 'No description available'
-
-    const params: Array<{ name: string; type: string; required: boolean; description: string }> = []
-
-    if (paramsBody !== null) {
-      const paramsContent = expandSpreadConsts(paramsBody, fileContent, toolFilePath, rootDir)
-
-      const paramBlocksRegex = /(\w+)\s*:\s*{/g
-      let paramMatch
-      const paramPositions: Array<{ name: string; start: number; content: string }> = []
-
-      /**
-       * Checks if a position in the string is inside a quoted string.
-       * This prevents matching patterns like "Example: {" inside description strings.
-       */
-      const isInsideString = (content: string, position: number): boolean => {
-        let inSingleQuote = false
-        let inDoubleQuote = false
-        let inBacktick = false
-
-        for (let i = 0; i < position; i++) {
-          const char = content[i]
-          const prevChar = i > 0 ? content[i - 1] : ''
-
-          if (prevChar === '\\') continue
-
-          if (char === "'" && !inDoubleQuote && !inBacktick) {
-            inSingleQuote = !inSingleQuote
-          } else if (char === '"' && !inSingleQuote && !inBacktick) {
-            inDoubleQuote = !inDoubleQuote
-          } else if (char === '`' && !inSingleQuote && !inDoubleQuote) {
-            inBacktick = !inBacktick
-          }
-        }
-
-        return inSingleQuote || inDoubleQuote || inBacktick
-      }
-
-      while ((paramMatch = paramBlocksRegex.exec(paramsContent)) !== null) {
-        const paramName = paramMatch[1]
-        const startPos = paramMatch.index + paramMatch[0].length - 1
-
-        // Skip matches that are inside string literals (e.g., "Example: {" in descriptions)
-        if (isInsideString(paramsContent, paramMatch.index)) {
-          continue
-        }
-
-        const endPos = findMatchingClose(paramsContent, startPos)
-
-        if (endPos !== -1) {
-          const paramBlock = paramsContent.substring(startPos + 1, endPos - 1).trim()
-          paramPositions.push({ name: paramName, start: startPos, content: paramBlock })
-          // Resume scanning after this param's block so nested descriptors
-          // (e.g. an array param's `items: {...}`) are not parsed as params.
-          paramBlocksRegex.lastIndex = endPos
-        }
-      }
-
-      for (const param of paramPositions) {
-        const paramName = param.name
-        const paramBlock = param.content
-
-        if (paramName === 'accessToken' || paramName === 'params' || paramName === 'tools') {
-          continue
-        }
-
-        /**
-         * `visibility: 'hidden'` means the param is not an LLM-settable tool argument, so
-         * it must not appear in the public Input table — emitting it tells integrators they
-         * can override a value they cannot reach, and several such params are credential-
-         * shaped (idToken, instanceUrl, apiToken). The exception is a param the owning block
-         * still exposes as a field the user types: Mailchimp's `apiKey` is hidden on every
-         * tool because the block injects it, yet the block's own `apiKey` subBlock is the
-         * only place the requirement is documented. Keep those; drop the rest.
-         */
-        if (
-          userSettableParamIdSet !== null &&
-          /visibility\s*:\s*['"]hidden['"]/.test(paramBlock) &&
-          !userSettableParamIdSet.has(paramName)
-        ) {
-          continue
-        }
-
-        const typeMatch = paramBlock.match(/type\s*:\s*['"]([^'"]+)['"]/)
-        const requiredMatch = paramBlock.match(/required\s*:\s*(true|false)/)
-
-        let descriptionMatch = paramBlock.match(/description\s*:\s*'(.*?)'(?=\s*[,}])/s)
-        if (!descriptionMatch) {
-          descriptionMatch = paramBlock.match(/description\s*:\s*"(.*?)"(?=\s*[,}])/s)
-        }
-        if (!descriptionMatch) {
-          descriptionMatch = paramBlock.match(/description\s*:\s*`([^`]+)`/s)
-        }
-        if (!descriptionMatch) {
-          descriptionMatch = paramBlock.match(
-            /description\s*:\s*['"]([^'"]*(?:\n[^'"]*)*?)['"](?=\s*[,}])/s
-          )
-        }
-
-        params.push({
-          name: paramName,
-          type: typeMatch ? typeMatch[1] : 'string',
-          required: requiredMatch ? requiredMatch[1] === 'true' : false,
-          description: descriptionMatch ? descriptionMatch[1] : '',
-        })
-      }
-    }
-
-    const toolPrefix = getToolPrefixFromName(toolName)
-
-    const expandOutputSpreads = (body: string) =>
-      expandSpreadConsts(body, fileContent, toolFilePath, rootDir)
-    let outputs = extractOutputsFromToolContent(toolContent, toolPrefix, expandOutputSpreads)
-
-    // If no outputs found, check for spread inheritance (e.g., "...extendParserTool")
-    // toolContent may be narrowed past the spread line, so reconstruct the full block
-    if (Object.keys(outputs).length === 0) {
-      let fullToolBlock = toolContent
-      if (toolIdMatch && toolIdMatch.index !== undefined) {
-        const beforeId = fileContent.substring(0, toolIdMatch.index)
-        const exportRegex = /export\s+const\s+\w+[^=]*=\s*\{/g
-        let lastExportMatch: RegExpExecArray | null = null
-        let m: RegExpExecArray | null = null
-        while ((m = exportRegex.exec(beforeId)) !== null) {
-          lastExportMatch = m
-        }
-        if (lastExportMatch && lastExportMatch.index !== undefined) {
-          const bracePos = lastExportMatch.index + lastExportMatch[0].length - 1
-          const ep = findMatchingClose(fileContent, bracePos)
-          if (ep !== -1) {
-            fullToolBlock = fileContent.substring(bracePos, ep)
-          }
-        }
-      }
-      const spreadMatch = fullToolBlock.match(/\.\.\.(\w+(?:Tool|Base)\w*)/)
-      if (spreadMatch) {
-        const baseVarName = spreadMatch[1]
-        const baseToolRegex = new RegExp(
-          `export\\s+const\\s+${baseVarName}(?=[^a-zA-Z0-9_]|$)[^=]*=\\s*\\{`
-        )
-        const baseToolMatch = fileContent.match(baseToolRegex)
-        if (baseToolMatch && baseToolMatch.index !== undefined) {
-          const baseStart = baseToolMatch.index + baseToolMatch[0].length - 1
-          const endIdx = findMatchingClose(fileContent, baseStart)
-          if (endIdx !== -1) {
-            const baseToolContent = fileContent.substring(baseStart, endIdx)
-            outputs = extractOutputsFromToolContent(
-              baseToolContent,
-              toolPrefix,
-              expandOutputSpreads
-            )
-          }
-        }
-      }
-    }
-
-    return {
-      description,
-      params,
-      outputs,
-    }
-  } catch (error) {
-    console.error(`Error extracting info for tool ${toolName}:`, error)
-    return null
-  }
-}
-
-function formatOutputStructure(outputs: Record<string, any>, indentLevel = 0): string {
+export function formatOutputStructure(outputs: Record<string, any>, indentLevel = 0): string {
   let result = ''
 
   for (const [key, output] of Object.entries(outputs)) {
@@ -3842,159 +2957,14 @@ function formatOutputStructure(outputs: Record<string, any>, indentLevel = 0): s
       prefix = `${spaces}↳ `
     }
 
-    if (typeof output === 'object' && output !== null && output.type === 'array') {
-      result += `| ${prefix}\`${key}\` | ${type} | ${escapedDescription} |\n`
+    result += `| ${prefix}\`${key}\` | ${type} | ${escapedDescription} |\n`
 
-      if (output.items?.properties) {
-        const arrayItemsResult = formatOutputStructure(output.items.properties, indentLevel + 1)
-        result += arrayItemsResult
-      }
-    } else if (
-      typeof output === 'object' &&
-      output !== null &&
-      output.properties &&
-      (output.type === 'object' || output.type === 'json')
-    ) {
-      result += `| ${prefix}\`${key}\` | ${type} | ${escapedDescription} |\n`
-
-      const nestedResult = formatOutputStructure(output.properties, indentLevel + 1)
-      result += nestedResult
-    } else {
-      result += `| ${prefix}\`${key}\` | ${type} | ${escapedDescription} |\n`
-    }
+    /** A list's fields sit under `items`, whether it is declared as `array` or as `json`. */
+    const fields = output?.items?.properties ?? output?.properties
+    if (fields) result += formatOutputStructure(fields, indentLevel + 1)
   }
 
   return result
-}
-
-function parseToolOutputsField(outputsContent: string, toolPrefix?: string): Record<string, any> {
-  const outputs: Record<string, any> = {}
-
-  // First, handle top-level const references
-  // Patterns: "data: BOOKING_DATA_OUTPUT_PROPERTIES" or "pagination: PAGINATION_OUTPUT"
-  if (toolPrefix) {
-    const constRefRegex = /(\w+)\s*:\s*([A-Z][A-Z_0-9]+)\s*(?:,|$)/g
-    let constMatch
-    while ((constMatch = constRefRegex.exec(outputsContent)) !== null) {
-      const propName = constMatch[1]
-      const constName = constMatch[2]
-
-      const beforeMatch = outputsContent.substring(0, constMatch.index)
-      const openBraces = (beforeMatch.match(/\{/g) || []).length
-      const closeBraces = (beforeMatch.match(/\}/g) || []).length
-      if (openBraces !== closeBraces) {
-        continue
-      }
-
-      const resolvedConst = resolveConstReference(constName, toolPrefix)
-      if (resolvedConst) {
-        outputs[propName] = resolvedConst
-      }
-    }
-
-    // Pattern 2: Property access on const (e.g., "status: BOOKING_DATA_OUTPUT_PROPERTIES.status,")
-    const propAccessRegex = /(\w+)\s*:\s*([A-Z][A-Z_0-9]+)\.(\w+)\s*(?:,|$)/g
-    let propAccessMatch
-    while ((propAccessMatch = propAccessRegex.exec(outputsContent)) !== null) {
-      const propName = propAccessMatch[1]
-      const constName = propAccessMatch[2]
-      const accessedProp = propAccessMatch[3]
-
-      if (outputs[propName]) {
-        continue
-      }
-
-      const beforeMatch = outputsContent.substring(0, propAccessMatch.index)
-      const openBraces = (beforeMatch.match(/\{/g) || []).length
-      const closeBraces = (beforeMatch.match(/\}/g) || []).length
-      if (openBraces !== closeBraces) {
-        continue
-      }
-
-      const resolvedConst = resolveConstReference(constName, toolPrefix)
-      if (resolvedConst?.[accessedProp]) {
-        outputs[propName] = resolvedConst[accessedProp]
-      }
-    }
-
-    // Pattern 3: Spread operator (e.g., "...COMMENT_OUTPUT_PROPERTIES,")
-    const spreadRegex = /\.\.\.([A-Z][A-Z_0-9]+)\s*(?:,|$)/g
-    let spreadMatch
-    while ((spreadMatch = spreadRegex.exec(outputsContent)) !== null) {
-      const constName = spreadMatch[1]
-
-      const beforeMatch = outputsContent.substring(0, spreadMatch.index)
-      const openBraces = (beforeMatch.match(/\{/g) || []).length
-      const closeBraces = (beforeMatch.match(/\}/g) || []).length
-      if (openBraces !== closeBraces) {
-        continue
-      }
-
-      const resolvedConst = resolveConstReference(constName, toolPrefix)
-      if (resolvedConst && typeof resolvedConst === 'object') {
-        Object.assign(outputs, resolvedConst)
-      }
-    }
-  }
-
-  const braces: Array<{ type: 'open' | 'close'; pos: number; level: number }> = []
-  for (let i = 0; i < outputsContent.length; i++) {
-    if (outputsContent[i] === '{') {
-      braces.push({ type: 'open', pos: i, level: 0 })
-    } else if (outputsContent[i] === '}') {
-      braces.push({ type: 'close', pos: i, level: 0 })
-    }
-  }
-
-  let currentLevel = 0
-  for (const brace of braces) {
-    if (brace.type === 'open') {
-      brace.level = currentLevel
-      currentLevel++
-    } else {
-      currentLevel--
-      brace.level = currentLevel
-    }
-  }
-
-  const fieldStartRegex = /(\w+)\s*:\s*{/g
-  let match
-  const fieldPositions: Array<{ name: string; start: number; end: number; level: number }> = []
-
-  while ((match = fieldStartRegex.exec(outputsContent)) !== null) {
-    const fieldName = match[1]
-    const bracePos = match.index + match[0].length - 1
-
-    if (outputs[fieldName]) {
-      continue
-    }
-
-    const openBrace = braces.find((b) => b.type === 'open' && b.pos === bracePos)
-    if (openBrace) {
-      const endPos = findMatchingClose(outputsContent, bracePos)
-      if (endPos !== -1) {
-        fieldPositions.push({
-          name: fieldName,
-          start: bracePos,
-          end: endPos,
-          level: openBrace.level,
-        })
-      }
-    }
-  }
-
-  const topLevelFields = fieldPositions.filter((f) => f.level === 0)
-
-  topLevelFields.forEach((field) => {
-    const fieldContent = outputsContent.substring(field.start + 1, field.end - 1).trim()
-
-    const parsedField = parseFieldContent(fieldContent, toolPrefix)
-    if (parsedField) {
-      outputs[field.name] = parsedField
-    }
-  })
-
-  return outputs
 }
 
 /**
@@ -4010,365 +2980,6 @@ function isAtDepthZero(content: string, matchIndex: number): boolean {
   return depth === 0
 }
 
-function findTopLevelMatch(content: string, pattern: RegExp): RegExpExecArray | null {
-  const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`
-  const regex = new RegExp(pattern.source, flags)
-  let match: RegExpExecArray | null
-
-  while ((match = regex.exec(content)) !== null) {
-    if (isAtDepthZero(content, match.index)) {
-      return match
-    }
-  }
-
-  return null
-}
-
-const PROPERTIES_CONST_PATTERN = /properties\s*:\s*([A-Z][A-Z_0-9]+)/
-const PROPERTIES_INLINE_PATTERN = /properties\s*:\s*{/
-const ITEMS_CONST_PATTERN = /items\s*:\s*([A-Z][A-Z_0-9]+)/
-const ITEMS_INLINE_PATTERN = /items\s*:\s*{/
-
-function matchSchemaKeyword(
-  content: string,
-  propertyName: string | undefined,
-  pattern: RegExp
-): RegExpExecArray | null {
-  return propertyName === 'items' ? findTopLevelMatch(content, pattern) : content.match(pattern)
-}
-
-function findSchemaKeyword(
-  content: string,
-  propertyName: string | undefined,
-  pattern: RegExp
-): number {
-  return propertyName === 'items'
-    ? (findTopLevelMatch(content, pattern)?.index ?? -1)
-    : content.search(pattern)
-}
-
-function parseFieldContent(fieldContent: string, toolPrefix?: string, propertyName?: string): any {
-  // Only match `type:` that is at the top level of fieldContent (depth 0).
-  // Child objects like `title: { type: 'string', ... }` also contain `type:` but at depth 1.
-  const typeRegex = /type\s*:\s*['"]([^'"]+)['"]/g
-  let typeMatch: RegExpExecArray | null = null
-  let m: RegExpExecArray | null
-  while ((m = typeRegex.exec(fieldContent)) !== null) {
-    if (isAtDepthZero(fieldContent, m.index)) {
-      typeMatch = m
-      break
-    }
-  }
-  const description = extractDescription(fieldContent)
-
-  // Check for spread operator at the start of field content (e.g., ...SUBSCRIPTION_OUTPUT)
-  // This pattern is used when a field spreads a complete output definition and optionally overrides properties
-  const spreadMatch = fieldContent.match(/^\s*\.\.\.([A-Z][A-Z_0-9]+)\s*,/)
-  if (spreadMatch && toolPrefix && !typeMatch) {
-    const constName = spreadMatch[1]
-    const resolvedConst = resolveConstReference(constName, toolPrefix)
-    if (resolvedConst && typeof resolvedConst === 'object') {
-      // Start with the resolved const and override with inline properties
-      const result: any = { ...resolvedConst }
-      if (description) {
-        result.description = description
-      }
-      return result
-    }
-  }
-
-  if (!typeMatch) {
-    // No top-level `type` key — check if the content contains named child fields that each
-    // have their own `type` property. This is the "implicit object" pattern used in trigger
-    // outputs (e.g., Cal.com's `payload`, Linear's `data`).
-    const properties = parsePropertiesContent(fieldContent, toolPrefix)
-    if (Object.keys(properties).length > 0) {
-      return {
-        type: 'object',
-        description: description || '',
-        properties,
-      }
-    }
-    return null
-  }
-
-  const fieldType = typeMatch[1]
-
-  const result: any = {
-    type: fieldType,
-    description: description || '',
-  }
-
-  if (fieldType === 'object' || fieldType === 'json') {
-    // Check for const reference first (e.g., properties: SCHEDULE_DATA_OUTPUT_PROPERTIES)
-    const propsConstMatch = matchSchemaKeyword(fieldContent, propertyName, PROPERTIES_CONST_PATTERN)
-    if (propsConstMatch && toolPrefix) {
-      const resolvedProps = resolveConstReference(propsConstMatch[1], toolPrefix)
-      if (resolvedProps) {
-        result.properties = resolvedProps
-      }
-    } else {
-      const propertiesStart = findSchemaKeyword(
-        fieldContent,
-        propertyName,
-        PROPERTIES_INLINE_PATTERN
-      )
-
-      if (propertiesStart !== -1) {
-        const braceStart = fieldContent.indexOf('{', propertiesStart)
-        const braceEnd = findMatchingClose(fieldContent, braceStart)
-
-        if (braceEnd !== -1) {
-          const propertiesContent = fieldContent.substring(braceStart + 1, braceEnd - 1).trim()
-          result.properties = parsePropertiesContent(propertiesContent, toolPrefix)
-        }
-      }
-    }
-  }
-
-  // Check for items const reference (e.g., items: ATTENDEES_OUTPUT)
-  const itemsConstMatch = matchSchemaKeyword(fieldContent, propertyName, ITEMS_CONST_PATTERN)
-  if (itemsConstMatch && toolPrefix) {
-    const resolvedItems = resolveConstReference(itemsConstMatch[1], toolPrefix)
-    if (resolvedItems) {
-      result.items = resolvedItems
-    }
-  } else {
-    const itemsStart = findSchemaKeyword(fieldContent, propertyName, ITEMS_INLINE_PATTERN)
-
-    if (itemsStart !== -1) {
-      const braceStart = fieldContent.indexOf('{', itemsStart)
-      const braceEnd = findMatchingClose(fieldContent, braceStart)
-
-      if (braceEnd !== -1) {
-        const itemsContent = fieldContent.substring(braceStart + 1, braceEnd - 1).trim()
-        const itemsType = itemsContent.match(/type\s*:\s*['"]([^'"]+)['"]/)
-
-        // Check for inline properties FIRST (properties: {), then const reference
-        const propertiesInlineStart = itemsContent.search(/properties\s*:\s*{/)
-        // Only match const reference if it's at the TOP level (before any {)
-        const itemsPropsConstMatch =
-          propertiesInlineStart === -1
-            ? itemsContent.match(/properties\s*:\s*([A-Z][A-Z_0-9]+)/)
-            : null
-        const searchContent =
-          propertiesInlineStart >= 0
-            ? itemsContent.substring(0, propertiesInlineStart)
-            : itemsContent
-        const itemsDesc = extractDescription(searchContent)
-
-        result.items = {
-          type: itemsType ? itemsType[1] : 'object',
-          description: itemsDesc || '',
-        }
-
-        if (itemsPropsConstMatch && toolPrefix) {
-          const resolvedProps = resolveConstReference(itemsPropsConstMatch[1], toolPrefix)
-          if (resolvedProps) {
-            result.items.properties = resolvedProps
-          }
-        } else if (propertiesInlineStart !== -1) {
-          const itemsPropertiesRegex = /properties\s*:\s*{/
-          const itemsPropsStart = itemsContent.search(itemsPropertiesRegex)
-
-          if (itemsPropsStart !== -1) {
-            const propsBraceStart = itemsContent.indexOf('{', itemsPropsStart)
-            let propsBraceCount = 1
-            let propsBraceEnd = propsBraceStart + 1
-
-            while (propsBraceEnd < itemsContent.length && propsBraceCount > 0) {
-              if (itemsContent[propsBraceEnd] === '{') propsBraceCount++
-              else if (itemsContent[propsBraceEnd] === '}') propsBraceCount--
-              propsBraceEnd++
-            }
-
-            if (propsBraceCount === 0) {
-              const itemsPropsContent = itemsContent
-                .substring(propsBraceStart + 1, propsBraceEnd - 1)
-                .trim()
-              result.items.properties = parsePropertiesContent(itemsPropsContent, toolPrefix)
-            }
-          }
-        }
-      }
-    }
-  }
-
-  return result
-}
-
-export function parsePropertiesContent(
-  propertiesContent: string,
-  toolPrefix?: string
-): Record<string, any> {
-  const properties: Record<string, any> = {}
-
-  // First, handle const references at the property level
-  // Patterns: "attendees: ATTENDEES_OUTPUT" or "id: BOOKING_DATA_OUTPUT_PROPERTIES.id"
-  if (toolPrefix) {
-    // Pattern 1: Direct const reference (e.g., "eventType: EVENT_TYPE_OUTPUT,")
-    const constRefRegex = /(\w+)\s*:\s*([A-Z][A-Z_0-9]+)\s*(?:,|$)/g
-    let constMatch
-    while ((constMatch = constRefRegex.exec(propertiesContent)) !== null) {
-      const propName = constMatch[1]
-      const constName = constMatch[2]
-
-      if (propName === 'properties' || propName === 'type') {
-        continue
-      }
-
-      const beforeMatch = propertiesContent.substring(0, constMatch.index)
-      const openBraces = (beforeMatch.match(/\{/g) || []).length
-      const closeBraces = (beforeMatch.match(/\}/g) || []).length
-      if (openBraces !== closeBraces) {
-        continue
-      }
-
-      const resolvedConst = resolveConstReference(constName, toolPrefix)
-      if (resolvedConst) {
-        properties[propName] = resolvedConst
-      }
-    }
-
-    // Pattern 2: Property access on const (e.g., "id: BOOKING_DATA_OUTPUT_PROPERTIES.id,")
-    const propAccessRegex = /(\w+)\s*:\s*([A-Z][A-Z_0-9]+)\.(\w+)\s*(?:,|$)/g
-    let propAccessMatch
-    while ((propAccessMatch = propAccessRegex.exec(propertiesContent)) !== null) {
-      const propName = propAccessMatch[1]
-      const constName = propAccessMatch[2]
-      const accessedProp = propAccessMatch[3]
-
-      if (propName === 'properties' || propName === 'type') {
-        continue
-      }
-
-      if (properties[propName]) {
-        continue
-      }
-
-      const beforeMatch = propertiesContent.substring(0, propAccessMatch.index)
-      const openBraces = (beforeMatch.match(/\{/g) || []).length
-      const closeBraces = (beforeMatch.match(/\}/g) || []).length
-      if (openBraces !== closeBraces) {
-        continue
-      }
-
-      const resolvedConst = resolveConstReference(constName, toolPrefix)
-      if (resolvedConst?.[accessedProp]) {
-        properties[propName] = resolvedConst[accessedProp]
-      }
-    }
-
-    // Pattern 3: Spread operator (e.g., "...COMMENT_OUTPUT_PROPERTIES,")
-    const spreadRegex = /\.\.\.([A-Z][A-Z_0-9]+)\s*(?:,|$)/g
-    let spreadMatch
-    while ((spreadMatch = spreadRegex.exec(propertiesContent)) !== null) {
-      const constName = spreadMatch[1]
-
-      const beforeMatch = propertiesContent.substring(0, spreadMatch.index)
-      const openBraces = (beforeMatch.match(/\{/g) || []).length
-      const closeBraces = (beforeMatch.match(/\}/g) || []).length
-      if (openBraces !== closeBraces) {
-        continue
-      }
-
-      const resolvedConst = resolveConstReference(constName, toolPrefix)
-      if (resolvedConst && typeof resolvedConst === 'object') {
-        Object.assign(properties, resolvedConst)
-      }
-    }
-  }
-
-  const propStartRegex = /(\w+)\s*:\s*{/g
-  let match
-  const propPositions: Array<{ name: string; start: number; content: string }> = []
-
-  while ((match = propStartRegex.exec(propertiesContent)) !== null) {
-    const propName = match[1]
-
-    if (propName === 'properties') {
-      continue
-    }
-
-    if (properties[propName]) {
-      continue
-    }
-
-    // Check if this match is at depth 0 (not inside nested braces)
-    // Only process top-level properties, skip nested ones
-    const beforeMatch = propertiesContent.substring(0, match.index)
-    const openBraces = (beforeMatch.match(/{/g) || []).length
-    const closeBraces = (beforeMatch.match(/}/g) || []).length
-    if (openBraces !== closeBraces) {
-      continue // Skip - this is a nested property
-    }
-
-    const startPos = match.index + match[0].length - 1
-
-    const endPos = findMatchingClose(propertiesContent, startPos)
-
-    if (endPos !== -1) {
-      const propContent = propertiesContent.substring(startPos + 1, endPos - 1).trim()
-
-      const hasDescription = /description\s*:\s*/.test(propContent)
-      const hasProperties = /properties\s*:\s*[{A-Z]/.test(propContent)
-      const hasItems = /items\s*:\s*[{A-Z]/.test(propContent)
-      const isTypeOnly =
-        !hasDescription &&
-        !hasProperties &&
-        !hasItems &&
-        /^type\s*:\s*['"].*?['"]\s*,?\s*$/.test(propContent)
-
-      if (!isTypeOnly) {
-        propPositions.push({
-          name: propName,
-          start: startPos,
-          content: propContent,
-        })
-      }
-    }
-  }
-
-  propPositions.forEach((prop) => {
-    const parsedProp = parseFieldContent(prop.content, toolPrefix, prop.name)
-    if (parsedProp) {
-      properties[prop.name] = parsedProp
-    }
-  })
-
-  return properties
-}
-
-/** Only the matching tool declaration determines whether its outputs come from a factory. */
-export function isFactoryToolDeclaration(toolName: string, content: string): boolean {
-  const source = ts.createSourceFile('tool.ts', content, ts.ScriptTarget.Latest, true)
-  for (const statement of source.statements) {
-    if (!ts.isVariableStatement(statement)) continue
-    for (const declaration of statement.declarationList.declarations) {
-      if (!declaration.initializer) continue
-      const { expression } = unwrapExpression(declaration.initializer)
-      if (!ts.isCallExpression(expression)) continue
-      const config = expression.arguments[0]
-      if (!config || !ts.isObjectLiteralExpression(config)) continue
-      if (extractStringPropertyFromContent(config.getText(source), 'id', true) === toolName)
-        return true
-    }
-  }
-  return false
-}
-
-/** Wrapped tool declarations use the canonical evaluated output metadata. */
-function hasWrappedToolBase(toolName: string, content: string): boolean {
-  const declarations = sourceObjectDeclarations(content)
-  const declaration = declarations.find(
-    (candidate) => extractStringPropertyFromContent(candidate.content, 'id', true) === toolName
-  )
-  if (!declaration) return false
-  const baseName = declaration.content.match(/^\s*\.\.\.(\w+)\s*,/m)?.[1]
-  const base = declarations.find((candidate) => candidate.name === baseName)
-  return base?.satisfies === true
-}
-
 export async function getToolInfo(
   toolName: string,
   userSettableParamIds: readonly string[] | null = null,
@@ -4379,190 +2990,44 @@ export async function getToolInfo(
   params: Array<{ name: string; type: string; required: boolean; description: string }>
   outputs: Record<string, any>
 } | null> {
+  const metadata = (await loadToolMetadata())[toolName]
+  if (!metadata) {
+    console.warn(`Could not find definition for tool: ${toolName}`)
+    return null
+  }
+
+  /**
+   * A hidden param is an input only when the block lets the user set it. A null set means the
+   * block's subBlocks could not be read, so nothing is filtered.
+   */
   const userSettableParamIdSet =
     userSettableParamIds === null ? null : new Set(userSettableParamIds)
-
-  try {
-    const metadata = (await loadToolMetadata())[toolName]
-    const generatedOutputs = (await loadToolOutputs())[toolName]
-    const parts = toolName.split('_')
-
-    let toolPrefix = ''
-    let toolSuffix = ''
-
-    for (let i = parts.length - 1; i >= 1; i--) {
-      const possiblePrefix = parts.slice(0, i).join('_')
-      const possibleSuffix = parts.slice(i).join('_')
-
-      const toolDirPath = path.join(rootDir, `apps/sim/tools/${possiblePrefix}`)
-
-      if (fs.existsSync(toolDirPath) && fs.statSync(toolDirPath).isDirectory()) {
-        toolPrefix = possiblePrefix
-        toolSuffix = possibleSuffix
-        break
-      }
-    }
-
-    if (!toolPrefix) {
-      toolPrefix = parts[0]
-      toolSuffix = parts.slice(1).join('_')
-    }
-
-    const isVersionedTool = isVersionedType(toolSuffix)
-    const strippedToolSuffix = stripVersionSuffix(toolSuffix)
-
-    const possibleLocations: Array<{ path: string; priority: 'exact' | 'fallback' }> = []
-
-    // For versioned tools, prioritize the exact versioned file first
-    // This handles cases like google_sheets where V2 is in a separate file (read_v2.ts)
-    if (isVersionedTool) {
-      possibleLocations.push({
-        path: path.join(rootDir, `apps/sim/tools/${toolPrefix}/${toolSuffix}.ts`),
-        priority: 'exact',
-      })
-      // Second priority: stripped file that contains both V1 and V2 (e.g., pr.ts for github)
-      possibleLocations.push({
-        path: path.join(rootDir, `apps/sim/tools/${toolPrefix}/${strippedToolSuffix}.ts`),
-        priority: 'fallback',
-      })
-    } else {
-      possibleLocations.push({
-        path: path.join(rootDir, `apps/sim/tools/${toolPrefix}/${toolSuffix}.ts`),
-        priority: 'exact',
-      })
-    }
-
-    const camelCaseSuffix = strippedToolSuffix
-      .split('_')
-      .map((part, i) => (i === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
-      .join('')
-    possibleLocations.push({
-      path: path.join(rootDir, `apps/sim/tools/${toolPrefix}/${camelCaseSuffix}.ts`),
-      priority: 'fallback',
-    })
-
-    possibleLocations.push({
-      path: path.join(rootDir, `apps/sim/tools/${toolPrefix}/index.ts`),
-      priority: 'fallback',
-    })
-
-    let toolFileContent = ''
-    let foundFile = ''
-    let foundExactId = false
-
-    for (const location of possibleLocations) {
-      if (fs.existsSync(location.path)) {
-        const content = readSourceFile(location.path)
-
-        const toolIdRegex = new RegExp(`id:\\s*['"]${toolName}['"]`)
-        if (toolIdRegex.test(content)) {
-          toolFileContent = content
-          foundFile = location.path
-          foundExactId = true
-          break
-        }
-
-        // For fallback locations, store the content in case we don't find an exact match
-        if (location.priority === 'fallback' && !toolFileContent) {
-          toolFileContent = content
-          foundFile = location.path
-        }
-      }
-    }
-
-    // The named-file candidates above miss tools defined inside a sibling tool's
-    // file (e.g. file_decompress lives in compress.ts). Before accepting an
-    // arbitrary fallback file, scan the whole tool-prefix directory for the file
-    // that declares this exact tool ID.
-    if (!foundExactId) {
-      const prefixDir = path.join(rootDir, `apps/sim/tools/${toolPrefix}`)
-      if (fs.existsSync(prefixDir)) {
-        const dirFiles = await sourceGlob(`${prefixDir}/**/*.ts`)
-        const toolIdRegex = new RegExp(`id:\\s*['"]${toolName}['"]`)
-        for (const dirFile of dirFiles) {
-          if (dirFile.endsWith('.test.ts')) continue
-          const content = readSourceFile(dirFile)
-          if (toolIdRegex.test(content)) {
-            toolFileContent = content
-            foundFile = dirFile
-            foundExactId = true
-            break
-          }
-        }
-      }
-    }
-
-    // If we didn't find a file with the exact ID, use the first available file
-    if (!toolFileContent) {
-      for (const location of possibleLocations) {
-        if (fs.existsSync(location.path)) {
-          toolFileContent = readSourceFile(location.path)
-          foundFile = location.path
-          break
-        }
-      }
-    }
-
-    if (!toolFileContent && !metadata) {
-      console.warn(`Could not find definition for tool: ${toolName}`)
-      return null
-    }
-
-    const sourceInfo = toolFileContent
-      ? extractToolInfo(
-          toolName,
-          toolFileContent,
-          resolveFactorySource(toolFileContent, foundFile, rootDir),
-          foundFile,
-          rootDir,
-          userSettableParamIdSet
-        )
-      : null
-
-    if (!metadata) return sourceInfo
-
-    /**
-     * The same hidden-param rule `extractToolInfo` applies to source-parsed params, applied to the
-     * metadata-derived ones. `tool-metadata.ts` carries `visibility` for every param, so this is the
-     * authoritative form of the check; the source-side filter remains for tools with no metadata
-     * entry. A null set means the block's subBlocks could not be read, so nothing is filtered.
-     */
-    const credentialSupplied = new Set(
-      credentialOnly ? (metadata.oauth?.credentialSuppliedParams ?? []) : []
+  const credentialSupplied = new Set(
+    credentialOnly ? (metadata.oauth?.credentialSuppliedParams ?? []) : []
+  )
+  const params = Object.entries(metadata.params ?? {})
+    .filter(([name]) => name !== 'accessToken' && !credentialSupplied.has(name))
+    .filter(
+      ([name, param]) =>
+        userSettableParamIdSet === null ||
+        param.visibility !== 'hidden' ||
+        userSettableParamIdSet.has(name)
     )
-    const params = Object.entries(metadata.params ?? {})
-      .filter(([name]) => name !== 'accessToken' && !credentialSupplied.has(name))
-      .filter(
-        ([name, param]) =>
-          userSettableParamIdSet === null ||
-          param.visibility !== 'hidden' ||
-          userSettableParamIdSet.has(name)
-      )
-      .map(([name, param]) => ({
-        name,
-        type: typeof param.type === 'string' ? param.type : 'string',
-        required: param.required === true,
-        description: typeof param.description === 'string' ? param.description : '',
-      }))
+    .map(([name, param]) => ({
+      name,
+      type: typeof param.type === 'string' ? param.type : 'string',
+      required: param.required === true,
+      description: typeof param.description === 'string' ? param.description : '',
+    }))
 
-    return {
-      description: metadata.description ?? sourceInfo?.description ?? 'No description available',
-      params,
-      outputs:
-        isFactoryToolDeclaration(toolName, toolFileContent) ||
-        toolPrefix === 'buffer' ||
-        toolPrefix === 'cloudflare' ||
-        toolPrefix === 'sailpoint' ||
-        toolPrefix === 'otter' ||
-        toolPrefix === 'plane' ||
-        toolName === 'file_edit' ||
-        hasWrappedToolBase(toolName, toolFileContent)
-          ? (generatedOutputs ?? sourceInfo?.outputs ?? {})
-          : (sourceInfo?.outputs ?? generatedOutputs ?? {}),
-    }
-  } catch (error) {
-    console.error(`Error getting info for tool ${toolName}:`, error)
-    return null
+  return {
+    description: metadata.description ?? 'No description available',
+    params,
+    outputs: Object.fromEntries(
+      Object.entries((await loadToolOutputs())[toolName] ?? {}).filter(
+        ([, output]) => !output.hiddenFromDisplay
+      )
+    ),
   }
 }
 
@@ -4659,7 +3124,7 @@ async function generateBlockDoc(blockPath: string) {
 
       if (
         (blockConfig.category === 'blocks' &&
-          !NATIVE_RESOURCE_BLOCK_TYPES.has(stripVersionSuffix(blockConfig.type))) ||
+          !DOCUMENTED_NATIVE_BLOCK_TYPES.has(stripVersionSuffix(blockConfig.type))) ||
         blockConfig.type === 'sim_workspace_event' ||
         blockConfig.type === 'evaluator' ||
         blockConfig.type === 'number' ||
@@ -4996,9 +3461,9 @@ async function buildOAuthScopesSection(
 
   let section = `${OAUTH_SCOPES_HEADING}\n\n`
   const article = /^[aeiou]/i.test(service.name) ? 'an' : 'a'
-  section += requested.length
-    ? `Sim requests these scopes when someone connects ${article} ${service.name} account. `
-    : `Sim requests no OAuth scopes for ${service.name}. `
+  if (requested.length) {
+    section += `Sim requests these scopes when someone connects ${article} ${service.name} account. `
+  }
   section += `For a self-hosted deployment, register your own app with the provider using the settings below. See [Integrations and OAuth](${SELF_HOSTING_OAUTH_GUIDE}) for setup.\n\n`
 
   const providerIds = [service.providerId, ...(service.additionalProviderIds ?? [])]
@@ -5037,7 +3502,7 @@ async function buildOAuthScopesSection(
 
   if (gatedScopes.length) {
     section +=
-      'Requested only when `SLACK_EXTENDED_SCOPES` is enabled. Enable it only after Slack approves the app for these scopes:\n\n'
+      'Requested only when `SLACK_EXTENDED_SCOPES` is enabled. Enable it only after adding these bot scopes to your Slack app (a Slack Marketplace app needs Slack to approve them first):\n\n'
     section += scopeTable(gatedScopes, describe)
   }
 
@@ -5089,15 +3554,15 @@ async function getCanonicalToolDocNames(): Promise<Set<string>> {
 
     for (const config of configs) {
       // Match the writer filter: integration blocks, the documented
-      // native-resource blocks (category 'blocks'), and trigger-only service
+      // native blocks (category 'blocks'), and trigger-only service
       // blocks (category 'triggers') whose pages the trigger pass writes.
       const stripped = config.type ? stripVersionSuffix(config.type) : ''
-      const isDocumentedResource = NATIVE_RESOURCE_BLOCK_TYPES.has(stripped)
+      const isDocumentedNativeBlock = DOCUMENTED_NATIVE_BLOCK_TYPES.has(stripped)
       const isTriggerService =
         config.category === 'triggers' &&
         !config.hideFromToolbar &&
         stripped !== 'sim_workspace_event'
-      if (!isIntegrationBlock(config) && !isDocumentedResource && !isTriggerService) continue
+      if (!isIntegrationBlock(config) && !isDocumentedNativeBlock && !isTriggerService) continue
       validToolDocs.add(stripped)
     }
   }
@@ -5242,7 +3707,7 @@ const TRIGGER_OUTPUT_RESERVED_KEYS = new Set([
  *
  * A `TriggerOutput` expresses a nested object by simply omitting `type` and holding its
  * children as sibling keys (`issue: { id: {...}, title: {...} }`), while the renderer only
- * descends into `properties` on a node typed `object`/`json`. Handing it the raw registry
+ * descends into `properties` and `items.properties`. Handing it the raw registry
  * value would print every nested group as a single `unknown` row with its children dropped.
  *
  * Classification is unambiguous: a node with a string `type` is a leaf, anything else is a
@@ -5303,25 +3768,62 @@ function normalizeTriggerOutputNode(node: Record<string, any>): Record<string, a
  * declare it. Wrong config is worse than absent config, so this evaluates the real objects.
  */
 function triggerConfigFields(trigger: RegistryTrigger | undefined): TriggerConfigField[] {
+  const visible = (trigger?.subBlocks ?? []).filter(
+    (subBlock) =>
+      subBlock.id &&
+      subBlock.hidden !== true &&
+      !TRIGGER_UI_ONLY_IDS.has(subBlock.id) &&
+      subBlock.type !== 'text' &&
+      subBlock.readOnly !== true
+  )
   const fields: TriggerConfigField[] = []
-  for (const subBlock of trigger?.subBlocks ?? []) {
-    if (!subBlock.id || subBlock.hidden === true || TRIGGER_UI_ONLY_IDS.has(subBlock.id)) continue
-    if (subBlock.type === 'text' || subBlock.readOnly === true) continue
+  for (const subBlock of visible) {
+    const isManualEntry = subBlock.mode === 'trigger-advanced'
+    // A selector and its manual-entry twin share a canonicalParamId and the editor shows one
+    // at a time, so the pair is documented as one row on the selector.
+    const twin = subBlock.canonicalParamId
+      ? visible.find(
+          (other) =>
+            other !== subBlock &&
+            other.canonicalParamId === subBlock.canonicalParamId &&
+            (other.mode === 'trigger-advanced') !== isManualEntry
+        )
+      : undefined
+    if (twin && isManualEntry) continue
+    const type = triggerFieldType(subBlock.type)
     fields.push({
-      id: subBlock.id,
-      title: subBlock.title ?? subBlock.id,
-      type: subBlock.type ?? 'short-input',
+      title: subBlock.title ?? subBlock.id ?? '',
+      type: twin ? `${type} or manual entry` : type,
       // Only an unconditional `true` counts. `required` is also allowed to be a
       // condition object (`{ field, value }`), which makes the field required for
       // some configurations and not others — "No" is the honest summary there.
       required: subBlock.required === true,
       placeholder: typeof subBlock.placeholder === 'string' ? subBlock.placeholder : undefined,
-      // Falling back to the title keeps oauth-input and other description-less
-      // fields from rendering an empty cell.
-      description: subBlock.description ?? subBlock.title,
+      description: twin
+        ? withManualEntryDetail(
+            subBlock.description,
+            twin.description ??
+              (typeof twin.placeholder === 'string' ? twin.placeholder : undefined)
+          )
+        : subBlock.description,
     })
   }
   return fields
+}
+
+/**
+ * Keeps what the manual-entry field tells the reader to type, such as an accepted ID format:
+ * appended as-is when it extends the selector's wording, otherwise as a "Manual entry" note.
+ */
+function withManualEntryDetail(description: string | undefined, manual: string | undefined) {
+  if (!manual || manual === description) return description
+  if (!description) return `Manual entry: ${manual}`
+  if (manual.startsWith(description)) {
+    const extra = manual.slice(description.length).trim()
+    return extra ? `${description} ${extra}` : description
+  }
+  const separator = /[.!?]$/.test(description.trim()) ? ' ' : '. '
+  return `${description.trim()}${separator}Manual entry: ${manual}`
 }
 
 /**
@@ -5455,25 +3957,28 @@ function groupTriggersByProvider(
   return groups
 }
 
-/**
- * Map subBlock UI type identifiers to semantic data types for documentation.
- * Users care about the data type (string/boolean/number), not the UI widget.
- */
-const SUBBLOCK_TYPE_TO_SEMANTIC: Record<string, string> = {
-  'short-input': 'string',
-  'long-input': 'string',
-  dropdown: 'string',
-  switch: 'boolean',
-  slider: 'number',
-  'oauth-input': 'string',
-  code: 'string',
-  'file-upload': 'string',
-  'model-fallback-list': 'json',
-  text: 'string',
+/** Reader-facing names for the controls a trigger's configuration renders. */
+const TRIGGER_FIELD_TYPES: Record<string, string> = {
+  'short-input': 'Text',
+  'long-input': 'Text',
+  code: 'Code',
+  dropdown: 'Dropdown',
+  combobox: 'Dropdown',
+  switch: 'Toggle',
+  slider: 'Number',
+  'oauth-input': 'Credential',
+  'file-upload': 'File',
+  table: 'Table',
+  'input-format': 'Field list',
+  'checkbox-list': 'Checkboxes',
+  'time-input': 'Time',
+  modal: 'Setup dialog',
 }
 
-function toSemanticType(uiType: string): string {
-  return SUBBLOCK_TYPE_TO_SEMANTIC[uiType] ?? uiType
+function triggerFieldType(subBlockType: string | undefined): string {
+  if (!subBlockType) return 'Text'
+  if (subBlockType.endsWith('-selector')) return 'Selector'
+  return TRIGGER_FIELD_TYPES[subBlockType] ?? subBlockType
 }
 
 /**
@@ -5497,12 +4002,11 @@ function buildTriggersSection(triggers: TriggerFullInfo[]): string {
     let configSection = ''
     if (trigger.configFields.length > 0) {
       configSection = '#### Configuration\n\n'
-      configSection += '| Parameter | Type | Required | Description |\n'
-      configSection += '| --------- | ---- | -------- | ----------- |\n'
+      configSection += '| Field | Type | Required | Description |\n'
+      configSection += '| ----- | ---- | -------- | ----------- |\n'
       for (const field of trigger.configFields) {
-        const type = toSemanticType(field.type)
         const desc = escapeMdxCell(field.description ?? field.placeholder ?? '')
-        configSection += `| \`${field.id}\` | ${type} | ${field.required ? 'Yes' : 'No'} | ${desc} |\n`
+        configSection += `| ${escapeMdxCell(field.title)} | ${field.type} | ${field.required ? 'Yes' : 'No'} | ${desc} |\n`
       }
       configSection += '\n'
     }

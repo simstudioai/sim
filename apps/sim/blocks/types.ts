@@ -123,13 +123,7 @@ export type IntegrationTag =
 export type ModuleTag = 'knowledge-base' | 'tables' | 'files' | 'workflows' | 'scheduled' | 'agent'
 
 export type TemplateCategory =
-  | 'popular'
-  | 'sales'
-  | 'support'
-  | 'engineering'
-  | 'marketing'
-  | 'productivity'
-  | 'operations'
+  'popular' | 'sales' | 'support' | 'engineering' | 'marketing' | 'productivity' | 'operations'
 
 /** Catalog template prompt featuring this block. Never read by the executor. */
 export interface BlockTemplate {
@@ -228,19 +222,20 @@ export const SELECTOR_TYPES_HYDRATION_REQUIRED: SubBlockType[] = [
 
 export type ExtractToolOutput<T> = T extends ToolResponse ? T['output'] : never
 
-export type ToolOutputToValueType<T> = T extends Record<string, any>
-  ? {
-      [K in keyof T]: T[K] extends string
-        ? 'string'
-        : T[K] extends number
-          ? 'number'
-          : T[K] extends boolean
-            ? 'boolean'
-            : T[K] extends object
-              ? 'json'
-              : 'any'
-    }
-  : never
+export type ToolOutputToValueType<T> =
+  T extends Record<string, any>
+    ? {
+        [K in keyof T]: T[K] extends string
+          ? 'string'
+          : T[K] extends number
+            ? 'number'
+            : T[K] extends boolean
+              ? 'boolean'
+              : T[K] extends object
+                ? 'json'
+                : 'any'
+      }
+    : never
 
 export type BlockOutput = PrimitiveValueType | { [key: string]: any }
 
@@ -361,6 +356,12 @@ export interface SubBlockConfig {
           not?: boolean
         }
       })
+  /**
+   * Whether the block would fail with this field as it is, given the block's values. Marks the
+   * label like `required` and reports the field in workflow lint, but never refuses a run or a
+   * deploy. Return `false` whenever the block might still run.
+   */
+  missingWhen?: (values: Record<string, unknown>) => boolean
   defaultValue?: string | number | boolean | Record<string, unknown> | Array<unknown>
   options?:
     | {
@@ -563,6 +564,11 @@ export interface SubBlockConfig {
    * Used by providers (e.g. Instagram) that need a Meta-fetchable public HTTPS URL.
    */
   requiresCloudStorage?: boolean
+  /**
+   * When true, FileUpload warns while a file is attached that the block's selected `model`
+   * cannot read. Set it only where that model is the LLM the files are sent to.
+   */
+  checksModelInputs?: boolean
   // Slider-specific properties
   step?: number
   integer?: boolean

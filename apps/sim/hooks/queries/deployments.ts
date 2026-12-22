@@ -4,27 +4,28 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson, requestRaw } from '@/lib/api/client/request'
 import {
-  type ActivateDeploymentVersionResponse,
   activateDeploymentVersionContract,
+  type ActivateDeploymentVersionResponse,
   type ChatDeploymentStatus,
   type ChatDetail,
   type DeploymentInfoResponse,
   type DeploymentVersionsResponse,
-  type DeployWorkflowResponse,
   deployWorkflowContract,
+  type DeployWorkflowResponse,
   getChatDeploymentStatusContract,
   getChatDetailContract,
   getDeployedWorkflowStateContract,
   getDeploymentInfoContract,
   listDeploymentVersionsContract,
-  type UpdateDeploymentVersionMetadataResponse,
   undeployWorkflowContract,
   updateDeploymentVersionMetadataContract,
+  type UpdateDeploymentVersionMetadataResponse,
   updatePublicApiContract,
 } from '@/lib/api/contracts/deployments'
 import { wandGenerateStreamContract } from '@/lib/api/contracts/hotspots'
 import { fetchDeploymentVersionState } from '@/hooks/queries/utils/fetch-deployment-version-state'
 import { workflowKeys } from '@/hooks/queries/utils/workflow-keys'
+import { webhookKeys } from '@/hooks/queries/webhooks'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('DeploymentQueries')
@@ -58,7 +59,8 @@ export const deploymentKeys = {
 }
 
 /**
- * Invalidates the core deployment queries (info, deployedState, versions) for a workflow.
+ * Invalidates the core deployment queries (info, deployedState, versions) and the live trigger
+ * webhooks for a workflow.
  * Used by mutation onSuccess callbacks and manual invalidation after chat deployments.
  */
 export function invalidateDeploymentQueries(queryClient: QueryClient, workflowId: string) {
@@ -67,6 +69,7 @@ export function invalidateDeploymentQueries(queryClient: QueryClient, workflowId
     queryClient.invalidateQueries({ queryKey: deploymentKeys.deployedState(workflowId) }),
     queryClient.invalidateQueries({ queryKey: deploymentKeys.versions(workflowId) }),
     queryClient.invalidateQueries({ queryKey: deploymentKeys.chatStatus(workflowId) }),
+    queryClient.invalidateQueries({ queryKey: webhookKeys.byWorkflow(workflowId) }),
   ])
 }
 
@@ -119,12 +122,14 @@ export function useDeploymentInfo(workflowId: string | null, options?: { enabled
     queryFn: ({ signal }) => fetchDeploymentInfo(workflowId!, signal),
     enabled: Boolean(workflowId) && (options?.enabled ?? true),
     staleTime: DEPLOYMENT_INFO_STALE_TIME,
+    // rq-lint-allow: the outbox marks an attempt failed on its final preparation attempt
     refetchInterval: (query) => {
       const status = query.state.data?.latestDeploymentAttempt?.status
       return status === 'preparing' || status === 'activating'
         ? DEPLOYMENT_STATUS_REFETCH_INTERVAL
         : false
     },
+    // rq-lint-allow: the workflow registry seeds this entry without needsRedeployment
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
@@ -189,6 +194,7 @@ export function useDeploymentVersions(workflowId: string | null, options?: { ena
     queryFn: ({ signal }) => fetchDeploymentVersions(workflowId!, signal),
     enabled: Boolean(workflowId) && (options?.enabled ?? true),
     staleTime: DEPLOYMENT_VERSIONS_STALE_TIME,
+    // rq-lint-allow: the outbox marks an attempt failed on its final preparation attempt
     refetchInterval: (query) => {
       const hasInFlightVersion = query.state.data?.versions.some(
         (version) =>

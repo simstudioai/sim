@@ -63,6 +63,8 @@ const agentInputDepthByContents = new WeakMap<WebContents, number>()
 /** Flattened CDP child-target sessions keyed by their protocol frame/target id. */
 const childSessionsByContents = new WeakMap<WebContents, Map<string, string>>()
 const FRAME_WORLD_NAME = 'sim-browser-agent'
+/** Pages the user has pinch-zoomed since the agent last reset their scale. */
+const pinchZoomedContents = new WeakSet<WebContents>()
 
 const AUTO_ATTACH_PARAMS = {
   autoAttach: true,
@@ -81,27 +83,74 @@ async function send<T = unknown>(
     : contents.debugger.sendCommand(method, params))) as T
 }
 
+/** Told of each pointer input the agent sends, and of its typing, before the page gets it. */
+export interface AgentInputObserver {
+  pointer: (contents: WebContents, x: number, y: number, press: boolean) => void
+  typing: (contents: WebContents) => void
+}
+let inputObserver: AgentInputObserver | null = null
+
+export function observeAgentInput(observer: AgentInputObserver): void {
+  inputObserver = observer
+}
+
+function notifyInputObserver(
+  contents: WebContents,
+  method: string,
+  { type, x, y }: Record<string, unknown>
+): void {
+  try {
+    if (method === 'Input.dispatchKeyEvent' || method === 'Input.insertText')
+      inputObserver?.typing(contents)
+    else if (type !== 'mouseReleased' && typeof x === 'number' && typeof y === 'number')
+      inputObserver?.pointer(contents, x, y, type === 'mousePressed')
+  } catch (error) {
+    // What the user is shown must never cost the agent its input.
+    logger.warn('Agent input observer failed', { error: getErrorMessage(error) })
+  }
+}
+
 async function sendInput(
   contents: WebContents,
   method: string,
   params: Record<string, unknown>
 ): Promise<void> {
+  notifyInputObserver(contents, method, params)
   agentInputDepthByContents.set(contents, (agentInputDepthByContents.get(contents) ?? 0) + 1)
   let timer: NodeJS.Timeout | undefined
+  let expired = false
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`${method} did not acknowledge input within 5 seconds`)),
-      INPUT_COMMAND_TIMEOUT_MS
-    )
+    timer = setTimeout(() => {
+      expired = true
+      reject(new Error(`${method} did not acknowledge input within 5 seconds`))
+    }, INPUT_COMMAND_TIMEOUT_MS)
   })
   try {
-    await Promise.race([send(contents, method, params), timeout])
+    await Promise.race([
+      // Input that outlived its deadline must never reach the page after the failure is reported.
+      undoPinchZoom(contents).then(() => (expired ? undefined : send(contents, method, params))),
+      timeout,
+    ])
   } finally {
     clearTimeout(timer)
     const nextDepth = (agentInputDepthByContents.get(contents) ?? 1) - 1
     if (nextDepth > 0) agentInputDepthByContents.set(contents, nextDepth)
     else agentInputDepthByContents.delete(contents)
   }
+}
+
+/**
+ * Undoes a user's pinch zoom before the agent looks or acts. The agent measures in
+ * layout-viewport coordinates, which a magnified visual viewport would offset from where its
+ * clicks land, and its screenshots would show only the magnified part. Only a page pinched since
+ * the last reset pays for the command.
+ */
+async function undoPinchZoom(contents: WebContents): Promise<void> {
+  if (!pinchZoomedContents.has(contents)) return
+  try {
+    await send(contents, 'Emulation.resetPageScaleFactor')
+    pinchZoomedContents.delete(contents)
+  } catch {}
 }
 
 /** Distinguishes user input from CDP input when Electron mirrors it as an event. */
@@ -119,6 +168,9 @@ export async function ensureInstrumented(contents: WebContents, cb: CdpCallbacks
   if (!instrumented.has(contents)) {
     instrumented.add(contents)
     childSessionsByContents.set(contents, new Map())
+    contents.on('input-event', (_event, input) => {
+      if (input.type.startsWith('gesturePinch')) pinchZoomedContents.add(contents)
+    })
     contents.debugger.on('message', (_event, method, params, sessionId) => {
       handleDebuggerEvent(
         contents,
@@ -153,6 +205,43 @@ export async function setColorScheme(contents: WebContents, theme: BrowserTheme)
   await send(contents, 'Emulation.setEmulatedMedia', {
     features: theme === 'system' ? [] : [{ name: 'prefers-color-scheme', value: theme }],
   })
+}
+
+/**
+ * Whether the top-level page listens for `beforeunload`, read the way DevTools lists
+ * listeners: without running any page code or firing the event.
+ */
+export async function hasBeforeUnloadListener(contents: WebContents): Promise<boolean> {
+  const objectGroup = 'sim-before-unload-probe'
+  try {
+    const { result } = await send<{ result: { objectId?: string } }>(contents, 'Runtime.evaluate', {
+      expression: 'window',
+      objectGroup,
+    })
+    if (!result.objectId) return true
+    const { listeners } = await send<{ listeners: Array<{ type: string }> }>(
+      contents,
+      'DOMDebugger.getEventListeners',
+      { objectId: result.objectId }
+    )
+    return listeners.some((listener) => listener.type === 'beforeunload')
+  } finally {
+    void send(contents, 'Runtime.releaseObjectGroup', { objectGroup }).catch(() => {})
+  }
+}
+
+/**
+ * Whether the top-level page keeps anything in `sessionStorage`, read from an isolated
+ * world so page code cannot answer. Anything but a plain `false` counts as yes. Storage
+ * held by cross-origin frames or earlier history entries is not asked about.
+ */
+export async function hasSessionStorage(contents: WebContents): Promise<boolean> {
+  const answer = await evaluateInIsolatedFrame(
+    contents,
+    contents.mainFrame,
+    'sessionStorage.length > 0'
+  )
+  return answer !== false
 }
 
 /** Live drag-interception state while a dragPointer call is in flight. */
@@ -291,9 +380,9 @@ function frameMatches(candidate: ProtocolFrame, frame: WebFrameMain): boolean {
   if (candidate.name && frame.name) return candidate.name === frame.name
   return Boolean(
     candidate.securityOrigin &&
-      frame.origin &&
-      frame.origin !== 'null' &&
-      candidate.securityOrigin === frame.origin
+    frame.origin &&
+    frame.origin !== 'null' &&
+    candidate.securityOrigin === frame.origin
   )
 }
 
@@ -426,6 +515,21 @@ async function isolatedFrameContext(
 }
 
 /**
+ * The message a page-side exception carries to the model. Chromium's description of a thrown
+ * `Error` is its stack (`Error: message` then `    at …` frames of Sim's own injected functions),
+ * which tells the model nothing it can act on, so only the message is kept.
+ */
+function pageExceptionMessage(
+  details: { text?: string; exception?: { description?: string } },
+  fallback: string
+): string {
+  const description = details.exception?.description
+  if (!description) return details.text || fallback
+  const [message] = description.split(/\n\s+at /, 1)
+  return message.replace(/^Error: /, '').trim() || fallback
+}
+
+/**
  * Executes code in a persistent isolated world belonging to one frame.
  * WebFrameMain.executeJavaScript runs in the untrusted page's main world,
  * where the page can replace the ref registry and built-ins between tools.
@@ -453,11 +557,7 @@ export async function evaluateInIsolatedFrame(
     sessionId
   )
   if (evaluation.exceptionDetails) {
-    throw new Error(
-      evaluation.exceptionDetails.exception?.description ||
-        evaluation.exceptionDetails.text ||
-        'Frame evaluation failed'
-    )
+    throw new Error(pageExceptionMessage(evaluation.exceptionDetails, 'Frame evaluation failed'))
   }
   if (!evaluation.result) throw new Error('Chromium returned no frame evaluation result')
   if ('value' in evaluation.result) return evaluation.result.value
@@ -679,6 +779,7 @@ export async function captureScreenshot(
   clip?: ScreenshotClip,
   signal?: AbortSignal
 ): Promise<ScreenshotCapture> {
+  await undoPinchZoom(contents)
   const metrics = await send<{
     cssLayoutViewport?: CdpViewport
     layoutViewport?: CdpViewport
@@ -851,9 +952,7 @@ async function checkedRemoteResult(
     ])
     await Promise.all([...ids].map((id) => releaseRemoteObject(contents, id, sessionId)))
     throw new Error(
-      evaluation.exceptionDetails.exception?.description ||
-        evaluation.exceptionDetails.text ||
-        'File input evaluation failed'
+      pageExceptionMessage(evaluation.exceptionDetails, 'File input evaluation failed')
     )
   }
   if (!evaluation.result) throw new Error('Chromium returned no file input evaluation result')
@@ -1122,8 +1221,8 @@ export function clearAgentContextMenu(contents: WebContents): void {
 }
 
 /**
- * The final release of a click was sent to a live tab, and the tab was gone when that release
- * was rejected: the release was in flight when the tab closed. Whether it reached the page is
+ * The final release of a click was sent to a live tab, and the tab closed as that release was
+ * rejected: the release was in flight when the tab closed. Whether it reached the page is
  * unknown, so this proves neither delivery nor failure, only that the click must not be repeated.
  */
 export class TabClosedOnReleaseError extends Error {
@@ -1134,10 +1233,35 @@ export class TabClosedOnReleaseError extends Error {
 }
 
 /**
+ * Whether a tab whose command was just rejected is closing. Chromium detaches the debugger and
+ * rejects in-flight commands as a tab closes itself (`window.close()` in a click handler), a few
+ * milliseconds before Electron destroys the WebContents, so a detached debugger on a live tab
+ * waits for that destruction rather than reading the tab as open.
+ */
+async function isTabClosing(contents: WebContents, signal?: AbortSignal): Promise<boolean> {
+  if (contents.isDestroyed()) return true
+  if (contents.debugger.isAttached() || signal?.aborted) return false
+  return new Promise<boolean>((resolve) => {
+    const settle = (closing: boolean) => {
+      clearTimeout(timer)
+      contents.removeListener('destroyed', destroyed)
+      signal?.removeEventListener('abort', aborted)
+      resolve(closing)
+    }
+    const destroyed = () => settle(true)
+    const aborted = () => settle(contents.isDestroyed())
+    const timer = setTimeout(() => settle(contents.isDestroyed()), INPUT_COMMAND_TIMEOUT_MS)
+    contents.once('destroyed', destroyed)
+    signal?.addEventListener('abort', aborted, { once: true })
+  })
+}
+
+/**
  * Clicks at viewport coordinates. An already-aborted `signal` rejects before any input is sent.
  * During a press-and-hold it ends the hold early: the click rejects with the abort reason and the
  * button is released at once, so a cancelled or timed-out click cannot stay held into the next
- * action. That release can still activate the control under the pointer.
+ * action. That release can still activate the control under the pointer. While a failed release
+ * waits to learn whether its tab is closing, an abort ends that wait with the abort reason too.
  */
 export async function clickAt(
   contents: WebContents,
@@ -1192,7 +1316,9 @@ export async function clickAt(
           clickCount: count,
         })
       } catch (error) {
-        if (finalReleaseToLiveTab && contents.isDestroyed()) throw new TabClosedOnReleaseError()
+        if (finalReleaseToLiveTab && (await isTabClosing(contents, signal)))
+          throw new TabClosedOnReleaseError()
+        signal?.throwIfAborted()
         throw error
       }
     }

@@ -79,17 +79,19 @@ describe('readWorkflowRun projection subject', () => {
       expect.objectContaining({
         workspaceId: 'workspace-1',
         workspaceOrganizationId: null,
-        viewerUserId: 'user-1',
+        viewer: { userId: 'user-1', grants: true },
       })
     )
   })
 
-  it('names no subject for a workspace API key', async () => {
+  it("judges a workspace API key by its workspace's group alone", async () => {
     const workspaceKey = createWorkspaceApiKeyPrincipal()
 
     await readWorkflowRun.execute({ principal: workspaceKey, input: input([]) })
 
-    expect(mocks.getStatus).toHaveBeenCalledWith(expect.objectContaining({ viewerUserId: null }))
+    expect(mocks.getStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ viewer: { userId: null, grants: false } })
+    )
   })
 })
 

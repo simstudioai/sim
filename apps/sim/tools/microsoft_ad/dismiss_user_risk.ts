@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdDismissUserRiskResponse,
   MicrosoftAdUserRiskParams,
@@ -19,6 +20,7 @@ export const dismissUserRiskTool: ToolConfig<
   oauth: {
     required: true,
     provider: 'microsoft-ad',
+    requiredScopes: ['IdentityRiskyUser.ReadWrite.All'],
   },
   params: {
     accessToken: {
@@ -35,7 +37,7 @@ export const dismissUserRiskTool: ToolConfig<
     },
   },
   request: {
-    url: 'https://graph.microsoft.com/v1.0/identityProtection/riskyUsers/dismiss',
+    url: () => microsoftGraphUrl('/v1.0/identityProtection/riskyUsers/dismiss'),
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

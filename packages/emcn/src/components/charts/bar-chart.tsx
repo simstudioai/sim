@@ -200,7 +200,7 @@ function BarChartComponent(props: BarChartProps) {
         )}
         style={{ height }}
       >
-        <p className='text-[var(--text-muted)] text-sm'>No data</p>
+        <p className='text-sm text-[var(--text-muted)]'>No data</p>
       </div>
     )
   }
@@ -227,7 +227,7 @@ function BarChartComponent(props: BarChartProps) {
     >
       {!hasExternalWrapper && (
         <div className='mb-3 flex items-center gap-3'>
-          <h4 className='text-[var(--text-primary)] text-sm'>{label}</h4>
+          <h4 className='text-sm text-[var(--text-primary)]'>{label}</h4>
         </div>
       )}
       <div className='relative' style={{ width, height }}>

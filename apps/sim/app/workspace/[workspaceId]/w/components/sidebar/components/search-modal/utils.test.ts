@@ -6,10 +6,10 @@ import {
   fuzzyMatch,
   getGlobalSearchResults,
   MAX_RESULTS_PER_GROUP,
-  type SearchEntry,
   scoreActions,
   scoreAndSort,
   scoreSectionItems,
+  type SearchEntry,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 
 describe('getGlobalSearchResults', () => {

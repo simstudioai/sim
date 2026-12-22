@@ -6,8 +6,8 @@ import type {
 import {
   listQuery,
   mapSection,
-  ONENOTE_BASE_URL,
   ONENOTE_READ_RETRY,
+  oneNoteBaseUrl,
   oneNoteHeaders,
   oneNoteIdSegment,
   readGraphList,
@@ -58,7 +58,7 @@ export const listSectionsTool: ToolConfig<OneNoteListSectionsParams, OneNoteList
 
     request: {
       url: (params) =>
-        `${ONENOTE_BASE_URL}/notebooks/${oneNoteIdSegment(params.notebookId, 'notebookId')}/sections${listQuery(params)}`,
+        `${oneNoteBaseUrl()}/notebooks/${oneNoteIdSegment(params.notebookId, 'notebookId')}/sections${listQuery(params)}`,
       method: 'GET',
       headers: (params) => oneNoteHeaders(params.accessToken),
       retry: ONENOTE_READ_RETRY,

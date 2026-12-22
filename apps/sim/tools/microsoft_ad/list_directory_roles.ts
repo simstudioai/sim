@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListDirectoryRolesParams,
   MicrosoftAdListDirectoryRolesResponse,
@@ -29,7 +30,8 @@ export const listDirectoryRolesTool: ToolConfig<
     },
   },
   request: {
-    url: 'https://graph.microsoft.com/v1.0/directoryRoles?$select=id,displayName,description,roleTemplateId',
+    url: () =>
+      microsoftGraphUrl('/v1.0/directoryRoles?$select=id,displayName,description,roleTemplateId'),
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

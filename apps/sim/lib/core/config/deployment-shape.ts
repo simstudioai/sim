@@ -20,6 +20,7 @@ import {
   isCustomBlocksEnabled,
   isDataDrainsEnabled,
   isDataRetentionEnabled,
+  isEmailConfigured,
   isForkingEnabled,
   isHosted,
   isInboxEnabled,
@@ -120,6 +121,7 @@ export function resolveDeploymentShape(): DeploymentShape {
     remoteCodeEnabled: isRemoteSandboxEnabled,
     slackExtendedScopes: isSlackExtendedScopesEnabled,
     invitationsDisabled: isInvitationsDisabled,
+    emailConfigured: isEmailConfigured,
     publicApiDisabled: isPublicApiDisabled,
     bedrockDeploymentCredentials: isBedrockDeploymentCredentialsEnabled,
     features: {

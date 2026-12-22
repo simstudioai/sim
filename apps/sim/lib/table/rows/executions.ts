@@ -6,7 +6,7 @@
  */
 
 import { db } from '@sim/db'
-import { tableRowExecutions, userTableRows } from '@sim/db/schema'
+import { tableRowExecutions } from '@sim/db/schema'
 import { chunkArray } from '@sim/utils/helpers'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
@@ -14,6 +14,7 @@ import { getColumnId } from '@/lib/table/column-keys'
 import { areGroupDepsSatisfied } from '@/lib/table/deps'
 import { TableRunStateCollectionLimitExceededError } from '@/lib/table/rows/errors'
 import { normalizeBlockErrors } from '@/lib/table/rows/run-state'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import type {
   EnrichmentRunDetail,
   RowData,
@@ -296,6 +297,7 @@ function executionInsertValues(
      * different dispatch must not inherit the previous run's subject.
      */
     capabilityGovernedUserId: value.capabilityGovernedUserId ?? null,
+    capabilityGovernedHoldsGrants: value.capabilityGovernedHoldsGrants ?? false,
     enrichmentDetails: value.enrichmentDetails ?? null,
     updatedAt,
   } as const
@@ -373,6 +375,7 @@ export async function writeExecutionsPatches(
           blockErrors: sql`excluded.block_errors`,
           cancelledAt: sql`excluded.cancelled_at`,
           capabilityGovernedUserId: sql`excluded.capability_governed_user_id`,
+          capabilityGovernedHoldsGrants: sql`excluded.capability_governed_holds_grants`,
           enrichmentDetails: sql`coalesce(excluded.enrichment_details, ${tableRowExecutions.enrichmentDetails})`,
           updatedAt: sql`excluded.updated_at`,
         },
@@ -462,6 +465,7 @@ export async function writeExecutionsPatch(
             blockErrors: insertValues.blockErrors,
             cancelledAt: insertValues.cancelledAt,
             capabilityGovernedUserId: insertValues.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: insertValues.capabilityGovernedHoldsGrants,
             // Sticky: preserve a prior cascade breakdown when this write omits
             // it (e.g. the running pickup stamp) so only an explicit detail
             // overwrites it. Re-runs delete the row first, so this never serves
@@ -491,6 +495,7 @@ export async function writeExecutionsPatch(
           blockErrors: insertValues.blockErrors,
           cancelledAt: insertValues.cancelledAt,
           capabilityGovernedUserId: insertValues.capabilityGovernedUserId,
+          capabilityGovernedHoldsGrants: insertValues.capabilityGovernedHoldsGrants,
           // Sticky: preserve a prior cascade breakdown when this write omits it
           // (e.g. the running pickup stamp) so only an explicit detail overwrites
           // it. Re-runs delete the row first, so this never serves stale detail.
@@ -515,13 +520,54 @@ export async function writeExecutionsPatch(
 export async function readStampedCapabilitySubject(
   rowId: string,
   groupId: string
-): Promise<string | null> {
+): Promise<{ capabilityGovernedUserId: string | null; capabilityGovernedHoldsGrants: boolean }> {
   const [stamped] = await db
-    .select({ capabilityGovernedUserId: tableRowExecutions.capabilityGovernedUserId })
+    .select({
+      capabilityGovernedUserId: tableRowExecutions.capabilityGovernedUserId,
+      capabilityGovernedHoldsGrants: tableRowExecutions.capabilityGovernedHoldsGrants,
+    })
     .from(tableRowExecutions)
     .where(and(eq(tableRowExecutions.rowId, rowId), eq(tableRowExecutions.groupId, groupId)))
     .limit(1)
-  return stamped?.capabilityGovernedUserId ?? null
+  return {
+    capabilityGovernedUserId: stamped?.capabilityGovernedUserId ?? null,
+    capabilityGovernedHoldsGrants: stamped?.capabilityGovernedHoldsGrants ?? false,
+  }
+}
+
+/** The stored form of a cancelled cell, which every drain path refuses to run. */
+function cancelledCell() {
+  const now = new Date()
+  return {
+    status: 'cancelled',
+    jobId: null,
+    error: 'Cancelled',
+    runningBlockIds: [],
+    cancelledAt: now,
+    updatedAt: now,
+  }
+}
+
+/** Cancels every unfinished cell run of the tables, in the caller's transaction, returning them. */
+export async function cancelUnfinishedCells(
+  trx: DbOrTx,
+  tableIds: readonly string[]
+): Promise<CancelledCellMarker[]> {
+  if (tableIds.length === 0) return []
+  return trx
+    .update(tableRowExecutions)
+    .set(cancelledCell())
+    .where(
+      and(
+        inArray(tableRowExecutions.tableId, [...tableIds]),
+        inArray(tableRowExecutions.status, ['pending', 'queued', 'running'])
+      )
+    )
+    .returning({
+      tableId: tableRowExecutions.tableId,
+      rowId: tableRowExecutions.rowId,
+      groupId: tableRowExecutions.groupId,
+    })
 }
 
 /** One cell whose unclaimed marker {@link cancelPendingMarkersForGovernedSubject} stopped. */
@@ -560,17 +606,9 @@ export async function cancelPendingMarkersForGovernedSubject(
   trx: DbOrTx,
   userId: string
 ): Promise<CancelledCellMarker[]> {
-  const now = new Date()
   return trx
     .update(tableRowExecutions)
-    .set({
-      status: 'cancelled',
-      jobId: null,
-      error: 'Cancelled',
-      runningBlockIds: [],
-      cancelledAt: now,
-      updatedAt: now,
-    })
+    .set(cancelledCell())
     .where(
       and(
         eq(tableRowExecutions.capabilityGovernedUserId, userId),
@@ -598,17 +636,15 @@ export async function stripGroupExecutions(
 ): Promise<void> {
   const ids = Array.from(new Set(groupIds))
   if (ids.length === 0) return
-  await trx.delete(tableRowExecutions).where(
-    and(
-      eq(tableRowExecutions.tableId, tableId),
-      inArray(tableRowExecutions.groupId, ids),
-      options?.expectedWorkspaceId
-        ? sql`EXISTS (
-              SELECT 1 FROM ${userTableRows}
-              WHERE ${userTableRows.id} = ${tableRowExecutions.rowId}
-                AND ${userTableRows.workspaceId} = ${options.expectedWorkspaceId}
-            )`
-        : undefined
-    ) as SQL
-  )
+  await trx
+    .delete(tableRowExecutions)
+    .where(
+      and(
+        eq(tableRowExecutions.tableId, tableId),
+        inArray(tableRowExecutions.groupId, ids),
+        options?.expectedWorkspaceId
+          ? tableInWorkspace(tableId, options.expectedWorkspaceId)
+          : undefined
+      ) as SQL
+    )
 }

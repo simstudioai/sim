@@ -5,18 +5,20 @@ import { Button, ChipInput, cn, toast, writeTextToClipboard } from '@sim/emcn'
 import { Duplicate, Search, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { EmptyState } from '@/components/empty-state/empty-state'
-import type { Meeting } from '@/lib/api/contracts/meetings'
+import type { Meeting, TranscriptLine } from '@/lib/api/contracts/meetings'
 import {
   type LiveTranscript,
   NOTHING_HEARD,
   withHeard,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/live-transcript'
+import { SpeakerNameMenu } from '@/app/o/[organizationId]/meetings/[meetingId]/speaker-name-menu'
 import {
   matchingRows,
-  microphoneName,
+  meetingVoices,
   speakerName,
   transcriptRows,
   transcriptText,
+  type Voices,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript'
 import { TranscriptList } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-list'
 import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
@@ -27,6 +29,7 @@ import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 const logger = createLogger('MeetingTranscript')
 
 const UNAVAILABLE = {
+  imported: 'This meeting was imported without a transcript',
   sharing_off: "Your organization doesn't share transcripts",
   retention: 'This transcript has been deleted',
 } as const
@@ -35,21 +38,21 @@ const TRACKS = ['me', 'others'] as const
 
 interface BeingSaidProps {
   partials: LiveTranscript['partials']
-  microphone: string
+  voices: Voices
 }
 
 /** The words of a line that isn't finished yet. */
-function BeingSaid({ partials, microphone }: BeingSaidProps) {
+function BeingSaid({ partials, voices }: BeingSaidProps) {
   return TRACKS.map(
     (track) =>
       partials[track] && (
         <div key={track} className='flex gap-3 px-4 pt-2 pb-1'>
           <span aria-hidden className='w-12 shrink-0' />
           <div className='min-w-0 flex-1'>
-            <p className='text-[var(--text-muted)] text-caption leading-5'>
-              {speakerName({ track, speakerLabel: null }, microphone)}
+            <p className='text-caption leading-5 text-[var(--text-muted)]'>
+              {speakerName({ track, speakerLabel: null }, voices)}
             </p>
-            <p className='break-words text-[var(--text-muted)] text-sm leading-5'>
+            <p className='text-sm leading-5 break-words text-[var(--text-muted)]'>
               {partials[track]}
             </p>
           </div>
@@ -84,7 +87,7 @@ export function TranscriptPanel({
   const [copying, setCopying] = useState(false)
 
   const query = search.trim()
-  const microphone = microphoneName(meeting)
+  const voices = useMemo(() => meetingVoices(meeting), [meeting])
   const live = heard !== undefined
   const stored = useMemo(() => data?.pages.flatMap((page) => page.lines) ?? [], [data])
   const { lines: heardLines, speakers, partials } = heard ?? NOTHING_HEARD
@@ -95,9 +98,9 @@ export function TranscriptPanel({
   const rows = useMemo(
     () =>
       query
-        ? matchingRows(lines, microphone, query)
-        : transcriptRows(lines, microphone, hasNextPage ? null : meeting.transcriptFullAtMs),
-    [lines, microphone, query, hasNextPage, meeting.transcriptFullAtMs]
+        ? matchingRows(lines, voices, query)
+        : transcriptRows(lines, voices, hasNextPage ? null : meeting.transcriptFullAtMs),
+    [lines, voices, query, hasNextPage, meeting.transcriptFullAtMs]
   )
 
   const lastSeq = lines.at(-1)?.seq ?? -1
@@ -132,7 +135,7 @@ export function TranscriptPanel({
             lines: heardLines,
             speakers,
           }),
-          microphone,
+          voices,
           meeting.transcriptFullAtMs
         )
       )
@@ -144,6 +147,19 @@ export function TranscriptPanel({
       setCopying(false)
     }
   }
+
+  /** Only the owner names the voices on the other people's track. */
+  const renderSpeaker = meeting.isOwner
+    ? (speaker: string, { track, speakerLabel }: TranscriptLine) =>
+        track === 'others' && speakerLabel !== null ? (
+          <SpeakerNameMenu
+            organizationId={organizationId}
+            meeting={meeting}
+            label={speakerLabel}
+            name={speaker}
+          />
+        ) : null
+    : undefined
 
   const goToLine = (seq: number) => {
     setSearch('')
@@ -173,13 +189,13 @@ export function TranscriptPanel({
       className={cn(
         'flex min-h-0 flex-col',
         onClose
-          ? '@max-3xl:w-full w-[400px] shrink-0 border-[var(--border)] @3xl:border-l'
+          ? 'w-[400px] shrink-0 border-[var(--border)] @max-3xl:w-full @3xl:border-l'
           : 'min-w-0 flex-1'
       )}
     >
       {onClose && (
         <div className='flex h-[44px] shrink-0 items-center gap-1 px-4'>
-          <h2 className='min-w-0 flex-1 text-[var(--text-body)] text-sm'>Transcript</h2>
+          <h2 className='min-w-0 flex-1 text-sm text-[var(--text-body)]'>Transcript</h2>
           {copyButton}
           <Button variant='quiet' size='icon' aria-label='Close transcript' onClick={onClose}>
             <X className='size-[14px]' />
@@ -215,8 +231,9 @@ export function TranscriptPanel({
               loadMoreRef={loadMoreRef}
               isLoadingMore={transcript.isFetchingNextPage}
               follow={live && query === ''}
+              renderSpeaker={renderSpeaker}
             >
-              {query === '' && <BeingSaid partials={partials} microphone={microphone} />}
+              {query === '' && <BeingSaid partials={partials} voices={voices} />}
             </TranscriptList>
           ) : searching ? (
             <LoadingStatus>Searching…</LoadingStatus>

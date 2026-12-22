@@ -1,14 +1,17 @@
 import { db } from '@sim/db'
 import {
+  type ImportSource,
   meeting,
   meetingAttendee,
   meetingNote,
   meetingPassage,
   meetingSegment,
+  meetingSpeaker,
   meetingSummary,
   user,
 } from '@sim/db/schema'
-import { and, eq, gte, lt, lte, ne, or, type SQL, sql } from 'drizzle-orm'
+import { and, eq, exists, gte, lt, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm'
+import { significantTerms } from '@/lib/knowledge/search/text-match'
 import {
   loadMeetingReader,
   type MeetingActor,
@@ -18,7 +21,7 @@ import {
 } from '@/lib/meetings/access'
 import { MEETING_PASSAGE_LINES } from '@/lib/meetings/constants'
 import { formatMeetingLine, type MeetingLine } from '@/lib/meetings/content'
-import { significantTerms } from '@/lib/sim-search/live/text-match'
+import { speakerNameColumn } from '@/lib/meetings/lines'
 
 /** A meeting has at most this many passages of its transcript in one search. */
 const PASSAGES_PER_MEETING = 2
@@ -50,6 +53,7 @@ export interface MeetingMatch {
   startedAt: Date
   updatedAt: Date
   timeZone: string
+  importSource: ImportSource | null
   kind: 'summary' | 'note' | 'transcript'
   /** The first line of a transcript passage. */
   seq: number | null
@@ -62,12 +66,16 @@ interface MatchRow extends Record<string, unknown> {
   started_at: string
   updated_at: string
   time_zone: string
+  import_source: ImportSource | null
   kind: MeetingMatch['kind']
   seq: number | null
   gist: string | null
   body: string | null
   lines:
-    | Pick<MeetingLine, 'kind' | 'track' | 'speakerLabel' | 'text' | 'startMs' | 'endMs'>[]
+    | Pick<
+        MeetingLine,
+        'kind' | 'track' | 'speakerLabel' | 'speakerName' | 'text' | 'startMs' | 'endMs'
+      >[]
     | null
 }
 
@@ -105,8 +113,29 @@ export async function searchMeetings(
   const readable = sql`
     SELECT ${meeting.id} AS id, ${meeting.title} AS title, ${meeting.titleSearch} AS title_search,
       ${meeting.startedAt} AS started_at, ${meeting.updatedAt} AS updated_at,
-      ${meeting.timeZone} AS time_zone, ${eq(meeting.ownerUserId, reader.userId)} AS owned,
-      (${transcriptUnavailable(reader)}) IS NULL AS transcript_readable
+      ${meeting.timeZone} AS time_zone, ${meeting.importSource} AS import_source,
+      ${eq(meeting.ownerUserId, reader.userId)} AS owned,
+      (${transcriptUnavailable(reader)}) IS NULL AS transcript_readable,
+      (${and(
+        eq(meeting.ownerUserId, reader.userId),
+        notExists(
+          db
+            .select({ id: meetingSummary.meetingId })
+            .from(meetingSummary)
+            .where(
+              and(
+                eq(meetingSummary.meetingId, meeting.id),
+                or(ne(meetingSummary.gist, ''), ne(meetingSummary.body, ''))
+              )
+            )
+        ),
+        exists(
+          db
+            .select({ id: meetingNote.meetingId })
+            .from(meetingNote)
+            .where(and(eq(meetingNote.meetingId, meeting.id), ne(meetingNote.content, '')))
+        )
+      )}) AS only_notes
     FROM ${meeting}
     WHERE ${and(
       readableMeetings(reader),
@@ -140,7 +169,10 @@ export async function searchMeetings(
         ) shown ON true
         LEFT JOIN LATERAL (
           SELECT json_agg(json_build_object('kind', l.kind, 'track', l.track,
-            'speakerLabel', l.speaker_label, 'text', l.text,
+            'speakerLabel', l.speaker_label,
+            'speakerName', (SELECT ${speakerNameColumn} FROM ${meetingSpeaker}
+              WHERE ${meetingSpeaker.meetingId} = l.meeting_id AND ${meetingSpeaker.label} = l.speaker_label),
+            'text', l.text,
             'startMs', l.start_ms, 'endMs', l.end_ms) ORDER BY l.seq) AS lines
           FROM (
             SELECT * FROM ${meetingSegment} around
@@ -159,6 +191,7 @@ export async function searchMeetings(
     startedAt: timestampOf(row.started_at),
     updatedAt: timestampOf(row.updated_at),
     timeZone: row.time_zone,
+    importSource: row.import_source,
     kind: row.kind,
     seq: row.seq,
     text:
@@ -177,10 +210,10 @@ const ORDERS = {
   oldest: sql`started_at ASC, score DESC, id, seq`,
 } as const
 
-const RESULT = sql`id, title, started_at, updated_at, time_zone`
+const RESULT = sql`id, title, started_at, updated_at, time_zone, import_source`
 
-/** Every readable meeting, for a search without words. */
-const LISTING = sql`SELECT ${RESULT}, 'summary' AS kind, NULL::int AS seq, 0 AS score FROM readable`
+/** Every readable meeting, for a search without words. One with only notes shows those. */
+const LISTING = sql`SELECT ${RESULT}, CASE WHEN only_notes THEN 'note' ELSE 'summary' END AS kind, NULL::int AS seq, 0 AS score FROM readable`
 
 /** What holds any of the terms, scored by how many of them it holds. */
 function matching(terms: string[]): SQL {
@@ -190,7 +223,7 @@ function matching(terms: string[]): SQL {
       sql` + `
     )
   return sql`
-    SELECT ${RESULT}, CASE WHEN shared >= noted THEN 'summary' ELSE 'note' END AS kind,
+    SELECT ${RESULT}, CASE WHEN shared >= noted AND NOT only_notes THEN 'summary' ELSE 'note' END AS kind,
       NULL::int AS seq, greatest(shared, noted) AS score
     FROM (
       SELECT r.*, ${held(sql`(r.title_search || coalesce(s.search, ''::tsvector))`)} AS shared,

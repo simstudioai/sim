@@ -14,8 +14,8 @@ import {
   userStats,
   workspace,
   workspaceFileCollabState,
-  workspaceFileSecretProvenance,
   workspaceFiles,
+  workspaceFileSecretProvenance,
   workspaceFileVersion,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
@@ -447,9 +447,8 @@ describe('Private Project teardown and durable object cleanup', () => {
         (event) => event.availableAt.getTime() >= retiredAt + UPLOAD_URL_TTL_MS
       )
       if (!immediate || !final) throw new Error('Immediate and capability-horizon sweeps required')
-      const { projectFilePrefixCleanupOutboxHandlers } = await import(
-        '@/lib/projects/files/prefix-cleanup'
-      )
+      const { projectFilePrefixCleanupOutboxHandlers } =
+        await import('@/lib/projects/files/prefix-cleanup')
       expect(
         await processOutboxEventById(immediate.id, projectFilePrefixCleanupOutboxHandlers)
       ).toBe('completed')
@@ -539,9 +538,8 @@ describe('Private Project teardown and durable object cleanup', () => {
           )
         )
       expect(events.length).toBeGreaterThanOrEqual(4)
-      const { projectFilePrefixCleanupOutboxHandlers } = await import(
-        '@/lib/projects/files/prefix-cleanup'
-      )
+      const { projectFilePrefixCleanupOutboxHandlers } =
+        await import('@/lib/projects/files/prefix-cleanup')
       for (const event of events.filter((row) => row.availableAt.getTime() <= Date.now()))
         await processOutboxEventById(event.id, projectFilePrefixCleanupOutboxHandlers)
       await expect(readFile(join(storageRoot, created.finalKey))).rejects.toMatchObject({
@@ -568,9 +566,8 @@ describe('Private Project teardown and durable object cleanup', () => {
         )
       )
     expect(events).toHaveLength(6)
-    const { projectFilePrefixCleanupOutboxHandlers } = await import(
-      '@/lib/projects/files/prefix-cleanup'
-    )
+    const { projectFilePrefixCleanupOutboxHandlers } =
+      await import('@/lib/projects/files/prefix-cleanup')
     for (const event of events) {
       await db
         .update(outboxEvent)
@@ -610,9 +607,8 @@ describe('Private Project teardown and durable object cleanup', () => {
         payload: {},
         availableAt: new Date(0),
       })
-      const { projectFilePrefixCleanupOutboxHandlers } = await import(
-        '@/lib/projects/files/prefix-cleanup'
-      )
+      const { projectFilePrefixCleanupOutboxHandlers } =
+        await import('@/lib/projects/files/prefix-cleanup')
       expect(
         await processOutboxEventById(reconciliationId, projectFilePrefixCleanupOutboxHandlers)
       ).toBe('completed')
@@ -641,9 +637,8 @@ describe('Private Project teardown and durable object cleanup', () => {
     expect(events).toHaveLength(2)
     const event = events.find((row) => row.availableAt.getTime() <= Date.now())
     if (!event) throw new Error('Immediate sweep missing')
-    const { projectFilePrefixCleanupOutboxHandlers } = await import(
-      '@/lib/projects/files/prefix-cleanup'
-    )
+    const { projectFilePrefixCleanupOutboxHandlers } =
+      await import('@/lib/projects/files/prefix-cleanup')
     expect(await processOutboxEventById(event.id, projectFilePrefixCleanupOutboxHandlers)).toBe(
       'pending'
     )

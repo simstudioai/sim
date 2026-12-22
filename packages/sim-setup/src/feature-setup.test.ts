@@ -92,6 +92,27 @@ function source(
   }
 }
 
+afterAll(() => rmSync(installation.root, { recursive: true, force: true }))
+
+/** A Compose installation whose .env holds `env`. */
+function install(env: Record<string, string>): void {
+  writeFileSync(
+    path.join(installation.root, 'docker-compose.prod.yml'),
+    'services:\n  simstudio:\n    image: ghcr.io/simstudioai/simstudio:latest\n    env_file: .env\n'
+  )
+  writeFileSync(
+    path.join(installation.root, '.env'),
+    Object.entries(env)
+      .map(([key, value]) => `${key}=${value}\n`)
+      .join('')
+  )
+}
+
+/** The installation's .env as written. */
+function writtenEnv(): Record<string, string> {
+  return Object.fromEntries(parseEnv(readFileSync(path.join(installation.root, '.env'), 'utf8')))
+}
+
 describe('resolveFeatureSetupDestination', () => {
   it('refuses effective sources this checkout cannot safely update', () => {
     expect(() => resolveFeatureSetupDestination([source('dev', false)])).toThrow(
@@ -180,31 +201,12 @@ describe('AWS Bedrock as the only LLM provider', () => {
     KB_EMBEDDING_MODEL: 'amazon.titan-embed-text-v2:0',
   }
 
-  function install(env: Record<string, string>): void {
-    writeFileSync(
-      path.join(installation.root, 'docker-compose.prod.yml'),
-      'services:\n  simstudio:\n    image: ghcr.io/simstudioai/simstudio:latest\n    env_file: .env\n'
-    )
-    writeFileSync(
-      path.join(installation.root, '.env'),
-      Object.entries(env)
-        .map(([key, value]) => `${key}=${value}\n`)
-        .join('')
-    )
-  }
-
-  function writtenEnv(): Record<string, string> {
-    return Object.fromEntries(parseEnv(readFileSync(path.join(installation.root, '.env'), 'utf8')))
-  }
-
   beforeEach(() => {
     for (const mock of [mockConfirm, mockPassword, mockSelect, mockText]) mock.mockReset()
     installation.containerEnv = null
     mockPassword.mockResolvedValueOnce('new-key').mockResolvedValue('')
     mockText.mockImplementation(async ({ initialValue }) => initialValue ?? '')
   })
-
-  afterAll(() => rmSync(installation.root, { recursive: true, force: true }))
 
   it('writes every Bedrock setting, replacing another provider set up before', async () => {
     install({
@@ -284,15 +286,32 @@ describe('AWS Bedrock as the only LLM provider', () => {
     expect(writtenEnv().ALLOWED_MODEL_PROVIDERS).toBe('bedrock,google,anthropic')
   })
 
-  it('keeps a key written as a reference working when it is left unchanged', async () => {
-    install({ OPENAI_API_KEY: 'sk-live', OPENAI_API_KEY_1: `\${OPENAI_API_KEY}` })
-    installation.containerEnv = ['OPENAI_API_KEY=sk-live', 'OPENAI_API_KEY_1=sk-live']
+  it.each([
+    ['a container started before the key was rotated', ['OPENAI_API_KEY_1=sk-old']],
+    ['no container', null],
+  ])('keeps a reference and the variable it uses, with %s', async (_, containerEnv) => {
+    const env = { OPENAI_API_KEY: 'sk-rotated', OPENAI_API_KEY_1: `\${OPENAI_API_KEY}` }
+    install(env)
+    installation.containerEnv = containerEnv
     mockSelect.mockResolvedValue('openai')
     mockPassword.mockReset().mockResolvedValue('')
 
     await runFeatureSetup('llm', [])
 
-    expect(writtenEnv()).toEqual({ OPENAI_API_KEY_1: 'sk-live' })
+    expect(readFileSync(path.join(installation.root, '.env'), 'utf8')).toBe(
+      `OPENAI_API_KEY=sk-rotated\nOPENAI_API_KEY_1=\${OPENAI_API_KEY}\n`
+    )
+  })
+
+  it('keeps a reference when its key moves to the numbered name', async () => {
+    install({ MY_KEY: 'sk-rotated', OPENAI_API_KEY: `\${MY_KEY}` })
+    installation.containerEnv = ['OPENAI_API_KEY=sk-old']
+    mockSelect.mockResolvedValue('openai')
+    mockPassword.mockReset().mockResolvedValue('')
+
+    await runFeatureSetup('llm', [])
+
+    expect(writtenEnv()).toEqual({ MY_KEY: 'sk-rotated', OPENAI_API_KEY_1: `\${MY_KEY}` })
   })
 
   it.each([
@@ -330,5 +349,50 @@ describe('AWS Bedrock as the only LLM provider', () => {
       'ALLOWED_MODEL_PROVIDERS does not include openrouter'
     )
     expect(writtenEnv()).toEqual(BEDROCK_ONLY)
+  })
+})
+
+describe('Microsoft integration setup', () => {
+  beforeEach(() => {
+    for (const mock of [mockConfirm, mockPassword, mockSelect, mockText]) mock.mockReset()
+    installation.containerEnv = null
+  })
+
+  it('writes the cloud and tenant a GCC High app needs', async () => {
+    install({ LOG_LEVEL: 'INFO' })
+    mockSelect.mockResolvedValue('usgov')
+    mockText
+      .mockResolvedValueOnce('client-id')
+      .mockResolvedValueOnce(' 11111111-2222-3333-4444-555555555555 ')
+    mockPassword.mockResolvedValue('client-secret')
+
+    await runFeatureSetup('integration', ['microsoft'])
+
+    expect(writtenEnv()).toEqual({
+      LOG_LEVEL: 'INFO',
+      MICROSOFT_CLIENT_ID: 'client-id',
+      MICROSOFT_CLIENT_SECRET: 'client-secret',
+      MICROSOFT_CLOUD: 'usgov',
+      MICROSOFT_TENANT_ID: '11111111-2222-3333-4444-555555555555',
+    })
+  })
+
+  it('removes the cloud and tenant when moving back to a global multi-tenant app', async () => {
+    install({
+      MICROSOFT_CLIENT_ID: 'client-id',
+      MICROSOFT_CLIENT_SECRET: 'client-secret',
+      MICROSOFT_CLOUD: 'usgov',
+      MICROSOFT_TENANT_ID: 'contoso.onmicrosoft.us',
+    })
+    mockSelect.mockResolvedValue('global')
+    mockText.mockResolvedValueOnce('client-id').mockResolvedValueOnce('')
+    mockPassword.mockResolvedValue('')
+
+    await runFeatureSetup('integration', ['microsoft'])
+
+    expect(writtenEnv()).toEqual({
+      MICROSOFT_CLIENT_ID: 'client-id',
+      MICROSOFT_CLIENT_SECRET: 'client-secret',
+    })
   })
 })

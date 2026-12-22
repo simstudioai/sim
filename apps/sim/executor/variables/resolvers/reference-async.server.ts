@@ -11,6 +11,7 @@ import {
   isLargeValueRef,
 } from '@/lib/execution/payloads/large-value-ref'
 import { materializeLargeValueRef } from '@/lib/execution/payloads/store'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { hydrateUserFileWithBase64 } from '@/lib/uploads/utils/user-file-base64.server'
 import type { PathNavigationContext } from '@/executor/variables/resolvers/reference'
 
@@ -81,6 +82,7 @@ async function hydrateExplicitBase64(
     allowLargeValueWorkflowScope: context.executionContext.allowLargeValueWorkflowScope,
     userId: context.executionContext.userId,
     principal: context.executionContext.principal,
+    reader: createToolFileReader(context.executionContext),
     maxBytes: context.executionContext.base64MaxBytes,
   })
   if (!hydrated.base64) {

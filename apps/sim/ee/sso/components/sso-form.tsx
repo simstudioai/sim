@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from 'react'
 import {
+  AuthButton,
   AuthDivider,
   AuthEmailInput,
   AuthField,
   AuthHeader,
+  AuthIdentity,
   AuthLinkButton,
   AuthNavPrompt,
   AuthStack,
+  AuthStatusContent,
 } from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
 import { useSearchParams } from 'next/navigation'
@@ -21,11 +24,14 @@ import {
   ACCESS_RESTRICTED_MESSAGE,
   isAccessRestrictedRedirect,
 } from '@/lib/auth/constants'
+import { buildSsoErrorCallbackPath, readSsoErrorCode } from '@/lib/auth/sso/error-callback'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
+import { isDesktopApp } from '@/lib/desktop'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
 import { captureClientEvent } from '@/lib/posthog/client'
 import { DEFAULT_POST_AUTH_ROUTE } from '@/app/(auth)/auth-redirect'
 import { AuthFormMessage, AuthLegalFooter, AuthSubmitButton } from '@/app/(auth)/components'
+import { useHydrated } from '@/hooks/use-hydrated'
 
 const logger = createLogger('SSOForm')
 const SSO_SIGN_IN_ERROR = 'Failed to start SSO. Check your email and try again.'
@@ -33,9 +39,12 @@ const SSO_NO_PROVIDER_ERROR = 'No SSO provider is configured for this email doma
 const SSO_TEST_LINK_ERROR =
   'This sign-in link is not set up for your email domain. Ask your admin for the right link.'
 const SSO_ERROR_MESSAGES = {
+  access_denied:
+    'Your identity provider denied access. Try again, or ask your admin for access to Sim.',
   account_not_found: 'No account found. Ask your admin to set up SSO access.',
   sso_failed: 'Failed to sign in with SSO. Try again.',
-  invalid_provider: 'SSO is not set up correctly. Ask your admin.',
+  invalid_provider:
+    'SSO could not be completed. Try again, or ask your admin to check the SSO setup.',
   sso_no_seats:
     'Your organization has no seats available. Ask an admin to add seats or remove an unused member.',
   sso_account_conflict:
@@ -60,6 +69,17 @@ const validateEmailField = (emailValue: string): string[] => {
   return errors
 }
 
+/**
+ * The desktop app cancels the navigation to the provider URL and restarts the sign-in in the system
+ * browser, with the email prefilled from that URL's `login_hint`. Better Auth sets the hint only for
+ * OIDC, so a SAML URL gets it here. It is appended as text because a signed SAML request covers the
+ * exact encoding of its query.
+ */
+function withDesktopLoginHint(url: string, email: string): string {
+  if (!isDesktopApp() || new URL(url).searchParams.has('login_hint')) return url
+  return `${url}&login_hint=${encodeURIComponent(email)}`
+}
+
 interface SSOFormProps {
   /** `REGISTRATION_MODE` closes self-serve registration. Hides the signup cross-link, which `/signup` blocks. */
   registrationDisabled: boolean
@@ -69,8 +89,7 @@ interface SSOFormProps {
 
 export default function SSOForm({ registrationDisabled, emailPasswordEnabled }: SSOFormProps) {
   const searchParams = useSearchParams()
-  /** The callback appends its own `error` after the generic one the sign-in was started with. */
-  const errorCode = searchParams?.getAll('error').at(-1) ?? null
+  const errorCode = searchParams ? readSsoErrorCode(searchParams) : null
   const initialError = errorCode
     ? Object.hasOwn(SSO_ERROR_MESSAGES, errorCode)
       ? SSO_ERROR_MESSAGES[errorCode as keyof typeof SSO_ERROR_MESSAGES]
@@ -113,6 +132,12 @@ function SSOFormContent({
   const [formError, setFormError] = useState(initialError)
   const [emailErrors, setEmailErrors] = useState<string[]>([])
   const [showEmailValidationError, setShowEmailValidationError] = useState(false)
+  const [isHandedOff, setIsHandedOff] = useState(false)
+  /**
+   * Until React handles the form, submitting it reloads `/sso` with the address in the URL and
+   * without the callback. A disabled button also stops Enter, even when a link prefilled the email.
+   */
+  const hydrated = useHydrated()
 
   /**
    * Derived during render rather than seeded into state from an effect: the
@@ -141,25 +166,9 @@ function SSOFormContent({
     setShowEmailValidationError(false)
   }
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    if (isLoading) return
+  async function startSso(emailValue: string) {
     setIsLoading(true)
     setFormError(null)
-
-    const formData = new FormData(e.currentTarget)
-    const emailRaw = formData.get('email') as string
-    const emailValue = emailRaw.trim().toLowerCase()
-
-    const emailValidationErrors = validateEmailField(emailValue)
-    setEmailErrors(emailValidationErrors)
-    setShowEmailValidationError(emailValidationErrors.length > 0)
-
-    if (emailValidationErrors.length > 0) {
-      setIsLoading(false)
-      return
-    }
-
     try {
       const safeCallbackUrl = callbackUrl
 
@@ -182,12 +191,16 @@ function SSOFormContent({
         email: emailValue,
         providerId: resolved.providerId,
         callbackURL: safeCallbackUrl,
-        /**
-         * A failed test sign-in returns to the same test link, so a retry still reaches the provider
-         * being tried. `provider` precedes `callbackUrl` because the SSO plugin appends its own error
-         * with a raw `?`, which runs into whichever parameter comes last.
-         */
-        errorCallbackURL: `/sso?error=sso_failed${testProviderId ? `&provider=${encodeURIComponent(testProviderId)}` : ''}&callbackUrl=${encodeURIComponent(safeCallbackUrl)}`,
+        errorCallbackURL: buildSsoErrorCallbackPath({
+          callbackUrl: safeCallbackUrl,
+          providerId: testProviderId,
+        }),
+        fetchOptions: {
+          /** Runs before the client's own success hook, which navigates to `data.url`. */
+          onSuccess: ({ data }) => {
+            if (data?.url) data.url = withDesktopLoginHint(data.url, emailValue)
+          },
+        },
       })
 
       if (!result || result.error) {
@@ -197,6 +210,9 @@ function SSOFormContent({
             ? ACCESS_RESTRICTED_MESSAGE
             : SSO_SIGN_IN_ERROR
         )
+      } else if (isDesktopApp()) {
+        // The desktop app finishes SSO in the system browser and leaves this page as it was.
+        setIsHandedOff(true)
       }
     } catch (err) {
       logger.error('SSO sign-in failed', { error: err, email: emailValue })
@@ -204,6 +220,61 @@ function SSOFormContent({
     } finally {
       setIsLoading(false)
     }
+  }
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (isLoading) return
+    setFormError(null)
+
+    const formData = new FormData(e.currentTarget)
+    const emailRaw = formData.get('email') as string
+    const emailValue = emailRaw.trim().toLowerCase()
+
+    const emailValidationErrors = validateEmailField(emailValue)
+    setEmailErrors(emailValidationErrors)
+    setShowEmailValidationError(emailValidationErrors.length > 0)
+    if (emailValidationErrors.length > 0) return
+
+    await startSso(emailValue)
+  }
+
+  if (isHandedOff) {
+    const submittedEmail = email.trim().toLowerCase()
+    return (
+      <AuthStatusContent
+        title='Continue in your browser'
+        description='Sim opened a tab in your browser to finish signing in.'
+        detail={
+          <>
+            <AuthIdentity
+              email={submittedEmail}
+              label='Signing in as'
+              action={
+                <AuthButton
+                  variant='ghost'
+                  disabled={isLoading}
+                  onClick={() => setIsHandedOff(false)}
+                >
+                  Change
+                </AuthButton>
+              }
+            />
+            {formError && <AuthFormMessage type='error'>{formError}</AuthFormMessage>}
+          </>
+        }
+      >
+        <AuthButton
+          variant='primary'
+          fullWidth
+          loading={isLoading}
+          loadingLabel='Opening your browser...'
+          onClick={() => void startSso(submittedEmail)}
+        >
+          Open browser again
+        </AuthButton>
+      </AuthStatusContent>
+    )
   }
 
   return (
@@ -228,7 +299,11 @@ function SSOFormContent({
             disabled={isLoading}
           />
         </AuthField>
-        <AuthSubmitButton loading={isLoading} loadingLabel='Redirecting to SSO provider...'>
+        <AuthSubmitButton
+          loading={isLoading}
+          loadingLabel='Redirecting to SSO provider...'
+          disabled={!hydrated || email.trim().length === 0}
+        >
           Continue with SSO
         </AuthSubmitButton>
       </form>

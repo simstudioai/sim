@@ -1,4 +1,4 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import {
   type DataRetentionSettings,
@@ -65,6 +65,8 @@ function retentionDefaults(meetingsEnabled: boolean): OrganizationRetentionValue
     softDeleteRetentionHours: CLEANUP_CONFIG['cleanup-soft-deletes'].defaults.enterprise,
     taskCleanupHours: CLEANUP_CONFIG['cleanup-tasks'].defaults.enterprise,
     fileVersionRetentionHours: CLEANUP_CONFIG['cleanup-file-versions'].defaults.enterprise,
+    unusedDocumentReviewHours: null,
+    detachedConnectorDocumentRetentionHours: null,
     ...(meetingsEnabled ? meetingRetention(null) : {}),
     piiRedaction: null,
     retentionOverrides: null,
@@ -80,6 +82,9 @@ function configuredRetention(
     softDeleteRetentionHours: settings?.softDeleteRetentionHours ?? null,
     taskCleanupHours: settings?.taskCleanupHours ?? null,
     fileVersionRetentionHours: settings?.fileVersionRetentionHours ?? null,
+    unusedDocumentReviewHours: settings?.unusedDocumentReviewHours ?? null,
+    detachedConnectorDocumentRetentionHours:
+      settings?.detachedConnectorDocumentRetentionHours ?? null,
     ...(meetingsEnabled ? meetingRetention(settings) : {}),
     piiRedaction: settings?.piiRedaction?.rules
       ? {
@@ -141,14 +146,14 @@ export const updateOrganizationSessionPolicy = defineOrganizationConfigurationUs
           : 'Session policies are disabled. Set ENTERPRISE_ENABLED or SESSION_POLICIES_ENABLED to enable them.'
       )
     }
-    const [row] = await db
-      .select({ name: organization.name })
-      .from(organization)
-      .where(eq(organization.id, input.organizationId))
-      .limit(1)
-    const current = requireOrganization(row)
     const settings = configuredSessionPolicy(input.settings)
-    const updated = await db.transaction(async (tx) => {
+    const current = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ name: organization.name, settings: organization.sessionPolicySettings })
+        .from(organization)
+        .where(eq(organization.id, input.organizationId))
+        .for('no key update')
+        .limit(1)
       const [result] = await tx
         .update(organization)
         .set({
@@ -157,16 +162,16 @@ export const updateOrganizationSessionPolicy = defineOrganizationConfigurationUs
         })
         .where(eq(organization.id, input.organizationId))
         .returning({ id: organization.id })
-      if (!result) return undefined
+      requireOrganization(result)
       await eagerClampOrgSessions(input.organizationId, settings, tx)
-      return result
+      return requireOrganization(row)
     })
-    requireOrganization(updated)
     invalidateSessionPolicyCache(input.organizationId)
     logger.info('Updated organization session policy', { organizationId: input.organizationId })
     return {
       data: { isEnterprise: true, configured: settings },
       organizationName: current.name,
+      auditedChanges: auditChanges(configuredSessionPolicy(current.settings), settings),
     }
   },
   projectAudit: ({ input, result }) => ({
@@ -175,7 +180,7 @@ export const updateOrganizationSessionPolicy = defineOrganizationConfigurationUs
     resourceId: input.organizationId,
     resourceName: result.organizationName,
     description: 'Updated session policy',
-    metadata: { changes: input.settings },
+    metadata: { changes: result.auditedChanges },
   }),
 })
 
@@ -212,7 +217,7 @@ export const updateOrganizationDataRetention = defineOrganizationConfigurationUs
       )
     }
     const meetingsEnabled = await isMeetingsEnabled(input.organizationId)
-    const { organizationName, settings } = await saveDataRetention(
+    const { organizationName, settings, auditedChanges } = await saveDataRetention(
       input.organizationId,
       input.settings,
       { meetingsEnabled }
@@ -226,6 +231,7 @@ export const updateOrganizationDataRetention = defineOrganizationConfigurationUs
         effective: configured,
       },
       organizationName,
+      auditedChanges,
     }
   },
   projectAudit: ({ input, result }) => ({
@@ -234,6 +240,6 @@ export const updateOrganizationDataRetention = defineOrganizationConfigurationUs
     resourceId: input.organizationId,
     resourceName: result.organizationName,
     description: 'Updated data retention settings',
-    metadata: { changes: input.settings },
+    metadata: { changes: result.auditedChanges },
   }),
 })

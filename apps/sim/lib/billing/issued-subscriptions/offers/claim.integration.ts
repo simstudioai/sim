@@ -34,6 +34,7 @@ import {
   outboxEvent,
   permissions,
   project,
+  session,
   subscription,
   user,
   workspace,
@@ -77,6 +78,9 @@ vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   isBillingEnabled: true,
 }))
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
+vi.mock('@/lib/messaging/email/verification', () => ({
+  isEmailVerificationEffectivelyEnabled: () => true,
+}))
 
 import { NextRequest } from 'next/server'
 import type { AdminSubscriptionOfferTerms } from '@/lib/api/contracts/v1/admin/subscription-offers'
@@ -102,8 +106,8 @@ import { POST as resendOfferRoute } from '@/app/api/v1/admin/dashboard/subscript
 import { POST as revokeOfferRoute } from '@/app/api/v1/admin/dashboard/subscription-offers/[id]/revoke/route'
 import { POST as reviewOfferRoute } from '@/app/api/v1/admin/dashboard/subscription-offers/review/route'
 import {
-  POST as issueOffersRoute,
   GET as listOffersRoute,
+  POST as issueOffersRoute,
 } from '@/app/api/v1/admin/dashboard/subscription-offers/route'
 
 const DAY_MS = 86_400_000
@@ -669,6 +673,38 @@ describe('proving the inbox', () => {
       .where(eq(user.id, recipient.id))
     expect(row?.emailVerified).toBe(true)
   })
+
+  it('signs out the other sessions of an account the link first verifies', async () => {
+    const recipient = await createUser({ verified: false })
+    const issued = await offer(teamTerms(recipient.email))
+    const now = new Date()
+    const [claiming, other] = [generateId(), generateId()]
+    await db.insert(session).values(
+      [claiming, other].map((id) => ({
+        id,
+        token: generateId(),
+        userId: recipient.id,
+        expiresAt: new Date(now.getTime() + 3_600_000),
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+
+    expect(
+      await acceptSubscriptionOffer({
+        offerId: issued.id,
+        token: issued.token,
+        userId: recipient.id,
+        sessionId: claiming,
+        userEmail: recipient.email,
+        userName: recipient.name,
+        workspaceIds: [],
+      })
+    ).toMatchObject({ success: true })
+    expect(
+      await db.select({ id: session.id }).from(session).where(eq(session.userId, recipient.id))
+    ).toEqual([{ id: claiming }])
+  })
 })
 
 describe('accepting once', () => {
@@ -971,8 +1007,9 @@ describe('the issue an accept starts', () => {
     expect(result).toMatchObject({ success: true })
     const claimed = await readOffer(issued.id)
     const [event] = await issueEventsFor(claimed.issueOperationId ?? '')
-    expect(event?.eventType).toBe(ENTERPRISE_PROVISION_EVENT_TYPE)
-    const request = (event?.payload as { request: Record<string, unknown> }).request
+    if (!event) throw new Error('issue operation not enqueued')
+    expect(event.eventType).toBe(ENTERPRISE_PROVISION_EVENT_TYPE)
+    const request = (event.payload as { request: Record<string, unknown> }).request
     expect(request).toMatchObject({
       ownerUserId: recipient.id,
       organizationId: claimed.organizationId,
@@ -1000,7 +1037,8 @@ describe('the issue an accept starts', () => {
     expect(await accept(recipient, issued.id, issued.token)).toMatchObject({ success: true })
     const claimed = await readOffer(issued.id)
     const [event] = await issueEventsFor(claimed.issueOperationId ?? '')
-    const request = (event?.payload as { request: { workspaceIds: string[] } }).request
+    if (!event) throw new Error('issue operation not enqueued')
+    const request = (event.payload as { request: { workspaceIds: string[] } }).request
     const owned = await db
       .select({ id: workspace.id })
       .from(workspace)
@@ -1025,8 +1063,9 @@ describe('the issue an accept starts', () => {
     expect(await accept(recipient, issued.id, issued.token)).toMatchObject({ success: true })
     const claimed = await readOffer(issued.id)
     const [event] = await issueEventsFor(claimed.issueOperationId ?? '')
-    expect(event?.eventType).toBe(ENTERPRISE_PROVISION_EVENT_TYPE)
-    expect((event?.payload as { request: Record<string, unknown> }).request).toMatchObject({
+    if (!event) throw new Error('issue operation not enqueued')
+    expect(event.eventType).toBe(ENTERPRISE_PROVISION_EVENT_TYPE)
+    expect((event.payload as { request: Record<string, unknown> }).request).toMatchObject({
       usageLimitCredits: 20_000,
       seats: 10,
       sponsorshipEndsAt: new Date(endsAt).toISOString(),

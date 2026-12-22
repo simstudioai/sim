@@ -10,6 +10,8 @@ import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { acquireFolderMutationLock } from '@/lib/folders/locks'
 import { loadActiveFolderPathIndex, resolveFolderPathFromIndex } from '@/lib/folders/queries'
+import { refuseCapability } from '@/lib/permission-groups/capabilities'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import {
   resolveWorkflowFolderPath,
@@ -23,6 +25,7 @@ import type {
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { resolveImportedMetadata } from '@/lib/workflows/operations/import-workflow'
 import { createWorkflowInTransaction } from '@/lib/workflows/orchestration/workflow-lifecycle'
+import { isCustomToolLibraryWithheld } from '@/lib/workflows/persistence/block-access-guard'
 import { prepareWorkflowStateForPersistence } from '@/lib/workflows/persistence/prepare-state'
 import { admitWorkflowState, saveAdmittedWorkflowState } from '@/lib/workflows/persistence/utils'
 import {
@@ -53,9 +56,10 @@ import {
   findWorkspaceOperationReceipt,
   insertWorkspaceOperationReceipt,
   lockWorkspaceOperationRequest,
-  type WorkspaceOperationReport,
   withWorkspaceOperationReplay,
   workflowOperationFingerprint,
+  type WorkspaceOperationReport,
+  workspaceOperationRequestHash,
 } from '@/lib/workspaces/operations/receipts'
 import { regenerateWorkflowIds } from '@/stores/workflows/utils'
 
@@ -94,11 +98,17 @@ async function prepareMappedImport(principal: Principal, input: ImportWorkflowIn
   const targets = await validateWorkflowBindingTargets(db, input.workspaceId, plan)
   const finalTargets = await validateFinalWorkflowBindingTargets(db, input.workspaceId, plan)
   await validateImportSelectorValues(principal, input.workspaceId, configuration, input)
-  await admitWorkflowState(plan.state, {
+  const subjectUserId = capabilityGovernedPrincipalUserId(principal)
+  const governance = {
     workspaceId: input.workspaceId,
-    subjectUserId: capabilityGovernedPrincipalUserId(principal),
-  })
+    subjectUserId,
+    subjectHoldsGrants: subjectUserId !== null && principalHoldsGrants(principal, subjectUserId),
+  }
+  await admitWorkflowState(plan.state, governance)
   const inlineTools = prepareImportedInlineTools(structuredClone(plan.state))
+  // Inline tools import only into the library: refuse a withheld writer rather than drop them.
+  if (inlineTools.length > 0 && (await isCustomToolLibraryWithheld(governance)))
+    refuseCapability('custom_tools.use')
   await assertImportedInlineToolTitlesAvailable(db, input.workspaceId, inlineTools)
   const fingerprintInput = {
     input: previewInput(input),
@@ -183,7 +193,7 @@ export async function applyMappedWorkflowImport(
       'Mapped imports require requestId and previewFingerprint'
     )
   const requestId = input.requestId
-  const requestHash = workflowOperationFingerprint({
+  const requestHash = workspaceOperationRequestHash({
     ...previewInput(input),
     previewFingerprint: input.previewFingerprint,
   })
@@ -223,11 +233,14 @@ export async function applyMappedWorkflowImport(
         )
       )
       const normalized = prepareWorkflowStateForPersistence(regenerated).state
+      const subjectUserId = capabilityGovernedPrincipalUserId(principal)
       const admitted = await admitWorkflowState(
         { ...regenerated, ...normalized },
         {
           workspaceId: context.workspaceId,
-          subjectUserId: capabilityGovernedPrincipalUserId(principal),
+          subjectUserId,
+          subjectHoldsGrants:
+            subjectUserId !== null && principalHoldsGrants(principal, subjectUserId),
         }
       )
       const metadata = resolveImportedMetadata(

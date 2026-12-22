@@ -1,5 +1,9 @@
 import { AuditAction, AuditResourceType, recordAudit, recordAuditRollup } from '@sim/audit'
-import { type DelegatedPrincipal, resolvePrincipalSubject } from '@sim/auth/principal'
+import {
+  type DelegatedPrincipal,
+  type PrincipalAuditAttribution,
+  resolvePrincipalSubject,
+} from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { impersonateEmailSchema } from '@/lib/api/contracts/oauth-connections'
@@ -11,11 +15,12 @@ import { resolveManagedOAuthCredentialToken } from '@/lib/credentials/applicatio
 import { ManagedOAuthCredentialError } from '@/lib/credentials/managed-oauth'
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
 import { projectAssistantConnectedAccountTool } from '@/lib/mothership/assistant/connected-account-tool'
+import { parseBambooHRAccountId } from '@/lib/oauth/bamboohr'
 import { CredentialRevokedError, OAUTH_CREDENTIAL_REVOKED } from '@/lib/oauth/credential-revoked'
 import {
   getCredential,
-  type ResolvedCredential,
   refreshTokenIfNeeded,
+  type ResolvedCredential,
   resolveOAuthAccountId,
   resolveServiceAccountToken,
   type ServiceAccountTokenResult,
@@ -72,6 +77,8 @@ export interface CredentialAuditRequest {
  * service-account mint returns, plus the OAuth-only identity fields.
  */
 export interface CredentialTokenPayload extends ServiceAccountTokenResult {
+  /** The workspace credential the token came from, which a legacy account id does not name. */
+  credentialId?: string
   credentialType?: 'oauth' | 'managed_oauth' | 'service_account'
   idToken?: string
   realmId?: string
@@ -110,6 +117,11 @@ interface ResolveCredentialTokenInput {
    * Managed OAuth credentials authenticate through delegation instead.
    */
   userId?: string
+  /**
+   * Who the audit trail names for this use. A run nobody signed in for authorizes as the
+   * workspace's billed account, who did not start it. Absent, the authorized user is named.
+   */
+  auditAttribution?: PrincipalAuditAttribution
   /** Credential lookup already performed by {@link resolveCredentialAccessToken}'s dispatch. */
   resolvedCredential: ResolvedCredential | null
 }
@@ -126,18 +138,14 @@ interface OAuthCredentialContext {
 function validateOAuthCredentialContext(
   credential: OAuthCredentialContext
 ): { ok: true } | { ok: false; error: string } {
-  if (credential.providerId !== 'quickbooks') return { ok: true }
-
   try {
-    parseQuickBooksAccountId(credential.accountId ?? '')
+    if (credential.providerId === 'quickbooks') parseQuickBooksAccountId(credential.accountId ?? '')
+    if (credential.providerId === 'bamboohr') parseBambooHRAccountId(credential.accountId)
     return { ok: true }
   } catch (error) {
     return {
       ok: false,
-      error: getErrorMessage(
-        error,
-        'QuickBooks company identity is invalid. Reconnect the QuickBooks credential.'
-      ),
+      error: getErrorMessage(error, 'Company identity is invalid. Reconnect the credential.'),
     }
   }
 }
@@ -147,23 +155,42 @@ function validateOAuthCredentialContext(
  * Both the audit row and the analytics event are fire-and-forget. A server-side
  * access with no client request, such as a workflow run refreshing the token
  * for every tool call, merges with its repeats into one row that counts them.
+ * `attribution` names the audit actor when `actorId` only authorized the use.
  */
 export function recordCredentialAccess(params: {
   actorId: string
+  /** Who the entry names; undefined only when the caller has no principal or run to name. */
+  attribution: PrincipalAuditAttribution | undefined
   workspaceId: string | null
+  /** The organization the credential was used for when no workspace was. */
+  organizationId?: string
+  /** The credential's own id, as every other credential entry records it. */
   resourceId: string
+  /** The provider account behind an OAuth credential. */
+  accountId?: string
   providerId: string | null | undefined
   credentialType: 'oauth' | 'service_account'
   workflowId?: string
   executionId?: string
   auditRequest?: CredentialAuditRequest
 }): void {
-  const { actorId, workspaceId, resourceId, providerId, credentialType, workflowId, executionId } =
-    params
+  const {
+    actorId,
+    attribution,
+    workspaceId,
+    organizationId,
+    resourceId,
+    accountId,
+    providerId,
+    credentialType,
+    workflowId,
+    executionId,
+  } = params
   const credentialLabel = `${credentialType === 'oauth' ? 'OAuth' : 'service account'} credential for provider ${providerId ?? 'unknown'}`
   const audit = {
     workspaceId,
-    actorId,
+    actorId: attribution ? attribution.actorId : actorId,
+    ...(attribution?.actorName ? { actorName: attribution.actorName } : {}),
     action: AuditAction.CREDENTIAL_ACCESSED,
     resourceType: AuditResourceType.CREDENTIAL,
     resourceId,
@@ -171,8 +198,11 @@ export function recordCredentialAccess(params: {
     metadata: {
       provider: providerId,
       credentialType,
+      ...(accountId ? { accountId } : {}),
       ...(workflowId ? { workflowId } : {}),
       ...(executionId ? { executionId } : {}),
+      ...(!workspaceId && organizationId ? { organizationId } : {}),
+      ...(attribution ? { actor: attribution.actor } : {}),
     },
   }
   if (params.auditRequest) {
@@ -233,6 +263,9 @@ function buildOAuthTokenPayload(
     accessToken,
     credentialType: 'oauth',
     idToken: credential.idToken || undefined,
+    ...(credential.providerId === 'bamboohr' && {
+      domain: parseBambooHRAccountId(credential.accountId),
+    }),
     ...(instanceUrl && { instanceUrl }),
     ...(apiDomain && { apiDomain }),
     ...(quickBooksIdentity && {
@@ -256,7 +289,10 @@ export async function completeOAuthCredentialToken(params: {
     idToken?: string | null
   }
   resolvedCredentialId: string
+  /** The workspace credential wrapping the account; absent for an account none wraps. */
+  workspaceCredentialId?: string
   actorId?: string
+  auditAttribution?: PrincipalAuditAttribution
   workspaceId: string | null
   workflowId?: string
   executionId?: string
@@ -265,7 +301,9 @@ export async function completeOAuthCredentialToken(params: {
     requestId,
     credential,
     resolvedCredentialId,
+    workspaceCredentialId,
     actorId,
+    auditAttribution,
     workspaceId,
     workflowId,
     executionId,
@@ -281,8 +319,10 @@ export async function completeOAuthCredentialToken(params: {
     if (actorId) {
       recordCredentialAccess({
         actorId,
+        attribution: auditAttribution,
         workspaceId,
-        resourceId: resolvedCredentialId,
+        resourceId: workspaceCredentialId ?? resolvedCredentialId,
+        accountId: resolvedCredentialId,
         providerId: credential.providerId,
         credentialType: 'oauth',
         workflowId,
@@ -290,7 +330,13 @@ export async function completeOAuthCredentialToken(params: {
       })
     }
 
-    return { ok: true, token: buildOAuthTokenPayload(credential, accessToken) }
+    return {
+      ok: true,
+      token: {
+        ...buildOAuthTokenPayload(credential, accessToken),
+        credentialId: workspaceCredentialId,
+      },
+    }
   } catch (error) {
     if (error instanceof CredentialRevokedError) {
       logger.warn('OAuth credential revoked by provider; reconnect required', {
@@ -312,15 +358,16 @@ export async function completeOAuthCredentialToken(params: {
 }
 
 function validateToolCredentialKind(
-  requiredKind: OAuthConfig['credentialKind'],
+  policy: OAuthConfig | undefined,
   actualKind: NonNullable<OAuthConfig['credentialKind']>
 ): Extract<ResolveCredentialTokenResult, { ok: false }> | undefined {
-  if (requiredKind && requiredKind !== actualKind) {
+  if (policy?.credentialKind && policy.credentialKind !== actualKind) {
     return {
       ok: false,
       status: 400,
       code: 'CREDENTIAL_TYPE_MISMATCH',
-      error: 'The selected credential type is not supported by this tool',
+      error:
+        policy.credentialKindHint ?? 'The selected credential type is not supported by this tool',
     }
   }
 }
@@ -343,7 +390,7 @@ function validateToolCredentialBinding(
 ): Extract<ResolveCredentialTokenResult, { ok: false }> | undefined {
   if (!toolId) return
   const policy = toolCredentialPolicy(toolId, assistantConnectedAccount)
-  const kindError = validateToolCredentialKind(policy?.credentialKind, credentialKind)
+  const kindError = validateToolCredentialKind(policy, credentialKind)
   if (kindError) return kindError
   /**
    * A tool binds a credential through its declared provider. `required: false`
@@ -381,6 +428,7 @@ async function resolveCredentialToken(
     impersonateEmail,
     callerUserId,
     userId,
+    auditAttribution,
   } = input
 
   try {
@@ -443,6 +491,7 @@ async function resolveCredentialToken(
         if (saActorId) {
           recordCredentialAccess({
             actorId: saActorId,
+            attribution: auditAttribution,
             workspaceId: saWorkspaceId,
             resourceId: resolved.credentialId,
             providerId: resolved.providerId,
@@ -537,6 +586,7 @@ async function resolveCredentialToken(
               status: 400,
               code: error.code,
               error:
+                error.userMessage ??
                 'This credential signs in to a different Microsoft cloud than this service calls. Choose a credential registered in the cloud this service runs in',
             }
           }
@@ -590,7 +640,9 @@ async function resolveCredentialToken(
       requestId,
       credential,
       resolvedCredentialId,
+      workspaceCredentialId: authz.workspaceCredentialId,
       actorId: authz.requesterUserId,
+      auditAttribution,
       workspaceId: authz.workspaceId ?? null,
       workflowId,
       executionId,
@@ -609,8 +661,10 @@ async function resolveCredentialToken(
   }
 }
 
-export interface ResolveCredentialAccessTokenInput
-  extends Omit<ResolveCredentialTokenInput, 'resolvedCredential'> {
+export interface ResolveCredentialAccessTokenInput extends Omit<
+  ResolveCredentialTokenInput,
+  'resolvedCredential'
+> {
   /**
    * Proves a delegation for one managed credential: a workflow execution (the
    * executor binds its delegation origin in-process) or a Chat turn acting as the
@@ -644,6 +698,7 @@ export async function resolveCredentialAccessToken(
       impersonateEmail: input.impersonateEmail || undefined,
       callerUserId: input.callerUserId,
       userId: input.userId,
+      auditAttribution: input.auditAttribution,
       resolvedCredential: resolved,
       toolId,
       assistantConnectedAccount: input.assistantConnectedAccount,
@@ -691,7 +746,7 @@ export async function resolveCredentialAccessToken(
       error: 'This tool is not configured to use managed credentials',
     }
   }
-  const kindError = validateToolCredentialKind(toolPolicy.credentialKind, 'oauth')
+  const kindError = validateToolCredentialKind(toolPolicy, 'oauth')
   if (kindError) return kindError
 
   const requiredScopes =

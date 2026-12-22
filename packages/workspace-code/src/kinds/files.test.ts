@@ -2,7 +2,7 @@ import fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 import { parseWorkspaceBase } from '../base'
 import { WORKSPACE_SOURCE_LIMITS } from '../limits'
-import { type FileDecl, fileCodec, fileKeyConflicts } from './files'
+import { fileCodec, type FileDecl, fileKeyConflicts } from './files'
 
 const SHA = 'a'.repeat(64)
 

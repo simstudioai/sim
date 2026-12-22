@@ -4,10 +4,10 @@
  * cannot import them.
  */
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
+import { parseSpeechSession, SPEECH_PROTOCOLS, type SpeechSession } from '@sim/speech-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { parseRetryAfter } from '@sim/utils/retry'
-import type { SpeechSession } from '@/shared/meeting-capture'
 
 const REQUEST_TIMEOUT_MS = 15_000
 
@@ -29,6 +29,8 @@ interface Recording {
   title: string
   capture: number
   startedAt: string
+  /** The words speech-to-text should listen for, where Sim says. */
+  keyterms?: string[]
 }
 
 export interface TranscriptLine {
@@ -45,6 +47,49 @@ export interface TranscriptLine {
 export interface SpeakerLabel {
   seq: number
   label: string
+}
+
+/** What speech-to-text made out a speaker is called. */
+export interface SpeakerName {
+  label: string
+  name: string
+}
+
+/** Where Sim asked a track's audio to be sent, signed for a while. */
+export interface AudioUpload {
+  track: DesktopMeetingTrack
+  url: string
+  headers: Record<string, string>
+  expiresAt: string
+}
+
+/** How sending a track's audio went, for Sim. */
+export type AudioReport = { capture: number; track: DesktopMeetingTrack } & (
+  | {
+      outcome: 'uploaded'
+      durationMs: number
+      bytes: number
+      timeline: { fileMs: number; meetingMs: number }[]
+    }
+  | { outcome: 'unavailable' }
+)
+
+/** What the organization says a recorder must do before it starts. */
+export interface RecordingPolicy {
+  consentReminder: boolean
+  /** Only a Sim that says so keeps audio after a meeting, to transcribe it again. */
+  keepsAudio: boolean
+}
+
+/**
+ * Someone the meeting app showed speaking (`speaking`), or as the only other person in the call
+ * (`roster`), from `startMs` to `endMs` in meeting time.
+ */
+export interface SpeakerTurn {
+  kind: 'speaking' | 'roster'
+  name: string
+  startMs: number
+  endMs: number
 }
 
 interface ActiveMeeting {
@@ -152,36 +197,78 @@ function parseRecording(body: unknown): Recording | null {
   ) {
     return null
   }
-  const { id, title, capture, startedAt } = meeting
-  return { id, title, capture, startedAt }
+  const { id, title, capture, startedAt, keyterms } = meeting
+  const isTerm = (term: unknown): term is string => typeof term === 'string'
+  const terms = Array.isArray(keyterms) && keyterms.every(isTerm) ? { keyterms } : {}
+  return { id, title, capture, startedAt, ...terms }
 }
+
+function isTrack(value: unknown): value is DesktopMeetingTrack {
+  return value === 'me' || value === 'others'
+}
+
+function parseUpload(value: unknown): AudioUpload | null {
+  const { track, url, headers, expiresAt } = toRecord(value)
+  if (!isTrack(track) || typeof url !== 'string' || typeof expiresAt !== 'string') return null
+  if (!isRecordLike(headers)) return null
+  const signed: Record<string, string> = {}
+  for (const [name, signedValue] of Object.entries(headers)) {
+    if (typeof signedValue !== 'string') return null
+    signed[name] = signedValue
+  }
+  return { track, url, headers: signed, expiresAt }
+}
+
+/** The uploads a Stop's answer asks for; none from a Sim that wants no audio, or knows of none. */
+function parseUploads(answer: unknown): AudioUpload[] {
+  const { uploads } = toRecord(toRecord(answer).audio)
+  if (!Array.isArray(uploads)) return []
+  return uploads.flatMap((upload) => {
+    const parsed = parseUpload(upload)
+    return parsed ? [parsed] : []
+  })
+}
+
+const countOrNull = (value: unknown) =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
 
 function parseSeqs(value: unknown): number[] | null {
   return Array.isArray(value) && value.every((seq) => Number.isInteger(seq)) ? value : null
 }
 
-/** Speech leaves this Mac for the provider's own servers only, whatever the answer says. */
-function parseSpeechSession(body: unknown): SpeechSession | null {
-  if (
-    !isRecordLike(body) ||
-    body.protocol !== 'elevenlabs-realtime' ||
-    body.sampleRate !== 16_000 ||
-    typeof body.url !== 'string' ||
-    !URL.canParse(body.url) ||
-    typeof body.maxDurationMs !== 'number' ||
-    body.maxDurationMs <= 0
-  ) {
-    return null
+export interface MeetingSummaryState {
+  title: string
+  /** `none` for a meeting too short to summarize. */
+  status: 'waiting' | 'written' | 'failed' | 'none'
+}
+
+/** What a meeting's own page says of its summary. */
+function parseSummaryState(body: unknown): MeetingSummaryState | null {
+  const { title, status, summary } = toRecord(toRecord(body).meeting)
+  if (typeof title !== 'string') return null
+  switch (status) {
+    // Sim may not have heard of the stop yet.
+    case 'recording':
+    case 'paused':
+    case 'processing':
+      return { title, status: 'waiting' }
+    case 'failed':
+      return { title, status: 'failed' }
+    case 'ready':
+      return { title, status: isRecordLike(summary) ? 'written' : 'none' }
+    default:
+      return null
   }
-  const { protocol, hostname } = new URL(body.url)
-  if (protocol !== 'wss:' || !hostname.endsWith('.elevenlabs.io')) return null
-  return { protocol: body.protocol, url: body.url, maxDurationMs: body.maxDurationMs }
 }
 
 export interface MeetingTarget {
   organizationId: string
   id: string
 }
+
+/** The meeting's page in Sim. */
+export const meetingRoute = ({ organizationId, id }: MeetingTarget) =>
+  `/o/${encodeURIComponent(organizationId)}/meetings/${encodeURIComponent(id)}`
 
 export interface MeetingClient {
   start(
@@ -192,15 +279,34 @@ export interface MeetingClient {
     meeting: MeetingTarget,
     lines: TranscriptLine[]
   ): Promise<{ accepted: number[]; reused: number[] }>
-  label(meeting: MeetingTarget, speakers: SpeakerLabel[]): Promise<void>
+  /** Says who spoke lines Sim has, what speakers are called, and who the meeting app showed. */
+  label(
+    meeting: MeetingTarget,
+    labels: { speakers: SpeakerLabel[]; speakerNames: SpeakerName[]; speakerTurns: SpeakerTurn[] }
+  ): Promise<void>
   heartbeat(
     meeting: MeetingTarget,
     body: { capture: number; status: 'recording' | 'paused' }
   ): Promise<Recording>
-  /** Ends it, and says whether it can still be resumed. */
-  stop(meeting: MeetingTarget, capture: number): Promise<{ resumable: boolean }>
-  readConsentReminder(organizationId: string): Promise<boolean>
-  resume(meeting: MeetingTarget, body: { capture: number; deviceId: string }): Promise<Recording>
+  /**
+   * Ends it, and says whether it can still be resumed. `audio` names the tracks this Mac holds
+   * audio of; the answer says where to send it, if Sim wants it.
+   */
+  stop(
+    meeting: MeetingTarget,
+    capture: number,
+    audio?: { track: DesktopMeetingTrack; bytes: number }[]
+  ): Promise<{ resumable: boolean; uploads: AudioUpload[] }>
+  readRecordingPolicy(organizationId: string): Promise<RecordingPolicy>
+  /** Tells Sim how sending a track's audio went. */
+  reportAudio(meeting: MeetingTarget, body: AudioReport): Promise<void>
+  /** How the summary of a meeting that stopped is coming along. */
+  readSummaryState(meeting: MeetingTarget): Promise<MeetingSummaryState>
+  /** Sim's next free line and speaker numbers come back too, once it has given out its own. */
+  resume(
+    meeting: MeetingTarget,
+    body: { capture: number; deviceId: string }
+  ): Promise<Recording & { nextSeq: number | null; nextSpeaker: number | null }>
   openSpeechSession(
     meeting: MeetingTarget,
     body: { track: DesktopMeetingTrack; capture: number }
@@ -271,35 +377,70 @@ export function createMeetingClient(options: {
         reused: understood(parseSeqs(body.reused)),
       }
     },
-    async label(meeting, speakers) {
-      await post(meeting.organizationId, path(meeting, 'segments'), { lines: [], speakers })
+    async label(meeting, { speakers, speakerNames, speakerTurns }) {
+      await post(meeting.organizationId, path(meeting, 'segments'), {
+        lines: [],
+        speakers,
+        // Left out when there are none, as a Sim from before names or turns expects.
+        ...(speakerNames.length > 0 ? { speakerNames } : {}),
+        ...(speakerTurns.length > 0 ? { speakerTurns } : {}),
+      })
     },
     async heartbeat(meeting, body) {
       return understood(
         parseRecording(await post(meeting.organizationId, path(meeting, 'heartbeat'), body))
       )
     },
-    async stop(meeting, capture) {
-      const answer = await post(meeting.organizationId, path(meeting, 'stop'), { capture })
+    async stop(meeting, capture, audio = []) {
+      const answer = await post(meeting.organizationId, path(meeting, 'stop'), {
+        capture,
+        // Left out when there is none, as a Sim from before audio expects.
+        ...(audio.length > 0 ? { audio: { tracks: audio } } : {}),
+      })
       const { resumable } = toRecord(answer)
-      return understood(typeof resumable === 'boolean' ? { resumable } : null)
+      return understood(
+        typeof resumable === 'boolean'
+          ? { resumable, uploads: audio.length > 0 ? parseUploads(answer) : [] }
+          : null
+      )
     },
-    async readConsentReminder(organizationId) {
+    async readRecordingPolicy(organizationId) {
       const { policy } = toRecord(
         await read(await send('GET', organizationId, '/recording-policy'))
       )
-      const { consentReminder } = toRecord(policy)
-      return understood(typeof consentReminder === 'boolean' ? consentReminder : null)
+      const { consentReminder, keepsAudio } = toRecord(policy)
+      return {
+        consentReminder: understood(typeof consentReminder === 'boolean' ? consentReminder : null),
+        keepsAudio: keepsAudio === true,
+      }
     },
-    async resume(meeting, body) {
+    async reportAudio(meeting, body) {
+      await post(meeting.organizationId, path(meeting, 'audio'), body)
+    },
+    async readSummaryState({ organizationId, id }) {
       return understood(
-        parseRecording(await post(meeting.organizationId, path(meeting, 'resume'), body))
+        parseSummaryState(
+          await read(await send('GET', organizationId, `/${encodeURIComponent(id)}`))
+        )
       )
     },
+    async resume(meeting, body) {
+      const answer = await post(meeting.organizationId, path(meeting, 'resume'), body)
+      const { nextSeq, nextSpeaker } = toRecord(answer)
+      return {
+        ...understood(parseRecording(answer)),
+        nextSeq: countOrNull(nextSeq),
+        nextSpeaker: countOrNull(nextSpeaker),
+      }
+    },
     async openSpeechSession(meeting, body) {
+      // Speech leaves this Mac for the provider's own servers only, whatever the answer says.
       return understood(
         parseSpeechSession(
-          await post(meeting.organizationId, path(meeting, 'speech-session'), body)
+          await post(meeting.organizationId, path(meeting, 'speech-session'), {
+            ...body,
+            protocols: SPEECH_PROTOCOLS,
+          })
         )
       )
     },

@@ -1,8 +1,9 @@
-# Background jobs for the Docker Compose deployment.
+# Background jobs for Sim. The simstudioai/cron image runs this schedule for both Docker
+# Compose and the Helm chart.
 #
-# These mirror helm/sim/values.yaml `cronjobs.jobs` one-for-one — same paths,
-# same schedules — so Compose and Kubernetes deployments behave identically.
-# Keep the two in sync when adding or changing a job.
+# Each job is a "# <name>: <description>" comment directly above its line. The background jobs
+# page in the self-hosting docs is generated from these (bun run generate:self-hosting-docs),
+# and bun run check:crontab checks the format. curl -m is the job's request timeout.
 #
 # Every endpoint authenticates with CRON_SECRET as a bearer token and is a GET.
 # The application does its own overlap prevention (advisory locks / SKIP LOCKED),
@@ -13,95 +14,134 @@
 
 SHELL=/bin/sh
 
-# Scheduled workflows
+# schedule-execution: Runs scheduled workflows
 */1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/schedules/execute"
 
-# Polling triggers
+# gmail-webhook-poll: Polls Gmail for the Gmail trigger
 */1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/poll/gmail"
+
+# outlook-webhook-poll: Polls Outlook for the Outlook trigger
 */1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/poll/outlook"
-*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/poll/imap"
+
+# rss-webhook-poll: Polls feeds for the RSS trigger
 */1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/poll/rss"
+
+# imap-webhook-poll: Polls mailboxes for the IMAP trigger
+*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/poll/imap"
+
+# google-sheets-webhook-poll: Polls Google Sheets for the Sheets trigger
 */1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/poll/google-sheets"
+
+# google-drive-webhook-poll: Polls Google Drive for the Drive trigger
 */1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/poll/google-drive"
+
+# google-calendar-webhook-poll: Polls Google Calendar for the Calendar trigger
 */1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/poll/google-calendar"
+
+# hubspot-webhook-poll: Polls HubSpot for the HubSpot trigger
 */1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/poll/hubspot"
+
+# microsoft-ad-webhook-poll: Polls Microsoft Entra ID for the Azure AD trigger
 */1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/poll/microsoft-ad"
 
-# Time-based workflow resume and the transactional outbox
-*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/resume/poll"
-*/1 * * * * curl -fsS -m 810 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/outbox/process"
-
-# Workspace file search indexing dispatcher
-*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/workspace-file-search-dispatch"
-
-# Knowledge search projection convergence
-*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/knowledge-projection"
-
-# Hourly workflow activity rollup (idle until the activity-rollup-maintenance flag is on)
-*/2 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/activity-rollup"
-
-# Table row-change log fold
-*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/fold-table-row-changes"
-
-# Knowledge base connector syncs
-*/5 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/knowledge/connectors/sync"
-*/5 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/knowledge/connectors/member-sync"
-*/5 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/knowledge/connectors/directory-sync"
-
-# Workspace event triggers
-*/15 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/workspace-events/poll"
-
-# Enterprise data drains
-*/15 * * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/run-data-drains"
-
-# Directory provisioning drift sweep (re-applies SCIM group mappings)
-17 * * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/scim-reconcile"
-
-# Refresh connected People directories and deliver pending SCIM changes.
-*/5 * * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/people-directory-sync"
-
-# Deletes table rows whose TTL column has expired
-*/15 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-table-row-ttl"
-
-# Fails runs whose worker died without a terminal state and prunes their history
-*/30 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-stale-executions"
-
-# Deletes OAuth token rows after the retention tail
-0 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-oauth-tokens"
-
-# Deletes Credential Group connection-request log rows and expired session links
-20 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-credential-group-links"
-
-# Deletes organization adoption history past its retention
-45 4 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-activity-history"
-
-# Deletes workspace source blobs staged for an apply that never came
-30 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-source-staging"
-
-# Microsoft Graph subscription renewal (Teams chat triggers expire after ~3 days)
+# renew-subscriptions: Renews Microsoft Teams chat subscriptions (Graph expires them after about three days) and refreshes Airtable webhooks (disabled seven days after the last refresh)
 0 */12 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/renew-subscriptions"
 
-# Billing cycle close: final overage collection + per-period tracker reset for elapsed periods
+# billing-cycle-close: Billing only: collects final overage and resets per-period usage trackers
 0 */6 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/billing-cycle-close"
 
-# Reclaims sandbox images
-30 4 * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-sandbox-images"
+# reconcile-billing-seats: Billing only: reconciles subscription seats; safe to disable without billing
+0 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/reconcile-billing-seats"
 
-# Kills chat workbenches paused past their retention window
-*/5 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-session-sandboxes"
-
-# Ends meeting recordings whose Mac has gone silent
-*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/meetings-watchdog"
-
-# Deletes expired meeting transcripts and purges deleted meetings
-15 4 * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-meetings"
-
-# Deletes idempotency records past the seven-day dedupe window
-0 5 * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/cleanup/idempotency"
-
-# Inbox entitlement reconciliation
+# reconcile-inbox-entitlement: Turns off Sim Mailer and releases its address for workspaces whose plan no longer includes it
 0 3 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/reconcile-inbox-entitlement"
 
-# Billing-seat reconciliation. Only meaningful with billing enabled; harmless
-# otherwise, and kept so the job set matches the Helm chart exactly.
-0 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/reconcile-billing-seats"
+# workspace-events-poll: Fires workspace event triggers
+*/15 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/workspace-events/poll"
+
+# time-pause-resume-poll: Resumes workflows paused on a timer
+*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/resume/poll"
+
+# connector-sync: Syncs knowledge base connectors
+*/5 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/knowledge/connectors/sync"
+
+# connector-member-sync: Syncs per-member content and access for indexed connectors
+*/5 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/knowledge/connectors/member-sync"
+
+# connector-directory-sync: Refreshes stored groups for indexed administrator-mode connectors
+*/5 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/knowledge/connectors/directory-sync"
+
+# run-data-drains: Runs the enterprise data drains that are due
+*/15 * * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/run-data-drains"
+
+# people-directory-sync: Refreshes connected People directories and delivers pending SCIM changes
+*/5 * * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/people-directory-sync"
+
+# scim-reconcile: Re-applies SCIM directory group mappings
+17 * * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/scim-reconcile"
+
+# cleanup-table-row-ttl: Deletes table rows whose TTL column has expired
+*/15 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-table-row-ttl"
+
+# cleanup-oauth-tokens: Deletes OAuth access and refresh tokens after their retention tail
+0 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-oauth-tokens"
+
+# cleanup-credential-group-links: Deletes Credential Group connection-request logs and expired connect links
+20 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-credential-group-links"
+
+# cleanup-activity-history: Deletes organization activity history after 400 days and directory changes after 90
+45 4 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-activity-history"
+
+# archive-retired-workspaces: Archives member workspaces retired more than 90 days ago
+50 4 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/archive-retired-workspaces"
+
+# inactive-workspace-report: Emails organization owners and admins the workspaces nobody has used in 90 days, once a month per organization
+0 15 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/inactive-workspace-report"
+
+# unused-document-review: Archives unused uploaded documents left unanswered for 30 days and emails each uploader a weekly digest
+25 15 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/unused-document-review"
+
+# expire-access-requests: Closes workspace membership requests left pending for 30 days
+55 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/expire-access-requests"
+
+# cleanup-source-staging: Deletes files staged for a workspace source apply a day after last use
+30 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-source-staging"
+
+# cleanup-sandbox-images: Deletes unused prebuilt sandbox images past their retention window
+30 4 * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-sandbox-images"
+
+# cleanup-session-sandboxes: Stops idle chat workbenches and removes finished Kubernetes sandbox pods
+*/5 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-session-sandboxes"
+
+# meetings-watchdog: Ends meeting recordings whose Mac has gone silent for ten minutes, and deletes meeting audio kept past six hours
+*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/meetings-watchdog"
+
+# cleanup-meetings: Deletes expired meeting transcripts and purges deleted meetings
+15 4 * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-meetings"
+
+# cleanup-detached-connectors: Deletes disconnected knowledge base sources whose restore window has passed
+40 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-detached-connectors"
+
+# outbox-process: Completes and retries follow-up work from billing, membership, and deployment changes
+*/1 * * * * curl -fsS -m 810 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/outbox/process"
+
+# workspace-file-search-dispatch: Dispatches indexing work for workspace file search
+*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/workspace-file-search-dispatch"
+
+# knowledge-projection: Brings knowledge base search up to date with document, permission, and chunk changes
+*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/knowledge-projection"
+
+# activity-rollup: Maintains hourly workflow activity summaries when `ACTIVITY_ROLLUP_MAINTENANCE` is on; keep it enabled while `ORGANIZATION_ACTIVITY_ROLLUP_READS` is on
+*/2 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/activity-rollup"
+
+# fold-table-row-changes: Updates each table's row count and version from recent row changes
+*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/fold-table-row-changes"
+
+# usage-rollup: Folds recent usage into daily totals and backfills the usage from before the upgrade; usage reads switch to the totals only once you enable them (see Usage cost rollup in the self-hosting scaling guide)
+*/1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/usage-rollup"
+
+# cleanup-stale-executions: Marks runs failed when the process running them stopped without finishing, and deletes old run-tracking records
+*/30 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-stale-executions"
+
+# idempotency-cleanup: Deletes deduplication records older than seven days
+0 5 * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/webhooks/cleanup/idempotency"

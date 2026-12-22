@@ -88,10 +88,12 @@ function normalizeExcelAgentParams(
     ['height', 'imageHeight'],
   ]
   for (const [field, alias] of numberFields) {
+    const aliasNumber = alias ? Number(optionalString(params[alias])) : Number.NaN
     const value = optionalString(params[field])
-    if (value === undefined) {
-      const aliasNumber = alias ? Number(optionalString(params[alias])) : Number.NaN
-      result[field] = Number.isFinite(aliasNumber) ? aliasNumber : undefined
+    if (Number.isFinite(aliasNumber)) {
+      result[field] = aliasNumber
+    } else if (value === undefined) {
+      result[field] = undefined
     } else {
       const number = Number(value)
       result[field] = Number.isFinite(number) ? number : params[field]
@@ -138,17 +140,17 @@ function normalizeExcelAgentParams(
     'fittingMode',
   ])
     result[field] = optionalString(params[field])
+  // A block field wins over the model's argument for the same tool param.
   result.name =
-    optionalString(params.name) ??
     (isAddColumn ? optionalString(params.newColumnName) : undefined) ??
-    (operation === 'get_named_range' ? optionalString(params.rangeName) : undefined)
-  result.operator = optionalString(params.operator) ?? optionalString(params.filterOperator)
+    (operation === 'get_named_range' ? optionalString(params.rangeName) : undefined) ??
+    optionalString(params.name)
+  result.operator = optionalString(params.filterOperator) ?? optionalString(params.operator)
   const shiftAlias = { insert_range: params.insertShift, delete_range: params.deleteShift }
   result.shift =
-    optionalString(params.shift) ??
     (operation === 'insert_range' || operation === 'delete_range'
       ? optionalString(shiftAlias[operation])
-      : undefined)
+      : undefined) ?? optionalString(params.shift)
 
   const sheetName = optionalString(params.sheetName)
   const range = optionalString(params.cellRange) ?? optionalString(params.range)
@@ -156,7 +158,7 @@ function normalizeExcelAgentParams(
   result.sheetName = sheetName
   result.tableName = optionalString(params.sortTableName) ?? optionalString(params.tableName)
   result.worksheetName = sheetName ?? optionalString(params.worksheetName)
-  result.sourceData = optionalString(params.sourceData) ?? range
+  result.sourceData = optionalString(params.cellRange) ?? optionalString(params.sourceData) ?? range
   result.hasHeaders =
     optionalBoolean(params.tableHasHeaders) ??
     optionalBoolean(params.sortHasHeaders) ??

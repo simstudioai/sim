@@ -1,0 +1,504 @@
+diff --git a/cf/src/connection.js b/cf/src/connection.js
+index f4ee205eea..db872e9a7b 100644
+--- a/cf/src/connection.js
++++ b/cf/src/connection.js
+@@ -51,6 +51,10 @@ const errorFields = {
+   82  : 'routine'            // R
+ }
+ 
++function hasUntypedArray(parameters, types) {
++  return parameters.some((x, i) => !types[i] && Array.isArray(x))
++}
++
+ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose = noop } = {}) {
+   const {
+     sslnegotiation,
+@@ -182,6 +186,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+     return write(buffer)
+       && !q.describeFirst
++      && (options.describe_unsafe || !q.parameters.length)
+       && !q.cursorFn
+       && sent.length < max_pipeline
+       && (!q.options.onexecute || q.options.onexecute(connection))
+@@ -240,7 +245,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     q.onlyDescribe && (delete statements[q.signature])
+     q.parameters = q.parameters || parameters
+     q.prepared = q.prepare && q.signature in statements
+-    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared)
++    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe || hasUntypedArray(parameters, types)))
+     q.statement = q.prepared
+       ? statements[q.signature]
+       : { string, types, name: q.prepare ? statementId + statementCount++ : '' }
+@@ -456,6 +461,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return reconnect()
+ 
+     !hadError && (query || sent.length) && error(Errors.connection('CONNECTION_CLOSED', options, socket))
++    query = results = errorResponse = null
++    result = new Result()
++    rows = 0
+     closedTime = performance.now()
+     hadError && options.shared.retries++
+     delay = (typeof backoff === 'function' ? backoff(options.shared.retries) : backoff) * 1000
+@@ -554,6 +562,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+     query = results = errorResponse = null
+     result = new Result()
++    rows = 0
+     connectTimer.cancel()
+ 
+     if (initial) {
+@@ -575,7 +584,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return
+     }
+ 
+-    while (sent.length && (query = sent.shift()) && (query.active = true, query.cancelled))
++    sent.length && (query = sent.shift(), query.active = true)
++    query && query.cancelled &&
+       Connection(options).cancel(query.state, query.cancelled.resolve, query.cancelled.reject)
+ 
+     if (query)
+diff --git a/cf/src/index.js b/cf/src/index.js
+index c6ad64f7d9..e2343994b6 100644
+--- a/cf/src/index.js
++++ b/cf/src/index.js
+@@ -238,45 +238,55 @@ function Postgres(a, b) {
+     let savepoints = 0
+       , connection
+       , prepare = null
++      , closed = false
+ 
+     try {
+       await sql.unsafe('begin ' + options.replace(/[^a-z ]/ig, ''), [], { onexecute }).execute()
+       return await Promise.race([
+         scope(connection, fn),
+-        new Promise((_, reject) => connection.onclose = reject)
++        new Promise((_, reject) => connection.onclose = e => (closed = true, reject(e)))
+       ])
+     } catch (error) {
+       throw error
+     }
+ 
+-    async function scope(c, fn, name) {
++    async function scope(c, fn, name, parentEnded = () => false) {
+       const sql = Sql(handler)
++      // Closes the scope, so it outlives the scope's sql, which refuses queries once fn settles.
++      // A savepoint's must not outlive its transaction, whose connection may serve another by then.
++      const end = Sql(q => parentEnded() ? q.reject(scopeEnded()) : send(q))
+       sql.savepoint = savepoint
+       sql.prepare = x => prepare = x.replace(/[^a-z0-9$-_. ]/gi)
+       let uncaughtError
+         , result
++        , ended = false
++      const isEnded = () => ended || parentEnded()
+ 
+       name && await sql`savepoint ${ sql(name) }`
+       try {
+         result = await new Promise((resolve, reject) => {
+           const x = fn(sql)
+-          Promise.resolve(Array.isArray(x) ? Promise.all(x) : x).then(resolve, reject)
++          Promise.resolve(Array.isArray(x) ? Promise.all(x) : x).then(
++            x => (ended = true, resolve(x)),
++            e => (ended = true, reject(e))
++          )
+         })
+ 
+         if (uncaughtError)
+           throw uncaughtError
+       } catch (e) {
++        ended = true
+         await (name
+-          ? sql`rollback to ${ sql(name) }`
+-          : sql`rollback`
++          ? end`rollback to ${ sql(name) }`
++          : end`rollback`
+         )
+         throw e instanceof PostgresError && e.code === '25P02' && uncaughtError || e
+       }
+ 
+       if (!name) {
+         prepare
+-          ? await sql`prepare transaction '${ sql.unsafe(prepare) }'`
+-          : await sql`commit`
++          ? await end`prepare transaction '${ end.unsafe(prepare) }'`
++          : await end`commit`
+       }
+ 
+       return result
+@@ -286,11 +296,25 @@ function Postgres(a, b) {
+           return savepoint(sql => sql.apply(sql, arguments))
+ 
+         arguments.length === 1 && (fn = name, name = null)
+-        return scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''))
++        return isEnded()
++          ? Promise.reject(scopeEnded())
++          : scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''), isEnded)
++      }
++
++      function scopeEnded() {
++        return Errors.generic('UNSAFE_TRANSACTION', 'The ' + (name ? 'savepoint' : 'transaction') + ' has ended')
+       }
+ 
+       function handler(q) {
++        if (isEnded())
++          return q.reject(scopeEnded())
+         q.catch(e => uncaughtError || (uncaughtError = e))
++        send(q)
++      }
++
++      function send(q) {
++        if (closed)
++          return q.reject(Errors.connection('CONNECTION_CLOSED', options))
+         c.queue === full
+           ? queries.push(q)
+           : c.execute(q) || move(c, full)
+@@ -459,6 +483,7 @@ function parseOptions(a, b) {
+     prepare         : true,
+     debug           : false,
+     fetch_types     : true,
++    describe_unsafe : true,
+     publications    : 'alltables',
+     target_session_attrs: null
+   }
+diff --git a/cjs/src/connection.js b/cjs/src/connection.js
+index ed8e9a8e8c..ffb39a66ef 100644
+--- a/cjs/src/connection.js
++++ b/cjs/src/connection.js
+@@ -49,6 +49,10 @@ const errorFields = {
+   82  : 'routine'            // R
+ }
+ 
++function hasUntypedArray(parameters, types) {
++  return parameters.some((x, i) => !types[i] && Array.isArray(x))
++}
++
+ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose = noop } = {}) {
+   const {
+     sslnegotiation,
+@@ -180,6 +184,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+     return write(buffer)
+       && !q.describeFirst
++      && (options.describe_unsafe || !q.parameters.length)
+       && !q.cursorFn
+       && sent.length < max_pipeline
+       && (!q.options.onexecute || q.options.onexecute(connection))
+@@ -238,7 +243,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     q.onlyDescribe && (delete statements[q.signature])
+     q.parameters = q.parameters || parameters
+     q.prepared = q.prepare && q.signature in statements
+-    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared)
++    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe || hasUntypedArray(parameters, types)))
+     q.statement = q.prepared
+       ? statements[q.signature]
+       : { string, types, name: q.prepare ? statementId + statementCount++ : '' }
+@@ -454,6 +459,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return reconnect()
+ 
+     !hadError && (query || sent.length) && error(Errors.connection('CONNECTION_CLOSED', options, socket))
++    query = results = errorResponse = null
++    result = new Result()
++    rows = 0
+     closedTime = performance.now()
+     hadError && options.shared.retries++
+     delay = (typeof backoff === 'function' ? backoff(options.shared.retries) : backoff) * 1000
+@@ -552,6 +560,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+     query = results = errorResponse = null
+     result = new Result()
++    rows = 0
+     connectTimer.cancel()
+ 
+     if (initial) {
+@@ -573,7 +582,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return
+     }
+ 
+-    while (sent.length && (query = sent.shift()) && (query.active = true, query.cancelled))
++    sent.length && (query = sent.shift(), query.active = true)
++    query && query.cancelled &&
+       Connection(options).cancel(query.state, query.cancelled.resolve, query.cancelled.reject)
+ 
+     if (query)
+diff --git a/cjs/src/index.js b/cjs/src/index.js
+index d331a4b912..15bc7b7800 100644
+--- a/cjs/src/index.js
++++ b/cjs/src/index.js
+@@ -237,45 +237,55 @@ function Postgres(a, b) {
+     let savepoints = 0
+       , connection
+       , prepare = null
++      , closed = false
+ 
+     try {
+       await sql.unsafe('begin ' + options.replace(/[^a-z ]/ig, ''), [], { onexecute }).execute()
+       return await Promise.race([
+         scope(connection, fn),
+-        new Promise((_, reject) => connection.onclose = reject)
++        new Promise((_, reject) => connection.onclose = e => (closed = true, reject(e)))
+       ])
+     } catch (error) {
+       throw error
+     }
+ 
+-    async function scope(c, fn, name) {
++    async function scope(c, fn, name, parentEnded = () => false) {
+       const sql = Sql(handler)
++      // Closes the scope, so it outlives the scope's sql, which refuses queries once fn settles.
++      // A savepoint's must not outlive its transaction, whose connection may serve another by then.
++      const end = Sql(q => parentEnded() ? q.reject(scopeEnded()) : send(q))
+       sql.savepoint = savepoint
+       sql.prepare = x => prepare = x.replace(/[^a-z0-9$-_. ]/gi)
+       let uncaughtError
+         , result
++        , ended = false
++      const isEnded = () => ended || parentEnded()
+ 
+       name && await sql`savepoint ${ sql(name) }`
+       try {
+         result = await new Promise((resolve, reject) => {
+           const x = fn(sql)
+-          Promise.resolve(Array.isArray(x) ? Promise.all(x) : x).then(resolve, reject)
++          Promise.resolve(Array.isArray(x) ? Promise.all(x) : x).then(
++            x => (ended = true, resolve(x)),
++            e => (ended = true, reject(e))
++          )
+         })
+ 
+         if (uncaughtError)
+           throw uncaughtError
+       } catch (e) {
++        ended = true
+         await (name
+-          ? sql`rollback to ${ sql(name) }`
+-          : sql`rollback`
++          ? end`rollback to ${ sql(name) }`
++          : end`rollback`
+         )
+         throw e instanceof PostgresError && e.code === '25P02' && uncaughtError || e
+       }
+ 
+       if (!name) {
+         prepare
+-          ? await sql`prepare transaction '${ sql.unsafe(prepare) }'`
+-          : await sql`commit`
++          ? await end`prepare transaction '${ end.unsafe(prepare) }'`
++          : await end`commit`
+       }
+ 
+       return result
+@@ -285,11 +295,25 @@ function Postgres(a, b) {
+           return savepoint(sql => sql.apply(sql, arguments))
+ 
+         arguments.length === 1 && (fn = name, name = null)
+-        return scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''))
++        return isEnded()
++          ? Promise.reject(scopeEnded())
++          : scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''), isEnded)
++      }
++
++      function scopeEnded() {
++        return Errors.generic('UNSAFE_TRANSACTION', 'The ' + (name ? 'savepoint' : 'transaction') + ' has ended')
+       }
+ 
+       function handler(q) {
++        if (isEnded())
++          return q.reject(scopeEnded())
+         q.catch(e => uncaughtError || (uncaughtError = e))
++        send(q)
++      }
++
++      function send(q) {
++        if (closed)
++          return q.reject(Errors.connection('CONNECTION_CLOSED', options))
+         c.queue === full
+           ? queries.push(q)
+           : c.execute(q) || move(c, full)
+@@ -458,6 +482,7 @@ function parseOptions(a, b) {
+     prepare         : true,
+     debug           : false,
+     fetch_types     : true,
++    describe_unsafe : true,
+     publications    : 'alltables',
+     target_session_attrs: null
+   }
+diff --git a/src/connection.js b/src/connection.js
+index bceefe8627..5f038b3793 100644
+--- a/src/connection.js
++++ b/src/connection.js
+@@ -49,6 +49,10 @@ const errorFields = {
+   82  : 'routine'            // R
+ }
+ 
++function hasUntypedArray(parameters, types) {
++  return parameters.some((x, i) => !types[i] && Array.isArray(x))
++}
++
+ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose = noop } = {}) {
+   const {
+     sslnegotiation,
+@@ -180,6 +184,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+     return write(buffer)
+       && !q.describeFirst
++      && (options.describe_unsafe || !q.parameters.length)
+       && !q.cursorFn
+       && sent.length < max_pipeline
+       && (!q.options.onexecute || q.options.onexecute(connection))
+@@ -238,7 +243,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     q.onlyDescribe && (delete statements[q.signature])
+     q.parameters = q.parameters || parameters
+     q.prepared = q.prepare && q.signature in statements
+-    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared)
++    q.describeFirst = q.onlyDescribe || (parameters.length && !q.prepared && (q.tagged || q.prepare || options.describe_unsafe || hasUntypedArray(parameters, types)))
+     q.statement = q.prepared
+       ? statements[q.signature]
+       : { string, types, name: q.prepare ? statementId + statementCount++ : '' }
+@@ -454,6 +459,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return reconnect()
+ 
+     !hadError && (query || sent.length) && error(Errors.connection('CONNECTION_CLOSED', options, socket))
++    query = results = errorResponse = null
++    result = new Result()
++    rows = 0
+     closedTime = performance.now()
+     hadError && options.shared.retries++
+     delay = (typeof backoff === 'function' ? backoff(options.shared.retries) : backoff) * 1000
+@@ -552,6 +560,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+     query = results = errorResponse = null
+     result = new Result()
++    rows = 0
+     connectTimer.cancel()
+ 
+     if (initial) {
+@@ -573,7 +582,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return
+     }
+ 
+-    while (sent.length && (query = sent.shift()) && (query.active = true, query.cancelled))
++    sent.length && (query = sent.shift(), query.active = true)
++    query && query.cancelled &&
+       Connection(options).cancel(query.state, query.cancelled.resolve, query.cancelled.reject)
+ 
+     if (query)
+diff --git a/src/index.js b/src/index.js
+index 734c595ad6..471d8d5150 100644
+--- a/src/index.js
++++ b/src/index.js
+@@ -237,45 +237,55 @@ function Postgres(a, b) {
+     let savepoints = 0
+       , connection
+       , prepare = null
++      , closed = false
+ 
+     try {
+       await sql.unsafe('begin ' + options.replace(/[^a-z ]/ig, ''), [], { onexecute }).execute()
+       return await Promise.race([
+         scope(connection, fn),
+-        new Promise((_, reject) => connection.onclose = reject)
++        new Promise((_, reject) => connection.onclose = e => (closed = true, reject(e)))
+       ])
+     } catch (error) {
+       throw error
+     }
+ 
+-    async function scope(c, fn, name) {
++    async function scope(c, fn, name, parentEnded = () => false) {
+       const sql = Sql(handler)
++      // Closes the scope, so it outlives the scope's sql, which refuses queries once fn settles.
++      // A savepoint's must not outlive its transaction, whose connection may serve another by then.
++      const end = Sql(q => parentEnded() ? q.reject(scopeEnded()) : send(q))
+       sql.savepoint = savepoint
+       sql.prepare = x => prepare = x.replace(/[^a-z0-9$-_. ]/gi)
+       let uncaughtError
+         , result
++        , ended = false
++      const isEnded = () => ended || parentEnded()
+ 
+       name && await sql`savepoint ${ sql(name) }`
+       try {
+         result = await new Promise((resolve, reject) => {
+           const x = fn(sql)
+-          Promise.resolve(Array.isArray(x) ? Promise.all(x) : x).then(resolve, reject)
++          Promise.resolve(Array.isArray(x) ? Promise.all(x) : x).then(
++            x => (ended = true, resolve(x)),
++            e => (ended = true, reject(e))
++          )
+         })
+ 
+         if (uncaughtError)
+           throw uncaughtError
+       } catch (e) {
++        ended = true
+         await (name
+-          ? sql`rollback to ${ sql(name) }`
+-          : sql`rollback`
++          ? end`rollback to ${ sql(name) }`
++          : end`rollback`
+         )
+         throw e instanceof PostgresError && e.code === '25P02' && uncaughtError || e
+       }
+ 
+       if (!name) {
+         prepare
+-          ? await sql`prepare transaction '${ sql.unsafe(prepare) }'`
+-          : await sql`commit`
++          ? await end`prepare transaction '${ end.unsafe(prepare) }'`
++          : await end`commit`
+       }
+ 
+       return result
+@@ -285,11 +295,25 @@ function Postgres(a, b) {
+           return savepoint(sql => sql.apply(sql, arguments))
+ 
+         arguments.length === 1 && (fn = name, name = null)
+-        return scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''))
++        return isEnded()
++          ? Promise.reject(scopeEnded())
++          : scope(c, fn, 's' + savepoints++ + (name ? '_' + name : ''), isEnded)
++      }
++
++      function scopeEnded() {
++        return Errors.generic('UNSAFE_TRANSACTION', 'The ' + (name ? 'savepoint' : 'transaction') + ' has ended')
+       }
+ 
+       function handler(q) {
++        if (isEnded())
++          return q.reject(scopeEnded())
+         q.catch(e => uncaughtError || (uncaughtError = e))
++        send(q)
++      }
++
++      function send(q) {
++        if (closed)
++          return q.reject(Errors.connection('CONNECTION_CLOSED', options))
+         c.queue === full
+           ? queries.push(q)
+           : c.execute(q) || move(c, full)
+@@ -458,6 +482,7 @@ function parseOptions(a, b) {
+     prepare         : true,
+     debug           : false,
+     fetch_types     : true,
++    describe_unsafe : true,
+     publications    : 'alltables',
+     target_session_attrs: null
+   }
+diff --git a/types/index.d.ts b/types/index.d.ts
+index 13c3432f76..b81ff7edc8 100644
+--- a/types/index.d.ts
++++ b/types/index.d.ts
+@@ -113,6 +113,13 @@ interface BaseOptions<T extends Record<string, postgres.PostgresType>> {
+    * @default true
+    */
+   fetch_types: boolean;
++  /**
++   * Whether an unprepared `unsafe()` query with parameters is described before it runs, which costs a
++   * second round trip. Off, its parameters are sent as text, typed only by their JavaScript type; one
++   * whose parameters include an array of no known element type is still described.
++   * @default true
++   */
++  describe_unsafe: boolean;
+   /**
+    * Publications to subscribe to (only relevant when calling `sql.subscribe()`)
+    * @default 'alltables'

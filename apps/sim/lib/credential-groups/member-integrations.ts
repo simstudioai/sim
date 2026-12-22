@@ -10,13 +10,13 @@ import {
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
 import { hasSlackSearchUserScopes } from '@/lib/credential-groups/slack-managed-user-scopes'
-import { LIVE_SEARCH_SCOPE_FIELDS } from '@/lib/sim-search/live/policy-schema'
+import { LIVE_SEARCH_SCOPE_FIELDS } from '@/lib/knowledge/live/policy-schema'
 import {
   LIVE_SEARCH_SOURCE_TYPES,
   liveSearchMcpConnector,
   liveSearchMemberAccountProvider,
   liveSearchSavedMemberProvider,
-} from '@/lib/sim-search/live/source-catalog'
+} from '@/ee/sim-search/live/source-catalog'
 
 const SEARCH_ACCOUNT_PROVIDERS = new Set([
   'slack',
@@ -97,8 +97,8 @@ export function memberIntegrationEntries(
         (account) => account.providerId === savedProviderId
       )
       const approval = approvals.get(provider)
-      if (!savedAccounts.length && !approval?.approved) continue
       const ready = approval?.approved === true && approval.available !== false
+      if (!savedAccounts.length && !ready) continue
       entries.push({
         id: `source:${provider}`,
         provider,
@@ -137,16 +137,8 @@ export function memberIntegrationEntries(
     const available =
       (provider !== 'hubspot' && provider !== 'zoom') ||
       data.availableMcpConnectors.includes(provider)
-    const configured =
-      group?.options.some((option) => option.provider === memberProvider) ||
-      group?.mcpServers.some((server) => server.managedConnectorId === provider)
-    if (
-      !LIVE_SEARCH_SCOPE_FIELDS[provider] ||
-      (!accounts.length &&
-        !configured &&
-        (approval?.available === false || !available || !approval?.approved))
-    )
-      continue
+    const allowed = approval?.approved === true && approval.available !== false && available
+    if (!LIVE_SEARCH_SCOPE_FIELDS[provider] || (!accounts.length && !allowed)) continue
     const options =
       group?.options.filter(
         (option) =>
@@ -173,14 +165,10 @@ export function memberIntegrationEntries(
         ).length < managedMcpAccountLimit(candidate.managedConnectorId)
     )
     const ready =
-      (mcp
-        ? available
-        : memberProvider !== null && data.availableProviders.includes(memberProvider)) &&
-      approval?.available !== false &&
+      allowed &&
+      (mcp || (memberProvider !== null && data.availableProviders.includes(memberProvider))) &&
       group?.status === 'active' &&
-      (options.length > 0 || servers.length > 0) &&
-      approval?.approved === true &&
-      available
+      (options.length > 0 || servers.length > 0)
     const description =
       provider === 'gitlab'
         ? 'Access follows project permissions'

@@ -1,8 +1,10 @@
 import { createHash, createHmac, createSign } from 'crypto'
+import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
 import { account, credential } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresErrorCode, toError } from '@sim/utils/errors'
+import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { withLeaderLock } from '@/lib/concurrency/leader-lock'
@@ -10,11 +12,12 @@ import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { env } from '@/lib/core/config/env'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
-import { decryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, decryptSecretJson, parseSecretJson } from '@/lib/core/security/encryption'
 import { waitWithAbort } from '@/lib/core/utils/concurrency'
 import { mintAtlassianServiceAccountToken } from '@/lib/credentials/atlassian-client-credentials'
 import {
   isClientCredentialAccountProviderId,
+  QUALYS_SERVICE_ACCOUNT_PROVIDER_ID,
   VANTA_SERVICE_ACCOUNT_PROVIDER_ID,
 } from '@/lib/credentials/client-credential-accounts/descriptors'
 import {
@@ -48,6 +51,7 @@ import {
   parseTokenServiceAccountSecret,
   type TokenServiceAccountClientCredentialBlob,
 } from '@/lib/credentials/token-service-accounts/server'
+import type { DbTransaction } from '@/lib/db/types'
 import { CLEARED_REFRESH_REVOCATION, CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import {
   parseGitHubInstallationBinding,
@@ -69,7 +73,6 @@ import {
 } from '@/lib/oauth/microsoft'
 import { TOKEN_REFRESH_TIMEOUT_MS } from '@/lib/oauth/oauth'
 import { decryptQuickBooksOAuthClientConfig } from '@/lib/oauth/quickbooks-client-config'
-import { refreshOAuthToken } from '@/lib/oauth/refresh.server'
 import {
   clearOAuthRefreshDeadFlag,
   getOAuthRefreshCoordinationIdentity,
@@ -78,6 +81,7 @@ import {
   isCredentialRevocationError,
   isTerminalRefreshError,
 } from '@/lib/oauth/refresh-error-codes'
+import { refreshOAuthToken } from '@/lib/oauth/refresh.server'
 import {
   getShopifyRefreshScope,
   refreshShopifyInstallation,
@@ -90,6 +94,7 @@ import {
   installationFilter,
   isSlackProvider,
 } from '@/lib/oauth/slack'
+import { slackBotCredentialVersion } from '@/lib/oauth/slack-bot-credential-version'
 import { getRecentTerminalError, markCredentialDead } from '@/lib/oauth/terminal-errors'
 import {
   ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -102,10 +107,6 @@ import {
   ORACLE_DATABASE_SERVICE_ACCOUNT_PROVIDER_ID,
   SLACK_CUSTOM_BOT_PROVIDER_ID,
 } from '@/lib/oauth/types'
-import {
-  loadSlackAppConfiguration,
-  slackBotCredentialVersion,
-} from '@/lib/slack-search/app-configuration'
 
 const logger = createLogger('OAuthCredentialService')
 const OAUTH_ACCESS_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000
@@ -314,9 +315,8 @@ export async function getServiceAccountToken(
   const filteredScopes = scopes.filter((s) => !GOOGLE_SERVICE_ACCOUNT_EXCLUDED_SCOPES.has(s))
 
   if (isGoogleWorkloadIdentitySecret(decrypted)) {
-    const { resolveGoogleWorkloadIdentityToken } = await import(
-      '@/lib/credentials/google-workload-identity.server'
-    )
+    const { resolveGoogleWorkloadIdentityToken } =
+      await import('@/lib/credentials/google-workload-identity.server')
     return waitWithAbort(
       resolveGoogleWorkloadIdentityToken({
         credentialId,
@@ -331,7 +331,7 @@ export async function getServiceAccountToken(
     )
   }
 
-  const keyData = JSON.parse(decrypted) as {
+  const keyData = parseSecretJson(decrypted) as {
     client_email: string
     private_key: string
     token_uri?: string
@@ -483,12 +483,18 @@ export async function getSlackBotCredential(
     return null
   }
 
-  const { decrypted } = await decryptSecret(row.encryptedServiceAccountKey)
-  const blob = JSON.parse(decrypted) as Partial<SlackBotCredentialSecrets>
+  const blob = (await decryptSecretJson(
+    row.encryptedServiceAccountKey
+  )) as Partial<SlackBotCredentialSecrets>
   if (!blob.botToken) {
     return null
   }
-  const appConfiguration = row.slackAppId ? await loadSlackAppConfiguration(row.slackAppId) : null
+  /** Only a bot on a Slack app configured by an enterprise feature needs it, so load it then. */
+  const appConfiguration = row.slackAppId
+    ? await (
+        await import('@/ee/slack-search/lib/app-configuration')
+      ).loadSlackAppConfiguration(row.slackAppId)
+    : null
   if (row.slackAppId && !appConfiguration)
     throw new Error('Slack credential references a missing app configuration')
   const signingSecret = appConfiguration ? appConfiguration.signingSecret : blob.signingSecret
@@ -526,12 +532,11 @@ interface AtlassianServiceAccountClientSecret extends AtlassianServiceAccountSec
 }
 
 type AtlassianServiceAccountSecret =
-  | AtlassianServiceAccountTokenSecret
-  | AtlassianServiceAccountClientSecret
+  AtlassianServiceAccountTokenSecret | AtlassianServiceAccountClientSecret
 
 function parseAtlassianServiceAccountSecret(decrypted: string): AtlassianServiceAccountSecret {
   const malformed = new Error('Stored Atlassian service account secret is malformed')
-  const parsed: unknown = JSON.parse(decrypted)
+  const parsed = parseSecretJson(decrypted)
   if (
     !isRecordLike(parsed) ||
     parsed.type !== ATLASSIAN_SERVICE_ACCOUNT_SECRET_TYPE ||
@@ -626,11 +631,7 @@ export interface ServiceAccountTokenResult {
    * OAuth credentials never carry it.
    */
   authStyle?:
-    | 'x-api-token'
-    | 'snowflake-workload-identity'
-    | 'snowflake-key-pair'
-    | 'basic'
-    | 'bearer'
+    'x-api-token' | 'snowflake-workload-identity' | 'snowflake-key-pair' | 'basic' | 'bearer'
 }
 
 interface CachedClientCredentialToken {
@@ -925,7 +926,8 @@ function resolveClientCredentialAccountToken(
       }
     },
     options,
-    providerId === VANTA_SERVICE_ACCOUNT_PROVIDER_ID
+    providerId === VANTA_SERVICE_ACCOUNT_PROVIDER_ID ||
+      providerId === QUALYS_SERVICE_ACCOUNT_PROVIDER_ID
   )
 }
 
@@ -989,15 +991,13 @@ const SERVICE_ACCOUNT_TOKEN_RESOLVERS: Record<string, ServiceAccountTokenResolve
     accessToken: credentialId,
   }),
   [MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID]: async (credentialId, options) => {
-    const { resolveMicrosoftAppCredentialToken } = await import(
-      '@/lib/credentials/microsoft-app-service-account.server'
-    )
+    const { resolveMicrosoftAppCredentialToken } =
+      await import('@/lib/credentials/microsoft-app-service-account.server')
     return resolveMicrosoftAppCredentialToken(credentialId, options.service, options.signal)
   },
   [DATABRICKS_SERVICE_ACCOUNT_PROVIDER_ID]: async (credentialId, options) => {
-    const { resolveDatabricksCredentialToken } = await import(
-      '@/lib/credentials/databricks-service-account.server'
-    )
+    const { resolveDatabricksCredentialToken } =
+      await import('@/lib/credentials/databricks-service-account.server')
     return resolveDatabricksCredentialToken(credentialId, options.signal)
   },
   [ORACLE_DATABASE_SERVICE_ACCOUNT_PROVIDER_ID]: async (credentialId) => ({
@@ -1037,8 +1037,9 @@ const SERVICE_ACCOUNT_TOKEN_RESOLVERS: Record<string, ServiceAccountTokenResolve
     ) {
       throw new Error('GitHub installation credential is unavailable')
     }
-    const { decrypted } = await decryptSecret(row.encryptedServiceAccountKey)
-    const binding = parseGitHubInstallationBinding(JSON.parse(decrypted))
+    const binding = parseGitHubInstallationBinding(
+      await decryptSecretJson(row.encryptedServiceAccountKey)
+    )
     if (
       row.providerSubjectId !== binding.installationId ||
       row.providerTenantId !== binding.accountId
@@ -1110,9 +1111,8 @@ export async function resolveServiceAccountToken(
   options?: CredentialTokenResolutionOptions
 ): Promise<ServiceAccountTokenResult> {
   if (providerId === SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID) {
-    const { resolveSnowflakeCredentialToken } = await import(
-      '@/lib/credentials/snowflake-service-account.server'
-    )
+    const { resolveSnowflakeCredentialToken } =
+      await import('@/lib/credentials/snowflake-service-account.server')
     return resolveSnowflakeCredentialToken(credentialId)
   }
   if (providerId && isTokenServiceAccountProviderId(providerId)) {
@@ -1291,8 +1291,8 @@ function chainRowsFilter(accountId: string, slackTeamId: string | null) {
  * that no writer touched since `chainVersion` was read: a refresh that lost a race to a reconnect
  * (which may keep the same refresh token) or a newer rotation matches nothing and cannot mark the
  * live chain revoked. Leaves `updated_at` alone, so it stays the chain version. Recording again
- * restarts the re-probe window. The owner's reconnect email is queued in the same transaction,
- * except on a re-probe of a revocation already announced.
+ * restarts the re-probe window. The owner's reconnect email and the audit entries are written in
+ * the same transaction, except on a re-probe of a revocation already announced or audited.
  */
 async function recordRefreshRevocation(
   scope: { accountId: string; slackTeamId: string | null },
@@ -1307,6 +1307,7 @@ async function recordRefreshRevocation(
         id: account.id,
         refreshToken: account.refreshToken,
         notifiedHash: account.refreshRevokedNotifiedHash,
+        recordedHash: account.refreshRevokedTokenHash,
       })
       .from(account)
       .where(
@@ -1342,8 +1343,48 @@ async function recordRefreshRevocation(
       kind: 'account',
       ids: revoked.flatMap((row) => (row.notifiedHash === revokedTokenHash ? [] : [row.id])),
     })
+    await auditRefreshFailures(
+      tx,
+      revoked.flatMap((row) => (row.recordedHash === revokedTokenHash ? [] : [row.id]))
+    )
     return true
   })
+}
+
+/** Records, wherever a credential uses one of these accounts, that it now needs reconnecting. */
+async function auditRefreshFailures(tx: DbTransaction, accountIds: string[]): Promise<void> {
+  if (accountIds.length === 0) return
+  const affected = await tx
+    .select({
+      id: credential.id,
+      displayName: credential.displayName,
+      providerId: credential.providerId,
+      workspaceId: credential.workspaceId,
+      organizationId: credential.organizationId,
+    })
+    .from(credential)
+    .where(inArray(credential.accountId, accountIds))
+  for (const row of affected) {
+    await recordAuditOnce(
+      generateId(),
+      {
+        workspaceId: row.workspaceId,
+        actorId: null,
+        actorName: 'System',
+        detached: true,
+        action: AuditAction.CREDENTIAL_REFRESH_FAILED,
+        resourceType: AuditResourceType.CREDENTIAL,
+        resourceId: row.id,
+        resourceName: row.displayName,
+        description: `The provider refused to renew credential "${row.displayName}"`,
+        metadata: {
+          providerId: row.providerId,
+          ...(row.organizationId ? { organizationId: row.organizationId } : {}),
+        },
+      },
+      tx
+    )
+  }
 }
 
 /**
@@ -1772,9 +1813,10 @@ async function performCoalescedRefresh({
               }
               quickBooksClientConfig = await decryptQuickBooksOAuthClientConfig(oauthConfig)
             }
-            const result = quickBooksClientConfig
-              ? await refreshOAuthToken(providerId, refreshTokenToUse, quickBooksClientConfig)
-              : await refreshOAuthToken(providerId, refreshTokenToUse)
+            const result = await refreshOAuthToken(providerId, refreshTokenToUse, {
+              clientOverride: quickBooksClientConfig,
+              providerAccountId,
+            })
 
             if (!result.ok) {
               const { errorCode } = result

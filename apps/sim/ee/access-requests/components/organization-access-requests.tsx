@@ -153,7 +153,7 @@ export function OrganizationAccessRequests({
               <SettingsResourceRow
                 key={request.id}
                 title={request.targetLabel}
-                description={`${request.requester.name || request.requester.email} · ${new Date(request.createdAt).toLocaleDateString()}`}
+                description={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${new Date(request.createdAt).toLocaleDateString()}`}
                 badge={
                   <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
                 }
@@ -171,7 +171,7 @@ export function OrganizationAccessRequests({
             >
               Previous
             </Chip>
-            <span className='text-[var(--text-muted)] text-sm'>Page {page + 1}</span>
+            <span className='text-sm text-[var(--text-muted)]'>Page {page + 1}</span>
             <Chip
               disabled={!requests.data?.hasMore || requests.isFetching}
               onClick={() => void setParams({ 'request-page': page + 1 })}

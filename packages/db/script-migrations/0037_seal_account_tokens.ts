@@ -1,24 +1,24 @@
 import { account } from '@sim/db/schema'
+import { MIGRATE_TIME_BUDGET_MS } from '@sim/db/script-migrations/sealing'
 import { type ScriptMigration, ScriptMigrationDeferred } from '@sim/db/script-migrations/types'
 import {
-  accountTokenSealingDisabledReason,
-  openText,
   readEncryptionKey,
+  readEncryptionKeyOrNull,
   sealedTextContext,
   sealText,
+  UNUSABLE_KEY_REASON,
 } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import { sealedKeyId, sealingKeyId } from '@sim/security/encryption'
-import { getPostgresCancellationReason } from '@sim/utils/errors'
+import { isPostgresBatchTimeout } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import type { Sql } from 'postgres'
 
 const logger = createLogger('AccountTokenSealing', { enabled: true, logLevel: 'INFO' })
 
 interface AccountTokenSealingOptions {
-  mode: 'seal' | 'unseal'
   /**
-   * The id the fleet logs at startup (`Account token sealing`). A pass refuses to start under any
+   * The id the fleet logs at startup (`Secret sealing`). A pass refuses to start under any
    * other `ENCRYPTION_KEY`, so it can never seal rows with a key the fleet cannot open. Optional
    * only for a dry run.
    */
@@ -28,6 +28,8 @@ interface AccountTokenSealingOptions {
   batchSize?: number
   /** Pause after each batch that rewrote rows, which keeps the backfill off the write path's latency. */
   pauseMs?: number
+  /** Stop, returning `done: false`, once a batch ends past this time (epoch ms). */
+  deadline?: number
 }
 
 interface AccountTokenSealingResult {
@@ -37,6 +39,8 @@ interface AccountTokenSealingResult {
   updated: number
   /** Rows left untouched because a token is sealed under another key. */
   foreignKey: number
+  /** Whether the pass reached the end of the table (false: it stopped at its deadline; rerun it). */
+  done: boolean
 }
 
 interface StoredTokens {
@@ -49,21 +53,21 @@ const ACCESS_TOKEN_CONTEXT = sealedTextContext(account.accessToken)
 const REFRESH_TOKEN_CONTEXT = sealedTextContext(account.refreshToken)
 
 /**
- * Rewrites `account.access_token` and `account.refresh_token` into the sealed form (`seal`) or back
- * to plaintext (`unseal`, the rollback). Idempotent and resumable: a value already in the target
- * form is skipped, so a rerun only finishes what an interrupted run left. Each row is rewritten only
- * while it still holds the value this pass read, so a refresh that rotates the chain concurrently
- * wins, and `updated_at` is left alone because the refresh path reads it as the chain version. Rows
- * sealed under another key are skipped and counted rather than failing the pass.
+ * Seals `account.access_token` and `account.refresh_token` values stored before writes were sealed.
+ * Idempotent and resumable: a value already sealed is skipped, so a rerun only finishes what an
+ * interrupted run left. Each row is rewritten only while it still holds the value this pass read,
+ * so a refresh that rotates the chain concurrently wins, and `updated_at` is left alone because
+ * the refresh path reads it as the chain version. Rows sealed under another key are skipped and
+ * counted rather than failing the pass.
  */
 export async function sealAccountTokens(
   sql: Sql,
   {
-    mode,
     expectedKeyId,
     dryRun = false,
     batchSize = 200,
     pauseMs = 100,
+    deadline,
   }: AccountTokenSealingOptions
 ): Promise<AccountTokenSealingResult> {
   const keyId = sealingKeyId(readEncryptionKey())
@@ -77,13 +81,14 @@ export async function sealAccountTokens(
     return sealedUnder !== null && sealedUnder !== keyId
   }
   const convert = (value: string | null, context: string) =>
-    value === null ? null : mode === 'seal' ? sealText(value, context) : openText(value, context)
+    value === null ? null : sealText(value, context)
   const result: AccountTokenSealingResult = {
     keyId,
     scanned: 0,
     pending: 0,
     updated: 0,
     foreignKey: 0,
+    done: false,
   }
   let afterId = ''
 
@@ -93,7 +98,10 @@ export async function sealAccountTokens(
       WHERE id > ${afterId} AND (access_token IS NOT NULL OR refresh_token IS NOT NULL)
       ORDER BY id LIMIT ${batchSize}
     `
-    if (rows.length === 0) break
+    if (rows.length === 0) {
+      result.done = true
+      break
+    }
     afterId = rows[rows.length - 1].id
     result.scanned += rows.length
 
@@ -136,8 +144,9 @@ export async function sealAccountTokens(
       result.updated += updated.length
     }
 
-    logger.info('Account token batch processed', { mode, dryRun, afterId, ...result })
+    logger.info('Account token batch processed', { dryRun, afterId, ...result })
     if (pauseMs > 0 && changes.length > 0 && !dryRun) await sleep(pauseMs)
+    if (deadline !== undefined && Date.now() >= deadline) break
   }
 
   return result
@@ -153,26 +162,17 @@ const SEALED_READER_RELEASE_MIGRATION = '0036_archive_legacy_scheduled_jobs'
 const SEALED_READER_ROLLOUT_GRACE = '1 hour'
 
 /**
- * The lock and statement timeouts a batch sets on itself; either leaves the rest for the next run.
- * An operator's cancel (`user_cancel`) is not one of them, so it fails the run visibly.
- */
-const BATCH_TIMEOUTS = new Set(['lock_timeout', 'statement_timeout'])
-
-/**
  * Seals the account tokens stored before this deployment sealed its writes, during `migrate`.
- * Defers, leaving itself unrecorded, while writes would still store plaintext (sealing opted out,
- * or no usable `ENCRYPTION_KEY` on the migrations container), so it runs once an operator enables
- * sealing. Also defers within the rollout grace after an upgrade from a release that cannot read
- * sealed tokens, and when a batch times out on a lock: an unfinished pass resumes on the next run,
- * which is safer than failing the deploy over a backfill that reads never need.
+ * Defers, leaving itself unrecorded, while the migrations container has no usable
+ * `ENCRYPTION_KEY`, so it runs once an operator gives it one. Also defers within the rollout grace
+ * after an upgrade from a release that cannot read sealed tokens, when a batch times out on a
+ * lock, and once it has spent its time budget: the next run skips rows already sealed, which is
+ * safer than failing or holding up the deploy over a backfill that reads never need.
  */
 export const sealAccountTokensMigration: ScriptMigration = {
   name: '0037_seal_account_tokens',
   async up(sql) {
-    const disabledReason = accountTokenSealingDisabledReason()
-    if (disabledReason) {
-      throw new ScriptMigrationDeferred(`account token writes are unsealed: ${disabledReason}`)
-    }
+    if (!readEncryptionKeyOrNull()) throw new ScriptMigrationDeferred(UNUSABLE_KEY_REASON)
     const [marker] = await sql<{ recent: boolean }[]>`
       SELECT applied_at > now() - ${SEALED_READER_ROLLOUT_GRACE}::interval AS recent
       FROM script_migrations WHERE name = ${SEALED_READER_RELEASE_MIGRATION}
@@ -184,17 +184,21 @@ export const sealAccountTokensMigration: ScriptMigration = {
     }
     try {
       const result = await sealAccountTokens(sql, {
-        mode: 'seal',
         expectedKeyId: sealingKeyId(readEncryptionKey()),
+        deadline: Date.now() + MIGRATE_TIME_BUDGET_MS,
       })
       if (result.foreignKey > 0) {
         logger.warn('Account tokens sealed under another key were left as they are', result)
       }
+      if (!result.done) {
+        throw new ScriptMigrationDeferred(
+          'sealing account tokens reached its time budget; the next run continues'
+        )
+      }
       logger.info('Account token backfill finished', result)
     } catch (error) {
-      const reason = getPostgresCancellationReason(error)
-      if (!reason || !BATCH_TIMEOUTS.has(reason)) throw error
-      throw new ScriptMigrationDeferred(`an account token batch hit its ${reason}`)
+      if (!isPostgresBatchTimeout(error)) throw error
+      throw new ScriptMigrationDeferred('an account token batch hit its lock or statement timeout')
     }
   },
 }

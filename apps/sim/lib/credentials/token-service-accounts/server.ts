@@ -1,4 +1,5 @@
 import { isRecordLike } from '@sim/utils/object'
+import { parseSecretJson } from '@/lib/core/security/encryption'
 import type { ServiceAccountPrincipal } from '@/lib/credentials/principal'
 import {
   AFFINITY_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -14,6 +15,7 @@ import {
   ASHBY_SERVICE_ACCOUNT_PROVIDER_ID,
   ATTIO_SERVICE_ACCOUNT_PROVIDER_ID,
   AZURE_DEVOPS_SERVICE_ACCOUNT_PROVIDER_ID,
+  BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID,
   BITBUCKET_SERVICE_ACCOUNT_PROVIDER_ID,
   BREX_SERVICE_ACCOUNT_PROVIDER_ID,
   BRIGHTDATA_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -38,6 +40,7 @@ import {
   DEVIN_SERVICE_ACCOUNT_PROVIDER_ID,
   DISCORD_SERVICE_ACCOUNT_PROVIDER_ID,
   DUB_SERVICE_ACCOUNT_PROVIDER_ID,
+  DUO_SERVICE_ACCOUNT_PROVIDER_ID,
   DYNATRACE_SERVICE_ACCOUNT_PROVIDER_ID,
   ELEVENLABS_SERVICE_ACCOUNT_PROVIDER_ID,
   EMAILBISON_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -47,6 +50,7 @@ import {
   FIREFLIES_SERVICE_ACCOUNT_PROVIDER_ID,
   FLINT_SERVICE_ACCOUNT_PROVIDER_ID,
   FLOW_SERVICE_ACCOUNT_PROVIDER_ID,
+  FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID,
   GAMMA_SERVICE_ACCOUNT_PROVIDER_ID,
   GAUGE_SERVICE_ACCOUNT_PROVIDER_ID,
   GITHUB_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -64,8 +68,10 @@ import {
   INFISICAL_SERVICE_ACCOUNT_PROVIDER_ID,
   INSTANTLY_SERVICE_ACCOUNT_PROVIDER_ID,
   INTERCOM_SERVICE_ACCOUNT_PROVIDER_ID,
+  IRU_SERVICE_ACCOUNT_PROVIDER_ID,
   isTokenServiceAccountProviderId,
   JOTFORM_SERVICE_ACCOUNT_PROVIDER_ID,
+  JUMPCLOUD_SERVICE_ACCOUNT_PROVIDER_ID,
   JUPYTER_SERVICE_ACCOUNT_PROVIDER_ID,
   KALSHI_SERVICE_ACCOUNT_PROVIDER_ID,
   LANGSMITH_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -143,6 +149,7 @@ import { validateCalcomServiceAccount } from '@/lib/credentials/token-service-ac
 import { validateClaudePlatformServiceAccount } from '@/lib/credentials/token-service-accounts/validators/claude-platform'
 import { validateClickupServiceAccount } from '@/lib/credentials/token-service-accounts/validators/clickup'
 import { validateCodaServiceAccount } from '@/lib/credentials/token-service-accounts/validators/coda'
+import { validateDuoServiceAccount } from '@/lib/credentials/token-service-accounts/validators/duo'
 import { validateFlowServiceAccount } from '@/lib/credentials/token-service-accounts/validators/flow'
 import { validateGaugeServiceAccount } from '@/lib/credentials/token-service-accounts/validators/gauge'
 import { validateHarmonicServiceAccount } from '@/lib/credentials/token-service-accounts/validators/harmonic'
@@ -165,6 +172,7 @@ import {
   validateApolloServiceAccount,
   validateAshbyServiceAccount,
   validateAzureDevOpsServiceAccount,
+  validateBambooHRServiceAccount,
   validateBitbucketServiceAccount,
   validateBrexServiceAccount,
   validateBrightDataServiceAccount,
@@ -192,6 +200,7 @@ import {
   validateFathomServiceAccount,
   validateFirefliesServiceAccount,
   validateFlintServiceAccount,
+  validateFreshserviceServiceAccount,
   validateGammaServiceAccount,
   validateGitHubServiceAccount,
   validateGitLabServiceAccount,
@@ -205,7 +214,9 @@ import {
   validateInfisicalServiceAccount,
   validateInstantlyServiceAccount,
   validateIntercomServiceAccount,
+  validateIruServiceAccount,
   validateJotformServiceAccount,
+  validateJumpCloudServiceAccount,
   validateJupyterServiceAccount,
   validateKalshiServiceAccount,
   validateLangsmithServiceAccount,
@@ -354,6 +365,8 @@ const TOKEN_SERVICE_ACCOUNT_VALIDATORS: Record<
   [QUIVER_SERVICE_ACCOUNT_PROVIDER_ID]: validateQuiverServiceAccount,
   [PULSE_SERVICE_ACCOUNT_PROVIDER_ID]: validatePulseServiceAccount,
   [INTERCOM_SERVICE_ACCOUNT_PROVIDER_ID]: validateIntercomServiceAccount,
+  [FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID]: validateFreshserviceServiceAccount,
+  [BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID]: validateBambooHRServiceAccount,
   [FIREFLIES_SERVICE_ACCOUNT_PROVIDER_ID]: validateFirefliesServiceAccount,
   [EXTEND_SERVICE_ACCOUNT_PROVIDER_ID]: validateExtendServiceAccount,
   [DUB_SERVICE_ACCOUNT_PROVIDER_ID]: validateDubServiceAccount,
@@ -429,7 +442,9 @@ const TOKEN_SERVICE_ACCOUNT_VALIDATORS: Record<
   [GRAIN_SERVICE_ACCOUNT_PROVIDER_ID]: validateGrainServiceAccount,
   [GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID]: validateGranolaServiceAccount,
   [INFISICAL_SERVICE_ACCOUNT_PROVIDER_ID]: validateInfisicalServiceAccount,
+  [IRU_SERVICE_ACCOUNT_PROVIDER_ID]: validateIruServiceAccount,
   [JOTFORM_SERVICE_ACCOUNT_PROVIDER_ID]: validateJotformServiceAccount,
+  [JUMPCLOUD_SERVICE_ACCOUNT_PROVIDER_ID]: validateJumpCloudServiceAccount,
   [JUPYTER_SERVICE_ACCOUNT_PROVIDER_ID]: validateJupyterServiceAccount,
   [KALSHI_SERVICE_ACCOUNT_PROVIDER_ID]: validateKalshiServiceAccount,
   [LEMLIST_SERVICE_ACCOUNT_PROVIDER_ID]: validateLemlistServiceAccount,
@@ -446,6 +461,7 @@ const TOKEN_SERVICE_ACCOUNT_VALIDATORS: Record<
   [ROOTLY_SERVICE_ACCOUNT_PROVIDER_ID]: validateRootlyServiceAccount,
   [SENTRY_SERVICE_ACCOUNT_PROVIDER_ID]: validateSentryServiceAccount,
   [SERVICENOW_SERVICE_ACCOUNT_PROVIDER_ID]: validateServiceNowServiceAccount,
+  [DUO_SERVICE_ACCOUNT_PROVIDER_ID]: validateDuoServiceAccount,
   [SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID]: validateSplunkServiceAccount,
   [STRIPE_SERVICE_ACCOUNT_PROVIDER_ID]: validateStripeServiceAccount,
   [SUPABASE_SERVICE_ACCOUNT_PROVIDER_ID]: validateSupabaseServiceAccount,
@@ -550,7 +566,7 @@ export function parseTokenServiceAccountSecret(
   expectedProviderId: string
 ): TokenServiceAccountSecretBlob | TokenServiceAccountClientCredentialBlob {
   const malformed = new Error('Stored token service-account secret is malformed')
-  const parsed: unknown = JSON.parse(decrypted)
+  const parsed = parseSecretJson(decrypted)
   if (
     !isRecordLike(parsed) ||
     parsed.type !== TOKEN_SERVICE_ACCOUNT_SECRET_TYPE ||

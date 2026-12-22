@@ -283,10 +283,10 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
        * An organization mutation lock was tried here and removed: it bought
        * nothing the row lock does not already provide, could not cover a null
        * policy organization at all, and cost three real problems. A lock-order
-       * inversion against invitation acceptance (which takes the workspace row
-       * before the organization lock), a 5s timeout overwriting this
-       * transaction's 10s one, and an organization-wide lock held across the
-       * whole content copy.
+       * inversion if taken while holding this row (invitation acceptance takes
+       * the organization lock before the workspace row), a 5s timeout
+       * overwriting this transaction's 10s one, and an organization-wide lock
+       * held across the whole content copy.
        */
       .for('no key update')
       .limit(1)
@@ -527,6 +527,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
           /** Actorless: a fork's starter graph is seeded by the platform, not authored. */
           workspaceId: null,
           subjectUserId: null,
+          subjectHoldsGrants: false,
         },
         tx
       )

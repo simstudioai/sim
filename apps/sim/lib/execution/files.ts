@@ -97,10 +97,12 @@ async function resolveStoredFileReference(
     !record ||
     record.deletedAt ||
     record.workspaceId !== executionContext.workspaceId ||
-    extractWorkspaceIdFromStorageKey(record.key) !== executionContext.workspaceId ||
     (record.context !== 'workspace' &&
       record.context !== 'mothership' &&
-      record.context !== 'execution')
+      record.context !== 'execution') ||
+    /** A workspace file keeps its key when it moves; a run's own file is addressed by its key. */
+    (record.context === 'execution' &&
+      extractWorkspaceIdFromStorageKey(record.key) !== executionContext.workspaceId)
   ) {
     throw new Error(
       storedFileScope === 'workspace'
@@ -124,7 +126,8 @@ async function resolveStoredFileReference(
 }
 
 /**
- * Process a single file for workflow execution - handles base64 ('file' type) and URL downloads ('url' type)
+ * Process a single file for workflow execution - handles base64 ('file' type) and URL ('url' type)
+ * inputs. An internal file URL resolves as a stored reference; only external URLs are downloaded.
  */
 async function processExecutionFile(
   fileInput: unknown,
@@ -209,7 +212,7 @@ async function processExecutionFile(
   }
 
   if (file.type === 'url' && file.data) {
-    if (storedFileScope !== 'workspace' && isInternalFileUrl(file.data)) {
+    if (isInternalFileUrl(file.data)) {
       return resolveStoredFileReference(
         { key: parseInternalFileUrl(file.data).key },
         executionContext,
@@ -218,7 +221,7 @@ async function processExecutionFile(
     }
     const { downloadFileFromUrl } = await import('@/lib/uploads/utils/file.server')
     const buffer = await withResourceOutboundScope(executionContext, () =>
-      downloadFileFromUrl(file.data, { userId })
+      downloadFileFromUrl(file.data)
     )
 
     if (buffer.length > MAX_FILE_SIZE) {

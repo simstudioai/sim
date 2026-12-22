@@ -40,13 +40,13 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         {details.isPending && (
-          <p role='status' className='px-2 text-[var(--text-muted)] text-sm'>
+          <p role='status' className='px-2 text-sm text-[var(--text-muted)]'>
             Loading request...
           </p>
         )}
         {details.isError && (
           <ChipModalField type='custom' title='Failed to load request'>
-            <p className='text-[var(--text-muted)] text-sm'>{details.error.message}</p>
+            <p className='text-sm text-[var(--text-muted)]'>{details.error.message}</p>
             <Chip onClick={() => void details.refetch()}>Try again</Chip>
           </ChipModalField>
         )}
@@ -54,20 +54,21 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
           <>
             <div className='flex flex-wrap items-center gap-2 px-2'>
               <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
-              <span className='text-[var(--text-muted)] text-caption'>
+              <span className='text-caption text-[var(--text-muted)]'>
                 {new Date(request.createdAt).toLocaleDateString()}
+                {request.filedBy && ` · Filed by ${request.filedBy.name}`}
               </span>
             </div>
             {request.reason && (
               <ChipModalField type='custom' title='Reason'>
-                <p className='whitespace-pre-wrap break-words text-[var(--text-body)] text-sm'>
+                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-body)]'>
                   {request.reason}
                 </p>
               </ChipModalField>
             )}
             {request.decisionReason && (
               <ChipModalField type='custom' title='Response'>
-                <p className='whitespace-pre-wrap break-words text-[var(--text-body)] text-sm'>
+                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-body)]'>
                   {request.decisionReason}
                 </p>
               </ChipModalField>

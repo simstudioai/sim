@@ -1,12 +1,13 @@
 # values-azure.yaml
 #
 # When to use: Azure Kubernetes Service (AKS). Configures managed-csi /
-# managed-csi-premium storage, NGINX ingress, role-based node targeting,
+# managed-csi-premium storage, an Ingress, role-based node targeting,
 # and NVIDIA GPU node pool tolerations for Ollama.
 #
 # Prerequisites:
 #   - AKS cluster (Kubernetes 1.25+)
-#   - NGINX ingress controller installed
+#   - an Ingress controller for the chart's default `nginx` IngressClass
+#     (set `ingress.className` to use another)
 #   - cert-manager installed with a ClusterIssuer (issues the ingress TLS secret)
 #   - (optional) GPU node pool tainted with sku=gpu:NoSchedule for Ollama
 #
@@ -14,17 +15,18 @@
 #   # Examples are not in the chart package: fetch them at the chart's release tag.
 #   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-azure.yaml"
 #   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
-#     --namespace sim --create-namespace \
+#     --namespace simstudio --create-namespace \
 #     --values values-azure.yaml \
 #     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
 #     --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
+#     --set app.env.API_ENCRYPTION_KEY="$API_ENCRYPTION_KEY" \
 #     --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
 #     --set app.env.CRON_SECRET="$CRON_SECRET" \
 #     --set postgresql.auth.password="$POSTGRES_PASSWORD"
 #
-# The --set flags above pass secrets inline. For production keep them out of Helm: use
-# values-existing-secret.yaml (a pre-created Secret) or values-external-secrets.yaml
-# (External Secrets Operator, e.g. Azure Key Vault).
+# The --set flags above pass secrets inline. For production keep them out of Helm with a
+# pre-created Secret or the External Secrets Operator (e.g. Azure Key Vault); see
+# https://docs.sim.ai/platform/self-hosting/kubernetes#secret-stores
 
 # Global configuration
 global:
@@ -35,205 +37,120 @@ global:
 
 # Main application
 app:
-  enabled: true
   replicaCount: 2
 
   # Node selector for application pods
   # Uncomment and customize based on your AKS node labels:
   # nodeSelector:
   #   agentpool: "application"
-  
+
   resources:
     limits:
       memory: "4Gi"
     requests:
       memory: "2Gi"
       cpu: "500m"
-  
-  # Production URLs (REQUIRED - update with your actual domain names)
+
+  # BETTER_AUTH_SECRET, ENCRYPTION_KEY, API_ENCRYPTION_KEY, INTERNAL_API_SECRET and CRON_SECRET
+  # are REQUIRED: pass them with --set (see Install above) or a secret manager; the install
+  # fails while any is empty. Generate each with: openssl rand -hex 32.
   env:
+    # Production URLs (REQUIRED - update with your actual domain names)
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    # SOCKET_SERVER_URL is auto-detected (uses internal service http://sim-realtime:3002)
-    NEXT_PUBLIC_SOCKET_URL: "https://simstudio-ws.acme.com"  # Public WebSocket URL for browsers
-    
-    # Security settings (REQUIRED - pass with --set or an external secret manager;
-    # the install fails while any is empty). Generate using: openssl rand -hex 32
-    BETTER_AUTH_SECRET: ""
-    ENCRYPTION_KEY: ""
-    INTERNAL_API_SECRET: ""
-    CRON_SECRET: ""
-
-    # Optional: API Key Encryption (RECOMMENDED for production)
-    # Generate 64-character hex string using: openssl rand -hex 32
-    API_ENCRYPTION_KEY: ""  # Optional but recommended
-
-    NODE_ENV: "production"
-    NEXT_TELEMETRY_DISABLED: "1"
+    # Realtime is served on the app host under /socket.io, so NEXT_PUBLIC_SOCKET_URL stays unset.
 
     # Azure OpenAI / Azure Anthropic (Azure AI Foundry) — set to use server-side credentials.
     # With both endpoint and API key pairs set, the endpoint/key/version fields are hidden in the
     # Agent block UI so users just pick a model and run.
-    AZURE_OPENAI_ENDPOINT: ""                             # e.g. https://your-resource.openai.azure.com
-    AZURE_OPENAI_API_KEY: ""                              # Azure OpenAI API key
-    AZURE_OPENAI_API_VERSION: ""                          # e.g. 2024-07-01-preview
-    AZURE_ANTHROPIC_ENDPOINT: ""                          # Azure AI Foundry endpoint for Anthropic models
-    AZURE_ANTHROPIC_API_KEY: ""                           # Azure Anthropic API key
-    AZURE_ANTHROPIC_API_VERSION: ""                       # Azure Anthropic API version (e.g., 2023-06-01)
-    KB_OPENAI_MODEL_NAME: ""                              # Azure deployment name serving the KB embedding model (used only when AZURE_OPENAI_* is set)
-    WAND_OPENAI_MODEL_NAME: ""                            # Wand generation model deployment name
+    # AZURE_OPENAI_ENDPOINT: ""                           # e.g. https://your-resource.openai.azure.com
+    # AZURE_OPENAI_API_KEY: ""                            # Azure OpenAI API key
+    # AZURE_OPENAI_API_VERSION: ""                        # e.g. 2024-07-01-preview
+    # AZURE_ANTHROPIC_ENDPOINT: ""                        # Azure AI Foundry endpoint for Anthropic models
+    # AZURE_ANTHROPIC_API_KEY: ""                         # Azure Anthropic API key
+    # AZURE_ANTHROPIC_API_VERSION: ""                     # Azure Anthropic API version (e.g., 2023-06-01)
+    # KB_OPENAI_MODEL_NAME: ""                            # Azure deployment name serving the KB embedding model (used only when AZURE_OPENAI_* is set)
+    # WAND_OPENAI_MODEL_NAME: ""                          # Azure OpenAI deployment AI field generation runs on (default gpt-4o)
 
     # Azure Mistral OCR (optional — Azure-hosted document OCR for knowledge base processing)
-    OCR_AZURE_ENDPOINT: ""                                # Azure Mistral OCR service endpoint
-    OCR_AZURE_MODEL_NAME: ""                              # Azure Mistral OCR model name
-    OCR_AZURE_API_KEY: ""                                 # Azure Mistral OCR API key
+    # OCR_AZURE_ENDPOINT: ""                              # Azure Mistral OCR service endpoint
+    # OCR_AZURE_MODEL_NAME: ""                            # Azure Mistral OCR model name
+    # OCR_AZURE_API_KEY: ""                               # Azure Mistral OCR API key
 
     # Email — Azure Communication Services (recommended on Azure; alternative to Resend/SES/SMTP)
-    AZURE_ACS_CONNECTION_STRING: ""                       # Azure Communication Services connection string
+    # AZURE_ACS_CONNECTION_STRING: ""                     # Azure Communication Services connection string
 
     # Azure Blob Storage Configuration (RECOMMENDED for production)
-    # Create a storage account and containers in your Azure subscription
+    # Create a storage account and containers in your Azure subscription, and pass the
+    # account key with --set app.env.AZURE_ACCOUNT_KEY=... (or a secret manager).
     STORAGE_PROVIDER: "azure"
     AZURE_ACCOUNT_NAME: "simstudiostorageacct"           # Azure storage account name
-    AZURE_ACCOUNT_KEY: ""                                 # Storage account access key
     # Or use connection string instead of account name/key:
     # AZURE_CONNECTION_STRING: "DefaultEndpointsProtocol=https;AccountName=...;AccountKey=...;EndpointSuffix=core.windows.net"
     AZURE_STORAGE_CONTAINER_NAME: "workspace-files"       # Workspace files container
     AZURE_STORAGE_EXECUTION_FILES_CONTAINER_NAME: "execution-files"  # Workflow execution outputs
 
-# Realtime service
+# Realtime service. Safe to scale past 1 replica: Socket.IO bridges cross-pod events
+# through its Redis adapter. Sim requires Redis — the chart bundles it unless you set
+# redis.enabled=false and supply REDIS_URL yourself.
 realtime:
-  enabled: true
-  # Safe to scale past 1: Socket.IO bridges cross-pod events through its Redis
-  # adapter. Sim requires Redis — the chart bundles it unless you set
-  # redis.enabled=false and supply REDIS_URL yourself.
-  replicaCount: 1
-
   # Node selector for realtime pods
   # Uncomment and customize based on your AKS node labels:
   # nodeSelector:
   #   agentpool: "application"
-  
+
   resources:
     limits:
       memory: "4Gi"
     requests:
       memory: "1Gi"
-      cpu: "250m"
-  
-  env:
-    NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    NODE_ENV: "production"
-
-# Database migrations
-migrations:
-  enabled: true
 
 # PostgreSQL database
 postgresql:
-  enabled: true
-
   # Node selector for database pods
   # Uncomment and customize (recommended: memory-optimized VM sizes):
   # nodeSelector:
   #   agentpool: "database"
-  
-  # Database authentication (REQUIRED - set secure credentials)
+
   auth:
-    password: ""  # Set via --set flag or external secret manager
     database: simstudio
-  
-  # Resource allocation for production workloads
-  resources:
-    limits:
-      memory: "2Gi"
-    requests:
-      memory: "1Gi"
-      cpu: "500m"
-  
+
   # Persistent storage using Azure Managed Disk
   persistence:
-    enabled: true
     storageClass: "managed-csi"
-  # SSL/TLS configuration (requires cert-manager to be installed)
-  tls:
-    enabled: false  # Set to true if cert-manager is installed
-  # PostgreSQL performance tuning for Azure infrastructure
-  config:
-    maxConnections: 1000
-    sharedBuffers: "1280MB"
-    maxWalSize: "4GB"
-    minWalSize: "80MB"
 
-# Ollama AI models with GPU acceleration (Azure NC-series VMs)
-# Set ollama.enabled: false if you don't need local AI models
-ollama:
-  enabled: false
-  # GPU node targeting - uncomment and customize for GPU node pools
-  # Recommended: NC6s_v3 or NC12s_v3 VMs
-  # nodeSelector:
-  #   agentpool: "gpu"
-  
-  tolerations:
-    - key: "sku"
-      operator: "Equal"
-      value: "gpu"
-      effect: "NoSchedule"
-  
-  # GPU resource allocation for AI model serving
-  gpu:
-    enabled: true
-  resources:
-    limits:
-      memory: "8Gi"
-      nvidia.com/gpu: "1"
-    requests:
-      memory: "4Gi"
-      cpu: "1000m"
-  
-  # High-performance storage for AI models (use managed-csi-premium for GPU workloads)
-  persistence:
-    enabled: true
-    storageClass: "managed-csi-premium"
+# Ollama (local models) is off by default. To run it on an Azure NC-series GPU node pool
+# (e.g. NC6s_v3), set ollama.enabled and ollama.gpu.enabled; the default
+# ollama.tolerations already match a pool tainted sku=gpu:NoSchedule. Point
+# ollama.persistence.storageClass at managed-csi-premium for model storage.
 
 # Ingress configuration
 ingress:
   enabled: true
   annotations:
     # cert-manager issues the certificate into ingress.tls.secretName below —
-    # without this annotation (and cert-manager installed) nginx serves its
-    # self-signed fake certificate forever.
+    # without this annotation (and cert-manager installed) the TLS Secret is never
+    # created.
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
 
   # Main application
   app:
     host: simstudio.acme.com
-  # Realtime service
-  realtime:
-    host: simstudio-ws.acme.com
-    paths:
-      - path: /
-        pathType: Prefix
 
   # TLS configuration
   tls:
     enabled: true
     secretName: simstudio-tls-secret
 
-# Internal Ingress configuration
-ingressInternal:
-  enabled: false
-  className: azure-application-gateway
-
-  annotations:
-    appgw.ingress.kubernetes.io/use-private-ip: "true"
-
-  # Main application
-  app:
-    host: simstudio-internal.acme.local
-  # Realtime service
-  realtime:
-    host: simstudio-internal.acme.local
-  # TLS configuration
-  tls:
-    enabled: true
-    secretName: simstudio-internal-tls-secret
+# A private Ingress through Azure Application Gateway, alongside the public one:
+# ingressInternal:
+#   enabled: true
+#   className: azure-application-gateway
+#   annotations:
+#     appgw.ingress.kubernetes.io/use-private-ip: "true"
+#   app:
+#     host: simstudio-internal.acme.local
+#   realtime:
+#     host: simstudio-internal.acme.local
+#   tls:
+#     enabled: true
+#     secretName: simstudio-internal-tls-secret

@@ -4,8 +4,8 @@ import type {
   OneNoteGetPageContentResponse,
 } from '@/tools/microsoft_onenote/types'
 import {
-  ONENOTE_BASE_URL,
   ONENOTE_READ_RETRY,
+  oneNoteBaseUrl,
   oneNoteHeaders,
   oneNoteIdSegment,
 } from '@/tools/microsoft_onenote/utils'
@@ -51,7 +51,7 @@ export const getPageContentTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `${ONENOTE_BASE_URL}/pages/${oneNoteIdSegment(params.pageId, 'pageId')}/content${params.includeIds ? '?includeIDs=true' : ''}`,
+      `${oneNoteBaseUrl()}/pages/${oneNoteIdSegment(params.pageId, 'pageId')}/content${params.includeIds ? '?includeIDs=true' : ''}`,
     method: 'GET',
     headers: (params) => oneNoteHeaders(params.accessToken),
     retry: ONENOTE_READ_RETRY,

@@ -1,6 +1,7 @@
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
+import type { SpeechSession } from '@sim/speech-protocol'
 import type { MeetingCapture } from '@/main/meetings/recorder'
-import type { CaptureEvent, NoSpeechSession, SpeechSession } from '@/shared/meeting-capture'
+import type { CaptureEvent, NoSpeechSession } from '@/shared/meeting-capture'
 
 interface CaptureWindowDeps {
   onEvent(event: CaptureEvent): void
@@ -27,5 +28,7 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
     abort: () => void stop(),
     async flush() {},
     retry() {},
+    switchMicrophone() {},
+    updateKeyterms() {},
   }
 }

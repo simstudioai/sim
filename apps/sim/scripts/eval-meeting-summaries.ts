@@ -30,6 +30,8 @@ for (const fixture of fixtures) {
   let cost = 0
   try {
     const { gist, body } = await writeSummary(fixture.input, {
+      organizationId: 'eval',
+      payer: { billingEntity: { type: 'organization', id: 'eval' }, payerSubscription: null },
       signal: AbortSignal.timeout(240_000),
       onUsage: async (_call, response) => {
         cost += response.cost?.total ?? 0

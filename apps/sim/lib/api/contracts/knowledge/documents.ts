@@ -230,7 +230,6 @@ const updateDocumentBodySchema = z.object({
   characterCount: z.number().min(0).optional(),
   processingStatus: z.enum(['pending', 'processing', 'completed', 'failed']).optional(),
   processingError: z.string().optional(),
-  markFailedDueToTimeout: z.boolean().optional(),
   retryProcessing: z.boolean().optional(),
   tag1: documentTagValueSchema.optional(),
   tag2: documentTagValueSchema.optional(),
@@ -299,6 +298,11 @@ export const documentDataSchema = z
     characterCount: z.number(),
     processingStatus: z.enum(DOCUMENT_PROCESSING_STATUSES),
     processingOutcome: z.literal('skipped').nullable().default(null),
+    /**
+     * Still `pending` or `processing`, but past the windows in which its indexing could run, so
+     * nothing will move it. Absent from older servers.
+     */
+    processingStalled: z.boolean().optional(),
     /** When indexing was last dispatched to a worker, which precedes a worker starting it. */
     processingQueuedAt: nullableWireDateSchema.optional(),
     processingStartedAt: nullableWireDateSchema.optional(),
@@ -306,6 +310,8 @@ export const documentDataSchema = z
     processingError: z.string().nullable().optional(),
     enabled: z.boolean(),
     uploadedAt: wireDateSchema,
+    /** When the content was last returned to a person or an agent, at most once a day; null if not since tracking began. */
+    lastUsedAt: nullableWireDateSchema.optional(),
     tag1: documentTagFieldSchema,
     tag2: documentTagFieldSchema,
     tag3: documentTagFieldSchema,

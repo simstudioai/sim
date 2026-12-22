@@ -24,7 +24,7 @@ export const CredentialGroupBlock: BlockConfig = {
   - "Send Invite" sends one email. Use a loop when invitations should come from a dynamic list.
   - "Get Invite Link" issues a fresh seven-day bearer link without sending email. It invalidates the previous link for that email, so treat the output as a secret.
   `,
-  docsLink: 'https://docs.sim.ai/workflows/blocks/credential-group',
+  docsLink: 'https://docs.sim.ai/workflows/blocks/credential',
   bgColor: '#8B5CF6',
   icon: GridOffset,
   canvasPresentation: {

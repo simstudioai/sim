@@ -9,7 +9,6 @@ import type { InternalToolConfig } from '@/tools/types'
 type WhisperModelParams = {
   prompt?: string
   temperature?: number
-  responseFormat?: string
 }
 
 type WhisperSttParams = SttParams & WhisperModelParams
@@ -91,13 +90,6 @@ export const whisperSttTool: InternalToolConfig<WhisperSttParams, SttResponse> =
       description:
         'Sampling temperature between 0 and 1. Higher values make output more random, lower values more focused and deterministic.',
     },
-    responseFormat: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description:
-        'Output format for the transcription (e.g., "json", "text", "srt", "verbose_json", "vtt")',
-    },
   },
 
   operation: {
@@ -126,7 +118,6 @@ export const whisperSttTool: InternalToolConfig<WhisperSttParams, SttResponse> =
       translateToEnglish: params.translateToEnglish || false,
       prompt: params.prompt,
       temperature: params.temperature,
-      responseFormat: params.responseFormat,
     }),
   },
 
@@ -180,7 +171,6 @@ const whisperSttV2Params = {
   translateToEnglish: whisperSttTool.params.translateToEnglish,
   prompt: whisperSttTool.params.prompt,
   temperature: whisperSttTool.params.temperature,
-  responseFormat: whisperSttTool.params.responseFormat,
 } satisfies InternalToolConfig['params']
 
 export const whisperSttV2Tool: InternalToolConfig<WhisperSttV2Params, SttResponse> = {
@@ -201,7 +191,6 @@ export const whisperSttV2Tool: InternalToolConfig<WhisperSttV2Params, SttRespons
       translateToEnglish: params.translateToEnglish || false,
       prompt: params.prompt,
       temperature: params.temperature,
-      responseFormat: params.responseFormat,
     }),
   },
 }

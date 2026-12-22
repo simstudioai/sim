@@ -14,6 +14,7 @@ import {
 import {
   createSessionLifecycleCoordinator,
   decideStartRoute,
+  onSessionTokenChanged,
   probeSession,
   resolveStartRoute,
   tearDownSession,
@@ -38,6 +39,51 @@ function sessionWithResponse(status: number, body: unknown): Session {
     fetch: vi.fn(async () => new Response(JSON.stringify(body), { status })),
   } as unknown as Session
 }
+
+describe('onSessionTokenChanged', () => {
+  type CookieListener = (
+    event: unknown,
+    cookie: { name: string; value: string; domain?: string },
+    cause: string,
+    removed: boolean
+  ) => void
+
+  function watch() {
+    let listener: CookieListener = () => {}
+    const session = {
+      cookies: { on: (_name: string, fn: CookieListener) => (listener = fn) },
+    } as unknown as Session
+    const onChange = vi.fn()
+    onSessionTokenChanged(session, onChange)
+    const token = { name: '__Secure-better-auth.session_token', domain: 'sim.ai' }
+    return {
+      onChange,
+      // Electron reports a set as an overwrite removal, then the set.
+      set: (value: string) => {
+        listener({}, { ...token, value }, 'overwrite', true)
+        listener({}, { ...token, value }, 'explicit', false)
+      },
+      remove: (value: string) => listener({}, { ...token, value }, 'explicit', true),
+    }
+  }
+
+  it('ignores the same token re-sent with a later expiry', () => {
+    const cookies = watch()
+    cookies.set('token-a')
+    cookies.set('token-a')
+    cookies.set('token-a')
+    expect(cookies.onChange).toHaveBeenCalledOnce()
+  })
+
+  it('reports a rotated token, and a token set again after it was removed', () => {
+    const cookies = watch()
+    cookies.set('token-a')
+    cookies.set('token-b')
+    cookies.remove('token-b')
+    cookies.set('token-b')
+    expect(cookies.onChange).toHaveBeenCalledTimes(3)
+  })
+})
 
 describe('decideStartRoute', () => {
   it('falls back to /workspace for missing, unsafe, or auth-surface last routes', () => {
@@ -219,8 +265,7 @@ describe('createSessionLifecycleCoordinator', () => {
       [string, (...args: unknown[]) => unknown]
     >
     const navigation = windowEventCalls.find(([event]) => event === 'did-navigate-in-page')?.[1] as
-      | ((event: unknown, url: string) => void)
-      | undefined
+      ((event: unknown, url: string) => void) | undefined
     navigation?.({}, `${APP}/login?fromLogout=true`)
 
     await vi.waitFor(() => {

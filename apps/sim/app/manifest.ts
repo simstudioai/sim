@@ -4,9 +4,9 @@ import { WORKSPACES_PATH } from '@/lib/navigation/paths'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Sim — The AI Workspace | Build, Deploy & Manage AI Agents',
+    name: 'Sim',
     short_name: 'Sim',
-    description: `Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. Connect ${INTEGRATION_COUNT_LABEL} integrations and every major LLM.`,
+    description: `Sim translates company workflows into background agents. It automates the business processes best suited for AI agents. Connect ${INTEGRATION_COUNT_LABEL} integrations and every major LLM.`,
     start_url: '/',
     scope: '/',
     display: 'standalone',

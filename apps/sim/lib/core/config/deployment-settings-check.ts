@@ -1,4 +1,7 @@
-import { DEPLOYMENT_SETTINGS } from '@sim/deployment-config/deployment-settings'
+import {
+  DEPLOYMENT_SETTINGS,
+  isLengthCheckedSecret,
+} from '@sim/deployment-config/deployment-settings'
 import { createLogger } from '@sim/logger'
 import { isHexEncryptionKey } from '@sim/security/encryption'
 
@@ -6,7 +9,7 @@ const logger = createLogger('DeploymentSettings')
 
 /**
  * Problems with the secrets and keys the app reads, one message per setting: a required one
- * missing, an encryption key that is not 64 hex characters, or a required secret under 32
+ * missing, an encryption key that is not 64 hex characters, or a secret realtime reads under 32
  * characters (the length realtime enforces).
  * URLs and Redis are checked where they are parsed (the database URL may be role-specific).
  */
@@ -24,7 +27,7 @@ export function deploymentSettingProblems(values: Record<string, string | undefi
     if (setting.kind === 'hexKey' && !isHexEncryptionKey(value)) {
       problems.push(`${setting.key} must be 64 hex characters (openssl rand -hex 32)`)
     }
-    if (setting.kind === 'secret' && setting.required && value.length < 32) {
+    if (isLengthCheckedSecret(setting) && value.length < 32) {
       problems.push(`${setting.key} must be at least 32 characters (openssl rand -hex 32)`)
     }
   }

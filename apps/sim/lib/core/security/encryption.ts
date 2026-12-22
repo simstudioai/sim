@@ -1,17 +1,19 @@
 import { createLogger } from '@sim/logger'
-import { decrypt, encrypt, isHexEncryptionKey } from '@sim/security/encryption'
-import { toError } from '@sim/utils/errors'
+import {
+  decrypt,
+  encrypt,
+  isHexEncryptionKey,
+  SecretDecryptionError,
+  secretDecryptionReason,
+} from '@sim/security/encryption'
 import { randomInt } from '@sim/utils/random'
 import { env } from '@/lib/core/config/env'
 
 const logger = createLogger('Encryption')
 
-function getEncryptionKey(): Buffer {
+function readEncryptionKeyOrNull(): Buffer | null {
   const key = env.ENCRYPTION_KEY
-  if (!isHexEncryptionKey(key)) {
-    throw new Error('ENCRYPTION_KEY must be set to a 64-character hex string (32 bytes)')
-  }
-  return Buffer.from(key, 'hex')
+  return isHexEncryptionKey(key) ? Buffer.from(key, 'hex') : null
 }
 
 /**
@@ -20,25 +22,63 @@ function getEncryptionKey(): Buffer {
  * @returns A promise resolving to the encrypted value (`iv:ciphertext:authTag`) and the IV.
  */
 export async function encryptSecret(secret: string): Promise<{ encrypted: string; iv: string }> {
-  return encrypt(secret, getEncryptionKey())
+  const key = readEncryptionKeyOrNull()
+  if (!key) throw new Error('ENCRYPTION_KEY must be set to a 64-character hex string (32 bytes)')
+  return encrypt(secret, key)
 }
 
 /**
- * Decrypts a secret previously produced by {@link encryptSecret}. Logs and
- * rethrows on malformed input or tampered ciphertext.
+ * Decrypts a secret previously produced by {@link encryptSecret}. Any failure (unusable key,
+ * malformed value, wrong key, tampering) throws {@link SecretDecryptionError}, whose message is the
+ * same whatever the cause, so it is safe to show or store; the reason is logged unless
+ * `logFailure` is false.
  */
 export async function decryptSecret(
   encryptedValue: string,
   options: { logFailure?: boolean } = {}
 ): Promise<{ decrypted: string }> {
   try {
-    return await decrypt(encryptedValue, getEncryptionKey())
+    const key = readEncryptionKeyOrNull()
+    if (!key) throw new SecretDecryptionError('key-unavailable')
+    return await decrypt(encryptedValue, key)
   } catch (error) {
-    if (options.logFailure !== false) {
-      logger.error('Decryption error:', { error: toError(error).message })
-    }
+    if (options.logFailure !== false) logDecryptionFailure(error)
     throw error
   }
+}
+
+/**
+ * Decrypts a secret stored as JSON text. A value that is not JSON fails like any other unreadable
+ * secret, so the error never quotes it (`JSON.parse` puts the start of its input in its message).
+ */
+export async function decryptSecretJson(
+  encryptedValue: string,
+  options: { logFailure?: boolean } = {}
+): Promise<unknown> {
+  const { decrypted } = await decryptSecret(encryptedValue, options)
+  return parseSecretJson(decrypted, options)
+}
+
+/**
+ * Parses an already-decrypted secret's JSON text, for callers that also need the text itself.
+ * Non-JSON throws {@link SecretDecryptionError} (`malformed`), never `JSON.parse`'s error, which
+ * quotes the start of its input.
+ */
+export function parseSecretJson(
+  decrypted: string,
+  options: { logFailure?: boolean } = {}
+): unknown {
+  try {
+    return JSON.parse(decrypted)
+  } catch {
+    const error = new SecretDecryptionError('malformed')
+    if (options.logFailure !== false) logDecryptionFailure(error)
+    throw error
+  }
+}
+
+function logDecryptionFailure(error: unknown): void {
+  logger.error('Secret decryption failed', { reason: secretDecryptionReason(error) })
 }
 
 /**

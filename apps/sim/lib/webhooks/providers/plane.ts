@@ -109,6 +109,11 @@ const verifyPlaneSignature = createHmacVerifier({
     safeCompare(hmacSha256Hex(rawBody, secret), signature),
 })
 
+/** Whether Sim registers the webhook through the Plane API; otherwise the user sets it up in Plane. */
+function registersAutomatically(config: Readonly<Record<string, unknown>>): boolean {
+  return isProviderConfigFlagEnabled(config.autoRegister)
+}
+
 export const planeHandler: WebhookProviderHandler = {
   verifyAuth(ctx) {
     let providerConfig = ctx.providerConfig
@@ -192,9 +197,11 @@ export const planeHandler: WebhookProviderHandler = {
     }
   },
 
+  createsSubscription: registersAutomatically,
+
   async createSubscription(ctx) {
     const config = getProviderConfig(ctx.webhook)
-    if (!isProviderConfigFlagEnabled(config.autoRegister)) return undefined
+    if (!registersAutomatically(config)) return undefined
     const { PLANE_TRIGGER_EVENTS } = await import('@/triggers/plane/utils')
     const event =
       typeof config.triggerId === 'string' ? PLANE_TRIGGER_EVENTS[config.triggerId] : undefined
@@ -294,7 +301,7 @@ export const planeHandler: WebhookProviderHandler = {
 
   async activateSubscription(ctx) {
     const config = getProviderConfig(ctx.webhook)
-    if (!isProviderConfigFlagEnabled(config.autoRegister)) return
+    if (!registersAutomatically(config)) return
     if (
       typeof config.externalId !== 'string' ||
       !config.externalId ||
@@ -313,7 +320,7 @@ export const planeHandler: WebhookProviderHandler = {
 
   async deleteSubscription(ctx) {
     const config = getProviderConfig(ctx.webhook)
-    if (!isProviderConfigFlagEnabled(config.autoRegister)) return
+    if (!registersAutomatically(config)) return
     try {
       if (typeof config.externalId !== 'string' || !config.externalId) {
         if (ctx.strict) throw new Error('Plane webhook ID is missing during cleanup')

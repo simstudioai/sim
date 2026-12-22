@@ -3,9 +3,9 @@ import { findCause } from '@sim/utils/errors'
 import { queue, task } from '@trigger.dev/sdk'
 import { env, envNumber } from '@/lib/core/config/env'
 import {
+  backgroundRetryAttemptCeiling,
   type BackgroundRetryDecision,
   type BackgroundRetryPolicy,
-  backgroundRetryAttemptCeiling,
   getBackgroundRetryDecision,
   getDatabaseRetryAt,
 } from '@/lib/core/errors/background-retry'
@@ -255,7 +255,10 @@ export async function runDocumentProcessing(
       })
       return {
         success: false,
-        outcome: 'provider_request_rejected' as const,
+        outcome:
+          ocrRejection.code === 'ocr_credentials_rejected'
+            ? ('customer_configuration' as const)
+            : ('provider_request_rejected' as const),
         documentId,
         filename: docData.filename,
         code: ocrRejection.code,

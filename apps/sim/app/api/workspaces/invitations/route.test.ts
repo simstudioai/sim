@@ -90,8 +90,7 @@ import { UPGRADE_TO_INVITE_REASON } from '@/lib/workspaces/policy-constants'
 import { POST } from '@/app/api/workspaces/invitations/batch/route'
 import { GET } from '@/app/api/workspaces/invitations/route'
 
-const { mockListAccessibleWorkspaceRowsForUser } = workspacesUtilsMockFns
-mockListAccessibleWorkspaceRowsForUser.mockResolvedValue([])
+const { mockListAdministeredWorkspaceIds } = workspacesUtilsMockFns
 const { mockGetWorkspaceInvitePolicy, mockGetInvitePlanCategoryForUser } = workspacesPolicyMockFns
 const {
   mockCreatePendingInvitation,
@@ -116,12 +115,8 @@ describe('GET /api/workspaces/invitations', () => {
 
   beforeEach(() => {
     mockGetSession.mockResolvedValue({ user: { id: 'user-1' } })
-    mockListAccessibleWorkspaceRowsForUser.mockResolvedValue([
-      { workspace: { id: 'ws-managed' }, permissionType: 'admin', viaOrgAdmin: false },
-      /** An org admin: the row reader promotes these to `admin` before the route sees them. */
-      { workspace: { id: 'ws-org-admin' }, permissionType: 'admin', viaOrgAdmin: true },
-      { workspace: { id: 'ws-read-only' }, permissionType: 'read', viaOrgAdmin: false },
-    ])
+    /** Explicit admins and org admins alike; which ones is proven in `accessible.integration.ts`. */
+    mockListAdministeredWorkspaceIds.mockResolvedValue(new Set(['ws-managed', 'ws-org-admin']))
     mockListInvitationsForWorkspaces.mockResolvedValue([
       invitation('ws-managed'),
       invitation('ws-org-admin'),
@@ -283,7 +278,8 @@ describe('POST /api/workspaces/invitations/batch', () => {
       workspaceMode: 'organization',
       billedAccountUserId: 'owner-1',
     })
-    mockGetWorkspaceInvitePolicy.mockResolvedValueOnce({
+    /** Read at preparation and again under lock, where every invitation is rechecked. */
+    mockGetWorkspaceInvitePolicy.mockResolvedValue({
       allowed: true,
       reason: null,
       requiresSeat: true,

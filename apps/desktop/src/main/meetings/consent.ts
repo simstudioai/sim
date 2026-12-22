@@ -9,7 +9,8 @@ const CANCEL = 2
 /** Reminds the person to tell the others; whether they chose to continue. */
 export async function askConsent(
   signal: AbortSignal,
-  organization: string | null
+  organization: string | null,
+  keepsAudio: boolean
 ): Promise<boolean> {
   const { response } = await showShellDialog({
     title: CONSENT.title,
@@ -24,7 +25,7 @@ export async function askConsent(
     staysOpen: {
       button: COPY,
       pressedLabel: 'Copied',
-      onPress: () => clipboard.writeText(CONSENT.notice),
+      onPress: () => clipboard.writeText(CONSENT.notice(keepsAudio)),
     },
     signal,
   })

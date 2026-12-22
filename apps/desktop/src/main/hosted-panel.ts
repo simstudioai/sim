@@ -1,4 +1,4 @@
-import type { Rectangle } from 'electron'
+import type { Event, Rectangle } from 'electron'
 import { BrowserWindow, nativeTheme } from 'electron'
 import { attachContextMenu, type ContextMenuDeps } from '@/main/context-menu'
 import { classifyLoadError } from '@/main/load-health'
@@ -25,6 +25,11 @@ interface HostedPanelOptions {
   onReady: (panel: BrowserWindow) => void
   onClosed: () => void
   onLoadFailed: () => void
+  /**
+   * Decides about leaving a page that holds unsent edits, which `event.preventDefault()` lets go.
+   * Without it, the person is asked.
+   */
+  onUnsavedLeave?: (panel: BrowserWindow, event: Event) => void
 }
 
 /** A panel that floats above every other app and hosts a page of Sim's, once it is told which. */
@@ -60,7 +65,8 @@ export function createHostedPanel(
   // A crashed page cannot recover in place; the next use builds a fresh window instead.
   panel.webContents.on('render-process-gone', () => panel.destroy())
   panel.webContents.on('will-prevent-unload', (event) => {
-    handleWillPreventUnload(panel, event, host.windowPolicy.isExitCommitted())
+    if (options.onUnsavedLeave) options.onUnsavedLeave(panel, event)
+    else handleWillPreventUnload(panel, event, host.windowPolicy.isExitCommitted())
   })
   attachWindowOpenPolicy(panel.webContents, host.windowPolicy)
   attachContextMenu(panel.webContents, host.contextMenu)

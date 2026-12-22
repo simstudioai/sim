@@ -1,6 +1,5 @@
 import {
   type EnvCapabilityValues,
-  getRedisConfigurationError,
   hasEnvCapabilityValue,
 } from '@sim/deployment-config/env-capabilities'
 import {
@@ -15,19 +14,14 @@ import {
 } from './capability-status'
 import { REQUIRED_APP_KEYS } from './checks'
 import { type ConfigurationSource, discoverConfigurationSources } from './configuration-sources'
-import { isPlaceholder, isUsableSecret, SECRET_KEYS, URL_KEYS } from './env-files'
+import { type SettingValueProblem, settingValueProblem } from './env-files'
 import { glyph, theme } from './theme'
 
 type FeatureStatus = EnvCapabilityFeatureStatuses[keyof EnvCapabilityFeatureStatuses]
 
 interface CoreConfigurationIssue {
   key: (typeof REQUIRED_APP_KEYS)[number]
-  reason:
-    | 'missing'
-    | 'placeholder'
-    | 'invalid secret'
-    | 'invalid URL'
-    | 'invalid Redis configuration'
+  reason: 'missing' | SettingValueProblem['reason']
   detail?: string
 }
 
@@ -42,7 +36,6 @@ export interface SetupStatusReport {
   failed: boolean
 }
 
-const GENERATED_KEYS = new Set<string>(SECRET_KEYS)
 const FEATURE_ORDER: readonly SetupStatusFeatureId[] = SETUP_FEATURES.flatMap((feature) =>
   feature.id === 'chat' || feature.id === 'integration' ? [] : [feature.id]
 )
@@ -59,21 +52,9 @@ function inspectCoreConfiguration(values: EnvCapabilityValues): CoreConfiguratio
     const value = readString(values, key)
     if (!hasEnvCapabilityValue(values, key)) {
       issues.push({ key, reason: 'missing' })
-    } else if (value && isPlaceholder(value)) {
-      issues.push({ key, reason: 'placeholder' })
-    } else if (value && GENERATED_KEYS.has(key) && !isUsableSecret(key, value)) {
-      issues.push({ key, reason: 'invalid secret' })
-    } else if (value && URL_KEYS.has(key)) {
-      try {
-        new URL(value)
-      } catch {
-        issues.push({ key, reason: 'invalid URL' })
-      }
-    } else if (key === 'REDIS_URL') {
-      const redisError = getRedisConfigurationError(values)
-      if (redisError) {
-        issues.push({ key, reason: 'invalid Redis configuration', detail: redisError })
-      }
+    } else if (value) {
+      const problem = settingValueProblem(key, value, values)
+      if (problem) issues.push({ key, ...problem })
     }
   }
   return issues

@@ -49,10 +49,14 @@ export function parseRetryAfter(header: string | null, maxMs = RETRY_AFTER_MAX_M
   if (!header) return null
   const trimmed = header.trim()
   if (trimmed.length === 0) return null
-  const seconds = Number(trimmed)
-  if (Number.isFinite(seconds) && seconds >= 0) {
-    return Math.min(Math.floor(seconds * 1000), maxMs)
+  // Some providers send fractional seconds. Only accept decimal notation.
+  if (/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(trimmed)) {
+    const ms = Math.floor(Number(trimmed) * 1000)
+    return Number.isFinite(ms) ? Math.min(ms, maxMs) : null
   }
+  // HTTP dates include a time. Date.parse also accepts unrelated inputs such as
+  // "-40" as January 2040, which would override the caller's reset headers.
+  if (!trimmed.includes(':')) return null
   const dateMs = Date.parse(trimmed)
   if (!Number.isNaN(dateMs)) {
     const delta = dateMs - Date.now()

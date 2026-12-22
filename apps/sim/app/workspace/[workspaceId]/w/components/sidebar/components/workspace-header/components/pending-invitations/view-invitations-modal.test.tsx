@@ -90,7 +90,15 @@ beforeEach(() => {
     isFetching: false,
     refetch: mocks.refetch,
   }))
-  mocks.accept.mockResolvedValue({ redirectPath: '/o/org-1/home' })
+  mocks.accept.mockResolvedValue({
+    redirectPath: '/o/org-1/home',
+    invitation: {
+      id: 'inv-1',
+      kind: 'organization',
+      organizationId: 'org-1',
+      acceptedWorkspaceIds: [],
+    },
+  })
 })
 
 afterEach(async () => {

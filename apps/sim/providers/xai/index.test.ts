@@ -1,5 +1,4 @@
 import { openaiMock, openaiMockFns } from '@sim/testing/mocks/openai.mock'
-import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { providersAttachmentsMock } from '@sim/testing/mocks/providers-attachments.mock'
 import {
   providersConversationHistoryMock,
@@ -8,6 +7,7 @@ import {
 import { providersModelsMock } from '@sim/testing/mocks/providers-models.mock'
 import { providersTraceEnrichmentMock } from '@sim/testing/mocks/providers-trace-enrichment.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
+import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockExecuteProviderTool } = vi.hoisted(() => ({
@@ -121,6 +121,16 @@ describe('xAIProvider.executeRequest', () => {
       rawResponse: { success: true, output: { ok: true } },
       modelResponse: { success: true, output: { ok: true } },
     })
+  })
+
+  it('keeps the provider error as the cause of the ProviderError', async () => {
+    const rateLimited = Object.assign(new Error('Rate limit reached'), { status: 429 })
+    mockCreate.mockRejectedValue(rateLimited)
+
+    const failure = await run({}).catch((error: unknown) => error)
+
+    expect(failure).toMatchObject({ name: 'ProviderError', message: 'Rate limit reached' })
+    expect((failure as Error).cause).toBe(rateLimited)
   })
 
   it.each([false, true])(

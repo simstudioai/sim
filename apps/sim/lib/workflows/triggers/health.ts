@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { webhook, workflow, workflowDeploymentVersion, workflowSchedule } from '@sim/db/schema'
+import { isPlainRecord } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import {
   and,
@@ -19,15 +20,16 @@ import {
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
   type CursorKey,
-  type KeysetKey,
   keysetColumns,
+  type KeysetKey,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   resumeKeyset,
   textKey,
   timestampKey,
 } from '@/lib/api/list-query'
+import type { DbOrTx } from '@/lib/db/types'
 import { resolveDeployedWebhookUrl } from '@/lib/webhooks/deployed-urls'
 import { POLL_BACKOFF_UNTIL_KEY, POLL_SOURCE_FAILURES_KEY } from '@/lib/webhooks/polling/utils'
 import {
@@ -35,6 +37,7 @@ import {
   type ScheduleDisableReason,
 } from '@/lib/workflows/schedules/disable-reasons'
 import {
+  isGenericWebhookTrigger,
   isInternalTriggerProvider,
   isPollingWebhookProvider,
   POLLING_PROVIDERS,
@@ -164,6 +167,43 @@ function liveWebhookPredicate(workflowId: string, liveness: TriggerLiveness): SQ
   )
   if (!predicate) throw new Error('Live webhook predicate is empty')
   return predicate
+}
+
+/**
+ * Whether a webhook row is a Generic Webhook trigger's: by its provider, or by the trigger id
+ * deploy stores on its provider config. The provider alone names rows registered before deploy
+ * stored the id. Publishing and resuming one both decide by this.
+ */
+export function isGenericWebhookRow(row: {
+  provider: string | null
+  providerConfig: unknown
+}): boolean {
+  const triggerId = isPlainRecord(row.providerConfig) ? row.providerConfig.triggerId : undefined
+  return isGenericWebhookTrigger({ provider: row.provider, triggerId })
+}
+
+/**
+ * Whether publishing Generic Webhook triggers on `blockIds` would make one live that is not
+ * already running. A block's trigger is kept when the live deployment has an enabled
+ * {@link isGenericWebhookRow} for it, since deploy reconciles registrations by block. A block with
+ * no such row is new, including one whose row is disabled: a publish re-registers every trigger
+ * enabled, and so resumes it.
+ */
+export async function hasNewGenericWebhookTrigger(
+  workflowId: string,
+  blockIds: string[],
+  executor: DbOrTx = db
+): Promise<boolean> {
+  const live = await executor
+    .select({
+      blockId: webhook.blockId,
+      provider: webhook.provider,
+      providerConfig: webhook.providerConfig,
+    })
+    .from(webhook)
+    .where(and(liveWebhookPredicate(workflowId, 'running'), eq(webhook.isActive, true)))
+  const kept = new Set(live.filter(isGenericWebhookRow).map((row) => row.blockId))
+  return blockIds.some((blockId) => !kept.has(blockId))
 }
 
 /**
@@ -385,8 +425,14 @@ export async function setLiveTriggersEnabled(input: {
       }
 
       if (input.webhookIds.length > 0) {
-        /** Only a poller records backoff, and only an object config can hold it. */
-        const clearedBackoff = sql`CASE WHEN ${inArray(webhook.provider, [...POLLING_PROVIDERS])} AND jsonb_typeof(${webhook.providerConfig}::jsonb) = 'object' THEN (${webhook.providerConfig}::jsonb - ${POLL_BACKOFF_UNTIL_KEY}::text - ${POLL_SOURCE_FAILURES_KEY}::text)::json ELSE ${webhook.providerConfig} END`
+        /**
+         * Only a poller records backoff, and only an object config can hold it. An Outlook trigger
+         * also reads on from now instead of running the mail that arrived while it was off. The
+         * position is set rather than cleared, since a poll still running from before saves a
+         * position that never moves back.
+         */
+        const isOutlook = sql`${webhook.provider} = 'outlook'`
+        const clearedBackoff = sql`CASE WHEN ${inArray(webhook.provider, [...POLLING_PROVIDERS])} AND jsonb_typeof(${webhook.providerConfig}::jsonb) = 'object' THEN ((${webhook.providerConfig}::jsonb - ${POLL_BACKOFF_UNTIL_KEY}::text - ${POLL_SOURCE_FAILURES_KEY}::text - (CASE WHEN ${isOutlook} THEN ARRAY['handledEmails'] ELSE ARRAY[]::text[] END)) || (CASE WHEN ${isOutlook} THEN jsonb_build_object('lastCheckedTimestamp', ${now.toISOString()}::text) ELSE '{}'::jsonb END))::json ELSE ${webhook.providerConfig} END`
         const rows = await tx
           .update(webhook)
           .set(

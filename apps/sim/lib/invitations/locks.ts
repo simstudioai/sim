@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
 
-const INVITATION_MUTATION_LOCK_TIMEOUT_MS = 10_000
+export const INVITATION_MUTATION_LOCK_TIMEOUT_MS = 10_000
 
 /**
  * Serializes invitation acceptance and workspace organization moves.

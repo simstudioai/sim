@@ -21,6 +21,7 @@ import {
   HAND_WRITTEN_PAGE_MESSAGE,
   isHandWrittenCompiledPage,
   isSimPageSource,
+  simPageHeaderError,
 } from '@/lib/workspace-files/page-compile'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { buildEmbeddedImageRefWarning } from './embedded-image-refs'
@@ -205,7 +206,7 @@ export const editContentServerTool: BaseServerTool<EditContentArgs, EditContentR
       // The internal page type: the record advertises what the .html holds so
       // surfaces can force the rendered view before content loads. The file
       // itself stays .html (serve/download emit text/html).
-      // create_empty_file stamps copilot .html as a page by default; the
+      // A new copilot .html file is stamped as a page by default; the
       // first real content confirms or corrects that from what was written.
       const storedContentType =
         isHtmlTarget && isSimPageSource(finalContent) ? SIM_PAGE_CONTENT_TYPE : compiled.sourceMime
@@ -251,6 +252,11 @@ export const editContentServerTool: BaseServerTool<EditContentArgs, EditContentR
         const diagnostics = collectSimPageDiagnostics(finalContent)
         if (diagnostics.length > 0) {
           pageLint = ` WARNING — ${diagnostics.length} block(s) failed to compile and are OMITTED from the rendered page; fix them: ${diagnostics.join('; ')}`
+        }
+      } else if (isHtmlTarget) {
+        const headerError = simPageHeaderError(finalContent)
+        if (headerError) {
+          pageLint = ` WARNING — this file opens with --- but is not a valid Sim page: ${headerError}. Readers see its source instead of a page. Fix the header, unless the file is a template for another tool.`
         }
       }
 

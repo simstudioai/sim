@@ -38,6 +38,8 @@ export const workspaceSchema = z.object({
   archivedAt: z.string().datetime().nullable().optional(),
   organizationAssignedAt: z.string().datetime().nullable().optional(),
   forkSyncNewWorkflowsExcluded: z.boolean().optional(),
+  /** Created by the organization through its API: only organization owners and admins delete it. */
+  managedByOrganization: z.boolean().optional(),
   createdAt: z.string().datetime().optional(),
   updatedAt: z.string().datetime().optional(),
   inviteMembersEnabled: z.boolean().optional(),
@@ -49,6 +51,32 @@ export const workspaceSchema = z.object({
 })
 
 export type Workspace = z.output<typeof workspaceSchema>
+
+/**
+ * One row of `GET /api/workspaces`: what the switcher, sidebar and workspace
+ * pickers render for every workspace the viewer reaches. Settings-only columns
+ * (inbox, storage, billing, fork) come from `GET /api/workspaces/[id]`, so the
+ * list stays small for viewers who reach thousands of workspaces.
+ */
+export const workspaceSummarySchema = workspaceSchema.pick({
+  id: true,
+  name: true,
+  color: true,
+  logoUrl: true,
+  ownerId: true,
+  organizationId: true,
+  workspaceMode: true,
+  role: true,
+  permissions: true,
+  isOrgAdmin: true,
+  managedByOrganization: true,
+  archivedAt: true,
+  inviteMembersEnabled: true,
+  inviteDisabledReason: true,
+  inviteUpgradeRequired: true,
+})
+
+export type WorkspaceSummary = z.output<typeof workspaceSummarySchema>
 
 const workspaceCreationPolicySchema = z.object({
   canCreate: z.boolean(),
@@ -145,7 +173,7 @@ export const listWorkspacesContract = defineRouteContract({
     mode: 'json',
     schema: z.object({
       /** Most recently visited first, then newest first. */
-      workspaces: z.array(workspaceSchema),
+      workspaces: z.array(workspaceSummarySchema),
       lastActiveWorkspaceId: z.string().nullable(),
       /**
        * Workspace ids the viewer pinned in the switcher, from `pinned_item`. May
@@ -280,6 +308,11 @@ export const deploymentShapeSchema = z.object({
   remoteCodeEnabled: z.boolean().optional(),
   slackExtendedScopes: z.boolean().optional(),
   invitationsDisabled: z.boolean().optional(),
+  /**
+   * Whether an email provider is configured. Optional for rolling compatibility; readers treat
+   * absent as `true`.
+   */
+  emailConfigured: z.boolean().optional(),
   publicApiDisabled: z.boolean().optional(),
   /**
    * Whether a Bedrock call without AWS keys or a saved AWS credential may sign with the
@@ -289,12 +322,23 @@ export const deploymentShapeSchema = z.object({
    */
   bedrockDeploymentCredentials: z.boolean().optional(),
   /**
-   * The model new Agent, Router and Evaluator blocks start on: `DEFAULT_MODEL` once the server
-   * has checked it against the catalog and the deployment's blacklists. Projected only by
+   * The model each built-in declared default runs on this deployment (`resolveModelDefaults`),
+   * keyed by the declared default: the Agent, Router and Evaluator default maps to the
+   * deployment's default model (`DEFAULT_MODEL`, checked against the catalog and the
+   * deployment's model settings), and Pi's to the first model Pi can run here, or `''` when it
+   * can run none, so the field starts empty. A model field
+   * declaring a key starts on, and when empty runs, its value. Projected only by
    * `resolveServerDeploymentShape`, since the catalog is too heavy for the browser's graph.
-   * Optional for rolling compatibility; readers treat absent as the built-in default.
+   * Optional for rolling compatibility; readers treat an absent map or key as the declared default.
    */
-  defaultModel: z.string().min(1).optional(),
+  modelDefaults: z.record(z.string(), z.string()).optional(),
+  /**
+   * Whether signing up joins everyone to one organization (`INSTANCE_ORG_NAME`), with Platform
+   * access and ahead of SSO or a directory, whose access for new members then never applies.
+   * Projected only by `resolveServerDeploymentShape`. Optional for rolling compatibility; readers
+   * treat absent as `false`.
+   */
+  instanceOrganization: z.boolean().optional(),
 })
 
 export type DeploymentShape = z.output<typeof deploymentShapeSchema>
@@ -320,7 +364,7 @@ const workspaceHostContextSchema = z.object({
   features: z
     .object({
       credentialGroups: z.boolean(),
-      /** Optional for rolling compatibility; absent keeps settings in the workspace. */
+      /** Optional for rolling compatibility with app versions that predate the flag. */
       organizationSearch: z.boolean().optional(),
       /** Optional for rolling compatibility with app versions that predate the flag. */
       knowledgeMemberAccess: z.boolean().optional(),
@@ -351,7 +395,7 @@ export const getWorkspaceHostContextContract = defineRouteContract({
 
 const workspaceCreditAvailabilitySchema = z.object({
   remainingDollars: z.number().nonnegative().nullable(),
-  scope: z.enum(['payer', 'member', 'effective']),
+  scope: z.enum(['payer', 'member', 'workspace', 'effective']),
 })
 
 export type WorkspaceCreditAvailability = z.output<typeof workspaceCreditAvailabilitySchema>
@@ -369,7 +413,7 @@ export const getWorkspaceCreditAvailabilityContract = defineRouteContract({
 const workspaceUsageGateSchema = z.object({
   isExceeded: z.boolean(),
   message: z.string().min(1).nullable(),
-  scope: z.enum(['actor', 'payer', 'member']).nullable(),
+  scope: z.enum(['actor', 'payer', 'member', 'workspace']).nullable(),
 })
 
 export type WorkspaceUsageGate = z.output<typeof workspaceUsageGateSchema>

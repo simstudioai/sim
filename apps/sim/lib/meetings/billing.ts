@@ -15,12 +15,11 @@ import type { OutboxHandlerRegistry } from '@/lib/core/outbox/service'
 import type { MeetingActor } from '@/lib/meetings/access'
 import { areMeetingsIncluded, type MeetingUsage, meetingUsageSchema } from '@/lib/meetings/usage'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
+import { realtimeSpeechCostPerHour } from '@/lib/speech/realtime/catalog'
 
 const logger = createLogger('MeetingUsage')
 
 const HOUR_MS = 3_600_000
-/** ElevenLabs' published price for an hour of one track of realtime transcription, in dollars. */
-const TRACK_COST_PER_HOUR = 0.22
 /** Both are open for as long as a meeting records. */
 const TRACKS = 2
 
@@ -57,7 +56,10 @@ export async function checkMeetingUsage({
   }
 }
 
-async function payerExists({ ownerUserId, organizationId }: MeetingUsage): Promise<boolean> {
+async function payerExists({
+  ownerUserId,
+  organizationId,
+}: Pick<MeetingUsage, 'ownerUserId' | 'organizationId'>): Promise<boolean> {
   const [row] = await db
     .select({ id: user.id })
     .from(user)
@@ -66,38 +68,63 @@ async function payerExists({ ownerUserId, organizationId }: MeetingUsage): Promi
   return row !== undefined
 }
 
-async function recordMeetingUsage(usage: MeetingUsage): Promise<void> {
-  if (!(await payerExists(usage))) {
-    logger.warn('Skipped usage of a meeting whose owner or organization is gone', usage)
+/** One charge for a meeting, recorded once by its reference. */
+interface MeetingCharge {
+  ownerUserId: string
+  organizationId: string
+  /** Whether it was free when it was queued; null when that could not be read. */
+  included: boolean | null
+  reference: string
+  description: string
+  /** What it costs, before the cost multiplier, when it is not included. */
+  cost: number
+  metadata: Record<string, unknown>
+}
+
+/** Records a meeting's charge against whoever pays for its organization. Free when included. */
+export async function recordMeetingCharge(charge: MeetingCharge): Promise<void> {
+  if (!(await payerExists(charge))) {
+    logger.warn('Skipped usage of a meeting whose owner or organization is gone', {
+      reference: charge.reference,
+    })
     return
   }
-  const included = usage.included ?? (await areMeetingsIncluded(usage.organizationId))
+  const included = charge.included ?? (await areMeetingsIncluded(charge.organizationId))
   if (included === null) throw new Error('Whether meetings are included could not be read')
   const attribution = await resolveOrganizationBillingAttribution({
-    actorUserId: usage.ownerUserId,
-    organizationId: usage.organizationId,
+    actorUserId: charge.ownerUserId,
+    organizationId: charge.organizationId,
   })
-  const recordedMs = usage.toMs - usage.fromMs
-  const reference = `meeting:${usage.meetingId}:${usage.fromMs}`
   await recordUsage({
-    userId: usage.ownerUserId,
+    userId: charge.ownerUserId,
     ...toBillingContext(attribution),
     entries: [
       {
         category: 'fixed',
         includedInPlan: included,
         source: 'meeting',
-        description: 'Meeting transcription',
-        cost: included
-          ? 0
-          : (recordedMs / HOUR_MS) * TRACK_COST_PER_HOUR * TRACKS * getCostMultiplier(),
-        eventKey: reference,
-        sourceReference: reference,
-        metadata: { meetingId: usage.meetingId, seconds: Math.round(recordedMs / 1_000) },
+        description: charge.description,
+        cost: included ? 0 : charge.cost * getCostMultiplier(),
+        eventKey: charge.reference,
+        sourceReference: charge.reference,
+        metadata: charge.metadata,
       },
     ],
   })
   if (!included) await checkAndBillPayerOverageThreshold(attribution.billingEntity)
+}
+
+async function recordMeetingUsage(usage: MeetingUsage): Promise<void> {
+  const recordedMs = usage.toMs - usage.fromMs
+  await recordMeetingCharge({
+    ownerUserId: usage.ownerUserId,
+    organizationId: usage.organizationId,
+    included: usage.included,
+    reference: `meeting:${usage.meetingId}:${usage.fromMs}`,
+    description: 'Meeting transcription',
+    cost: (recordedMs / HOUR_MS) * realtimeSpeechCostPerHour(usage.sttModel) * TRACKS,
+    metadata: { meetingId: usage.meetingId, seconds: Math.round(recordedMs / 1_000) },
+  })
 }
 
 export const meetingUsageOutboxHandlers = {

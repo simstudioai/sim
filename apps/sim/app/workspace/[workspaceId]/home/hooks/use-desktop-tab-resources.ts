@@ -211,8 +211,14 @@ export function useDesktopTabResources({
     selectResourceRef.current(activeTabId)
   }, [activeTabId, type])
 
-  // The agent's tab surfaces like any other agent activity.
+  const agentTabInStrip =
+    agentTabId !== null &&
+    resources.some((resource) => resource.type === type && resource.id === agentTabId)
+
+  // The agent's tab surfaces like any other agent activity, once it is in the
+  // strip: opening a chat resets the strip, which would close a panel opened
+  // for a tab that is not there yet.
   useEffect(() => {
-    if (agentTabId) onResourceEventRef.current(agentTabId, { activate: true })
-  }, [agentTabId])
+    if (agentTabId && agentTabInStrip) onResourceEventRef.current(agentTabId, { activate: true })
+  }, [agentTabId, agentTabInStrip])
 }

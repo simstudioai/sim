@@ -2,15 +2,16 @@ name: checks
 
 on:
   workflow_call:
-    inputs:
-      base:
-        description: Optional comparison commit for a scoped manual check
-        type: string
-        required: false
+  # A manual run picks the suites the merge queue would for the branch's changes. On staging or main
+  # themselves, and whenever the comparison commit cannot be resolved, it runs everything.
   workflow_dispatch:
     inputs:
+      full:
+        description: Run every check, whatever changed
+        type: boolean
+        default: false
       base:
-        description: Compare to this full commit SHA (empty runs all checks)
+        description: Compare to this full commit SHA (empty compares with staging)
         type: string
         required: false
 
@@ -45,6 +46,7 @@ jobs:
       http_matrix: ${{ steps.classify.outputs.http_matrix }}
       production_matrix: ${{ steps.classify.outputs.production_matrix }}
       test_matrix: ${{ steps.classify.outputs.test_matrix }}
+      test_shards: ${{ steps.classify.outputs.test_shards }}
       test_packages: ${{ steps.classify.outputs.test_packages }}
       typecheck_packages: ${{ steps.classify.outputs.typecheck_packages }}
     steps:
@@ -52,9 +54,16 @@ jobs:
       # it checks out just those (a blobless clone fetches only their contents): about 2 s instead
       # of 14 s for the whole tree, on the path of every other job. Its output on 16 staging commits
       # was identical to a full checkout's.
+      #
+      # About 1 in 150 TLS handshakes with github.com stalls, and git waits out curl's 300 s connect
+      # timeout (git has no shorter setting; TCP keepalive cannot see the stall). Each plain checkout
+      # gets a time limit and one more attempt; a checkout that fails twice still fails the job.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 1 # slowest healthy run 5 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-planner-paths
           fetch-depth: 2
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -64,19 +73,73 @@ jobs:
             /scripts/
             **/package.json
             **/turbo.json
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-planner-paths
+      # Outside pull requests the cache rarely hits (a merge group's ref is new each time), and
+      # saving it held every job that needs this one back 2-4 s; downloading Bun takes under 1 s.
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: 1.4.4
+          bun-version-file: package.json
+          no-cache: ${{ github.event_name != 'pull_request' }}
       - name: Install only the pinned task planner
         continue-on-error: true
         run: bun install --global "turbo@$(jq -r .devDependencies.turbo package.json)"
+      # A merge group compares with the target branch tip, not its `base_sha`: that is the previous
+      # queue entry's commit, and with HEADGREEN grouping only the group head's run must pass, so it
+      # has to cover every queued pull request not yet merged. The tip is always an ancestor of the
+      # queued commit; queue entries ahead of this one are the history fetched to reach it. If it
+      # cannot be resolved, no base is passed and the planner runs the full suite. A release into
+      # main always runs the full suite, so every production deploy is gated on its exact tree.
+      - name: Resolve the merge group's target branch tip
+        id: queue_base
+        if: github.event_name == 'merge_group' && github.event.merge_group.base_ref != 'refs/heads/main'
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.event.merge_group.base_ref }}
+        run: |
+          .github/scripts/git-fetch.sh 30 --quiet --depth=64 origin "+$BASE_REF:refs/remotes/origin/queue-base" "$GITHUB_SHA"
+          echo "sha=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
+      # GitHub names the merge base and how many commits the branch adds to it: fetching one more
+      # than that always reaches it, however far staging has moved on.
+      - name: Resolve what a manual run compares with
+        id: manual_base
+        if: >-
+          github.event_name == 'workflow_dispatch' && !inputs.full &&
+          (inputs.base != '' || (github.ref != 'refs/heads/staging' && github.ref != 'refs/heads/main'))
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.base || 'staging' }}
+        run: |
+          comparison=$(gh api "repos/$GITHUB_REPOSITORY/compare/$TARGET...$GITHUB_SHA?per_page=1" \
+            --jq '[.merge_base_commit.sha, .ahead_by] | @tsv')
+          read -r base ahead <<< "$comparison"
+          .github/scripts/git-fetch.sh 30 --quiet --depth="$((ahead + 1))" origin "$GITHUB_SHA"
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
       - name: Attribute changes to CI tasks
         id: classify
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || inputs.base }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.queue_base.outputs.sha || steps.manual_base.outputs.sha }}
           CI_PLAN_PATH: ${{ runner.temp }}/ci-plan.json
         run: bash .github/scripts/ci-changes.sh "$BASE" >> "$GITHUB_OUTPUT"
+      - name: Say what this manual run covers
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        env:
+          REQUESTED: ${{ inputs.full }}
+        run: |
+          jq -r --arg requested "$REQUESTED" '
+            if $requested == "true" then "**Full run**, as requested."
+            elif .fallback then "**Full run**: \(.fallback)"
+            else "**Scoped run**: \(.files | length) files changed since `\(.base)`.",
+              "",
+              "Selected: \([.flags | to_entries[] | select(.value) | .key] | join(", ") | if . == "" then "only the checks every run includes" else . end)",
+              "",
+              "E2E groups: \([.http[].group, (.production[] | .name)] | join("; ") | if . == "" then "none" else . end)"
+            end' "$RUNNER_TEMP/ci-plan.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Defer slow suites to the merge queue
         id: defer
         env:
@@ -106,7 +169,9 @@ jobs:
     # not delay application tests. Each job has its own database, and within a job files run in
     # parallel, one worker per core, each against its own clone of that database
     # (packages/db/testing/worker-databases.ts) and its own Redis database. Application shards run
-    # on 8 vCPU so each gets eight workers; the database shard's files are few and short.
+    # on 8 vCPU so each gets eight workers; the database shard's files are few and short. 4 vCPU
+    # looked ~1 min slower overnight, but under daytime load its slowest shard took 4-10 min against
+    # 3.4-4.6 on 8 vCPU, and CPU-heavy tests near their limit started failing.
     name: integration (${{ matrix.provision }}, ${{ matrix.shard == 'db' && 'db' || format('{0}/6', matrix.shard) }})
     needs: changes
     if: needs.changes.outputs.integration == 'true'
@@ -117,9 +182,12 @@ jobs:
       matrix:
         provision: [push, migrate]
         shard: [db, 1, 2, 3, 4, 5, 6]
+    # Service images come from Google's public Docker Hub mirror (same tags and digests), never from
+    # Docker Hub itself: GitHub-hosted runners pull with a login built into the runner image, and
+    # when Docker Hub rejects it every job with a service fails before its first step.
     services:
       redis:
-        image: redis:8.2-alpine
+        image: mirror.gcr.io/library/redis:8.2-alpine
         ports:
           - 6379:6379
         options: >-
@@ -128,7 +196,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -142,7 +210,7 @@ jobs:
           --health-retries 10
       # Only push/db runs the PostgreSQL 16 step below; an empty image skips the service elsewhere.
       postgres-legacy:
-        image: ${{ matrix.provision == 'push' && matrix.shard == 'db' && 'postgres:16-alpine' || '' }}
+        image: ${{ matrix.provision == 'push' && matrix.shard == 'db' && 'mirror.gcr.io/library/postgres:16-alpine' || '' }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -170,9 +238,17 @@ jobs:
         name: Checkout code (mirror)
         if: (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      # Time limit and second attempt: see the changes job.
       - &checkout-plain
         name: Checkout code
+        id: checkout
         if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - &checkout-plain-again
+        name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
       - name: Setup workspace
@@ -189,15 +265,17 @@ jobs:
           # A test that hangs on a lock leaves only its timeout behind; these name the waiter, the
           # lock, and the blocking statement in the Postgres log. Service containers take no -c flags,
           # and ALTER SYSTEM runs outside a transaction, so each setting is its own statement.
+          # auto_explain adds the plan of any statement over 20 s, without ANALYZE so the rest stay cheap.
           # max_connections: up to eight workers each hold their own pools (about 40 connections).
-          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const setting of ["log_lock_waits = on", "deadlock_timeout = 1000", "log_min_duration_statement = 20000", "max_connections = 500"]) await sql.unsafe(`ALTER SYSTEM SET ${setting}`); await sql.end()'
-          # max_connections takes effect only on restart.
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const setting of ["log_lock_waits = on", "deadlock_timeout = 1000", "log_min_duration_statement = 20000", "session_preload_libraries = auto_explain", "auto_explain.log_min_duration = 20000", "auto_explain.log_analyze = off", "max_connections = 500"]) await sql.unsafe(`ALTER SYSTEM SET ${setting}`); await sql.end()'
+          # max_connections takes effect only on restart; every session after it preloads auto_explain.
           docker restart "$POSTGRES_CONTAINER"
           for _ in $(seq 1 60); do
             docker exec "$POSTGRES_CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d sim_test && break
             sleep 1
           done
-          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); const [{ max_connections }] = await sql`SHOW max_connections`; await sql.end(); if (Number(max_connections) !== 500) throw new Error(`max_connections is ${max_connections} after the restart`)'
+          # pg_settings lists auto_explain's threshold, in ms, only once a session has loaded the module.
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); const [{ max_connections }] = await sql`SHOW max_connections`; const [explain] = await sql`SELECT setting, unit FROM pg_settings WHERE name = ${"auto_explain.log_min_duration"}`; await sql.end(); if (Number(max_connections) !== 500) throw new Error(`max_connections is ${max_connections} after the restart`); if (explain?.setting !== "20000" || explain.unit !== "ms") throw new Error("auto_explain is not loaded in new sessions")'
           # No suite survives a database crash; see the script for what this does and does not change.
           bun scripts/tune-ci-postgres.ts
           bun run db:${{ matrix.provision }}
@@ -275,7 +353,7 @@ jobs:
       matrix: ${{ fromJSON(needs.changes.outputs.http_matrix) }}
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -289,7 +367,7 @@ jobs:
           --health-retries 10
       # Redis is required: every app server the suites start connects to it.
       redis:
-        image: redis:8.2-alpine
+        image: mirror.gcr.io/library/redis:8.2-alpine
         ports:
           - 6379:6379
         options: >-
@@ -309,7 +387,11 @@ jobs:
 
     steps:
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -327,6 +409,16 @@ jobs:
         working-directory: packages/db
         run: bun run db:migrate
 
+      - name: Find the browser this group drives
+        id: browser
+        run: echo "engine=$(bash .github/scripts/http-e2e.sh "${{ matrix.group }}" --browser-engine)" >> "$GITHUB_OUTPUT"
+
+      - name: Install the browser's system packages
+        if: steps.browser.outputs.engine != ''
+        uses: ./.github/actions/apt-snapshot
+        with:
+          set: ${{ steps.browser.outputs.engine }}
+
       # Installed here, inside the build wait below, instead of beside app startup in the suite step,
       # where it held the browser groups 16-140 s (about 30 s typical) after their app was ready.
       # The suite's own install then finds everything present and returns at once.
@@ -336,7 +428,8 @@ jobs:
 
       # A failed or cancelled build fails this job here instead of leaving it waiting.
       # build (e2e)'s own bound.
-      - name: Wait for the production build
+      - &wait-for-e2e-build
+        name: Wait for the production build
         timeout-minutes: 9
         env:
           GH_TOKEN: ${{ github.token }}
@@ -374,7 +467,7 @@ jobs:
         if: matrix.group == 'scim'
         run: printf '127.0.0.1 scim-e2e.sim.ai\n' | sudo tee -a /etc/hosts
 
-      # p95 5.9 min (markdown-viewer, the slowest group), slowest 8.1, browser installs included.
+      # p95 5.9 min, slowest 8.1, browser installs included.
       # Cut short, it fails the step, so the report and server-log uploads below still run.
       - name: Run end-to-end suites
         timeout-minutes: 11
@@ -390,7 +483,7 @@ jobs:
             ${{ runner.temp }}/e2e/**/*.json
             ${{ runner.temp }}/e2e/browser-extension*/**/*.png
             ${{ runner.temp }}/e2e/*-ui-report.json.artifacts/*.png
-            ${{ runner.temp }}/e2e/markdown-viewer-ui-report.json.artifacts/fixture.md
+            ${{ runner.temp }}/e2e/markdown-viewer-*-ui-report.json.artifacts/fixture.md
           if-no-files-found: ignore
           retention-days: 7
 
@@ -421,7 +514,7 @@ jobs:
       matrix: ${{ fromJSON(needs.changes.outputs.production_matrix) }}
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -435,7 +528,7 @@ jobs:
           --health-retries 10
       # Redis is required: the app server refuses to start without it.
       redis:
-        image: redis:8.2-alpine
+        image: mirror.gcr.io/library/redis:8.2-alpine
         ports:
           - 6379:6379
         options: >-
@@ -451,6 +544,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
 
       - name: Setup workspace
@@ -466,6 +560,13 @@ jobs:
       - name: Provision the database through migrations
         working-directory: packages/db
         run: bun run db:migrate
+
+      # WebKit runs from a container on Blacksmith.
+      - name: Install the browser's system packages
+        if: matrix.browser == 'chromium' || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith')
+        uses: ./.github/actions/apt-snapshot
+        with:
+          set: ${{ matrix.browser }}
 
       - *download-e2e-build
       - *extract-e2e-build
@@ -529,25 +630,35 @@ jobs:
 
   # Desktop tools exercise the real Electron app against the shared production build.
   # Hosted 4-vCPU runs passed both shards within 14 seconds of 8-vCPU; production peak ~4 GB.
-  # Two runners: the lease-lapse test sleeps through a long import and then a lease (~3 min), as
-  # long as the rest of the spec together, so on one runner it set the time for every run.
+  # Three runners: the lease-lapse test waits out a lease and the long-import test an import past the
+  # tool budget (each just under 2 min), each longer than every other test together, so sharing a
+  # runner they set the time for every run.
+  # Starts beside build (e2e): setup, migrations, Electron's libraries and its bundle overlap the
+  # build, and the job then waits for the build's artifact.
   desktop-live:
     name: desktop-live (${{ matrix.tests }})
-    needs: [changes, e2e-build]
+    needs: changes
     if: needs.changes.outputs.desktop_live == 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 10 # p95 5.9 min, slowest 7.0
+    # Wait 9 + suite 10 + about 3 for setup, download and teardown.
+    timeout-minutes: 22
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     strategy:
       fail-fast: false
       matrix:
         include:
           - tests: lease-lapse
             filter: --grep @lease-lapse
+          - tests: long-import
+            filter: --grep @long-import
           - tests: rest
-            filter: --grep-invert @lease-lapse
+            filter: --grep-invert "@lease-lapse|@long-import"
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -560,7 +671,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       redis:
-        image: redis:8.2-alpine
+        image: mirror.gcr.io/library/redis:8.2-alpine
         ports:
           - 6379:6379
         options: >-
@@ -576,6 +687,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -591,13 +703,37 @@ jobs:
         working-directory: packages/db
         run: bun run db:migrate
 
+      # Electron comes from GitHub releases, and left alone the first test to launch it downloads it.
+      # Electron's installer checks a cached archive against the checksums in the installed package,
+      # so a stale or damaged entry only costs a download.
+      - name: Restore the Electron download
+        continue-on-error: true
+        uses: ./.github/actions/cache
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          key: ${{ github.repository }}-electron-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.event_name }}${{ github.event.pull_request.head.repo.fork && format('-fork-{0}', github.event.pull_request.number) || '' }}
+          path: ~/.cache/electron
+
+      # Bundle only: `bun run build` also fetches the macOS node-pty prebuilds for packaging, which a
+      # Linux run does not use.
+      - name: Install Electron with its libraries and bundle the shell while the build runs
+        run: |
+          bash .github/scripts/install-electron-libraries.sh
+          cd apps/desktop
+          bunx --no-install install-electron
+          bun run scripts/build.ts
+
+      - *wait-for-e2e-build
+
       - *download-e2e-build
       - *extract-e2e-build
 
       # Chat switches, Stop, sign-out, approval, the dormant-executor round trip, and background
       # runs across a chat switch and a network cut. The spec runs the recording proxy (the app's
       # public origin) and the stand-in worker.
+      # Each of the two long tests allows itself 7 minutes.
       - name: Verify desktop tools in the Electron app against a local app
+        timeout-minutes: 10
         env:
           NEXT_PUBLIC_APP_URL: http://127.0.0.1:3020
           REDIS_URL: redis://127.0.0.1:6379
@@ -641,13 +777,6 @@ jobs:
             exit "$status"
           }
           trap finish EXIT
-          # The apps boot while the runner installs Electron's libraries and bundles the shell.
-          sudo apt-get update -q
-          sudo apt-get install -yq xvfb libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 \
-            libxtst6 libatk-bridge2.0-0t64 libxkbcommon0 > /dev/null
-          # Bundle only: `bun run build` also fetches the macOS node-pty prebuilds for packaging,
-          # which a Linux run does not use.
-          (cd apps/desktop && bun run scripts/build.ts)
           started=$SECONDS
           until curl --fail --silent --max-time 10 http://127.0.0.1:3021/api/health > /dev/null &&
             curl --fail --silent --max-time 10 http://127.0.0.1:3023/health > /dev/null; do
@@ -659,7 +788,7 @@ jobs:
             [ $((SECONDS - started)) -lt "$READY_TIMEOUT_SECONDS" ] || { echo '::error::Local app did not become ready'; exit 1; }
             sleep 2
           done
-          echo "Local apps ready $((SECONDS - started))s after the Electron bundle"
+          echo "Local apps ready after $((SECONDS - started))s"
           cd apps/desktop
           SIM_DESKTOP_E2E_SIM_URL=http://127.0.0.1:3021 \
           SIM_DESKTOP_E2E_PROXY_PORT=3020 \
@@ -691,10 +820,12 @@ jobs:
 
   # Lint, audits, type-check and the schema sync check: about two minutes of mostly cached work,
   # kept off the test shards so neither waits on the other.
+  # 8 vCPU: its ~78 audits are ~4 minutes of serial work, so the audit step scales with cores, and
+  # lint would otherwise be the slowest PR job beside the four unit-test shards.
   lint:
     name: lint
     needs: changes
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 11 # p95 5.9 min, slowest 8.3
 
     steps:
@@ -707,13 +838,24 @@ jobs:
       # audit read the resulting `git diff` failure as "no migrations changed" and
       # exited 0, so it had never actually run on a push build.
       # Same provider/trust split as the build jobs' checkout.
-      - name: Checkout code (mirror)
+      - &checkout-mirror-depth-2
+        name: Checkout code (mirror)
         if: (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 2
-      - name: Checkout code
+      - &checkout-plain-depth-2
+        name: Checkout code
+        id: checkout
         if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          fetch-depth: 2
+      - &checkout-plain-depth-2-again
+        name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
@@ -722,7 +864,6 @@ jobs:
         uses: ./.github/actions/setup
         with:
           provider: ${{ vars.CI_PROVIDER }}
-          turbo-cache-key: turbo-cache
 
       # Surfaces known CVEs in the dependency tree. Non-blocking until the
       # existing advisory backlog is triaged, then flip to a required gate by
@@ -782,40 +923,29 @@ jobs:
       # common ancestry. An all-zero `before` means the branch is new and has no
       # predecessor to diff, so `HEAD~1` remains the fallback there.
       #
-      # In the merge queue the base is the merge group's `base_sha`, the target branch tip the
-      # queued commit was built on, so the audits see every pull request in the group.
-      - name: Resolve base ref for diff-based audits
+      # In the merge queue the base is the target branch tip, so the audits see every queued pull
+      # request not yet merged. The group's `base_sha` is only the previous queue entry's commit,
+      # and with HEADGREEN grouping that entry's own run need not have passed.
+      - &resolve-audit-base
+        name: Resolve base ref for diff-based audits
         id: audit_base
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git fetch --depth=1 origin "${{ github.base_ref }}"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "${{ github.base_ref }}"
             echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event_name }}" = "merge_group" ]; then
-            git fetch --depth=1 origin "${{ github.event.merge_group.base_sha }}"
-            echo "ref=${{ github.event.merge_group.base_sha }}" >> "$GITHUB_OUTPUT"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "+${{ github.event.merge_group.base_ref }}:refs/remotes/origin/queue-base"
+            echo "ref=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
           elif [ -n "${{ github.event.before }}" ] &&
                [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
-            git fetch --depth=1 origin "${{ github.event.before }}"
+            .github/scripts/git-fetch.sh 30 --depth=1 origin "${{ github.event.before }}"
             echo "ref=${{ github.event.before }}" >> "$GITHUB_OUTPUT"
           else
             echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Check block registry invariants
-        run: bun run apps/sim/scripts/check-block-registry.ts "${{ steps.audit_base.outputs.ref }}"
-
-      # A pull request into staging checks only the files it changed; scripts/lint-changed.ts says
-      # why that misses nothing and falls back to the whole tree when config changes. Pushes, merge
-      # groups, and pull requests into main check the whole tree.
       - name: Lint code
-        env:
-          LINT_BASE: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' && steps.audit_base.outputs.ref || '' }}
-        run: |
-          if [ -n "$LINT_BASE" ]; then
-            bun run lint:changed "$LINT_BASE"
-          else
-            bun run lint:check
-          fi
+        run: bun run lint:check
 
       # Workflow syntax, expressions, `needs` references and runner labels. ShellCheck stays off
       # here: the existing run blocks carry info-level findings that are their own cleanup.
@@ -831,17 +961,12 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color -shellcheck= -pyflakes=
 
-      - name: Generate documentation modules for import audits
-        uses: ./.github/actions/docs-content-cache
-        with:
-          provider: ${{ vars.CI_PROVIDER }}
-          namespace: lint
-
       # Every zero-argument `check:*` script, run concurrently. The list is derived in
       # scripts/run-audits.ts, which also writes the per-audit timing table to the job
       # summary and annotates failures. Audits needing a base ref stay separate below.
+      # check:unused-exports runs in docs-content: knip resolves imports of the generated docs modules.
       - name: Repo audits
-        run: bun run check:audits
+        run: bun run check:audits --skip check:unused-exports
 
       - name: Migration safety (zero-downtime) audit
         run: bun run check:migrations "${{ steps.audit_base.outputs.ref }}"
@@ -852,6 +977,85 @@ jobs:
 
       - name: Type-check ESM maintenance scripts
         run: bun run type-check:scripts:esm
+
+      - name: Check schema and migrations are in sync
+        working-directory: packages/db
+        run: |
+          bunx drizzle-kit generate --config=./drizzle.config.ts
+          if [ -n "$(git status --porcelain ./migrations)" ]; then
+            echo "❌ Schema and migrations are out of sync!"
+            echo "Run 'cd packages/db && bunx drizzle-kit generate' and commit the new migrations."
+            git status --porcelain ./migrations
+            git diff ./migrations
+            exit 1
+          fi
+          echo "✅ Schema and migrations are in sync"
+
+  # Compiles and validates every docs page (frontmatter, links, media), then runs the one audit that
+  # reads the compiled modules, so lint's other audits need not wait for the compile.
+  docs-content:
+    name: docs-content
+    needs: changes
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    timeout-minutes: 8
+
+    steps:
+      - *checkout-mirror-depth-2
+      - *checkout-plain-depth-2
+      - *checkout-plain-depth-2-again
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+
+      - name: Generate and validate documentation modules
+        uses: ./.github/actions/docs-content-cache
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          namespace: docs-content
+
+      - name: Unused exports audit
+        run: bun run check:unused-exports
+
+      - name: Bound documentation content cache
+        if: always()
+        run: bash .github/actions/docs-content-cache/prune.sh content
+
+  # Its own job so it runs beside lint's audits instead of after them: as a lint step it added about
+  # a minute to the PR's slowest job. It keeps the Turbo cache lint used for it.
+  type-check:
+    name: type-check
+    needs: changes
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    timeout-minutes: 8
+
+    steps:
+      - *checkout-mirror-depth-2
+      - *checkout-plain-depth-2
+      - *checkout-plain-depth-2-again
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          turbo-cache-key: turbo-cache
+
+      # Here rather than in lint, which it held up by ~12 s: it needs only the base ref.
+      - *resolve-audit-base
+
+      - name: Check block registry invariants
+        run: bun run apps/sim/scripts/check-block-registry.ts "${{ steps.audit_base.outputs.ref }}"
+
+      # The docs type-check generates its content first; the restored cache keeps that incremental.
+      # `*` is a full run, which type-checks docs too.
+      - name: Restore documentation content
+        if: (contains(fromJSON(needs.changes.outputs.typecheck_packages), 'docs') || contains(fromJSON(needs.changes.outputs.typecheck_packages), '*'))
+        uses: ./.github/actions/docs-content-cache
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          namespace: type-check
+          generate: 'false'
 
       # Every affected workspace, following the same real task graph as tests. Root/unknown
       # changes select all. packages/emcn, packages/utils,
@@ -871,27 +1075,14 @@ jobs:
             bunx turbo run type-check "${filters[@]}"
           fi
 
-      - name: Check schema and migrations are in sync
-        working-directory: packages/db
-        run: |
-          bunx drizzle-kit generate --config=./drizzle.config.ts
-          if [ -n "$(git status --porcelain ./migrations)" ]; then
-            echo "❌ Schema and migrations are out of sync!"
-            echo "Run 'cd packages/db && bunx drizzle-kit generate' and commit the new migrations."
-            git status --porcelain ./migrations
-            git diff ./migrations
-            exit 1
-          fi
-          echo "✅ Schema and migrations are in sync"
-
       - name: Bound documentation content cache
-        if: always()
+        if: always() && (contains(fromJSON(needs.changes.outputs.typecheck_packages), 'docs') || contains(fromJSON(needs.changes.outputs.typecheck_packages), '*'))
         run: bash .github/actions/docs-content-cache/prune.sh content
 
   # Type errors in apps/sim's unit tests, ratcheted per file and TS code against a committed
-  # baseline (scripts/check-test-types.ts). It type-checks the whole app with its ~3.4k test files:
-  # lint's uncached apps/sim type-check alone takes ~35 s on this runner, so it gets its own job
-  # beside lint rather than a place in check:audits, which also runs on laptops. Gated like `test`.
+  # baseline (scripts/check-test-types.ts). It type-checks the whole app with its ~3.4k test files
+  # in one `bun check`, so it gets its own job beside lint rather than a place in check:audits,
+  # which also runs on laptops. Gated like `test`.
   # On failure the compiler output and its exit status are uploaded, so a fix can shrink the
   # existing baseline from them (`--diagnostics <file> --update`) without a local compile; nothing
   # ever raises the baseline.
@@ -901,11 +1092,12 @@ jobs:
     if: needs.changes.outputs.test_app == 'true'
     # For its memory: compiling every test file at once outgrew the 4 vCPU runner's.
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 8 # p95 4.0 min, slowest 5.2
+    timeout-minutes: 8
 
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -924,15 +1116,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The root scripts and every workspace's Vitest suite (`bun run test`), split in two. apps/sim is
-  # about 98% of the time, so only its files are sharded; shard 1 also runs the root scripts and
-  # the other workspaces. Each shard keeps its own Turbo cache: pass-through args are part of the
-  # task hash, so a shard only ever replays its own result.
+  # The root scripts and every workspace's Vitest suite (`bun run test`). Shard 0 runs the root
+  # script tests and the other workspaces; apps/sim, about 98% of the time, splits across shards
+  # 1..N (`test_shards`) so no app shard carries extra work. With no app tests affected, shard 0
+  # runs alone on a hosted runner, as before. Each shard keeps its own Turbo cache: pass-through
+  # args are part of the task hash, so a shard only ever replays its own result.
   test:
-    name: test (${{ matrix.shard }}/${{ needs.changes.outputs.test_app == 'true' && '2' || '1' }})
+    name: test (${{ matrix.shard == 0 && 'scripts' || format('{0}/{1}', matrix.shard, needs.changes.outputs.test_shards) }})
     needs: changes
     if: needs.changes.outputs.test == 'true'
-    runs-on: ${{ needs.changes.outputs.test_app == 'true' && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    runs-on: ${{ !(matrix.shard == 0 && needs.changes.outputs.test_app != 'true') && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && (matrix.shard == 0 && 'blacksmith-4vcpu-ubuntu-2404' || 'blacksmith-8vcpu-ubuntu-2404') || 'ubuntu-24.04' }}
     timeout-minutes: 12 # p95 7.3 min, slowest 8.9
     strategy:
       fail-fast: false
@@ -941,36 +1134,70 @@ jobs:
 
     steps:
       - name: Checkout code (mirror)
-        if: needs.changes.outputs.test_app == 'true' && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
+        if: ${{ !(matrix.shard == 0 && needs.changes.outputs.test_app != 'true') && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork }}
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 2
       - name: Checkout code
-        if: needs.changes.outputs.test_app != 'true' || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        id: checkout
+        if: (matrix.shard == 0 && needs.changes.outputs.test_app != 'true') || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        timeout-minutes: 2 # slowest healthy run 44 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
+      - *checkout-plain-depth-2-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: ${{ needs.changes.outputs.test_app != 'true' && 'github' || vars.CI_PROVIDER }}
+          provider: ${{ (matrix.shard == 0 && needs.changes.outputs.test_app != 'true') && 'github' || vars.CI_PROVIDER }}
           turbo-cache-key: turbo-cache-test-${{ matrix.shard }}
 
-      # cloud-review-tools.test.ts runs the real helper on the runner, which shells
-      # out to rg. Blacksmith's image ships it, GitHub's doesn't.
+      # Vitest's transformed modules, a third of the suite's time. Their default home is inside
+      # node_modules, a sticky disk every job shares with the last writer winning, and lint commits
+      # after the tests do. Vitest clears a cache by removing its folder, which fails on a mount
+      # point, so each run uses a folder inside the mount; scripts/vitest-cache-folder.ts picks it.
+      - name: Mount Vitest module cache
+        if: matrix.shard != 0
+        uses: ./.github/actions/cache
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          key: ${{ github.repository }}-vitest-cache-test-${{ matrix.shard }}-${{ github.event_name }}${{ github.event.pull_request.head.repo.fork && '-fork' || '' }}
+          path: ./.vitest-cache
+
+      - name: Pick the Vitest module cache folder
+        id: vitest-cache
+        if: matrix.shard != 0
+        run: |
+          folder=$(bun scripts/vitest-cache-folder.ts .vitest-cache)
+          echo "folder=$folder" >> "$GITHUB_OUTPUT"
+
+      # executor/handlers/pi/cloud/review/tools.test.ts runs the real helper, which shells out to rg.
+      # Blacksmith's image ships it, GitHub's doesn't. Shard 0 runs no app tests.
       - name: Install ripgrep
-        run: command -v rg || (sudo apt-get update && sudo apt-get install -y ripgrep)
+        if: matrix.shard != 0
+        env:
+          RIPGREP_VERSION: 14.1.0
+          RIPGREP_SHA256: f84757b07f425fe5cf11d87df6644691c644a5cd2348a2c670894272999d3ba7
+        run: |
+          if command -v rg; then exit 0; fi
+          release="ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl"
+          archive="$RUNNER_TEMP/ripgrep.tar.gz"
+          curl -fsSL -o "$archive" \
+            "https://github.com/BurntSushi/ripgrep/releases/download/${RIPGREP_VERSION}/${release}.tar.gz"
+          echo "${RIPGREP_SHA256}  ${archive}" | sha256sum -c -
+          sudo tar -xzf "$archive" -C /usr/local/bin --strip-components=1 "$release/rg"
 
       - name: Verify shell placeholder compilation in Bash
-        if: matrix.shard == 1 && needs.changes.outputs.test_app == 'true'
+        if: matrix.shard == 0 && needs.changes.outputs.test_app == 'true'
         working-directory: apps/sim
         env:
           SHELL_PLACEHOLDERS_REPORT_PATH: ${{ runner.temp }}/shell-placeholders.json
         run: bun scripts/test-shell-placeholders-e2e.ts
 
       - name: Upload shell placeholder execution report
-        if: failure() && matrix.shard == 1
+        if: failure() && matrix.shard == 0
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shell-placeholders
@@ -985,12 +1212,13 @@ jobs:
           DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/simstudio'
           ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000' # dummy key for CI only
           TURBO_CACHE_DIR: .turbo
-          TEST_APP: ${{ needs.changes.outputs.test_app }}
           TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
           SHARD: ${{ matrix.shard }}
-          RECORD_TEST_SELECTION: 'true'
+          SHARDS: ${{ needs.changes.outputs.test_shards }}
+          UNIT_DURATIONS_REPORT_PATH: ${{ runner.temp }}/unit-durations/unit-durations.json
+          VITEST_CACHE_FOLDER: ${{ steps.vitest-cache.outputs.folder }}
         run: |
-          if [ "$SHARD" = 1 ]; then
+          if [ "$SHARD" = 0 ]; then
             bun run test:scripts
             jq -e 'type == "array" and all(.[]; type == "string")' <<< "$TEST_PACKAGES" > /dev/null
             filters=()
@@ -998,10 +1226,21 @@ jobs:
             if [ "${#filters[@]}" -gt 0 ]; then
               bunx turbo run test "${filters[@]}" --filter='!@sim/app'
             fi
+          else
+            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/$SHARDS" --fsModuleCachePath="$VITEST_CACHE_FOLDER"
           fi
-          if [ "$TEST_APP" = true ]; then
-            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/2"
-          fi
+
+      # Per-file seconds for `scripts/update-unit-durations.ts`, which refreshes the weights the app
+      # shards are balanced by. A Turbo cache hit replays the run without writing one.
+      - name: Upload unit test durations
+        if: matrix.shard != 0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-durations-${{ matrix.shard }}
+          path: ${{ runner.temp }}/unit-durations/unit-durations.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
 
   # Next.js production build, in parallel with lint + tests. Sticky disks are
   # cloned from the last committed snapshot per job and committed last-writer-
@@ -1027,6 +1266,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1085,6 +1325,7 @@ jobs:
     steps:
       - *checkout-mirror
       - *checkout-plain
+      - *checkout-plain-again
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -1115,18 +1356,19 @@ jobs:
           # lint's type-check and the `build` job's own `next build` (generated route types too)
           # already enforce.
           NEXT_BUILD_SKIP_TYPE_CHECK: 'true'
+          # Maps only serve stack traces and devtools, which the suites never read; generating them
+          # added about 30 s to the build.
           NEXT_BUILD_SKIP_SOURCE_MAPS: 'true'
         run: bunx turbo run build --filter=@sim/app
 
       # Everything `next start` reads, including the spreadsheet parse worker it spawns (named, so a
       # missing bundle fails packaging as it fails docker/app.Dockerfile); node_modules and the source
       # tree come from e2e-production's own checkout and setup, at the same workspace path and
-      # lockfile. Source maps are over half the build and only serve stack traces and devtools, which
-      # the suite never reads.
+      # lockfile.
       - name: Package the build for e2e-production
         run: >-
           tar -I 'zstd -T0' -cf "$RUNNER_TEMP/next-build.tar.zst" -C apps/sim
-          --exclude .next/cache --exclude .next/trace --exclude '*.map' .next dist/xlsx-worker.mjs
+          --exclude .next/cache --exclude .next/trace .next dist/xlsx-worker.mjs
 
       # Already zstd-compressed, so stored without zip compression. `overwrite` lets a re-run of
       # this job replace the earlier attempt's build; three days covers re-running a failed shard
@@ -1151,15 +1393,22 @@ jobs:
   ci:
     name: ci
     needs:
-      [changes, integration, e2e, e2e-production, desktop-live, lint, test-types, test, build, e2e-build]
+      [changes, integration, e2e, e2e-production, desktop-live, lint, docs-content, type-check, test-types, test, build, e2e-build]
     if: ${{ always() }}
     runs-on: *runner-2vcpu
     timeout-minutes: 3 # p95 0.1 min, slowest 0.4
     steps:
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 1 # slowest healthy run 5 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-gate-paths
           sparse-checkout: .github/scripts
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-gate-paths
       - name: Require every check to pass
         env:
           NEEDS: ${{ toJSON(needs) }}

@@ -15,7 +15,7 @@ export function ReferenceDetails({
 }: ReferenceDetailsProps) {
   return (
     <details open={open} className='my-4 min-w-0 [&[open]>summary>svg]:rotate-90'>
-      <summary className='flex min-h-[38px] pointer-coarse:min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg py-2 text-[var(--docs-text)] text-docs-table transition-colors hover:bg-[var(--docs-hover)] focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden'>
+      <summary className='flex min-h-[38px] cursor-pointer list-none items-center gap-2 rounded-lg py-2 text-docs-table text-[var(--docs-text)] transition-colors hover:bg-[var(--docs-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--docs-link)] pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden'>
         <ChevronRight className='size-4 shrink-0 text-[var(--docs-muted)] transition-transform motion-reduce:transition-none' />
         {label}
       </summary>

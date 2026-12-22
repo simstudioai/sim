@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import { ChatPolicy } from "./chat-policy";
-import { workspaceSearchFiltersSchema } from "./sim-assistant-tools.generated";
+import { workspaceSearchFiltersSchema } from "@/lib/api/contracts/mothership-assistant-tools";
 
 export const AssistantSearchLevel = z.enum(["fast", "adaptive", "max"]);
 export type AssistantSearchLevel = z.infer<typeof AssistantSearchLevel>;

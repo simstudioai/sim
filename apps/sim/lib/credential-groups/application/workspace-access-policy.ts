@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   ORGANIZATION_CREDENTIAL_TYPES,
   type OrganizationCredentialType,
+  WORKSPACE_GRANTABLE_CREDENTIAL_TYPES,
 } from '@/lib/credential-groups/credential-types'
 import { ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT } from '@/lib/credential-groups/limits'
 import type { CredentialGroupProvider } from '@/lib/credential-groups/providers'
@@ -190,8 +191,9 @@ export function organizationAccountPolicyAllowsWorkspace(
   workspaceId: string,
   credentialType?: OrganizationCredentialType
 ): boolean {
-  return (credentialType ? [credentialType] : ORGANIZATION_CREDENTIAL_TYPES).some(
+  return WORKSPACE_GRANTABLE_CREDENTIAL_TYPES.some(
     (type) =>
+      (!credentialType || type === credentialType) &&
       evaluateResourcePolicy({
         document,
         action: CREDENTIAL_GROUP_CREDENTIAL_USE_ACTION,

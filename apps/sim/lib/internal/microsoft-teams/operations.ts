@@ -3,6 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isPayloadSizeLimitError, readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import {
   DRIVE_UPLOAD_FRAGMENT_BYTES,
   GraphUploadSessionError,
@@ -31,6 +32,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { UserFile } from '@/executor/types'
 import { conversationMember } from '@/tools/microsoft_teams/utils'
@@ -50,6 +52,8 @@ export interface MicrosoftTeamsOperationContext {
   requestId?: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 interface TeamsAttachmentRef {
@@ -200,7 +204,12 @@ async function uploadFilesForMessage(
     context.signal?.throwIfAborted()
     if (file.size > MAX_BUFFERED_TRANSFER_BYTES) throw fileSizeError(file)
     if (totalBytes + file.size > MAX_BUFFERED_TRANSFER_BYTES) throw totalSizeError()
-    const denied = await assertToolFileAccess(file.key, context.userId, requestId, logger)
+    const denied = await assertToolFileAccess(
+      file.key,
+      { userId: context.userId, workspaceId: context.workspaceId },
+      requestId,
+      logger
+    )
     context.signal?.throwIfAborted()
     if (denied) throw new MicrosoftTeamsOperationError('File not found', denied.status)
 
@@ -209,6 +218,7 @@ async function uploadFilesForMessage(
     try {
       const remainingBudget = MAX_BUFFERED_TRANSFER_BYTES - totalBytes
       const downloaded = await downloadServableFileFromStorage(file, requestId, logger, {
+        reader: context.fileReader,
         maxBytes: remainingBudget,
         signal: context.signal,
       })
@@ -528,7 +538,7 @@ export async function deleteMicrosoftTeamsChatMessage(
     throw new MicrosoftTeamsOperationError('Chat ID and Message ID are required', 400)
   }
 
-  const meResponse = await outboundFetch('https://graph.microsoft.com/v1.0/me', {
+  const meResponse = await outboundFetch(microsoftGraphUrl('/v1.0/me'), {
     headers: { Authorization: `Bearer ${input.accessToken}` },
     signal: context.signal,
   })
@@ -541,7 +551,9 @@ export async function deleteMicrosoftTeamsChatMessage(
   }
 
   const response = await outboundFetch(
-    `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(me.id)}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/softDelete`,
+    microsoftGraphUrl(
+      `/v1.0/users/${encodeURIComponent(me.id)}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/softDelete`
+    ),
     {
       method: 'POST',
       headers: {

@@ -1,4 +1,8 @@
-import type { PlayHtTtsParams, TtsBlockResponse } from '@/tools/tts/types'
+import {
+  type PlayHtTtsParams,
+  TTS_UNRETURNED_DURATION,
+  type TtsBlockResponse,
+} from '@/tools/tts/types'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const playhtTtsTool: InternalToolConfig<PlayHtTtsParams, TtsBlockResponse> = {
@@ -117,7 +121,6 @@ export const playhtTtsTool: InternalToolConfig<PlayHtTtsParams, TtsBlockResponse
       output: {
         audioUrl: data.audioUrl,
         audioFile: data.audioFile,
-        duration: data.duration,
         characterCount: data.characterCount,
         format: data.format,
         provider: data.provider,
@@ -128,7 +131,7 @@ export const playhtTtsTool: InternalToolConfig<PlayHtTtsParams, TtsBlockResponse
   outputs: {
     audioUrl: { type: 'string', description: 'URL to the generated audio file' },
     audioFile: { type: 'file', description: 'Generated audio file object' },
-    duration: { type: 'number', description: 'Audio duration in seconds' },
+    duration: TTS_UNRETURNED_DURATION,
     characterCount: { type: 'number', description: 'Number of characters processed' },
     format: { type: 'string', description: 'Audio format' },
     provider: { type: 'string', description: 'TTS provider used' },

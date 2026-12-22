@@ -1,5 +1,5 @@
 import type { Principal } from '@sim/auth/principal'
-import { capabilityGovernedPrincipalUserId } from '@/lib/core/application'
+import { workspaceCapabilitySubject } from '@/lib/core/application'
 import { withheldExecutionData, withheldSpendData } from '@/lib/logs/fetch-log-detail'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
@@ -26,36 +26,30 @@ const NO_LOG_FIELD_PROJECTION: LogFieldProjection = {
 }
 
 /**
- * The person a log projection is decided about.
- *
- * Deliberately NOT the attribution id a use case carries alongside it. An
- * executor delegation names the run's actor for attribution and for authorizing
- * the objects the run may materialize, but it carries that person's role and
- * none of their capabilities — the exemption
- * {@link capabilityGovernedPrincipalUserId} states and
- * `authorizeWorkspaceOperation` already applied by the time a use case runs.
- * Projecting on the actor would withhold fields from a run on a group the
- * funnel declined to apply, and {@link assertLogCostQueryAllowed} would refuse
- * the read outright — a refusal, not a projection, which is the thing the
- * executor exemption exists to prevent.
- *
- * Every log surface holding a `Principal` derives its subject here, so the rule
- * is stated once rather than re-decided per projection.
+ * Who a log projection is decided about, or `null` when no group applies. Deliberately not the
+ * attribution id a use case carries: an executor delegation names the run's actor but carries
+ * none of their capabilities, and an API key is held to its workspace's group with no one's
+ * grants — `workspaceCapabilitySubject` in `@/lib/core/application`, the rule the funnel applies.
+ * Every log surface holding a `Principal` derives its subject here.
  */
-export function logProjectionSubjectUserId(principal: Principal): string | null {
-  return capabilityGovernedPrincipalUserId(principal)
+export function logProjectionViewer(principal: Principal): LogProjectionViewer | null {
+  return workspaceCapabilitySubject(principal)
 }
 
 /**
- * The projection a viewer's permission group imposes on a workspace's logs.
- *
- * `viewerUserId` is `null` when no group governs the request — an actorless run
- * (a schedule, or a webhook with no external subject) reading its own
- * workspace's logs, a workspace API key, which authorizes as the workspace and
- * whose reported user id is only the key's creator, and an executor delegation,
- * which carries a role and no capabilities. All read whole. Callers holding a
- * `Principal` derive this through {@link logProjectionSubjectUserId} rather
- * than passing whichever user id is nearest.
+ * The person a log projection is decided about, `null` for an API key (the workspace's group
+ * alone), and whether their access grants count.
+ */
+export interface LogProjectionViewer {
+  userId: string | null
+  grants: boolean
+}
+
+/**
+ * The projection the workspace's permission group imposes on its logs. `viewerUserId` is the
+ * person viewing, whose grants count when `options.grants` says so, or `null` for a caller with no
+ * person, such as an API key, held to the group alone. A caller no group governs does not call
+ * this; see {@link resolveViewerLogFieldProjection}.
  *
  * The one place the two capabilities are read, so the internal/v2 detail path
  * and the v1 public API cannot drift: two copies of a redaction rule is how one
@@ -65,17 +59,48 @@ export function logProjectionSubjectUserId(principal: Principal): string | null 
  * permission-group-enforced: logs.cost
  */
 export async function resolveLogFieldProjection(
-  viewerUserId: string | null | undefined,
+  viewerUserId: string | null,
   workspaceId: string,
-  organizationId?: string | null
+  options: { grants: boolean; organizationId?: string | null }
 ): Promise<LogFieldProjection> {
-  if (!viewerUserId) return NO_LOG_FIELD_PROJECTION
-
-  const config = await resolvePermissionGroupConfig(viewerUserId, workspaceId, organizationId)
+  const config = await resolvePermissionGroupConfig(
+    viewerUserId,
+    workspaceId,
+    options.organizationId,
+    { grants: options.grants }
+  )
   return {
     hideTraceSpans: capabilityDeniedBy('logs.trace_spans', config),
     hideCostInfo: capabilityDeniedBy('logs.cost', config),
   }
+}
+
+/**
+ * {@link resolveLogFieldProjection} for a viewer, withholding nothing when no group applies
+ * (`null`): an actorless run reading its own workspace's logs, or an executor delegation.
+ */
+export async function resolveViewerLogFieldProjection(
+  viewer: LogProjectionViewer | null | undefined,
+  workspaceId: string,
+  organizationId?: string | null
+): Promise<LogFieldProjection> {
+  if (!viewer) return NO_LOG_FIELD_PROJECTION
+  return resolveLogFieldProjection(viewer.userId, workspaceId, {
+    grants: viewer.grants,
+    organizationId,
+  })
+}
+
+/** {@link resolveViewerLogFieldProjection} for the {@link logProjectionViewer} of a principal. */
+export function resolvePrincipalLogFieldProjection(
+  principal: Principal,
+  context: { workspaceId: string; workspaceOrganizationId?: string | null }
+): Promise<LogFieldProjection> {
+  return resolveViewerLogFieldProjection(
+    logProjectionViewer(principal),
+    context.workspaceId,
+    context.workspaceOrganizationId
+  )
 }
 
 /**
@@ -121,7 +146,7 @@ export interface LogCostQuerySurface {
 }
 
 /** Whether the query orders or selects rows by run spend. */
-export function logQuerySelectsCost(query: LogCostQuerySurface): boolean {
+function logQuerySelectsCost(query: LogCostQuerySurface): boolean {
   if (query.sortBy === 'cost') return true
   if (query.costOperator && query.costValue != null) return true
   return query.minCost != null || query.maxCost != null

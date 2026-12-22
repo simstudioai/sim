@@ -14,13 +14,14 @@ const HUMAN_PRINCIPAL_POLICY = {
   principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'delegated'],
   delegatedServices: ['copilot'],
 } as const
-const DISCOVERY_PRINCIPAL_POLICY = {
+/**
+ * Discovering and running a server's tools: a workflow run, Chat, or a person calling the tools API
+ * with their own key or login. Each connects with the MCP credentials of the person it acts as
+ * (`requireMcpCredentialUserId`). A workspace key acts as no one, so it has none and stays denied.
+ */
+const SERVER_TOOL_PRINCIPAL_POLICY = {
   principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'delegated'],
   delegatedServices: ['copilot', 'executor'],
-} as const
-const EXECUTION_PRINCIPAL_POLICY = {
-  principalKinds: ['delegated'],
-  delegatedServices: ['executor', 'copilot'],
 } as const
 
 /**
@@ -61,15 +62,16 @@ export const mcpServerOperations = {
     workspaceApiKey: 'deny',
     capability: 'mcp_tools.use',
     contentDelivery: 'none',
-    ...DISCOVERY_PRINCIPAL_POLICY,
+    ...SERVER_TOOL_PRINCIPAL_POLICY,
   }),
   executeTool: defineWorkspaceOperation({
     id: 'mcp_servers.tools.execute',
+    oauthScope: 'api:write',
     minimumRole: 'read',
     workspaceApiKey: 'deny',
     capability: 'mcp_tools.use',
     contentDelivery: 'none',
-    ...EXECUTION_PRINCIPAL_POLICY,
+    ...SERVER_TOOL_PRINCIPAL_POLICY,
   }),
   /**
    * Publishing a workflow as an MCP server was reachable only through Copilot,
@@ -122,6 +124,16 @@ export const mcpServerOperations = {
     contentDelivery: 'none',
     ...HUMAN_PRINCIPAL_POLICY,
   }),
+  // permission-group-exempt: public_api.use and the credential's own policy decide it, in the serve route.
+  /** Reaching a published server at its own URL, which `/api/mcp/serve/{serverId}` authorizes itself. */
+  serveWorkflowDeployment: defineWorkspaceOperation({
+    id: 'mcp_servers.workflow_deployments.serve',
+    oauthScope: 'api:read',
+    minimumRole: 'read',
+    workspaceApiKey: 'allow',
+    capability: 'none',
+    principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'workspace_api_key'],
+  }),
   createWorkflowDeploymentServer: defineWorkspaceOperation({
     id: 'mcp_servers.workflow_deployments.create_server',
     oauthScope: 'api:write',
@@ -164,6 +176,21 @@ export const mcpServerOperations = {
   }),
   deployWorkflowTool: defineWorkspaceOperation({
     id: 'mcp_servers.workflow_deployments.deploy_tool',
+    oauthScope: 'api:write',
+    minimumRole: 'admin',
+    workspaceApiKey: 'deny',
+    capability: 'deploy.mcp',
+    contentDelivery: 'none',
+    ...HUMAN_PRINCIPAL_POLICY,
+  }),
+  /**
+   * Renames a published tool or rewrites its description and parameter
+   * descriptions. `admin`, as deploying and undeploying it are: the name and
+   * descriptions are what outside agents read to decide when to run the
+   * workflow, so rewriting them is part of publishing it.
+   */
+  updateWorkflowDeploymentTool: defineWorkspaceOperation({
+    id: 'mcp_servers.workflow_deployments.update_tool',
     oauthScope: 'api:write',
     minimumRole: 'admin',
     workspaceApiKey: 'deny',

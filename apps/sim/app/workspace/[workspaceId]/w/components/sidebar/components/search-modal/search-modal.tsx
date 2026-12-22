@@ -78,10 +78,10 @@ import {
   MAX_RESULTS_PER_GROUP,
   PAGE_CONTEXT_HOISTED_SECTION,
   PAGE_MATCH_TIER,
-  SEARCH_SECTIONS,
-  SECTION_LABELS,
   scoreActions,
   scoreSectionItems,
+  SEARCH_SECTIONS,
+  SECTION_LABELS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 import {
   CMDK_ITEM_GAP_CLASS,
@@ -89,6 +89,7 @@ import {
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
 import { useWorkspaceAccessRequestFeatures } from '@/ee/access-requests/components/permission-access-boundary'
+import { useKnowledgeConnectorAccess } from '@/ee/access-requests/components/use-knowledge-connector-access'
 import { useFolderMap } from '@/hooks/queries/folders'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useTablesList } from '@/hooks/queries/tables'
@@ -178,9 +179,12 @@ function SearchModalContent({
   const {
     config: permissionConfig,
     isCapabilityAllowed,
-    hasAllowedKnowledgeConnector,
-    isInvitationsDisabled,
+    isWorkspaceInvitationsDisabled: isInvitationsDisabled,
   } = usePermissionConfig()
+  const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
+    scope: { kind: 'workspace', workspaceId },
+    enabled: canEdit && pageContext === 'knowledgeBase',
+  })
   const openFileId = typeof params.fileId === 'string' ? params.fileId : undefined
   const canShareOpenFile = useCanOpenFileShare(workspaceId, openFileId)
   const canUseChat = Boolean(deployment.chatEnabled) && isCapabilityAllowed('copilot.use')
@@ -608,7 +612,7 @@ function SearchModalContent({
         },
         {
           id: 'knowledge-base-new-connector',
-          allowed: hasAllowedKnowledgeConnector,
+          allowed: canAddConnector,
           name: 'New connector',
           keywords: 'add sync source connect',
           icon: Integration,
@@ -688,7 +692,7 @@ function SearchModalContent({
   }, [
     workspaceId,
     isCapabilityAllowed,
-    hasAllowedKnowledgeConnector,
+    canAddConnector,
     isInvitationsDisabled,
     canShareOpenFile,
     canEdit,
@@ -1373,7 +1377,7 @@ function SearchModalContent({
         aria-hidden={!visuallyOpen}
         aria-label='Search'
         className={cn(
-          '-translate-x-1/2 fixed top-[15%] z-[var(--z-modal)] w-[min(500px,calc(100%-32px))] rounded-xl border border-[var(--border-muted)] bg-[var(--surface-4)] p-[3px] dark:bg-[var(--surface-5)]',
+          'fixed top-[15%] z-[var(--z-modal)] w-[min(500px,calc(100%-32px))] -translate-x-1/2 rounded-xl border border-[var(--border-muted)] bg-[var(--surface-4)] p-[3px] dark:bg-[var(--surface-5)]',
           visuallyOpen ? 'visible opacity-100' : 'invisible opacity-0'
         )}
         style={{
@@ -1401,12 +1405,12 @@ function SearchModalContent({
               <CommandFadedList
                 ref={listRef}
                 className={cn(
-                  'scrollbar-none max-h-[min(448px,calc(85dvh-26px))] [clip-path:inset(3px_round_13px)]',
+                  'max-h-[min(448px,calc(85dvh-26px))] scrollbar-none [clip-path:inset(3px_round_13px)]',
                   CMDK_ITEM_GAP_CLASS,
                   CMDK_SECTION_GAP_CLASS
                 )}
               >
-                <Command.Empty className='flex items-center justify-center px-4 py-6 text-[var(--text-subtle)] text-sm'>
+                <Command.Empty className='flex items-center justify-center px-4 py-6 text-sm text-[var(--text-subtle)]'>
                   No results found
                 </Command.Empty>
 
@@ -1447,7 +1451,7 @@ function SearchModalContent({
                 placeholder={askMode ? 'Ask Sim anything...' : 'Search anything...'}
                 endAdornment={
                   canUseChat ? (
-                    <span className='shrink-0 whitespace-nowrap text-[var(--text-subtle)] text-xs'>
+                    <span className='shrink-0 text-xs whitespace-nowrap text-[var(--text-subtle)]'>
                       {askMode ? '⇥ Search' : '⇥ Ask Sim'}
                     </span>
                   ) : undefined

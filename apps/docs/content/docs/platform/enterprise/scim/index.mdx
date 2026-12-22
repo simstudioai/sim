@@ -8,13 +8,13 @@ import { Step, Steps } from '@/components/ui/steps'
 import { Image } from '@/components/ui/image'
 import { Tab, Tabs } from '@/components/ui/tabs'
 
-Directory provisioning uses SCIM 2.0, a standard protocol for syncing accounts, to create, update, and deactivate organization members from your identity provider. Map directory groups to workspace access, permission groups, or the organization admin role.
+Directory provisioning uses SCIM 2.0, a standard protocol for syncing accounts, to create, update, and deactivate organization members from your identity provider. Map directory groups to workspace access or the organization **Admin** role, and add them to [grants](/platform/enterprise/access-control#grants) for extra capabilities.
 
 Configure [SSO](/platform/enterprise/sso) separately for authentication. SCIM can manage membership without a saved SSO provider.
 
 ## Before you start
 
-- On Sim Cloud, use an Enterprise organization and an organization owner or admin account.
+- On Sim Cloud, use an Enterprise organization and an organization owner or **Admin** account.
 - [Verify every email domain](/platform/enterprise/verified-domains) you will provision. Sim refuses account creation or an email change to an unverified domain.
 - On self-hosted deployments, enable SSO to reach **Single sign-on → Provisioning**, and enable SCIM. `ENTERPRISE_ENABLED` enables both; individual setup uses `SSO_ENABLED` and `SCIM_ENABLED`. See [Self-hosted SSO setup](/platform/enterprise/sso#self-hosted-setup) and [Deployment and upgrades](#deployment-and-upgrades).
 
@@ -27,11 +27,11 @@ If your organization already uses SAML or OIDC, keep that sign-in configuration.
 | SSO | How a person authenticates. Use the same account email in SSO and provisioning. |
 | SCIM user provisioning | Whether the person is an organization member and whether their account is active. |
 | Workspace mapping | Which workspace the person can access, at Read, Write, or Admin level. |
-| Permission-group mapping | Which models, integrations, and actions the person can use in the permission group's selected workspaces. It does not grant workspace access. |
+| Grant | Which extra models, integrations, and actions the person can use beyond their workspaces' [permission groups](/platform/enterprise/access-control). It does not grant workspace access. |
 
-Create the workspaces and [permission groups](/platform/enterprise/access-control#create-and-configure-a-group) in Sim before mapping directory groups. For example, map a pushed `Finance` group to **Finance workspace → Write** and to a dedicated **Finance policy** permission group scoped to that workspace. These can be two mappings on the same directory group.
+Create the workspaces in Sim before mapping directory groups. For example, map a pushed `Finance` group to **Finance workspace → Write**, then add the same directory group to a [grant](/platform/enterprise/access-control#grants) for the integrations Finance needs.
 
-Configure a restrictive organization default permission group for people who retain workspace access after leaving a mapped policy group. Sim selects one governing policy per person and workspace; it does not intersect every policy attached to their directory groups. Review [policy selection and conflicts](/platform/enterprise/access-control#general) before rolling out overlapping groups.
+Permission groups govern workspaces, not people, so a directory group cannot be mapped to one. A grant that names a directory group follows its membership: people get the grant while they are in the group and lose it when they leave.
 
 ## What it does
 
@@ -48,7 +48,7 @@ Deactivation itself does not withdraw grants. Group or mapping changes can still
 
 Deactivation stops the person's active Chat runs. Reactivation permits new runs; it does not resume runs stopped during suspension.
 
-Deactivation deletes the member's sessions and stops personal API-key authentication when it completes. Organization security-version invalidation reaches cached browser sessions on other application instances within up to 60 seconds.
+Deactivation deletes the member's sessions and stops personal API-key authentication when it completes. Browsers where the member is signed in can take up to 60 seconds to sign out.
 
 Sim refuses directory suspension or removal of an organization owner. Transfer ownership in Sim first.
 
@@ -142,25 +142,12 @@ Select **Test Connection**, enable group management if you will map groups, then
 
 Under **Provisioning → Group mappings**, map each synced group to one or more targets:
 
-- A **Permission group**, which governs models, integrations, and capabilities in its selected workspaces. Create and configure it in Sim first; this mapping does not grant workspace access.
 - A **Workspace**, with **Read**, **Write**, or **Admin** access.
 - The **Organization admin** role.
 
-When multiple groups grant the same workspace at different levels, the strongest grant wins. The organization's default permission group cannot be a mapping target.
+When multiple groups grant the same workspace at different levels, the strongest grant wins.
 
-<Callout type="warn">
-  Mapping a permission group permanently switches it to explicit membership: it applies only to its members, and an empty mapped group applies to nobody. A group that previously applied to everyone in its workspaces stops doing so when mapped. Use permission groups created for directory membership rather than existing organization-wide groups.
-</Callout>
-
-Under **Provisioning rules → Manage rules**, **Match permission groups by name** maps new or renamed directory groups to existing non-default permission groups with an exact, case-sensitive name match. Sim does not create permission groups. These mappings are labeled **Automatic**. A rename updates automatic mappings and preserves manually added ones.
-
-For groups already synced before enabling name matching, select **Reconcile now** or wait for scheduled reconciliation.
-
-Turning off name matching stops future automatic matching; it does not remove existing mappings. Before removing a mapping whose target still has the same name, turn off **Match permission groups by name** or change the names so they no longer match. Otherwise a later group push or reconciliation can recreate it. A manually added mapping keeps its target when the directory group is renamed.
-
-A person can belong to only one explicit permission group for a given workspace. A conflicting policy assignment can be skipped even when the directory group itself synchronizes successfully. **Group mappings** shows how many directory members are not assigned to each mapped policy. Open **Permission groups**, resolve the overlapping membership or workspace scope, then select **Reconcile now**. Confirm the warning clears and the person's effective restrictions are correct.
-
-<Image src="/static/enterprise/scim-group-mappings.png" alt="Directory group mappings with an automatic permission-group match, workspace access, and a warning for an unassigned policy membership" width={769} height={314} variant="detail" />
+To give a directory group's members extra capabilities, add the group to a grant under **Settings → Grants**. See [Grants](/platform/enterprise/access-control#grants).
 </Step>
 </Steps>
 
@@ -168,11 +155,11 @@ A person can belong to only one explicit permission group for a given workspace.
 
 Sim tracks grants made through directory mappings. Removing a member from a group or removing its mapping withdraws the tracked access.
 
-Other directory mappings and independent access can still keep the person in a workspace. Removing a permission-group membership changes their governing policy; it does not remove workspace access. Sim then uses another applicable workspace policy, the organization default, or no permission-group restrictions if neither exists. An empty mapped group applies to nobody and never turns into an all-members policy. Verify both workspace access and the fallback policy when testing a removal.
+Workspace access and the organization **Admin** role follow a group change as soon as the directory's request completes when it affects up to 25 people. A larger change, such as pushing a large group or deleting it, applies them to the first 25 people at once and to the rest in batches afterwards, withdrawals first. A push of a few thousand members can take several minutes to finish. A batch that fails is retried, and scheduled reconciliation repairs anything left, withdrawing access even from a connection that has since been turned off.
+
+Other directory mappings and independent access can still keep the person in a workspace.
 
 **Lock managed membership** is enabled by default on a new connection. It makes the directory authoritative for provisioned members: Sim refuses manual organization invitations and organization role changes for them, and manual grants and role changes on any workspace one of their groups is mapped to. Other workspace access stays shareable by hand, since the directory does not manage it. To have the directory own a member's access to a workspace, map one of their groups to it. Manual access already held when a mapping begins covering it becomes directory-managed and is withdrawn with that mapping. Administrators can still remove access in an emergency.
-
-The lock does not prevent editing permission-group membership directly in Sim. A manual removal can be restored by reconciliation, and a manual addition to an overlapping policy can block a directory assignment. Manage mapped policy membership through the directory and check **Group mappings** for unassigned members after resolving conflicts.
 
 With locking off, prior manual workspace access is preserved. If a member had manual Read access and a directory mapping raises it to Admin, removing the mapping restores Read. A role manually raised above the directory's level also remains. [Older grants have a baseline limitation](#deployment-and-upgrades).
 
@@ -205,12 +192,12 @@ While the connection is disabled, **Lock managed membership** and **Disable just
 Apply database migrations before the new application code. The SCIM tables and suspension fields are additive, allowing older code to run against the expanded schema during rollout.
 
 <Callout type="warn">
-  Keep `SCIM_ENABLED=false` until all older application instances and workers are drained. Older code does not enforce SCIM suspension or explicit permission-group membership. This explicit flag also overrides the hosted default.
+  Keep `SCIM_ENABLED=false` until all older application instances and workers are drained. Older code does not enforce SCIM suspension. This explicit flag also overrides the Sim Cloud default.
 </Callout>
 
 After SCIM has suspended accounts or established managed access, rolling back to code that predates SCIM is unsafe: it cannot enforce those restrictions. Disabling synchronization does not undo suspension or restore earlier membership semantics.
 
-Migration `0325_scim_manual_workspace_baseline` tracks prior manual workspace access, but cannot reconstruct levels overwritten by older SCIM code. Review existing directory-owned grants before withdrawing mappings with locking off. Restore prior manual access explicitly where needed.
+Sim tracks manual workspace access granted before a mapping covered it, but cannot restore manual levels that earlier Sim versions' SCIM sync overwrote. Review existing directory-owned grants before withdrawing mappings with locking off. Restore prior manual access explicitly where needed.
 
 ## Protocol reference
 
@@ -235,4 +222,4 @@ Sim stores and returns `userName` in lowercase. Group display names are unique w
 - [Verified domains](/platform/enterprise/verified-domains)
 - [Okta provisioning](/platform/enterprise/scim/okta)
 - [Microsoft Entra provisioning](/platform/enterprise/scim/entra)
-- [Permission groups](/platform/enterprise/access-control)
+- [Permission groups and grants](/platform/enterprise/access-control)

@@ -16,7 +16,7 @@ spec:
   - Ingress
   - Egress
   ingress:
-  # Allow ingress from realtime pods (defensive — current traffic flows app -> realtime only)
+  # Allow ingress from realtime pods (realtime calls the app's internal API)
   {{- if .Values.realtime.enabled }}
   - from:
     - podSelector:
@@ -26,9 +26,8 @@ spec:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
   {{- end }}
-  # Allow ingress from cron pods (every cron job curls /api/schedules/execute,
-  # webhook polls, etc. against the app service)
-  {{- if .Values.cronjobs.enabled }}
+  # The background job scheduler calls the app Service.
+  {{- if .Values.cron.enabled }}
   - from:
     - podSelector:
         matchLabels:
@@ -38,8 +37,8 @@ spec:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
   {{- end }}
-  # Allow ingress from ingress controller (configurable peers; defaults to any)
-  {{- if .Values.ingress.enabled }}
+  # Allow ingress from the ingress controller of the public or internal Ingress (configurable peers; defaults to any)
+  {{- if or .Values.ingress.enabled .Values.ingressInternal.enabled }}
   - ports:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
@@ -147,9 +146,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: {{ include "sim.name" . }}
-          app.kubernetes.io/instance: {{ .Release.Name }}
-          app.kubernetes.io/component: telemetry
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "telemetry") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 4317
@@ -181,9 +178,7 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     {{- end }}
     ports:
     {{- range .Values.sandbox.kubernetes.apiServerEgress.ports }}
@@ -205,18 +200,14 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
   {{- else }}
   # Allow HTTPS egress for external APIs (excludes cloud metadata endpoints)
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     ports:
     - protocol: TCP
       port: 443
@@ -252,8 +243,8 @@ spec:
     ports:
     - protocol: TCP
       port: {{ .Values.realtime.service.targetPort }}
-  # Allow ingress from ingress controller (configurable peers; defaults to any)
-  {{- if .Values.ingress.enabled }}
+  # Allow ingress from the ingress controller of the public or internal Ingress (configurable peers; defaults to any)
+  {{- if or .Values.ingress.enabled .Values.ingressInternal.enabled }}
   - ports:
     - protocol: TCP
       port: {{ .Values.realtime.service.targetPort }}
@@ -296,9 +287,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: {{ include "sim.name" . }}
-          app.kubernetes.io/instance: {{ .Release.Name }}
-          app.kubernetes.io/component: telemetry
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "telemetry") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 4317
@@ -319,18 +308,14 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
   {{- else }}
   # Allow HTTPS egress for external APIs (excludes cloud metadata endpoints)
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     ports:
     - protocol: TCP
       port: 443
@@ -367,7 +352,7 @@ spec:
     ports:
     - protocol: TCP
       port: {{ .Values.postgresql.service.targetPort }}
-  # Allow ingress from realtime pods (defensive — current traffic flows app -> realtime only)
+  # Allow ingress from realtime pods (realtime connects with DATABASE_URL)
   {{- if .Values.realtime.enabled }}
   - from:
     - podSelector:
@@ -426,9 +411,7 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     ports:
     - protocol: TCP
       port: 443
@@ -499,12 +482,14 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     ports:
     - protocol: TCP
       port: 443
+  # Custom egress rules, such as in-cluster Prometheus or Jaeger exporters
+  {{- with .Values.networkPolicy.egress }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
 {{- end }}
 
 {{- /*

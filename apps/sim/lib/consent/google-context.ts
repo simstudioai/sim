@@ -1,4 +1,5 @@
 import { GOOGLE_CLICK_ID_PARAMETERS, UTM_PARAMETERS } from '@/lib/analytics/campaign-parameters'
+import { isAuthSurfacePath } from '@/lib/navigation/auth-surfaces'
 import { isNoindexPath, isPathOrDescendant } from '@/lib/navigation/paths'
 
 const GOOGLE_ANALYTICS_ORIGINS = new Set(['https://sim.ai', 'https://www.sim.ai'])
@@ -32,14 +33,20 @@ function getPrivatePageRoot(pathname: string): string | undefined {
   return TOKEN_UTILITY_PATHS.find((root) => routePath === root || routePath.startsWith(`${root}/`))
 }
 
-function getPageReferrer(value: string): string {
+/**
+ * The page that led to `pathname`. Empty when another site led to an app or
+ * sign-in page: that is usually an identity provider or checkout returning the
+ * visitor, which would take credit for the visit and can name a customer.
+ */
+function getPageReferrer(value: string, pathname: string): string {
   try {
     const url = new URL(value)
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return ''
-    const pathname = GOOGLE_ANALYTICS_ORIGINS.has(url.origin)
-      ? (getPrivatePageRoot(url.pathname) ?? url.pathname)
-      : '/'
-    return `${url.origin}${pathname}`
+    if (GOOGLE_ANALYTICS_ORIGINS.has(url.origin)) {
+      return `${url.origin}${getPrivatePageRoot(url.pathname) ?? url.pathname}`
+    }
+    if (isNoindexPath(pathname) || isAuthSurfacePath(pathname)) return ''
+    return `${url.origin}/`
   } catch {
     return ''
   }
@@ -78,10 +85,10 @@ export function updateGooglePageContext(value: string, initialReferrer?: string)
   const privatePage = getPrivatePageRoot(pathname) !== undefined
   const pageReferrer =
     initialReferrer !== undefined
-      ? getPageReferrer(initialReferrer)
+      ? getPageReferrer(initialReferrer, pathname)
       : currentGooglePageContext?.page_location === pageLocation
         ? currentGooglePageContext.page_referrer
-        : (currentGooglePageContext?.page_location ?? getPageReferrer(document.referrer))
+        : (currentGooglePageContext?.page_location ?? getPageReferrer(document.referrer, pathname))
 
   currentGooglePageContext = {
     page_location: pageLocation,

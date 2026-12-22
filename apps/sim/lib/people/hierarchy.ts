@@ -1,3 +1,6 @@
+/** How many managers above a person the chart and a change's manager chain walk. */
+export const MAX_CHAIN_DEPTH = 25
+
 /**
  * One walk over each person's proposed manager that visits each person once: who sits on a
  * reporting loop, and who is on one or reports up into one.

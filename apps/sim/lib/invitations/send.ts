@@ -1,17 +1,18 @@
 import { db } from '@sim/db'
 import {
+  invitation,
   type InvitationKind,
   type InvitationMembershipIntent,
-  invitation,
   invitationWorkspaceGrant,
+  type MemberSeatClass,
   organization,
   workspace,
 } from '@sim/db/schema'
-import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/workspace'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm'
 import {
   getEmailSubject,
   renderBatchInvitationEmail,
@@ -28,6 +29,10 @@ import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { lockInvitationResendPolicy } from '@/lib/invitations/resend-policy'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress } from '@/lib/messaging/email/utils'
+import {
+  invitationNeedsApproval,
+  lockInvitationApprovalGroups,
+} from '@/ee/access-requests/lib/invitation-approval'
 
 interface WorkspaceGrantInput {
   workspaceId: string
@@ -41,6 +46,8 @@ export interface CreatePendingInvitationInput {
   organizationId: string | null
   membershipIntent?: InvitationMembershipIntent
   role: 'admin' | 'member'
+  /** `search` carries no grants. Defaults to `platform`. */
+  seatClass?: MemberSeatClass
   grants: WorkspaceGrantInput[]
   expiresAt?: Date
   /**
@@ -130,6 +137,11 @@ async function resolveInvitationOrganizationId(
   return uniqueScopes.length === 1 ? uniqueScopes[0] : input.organizationId
 }
 
+/**
+ * The organization's `pending` invitation for `email`, lapsed or not. Inside
+ * {@link createPendingInvitation}'s transaction a lapsed row is already marked `expired` before
+ * `validateLockedContext` runs, so a lookup there sees only a live invitation.
+ */
 export async function findPendingOrganizationInvitation(
   executor: DbOrTx,
   organizationId: string,
@@ -138,9 +150,11 @@ export async function findPendingOrganizationInvitation(
   const [row] = await executor
     .select({
       id: invitation.id,
+      inviterId: invitation.inviterId,
       token: invitation.token,
       expiresAt: invitation.expiresAt,
       role: invitation.role,
+      seatClass: invitation.seatClass,
       membershipIntent: invitation.membershipIntent,
       updatedAt: invitation.updatedAt,
       organizationId: invitation.organizationId,
@@ -157,10 +171,18 @@ export async function findPendingOrganizationInvitation(
   return row ?? null
 }
 
-function describeInvitationStanding(
-  membershipIntent: InvitationMembershipIntent,
+interface InvitationStanding {
+  membershipIntent: InvitationMembershipIntent
   role: string
-): string {
+  seatClass: MemberSeatClass
+}
+
+function describeInvitationStanding({
+  membershipIntent,
+  role,
+  seatClass,
+}: InvitationStanding): string {
+  if (isSearchOnlySeat(seatClass)) return 'a Search-only member'
   if (membershipIntent === 'external') return 'an external collaborator'
   return isOrgAdminRole(role) ? 'an organization admin' : 'an organization member'
 }
@@ -175,17 +197,13 @@ function describeInvitationStanding(
 export class ConflictingPendingInvitationError extends Error {
   constructor(params: {
     email: string
-    existing: { membershipIntent: InvitationMembershipIntent; role: string }
-    requested: { membershipIntent: InvitationMembershipIntent; role: string }
+    existing: InvitationStanding
+    requested: InvitationStanding
   }) {
     super(
       `${params.email} already has a pending invitation as ${describeInvitationStanding(
-        params.existing.membershipIntent,
-        params.existing.role
-      )}. Cancel it before inviting them as ${describeInvitationStanding(
-        params.requested.membershipIntent,
-        params.requested.role
-      )}.`
+        params.existing
+      )}. Cancel it before inviting them as ${describeInvitationStanding(params.requested)}.`
     )
     this.name = 'ConflictingPendingInvitationError'
   }
@@ -299,6 +317,7 @@ async function createOrExtendPendingInvitation(
       organizationId,
       membershipIntent: input.membershipIntent ?? 'internal',
       role: input.role,
+      seatClass: input.seatClass ?? 'platform',
       status: 'pending',
       token,
       expiresAt,
@@ -337,15 +356,22 @@ async function createOrExtendPendingInvitation(
  * change that — so a request for a different standing is rejected above rather
  * than resolved silently. Permissions on grants that already exist are likewise
  * untouched, so an invite can never downgrade access already promised.
+ *
+ * Acceptance judges every grant by the invitation's own inviter, so a grant is refused where that
+ * inviter needs approval: it would be withheld from the invitee. The inviter adding it themselves is
+ * checked too, as a durable invitation job sends as whoever owned the organization when it was
+ * created.
  */
 async function extendPendingInvitation(
-  tx: DbOrTx,
+  tx: DbTransaction,
   params: {
     existing: {
       id: string
+      inviterId: string
       token: string
       expiresAt: Date
       role: string
+      seatClass: MemberSeatClass
       membershipIntent: InvitationMembershipIntent
       updatedAt: Date
       organizationId: string | null
@@ -357,15 +383,20 @@ async function extendPendingInvitation(
 ): Promise<CreatePendingInvitationResult> {
   const { existing, input, expiresAt, now } = params
 
-  const requestedIntent = input.membershipIntent ?? 'internal'
+  const requested: InvitationStanding = {
+    membershipIntent: input.membershipIntent ?? 'internal',
+    role: input.role,
+    seatClass: input.seatClass ?? 'platform',
+  }
   if (
-    existing.membershipIntent !== requestedIntent ||
+    existing.membershipIntent !== requested.membershipIntent ||
+    existing.seatClass !== requested.seatClass ||
     isOrgAdminRole(existing.role) !== isOrgAdminRole(input.role)
   ) {
     throw new ConflictingPendingInvitationError({
       email: normalizeEmail(input.email),
-      existing: { membershipIntent: existing.membershipIntent, role: existing.role },
-      requested: { membershipIntent: requestedIntent, role: input.role },
+      existing,
+      requested,
     })
   }
 
@@ -380,6 +411,20 @@ async function extendPendingInvitation(
 
   const grantedWorkspaceIds = new Set(existingGrants.map((grant) => grant.workspaceId))
   const addedGrants = input.grants.filter((grant) => !grantedWorkspaceIds.has(grant.workspaceId))
+
+  if (addedGrants.length > 0) {
+    const addedWorkspaceIds = addedGrants.map((grant) => grant.workspaceId)
+    await lockInvitationApprovalGroups(tx, addedWorkspaceIds)
+    for (const workspaceId of addedWorkspaceIds) {
+      if (await invitationNeedsApproval(existing.inviterId, workspaceId, tx))
+        throw new OrchestrationError(
+          'conflict',
+          existing.inviterId === input.inviterId
+            ? `${normalizeEmail(input.email)}'s pending invitation cannot add this workspace because its inviter now needs approval there. Ask an organization admin to cancel it and invite them again.`
+            : `${normalizeEmail(input.email)} already has a pending invitation from someone who needs approval to add them to this workspace. Cancel that invitation, or ask an organization admin to, then invite them again.`
+        )
+    }
+  }
 
   for (const grant of addedGrants) {
     await tx.insert(invitationWorkspaceGrant).values({
@@ -472,9 +517,10 @@ export async function revertPendingInvitationGrants(params: {
 }
 
 /**
- * Workspaces this email already holds a pending grant for, across every
+ * Workspaces this email already holds a live pending grant for, across every
  * pending invitation. Callers use it to drop workspaces from a new invite
- * rather than rejecting the whole thing.
+ * rather than rejecting the whole thing. A lapsed invitation can no longer be
+ * accepted or resent, so it never blocks a fresh one.
  */
 export async function findPendingGrantWorkspaceIds(params: {
   workspaceIds: string[]
@@ -490,7 +536,8 @@ export async function findPendingGrantWorkspaceIds(params: {
       and(
         inArray(invitationWorkspaceGrant.workspaceId, params.workspaceIds),
         eq(invitation.email, normalizeEmail(params.email)),
-        eq(invitation.status, 'pending')
+        eq(invitation.status, 'pending'),
+        gt(invitation.expiresAt, new Date())
       )
     )
   return new Set(rows.map((row) => row.workspaceId))
@@ -712,6 +759,7 @@ export async function prepareInvitationResend(params: {
   expectedOrganizationId?: string
   expectedUpdatedAt: Date
   actorUserId: string
+  actorHoldsGrants: boolean
 }): Promise<PreparedInvitationResend> {
   return db.transaction(async (tx) => {
     const current = await lockInvitationForMutation(tx, params.invitationId, {
@@ -732,7 +780,13 @@ export async function prepareInvitationResend(params: {
         'conflict',
         'The invitation changed before it could be resent. Refresh before resending.'
       )
-    await lockInvitationResendPolicy(tx, current, params.actorUserId, params.expectedOrganizationId)
+    await lockInvitationResendPolicy(
+      tx,
+      current,
+      params.actorUserId,
+      params.actorHoldsGrants,
+      params.expectedOrganizationId
+    )
     if (current.status !== 'pending' || current.expiresAt.getTime() <= Date.now())
       throw new InvitationNotPendingError('resend')
 

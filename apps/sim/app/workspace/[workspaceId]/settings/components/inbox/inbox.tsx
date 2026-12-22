@@ -45,6 +45,13 @@ export function Inbox() {
         </SettingsPanel>
       )
     }
+    if (config?.configured === false) {
+      return (
+        <SettingsPanel>
+          <SettingsEmptyState>Sim Mailer isn’t available on this deployment.</SettingsEmptyState>
+        </SettingsPanel>
+      )
+    }
     return (
       <SettingsPanel>
         <SettingsUpgradeNotice
@@ -65,7 +72,7 @@ export function Inbox() {
           {canAdmin && <InboxSettingsTab />}
 
           <SettingsSection label='Inbox'>
-            <p className='mb-3 text-[var(--text-muted)] text-caption'>
+            <p className='mb-3 text-caption text-[var(--text-muted)]'>
               Email tasks received by this workspace.
             </p>
             <InboxTaskList />

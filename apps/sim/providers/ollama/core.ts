@@ -725,10 +725,14 @@ export async function executeOllamaProviderRequest(
       throw error
     }
 
-    throw new ProviderError(errorMessage, {
-      startTime: providerStartTimeISO,
-      endTime: providerEndTimeISO,
-      duration: totalDuration,
-    })
+    throw new ProviderError(
+      errorMessage,
+      {
+        startTime: providerStartTimeISO,
+        endTime: providerEndTimeISO,
+        duration: totalDuration,
+      },
+      { cause: error }
+    )
   }
 }

@@ -6,6 +6,7 @@ import {
   workflowEdges,
   workflowSubflows,
 } from '@sim/db/schema'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import {
   authorizeWorkflowByWorkspacePermission,
@@ -31,8 +32,8 @@ import {
   remapConditionIdsInSubBlocks,
   remapVariableIdsInSubBlocks,
   remapWorkflowReferencesInSubBlocks,
-  type SubBlockRecord,
   sanitizeSubBlocksForDuplicate,
+  type SubBlockRecord,
 } from '@/lib/workflows/persistence/remap-internal-ids'
 import { nextWorkflowSortOrder } from '@/lib/workflows/sort-order'
 import { deduplicateWorkflowName } from '@/lib/workflows/utils'
@@ -307,7 +308,7 @@ export async function duplicateWorkflow(
           parentId: newParentId,
           extent: newExtent,
           data: updatedData,
-          subBlocks: updatedSubBlocks,
+          subBlocks: sealBlockSubBlocks(block.type, updatedSubBlocks),
           locked: false, // Duplicated blocks should always be unlocked
           createdAt: now,
           updatedAt: now,
@@ -406,8 +407,7 @@ export async function duplicateWorkflow(
 
           // Update block references in subflow config
           let updatedConfig: LoopConfig | ParallelConfig = subflow.config as
-            | LoopConfig
-            | ParallelConfig
+            LoopConfig | ParallelConfig
           if (subflow.config && typeof subflow.config === 'object') {
             updatedConfig = structuredClone(subflow.config) as LoopConfig | ParallelConfig
 

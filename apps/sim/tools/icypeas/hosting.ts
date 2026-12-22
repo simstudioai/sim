@@ -9,9 +9,8 @@ export const ICYPEAS_API_KEY_PREFIX = 'ICYPEAS_API_KEY'
 /**
  * Dollar cost of a single Icypeas credit.
  *
- * Icypeas meters usage in credits at approximately $0.019/credit on the entry
- * Basic plan (1,000 credits for $19/month). Higher-tier plans reduce cost to as
- * low as $0.00499/credit. We use the Basic-plan rate as a conservative baseline.
+ * Icypeas meters usage in credits; this is its published entry-tier rate
+ * (≈ $0.019/credit).
  *
  * Credit costs per operation (source: https://www.icypeas.com/pricing):
  * - Email Finder: 1 credit per found email

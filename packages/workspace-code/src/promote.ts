@@ -17,7 +17,7 @@
  */
 import { isRecordLike } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
-import { parseSourceBase, type SourceBase, sha256Hex, stableStringify } from '@sim/workflow-code'
+import { parseSourceBase, sha256Hex, type SourceBase, stableStringify } from '@sim/workflow-code'
 import { SOURCE_BASE_FILE, SOURCE_LOCK_FILE } from '@sim/workflow-code/limits'
 import {
   type BaseResource,

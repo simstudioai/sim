@@ -9,9 +9,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
-import { acceptInvitationContract } from '@/lib/api/contracts/invitations'
+import { acceptInvitationContract, type MyInvitation } from '@/lib/api/contracts/invitations'
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
+import { describeInvitationAcceptance } from '@/lib/invitations/acceptance-notice'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { buildAuthCrossLink, buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { InvitationDisclosure, InviteLayout, InviteStatusCard } from '@/app/invite/components'
@@ -121,6 +122,9 @@ type InviteErrorCode =
   | 'invalid-token'
   | 'expired'
   | 'already-processed'
+  | 'already-accepted'
+  | 'declined'
+  | 'cancelled'
   | 'email-mismatch'
   | 'email-not-verified'
   | 'workspace-not-found'
@@ -128,6 +132,7 @@ type InviteErrorCode =
   | 'user-not-found'
   | 'already-member'
   | 'already-in-organization'
+  | 'search-only-member'
   | 'no-seats-available'
   | 'upgrade-required'
   | 'external-requires-paid-plan'
@@ -144,6 +149,7 @@ interface InviteError {
   message: string
   requiresAuth?: boolean
   canRetry?: boolean
+  canOpenApp?: boolean
 }
 
 function getInviteError(code: string): InviteError {
@@ -163,6 +169,19 @@ function getInviteError(code: string): InviteError {
     'already-processed': {
       code: 'already-processed',
       message: 'This invitation has already been accepted or declined.',
+    },
+    'already-accepted': {
+      code: 'already-accepted',
+      message: 'You have already accepted this invitation.',
+      canOpenApp: true,
+    },
+    declined: {
+      code: 'declined',
+      message: 'You declined this invitation. Ask for a new one to join.',
+    },
+    cancelled: {
+      code: 'cancelled',
+      message: 'This invitation was cancelled. Ask for a new one to join.',
     },
     'email-mismatch': {
       code: 'email-mismatch',
@@ -195,6 +214,13 @@ function getInviteError(code: string): InviteError {
     'already-in-organization': {
       code: 'already-in-organization',
       message: 'You already belong to an organization. Leave it before accepting a new invitation.',
+    },
+    'search-only-member': {
+      code: 'search-only-member',
+      message:
+        'You have Search-only access in this organization, so you can’t join its workspaces. Ask an organization admin for Platform access, then accept again.',
+      canRetry: true,
+      canOpenApp: true,
     },
     'no-seats-available': {
       code: 'no-seats-available',
@@ -254,6 +280,22 @@ function getInviteError(code: string): InviteError {
   )
 }
 
+const CLOSED_INVITATION_CODES: Record<string, InviteErrorCode> = {
+  accepted: 'already-accepted',
+  rejected: 'declined',
+  cancelled: 'cancelled',
+  expired: 'expired',
+}
+
+/**
+ * Why an invitation can no longer be accepted, or null while it can. The server reports a pending
+ * invitation past its expiry as `expired`, so this browser's clock never decides.
+ */
+function closedInvitationError(invitation: Pick<MyInvitation, 'status'>): InviteError | null {
+  const code = CLOSED_INVITATION_CODES[invitation.status]
+  return code ? getInviteError(code) : null
+}
+
 function codeFromStatus(status: number): InviteErrorCode {
   if (status === 401) return 'unauthorized'
   if (status === 403) return 'forbidden'
@@ -290,6 +332,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
   const [actionError, setActionError] = useState<InviteError | null>(null)
   const [isAccepting, setIsAccepting] = useState(false)
   const [accepted, setAccepted] = useState(false)
+  const [acceptanceSummary, setAcceptanceSummary] = useState<string | null>(null)
   /** `undefined` until the effect reads storage; `null` once read and empty. */
   const [storedToken, setStoredToken] = useState<string | null | undefined>(undefined)
 
@@ -321,8 +364,8 @@ export default function Invite({ registrationDisabled }: InviteProps) {
   const joinPreview = invitationQuery.data?.joinPreview ?? null
   const isWrongAccount = Boolean(
     invitation &&
-      session?.user &&
-      normalizeEmail(session.user.email || '') !== normalizeEmail(invitation.email)
+    session?.user &&
+    normalizeEmail(session.user.email || '') !== normalizeEmail(invitation.email)
   )
   const isDisclosureMissing = invitation?.membershipIntent === 'internal' && !joinPreview
   const isLoading = Boolean(session?.user) && (!isTokenResolved || invitationQuery.isPending)
@@ -342,6 +385,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
     actionError ??
     fetchError ??
     (isWrongAccount ? getInviteError('email-mismatch') : null) ??
+    (invitation && !isAccepting && !accepted ? closedInvitationError(invitation) : null) ??
     (invitationQuery.data ? null : urlError)
 
   const handleAcceptInvitation = async () => {
@@ -366,9 +410,15 @@ export default function Invite({ registrationDisabled }: InviteProps) {
         },
       })
 
+      const accessHeld =
+        (data.invitation.pendingApprovalWorkspaceIds?.length ?? 0) +
+          (data.invitation.withheldWorkspaceIds?.length ?? 0) >
+        0
+      setAcceptanceSummary(describeInvitationAcceptance(invitation, data.invitation))
       setAccepted(true)
       setIsAccepting(false)
-      setTimeout(() => router.push(data.redirectPath), 1200)
+      /** Long enough to read what still waits before the redirect. */
+      setTimeout(() => router.push(data.redirectPath), accessHeld ? 5000 : 1200)
 
       runBestEffortCacheRefresh('session', () => refreshSessionQuery(queryClient))
       runBestEffortCacheRefresh('subscription', () =>
@@ -535,16 +585,18 @@ export default function Invite({ registrationDisabled }: InviteProps) {
     if (error.canRetry) {
       actions.push({ label: 'Try again', onClick: () => window.location.reload() })
     }
+    if (error.canOpenApp) {
+      actions.push({ label: 'Open Sim', onClick: () => router.push(APP_ENTRY_PATH) })
+    }
     actions.push({ label: 'Return home', onClick: returnHome })
 
     return (
       <InviteLayout>
         <InviteStatusCard
           type='error'
-          title='Invitation error'
+          title='Invitation unavailable'
           description={error.message}
           icon='error'
-          isExpiredError={error.code === 'expired'}
           actions={actions}
         />
       </InviteLayout>
@@ -572,7 +624,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
         <InviteStatusCard
           type='success'
           title='Welcome'
-          description={`You joined ${displayName}. Redirecting...`}
+          description={`${acceptanceSummary ?? `You joined ${displayName}.`} Redirecting...`}
           icon='success'
           actions={[{ label: 'Return home', onClick: returnHome }]}
         />

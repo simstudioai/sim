@@ -1,6 +1,7 @@
 /** Directory group removals and suspensions stop the runs they leave without access. */
 
 import { authMock } from '@sim/testing/mocks/auth.mock'
+import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
 const { inheritedEnv, worker } = await vi.hoisted(async () => {
@@ -34,6 +35,7 @@ const { inheritedEnv, worker } = await vi.hoisted(async () => {
 })
 
 vi.mock('@/lib/auth', () => authMock)
+vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isScimEnabled: true }))
 
 import { db } from '@sim/db'
 import { idempotencyKey, permissions } from '@sim/db/schema'
@@ -49,13 +51,13 @@ import {
   pushedStops,
   releaseWorker,
   runControl,
-  STOPPED,
   seedChat,
   seedDirectory,
   seedDirectoryMember,
   seedOrganization,
   seedRun,
   seedUser,
+  STOPPED,
   testStreams,
   toolAdmissionClosedAt,
   useRemovalSuite,

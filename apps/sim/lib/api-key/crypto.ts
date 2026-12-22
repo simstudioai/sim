@@ -1,8 +1,12 @@
 import { createLogger } from '@sim/logger'
-import { decrypt, encrypt, isHexEncryptionKey } from '@sim/security/encryption'
+import {
+  decrypt,
+  encrypt,
+  isHexEncryptionKey,
+  SecretDecryptionError,
+} from '@sim/security/encryption'
 import { sha256Hex } from '@sim/security/hash'
 import { generateSecureToken } from '@sim/security/tokens'
-import { toError } from '@sim/utils/errors'
 import { OAUTH_ACCESS_TOKEN_PREFIX } from '@/lib/auth/oauth-provider'
 import { env } from '@/lib/core/config/env'
 
@@ -10,7 +14,7 @@ const logger = createLogger('ApiKeyCrypto')
 
 function getApiEncryptionKey(): Buffer | null {
   const key = env.API_ENCRYPTION_KEY
-  if (!key) {
+  if (!key?.trim()) {
     logger.warn(
       'API_ENCRYPTION_KEY not set - API keys will be stored in plain text. Consider setting this for better security.'
     )
@@ -46,16 +50,15 @@ export async function decryptApiKey(encryptedValue: string): Promise<{ decrypted
     return { decrypted: encryptedValue }
   }
 
-  const key = getApiEncryptionKey()
-  if (!key) {
-    return { decrypted: encryptedValue }
-  }
-
   try {
+    const key = getApiEncryptionKey()
+    if (!key) return { decrypted: encryptedValue }
     return await decrypt(encryptedValue, key)
   } catch (error) {
-    logger.error('API key decryption error:', { error: toError(error).message })
-    throw error
+    const failure =
+      error instanceof SecretDecryptionError ? error : new SecretDecryptionError('key-unavailable')
+    logger.error('API key decryption failed', { reason: failure.reason })
+    throw failure
   }
 }
 
@@ -75,11 +78,29 @@ export function generateApiKey(): string {
 }
 
 /**
- * Generates a new encrypted API key with the 'sk-sim-' prefix
+ * The prefix of an organization API key. It tells v2 authentication which table
+ * holds the key, so a personal or workspace key never starts with it.
+ */
+const ORGANIZATION_API_KEY_PREFIX = 'sk-sim-org-'
+
+/**
+ * Generates a new encrypted API key with the 'sk-sim-' prefix, never one that
+ * reads as an organization key: base64url can spell `org-`.
  * @returns A new encrypted API key string
  */
 export function generateEncryptedApiKey(): string {
-  return `sk-sim-${generateSecureToken(24)}`
+  for (;;) {
+    const key = `sk-sim-${generateSecureToken(24)}`
+    if (!isOrganizationApiKeyFormat(key)) return key
+  }
+}
+
+export function generateOrganizationApiKey(): string {
+  return `${ORGANIZATION_API_KEY_PREFIX}${generateSecureToken(24)}`
+}
+
+export function isOrganizationApiKeyFormat(apiKey: string): boolean {
+  return apiKey.startsWith(ORGANIZATION_API_KEY_PREFIX)
 }
 
 /**

@@ -1,4 +1,4 @@
-import { Combobox, cn, Label, Tooltip } from '@sim/emcn'
+import { cn, Combobox, Label, Tooltip } from '@sim/emcn'
 import { ArrowLeftRight } from '@sim/emcn/icons'
 import type { CanonicalMode } from '@sim/workflow-code/catalog/canonical-index'
 import type { StoredTool } from '@/lib/workflows/tool-input/types'

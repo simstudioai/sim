@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Badge, Button, Chip, ChipConfirmModal, cn, Tooltip, toast } from '@sim/emcn'
+import { Badge, Button, Chip, ChipConfirmModal, cn, toast, Tooltip } from '@sim/emcn'
 import { ArrowLeft, ChevronDown, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -487,9 +487,17 @@ export function MCP() {
               <SettingsField label='Managed by'>Connected accounts</SettingsField>
             )}
 
+            {server.authType === 'oauth' &&
+              server.connectionStatus === 'connected' &&
+              !server.managedConnectorId && (
+                <SettingsField label='Account'>
+                  Everyone who uses this server acts as the account that signed in to it.
+                </SettingsField>
+              )}
+
             {server.connectionStatus !== 'connected' && (
               <SettingsField label='Status'>
-                <p className='text-[var(--text-error)] text-sm'>
+                <p className='text-sm text-[var(--text-error)]'>
                   {getServerToolsLabel(
                     [],
                     server.connectionStatus,
@@ -522,7 +530,7 @@ export function MCP() {
 
         <SettingsSection label={`Tools (${tools.length})`}>
           {tools.length === 0 ? (
-            <p className='text-[var(--text-muted)] text-sm'>No tools available</p>
+            <p className='text-sm text-[var(--text-muted)]'>No tools available</p>
           ) : (
             <div className='flex flex-col gap-2'>
               {tools.map((tool) => {
@@ -551,7 +559,7 @@ export function MCP() {
                     >
                       <div className='flex-1'>
                         <div className='flex h-[16px] items-center gap-1.5'>
-                          <p className='text-[var(--text-primary)] text-sm leading-none'>
+                          <p className='text-sm leading-none text-[var(--text-primary)]'>
                             {tool.name}
                           </p>
                           {issues.length > 0 && (
@@ -570,7 +578,7 @@ export function MCP() {
                           )}
                         </div>
                         {tool.description && (
-                          <p className='mt-1 text-[var(--text-tertiary)] text-sm'>
+                          <p className='mt-1 text-sm text-[var(--text-tertiary)]'>
                             {tool.description}
                           </p>
                         )}
@@ -586,8 +594,8 @@ export function MCP() {
                     </Button>
 
                     {isExpanded && hasParams && (
-                      <div className='border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 py-2'>
-                        <p className='mb-1.5 text-[var(--text-muted)] text-caption uppercase tracking-wide'>
+                      <div className='border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2'>
+                        <p className='mb-1.5 text-caption tracking-wide text-[var(--text-muted)] uppercase'>
                           Parameters
                         </p>
                         <div className='flex flex-col gap-1.5'>
@@ -609,7 +617,7 @@ export function MCP() {
                                   className='rounded-sm border border-[var(--border-1)] bg-[var(--surface-3)] px-2 py-1.5'
                                 >
                                   <div className='flex items-center gap-1.5'>
-                                    <span className='text-[var(--text-primary)] text-small'>
+                                    <span className='text-small text-[var(--text-primary)]'>
                                       {paramName}
                                     </span>
                                     <Badge variant='outline' size='sm'>
@@ -622,7 +630,7 @@ export function MCP() {
                                     )}
                                   </div>
                                   {paramDesc && (
-                                    <p className='mt-[3px] text-[var(--text-tertiary)] text-caption leading-relaxed'>
+                                    <p className='mt-[3px] text-caption leading-relaxed text-[var(--text-tertiary)]'>
                                       {paramDesc}
                                     </p>
                                   )}

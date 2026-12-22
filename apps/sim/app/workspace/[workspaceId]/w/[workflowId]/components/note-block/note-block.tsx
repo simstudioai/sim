@@ -47,9 +47,9 @@ type NoteBlockNode = Node<NoteBlockNodeData, 'noteBlock'>
  */
 const NoteMarkdownEditor = dynamic(
   () =>
-    import(
-      '@/app/workspace/[workspaceId]/w/[workflowId]/components/note-block/note-markdown-editor'
-    ).then((m) => m.NoteMarkdownEditor),
+    import('@/app/workspace/[workspaceId]/w/[workflowId]/components/note-block/note-markdown-editor').then(
+      (m) => m.NoteMarkdownEditor
+    ),
   { ssr: false, loading: () => <div className='min-h-full w-full' /> }
 )
 

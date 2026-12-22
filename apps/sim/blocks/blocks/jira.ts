@@ -100,7 +100,6 @@ export const JiraBlock: BlockConfig = {
       default: [
         'Run on',
         { field: 'selectedTriggerId', core: true },
-        { text: ', matching', field: 'jqlFilter' },
         { text: ', on changes to', field: 'fieldFilters' },
       ],
     },

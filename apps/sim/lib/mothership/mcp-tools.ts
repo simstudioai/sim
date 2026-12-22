@@ -2,13 +2,14 @@ import { mapSettledWithConcurrency } from '@sim/utils/concurrency'
 import { toError } from '@sim/utils/errors'
 import { LRUCache } from 'lru-cache'
 import { DeadlineExceededError, withinDeadline } from '@/lib/core/utils/deadline'
-import { discoverMcpServerToolsAsExecutor } from '@/lib/internal/mcp/discover-tools'
+import { discoverMcpToolsForOperation } from '@/lib/internal/mcp/discover-tools'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { MCP_SERVER_DELEGATION_AUDIENCE } from '@/lib/mcp/application/authorization'
 import { discoverMcpServerToolsUseCase } from '@/lib/mcp/application/use-cases'
 import type { McpToolSchema } from '@/lib/mcp/types'
 import { createMcpToolId } from '@/lib/mcp/utils'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { WORKER_TURN_IS_ACTING } from '@/lib/mothership/auth/internal'
 import type { ToolSchema } from '@/lib/mothership/chat/payload'
 
 /**
@@ -119,11 +120,15 @@ export async function buildMcpToolSchemas(
   const serverIds = [...complete, ...bestEffort]
   if (serverIds.length === 0) return { tools: [], failures: [] }
 
+  /** Discovery lists what the user could hold: listing is not authorization, execution decides. */
   const principal = () =>
-    createCopilotChatPrincipal({ userId, workspaceId }, MCP_SERVER_DELEGATION_AUDIENCE)
+    createCopilotChatPrincipal(
+      { userId, userIsActing: WORKER_TURN_IS_ACTING, workspaceId },
+      MCP_SERVER_DELEGATION_AUDIENCE
+    )
   const discoverComplete = async (serverId: string) => {
     const tools = context
-      ? await discoverMcpServerToolsAsExecutor({ workspaceId, context, serverId })
+      ? await discoverMcpToolsForOperation({ workspaceId, context, serverId })
       : (
           await discoverMcpServerToolsUseCase.execute({
             principal: principal(),

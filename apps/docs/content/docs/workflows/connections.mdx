@@ -141,12 +141,17 @@ These abbreviated examples use blocks named Agent, API, Function, Condition, Rou
       "content": "The original content being evaluated",
       "model": "claude-sonnet-5-5",
       "tokens": { "input": 120, "output": 85, "total": 205 },
-      "metric1": 8.5,
-      "metric2": 7.2
+      "accuracy": 4,
+      "tone": "neutral",
+      "passed": true,
+      "results": {
+        "accuracy": { "score": 4, "passed": true },
+        "tone": { "label": "neutral" }
+      }
     }
     ```
 
-    `content` is the evaluated input. Metric names are lowercased. Missing scores or an unparseable response can produce `0`; see [Evaluator outputs](/workflows/blocks/evaluator#outputs) for numeric coercion and validation guidance.
+    `content` is the evaluated input. Each metric appears under its lowercased name, as a score or, for a label metric, the chosen label. `passed` is `true` when every metric with a passing rule passed. See [Evaluator outputs](/workflows/blocks/evaluator#outputs).
   </Tab>
 </Tabs>
 

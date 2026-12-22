@@ -193,6 +193,8 @@ export interface ChatMessageContext {
   /** Selected column ids for a `table_selection` cell range. */
   columnIds?: string[]
   tabId?: string
+  /** The page address on a whole-page `browser_tab` context. */
+  url?: string
   terminalId?: string
   selection?: BrowserTextSelection | TerminalTextSelection
 }
@@ -210,6 +212,8 @@ export interface ChatMessage {
   fileAttachments?: FileAttachmentForApi[]
   contexts?: ChatMessageContext[]
   requestId?: string
+  /** ISO instant the message was sent, or a reply was stored, which is when it finished. */
+  timestamp?: string
 }
 
 export const SUBAGENT_LABELS: Record<string, string> = {

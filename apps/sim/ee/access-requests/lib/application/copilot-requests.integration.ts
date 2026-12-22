@@ -26,6 +26,7 @@ import '@/app/api/v2/workspaces/[workspaceId]/access-requests/route'
 import '@/app/api/v2/workspaces/[workspaceId]/access-requests/discovery/route'
 import '@/app/api/v2/workspaces/[workspaceId]/access-requests/[requestId]/cancel/route'
 import '@/app/api/v2/organizations/[organizationId]/access-requests/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const ORIGIN = 'http://localhost:3000'
 const organizationId = generateId()
@@ -41,6 +42,7 @@ function chat(userId: string, chatWorkspaceId = workspaceId) {
     userId,
     workspaceId: chatWorkspaceId,
     chatId: generateId(),
+    secretAuthority: { ...NO_SECRET_AUTHORITY, userIsActing: true },
   })
   return (path: string, body?: unknown) =>
     withWorkspaceInvocationScope({ workspaceId: chatWorkspaceId, organizationId }, () =>
@@ -156,7 +158,7 @@ describe('chat-delegated workspace access requests', () => {
     )
 
     const created = await asRequester(base, { target, reason: 'Need tables for a report' })
-    expect(created.status).toBe(200)
+    expect(created.status).toBe(201)
     const { data: request } = await created.json()
     expect(request).toMatchObject({ status: 'pending', requester: { id: requesterId } })
     await vi.waitFor(async () => {
@@ -185,7 +187,7 @@ describe('chat-delegated workspace access requests', () => {
   it("refuses cancelling another member's request", async () => {
     const base = `/api/v2/workspaces/${workspaceId}/access-requests`
     const created = await chat(peerId)(base, { target })
-    expect(created.status).toBe(200)
+    expect(created.status).toBe(201)
     const { data: request } = await created.json()
 
     const response = await chat(requesterId)(`${base}/${request.id}/cancel`, {})

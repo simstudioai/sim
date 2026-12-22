@@ -22,8 +22,19 @@ export function resolveAddEmail(
   const normalized = email.toLowerCase()
   const userId = workspaceUserIdByEmail.get(normalized)
   if (!userId) return { error: `${email} isn't a member of this workspace` }
-  if (existingMemberEmails.has(normalized)) return { error: `${email} already has access` }
-  return { userId }
+  const duplicate = existingAccessError(email, existingMemberEmails)
+  return duplicate ? { error: duplicate } : { userId }
+}
+
+/**
+ * Why `email` cannot be added because it already has access to the resource, or `null`. The part
+ * of {@link resolveAddEmail} that needs no workspace roster, so it can run as each email is typed.
+ */
+export function existingAccessError(
+  email: string,
+  existingMemberEmails: Set<string>
+): string | null {
+  return existingMemberEmails.has(email.toLowerCase()) ? `${email} already has access` : null
 }
 
 /**

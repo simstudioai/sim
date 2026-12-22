@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { exposeCardWindow } from '@/preload/card-window'
 import { exposeShellTheme } from '@/preload/shell-theme'
 import type { PillApi, PillView } from '@/shared/meeting-pill'
 
@@ -15,3 +16,4 @@ const api: PillApi = {
 
 contextBridge.exposeInMainWorld('simPill', api)
 exposeShellTheme()
+exposeCardWindow()

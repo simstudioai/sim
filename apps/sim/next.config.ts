@@ -5,11 +5,9 @@ import { SIM_DOCS_URL, SIM_SITE_URL } from '@sim/utils/site'
 import type { NextConfig } from 'next'
 import { env } from './lib/core/config/env'
 import { isDev } from './lib/core/config/env-flags'
-import {
-  FILE_DELIVERY_CSP_PATH_PATTERN,
-  getChatEmbedCSPPolicy,
-  getMainCSPPolicy,
-} from './lib/core/security/csp'
+import { FILE_DELIVERY_CSP_PATH_PATTERN, getMainCSPPolicy } from './lib/core/security/csp'
+
+const skipSourceMaps = isTruthyEnv(env.NEXT_BUILD_SKIP_SOURCE_MAPS)
 
 const nextConfig: NextConfig = {
   devIndicators: false,
@@ -17,7 +15,7 @@ const nextConfig: NextConfig = {
   // Safe here since this repo's source is already fully public on GitHub -
   // no additional exposure versus Next's default (disabled to avoid leaking
   // source on the client).
-  productionBrowserSourceMaps: !isTruthyEnv(env.NEXT_BUILD_SKIP_SOURCE_MAPS),
+  productionBrowserSourceMaps: !skipSourceMaps,
   turbopack: {
     root: path.join(import.meta.dirname, '../..'),
   },
@@ -155,6 +153,12 @@ const nextConfig: NextConfig = {
      */
     turbopackFileSystemCacheForBuild: false,
     /**
+     * `productionBrowserSourceMaps: false` alone still leaves Turbopack generating maps for every
+     * server chunk and reading its inputs' maps. Set only to turn them off, so every other build
+     * keeps Next's defaults.
+     */
+    ...(skipSourceMaps && { turbopackSourceMaps: false, turbopackInputSourceMaps: false }),
+    /**
      * TypeScript 7 ships no JavaScript compiler API until 7.1, so Next's default
      * checker cannot load it — this shells out to the project-local `tsc` instead.
      * Pinned because the failure mode is not slower type checking but none at all:
@@ -228,11 +232,6 @@ const nextConfig: NextConfig = {
             value: 'public, max-age=86400, stale-while-revalidate=604800',
           },
         ],
-      },
-      {
-        /** Content-hashed artwork that delivered newsletters still load, so its URLs are immutable. */
-        source: '/landing/hero-artwork/:path*',
-        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
       {
         source: '/.well-known/:path*',
@@ -341,11 +340,7 @@ const nextConfig: NextConfig = {
             key: 'X-Content-Type-Options',
             value: 'nosniff',
           },
-          // No X-Frame-Options to allow iframe embedding
-          {
-            key: 'Content-Security-Policy',
-            value: getChatEmbedCSPPolicy(),
-          },
+          // No X-Frame-Options to allow iframe embedding; the proxy sets the embed CSP
           // Permissive CORS for chat requests from embedded chats
           { key: 'Cross-Origin-Embedder-Policy', value: 'unsafe-none' },
           { key: 'Cross-Origin-Opener-Policy', value: 'unsafe-none' },
@@ -455,9 +450,9 @@ const nextConfig: NextConfig = {
      * catalog by `scripts/generate-model-docs.ts`. Pages that changed on the
      * way get their own rules ahead of the wildcard (first match wins), so
      * every indexed URL lands on its page in one hop: the interactive pricing
-     * calculator and token counter became reference pages, and
-     * claude-sonnet-4-5's comparison moved to the nearest current Sonnet when
-     * the model was retired.
+     * calculator and token counter became reference pages, and the
+     * gpt-5-vs-claude-sonnet-4-5 comparison lands on GPT-5's own page, since
+     * both models are retired and their comparisons were dropped.
      */
     redirects.push(
       {
@@ -472,7 +467,7 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/models/compare/gpt-5-vs-claude-sonnet-4-5',
-        destination: `${SIM_DOCS_URL}/models/compare/gpt-5-vs-claude-sonnet-4-6`,
+        destination: `${SIM_DOCS_URL}/models/openai/gpt-5`,
         permanent: true,
       },
       {

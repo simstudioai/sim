@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import {
   DRIVE_UPLOAD_FRAGMENT_BYTES,
   GraphUploadSessionError,
@@ -29,6 +30,7 @@ import {
 } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { UserFile } from '@/executor/types'
@@ -44,6 +46,8 @@ const MAX_SESSION_UPLOAD_BYTES = MAX_WORKSPACE_FILE_SIZE
 
 export interface SharePointOperationContext {
   userId: string
+  workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -132,8 +136,10 @@ function buildUploadUrl(input: SharePointUploadFileInput, fileName: string): Upl
   const driveId = input.driveId?.trim()
   const siteId = input.siteId.trim() || 'root'
   const itemPath = driveId
-    ? `https://graph.microsoft.com/v1.0/drives/${graphPathSegment(driveId, 'driveId')}/root:${encodedPath}`
-    : `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/drive/root:${encodedPath}`
+    ? microsoftGraphUrl(`/v1.0/drives/${graphPathSegment(driveId, 'driveId')}/root:${encodedPath}`)
+    : microsoftGraphUrl(
+        `/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/drive/root:${encodedPath}`
+      )
   const url = `${itemPath}:/content`
   assertNoDotPathSegments(url)
   return {
@@ -259,12 +265,7 @@ export async function executeSharePointUploadFile(
   try {
     for (const userFile of userFiles) {
       context.signal?.throwIfAborted()
-      const denied = await assertToolFileAccess(
-        userFile.key,
-        context.userId,
-        context.requestId,
-        logger
-      )
+      const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
       context.signal?.throwIfAborted()
       if (denied) return denied
 
@@ -304,6 +305,7 @@ export async function executeSharePointUploadFile(
       let downloadedContentType = ''
       try {
         const result = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+          reader: context.fileReader,
           maxBytes: MAX_SIMPLE_UPLOAD_BYTES,
           signal: context.signal,
         })

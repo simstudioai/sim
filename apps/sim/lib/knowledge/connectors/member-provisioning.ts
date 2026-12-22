@@ -219,12 +219,7 @@ export async function inviteWorkspaceMembersToCredentialGroup(input: {
  * and their enrollment in the connector's group.
  */
 export type ViewerConnectorMembership =
-  | 'connected'
-  | 'needs_reauth'
-  | 'invited'
-  | 'not_enrolled'
-  | 'revoked'
-  | 'unverified_email'
+  'connected' | 'needs_reauth' | 'invited' | 'not_enrolled' | 'revoked' | 'unverified_email'
 
 export function deriveViewerConnectorMembership(input: {
   emailVerified: boolean
@@ -267,12 +262,10 @@ export async function resolveViewerConnectorMemberships(input: {
   const availability = identitySources
     ? await resolveKnowledgeAccessAvailability(resourceScopeFields(resourceScopeFromOwner(input)))
     : null
-  if (
-    !(
-      availability?.memberScoped ??
-      (await isKnowledgeMemberAccessAvailable(resourceScopeFields(resourceScopeFromOwner(input))))
-    )
-  )
+  if (!(
+    availability?.memberScoped ??
+    (await isKnowledgeMemberAccessAvailable(resourceScopeFields(resourceScopeFromOwner(input))))
+  ))
     return result
   const hasMemberConnectors = input.connectors.some(
     (connector) => connector.accessMode === 'members'

@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   CleanedOutlookRule,
@@ -45,7 +46,7 @@ export const outlookCreateRuleTool: ToolConfig<
   },
 
   request: {
-    url: () => 'https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messageRules',
+    url: () => microsoftGraphUrl('/v1.0/me/mailFolders/inbox/messageRules'),
     method: 'POST',
     headers: (params) => outlookGraphHeaders(params.accessToken, true),
     body: (params) => {
