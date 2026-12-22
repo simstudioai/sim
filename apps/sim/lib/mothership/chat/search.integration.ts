@@ -169,6 +169,19 @@ describe('organization chat search', () => {
     expect(ids(await search('onboard confluence'))).toEqual([])
   })
 
+  it('matches an address or hostname as indexed, including its visible highlight', async () => {
+    const email = await chat()
+    await say(email, 'Contact Alice.Smith@example.com.')
+    const site = await chat()
+    await say(site, 'Visit https://docs.example.com/start')
+    const words = await chat()
+    await say(words, 'Alice Smith example com docs')
+    const page = await search('alice.smith@example.com')
+    expect(ids(page)).toEqual([email])
+    expect(page.topMatches?.[0].snippet?.highlights).toEqual([[8, 31]])
+    expect(ids(await search('docs.example.com'))).toEqual([site])
+  })
+
   it('matches the title alone, without a snippet', async () => {
     const titled = await chat({ title: 'Vendor security questionnaire' })
     await say(titled, 'Unrelated body text')

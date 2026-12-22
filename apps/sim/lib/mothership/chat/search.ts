@@ -58,11 +58,25 @@ interface SearchPage {
 /** The last chat of a page. `updatedAt` is the database's own text, to the microsecond. */
 type Cursor = z.infer<typeof cursorSchema>
 
-/**
- * Only letters and digits reach the tsquery, so user input cannot supply operators.
- */
+/** PostgreSQL indexes addresses and hostnames as whole lexemes, including their punctuation. */
+function* searchWords(text: string) {
+  for (const chunk of text.matchAll(/[\p{L}\p{N}]+(?:[._@-]+[\p{L}\p{N}]+)*/gu)) {
+    const value = chunk[0]
+    if (
+      !/[._@-]/.test(value) ||
+      /^(?:[\p{L}\p{N}._-]+@)?[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+$/u.test(value)
+    ) {
+      yield { word: value, index: chunk.index }
+    } else {
+      for (const part of chunk[0].matchAll(/[\p{L}\p{N}]+/gu)) {
+        yield { word: part[0], index: chunk.index + part.index }
+      }
+    }
+  }
+}
+
 function searchTerms(query: string): string[] {
-  const words = query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  const words = Array.from(searchWords(query), ({ word }) => word.toLowerCase())
   return [...new Set(words)].slice(0, MAX_TERMS)
 }
 
@@ -101,8 +115,8 @@ function visibleText({ text, role }: MessageRow): string {
 function snippetOf(text: string, terms: string[]): ChatSearchMatch['snippet'] {
   const found = new Set<string>()
   const matches: [number, number][] = []
-  for (const word of text.matchAll(/[\p{L}\p{N}]+/gu)) {
-    const lower = word[0].toLowerCase()
+  for (const { word, index: from } of searchWords(text)) {
+    const lower = word.toLowerCase()
     let matched = false
     for (const [index, term] of terms.entries()) {
       if (index === terms.length - 1 ? lower.startsWith(term) : lower === term) {
@@ -110,7 +124,7 @@ function snippetOf(text: string, terms: string[]): ChatSearchMatch['snippet'] {
         matched = true
       }
     }
-    if (matched) matches.push([word.index, word.index + word[0].length])
+    if (matched) matches.push([from, from + word.length])
   }
   if (found.size !== terms.length) return undefined
   const first = matches[0]
