@@ -80,8 +80,14 @@ const chipVariants = cva(
       shape: { default: chipRadiusClass, round: 'rounded-full' },
       active: { true: '', false: '' },
       fullWidth: { true: 'flex w-full', false: 'inline-flex' },
+      /** `sm` is the platform's small control: 24px tall, caption text, a 14px icon. */
+      size: { default: '', sm: 'h-[24px] px-1.5 text-caption' },
+      /** A square, icon-only chip at the chip's height. Requires an `aria-label`. */
+      iconOnly: { true: 'justify-center gap-0 px-0', false: '' },
     },
     compoundVariants: [
+      { iconOnly: true, size: 'default', className: 'w-[30px]' },
+      { iconOnly: true, size: 'sm', className: 'w-[24px]' },
       {
         variant: ['default', 'filled'],
         active: false,
@@ -89,7 +95,14 @@ const chipVariants = cva(
       },
       { variant: ['default', 'filled'], active: true, className: chipActiveSurfaceClass },
     ],
-    defaultVariants: { variant: 'default', shape: 'default', active: false, fullWidth: false },
+    defaultVariants: {
+      variant: 'default',
+      shape: 'default',
+      active: false,
+      fullWidth: false,
+      size: 'default',
+      iconOnly: false,
+    },
   }
 )
 
@@ -130,6 +143,7 @@ interface ChipBaseProps extends Omit<VariantProps<typeof chipVariants>, 'variant
  */
 function ChipContent({
   variant,
+  size,
   leftIcon: LeftIcon,
   leftAdornment,
   rightIcon: RightIcon,
@@ -138,7 +152,11 @@ function ChipContent({
   children,
 }: ChipBaseProps) {
   const isInverse = variant === 'primary' || variant === 'destructive'
-  const iconClass = cn(chipContentIconClass, isInverse && 'text-current')
+  const iconClass = cn(
+    chipContentIconClass,
+    size === 'sm' && 'size-[14px]',
+    isInverse && 'text-current'
+  )
   const labelClass = cn(
     chipContentLabelClass,
     'flex-1',
@@ -174,6 +192,8 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
     shape,
     active,
     fullWidth,
+    size,
+    iconOnly,
     leftIcon,
     leftAdornment,
     rightIcon,
@@ -201,7 +221,7 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
         ref={ref}
         type={type ?? 'button'}
         className={cn(
-          chipVariants({ variant, shape, active, fullWidth }),
+          chipVariants({ variant, shape, active, fullWidth, size, iconOnly }),
           (compactOnMobile || mobileCompact) && mobileTouchTargetClass,
           compactOnMobile && CHIP_MOBILE_ICON_ONLY_CLASS,
           className
@@ -210,6 +230,7 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
       >
         <ChipContent
           variant={variant}
+          size={size}
           leftIcon={leftIcon}
           leftAdornment={leftAdornment}
           rightIcon={rightIcon}
@@ -239,6 +260,8 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
     shape,
     active,
     fullWidth,
+    size,
+    iconOnly,
     leftIcon,
     leftAdornment,
     rightIcon,
@@ -264,7 +287,7 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
       <Link
         ref={ref}
         className={cn(
-          chipVariants({ variant, shape, active, fullWidth }),
+          chipVariants({ variant, shape, active, fullWidth, size, iconOnly }),
           (compactOnMobile || mobileCompact) && mobileTouchTargetClass,
           compactOnMobile && CHIP_MOBILE_ICON_ONLY_CLASS,
           className
@@ -273,6 +296,7 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
       >
         <ChipContent
           variant={variant}
+          size={size}
           leftIcon={leftIcon}
           leftAdornment={leftAdornment}
           rightIcon={rightIcon}

@@ -7,7 +7,7 @@ import {
 } from '../mobile-touch-target/mobile-touch-target'
 
 /**
- * `size='icon'` is the square 20px icon-only button — a chip field's trailing
+ * `size='icon'` is the square 24px icon-only button (the platform's small control) — a chip field's trailing
  * affordance, a toast dismiss, a section-header action. It drops the text padding
  * the `sm`/`md` sizes carry and tightens the radius to `rounded-sm` (4px), which
  * reads correctly at this size where the base 6px does not. The box is deliberately
@@ -25,7 +25,7 @@ import {
  * @example <Button variant='quiet' size='icon' aria-label='Dismiss'><X className='size-[16px]' /></Button>
  */
 const buttonVariants = cva(
-  'inline-flex items-center justify-center rounded-md outline-hidden transition-colors focus:outline-hidden focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-70',
+  'inline-flex items-center justify-center rounded-md outline-hidden transition-colors focus:outline-hidden focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-40',
   {
     variants: {
       variant: {
@@ -51,7 +51,7 @@ const buttonVariants = cva(
       size: {
         sm: 'px-1.5 py-1 text-[length:11px]',
         md: 'px-2 py-1.5 text-[length:12px]',
-        icon: 'size-[20px] rounded-sm p-0 [&_svg]:[stroke-width:1.25]',
+        icon: 'size-[24px] rounded-sm p-0 [&_svg]:[stroke-width:1.25]',
       },
       iconPadding: {
         sm: 'p-1',

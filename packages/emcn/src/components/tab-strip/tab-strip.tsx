@@ -70,8 +70,7 @@ const TAB_SHAPE: Record<TabStripVariant, string> = {
   // No shape at all at rest: bare labels, so the row reads as one quiet line
   // rather than a strip of buttons competing with the panel's own controls. A
   // shape appears on hover, which is where the close affordance lives.
-  floating:
-    'rounded-lg text-[var(--text-secondary)] hover-hover:bg-[var(--surface-hover)] hover-hover:text-[var(--text-primary)]',
+  floating: 'rounded-md text-[var(--text-primary)] hover-hover:bg-[var(--surface-hover)]',
   underline:
     'rounded-none border-transparent border-b-2 text-[var(--text-muted)] hover-hover:bg-transparent hover-hover:text-[var(--text-body)]',
 }
@@ -93,11 +92,10 @@ const TAB_ACTIVE: Record<TabStripVariant, string> = {
 /**
  * A tab held in a multi-selection that is not the one on screen. `attached` can
  * reuse `--surface-active` because its active tab reads by border and page
- * background instead. `floating`'s ramp has four rungs and each token does the
- * job it is named for: bare is transparent, hover is `--surface-hover`, active
- * is `--surface-active`, and a selected tab takes the one rung left between
- * them. Keep them in that order — the fills are 3 hex steps apart, so swapping
- * any two makes a state read as another.
+ * background instead. `floating` follows the platform's quiet tabs: bare is
+ * transparent, hover and a held selection share the quiet tint
+ * (`--surface-hover` / `--surface-4`), and the active tab is the `--surface-active`
+ * step above them, so the tab on screen always reads strongest.
  */
 const TAB_SELECTED: Record<TabStripVariant, string> = {
   attached: 'bg-[var(--surface-active)]',
@@ -377,9 +375,10 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       data-tab-strip-button={tab.id}
       tabIndex={focusable ? 0 : -1}
       className={cn(
-        'h-[var(--tab-strip-band,30px)] w-full bg-transparent py-0 text-caption select-none',
+        'h-[var(--tab-strip-band,30px)] w-full bg-transparent py-0 select-none',
+        variant === 'floating' ? 'text-sm' : 'text-caption',
         tab.pinned ? 'justify-center px-0' : 'justify-start gap-2 px-2',
-        closeable && 'pr-8',
+        closeable && (variant === 'floating' ? 'pr-[30px]' : 'pr-8'),
         closeable &&
           (variant === 'floating' || (tab.attention && !tab.active)) &&
           '[@media(any-pointer:coarse)]:pr-[62px] [@media(hover:none)]:pr-[62px]',
@@ -410,7 +409,8 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       {tab.attention && !tab.active && !closeable && (
         <span
           className={cn(
-            'size-1.5 shrink-0 rounded-full bg-[var(--brand-blue)]',
+            'shrink-0 rounded-full bg-[var(--brand-blue)]',
+            variant === 'floating' ? 'size-2' : 'size-1.5',
             tab.pinned && 'absolute right-1 bottom-1'
           )}
           aria-hidden='true'
@@ -450,10 +450,20 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
         <div className='pointer-events-none absolute top-1/2 -left-1 h-4 w-px -translate-y-1/2 bg-[var(--border)]' />
       )}
       {showDropBefore && (
-        <div className='pointer-events-none absolute top-1/2 left-0 z-30 h-4 w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text-subtle)]' />
+        <div
+          className={cn(
+            'pointer-events-none absolute top-1/2 left-0 z-30 h-4 w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full',
+            variant === 'floating' ? 'bg-[var(--brand-blue)]' : 'bg-[var(--text-subtle)]'
+          )}
+        />
       )}
       {showDropAfter && (
-        <div className='pointer-events-none absolute top-1/2 right-0 z-30 h-4 w-[2px] translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text-subtle)]' />
+        <div
+          className={cn(
+            'pointer-events-none absolute top-1/2 right-0 z-30 h-4 w-[2px] translate-x-1/2 -translate-y-1/2 rounded-full',
+            variant === 'floating' ? 'bg-[var(--brand-blue)]' : 'bg-[var(--text-subtle)]'
+          )}
+        />
       )}
       {tab.tooltip || tab.pinned ? (
         <Tooltip.Root>
@@ -469,7 +479,13 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
           open={tab.active}
           indicator={
             tab.attention && !tab.active ? (
-              <span className='size-1.5 rounded-full bg-[var(--brand-blue)]' aria-hidden='true' />
+              <span
+                className={cn(
+                  'rounded-full bg-[var(--brand-blue)]',
+                  variant === 'floating' ? 'size-2' : 'size-1.5'
+                )}
+                aria-hidden='true'
+              />
             ) : undefined
           }
           className='absolute top-1/2 right-0.5 z-20 -translate-y-1/2'
@@ -480,13 +496,13 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
             size='sm'
             aria-label={`Close ${tab.title}`}
             tabIndex={-1}
-            className='size-[24px] p-0'
+            className={cn('size-[24px] p-0', variant === 'floating' && 'rounded-sm')}
             onClick={(event) => {
               event.stopPropagation()
               onClose?.(tab.id)
             }}
           >
-            <X className='size-[11px]' />
+            <X className={variant === 'floating' ? 'size-[14px]' : 'size-[11px]'} />
           </Button>
         </RowActions>
       )}
@@ -895,7 +911,8 @@ export function TabStrip({
       // `var()` calls, so a caller resizes the strip by setting a property
       // rather than by passing a utility class that has to out-merge this one.
       className={cn(
-        'flex h-[var(--tab-strip-height,34px)] shrink-0 gap-1 bg-transparent pr-[var(--tab-strip-inline-end,8px)] pl-[var(--tab-strip-inline-start,8px)] select-none',
+        'flex h-[var(--tab-strip-height,34px)] shrink-0 bg-transparent pr-[var(--tab-strip-inline-end,8px)] pl-[var(--tab-strip-inline-start,8px)] select-none',
+        variant === 'floating' ? 'gap-0.5' : 'gap-1',
         size === 'large' && '[--tab-strip-band:42px] [&_[data-tab-strip-button]]:text-base',
         size === 'large' &&
           (variant === 'attached' ? '[--tab-strip-height:46px]' : '[--tab-strip-height:42px]'),
@@ -1001,7 +1018,7 @@ export function TabStrip({
               disabled={atLimit}
               onClick={onNew}
             >
-              <Plus className='size-[14px]' />
+              <Plus className='size-[16px]' />
             </TabStripAction>
           </Tooltip.Trigger>
           <Tooltip.Content side='bottom'>

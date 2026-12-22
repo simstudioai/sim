@@ -59,6 +59,18 @@ const MENU_ROW_SELECTED_CLASS =
   'bg-[var(--surface-active)] focus:bg-[var(--surface-active)] group-focus-within/dropdownitem:bg-[var(--surface-active)] group-hover/dropdownitem:bg-[var(--surface-active)]'
 
 /**
+ * A destructive or accent row rests like any other and takes its color, text and
+ * icon together, only when highlighted: the platform's quiet destructive and accent
+ * rows. Applied after the highlight class so its fill wins.
+ */
+const MENU_ROW_INTENT_CLASS = {
+  destructive:
+    'focus:bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] focus:text-[var(--text-error)] focus:[&_svg]:text-[var(--text-error)] group-hover/dropdownitem:bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] group-hover/dropdownitem:text-[var(--text-error)] group-hover/dropdownitem:[&_svg]:text-[var(--text-error)]',
+  accent:
+    'focus:bg-[color-mix(in_srgb,var(--selection)_10%,transparent)] focus:text-[var(--selection)] focus:[&_svg]:text-[var(--selection)] group-hover/dropdownitem:bg-[color-mix(in_srgb,var(--selection)_10%,transparent)] group-hover/dropdownitem:text-[var(--selection)] group-hover/dropdownitem:[&_svg]:text-[var(--selection)]',
+} as const
+
+/**
  * Rows are a fixed height, so a label that wraps overflows its row and paints
  * over its neighbours instead of growing the row. Every row is therefore held
  * to one line, and its label uses the shared overflow treatment — see
@@ -233,17 +245,28 @@ interface DropdownMenuContentProps extends React.ComponentPropsWithoutRef<
    * `event.preventDefault()` to skip Radix's auto-focus.
    */
   onOpenAutoFocus?: (event: Event) => void
+  /**
+   * `menu` holds the platform's one menu width ({@link MENU_STYLES}`.width`), for an
+   * action or options menu; the default sizes to content up to 220px, as before.
+   * @default 'auto'
+   */
+  width?: 'auto' | 'menu'
 }
 
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   DropdownMenuContentProps
->(({ className, sideOffset = 6, ...props }, ref) => (
+>(({ className, sideOffset = 6, width = 'auto', ...props }, ref) => (
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
-      className={cn(POPOVER_ANIMATION_CLASSES, CONTENT_BASE_CLASSES, 'max-w-[220px]', className)}
+      className={cn(
+        POPOVER_ANIMATION_CLASSES,
+        CONTENT_BASE_CLASSES,
+        width === 'menu' ? MENU_STYLES.width : 'max-w-[220px]',
+        className
+      )}
       {...props}
       data-native-surface-overlay=''
     />
@@ -298,6 +321,8 @@ const DropdownMenuItem = React.forwardRef<
       actionOpen?: boolean
       /** Idle indicator sharing the action slot on hover-capable devices. */
       actionIndicator?: React.ReactNode
+      /** `destructive` (Delete, Remove) or `accent` rows recolor when highlighted. */
+      variant?: keyof typeof MENU_ROW_INTENT_CLASS
     }
 >(
   (
@@ -309,6 +334,7 @@ const DropdownMenuItem = React.forwardRef<
       action,
       actionOpen,
       actionIndicator,
+      variant,
       asChild,
       children,
       ...props
@@ -317,7 +343,10 @@ const DropdownMenuItem = React.forwardRef<
   ) => {
     const actionRef = React.useRef<HTMLDivElement>(null)
     const content = asChild ? children : withOverflowLabel(children)
-    const stateClasses = active ? MENU_ROW_SELECTED_CLASS : MENU_ROW_HIGHLIGHT_CLASS
+    const stateClasses = cn(
+      active ? MENU_ROW_SELECTED_CLASS : MENU_ROW_HIGHLIGHT_CLASS,
+      !active && variant && MENU_ROW_INTENT_CLASS[variant]
+    )
     if (action) {
       return (
         <div
