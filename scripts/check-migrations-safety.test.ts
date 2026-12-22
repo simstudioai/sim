@@ -351,6 +351,11 @@ describe('migration safety audit', () => {
       'pg_type',
     ],
     [
+      'an unnamed ADD PRIMARY KEY',
+      'ALTER TABLE "jobs" ADD PRIMARY KEY ("id");',
+      'Name the PRIMARY KEY constraint',
+    ],
+    [
       'ADD CONSTRAINT after dropping the same name on another table',
       'ALTER TABLE "runs" DROP CONSTRAINT IF EXISTS "kind_check";--> statement-breakpoint\nALTER TABLE "jobs" ADD CONSTRAINT "kind_check" CHECK ("kind" <> \'\') NOT VALID;',
       'pg_constraint',
@@ -420,6 +425,7 @@ describe('migration safety audit', () => {
       'DO $$ BEGIN\n  CREATE TYPE "job_kind" AS ENUM (\'a\');\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$',
       "DO $$ BEGIN\n  IF to_regtype('job_state') IS NULL THEN\n    CREATE TYPE \"job_state\" AS ENUM ('open');\n  END IF;\nEND $$",
       "DO $$ BEGIN\n  IF to_regtype('job_size') IS NULL THEN\n    IF to_regclass('jobs') IS NULL THEN\n      RAISE NOTICE 'no jobs';\n    END IF;\n    CREATE TYPE \"job_size\" AS ENUM ('s');\n  END IF;\nEND $$",
+      "DO $$ BEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'jobs_v2') THEN\n    RAISE NOTICE 'no v2';\n  ELSIF to_regtype('job_mode') IS NULL THEN\n    PERFORM CASE WHEN true THEN 1 ELSE 0 END;\n    CREATE TYPE \"job_mode\" AS ENUM ('a');\n  END IF;\nEND $$",
       'ALTER TYPE "job_kind" ADD VALUE IF NOT EXISTS \'b\'',
       'ALTER TABLE "jobs" ADD COLUMN IF NOT EXISTS "note" text',
       'CREATE INDEX IF NOT EXISTS "jobs_kind_idx" ON "jobs" USING btree ("kind")',

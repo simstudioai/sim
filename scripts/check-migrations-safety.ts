@@ -451,6 +451,10 @@ const REPLAY_RULES: ReplayRule[] = [
     fix: 'Wrap it in a DO block that adds it only IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = ... AND conrelid = ...::regclass), as migration 0541 does.',
   },
   {
+    pattern: /\bADD (PRIMARY KEY|UNIQUE|CHECK|FOREIGN KEY|EXCLUDE)\b/gi,
+    fix: 'Name the {kind} constraint with ADD CONSTRAINT, inside a DO block that adds it only IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = ... AND conrelid = ...::regclass).',
+  },
+  {
     pattern: new RegExp(String.raw`\bCREATE (TYPE|DOMAIN) ${TABLE_NAME}`, 'gi'),
     fix: 'Wrap it in a DO block that creates it only IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = ...).',
   },
@@ -510,31 +514,34 @@ function objectKey(s: string, match: RegExpMatchArray): string | null {
   return `${kind} ${qualifiedName(name)} ${table ? qualifiedName(table) : ''}`
 }
 
-/** An `IF` that opens a statement, an `ELSE`/`ELSIF` of one, or the `END IF` that closes one. */
+/** An `IF` that opens a statement, an `ELSIF`/`ELSE` of one, or the `END IF` that closes one. */
 const IF_BOUNDARY = /(?<=(?:;|\bBEGIN|\bTHEN|\bELSE|\bLOOP) )IF\b|\bELS(?:E|IF)\b|\bEND IF\b/gi
-/** An `IF` whose condition is an existence check, such as `IF NOT EXISTS (SELECT …) THEN`. */
-const GUARDED_IF = /^IF\b[^;]*?(?:\bEXISTS ?\(|\bto_reg\w+ ?\()[^;]*?\bTHEN\b/i
+/** An `IF` or `ELSIF` whose condition is an existence check, such as `IF NOT EXISTS (SELECT …) THEN`. */
+const GUARDED_IF = /^(?:ELS)?IF\b[^;]*?(?:\bEXISTS ?\(|\bto_reg\w+ ?\()[^;]*?\bTHEN\b/i
+/** A `CASE … END` expression, whose `ELSE` is not an `IF` branch. */
+const CASE_EXPRESSION = /\bCASE\b[^;]*?\bEND\b(?! (?:IF|CASE|LOOP)\b)/gi
 
 /**
- * A DO block body without the branches an existence check guards: from such an `IF` to its first
- * `ELSE`/`ELSIF` or its `END IF`, nested `IF`s included. What that branch creates is skipped when
- * it already exists; an `ELSE` branch still runs, so it stays checked.
+ * A DO block body without the `IF`/`ELSIF` branches an existence check guards, nested `IF`s
+ * included. What such a branch creates is skipped when it already exists; every other branch still
+ * runs, so it stays checked.
  */
-function withoutGuardedBranches(s: string): string {
-  const open: { start: number; guarded: boolean; end?: number }[] = []
+function withoutGuardedBranches(body: string): string {
+  const s = body.replace(CASE_EXPRESSION, ' ')
+  const open: { start: number; guarded: boolean }[] = []
   const cuts: [number, number][] = []
   for (const boundary of s.matchAll(IF_BOUNDARY)) {
     const at = boundary.index ?? 0
     const word = boundary[0].toUpperCase()
     if (word === 'IF') {
       open.push({ start: at, guarded: GUARDED_IF.test(s.slice(at)) })
-    } else if (word === 'ELSE' || word === 'ELSIF') {
-      const branch = open.at(-1)
-      if (branch && branch.end === undefined) branch.end = at
-    } else {
-      const branch = open.pop()
-      if (branch?.guarded) cuts.push([branch.start, branch.end ?? at + boundary[0].length])
+      continue
     }
+    const branch = word === 'END IF' ? open.pop() : open.at(-1)
+    if (!branch) continue
+    if (branch.guarded) cuts.push([branch.start, at])
+    branch.start = at
+    branch.guarded = word === 'ELSIF' && GUARDED_IF.test(s.slice(at))
   }
   let kept = ''
   let from = 0
