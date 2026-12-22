@@ -211,6 +211,8 @@ describe('limits on emailed verification codes', () => {
   })
 
   it('checks 1,000 wrong codes at once from every browser without its account', async () => {
+    /** One check comes back every 3.6 seconds, less than this may take. */
+    freezeClock()
     const networks = times(37, (index) => `2001:db8:${(index + 16).toString(16)}::1`)
     let total = 0
     for (const network of networks) {
