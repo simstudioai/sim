@@ -137,8 +137,12 @@ const OMNIBOX_DRAG_THRESHOLD_PX = 4
 
 const suggestionRowId = (index: number) => `${SUGGESTIONS_LIST_ID}-${index}`
 
+interface AddressSearchIconProps {
+  className?: string
+}
+
 /** The address's search icon, dropped in a narrow toolbar so the address keeps its width. */
-function AddressSearchIcon({ className }: { className?: string }) {
+function AddressSearchIcon({ className }: AddressSearchIconProps) {
   return <Search className={cn(className, '@max-sm/browser-toolbar:hidden')} />
 }
 
