@@ -1010,6 +1010,8 @@ describe('authorized fork and sync against PostgreSQL', () => {
       pid.resolve(backend.pid)
       await released.promise
     })
+    // Fails the test at once, with the real error, when `work` throws before `pid` is known.
+    done.catch(pid.reject)
     return {
       pid: pid.promise,
       release: () => {

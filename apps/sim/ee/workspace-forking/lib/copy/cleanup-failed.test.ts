@@ -6,7 +6,12 @@ import {
   workflowBlocks,
   workflowDeploymentVersion,
 } from '@sim/db/schema'
-import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
+import {
+  dbChainMockFns,
+  flattenMockConditions,
+  queueTableRows,
+  resetDbChainMock,
+} from '@sim/testing'
 import {
   workflowsPersistenceUtilsMock,
   workflowsPersistenceUtilsMockFns,
@@ -352,6 +357,12 @@ describe('cleanup-failed', () => {
       })
 
       expect(deletes()).toEqual([{ table: knowledgeBase }])
+      // The delete's own condition is the last one built.
+      expect(flattenMockConditions(dbChainMockFns.where.mock.lastCall?.[0])).toContainEqual({
+        type: 'eq',
+        left: knowledgeBase.id,
+        right: 'failed-kb',
+      })
     })
 
     it('sweeps a deployed target version even when no draft referenced the failed id', async () => {
