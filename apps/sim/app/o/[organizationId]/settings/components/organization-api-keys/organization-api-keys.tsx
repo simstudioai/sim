@@ -110,7 +110,7 @@ export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps
           'Deleting ',
           { text: pendingDelete?.name ?? 'this key', bold: true },
           ' ',
-          { text: 'will immediately revoke access for any automation using it.', error: true },
+          'will immediately revoke access for any automation using it.',
           ' This cannot be undone.',
         ]}
         confirm={{

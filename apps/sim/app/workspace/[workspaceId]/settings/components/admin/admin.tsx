@@ -502,7 +502,7 @@ export function Admin() {
           { text: pendingUser?.email ?? 'this user', bold: true },
           ' ',
           isDemotion
-            ? { text: 'revokes their platform admin access.', error: true }
+            ? 'revokes their platform admin access.'
             : 'grants full platform admin access, including impersonating any user.',
         ]}
         confirm={{

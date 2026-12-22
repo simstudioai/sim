@@ -167,7 +167,7 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
           ' removes it from ',
           { text: pendingDisconnect?.organizationName ?? 'the organization', bold: true },
           '. ',
-          { text: 'Workflows using this account will lose access.', error: true },
+          'Workflows using this account will lose access.',
         ]}
         confirm={{
           label: 'Disconnect',

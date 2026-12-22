@@ -806,7 +806,7 @@ function GrantForm({
           'Delete ',
           { text: grant?.name ?? '', bold: true },
           '? ',
-          { text: 'Everyone on it loses what it gives.', error: true },
+          'Everyone on it loses what it gives.',
           ' This cannot be undone.',
         ]}
         confirm={{

@@ -414,7 +414,7 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
           'Delete ',
           { text: deleteKey?.name ?? 'this key', bold: true },
           '? ',
-          { text: 'Anything using it loses access immediately.', error: true },
+          'Anything using it loses access immediately.',
           ' This cannot be undone.',
         ]}
         confirm={{

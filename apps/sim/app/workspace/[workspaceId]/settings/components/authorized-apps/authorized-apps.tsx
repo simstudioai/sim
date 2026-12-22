@@ -128,7 +128,7 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
           'Revoking ',
           { text: pendingRevoke?.name ?? 'this app', bold: true },
           ' ',
-          { text: 'immediately signs it out everywhere.', error: true },
+          'immediately signs it out everywhere.',
           ' You will have to authorize it again to reconnect.',
         ]}
         confirm={{

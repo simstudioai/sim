@@ -525,7 +525,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
           { text: deleteMeta?.name ?? 'selected', bold: true },
           ' API key? ',
           isDeletingLastKey
-            ? { text: lastKeyDeleteMessage, error: true }
+            ? lastKeyDeleteMessage
             : `Requests will continue using the remaining ${deleteMeta?.name ?? 'provider'} keys.`,
           ' This cannot be undone.',
         ]}

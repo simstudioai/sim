@@ -729,7 +729,7 @@ function PolicyDetail({
             bold: true,
           },
           '? ',
-          { text: 'The organization defaults apply instead.', error: true },
+          'The organization defaults apply instead.',
         ]}
         confirm={{
           label: 'Remove override',
