@@ -1,9 +1,9 @@
-export const RESOURCE_TAB_ICON_CLASS = 'size-[16px] text-[var(--text-icon)]'
+export const RESOURCE_TAB_ICON_CLASS = 'size-4 text-[var(--text-icon)]'
 
 /** Shared geometry for the resource header and controls positioned over it. */
 export const RESOURCE_HEADER_CLASSES = {
   layout:
-    '[--resource-header-controls-height:40px] [--resource-header-end-inset:16px] [--resource-header-fixed-reserve:52px] [--resource-header-toggle-hit-size:40px] [--resource-header-toggle-size:30px] max-md:[--resource-header-controls-height:44px] max-md:[--resource-header-end-inset:8px] max-md:[--resource-header-toggle-hit-size:44px]',
+    '[--resource-header-controls-height:46px] [--resource-header-end-inset:8px] [--resource-header-fixed-reserve:40px] [--resource-header-toggle-hit-size:40px] [--resource-header-toggle-size:30px] max-md:[--resource-header-controls-height:44px] max-md:[--resource-header-toggle-hit-size:44px]',
   /**
    * Drives the tab strip from this header's own tokens rather than restating the
    * strip's defaults, so the height the overlaid controls below are positioned
@@ -11,21 +11,15 @@ export const RESOURCE_HEADER_CLASSES = {
    * strip itself, not an ancestor — the browser and terminal strips nested in
    * this panel keep their own geometry.
    *
-   * The `+ 1px` is the strip's own bottom border. The controls height is the
-   * CONTENT box both clusters centre in, so the strip's box has to be a pixel
-   * taller than it or the tabs would centre in 43px while the overlaid toggle
-   * centres in 44px, and the two rows would sit half a pixel apart.
-   *
-   * The band is the tabs' own height, set below the 30px the collapse toggle
-   * keeps: a tab paints a fill, so its box is visible and wants air around it,
-   * where the toggle and the action buttons are bare glyphs whose box only shows
-   * on hover.
+   * The strip draws no bottom rule (`dividers={false}`), so its box is exactly
+   * the controls height the overlaid toggle centres in. The band matches the
+   * 30px collapse toggle, so tabs, actions and the toggle share one row.
    *
    * The strip sizes tabs from the available width, including the space taken
    * by header actions, and scrolls once every tab reaches its minimum width.
    */
   stripGeometry:
-    '[--tab-strip-height:calc(var(--resource-header-controls-height)_+_1px)] [--tab-strip-band:26px] [--tab-strip-inline-start:var(--resource-header-end-inset)] [--tab-strip-inline-end:var(--resource-header-fixed-reserve)]',
+    '[--tab-strip-height:var(--resource-header-controls-height)] [--tab-strip-band:30px] [--tab-strip-inline-start:var(--resource-header-end-inset)] [--tab-strip-inline-end:var(--resource-header-fixed-reserve)] [--tab-strip-max-tab-width:240px]',
   /**
    * Centred, matching the `floating` strip: its tabs and controls sit centred in
    * the header band rather than hanging from the top, so an overlaid control has
@@ -41,5 +35,4 @@ export const RESOURCE_HEADER_CLASSES = {
    */
   adjacentEndPosition:
     'right-[calc(var(--resource-header-end-inset)_+_var(--resource-header-toggle-hit-size)_+_1px)]',
-  emptyAddOffset: '-translate-x-1.5',
 } as const

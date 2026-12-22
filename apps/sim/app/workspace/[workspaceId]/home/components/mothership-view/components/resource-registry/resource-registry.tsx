@@ -55,7 +55,7 @@ export interface ResourceTypeConfig {
 function WorkflowDropdownItem({ item }: DropdownItemRenderProps) {
   return (
     <>
-      <Workflow className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+      <Workflow className='size-4 shrink-0 text-[var(--text-icon)]' />
       <OverflowText label={item.name} />
     </>
   )
@@ -69,7 +69,7 @@ function FileDropdownItem({ item }: DropdownItemRenderProps) {
   const DocIcon = getDocumentIcon('', item.name)
   return (
     <>
-      <DocIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+      <DocIcon className='size-4 shrink-0 text-[var(--text-icon)]' />
       <OverflowText label={item.name} />
     </>
   )
@@ -78,7 +78,7 @@ function FileDropdownItem({ item }: DropdownItemRenderProps) {
 function IconDropdownItem({ item, icon: Icon }: DropdownItemRenderProps & { icon: ElementType }) {
   return (
     <>
-      <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+      <Icon className='size-4 shrink-0 text-[var(--text-icon)]' />
       <OverflowText label={item.name} />
     </>
   )
@@ -86,7 +86,7 @@ function IconDropdownItem({ item, icon: Icon }: DropdownItemRenderProps & { icon
 
 /**
  * Renders an integration mention candidate using the block's own brand icon at
- * the standard 14px dropdown size. Single-fill icons drawn with
+ * the standard 16px dropdown size. Single-fill icons drawn with
  * `fill='currentColor'` (e.g. HubSpot) are tinted with the block's brand
  * {@link BlockConfig.iconColor}; multi-color brand icons keep their own SVG fills.
  */
@@ -95,7 +95,7 @@ function IntegrationDropdownItem({ item }: DropdownItemRenderProps) {
   if (!Icon) return <OverflowText label={item.name} />
   return (
     <>
-      <BrandIcon icon={Icon} className='size-[14px] shrink-0' />
+      <BrandIcon icon={Icon} className='size-4 shrink-0' />
       <OverflowText label={item.name} />
     </>
   )
@@ -116,7 +116,7 @@ function LogDropdownItem({ item }: DropdownItemRenderProps) {
   const statusColor = status === 'info' ? null : STATUS_CONFIG[status].color
   return (
     <>
-      <Library className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+      <Library className='size-4 shrink-0 text-[var(--text-icon)]' />
       <OverflowText label={workflowName} />
       {statusColor && (
         <div
@@ -128,7 +128,7 @@ function LogDropdownItem({ item }: DropdownItemRenderProps) {
       {time && (
         <span
           className={cn(
-            'shrink-0 text-caption text-[var(--text-tertiary)]',
+            'shrink-0 text-caption text-[var(--text-muted)]',
             !statusColor && 'ml-auto'
           )}
         >
