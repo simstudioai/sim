@@ -2294,6 +2294,7 @@ async function executeToolImplementation(
               scopes: providerScopes,
               impersonateEmail,
               enforceCredentialAccess,
+              viaChat: scope.copilotToolExecution === true,
               executorDelegationOrigin: executionContext?.executorDelegationOrigin,
               auditContext: operationContext,
               ...(operationContext?.copilotToolExecution

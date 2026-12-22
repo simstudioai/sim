@@ -2,7 +2,10 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import { authorizeCredentialUseForAuth } from '@/lib/auth/credential-access'
+import {
+  authorizeCredentialUseForAuth,
+  CHAT_CREDENTIAL_NOT_SHARED,
+} from '@/lib/auth/credential-access'
 import { resolveBillingAttribution, toBillingContext } from '@/lib/billing/core/attribution'
 import { checkExecutionUsageLimits } from '@/lib/billing/core/usage-gate-cache'
 import { recordUsage } from '@/lib/billing/core/usage-log'
@@ -18,6 +21,7 @@ import {
 import {
   admitWrittenContent,
   defineAuthorizedWorkspaceUseCase,
+  isCopilotPrincipal,
   mustClassifyContent,
 } from '@/lib/core/application'
 import { copilotInvocationSecretAuthority } from '@/lib/core/application/copilot-workspace-invocation'
@@ -408,12 +412,18 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
     if (input.credentialId) {
       const access = await authorizeCredentialUseForAuth(
         { success: true, userId },
-        { credentialId: input.credentialId, workspaceId: context.workspaceId }
+        {
+          credentialId: input.credentialId,
+          workspaceId: context.workspaceId,
+          viaChat: isCopilotPrincipal(principal),
+        }
       )
       if (!access.ok) {
         throw new OrchestrationError(
           'forbidden',
-          'credentialId is not a credential you can use in this workspace'
+          access.error === CHAT_CREDENTIAL_NOT_SHARED
+            ? CHAT_CREDENTIAL_NOT_SHARED
+            : 'credentialId is not a credential you can use in this workspace'
         )
       }
     }

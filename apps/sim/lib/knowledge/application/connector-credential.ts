@@ -1,11 +1,16 @@
 import type { Principal } from '@sim/auth/principal'
+import { isCopilotPrincipal } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   type ResourceScope,
   resourceScopeFromOwner,
   sameResourceScope,
 } from '@/lib/core/resource-scope'
-import { canUseCredential, getCredentialActorContext } from '@/lib/credentials/access'
+import {
+  canChatUseCredential,
+  canUseCredential,
+  getCredentialActorContext,
+} from '@/lib/credentials/access'
 import { authorizeOrganizationCredentialUse } from '@/lib/credentials/application/organization-credentials'
 import type { CredentialRow } from '@/lib/credentials/queries'
 
@@ -28,10 +33,11 @@ export async function requireConnectorCredential(input: {
   }
 
   const access = await getCredentialActorContext(input.credentialId, input.actingUserId)
+  const canUse = isCopilotPrincipal(input.principal) ? canChatUseCredential : canUseCredential
   if (
     !access.credential ||
     !sameResourceScope(resourceScopeFromOwner(access.credential), input.scope) ||
-    !canUseCredential(access)
+    !canUse(access)
   ) {
     throw new OrchestrationError(
       'validation',
