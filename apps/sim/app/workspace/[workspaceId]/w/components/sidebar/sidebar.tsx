@@ -98,6 +98,7 @@ import {
 import type {
   LogItem,
   PageActionContext,
+  PageItem,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
@@ -1074,6 +1075,25 @@ export const Sidebar = memo(function Sidebar({
 
   const logsViewMode = useFilterStore((state) => state.viewMode)
 
+  /** The palette opens on the sidebar's own destinations, Home first; a button-only entry is left out. */
+  const searchModalDestinations = useMemo(
+    (): PageItem[] =>
+      [...topNavItems, ...workspaceNavItems].flatMap((item) =>
+        item.href
+          ? [
+              {
+                id: item.id,
+                name: item.label,
+                icon: item.icon,
+                href: item.href,
+                shortcut: item.id === 'logs' ? '⇧⌘L' : undefined,
+              },
+            ]
+          : []
+      ),
+    [topNavItems, workspaceNavItems]
+  )
+
   /**
    * Page whose registered palette commands are currently invocable. Matches
    * only routes that mount the registering component: list pages exactly, and
@@ -1931,6 +1951,7 @@ export const Sidebar = memo(function Sidebar({
         logs={searchModalLogs}
         integrations={searchModalIntegrations}
         connectedAccounts={searchModalConnectedAccounts}
+        destinations={searchModalDestinations}
         pageContext={searchModalPageContext}
         canEdit={canEdit}
         canAdmin={canAdmin}

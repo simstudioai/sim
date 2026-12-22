@@ -16,35 +16,23 @@ type CommandInputProps = ComponentPropsWithoutRef<typeof Command.Input>
 type CommandListProps = ComponentPropsWithoutRef<typeof Command.List>
 
 interface CommandSearchProps extends Omit<CommandInputProps, 'className'> {
-  surface: 'canvas' | 'palette'
   cycleResultsOnTab?: boolean
   /** Trailing slot after the input (e.g. a mode hint). Non-interactive. */
   endAdornment?: ReactNode
 }
 
-/**
- * The fog must repaint its host's exact background or it reads as a tinted
- * band under the input: the canvas selector card fills with `--surface-2`,
- * the palette's dialog with `--surface-3`.
- */
-const SEARCH_SURFACE_CLASSNAME = {
-  canvas:
-    'bg-[linear-gradient(to_bottom,var(--surface-2)_0%,color-mix(in_srgb,var(--surface-2)_88%,transparent)_68%,transparent_100%)]',
-  palette:
-    'bg-[linear-gradient(to_bottom,var(--surface-3)_0%,color-mix(in_srgb,var(--surface-3)_88%,transparent)_68%,transparent_100%)]',
-} as const
+/** The fog repaints the selector card's own `--surface-2`, or it reads as a tinted band under the input. */
+const SEARCH_FOG_CLASSNAME =
+  'bg-[linear-gradient(to_bottom,var(--surface-2)_0%,color-mix(in_srgb,var(--surface-2)_88%,transparent)_68%,transparent_100%)]'
 
 /**
- * Borderless search field layered over a fading command-result list.
+ * The canvas block selector's borderless search field, layered over its fading result list.
  *
  * The matching indent and negative margin give leading glyphs room inside
  * Chrome's input clip edge without moving the text out of alignment.
  */
 export const CommandSearch = forwardRef<HTMLInputElement, CommandSearchProps>(
-  function CommandSearch(
-    { surface, cycleResultsOnTab = false, endAdornment, onKeyDown, ...props },
-    ref
-  ) {
+  function CommandSearch({ cycleResultsOnTab = false, endAdornment, onKeyDown, ...props }, ref) {
     const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
       onKeyDown?.(event)
       if (!cycleResultsOnTab || event.defaultPrevented || event.key !== 'Tab') return
@@ -63,7 +51,7 @@ export const CommandSearch = forwardRef<HTMLInputElement, CommandSearchProps>(
       <div
         className={cn(
           'nodrag nopan absolute inset-x-[3px] top-[3px] z-20 flex h-12 cursor-text items-center gap-2 rounded-t-[13px] px-2.5 pb-2',
-          SEARCH_SURFACE_CLASSNAME[surface]
+          SEARCH_FOG_CLASSNAME
         )}
       >
         <Search className='size-4 shrink-0 text-[var(--text-icon)]' />
@@ -86,7 +74,8 @@ CommandSearch.displayName = 'CommandSearch'
  * the list's top 48px (`pt-12` keeps the first row clear of it), so the top band
  * is inset by that height: while scrolled, rows are fully hidden under the field
  * and fade in just beneath it. At rest neither edge fades, so the first group's
- * heading and the last row are never fogged on a list that has not moved.
+ * heading and the last row are never fogged on a list that has not moved. Rows and headings
+ * scroll into view 48px down, so arrowing up never parks the selection under the field.
  */
 export const CommandFadedList = forwardRef<HTMLDivElement, CommandListProps>(
   function CommandFadedList({ className, ...props }, ref) {
@@ -106,7 +95,7 @@ export const CommandFadedList = forwardRef<HTMLDivElement, CommandListProps>(
       <Command.List
         ref={setRefs}
         className={cn(
-          'overflow-x-hidden overflow-y-auto px-1.5 pt-12 pb-1.5 [--scroll-fade-inset:3rem] [&_[cmdk-group-items]]:flex [&_[cmdk-group-items]]:flex-col',
+          'overflow-x-hidden overflow-y-auto px-1.5 pt-12 pb-1.5 [--scroll-fade-inset:3rem] [&_[cmdk-group-heading]]:scroll-mt-12 [&_[cmdk-group-items]]:flex [&_[cmdk-group-items]]:flex-col [&_[cmdk-item]]:scroll-mt-12 [&_[cmdk-item]]:scroll-mb-1.5',
           scrollFadeClass,
           className
         )}

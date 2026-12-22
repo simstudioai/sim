@@ -3,7 +3,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import { memo } from 'react'
 import { cn, OverflowText } from '@sim/emcn'
-import { File, Workflow } from '@sim/emcn/icons'
+import { File, MessageSquareText, Workflow } from '@sim/emcn/icons'
 import { Command } from 'cmdk'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
@@ -21,7 +21,7 @@ interface ItemMetaProps {
 
 function ItemMeta({ meta }: ItemMetaProps) {
   return (
-    <span className='ml-auto shrink-0 pl-2 text-caption leading-[18px] text-[var(--text-muted)]'>
+    <span className='ml-auto shrink-0 pl-2 text-caption leading-4.5 text-[var(--text-muted)]'>
       {meta}
     </span>
   )
@@ -34,7 +34,7 @@ interface ItemFolderPathProps {
 /** Trailing folder-path receipt whose head segments yield space to the leaf. */
 function ItemFolderPath({ folderPath }: ItemFolderPathProps) {
   return (
-    <span className='ml-auto flex min-w-0 pl-2 text-caption leading-[18px] text-[var(--text-muted)]'>
+    <span className='ml-auto flex min-w-0 pl-2 text-caption leading-4.5 text-[var(--text-muted)]'>
       {folderPath.length > 1 && (
         <>
           <OverflowText
@@ -71,7 +71,7 @@ function ShortcutHint({ shortcut }: ShortcutHintProps) {
   return (
     <span
       aria-label={`Keyboard shortcut ${shortcut}`}
-      className='ml-auto grid w-10 shrink-0 grid-cols-3 text-center text-caption leading-[18px] text-[var(--text-muted)]'
+      className='ml-auto grid w-10 shrink-0 grid-cols-3 text-center text-caption leading-4.5 text-[var(--text-muted)]'
     >
       {slots.map((slot, index) => (
         <span key={`${index}-${slot}`} aria-hidden='true'>
@@ -165,9 +165,7 @@ export const MemoizedWorkflowItem = memo(
   } & ResultMetaProps) {
     return (
       <Command.Item value={value} onSelect={onSelect} className={COMMAND_ITEM_CLASSNAME}>
-        <div className='relative flex size-4 shrink-0 items-center justify-center'>
-          <Workflow className='size-[14px] text-[var(--text-icon)]' />
-        </div>
+        <Workflow className='size-4 shrink-0 text-[var(--text-icon)]' />
         <span className='flex max-w-[75%] min-w-0 shrink-0 text-[var(--text-body)]'>
           <OverflowText label={name} />
           {isCurrent && <span className='shrink-0 whitespace-pre'> (current)</span>}
@@ -203,9 +201,7 @@ export const MemoizedFileItem = memo(
   } & ResultMetaProps) {
     return (
       <Command.Item value={value} onSelect={onSelect} className={COMMAND_ITEM_CLASSNAME}>
-        <div className='relative flex size-4 shrink-0 items-center justify-center'>
-          <File className='size-[14px] text-[var(--text-icon)]' />
-        </div>
+        <File className='size-4 shrink-0 text-[var(--text-icon)]' />
         <span className='flex max-w-[75%] min-w-0 shrink-0 text-[var(--text-body)]'>
           <OverflowText label={name} />
         </span>
@@ -241,13 +237,19 @@ export const MemoizedTaskItem = memo(
       <Command.Item
         value={value}
         onSelect={onSelect}
-        className={cn(
-          COMMAND_ITEM_CLASSNAME,
-          children && 'h-auto flex-col items-stretch gap-0.5 py-1.5'
-        )}
+        className={cn(COMMAND_ITEM_CLASSNAME, children && 'h-auto items-start py-2')}
       >
-        <OverflowText label={name} className='text-[var(--text-body)]' />
-        {children}
+        <MessageSquareText
+          className={cn('size-4 shrink-0 text-[var(--text-icon)]', children && 'mt-0.5')}
+        />
+        {children ? (
+          <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+            <OverflowText label={name} className='text-[var(--text-body)]' />
+            {children}
+          </span>
+        ) : (
+          <OverflowText label={name} className='text-[var(--text-body)]' />
+        )}
         {meta && <ItemMeta meta={meta} />}
       </Command.Item>
     )

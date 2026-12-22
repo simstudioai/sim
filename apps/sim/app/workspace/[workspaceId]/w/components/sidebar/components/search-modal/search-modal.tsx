@@ -10,37 +10,36 @@ import {
   useRef,
   useState,
 } from 'react'
-import { cn, Library, useNativeSurfaceOcclusionReady } from '@sim/emcn'
+import { Button, cn, Library, Spinner, useNativeSurfaceOcclusionReady } from '@sim/emcn'
 import {
   Columns3,
-  Database,
   Download,
   Duplicate,
   File,
   FolderPlus,
   Hammer,
   HelpCircle,
-  Home,
   Integration,
   Key,
+  MessageSquareText,
   Pencil,
   Play,
   Plus,
   RefreshCw,
   Rocket,
+  Search as SearchIcon,
   SelectAll,
   Send,
   Settings,
-  Table,
   TagIcon,
   Trash,
   Upload,
+  X,
 } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { Command } from 'cmdk'
+import { Command, useCommandState } from 'cmdk'
 import { useParams, useRouter } from 'next/navigation'
 import { createPortal } from 'react-dom'
-import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
 import { supportsAtomicBrowserPanelOcclusion } from '@/lib/browser-agent/transport'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -53,10 +52,6 @@ import { toSearchToken } from '@/lib/search/tokens'
 import { parseWorkspaceFileFolderDisplayPath } from '@/lib/workspace-files/folder-display-path'
 import { useCanOpenFileShare } from '@/app/workspace/[workspaceId]/files/components/share-modal/share-access'
 import { useInvokeGlobalCommand } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
-import {
-  CommandFadedList,
-  CommandSearch,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-chrome'
 import { MemoizedActionItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-items'
 import { SearchEntryGroup } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/search-groups'
 import type {
@@ -86,10 +81,6 @@ import {
   SEARCH_SECTIONS,
   SECTION_LABELS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
-import {
-  CMDK_ITEM_GAP_CLASS,
-  CMDK_SECTION_GAP_CLASS,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
 import { useFolderMap } from '@/hooks/queries/folders'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
@@ -105,16 +96,6 @@ import type { SearchBlockItem, SearchToolOperationItem } from '@/stores/modals/s
 const logger = createLogger('SearchModal')
 
 /**
- * Half of the dialog's effective width (`min(500px, 100% - 32px)`), used to
- * clamp the centered `left` position. The dialog centers over the content
- * area — offset right by the sidebar (and panel on the canvas) — so on narrow
- * viewports the unclamped position pushes it past the right edge, clipping
- * the input adornment and the empty state. Clamping keeps a 16px gutter on
- * both sides; when the viewport is narrower than the dialog plus gutters,
- * both clamp bounds collapse to `50%` and the dialog re-centers.
- */
-const PALETTE_HALF_WIDTH = 'min(250px, 50% - 16px)'
-/**
  * Global row budget for the browse (empty-query) list, applied cumulatively in
  * section order. Individual sections are never capped in browse — the budget
  * exists purely to bound render cost when the combined lists are huge.
@@ -125,6 +106,9 @@ const MAX_SEARCH_RESULTS = 50
 
 /** Stable empty default so a pending folder map does not remount the memos below. */
 const EMPTY_FOLDER_MAP: Record<string, WorkflowFolder> = {}
+
+/** Settings ends the palette, as it ends the sidebar. */
+const SETTINGS_PAGE_ID = 'settings'
 
 export type { SearchModalProps } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 
@@ -138,7 +122,8 @@ interface ResultListProps {
   emptyMessage?: string
 }
 
-type ControlledSearchModalProps = Pick<SearchModalProps, 'open' | 'onOpenChange'> & ResultListProps
+type ControlledSearchModalProps = Pick<SearchModalProps, 'open' | 'onOpenChange'> &
+  ResultListProps & { alternate?: PaletteAlternate }
 
 /** A controlled result list lets surfaces outside a workspace use the same palette and keyboard controls. */
 export function SearchModal({ open, ...props }: SearchModalProps | ControlledSearchModalProps) {
@@ -171,6 +156,7 @@ function SearchModalContent({
   logs = [],
   integrations = [],
   connectedAccounts = [],
+  destinations = [],
   pageContext = null,
   canEdit = false,
   canAdmin = false,
@@ -196,8 +182,6 @@ function SearchModalContent({
   const openFileId = typeof params.fileId === 'string' ? params.fileId : undefined
   const canShareOpenFile = useCanOpenFileShare(workspaceId, openFileId)
   const canUseChat = Boolean(deployment.chatEnabled) && isCapabilityAllowed('copilot.use')
-  const accessRequests = useWorkspaceAccessRequestFeatures()
-  const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const invokeCommand = useInvokeGlobalCommand()
   const posthog = usePostHog()
 
@@ -273,18 +257,14 @@ function SearchModalContent({
     window.dispatchEvent(new CustomEvent('open-help-modal'))
   }, [])
 
+  /**
+   * The sidebar's destinations, Home first, then the pages it reaches through others (Skills,
+   * Secrets, Help), with Settings last, as it ends the sidebar.
+   */
   const pages = useMemo(
-    (): PageItem[] =>
-      [
-        {
-          id: 'integrations',
-          name: 'Integrations',
-          icon: Integration,
-          href: `/workspace/${workspaceId}/integrations`,
-          hidden:
-            permissionConfig.hideIntegrationsTab &&
-            !requestableFeatureKeys.has('hideIntegrationsTab'),
-        },
+    (): PageItem[] => [
+      ...destinations,
+      ...[
         {
           id: 'skills',
           name: 'Skills',
@@ -293,63 +273,21 @@ function SearchModalContent({
           hidden: permissionConfig.hideIntegrationsTab,
         },
         {
-          id: 'tables',
-          name: 'Tables',
-          icon: Table,
-          href: `/workspace/${workspaceId}/tables`,
-          hidden: permissionConfig.hideTablesTab && !requestableFeatureKeys.has('hideTablesTab'),
-        },
-        {
-          id: 'files',
-          name: 'Files',
-          icon: File,
-          href: `/workspace/${workspaceId}/files`,
-          hidden: permissionConfig.hideFilesTab && !requestableFeatureKeys.has('hideFilesTab'),
-        },
-        {
-          id: 'knowledge-base',
-          name: 'Knowledge bases',
-          icon: Database,
-          href: `/workspace/${workspaceId}/knowledge`,
-          hidden:
-            permissionConfig.hideKnowledgeBaseTab &&
-            !requestableFeatureKeys.has('hideKnowledgeBaseTab'),
-        },
-        {
-          id: 'logs',
-          name: 'Logs',
-          icon: Library,
-          href: `/workspace/${workspaceId}/logs`,
-          shortcut: '⇧⌘L',
-        },
-        {
           id: 'secrets',
           name: 'Secrets',
           icon: Key,
           href: `/workspace/${workspaceId}/settings/secrets`,
         },
-        {
-          id: 'help',
-          name: 'Help',
-          icon: HelpCircle,
-          onClick: openHelpModal,
-        },
-        {
-          id: 'settings',
-          name: 'Settings',
-          icon: Settings,
-          onClick: navigateToSettings,
-        },
+        { id: 'help', name: 'Help', icon: HelpCircle, onClick: openHelpModal },
+        { id: SETTINGS_PAGE_ID, name: 'Settings', icon: Settings, onClick: navigateToSettings },
       ].filter((page) => !page.hidden),
+    ],
     [
+      destinations,
       workspaceId,
       openHelpModal,
       navigateToSettings,
-      permissionConfig.hideKnowledgeBaseTab,
-      permissionConfig.hideTablesTab,
-      permissionConfig.hideFilesTab,
       permissionConfig.hideIntegrationsTab,
-      requestableFeatureKeys,
     ]
   )
 
@@ -406,17 +344,6 @@ function SearchModalContent({
         },
       }
     )
-    if (canUseChat) {
-      list.push({
-        id: 'new-chat',
-        name: 'New chat',
-        keywords: 'chat chats message ask sim assistant home',
-        exactQueries: ['chats'],
-        icon: Home,
-        context: 'global',
-        run: () => routerRef.current.push(`/workspace/${workspaceId}/home`),
-      })
-    }
     if (canEdit && onCreateWorkflow) {
       list.push({
         id: 'create-workflow',
@@ -705,7 +632,6 @@ function SearchModalContent({
     canShareOpenFile,
     canEdit,
     canAdmin,
-    canUseChat,
     pageContext,
     onCreateWorkflow,
     onCreateFolder,
@@ -1012,9 +938,9 @@ function SearchModalContent({
     )
     return {
       page: pageContext
-        ? available.filter((action) => getActionGroupLabel(action) === 'Actions')
+        ? available.filter((action) => getActionGroupLabel(action) === 'This page')
         : [],
-      sim: available.filter((action) => getActionGroupLabel(action) === 'Sim'),
+      global: available.filter((action) => getActionGroupLabel(action) === 'Actions'),
     }
   }, [actions, pageContext])
   const availableBlocks = useMemo(
@@ -1064,8 +990,8 @@ function SearchModalContent({
         ? scoreActions(items, deferredSearch, MAX_RESULTS_PER_GROUP, groupLabel)
         : items.map((item) => ({ item, score: 0 }))
     const rankedActions = [
-      ...(pageContext ? rankActionGroup(actionsByGroup.page, 'Actions') : []),
-      ...rankActionGroup(actionsByGroup.sim, 'Sim'),
+      ...(pageContext ? rankActionGroup(actionsByGroup.page, 'This page') : []),
+      ...rankActionGroup(actionsByGroup.global, 'Actions'),
     ]
     const blockNames = new Set(
       [...availableBlocks, ...availableTools].map((item) => item.name.toLowerCase())
@@ -1193,18 +1119,13 @@ function SearchModalContent({
      live value would flip the layout a frame before the entries agree with it. */
   const isSearching = Boolean(deferredSearch.trim())
   /**
-   * Section order for both the browse list and the flat search tie-break: the
-   * page's own entity section is hoisted directly under `actions`, the rest
-   * keep the canonical order.
+   * Section order for the search tie-break: destinations, then the page's own
+   * entity section and actions, then the rest in canonical order.
    */
   const hoistedSection = pageContext ? PAGE_CONTEXT_HOISTED_SECTION[pageContext] : undefined
   const orderedSections = useMemo((): SearchSection[] => {
-    if (!hoistedSection) return [...SEARCH_SECTIONS]
-    return [
-      'actions',
-      hoistedSection,
-      ...SEARCH_SECTIONS.filter((section) => section !== 'actions' && section !== hoistedSection),
-    ]
+    const lead: SearchSection[] = ['pages', ...(hoistedSection ? [hoistedSection] : []), 'actions']
+    return [...lead, ...SEARCH_SECTIONS.filter((section) => !lead.includes(section))]
   }, [hoistedSection])
   const searchResults = useMemo(
     () =>
@@ -1213,9 +1134,14 @@ function SearchModalContent({
         : [],
     [orderedSections, entriesBySection, isSearching]
   )
+  /**
+   * The browse list, in the platform palette's order: the destinations with Home first, the
+   * page's own commands and entities, the workspace's actions and resources, workspaces, chats,
+   * and Settings last.
+   */
   const sectionGroups = useMemo(() => {
     if (isSearching) return []
-    const actionEntriesByLabel = (label: ActionGroupLabel) =>
+    const actionEntries = (label: ActionGroupLabel) =>
       entriesBySection.actions.filter(
         (entry) => entry.section === 'actions' && getActionGroupLabel(entry.item) === label
       )
@@ -1224,29 +1150,30 @@ function SearchModalContent({
       heading: SECTION_LABELS[section],
       entries: entriesBySection[section],
     })
+    const isSettings = (entry: SearchEntry) => entry.item.id === SETTINGS_PAGE_ID
+    const placed = new Set<SearchSection>([
+      'pages',
+      'actions',
+      'workspaces',
+      'chats',
+      ...CANVAS_SECTIONS,
+      ...(hoistedSection ? [hoistedSection] : []),
+    ])
 
-    const canvasSections = new Set<SearchSection>(CANVAS_SECTIONS)
     const groups = [
-      ...(pageContext
-        ? [
-            {
-              key: 'page-actions',
-              heading: 'Actions',
-              entries: actionEntriesByLabel('Actions'),
-            },
-          ]
-        : []),
       {
-        key: 'platform-actions',
-        heading: 'Sim',
-        entries: actionEntriesByLabel('Sim'),
+        key: 'destinations',
+        heading: undefined,
+        entries: entriesBySection.pages.filter((entry) => !isSettings(entry)),
       },
-      ...(hoistedSection ? [entityGroup(hoistedSection)] : []),
+      { key: 'page-actions', heading: 'This page', entries: actionEntries('This page') },
       ...CANVAS_SECTIONS.map(entityGroup),
-      ...SEARCH_SECTIONS.filter(
-        (section) =>
-          section !== 'actions' && section !== hoistedSection && !canvasSections.has(section)
-      ).map(entityGroup),
+      ...(hoistedSection ? [entityGroup(hoistedSection)] : []),
+      { key: 'actions', heading: 'Actions', entries: actionEntries('Actions') },
+      ...SEARCH_SECTIONS.filter((section) => !placed.has(section)).map(entityGroup),
+      entityGroup('workspaces'),
+      entityGroup('chats'),
+      { key: 'settings', heading: undefined, entries: entriesBySection.pages.filter(isSettings) },
     ]
 
     let remaining = MAX_BROWSE_RESULTS
@@ -1259,7 +1186,7 @@ function SearchModalContent({
       remaining = 0
       return truncated
     })
-  }, [entriesBySection, pageContext, hoistedSection, isSearching])
+  }, [entriesBySection, hoistedSection, isSearching])
 
   const entryHandlers = useMemo(
     (): SearchEntryHandlers => ({
@@ -1298,6 +1225,7 @@ function SearchModalContent({
     ]
   )
 
+  const askLabel = search.trim() ? `New chat: ${search.trim()}` : 'Start a new chat'
   return (
     <SearchDialog
       search={search}
@@ -1305,7 +1233,22 @@ function SearchModalContent({
       selectionKey={deferredSearch}
       onOpenChange={onOpenChange}
       pageContext={pageContext}
-      onAsk={canUseChat ? handleAskSim : undefined}
+      alternate={
+        canUseChat
+          ? {
+              label: 'Ask Sim',
+              placeholder: 'Ask Sim anything…',
+              children: (
+                <MemoizedActionItem
+                  value={askLabel}
+                  onSelect={handleAskSim}
+                  icon={MessageSquareText}
+                  name={askLabel}
+                />
+              ),
+            }
+          : undefined
+      }
     >
       {isSearching ? (
         <SearchEntryGroup variant='results' entries={searchResults} handlers={entryHandlers} />
@@ -1324,32 +1267,60 @@ function SearchModalContent({
   )
 }
 
-interface SearchDialogProps
-  extends ResultListProps, Pick<SearchModalProps, 'onOpenChange' | 'pageContext'> {
-  onAsk?: () => void
+interface PaletteAlternate {
+  /** Its name in the footer hint and the Enter label: "Search" or "Ask Sim". */
+  label: string
+  placeholder: string
+  children: ReactNode
+  /** Runs the typed text, on switching to it and on Enter with text it has not yet run. */
+  onSubmit?: (query: string) => void
+  /** The text the rows answer, so Enter runs new text and opens a row for the same text. */
+  submitted?: string
+  /** The line under the field while it has no rows: searching, failed, or found nothing. */
+  emptyMessage?: string
+  busy?: boolean
+  /** Buttons for the highlighted row, at the footer's end, given the row's cmdk value. */
+  actions?: (selected: string) => ReactNode
 }
 
+interface SearchDialogProps
+  extends ResultListProps, Pick<SearchModalProps, 'onOpenChange' | 'pageContext'> {
+  alternate?: PaletteAlternate
+}
+
+/** Half the palette's width (`min(680px, 100% - 32px)`), to clamp its centred `left`. */
+const PALETTE_HALF_WIDTH = 'min(340px, 50% - 16px)'
+
+function hasRows(list: HTMLElement | null): boolean {
+  return Boolean(list?.querySelector('[cmdk-item]'))
+}
+
+/**
+ * The command palette (Paper's 680px Command palette): the field on top, the grouped rows, and a
+ * footer of key hints. Tab switches to the `alternate`, as Enter does on text nothing matches.
+ */
 function SearchDialog({
   search,
   onSearchChange,
   selectionKey,
   onOpenChange,
   pageContext,
-  onAsk,
+  alternate,
   children,
   emptyMessage = 'No results found',
 }: SearchDialogProps) {
-  const canUseChat = Boolean(onAsk)
-  const askSimLabel = search.trim() ? `New chat: ${search.trim()}` : 'Start a new chat'
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const atomicBrowserOcclusion = supportsAtomicBrowserPanelOcclusion()
-  const nativeSurfaceReady = useNativeSurfaceOcclusionReady(true, 'modal')
-  const visuallyOpen = nativeSurfaceReady
+  const visuallyOpen = useNativeSurfaceOcclusionReady(true, 'modal')
   const movedSelection = useRef(false)
-  /** Tab-toggled ask mode: Enter hands the typed query to Sim as a new chat. */
-  const [asking, setAskMode] = useState(false)
-  const askMode = asking && canUseChat
+  const [alternateOn, setAlternateOn] = useState(false)
+  const switched = alternateOn && Boolean(alternate)
+  const query = search.trim()
+  const pendingSubmit = Boolean(
+    switched && alternate?.onSubmit && query && query !== alternate.submitted
+  )
+
   /**
    * Focus once the dialog is actually visible: under atomic browser-panel
    * occlusion `autoFocus` is suppressed, and `.focus()` is a no-op while the
@@ -1359,6 +1330,22 @@ function SearchDialog({
     if (!visuallyOpen) return
     inputRef.current?.focus()
   }, [visuallyOpen])
+
+  /** Focus goes back where it was when the palette closes. */
+  useEffect(() => {
+    const previous = document.activeElement
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) {
+        previous.focus({ preventScroll: true })
+      }
+    }
+  }, [])
+
+  const reanchor = useCallback(() => {
+    requestAnimationFrame(() => {
+      inputRef.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    })
+  }, [])
 
   const handleSearchChange = useCallback(
     (value: string) => {
@@ -1371,32 +1358,45 @@ function SearchDialog({
     [onSearchChange]
   )
 
+  const switchTo = (on: boolean) => {
+    setAlternateOn(on)
+    if (on && query && query !== alternate?.submitted) alternate?.onSubmit?.(query)
+    reanchor()
+  }
+
   /**
-   * Tab flips between searching and asking Sim, keeping the typed text. On the
-   * way back the ask row unmounts while cmdk still remembers it as selected,
-   * so Home re-anchors the selection once the result rows are back.
+   * Tab flips between the palette's own rows and the alternate, keeping the
+   * typed text; without an alternate it walks the rows. Enter on text nothing
+   * matches switches too; in the alternate, Enter runs new text before it
+   * opens a row.
    */
-  const handleSearchKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLInputElement>) => {
-      if (
-        event.key === 'ArrowDown' ||
-        event.key === 'ArrowUp' ||
-        event.key === 'Tab' ||
-        event.key === 'End'
-      ) {
-        movedSelection.current = true
-      }
-      if (event.key !== 'Tab' || !canUseChat) return
+  const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (['ArrowDown', 'ArrowUp', 'Tab', 'End'].includes(event.key)) movedSelection.current = true
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Tab') {
       event.preventDefault()
-      setAskMode((mode) => !mode)
-      requestAnimationFrame(() => {
-        inputRef.current?.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Home', bubbles: true })
+      if (alternate) switchTo(!switched)
+      else
+        event.currentTarget.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: event.shiftKey ? 'ArrowUp' : 'ArrowDown',
+            bubbles: true,
+          })
         )
-      })
-    },
-    [canUseChat]
-  )
+      return
+    }
+    if (!alternate) return
+    if (event.key !== 'Enter') return
+    if (pendingSubmit) {
+      event.preventDefault()
+      alternate.onSubmit?.(query)
+      return
+    }
+    if (!switched && query && !hasRows(listRef.current)) {
+      event.preventDefault()
+      switchTo(true)
+    }
+  }
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1423,7 +1423,10 @@ function SearchDialog({
     // Late results must not replace a row the user has already chosen, while it is still listed.
     if (movedSelection.current && listRef.current?.querySelector('[aria-selected="true"]')) return
     inputRef.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
-  }, [selectionKey])
+  }, [selectionKey, alternate?.submitted])
+
+  const empty = switched ? alternate?.emptyMessage : emptyMessage
+  const busy = switched && alternate?.busy
 
   return createPortal(
     <>
@@ -1443,7 +1446,7 @@ function SearchDialog({
         aria-hidden={!visuallyOpen}
         aria-label='Search'
         className={cn(
-          'fixed top-[15%] z-[var(--z-modal)] w-[min(500px,calc(100%-32px))] -translate-x-1/2 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-3)] shadow-overlay',
+          'fixed top-[15%] z-[var(--z-modal)] w-[calc(100%-32px)] max-w-chat -translate-x-1/2 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-popup)] shadow-medium',
           visuallyOpen ? 'visible opacity-100' : 'invisible opacity-0'
         )}
         style={{
@@ -1454,66 +1457,94 @@ function SearchDialog({
           }, calc(100% - 16px - ${PALETTE_HALF_WIDTH}))`,
         }}
       >
-        <div>
-          <Command
-            label='Search'
-            shouldFilter={false}
-            loop
-            value={askMode ? askSimLabel : undefined}
-          >
-            <div className='relative'>
-              {/* 85dvh - 26px = viewport minus the 15% top offset, 10px of
-                  dialog chrome, and a 16px bottom gutter. The cap keeps the
-                  scroll box fully on-screen: cmdk aligns the selected row to
-                  the box's bottom edge, so a box past the fold parks the
-                  selection below the viewport and held arrow keys judder
-                  rows against an edge the user cannot see. */}
-              <CommandFadedList
-                ref={listRef}
-                className={cn(
-                  'max-h-[min(448px,calc(85dvh-26px))] scrollbar-none [clip-path:inset(3px_round_13px)]',
-                  CMDK_ITEM_GAP_CLASS,
-                  CMDK_SECTION_GAP_CLASS
-                )}
+        <Command label='Search' shouldFilter={false} loop>
+          <div className='flex h-14 items-center gap-3 px-5'>
+            <SearchIcon className='size-4 shrink-0 text-[var(--text-icon)]' />
+            <Command.Input
+              ref={inputRef}
+              autoFocus={!atomicBrowserOcclusion}
+              aria-label={switched && alternate ? alternate.label : 'Search anything'}
+              value={search}
+              onValueChange={handleSearchChange}
+              onKeyDown={handleSearchKeyDown}
+              placeholder={switched && alternate ? alternate.placeholder : 'Search anything…'}
+              className='h-6 min-w-0 flex-1 bg-transparent text-md leading-6 text-[var(--text-body)] outline-hidden placeholder:text-[var(--text-muted)]'
+            />
+            {search && (
+              <Button
+                variant='quiet'
+                size='icon-sm'
+                aria-label='Clear search'
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  handleSearchChange('')
+                  inputRef.current?.focus()
+                }}
               >
-                <Command.Empty className='flex items-center justify-center px-4 py-6 text-sm text-[var(--text-muted)]'>
-                  {emptyMessage}
-                </Command.Empty>
-
-                {askMode && onAsk ? (
-                  <MemoizedActionItem
-                    value={askSimLabel}
-                    onSelect={onAsk}
-                    icon={Home}
-                    name={askSimLabel}
-                  />
-                ) : (
-                  children
-                )}
-              </CommandFadedList>
-              <CommandSearch
-                ref={inputRef}
-                surface='palette'
-                cycleResultsOnTab={!canUseChat}
-                autoFocus={!atomicBrowserOcclusion}
-                aria-label={askMode ? 'Ask Sim' : 'Search anything'}
-                value={search}
-                onValueChange={handleSearchChange}
-                onKeyDown={handleSearchKeyDown}
-                placeholder={askMode ? 'Ask Sim anything...' : 'Search anything...'}
-                endAdornment={
-                  canUseChat ? (
-                    <span className='shrink-0 text-caption leading-[18px] whitespace-nowrap text-[var(--text-muted)]'>
-                      {askMode ? '⇥ Search' : '⇥ Ask Sim'}
-                    </span>
-                  ) : undefined
-                }
-              />
-            </div>
-          </Command>
-        </div>
+                <X className='size-4' />
+              </Button>
+            )}
+          </div>
+          {/* 85dvh - 112px = the viewport minus the 15% top offset, the field and footer bands
+              and a gutter. The cap keeps the scroll box on-screen: cmdk aligns the selected row
+              to its bottom edge, so a box past the fold parks the selection out of sight. */}
+          <Command.List
+            ref={listRef}
+            label='Results'
+            className='max-h-[min(448px,calc(85dvh-112px))] overflow-x-hidden overflow-y-auto overscroll-contain px-2 pb-2 [&_[cmdk-group-items]]:flex [&_[cmdk-group-items]]:flex-col [&_[cmdk-group]+[cmdk-group]]:mt-2'
+          >
+            {empty && (
+              <Command.Empty className='flex items-center gap-2 px-3 pt-4 pb-5 text-sm leading-5.5 text-[var(--text-muted)]'>
+                {busy && <Spinner />}
+                {empty}
+              </Command.Empty>
+            )}
+            {switched && alternate ? alternate.children : children}
+          </Command.List>
+          <PaletteFooter
+            alternate={alternate}
+            switched={switched}
+            runsText={pendingSubmit || (!switched && Boolean(query))}
+          />
+        </Command>
       </div>
     </>,
     document.body
+  )
+}
+
+interface PaletteFooterProps {
+  alternate?: PaletteAlternate
+  switched: boolean
+  /** Enter would run the typed text in the alternate, unless a row matches it here. */
+  runsText: boolean
+}
+
+/** Paper's footer: key hints on the left, the Enter hint and the highlighted row's buttons on the right. */
+function PaletteFooter({ alternate, switched, runsText }: PaletteFooterProps) {
+  const selected = useCommandState((state) => state.value)
+  const hasRow = useCommandState((state) => state.filtered.count > 0)
+  const enterLabel =
+    alternate && runsText && (switched || !hasRow)
+      ? alternate.label
+      : switched && alternate?.onSubmit
+        ? 'Open'
+        : 'Select'
+  return (
+    <div className='flex h-10 items-center gap-4 border-t border-[var(--border)] px-4 text-caption leading-4.5 text-[var(--text-muted)]'>
+      <span>↑↓ Navigate</span>
+      {alternate && (
+        <span>
+          <kbd className='font-sans'>tab</kbd> {switched ? 'Go to' : alternate.label}
+        </span>
+      )}
+      <span>
+        <kbd className='font-sans'>esc</kbd> Close
+      </span>
+      <span className='ml-auto flex items-center gap-2'>
+        {switched && hasRow && selected && alternate?.actions?.(selected)}
+        <span>↵ {enterLabel}</span>
+      </span>
+    </div>
   )
 }
