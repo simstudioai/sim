@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
   type Browser,
   type BrowserContext,
@@ -21,6 +22,7 @@ import { truncate } from '@sim/utils/string'
 import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
 import { searchWorkspaceKnowledgeContract } from '@/lib/api/contracts/knowledge/search'
+import { configureSecretSourceContract } from '@/lib/api/contracts/organization-secrets'
 import {
   v2ApplyWorkflowOperationsContract,
   v2CreateWorkflowContract,
@@ -33,6 +35,10 @@ import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
  * organization with a workspace whose lists are not empty, signs in as its owner (also a workspace
  * admin and a platform admin, so Admin shows), and writes `<area>-<page>-<theme>-<width>.png` beside
  * the report. A page the deployment does not offer is recorded as skipped, with the reason.
+ *
+ * Every capture waits for the loaded page: the app shell mounted with no full-screen splash, no
+ * loading line, skeleton or busy region left, the network quiet, fonts loaded and the DOM still.
+ * A page that never gets there fails with what it was still showing, without failing the run.
  *
  *   VISUAL_TOUR_E2E_BASE_URL=http://127.0.0.1:3034 \
  *   VISUAL_TOUR_E2E_DATABASE_URL=postgres://…/sim_test \
@@ -81,6 +87,9 @@ const workspaceChatId = generateId()
 const organizationAgentChatId = generateId()
 const organizationAssistantChatId = generateId()
 const sessionToken = generateShortId()
+/** Keeps the organization slug and fixture emails unique per run, in the domain only. */
+const organizationSlug = `northwind-${generateShortId(6, 'abcdefghijklmnopqrstuvwxyz0123456789')}`
+const fixtureDomain = `${organizationSlug}.test`
 const personalKey = `sk-sim-visual-tour-${generateId()}`
 const workspaceKeyName = 'Production deploys'
 const LONG_NAME =
@@ -163,6 +172,8 @@ interface Step {
   signedOut?: boolean
   /** The step expects the not-found page. */
   notFound?: boolean
+  /** Why the CI deployment cannot offer this optional page, reported when it redirects away. */
+  unavailableReason?: string
   /** Waits for the page's own content before the step acts or captures. */
   ready?: (page: Page) => Promise<void>
   /** Puts the page into the state under review. */
@@ -200,11 +211,15 @@ function emptyEvents(): PageEvents {
   return { consoleErrors: [], pageErrors: [], serverErrors: [], failedRequests: [] }
 }
 
-/** The events of the step under way, and its number. */
+/** The events of the step under way, its number, and the app requests still in flight. */
 interface StepObserver {
   events: PageEvents
   step: number
+  inflight: Set<Request>
 }
+
+/** Long-lived streams that never finish, so they never count against a quiet network. */
+const STREAMING_RESOURCE_TYPES = new Set(['websocket', 'eventsource'])
 
 /**
  * Collects each page's console errors, uncaught errors, 5xx responses and failed requests. A
@@ -212,11 +227,20 @@ interface StepObserver {
  * from the previous page cannot fail the next one.
  */
 function observe(page: Page): StepObserver {
-  const holder: StepObserver = { events: emptyEvents(), step: 0 }
+  const holder: StepObserver = { events: emptyEvents(), step: 0, inflight: new Set() }
   const requestSteps = new WeakMap<Request, number>()
   const startedThisStep = (request: Request) => requestSteps.get(request) === holder.step
   page.on('request', (request) => {
     requestSteps.set(request, holder.step)
+    if (
+      new URL(request.url()).origin === baseUrl.origin &&
+      !STREAMING_RESOURCE_TYPES.has(request.resourceType())
+    ) {
+      holder.inflight.add(request)
+    }
+  })
+  page.on('requestfinished', (request) => {
+    holder.inflight.delete(request)
   })
   page.on('console', (message) => {
     if (message.type() === 'error' && holder.events.consoleErrors.length < 20) {
@@ -240,6 +264,7 @@ function observe(page: Page): StepObserver {
     }
   })
   page.on('requestfailed', (failed) => {
+    holder.inflight.delete(failed)
     const url = new URL(failed.url())
     const reason = failed.failure()?.errorText ?? ''
     if (
@@ -253,9 +278,126 @@ function observe(page: Page): StepObserver {
   return holder
 }
 
-/** Lets streamed content, fonts and transitions finish before a capture. */
-async function settle(page: Page) {
-  await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {})
+/** The full-screen "sim" splash (`ApplicationLoading`) shown while the app shell loads. */
+const SPLASH = '[role="status"][aria-label="Loading Sim"]'
+/** The sidebar every signed-in workspace and organization page mounts beside its content. */
+const SIDEBAR = 'aside[aria-label="Workspace sidebar"], aside[aria-label="Organization sidebar"]'
+
+/** The app shell mounted: content pane and sidebar present, and the splash gone. */
+async function appShellReady(page: Page, mobile: boolean) {
+  await expect(
+    page.locator('.workspace-content-shell').filter({ visible: true }).first()
+  ).toBeVisible({ timeout: 60_000 })
+  if (!mobile) await expect(page.locator(SIDEBAR).first()).toBeAttached()
+  await expect(page.locator(SPLASH)).toHaveCount(0, { timeout: 60_000 })
+}
+
+/**
+ * Names what the page still shows as loading: the splash, a `[role="status"]` loading line (a
+ * spinner or "Loading…" text), a skeleton or an `aria-busy` region, each only while visible.
+ */
+function busyIndicators(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const shown = (element: Element) => {
+      const box = element.getBoundingClientRect()
+      const style = getComputedStyle(element)
+      return box.width > 2 && box.height > 2 && style.visibility !== 'hidden'
+    }
+    const found: string[] = []
+    for (const status of document.querySelectorAll('[role="status"]')) {
+      if (!shown(status)) continue
+      const label = status.getAttribute('aria-label') ?? ''
+      const text = (status.textContent ?? '').trim()
+      if (/^loading/i.test(label) || /^(loading|checking|searching)\b/i.test(text)) {
+        found.push(`loading line "${label || text.slice(0, 60)}"`)
+      } else if (status.querySelector('.animate-spin')) {
+        found.push(`spinner "${text.slice(0, 60)}"`)
+      }
+    }
+    for (const busy of document.querySelectorAll('[aria-busy="true"]')) {
+      if (shown(busy)) found.push('aria-busy region')
+    }
+    const skeletons = [...document.querySelectorAll('.animate-pulse')].filter(shown).length
+    if (skeletons) found.push(`${skeletons} skeleton(s)`)
+    return found
+  })
+}
+
+/** Waits until nothing reads as loading; returns what still does when `timeoutMs` runs out. */
+async function waitForNoBusyIndicators(page: Page, timeoutMs: number): Promise<string[]> {
+  const until = Date.now() + timeoutMs
+  let busy = await busyIndicators(page)
+  while (busy.length && Date.now() < until) {
+    await sleep(200)
+    busy = await busyIndicators(page)
+  }
+  return busy
+}
+
+/**
+ * Waits until no app request has been in flight for `quietMs`, or `timeoutMs` passes: a page
+ * holding a stream open still gets its capture, once everything else has answered.
+ */
+async function waitForQuietNetwork(holder: StepObserver, quietMs = 500, timeoutMs = 8_000) {
+  const until = Date.now() + timeoutMs
+  let quietSince = 0
+  while (Date.now() < until) {
+    if (holder.inflight.size > 0) quietSince = 0
+    else if (!quietSince) quietSince = Date.now()
+    else if (Date.now() - quietSince >= quietMs) return
+    await sleep(50)
+  }
+}
+
+/** Waits until the page's text and element count hold still for `stableMs`. */
+async function waitForStableDom(page: Page, stableMs = 400, timeoutMs = 5_000) {
+  const until = Date.now() + timeoutMs
+  let last = ''
+  let stableSince = Date.now()
+  while (Date.now() < until) {
+    const signature = await page.evaluate(
+      () => `${document.body.innerText.length}:${document.getElementsByTagName('*').length}`
+    )
+    if (signature !== last) {
+      last = signature
+      stableSince = Date.now()
+    } else if (Date.now() - stableSince >= stableMs) {
+      return
+    }
+    await sleep(100)
+  }
+}
+
+/**
+ * Holds Home's typing placeholder ("Ask Sim to …") on a whole suggestion. The hook cycles it on
+ * timers that ignore reduced motion, so this waits for a finished suggestion and pins it there.
+ */
+async function freezeAnimatedPlaceholders(page: Page) {
+  await page.evaluate(async () => {
+    const typing = [...document.querySelectorAll('textarea')].filter((area) =>
+      area.placeholder.startsWith('Ask Sim to ')
+    )
+    for (const area of typing) {
+      const until = performance.now() + 12_000
+      while (!/(\.\.\.|…)$/.test(area.placeholder) && performance.now() < until) {
+        await new Promise((done) => setTimeout(done, 50))
+      }
+      const frozen = area.placeholder
+      Object.defineProperty(area, 'placeholder', {
+        configurable: true,
+        get: () => frozen,
+        set: () => {},
+      })
+      const setAttribute = area.setAttribute.bind(area)
+      area.setAttribute = (name: string, value: string) => {
+        if (name !== 'placeholder') setAttribute(name, value)
+      }
+    }
+  })
+}
+
+/** Fonts loaded and two frames painted, so the capture shows settled layout. */
+async function paintSettled(page: Page) {
   await page.evaluate(async () => {
     await document.fonts.ready
     await new Promise<void>((done) =>
@@ -264,12 +406,39 @@ async function settle(page: Page) {
   })
 }
 
-function contentShell(page: Page) {
-  return page.locator('.workspace-content-shell').filter({ visible: true })
+/** Lets streamed content, fonts and transitions finish. */
+async function settle(page: Page, holder?: StepObserver) {
+  if (holder) await waitForQuietNetwork(holder)
+  else await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {})
+  await paintSettled(page)
 }
 
-async function workspaceReady(page: Page) {
-  await expect(contentShell(page)).toBeVisible({ timeout: 60_000 })
+/** Every first message of a seeded chat, user turn and the end of the answer, has rendered. */
+async function chatReady(page: Page) {
+  await expect(
+    page.getByText('Where does the launch stand, and what is still at risk?').first()
+  ).toBeAttached({ timeout: 60_000 })
+  await expect(page.getByText(/^Paragraph 8\./).first()).toBeAttached()
+}
+
+/** A page whose list must show `text`, as rendered text or a field's value, before capture. */
+function shows(text: string) {
+  return async (page: Page) => {
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            (wanted) =>
+              document.body.innerText.includes(wanted) ||
+              [...document.querySelectorAll('input, textarea')].some(
+                (field) => (field as HTMLInputElement).value === wanted
+              ),
+            text
+          ),
+        { timeout: 60_000, message: `the page never showed "${text}"` }
+      )
+      .toBe(true)
+  }
 }
 
 function sessionCookie(value: string) {
@@ -365,6 +534,7 @@ async function shoot(page: Page, holder: StepObserver, theme: Theme, width: numb
   const name = `${step.area}-${step.page}-${theme}-${width}`
   const started = performance.now()
   holder.events = emptyEvents()
+  holder.inflight.clear()
   holder.step += 1
   const result: ShotResult = {
     name,
@@ -392,12 +562,27 @@ async function shoot(page: Page, holder: StepObserver, theme: Theme, width: numb
     } else if (status === 404) {
       if (step.optional) throw new SkipError('not offered here: 404')
       throw new BreakageError(`${step.path} answered 404`)
-    } else if (step.optional && finalPath !== new URL(step.path, baseUrl).pathname) {
-      throw new SkipError(`not offered here: redirected to ${finalPath}`)
+    } else {
+      assertOffered(step, finalPath)
     }
-    if (step.ready) await step.ready(page)
+    if (!step.signedOut && !step.notFound) await appShellReady(page, width < 768)
+    if (step.ready) {
+      await step.ready(page).catch((error: unknown) => {
+        assertOffered(step, new URL(page.url()).pathname)
+        throw error
+      })
+    }
+    const busy = await waitForNoBusyIndicators(page, 30_000)
+    if (busy.length) throw new Error(`The page never finished loading: ${busy.join(', ')}`)
+    await waitForQuietNetwork(holder)
+    await waitForStableDom(page)
+    // A section the server turns away redirects on the client, after the first response.
+    result.finalPath = new URL(page.url()).pathname
+    if (!step.notFound) assertOffered(step, result.finalPath)
     if (step.act) await step.act(page)
-    await settle(page)
+    await settle(page, holder)
+    await freezeAnimatedPlaceholders(page)
+    await paintSettled(page)
     if ((await page.getByText(ERROR_BOUNDARY_TEXT).count()) > 0) {
       throw new BreakageError('An error boundary rendered')
     }
@@ -414,7 +599,7 @@ async function shoot(page: Page, holder: StepObserver, theme: Theme, width: numb
     await page.screenshot({
       path: file,
       animations: 'disabled',
-      caret: 'initial',
+      caret: 'hide',
       style: 'nextjs-portal { display: none; }',
       timeout: 15_000,
     })
@@ -442,6 +627,13 @@ async function shoot(page: Page, holder: StepObserver, theme: Theme, width: numb
   }
 }
 
+/** An optional step that landed somewhere else is a skip, with the gate's reason when known. */
+function assertOffered(step: Step, finalPath: string) {
+  if (!step.optional || finalPath === new URL(step.path, baseUrl).pathname) return
+  const reason = step.unavailableReason ? `; ${step.unavailableReason}` : ''
+  throw new SkipError(`not offered here: redirected to ${finalPath}${reason}`)
+}
+
 async function runSteps(theme: Theme, width: number, cookie: string | null, steps: Step[]) {
   const context = await newContext(theme, width, cookie)
   try {
@@ -460,14 +652,22 @@ async function runSteps(theme: Theme, width: number, cookie: string | null, step
   }
 }
 
-/** Tabs from the top of the page until `target` holds keyboard focus. */
+/**
+ * Gives `target` keyboard focus, so its `:focus-visible` ring shows: focus it, step back with
+ * Shift+Tab and forward again with Tab. Falls back to tabbing from the top of the page.
+ */
 async function tabTo(page: Page, target: Locator) {
+  const focused = () => target.evaluate((element) => element === document.activeElement)
+  await target.focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  if (await focused()) return
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   })
   for (let presses = 0; presses < 60; presses++) {
     await page.keyboard.press('Tab')
-    if (await target.evaluate((element) => element === document.activeElement)) return
+    if (await focused()) return
   }
   throw new Error('Keyboard focus never reached the target')
 }
@@ -478,7 +678,7 @@ async function openCreateApiKey(page: Page) {
 }
 
 async function seedDatabase(): Promise<string> {
-  const ownerEmail = `${ownerId}@visual-tour-e2e.test`
+  const ownerEmail = `avery.chen@${fixtureDomain}`
   await sql.begin(async (tx) => {
     await tx`insert into "user" (id, name, email, normalized_email, email_verified, role, created_at, updated_at)
       values (${ownerId}, 'Avery Chen', ${ownerEmail}, ${ownerEmail}, true, 'admin', now(), now())`
@@ -486,11 +686,11 @@ async function seedDatabase(): Promise<string> {
     await tx`insert into settings (id, user_id, theme, super_user_mode_enabled)
       values (${ownerId}, ${ownerId}, 'system', true)`
     await tx`insert into organization (id, name, slug, created_at)
-      values (${organizationId}, 'Northwind Labs', ${organizationId}, now())`
+      values (${organizationId}, 'Northwind Labs', ${organizationSlug}, now())`
     await tx`insert into member (id, user_id, organization_id, role)
       values (${generateId()}, ${ownerId}, ${organizationId}, 'owner')`
     for (const [index, id] of teammateIds.entries()) {
-      const email = `${id}@visual-tour-e2e.test`
+      const email = `${index === 0 ? 'jordan.lee' : 'maximiliana.theodora'}@${fixtureDomain}`
       const name = index === 0 ? 'Jordan Lee' : `Maximiliana Theodora ${LONG_NAME}`
       await tx`insert into "user" (id, name, email, normalized_email, email_verified, created_at, updated_at)
         values (${id}, ${name}, ${email}, ${email}, true, now(), now())`
@@ -600,6 +800,34 @@ async function seedThroughApp(cookie: string): Promise<string | undefined> {
         { name: workspaceKeyName, source: 'settings' },
       ],
       ['personal API key', '/api/users/me/api-keys', 'POST', { name: 'Local development' }],
+      [
+        'custom tools',
+        '/api/tools/custom',
+        'POST',
+        {
+          workspaceId,
+          source: 'settings',
+          tools: [
+            ['Look up customer', 'lookupCustomer', 'Find a customer account by company name.'],
+            ['Create invoice', 'createInvoice', 'Draft an invoice for a customer account.'],
+          ].map(([title, name, description]) => ({
+            title,
+            schema: {
+              type: 'function',
+              function: {
+                name,
+                description,
+                parameters: {
+                  type: 'object',
+                  properties: { company: { type: 'string', description: 'Company name' } },
+                  required: ['company'],
+                },
+              },
+            },
+            code: 'return { company }',
+          })),
+        },
+      ],
     ] as const) {
       try {
         const response = await requestOnOwnConnection(page.request, `${baseUrl.origin}${url}`, {
@@ -611,6 +839,31 @@ async function seedThroughApp(cookie: string): Promise<string | undefined> {
       } catch (error) {
         seedingNotes.push(`${label}: ${getErrorMessage(error)}`)
       }
+    }
+    try {
+      const secretSourceUrl = `${baseUrl.origin}/api/organizations/${organizationId}/secret-source`
+      const configured = await requestOnOwnConnection(page.request, secretSourceUrl, {
+        method: 'PUT',
+        data: { sourceId: null, mode: 'member' },
+        headers,
+      })
+      assert(configured.ok(), `${configured.status()} ${await configured.text()}`)
+      const { source } = configureSecretSourceContract.response.schema.parse(
+        await configured.json()
+      )
+      const saved = await requestOnOwnConnection(page.request, `${secretSourceUrl}/secrets`, {
+        method: 'PATCH',
+        data: {
+          sourceId: source.id,
+          mode: 'member',
+          upsert: { NOTION_TOKEN: 'secret-visual-tour', LINEAR_API_KEY: 'lin-visual-tour' },
+          remove: [],
+        },
+        headers,
+      })
+      assert(saved.ok(), `${saved.status()} ${await saved.text()}`)
+    } catch (error) {
+      seedingNotes.push(`organization secrets: ${truncate(getErrorMessage(error), 500)}`)
     }
     try {
       const createResponse = await api.post('/api/v2/workflows', {
@@ -667,6 +920,8 @@ async function seedThroughApp(cookie: string): Promise<string | undefined> {
     ] as const) {
       try {
         await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 90_000 })
+        await appShellReady(page, false)
+        await waitForNoBusyIndicators(page, 30_000)
         await settle(page)
         const hrefs = await page
           .locator(`a[href^="${prefix}"]`)
@@ -718,6 +973,28 @@ const WORKSPACE_SECTIONS = [
   'admin',
 ]
 
+/**
+ * Sections CI cannot offer, with the reason: http-e2e.sh turns on every other gated section.
+ * Billing needs BILLING_ENABLED and Stripe, and with billing on every enterprise section would
+ * need a paid plan instead of its flag; Desktop and Browser exist only in the desktop app.
+ */
+const UNAVAILABLE_SECTIONS: Record<string, string> = {
+  billing: 'billing needs BILLING_ENABLED and Stripe, which CI does not run',
+  desktop: 'only offered in the desktop app',
+  browser: 'only offered in the desktop app',
+}
+
+/** What a settings page's list must show before its capture, by its path after `settings/`. */
+const SETTINGS_CONTENT: Record<string, string> = {
+  teammates: 'Jordan Lee',
+  secrets: 'OPENAI_API_KEY',
+  apikeys: workspaceKeyName,
+  'custom-tools': 'Look up customer',
+  members: 'Jordan Lee',
+  [`members/${teammateIds[0]}`]: 'Jordan Lee',
+  [`workspaces/${workspaceId}`]: 'Jordan Lee',
+}
+
 function slug(path: string, prefix: string) {
   return (
     path
@@ -727,6 +1004,23 @@ function slug(path: string, prefix: string) {
   )
 }
 
+function settingsStep(area: string, path: string, prefix: string): Step {
+  const section = path.slice(prefix.length)
+  const content = SETTINGS_CONTENT[section]
+  return {
+    area,
+    page: slug(path, prefix),
+    path,
+    optional: true,
+    unavailableReason: UNAVAILABLE_SECTIONS[section],
+    ready: content ? shows(content) : undefined,
+  }
+}
+
+async function composerReady(page: Page) {
+  await expect(page.getByRole('textbox').filter({ visible: true }).first()).toBeVisible()
+}
+
 function buildSteps(editorWorkflowId: string | undefined, personPath: string | undefined) {
   const workspace: Step[] = [
     {
@@ -734,78 +1028,56 @@ function buildSteps(editorWorkflowId: string | undefined, personPath: string | u
       page: 'home',
       path: `${ws}/home`,
       ready: async (page) => {
-        await workspaceReady(page)
         await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible()
       },
     },
+    { area: 'workspace', page: 'chat', path: `${ws}/chat/${workspaceChatId}`, ready: chatReady },
     {
       area: 'workspace',
-      page: 'chat',
-      path: `${ws}/chat/${workspaceChatId}`,
+      page: 'workflow-editor',
+      path: `${ws}/w/${editorWorkflowId ?? workflowIds[0]}`,
       ready: async (page) => {
-        await workspaceReady(page)
-        await expect(page.getByText('Launch readiness summary').first()).toBeAttached()
+        await expect(
+          page.getByRole('complementary', { name: 'Workflow panel', exact: true })
+        ).toBeVisible({ timeout: 90_000 })
+        if (editorWorkflowId) await expect(page.locator('.react-flow__node').first()).toBeVisible()
       },
     },
-    editorWorkflowId
-      ? {
-          area: 'workspace',
-          page: 'workflow-editor',
-          path: `${ws}/w/${editorWorkflowId}`,
-          ready: async (page) => {
-            await expect(
-              page.getByRole('complementary', { name: 'Workflow panel', exact: true })
-            ).toBeVisible({ timeout: 90_000 })
-            await expect(page.locator('.react-flow__node').first()).toBeVisible()
-          },
-        }
-      : {
-          area: 'workspace',
-          page: 'workflow-editor',
-          path: `${ws}/w/${workflowIds[0]}`,
-          ready: async (page) => {
-            await expect(
-              page.getByRole('complementary', { name: 'Workflow panel', exact: true })
-            ).toBeVisible({ timeout: 90_000 })
-          },
-        },
-    ...(
-      [
-        ['logs', 'logs'],
-        ['tables', 'tables'],
-        ['table', `tables/${tableIds[0]}`],
-        ['knowledge', 'knowledge'],
-        ['files', 'files'],
-        ['integrations', 'integrations'],
-        ['skills', 'skills'],
-      ] as const
-    ).map(([page, route]): Step => ({
+    { area: 'workspace', page: 'logs', path: `${ws}/logs`, ready: shows('Customer onboarding') },
+    { area: 'workspace', page: 'tables', path: `${ws}/tables`, ready: shows('Customer accounts') },
+    {
       area: 'workspace',
-      page,
-      path: `${ws}/${route}`,
-      optional: page === 'skills',
-      ready: workspaceReady,
-    })),
+      page: 'table',
+      path: `${ws}/tables/${tableIds[0]}`,
+      ready: shows('Acme Corporation'),
+    },
+    {
+      area: 'workspace',
+      page: 'knowledge',
+      path: `${ws}/knowledge`,
+      ready: shows('Product handbook'),
+    },
+    { area: 'workspace', page: 'files', path: `${ws}/files` },
+    { area: 'workspace', page: 'integrations', path: `${ws}/integrations` },
+    { area: 'workspace', page: 'skills', path: `${ws}/skills`, optional: true },
   ]
 
-  const workspaceSettingsPaths = [
+  const settings: Step[] = [
     ...discovered.workspaceSettings,
     ...WORKSPACE_SECTIONS.map((section) => `${ws}/settings/${section}`).filter(
       (path) => !discovered.workspaceSettings.includes(path)
     ),
-  ]
-  const settings: Step[] = workspaceSettingsPaths.map((path) => ({
-    area: 'settings',
-    page: slug(path, `${ws}/settings/`),
-    path,
-    optional: true,
-    ready: workspaceReady,
-  }))
+  ].map((path) => settingsStep('settings', path, `${ws}/settings/`))
 
   const organization: Step[] = [
-    { area: 'org', page: 'home-agent', path: `${org}/home` },
-    { area: 'org', page: 'home-assistant', path: `${org}/home?mode=assistant` },
-    { area: 'org', page: 'home-search', path: `${org}/home?mode=search` },
+    { area: 'org', page: 'home-agent', path: `${org}/home`, ready: composerReady },
+    {
+      area: 'org',
+      page: 'home-assistant',
+      path: `${org}/home?mode=assistant`,
+      ready: composerReady,
+    },
+    { area: 'org', page: 'home-search', path: `${org}/home?mode=search`, ready: composerReady },
     {
       area: 'org',
       page: 'search-results',
@@ -814,19 +1086,31 @@ function buildSteps(editorWorkflowId: string | undefined, personPath: string | u
         await expect(page.getByText('Launch brief', { exact: true }).first()).toBeVisible()
       },
     },
-    { area: 'org', page: 'agent-chat', path: `${org}/chat/${organizationAgentChatId}` },
+    {
+      area: 'org',
+      page: 'agent-chat',
+      path: `${org}/chat/${organizationAgentChatId}`,
+      ready: chatReady,
+    },
     {
       area: 'org',
       page: 'assistant-chat',
       path: `${org}/search/chat/${organizationAssistantChatId}`,
+      ready: chatReady,
     },
     { area: 'org', page: 'connections', path: `${org}/integrations` },
-    { area: 'org', page: 'secrets', path: `${org}/integrations/secrets`, optional: true },
+    {
+      area: 'org',
+      page: 'secrets',
+      path: `${org}/integrations/secrets`,
+      optional: true,
+      unavailableReason: 'Generic Secrets were not seeded in member mode; see seedingNotes',
+      ready: shows('NOTION_TOKEN'),
+    },
     { area: 'org', page: 'people', path: `${org}/people`, optional: true },
     ...(personPath ? [{ area: 'org', page: 'person', path: personPath, optional: true }] : []),
     { area: 'org', page: 'meetings', path: `${org}/meetings`, optional: true },
     { area: 'org', page: 'links', path: `${org}/links`, optional: true },
-    { area: 'org', page: 'skills', path: `${org}/skills`, optional: true },
   ]
 
   const organizationSettings: Step[] = [
@@ -835,27 +1119,16 @@ function buildSteps(editorWorkflowId: string | undefined, personPath: string | u
     `${org}/settings/workspaces/${workspaceId}`,
   ]
     .filter((path, index, all) => all.indexOf(path) === index)
-    .map((path) => ({
-      area: 'orgsettings',
-      page: slug(path, `${org}/settings/`),
-      path,
-      optional: true,
-    }))
+    .map((path) => settingsStep('orgsettings', path, `${org}/settings/`))
 
   const states: Step[] = [
-    {
-      area: 'state',
-      page: 'empty-list',
-      path: `${ws}/knowledge/${knowledgeBaseId}`,
-      ready: workspaceReady,
-    },
+    { area: 'state', page: 'empty-list', path: `${ws}/knowledge/${knowledgeBaseId}` },
     {
       area: 'state',
       page: 'search-no-results',
       path: `${ws}/integrations`,
-      ready: workspaceReady,
       act: async (page) => {
-        await page.getByPlaceholder('Search integrations…', { exact: true }).fill('zzqx no match')
+        await page.getByPlaceholder(/^Search integrations/).fill('zzqx no match')
       },
     },
     {
@@ -867,7 +1140,6 @@ function buildSteps(editorWorkflowId: string | undefined, personPath: string | u
       area: 'state',
       page: 'dropdown-open',
       path: `${ws}/settings/general`,
-      ready: workspaceReady,
       act: async (page) => {
         await page.getByRole('button', { name: 'Theme', exact: true }).click()
         await expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
@@ -877,7 +1149,7 @@ function buildSteps(editorWorkflowId: string | undefined, personPath: string | u
       area: 'state',
       page: 'disabled-button',
       path: `${ws}/settings/apikeys`,
-      ready: workspaceReady,
+      ready: shows(workspaceKeyName),
       act: async (page) => {
         await openCreateApiKey(page)
         await expect(
@@ -889,17 +1161,17 @@ function buildSteps(editorWorkflowId: string | undefined, personPath: string | u
       area: 'state',
       page: 'modal-create-api-key',
       path: `${ws}/settings/apikeys`,
-      ready: workspaceReady,
+      ready: shows(workspaceKeyName),
       act: async (page) => {
         await openCreateApiKey(page)
-        await page.getByPlaceholder('e.g., Development, Production').fill('Staging deploys')
+        await page.getByPlaceholder(/^e\.g\., Development/).fill('Staging deploys')
       },
     },
     {
       area: 'state',
       page: 'confirm-dialog',
       path: `${ws}/settings/apikeys`,
-      ready: workspaceReady,
+      ready: shows(workspaceKeyName),
       act: async (page) => {
         await page.getByRole('button', { name: `Delete ${workspaceKeyName}`, exact: true }).click()
         await expect(page.getByRole('dialog')).toBeVisible()
@@ -907,23 +1179,34 @@ function buildSteps(editorWorkflowId: string | undefined, personPath: string | u
     },
     {
       area: 'state',
-      page: 'focus-ring',
+      page: 'focus-ring-input',
       path: `${ws}/settings/apikeys`,
-      ready: workspaceReady,
-      act: (page) => tabTo(page, page.getByPlaceholder('Search API keys...')),
+      ready: shows(workspaceKeyName),
+      act: (page) => tabTo(page, page.getByPlaceholder(/^Search API keys/)),
+    },
+    {
+      area: 'state',
+      page: 'focus-ring-row',
+      path: `${ws}/settings/custom-tools`,
+      ready: shows('Look up customer'),
+      act: (page) =>
+        tabTo(
+          page,
+          page.getByRole('listitem').filter({ hasText: 'Look up customer' }).getByRole('button')
+        ),
     },
     {
       area: 'state',
       page: 'long-name-tables',
       path: `${ws}/tables`,
-      ready: workspaceReady,
+      ready: shows('Customer accounts'),
     },
     {
       area: 'state',
       page: 'long-name-teammates',
       path: `${ws}/settings/teammates`,
       optional: true,
-      ready: workspaceReady,
+      ready: shows('Jordan Lee'),
     },
   ]
 
@@ -935,7 +1218,7 @@ function buildSteps(editorWorkflowId: string | undefined, personPath: string | u
   const mobile: Step[] = [
     workspace[0],
     workspace[1],
-    { area: 'settings', page: 'general', path: `${ws}/settings/general`, ready: workspaceReady },
+    { area: 'settings', page: 'general', path: `${ws}/settings/general` },
     organization[0],
   ]
 

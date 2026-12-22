@@ -544,6 +544,14 @@ JS
     export MOTHERSHIP_SIM_TRANSPORT=direct
     export KNOWLEDGE_MEMBER_ACCESS=true CREDENTIAL_GROUPS=true ACCESS_CONTROL_ENABLED=true
     export ORGANIZATIONS_ENABLED=true SSO_ENABLED=true SIM_LINKS=true PEOPLE=true MEETINGS=true
+    # Every gated settings section the tour can render without billing: their enterprise flags,
+    # Sim Mailer's AgentMail key (never called until an inbox is turned on), and a sandbox
+    # provider that is ready without credentials. Billing would need Stripe, and with it on every
+    # one of these would need a paid plan instead, so the tour reports Subscription as skipped.
+    export AUDIT_LOGS_ENABLED=true USAGE_MONITORING_ENABLED=true DATA_RETENTION_ENABLED=true
+    export DATA_DRAINS_ENABLED=true FORKING_ENABLED=true CUSTOM_BLOCKS_ENABLED=true
+    export INBOX_ENABLED=true AGENTMAIL_API_KEY=visual-tour-e2e-ci-local-agentmail-key
+    export SANDBOXES_ENABLED=true SANDBOX_PROVIDER=kubernetes SANDBOX_K8S_ALLOW_UNISOLATED=true
     export NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3035 SOCKET_SERVER_URL=http://127.0.0.1:3035
     start_browser_install visual-tour "${group_browsers[@]}"
     start_app visual-tour 3034 'visual tour' record-http-status
