@@ -3,7 +3,7 @@ import { db } from '@sim/db'
 import { workflow as workflowTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/workflow'
-import { getErrorMessage, toError } from '@sim/utils/errors'
+import { findCause, getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import type { BlockState } from '@sim/workflow-types/workflow'
 import { eq } from 'drizzle-orm'
@@ -27,7 +27,7 @@ import {
   requireBillingAttributionHeader,
 } from '@/lib/billing/core/attribution'
 import { admissionRejectedResponse, tryAdmit } from '@/lib/core/admission/gate'
-import { logFailureOnce } from '@/lib/core/errors/failure-log'
+import { classifyFailure, logFailureOnce } from '@/lib/core/errors/failure-log'
 import {
   createTimeoutAbortController,
   getTimeoutErrorMessage,
@@ -171,9 +171,14 @@ import type {
   SerializableExecutionState,
 } from '@/executor/execution/types'
 import type { BlockLog, NormalizedBlockOutput, StreamingExecution } from '@/executor/types'
-import { getExecutionErrorStatus, hasExecutionResult } from '@/executor/utils/errors'
+import {
+  getExecutionErrorStatus,
+  hasExecutionResult,
+  readStatusCode,
+} from '@/executor/utils/errors'
 import type { ResolvedSecretTraceProvenanceV1 } from '@/executor/utils/resolved-secret-trace-registry'
 import { emptyRunFromBlockSnapshot } from '@/executor/utils/run-from-block'
+import { RunUsageLimitError } from '@/providers/run-usage-limit'
 import { CORE_TRIGGER_TYPES, type CoreTriggerType } from '@/stores/logs/filters/types'
 
 const logger = createLogger('WorkflowExecuteAPI')
@@ -287,6 +292,23 @@ async function readExecuteRequestBody(req: NextRequest): Promise<unknown> {
   })
   if (buffer.byteLength === 0) return {}
   return JSON.parse(buffer.toString('utf-8'))
+}
+
+/**
+ * The status a failed synchronous run answers with. A status Sim set itself wins, and a usage limit
+ * reached mid-run is the same 402 as one reached before it. Otherwise the failure's attribution
+ * decides: the author's own mistake is 422 and an external service rejecting a request is 424. An
+ * outage or anything unattributed stays 500, never the provider's own status.
+ */
+function syncExecutionFailureStatus(error: unknown): number {
+  if (readStatusCode(error) !== undefined) return getExecutionErrorStatus(error)
+  if (findCause(error, (link): link is RunUsageLimitError => link instanceof RunUsageLimitError)) {
+    return 402
+  }
+  const failureKind = classifyFailure(error)
+  if (failureKind === 'user') return 422
+  if (failureKind === 'third_party_client') return 424
+  return 500
 }
 
 function clientCancelledResponse(): NextResponse {
@@ -1657,7 +1679,7 @@ async function handleExecutePost(
         })
 
         const executionResult = hasExecutionResult(error) ? error.executionResult : undefined
-        const status = executionTimedOut ? 408 : getExecutionErrorStatus(error)
+        const status = executionTimedOut ? 408 : syncExecutionFailureStatus(error)
         let compactErrorOutput: NormalizedBlockOutput | undefined
         if (executionResult && Object.hasOwn(executionResult, 'output')) {
           try {

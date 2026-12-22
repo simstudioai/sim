@@ -144,11 +144,54 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "402": {
+            "description": "The payer's usage limit was reached, either before the run started or while it ran."
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "description": "Synchronous execution failed because of the workflow itself: its input, its configuration, its own code, or a model API key you or your workspace provided that the provider rejected. Fix the cause before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionResult"
+                },
+                "example": {
+                  "success": false,
+                  "output": {},
+                  "error": "Agent 1: Conversation ID is required",
+                  "metadata": {
+                    "startTime": "2026-01-15T10:30:00Z",
+                    "endTime": "2026-01-15T10:30:01Z",
+                    "duration": 1250
+                  }
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Synchronous execution failed because an external service the workflow calls, such as a model provider or an integration, rejected a request. The error says which service and why; a rate limit or timeout from that service may succeed on retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionResult"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Synchronous execution failed because of an external service outage or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionResult"
+                }
+              }
+            }
           }
         }
       }
