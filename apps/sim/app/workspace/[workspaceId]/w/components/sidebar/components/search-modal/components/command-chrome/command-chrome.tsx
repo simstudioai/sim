@@ -25,14 +25,13 @@ interface CommandSearchProps extends Omit<CommandInputProps, 'className'> {
 /**
  * The fog must repaint its host's exact background or it reads as a tinted
  * band under the input: the canvas selector card fills with `--surface-2`,
- * while the palette's rows sit on the inner `--bg` panel (the dialog's
- * surface-4/5 is only the 3px ring around it).
+ * the palette's dialog with `--surface-3`.
  */
 const SEARCH_SURFACE_CLASSNAME = {
   canvas:
     'bg-[linear-gradient(to_bottom,var(--surface-2)_0%,color-mix(in_srgb,var(--surface-2)_88%,transparent)_68%,transparent_100%)]',
   palette:
-    'bg-[linear-gradient(to_bottom,var(--bg)_0%,color-mix(in_srgb,var(--bg)_88%,transparent)_68%,transparent_100%)]',
+    'bg-[linear-gradient(to_bottom,var(--surface-3)_0%,color-mix(in_srgb,var(--surface-3)_88%,transparent)_68%,transparent_100%)]',
 } as const
 
 /**
@@ -67,7 +66,7 @@ export const CommandSearch = forwardRef<HTMLInputElement, CommandSearchProps>(
           SEARCH_SURFACE_CLASSNAME[surface]
         )}
       >
-        <Search className='size-[14px] shrink-0 text-[var(--text-muted)]' />
+        <Search className='size-4 shrink-0 text-[var(--text-icon)]' />
         <Command.Input
           ref={ref}
           className='-ml-1 h-8 min-w-0 flex-1 cursor-text bg-transparent indent-1 text-sm text-[var(--text-body)] outline-hidden placeholder:text-[var(--text-muted)] focus:outline-hidden'
