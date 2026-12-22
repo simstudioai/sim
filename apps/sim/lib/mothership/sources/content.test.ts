@@ -31,6 +31,16 @@ describe('withoutSecrets', () => {
     ["{ privateKey: 'xyz', next: 1 }", '{ privateKey: [REDACTED], next: 1 }'],
     ['const refreshToken = abc', 'const refreshToken = [REDACTED]'],
     ['-https://user:hunter2@db', '-https://user:[REDACTED]@db'],
+    /** An authorization value, quoted or in JSON, whatever its scheme. */
+    ['"Authorization": "Basic dXNlcjpwYXNz"', '"Authorization": [REDACTED]'],
+    ['{"authorization":"Bearer abc"}', '{"authorization":[REDACTED]}'],
+    [
+      'curl -H "Authorization: Basic dXNlcjpwYXNz" x',
+      'curl -H "Authorization: Basic [REDACTED]" x',
+    ],
+    ['token = abc', 'token = [REDACTED]'],
+    ['secret: hunter2', 'secret: [REDACTED]'],
+    ['xapp-1-A0123456789-0123456789-abcdef', '[REDACTED]'],
     /** Temporary AWS keys, as well as long-term ones. */
     ['key ASIAABCDEFGHIJKLMNOP here', 'key [REDACTED] here'],
   ])('takes the value out of %s', (text, expected) => {
@@ -49,6 +59,8 @@ describe('withoutSecrets', () => {
     'primaryKey: id',
     'monkey: banana',
     'sortKey=name',
+    'tokens: 5',
+    'a secret recipe',
     'if (refreshToken === null) return',
     'tokens.map(accessToken => accessToken.length)',
     'if (API_KEY == null) return',

@@ -15,7 +15,15 @@ const SECRETS: ReadonlyArray<[pattern: RegExp, replacement: string]> = [
     new RegExp(source, `${flags}g`),
     REDACTED,
   ]),
-  [/\b((?:proxy-)?authorization[ \t]*:[ \t]*(?:[a-z]+[ \t]+)?)\S+/gi, `$1${REDACTED}`],
+  /** An authorization header or property: a quoted value whole, else what follows its scheme. */
+  [
+    /\b((?:proxy-)?authorization["']?[ \t]*:[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/gi,
+    `$1${REDACTED}`,
+  ],
+  [
+    /\b((?:proxy-)?authorization["']?[ \t]*:[ \t]*(?:[a-z]+[ \t]+)?)(?:\[REDACTED\]|[^\s"',}\]]+)/gi,
+    `$1${REDACTED}`,
+  ],
   /** A variable that names its value a secret, as in a pasted `.env` file. */
   [
     /\b(?=[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|KEY|CREDENTIALS?))([A-Z0-9_]+[ \t]*(?:=(?![=>])|:)[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\S+)/g,
@@ -40,7 +48,7 @@ const SECRETS: ReadonlyArray<[pattern: RegExp, replacement: string]> = [
     `$1${REDACTED}`,
   ],
   [
-    /\b((?:password|passwd|pwd|api[ _-]?key|access[ _-]?token|client[ _-]?secret)["']?[ \t]*(?:=(?![=>])|:)[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"'&]+)/gi,
+    /\b((?:password|passwd|pwd|token|secret|api[ _-]?key|access[ _-]?token|client[ _-]?secret)["']?[ \t]*(?:=(?![=>])|:)[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\[REDACTED\]|[^\s"'&,}\]]+)/gi,
     `$1${REDACTED}`,
   ],
   /**
