@@ -209,7 +209,6 @@ function OrganizationConversationContent({
         if (legacyMode === destinationMode) store.migrateDraft(legacyKey, initialDraftKey)
       }
     }
-    if (initialDraftKey !== draftKey) store.migrateDraft(initialDraftKey, draftKey)
   })
   const composerRef = useRef<UserInputHandle>(null)
   const hasChat = Boolean(chatId || chat.messages.length)

@@ -268,7 +268,7 @@ async function run() {
           await access.scrollIntoViewIfNeeded({ timeout: 180_000 })
           await expect(access).toHaveAccessibleName('Fal.ai: Allowed')
           await access.click()
-          await page.getByRole('menuitem', { name: 'Unavailable' }).click()
+          await page.getByRole('menuitemradio', { name: 'Unavailable' }).click()
           await capture(page, 'admin-providers')
           await page.getByRole('button', { name: 'Save' }).click()
           await expect

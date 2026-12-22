@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipSelect } from '@sim/emcn'
+import { ChipDropdown } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
@@ -101,7 +101,7 @@ export function Inbox() {
               onChange: setSearchTerm,
               placeholder: 'Search tasks...',
               trailing: (
-                <ChipSelect
+                <ChipDropdown
                   align='start'
                   value={statusFilter}
                   onChange={(value) => {

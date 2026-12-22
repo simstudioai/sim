@@ -7,7 +7,7 @@ import type {
   DesktopZoomPercent,
   TerminalThemeProfile,
 } from '@sim/desktop-bridge'
-import { Switch } from '@sim/emcn'
+import { Switch, toast } from '@sim/emcn'
 import { loadDesktopTerminalThemeProfiles } from '@/lib/desktop/appearance'
 import { DefaultZoomSelect } from '@/app/workspace/[workspaceId]/settings/components/default-zoom-select'
 import { TerminalThemePicker } from '@/app/workspace/[workspaceId]/settings/components/desktop/terminal-theme-picker'
@@ -25,7 +25,9 @@ export function TerminalSettings({ preferences, onPreferencesChange }: TerminalS
   const [profiles, setProfiles] = useState<TerminalThemeProfile[]>([])
 
   useEffect(() => {
-    void loadDesktopTerminalThemeProfiles().then(setProfiles)
+    void loadDesktopTerminalThemeProfiles()
+      .then(setProfiles)
+      .catch(() => toast.error('Could not load terminal settings'))
   }, [])
 
   const { pending: togglePending, mutate: setEnabled } = useDesktopPreferenceMutation(
