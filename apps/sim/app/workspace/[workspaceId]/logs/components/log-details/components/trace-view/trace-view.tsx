@@ -363,12 +363,12 @@ const TraceTreeRow = memo(function TraceTreeRow({
           <Tooltip.Content side='right' className='max-w-[320px]'>
             <div className='flex flex-col gap-0.5'>
               <span>{getDisplayName(span)}</span>
-              <span className='text-caption text-[var(--text-tertiary)]'>
+              <span className='text-caption opacity-70'>
                 {formatDuration(duration, { precision: 2 }) || '—'}
                 {offsetMs > 0 && ` · +${formatDuration(offsetMs, { precision: 2 })}`}
               </span>
               {pctOfTotal !== null && pctOfTotal >= 0.1 && (
-                <span className='text-caption text-[var(--text-tertiary)]'>
+                <span className='text-caption opacity-70'>
                   {pctOfTotal.toFixed(pctOfTotal >= 10 ? 0 : 1)}% of total
                   {pctOfParent !== null &&
                     pctOfParent >= 0.1 &&
@@ -560,7 +560,7 @@ function DetailCodeSection({
               <span
                 className={cn(
                   'min-w-[45px] text-center text-xs',
-                  matchCount > 0 ? 'text-[var(--text-secondary)]' : 'text-[var(--text-tertiary)]'
+                  matchCount > 0 ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                 )}
               >
                 {matchCount > 0 ? `${currentMatchIndex + 1}/${matchCount}` : '0/0'}

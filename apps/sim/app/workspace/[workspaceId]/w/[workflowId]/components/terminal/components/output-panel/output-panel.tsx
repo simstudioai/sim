@@ -500,7 +500,7 @@ export const OutputPanel = React.memo(function OutputPanel({
             <span
               className={cn(
                 'w-[58px] text-xs',
-                matchCount > 0 ? 'text-[var(--text-secondary)]' : 'text-[var(--text-tertiary)]'
+                matchCount > 0 ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
               )}
             >
               {matchCount > 0 ? `${currentMatchIndex + 1}/${matchCount}` : 'No results'}
