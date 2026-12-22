@@ -71,6 +71,10 @@
     {
       "group": "sso-oidc",
       "task": "ci:e2e-sso-oidc"
+    },
+    {
+      "group": "visual-tour",
+      "task": "ci:e2e-visual-tour"
     }
   ],
   "production": [
