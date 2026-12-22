@@ -53,24 +53,31 @@ Each grep lists candidates; review every match against the expected ones named b
    passes `back={{ text, icon: ArrowLeft, onSelect }}` to `SettingsPanel`. Anything else is a
    violation: render it through `SettingsPanel`.
 2. Find hand-rolled title blocks:
-   `git grep -n "text-\[var(--text-body)\] text-lg" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`
-   — the only title is the `<h1>` in `settings-header.tsx`; a non-heading value at that size
-   (e.g. the credit balance in `ee/organization-usage/components/usage-credits.tsx`) is fine.
+   `git grep -nE "text-2xl|text-lg" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`
+   — the only page title is the `<h1>` in `settings-header.tsx` (24px/500, `text-lg` on a
+   detail sub-view) and `CredentialDetailLayout`'s; a non-heading value at that size (e.g. the
+   credit balance in `ee/organization-usage/components/usage-credits.tsx`) is fine.
 3. Find literal pixel text sizes (should be 0 — see "Text Scale" in
    `.claude/rules/sim-styling.md`):
    `git grep -nE "text-\[1[0-8]px\]" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`.
    Display type above the scale (`text-[40px]` hero headings) is deliberate and out of
    scope.
+   Then the off-scale tokens (should be 0; settings text is `text-sm` or muted `text-caption`):
+   `git grep -nE "text-(small|base|md)\b" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`.
+   And body chips with a fill (`variant='primary'` outside a dialog footer or a form's own
+   submit, `variant='destructive'` anywhere in a body): they rest quiet per the rule.
 4. Confirm each page imports `SettingsPanel` and that its registry entry has an
-   accurate `description` of consistent length with its peers.
+   accurate `description` of consistent length with its peers, and no `docsLink`
+   unless the page is one the rule's `docsLink` entry names.
    - Editable pages: confirm Save/Discard go through `saveDiscardActions()` and
      dirty is wired via `useSettingsUnsavedGuard` (called before early-return
      gates) — flag any hand-rolled Save button, `beforeunload`, or unsaved modal.
      `git grep -n "beforeunload" -- 'apps/sim/**/settings/**' 'apps/sim/ee/' 'apps/sim/components/settings/' ':(exclude,glob)**/*.test.*'`
      should only hit the centralized `use-settings-browser-navigation.ts`.
 5. Fix each finding with the smallest structural change that satisfies the checklist;
-   do not touch handlers, state, queries, or gate returns. A pixel-size fix swaps
-   only the size class for its exact-pixel token (`text-[12px]` → `text-caption`).
+   do not touch handlers, state, queries, or gate returns. A size fix swaps only the
+   size class: `text-[12px]` → `text-caption`; `text-small` → `text-sm` for a label,
+   value or title, `text-caption` for a muted secondary line; `text-base`/`text-md` → `text-sm`.
 6. **Verify the whole sweep:** the local gate in the root `CLAUDE.md`, plus the
    affected pages' tests. Diff each file against the base and confirm the change is
    purely structural before shipping.
@@ -81,7 +88,7 @@ Read "The resource row" in `.claude/rules/sim-settings-pages.md` first — it is
 contract. Then, per page:
 
 1. Find hand-rolled rows:
-   `git grep -n "truncate text-\[var(--text-body)\] text-sm" -- 'apps/sim/app/workspace/' 'apps/sim/ee/'`
+   `git grep -nE "truncate text-\[var\(--text-(body|primary)\)\] text-sm" -- 'apps/sim/app/workspace/' 'apps/sim/ee/'`
    Every match outside `settings-resource-row.tsx` is either a row to migrate or a
    genuinely different shape (multi-line body, tabular columns, a grid) that stays
    bespoke — decide which, and say so.
