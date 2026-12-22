@@ -91,6 +91,12 @@ struct AppCommand: Decodable {
     var phones: [String]?
     var groupId: String?
 }
+/// Keeps a long text's start and end around "…" within `max` UTF-16 units, so a check of how a text ends can be made.
+func boundedEnds(_ text: String, _ max: Int) -> String {
+    guard text.utf16.count > max else { return text }
+    let tail = String(bounded(String(text.reversed()), max / 4).reversed())
+    return bounded(text, max - tail.utf16.count - 1) + "…" + tail
+}
 /// At most `max` UTF-16 units, the unit the reply's schema counts, cut on a character boundary:
 /// Swift's `prefix` counts characters, and one emoji can be several units.
 func bounded(_ text: String, _ max: Int) -> String {
@@ -615,7 +621,8 @@ func dispatchAX(_ element: AXUIElement, press: Bool = false, _ operation: (AXUIE
     try axCheck(result)
 }
 /// Performs an advertised Accessibility action. An element can still refuse it (Finder and file-panel
-/// cells answer AXOpen with attributeUnsupported, -25205); nothing reached the app, so the snapshot stays valid.
+/// cells answer AXOpen with attributeUnsupported, -25205); for most actions nothing reached the app, so the
+/// snapshot stays valid, but Finder can carry out a refused AXOpen, which perform_action handles.
 func performAXAction(_ element: AXUIElement, _ action: String, press: Bool = false) throws {
     var refused = false
     do {
@@ -638,8 +645,7 @@ func completeMenuPress(_ item: AXUIElement, pid: pid_t) async throws {
     try checkCancellation()
     // A press that ran its item closes the item's menu (a closed menu has no height). Return runs the
     // highlighted item, so it is sent only while this item's own menu is open and the app highlights it.
-    guard let rawMenu = attribute(item, kAXParentAttribute), CFGetTypeID(rawMenu) == AXUIElementGetTypeID(),
-          case let menu = unsafeBitCast(rawMenu, to: AXUIElement.self), attribute(menu, kAXRoleAttribute) as? String == kAXMenuRole,
+    guard let menu = elementAttribute(item, kAXParentAttribute), attribute(menu, kAXRoleAttribute) as? String == kAXMenuRole,
           (elementRect(menu)?.height ?? 0) > 0, attribute(item, kAXSelectedAttribute) as? Bool == true else { return }
     try postKey(pid: pid, code: 36)
 }
@@ -769,8 +775,8 @@ func requireNonSecure(_ element: AXUIElement) throws {
             guard let current = ancestor else { return }
             AXUIElementSetMessagingTimeout(current, 0.25)
             guard !secure(current) else { throw ComputerError("secure_element", "Secure input controls are unavailable to computer use.") }
-            guard let parent = attribute(current, kAXParentAttribute), CFGetTypeID(parent) == AXUIElementGetTypeID() else { return }
-            ancestor = unsafeBitCast(parent, to: AXUIElement.self)
+            guard let parent = elementAttribute(current, kAXParentAttribute) else { return }
+            ancestor = parent
         }
         throw ComputerError("ancestry_unavailable", "Editor ancestry exceeds the safe traversal limit.")
 }
@@ -784,8 +790,8 @@ func holdsFocus(_ focused: CFTypeRef, _ element: AXUIElement) -> Bool {
     for _ in 0..<8 {
         guard let candidate = current else { return false }
         if CFEqual(candidate, element) { return true }
-        guard let parent = attribute(candidate, kAXParentAttribute), CFGetTypeID(parent) == AXUIElementGetTypeID() else { return false }
-        current = unsafeBitCast(parent, to: AXUIElement.self)
+        guard let parent = elementAttribute(candidate, kAXParentAttribute) else { return false }
+        current = parent
     }
     return false
 }
@@ -803,13 +809,13 @@ func takesText(_ element: AXUIElement) -> Bool {
 func containingWindow(_ element: AXUIElement) -> AXUIElement? {
     let windowRoles = [kAXWindowRole, kAXSheetRole]
     if windowRoles.contains(attribute(element, kAXRoleAttribute) as? String ?? "") { return element }
-    if let raw = attribute(element, kAXWindowAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() {
-        return unsafeBitCast(raw, to: AXUIElement.self)
+    if let window = elementAttribute(element, kAXWindowAttribute) {
+        return window
     }
     var current = element
     for _ in 0..<64 {
-        guard let raw = attribute(current, kAXParentAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
-        current = unsafeBitCast(raw, to: AXUIElement.self)
+        guard let raw = elementAttribute(current, kAXParentAttribute) else { return nil }
+        current = raw
         if windowRoles.contains(attribute(current, kAXRoleAttribute) as? String ?? "") { return current }
     }
     return nil
@@ -855,11 +861,27 @@ func closeMenu(of barItem: AXUIElement, pid: pid_t) async {
 func ancestor(of element: AXUIElement, role: String) -> AXUIElement? {
     var current = element
     for _ in 0..<16 {
-        guard let raw = attribute(current, kAXParentAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
-        current = unsafeBitCast(raw, to: AXUIElement.self)
+        guard let raw = elementAttribute(current, kAXParentAttribute) else { return nil }
+        current = raw
         if attribute(current, kAXRoleAttribute) as? String == role { return current }
     }
     return nil
+}
+/// Whether a pointer click at the element's center would land on it, for standing in for an action it refused.
+func pointerLands(on element: AXUIElement) -> Bool {
+    guard let frame = elementRect(element), frame.width > 0, frame.height > 0, let hit = elementAtPoint(CGPoint(x: frame.midX, y: frame.midY)) else { return false }
+    return isSelfOrDescendant(hit, of: element)
+}
+/// The app's Accessibility element, answering within `timeout` seconds so a busy app cannot stall the helper.
+func appElement(_ pid: pid_t, timeout: Float = 0.25) -> AXUIElement {
+    let root = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(root, timeout)
+    return root
+}
+/// An attribute whose value is an Accessibility element, such as a parent, window or focused element.
+func elementAttribute(_ element: AXUIElement, _ name: String) -> AXUIElement? {
+    guard let raw = attribute(element, name), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
+    return unsafeBitCast(raw, to: AXUIElement.self)
 }
 /// Whether `element` is `ancestor` or sits inside it.
 func isSelfOrDescendant(_ element: AXUIElement, of ancestor: AXUIElement) -> Bool {
@@ -867,20 +889,31 @@ func isSelfOrDescendant(_ element: AXUIElement, of ancestor: AXUIElement) -> Boo
     for _ in 0..<32 {
         guard let node = current else { return false }
         if CFEqual(node, ancestor) { return true }
-        current = attribute(node, kAXParentAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? unsafeBitCast($0, to: AXUIElement.self) : nil }
+        current = elementAttribute(node, kAXParentAttribute)
     }
     return false
 }
 /// The element that holds the app's keyboard focus, for text sent without an elementId.
 func focusedElement(pid: pid_t) throws -> AXUIElement {
-    let root = AXUIElementCreateApplication(pid)
-    AXUIElementSetMessagingTimeout(root, 0.25)
-    guard let raw = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else {
+    let root = appElement(pid)
+    guard let element = elementAttribute(root, kAXFocusedUIElementAttribute) else {
         throw ComputerError("element_unavailable", "Nothing in this app holds keyboard focus; give the elementId of the field to type into.")
     }
-    let element = unsafeBitCast(raw, to: AXUIElement.self)
     try requireNonSecure(element)
     return element
+}
+/// The element holding keyboard focus for typing without an elementId. A key that just opened a sheet or panel, such as
+/// Go to Folder, leaves focus on its way to the new field for a moment, so this waits up to 500 ms for a text control;
+/// a secure field fails at once.
+@MainActor func focusedTextTarget(pid: pid_t) async throws -> AXUIElement {
+    for _ in 0..<10 {
+        do {
+            let focused = try focusedElement(pid: pid)
+            if takesText(focused) { return focused }
+        } catch let error as ComputerError where error.code == "element_unavailable" {}
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    return try focusedElement(pid: pid)
 }
 func axActions(_ element: AXUIElement) -> [String] {
     var names: CFArray?
@@ -927,7 +960,7 @@ func isProtectedApp(_ bundle: String) -> Bool {
 func appFor(_ bundleId: String?, launch: Bool = false) async throws -> NSRunningApplication {
     let bundle = try required(bundleId, "bundleId")
     guard !isProtectedApp(bundle) else {
-        throw ComputerError("protected_app", "Computer use does not operate Sim, System Settings, password managers, terminals, scripting apps, disk, process or installer utilities, or macOS permission and password prompts; use the terminal tool for shell work, and ask the user for anything else.")
+        throw ComputerError("protected_app", "Computer use does not operate Sim, System Settings, password managers, terminals, scripting apps, disk, process or installer utilities, or macOS permission and password prompts; do shell work with a terminal tool if you have one, and ask the user for anything else.")
     }
     var apps: [NSRunningApplication] = []
     // For a moment after any process starts or exits, macOS can leave a running app out of this list.
@@ -976,10 +1009,11 @@ func windowsFor(_ pid: pid_t) -> [[String: Any]] {
 func windowBounds(_ entry: [String: Any]) -> CGRect? {
     (entry[kCGWindowBounds as String] as? [String: Any]).flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) }
 }
-/// Whether the front window at a global point belongs to `pid`. The app's own windows count at every level; another
-/// app's count below the Dock level, above which the system keeps full-screen click-through windows, and as menus.
+/// Whether the front window at a global point belongs to `pid`. The app's own windows count at every level, Finder's
+/// desktop icons included; another app's count below the Dock level, above which the system keeps full-screen
+/// click-through windows, and as menus. Windows below level 0, such as the wallpaper, count only for their own app.
 func showsApp(_ pid: pid_t, at point: CGPoint) -> Bool {
-    guard let entries = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
+    guard let entries = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return false }
     let dockLevel = Int(CGWindowLevelForKey(.dockWindow)), menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
     let front = entries.first { entry in
         guard let owner = (entry[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, let layer = entry[kCGWindowLayer as String] as? Int,
@@ -992,8 +1026,7 @@ func showsApp(_ pid: pid_t, at point: CGPoint) -> Bool {
 /// one of its window-list entries, the match `get_app_state` uses. A minimized window counts, since it
 /// is listed and `activate_app` can bring it forward.
 func hasObservableWindow(_ pid: pid_t) -> Bool {
-    let root = AXUIElementCreateApplication(pid)
-    AXUIElementSetMessagingTimeout(root, 0.1)
+    let root = appElement(pid, timeout: 0.1)
     guard let windows = attribute(root, kAXWindowsAttribute) as? [AXUIElement] else { return false }
     let frames = windows.compactMap { window -> CGRect? in
         AXUIElementSetMessagingTimeout(window, 0.1)
@@ -1061,8 +1094,8 @@ func ancestorPath(_ element: AXUIElement, to root: AXUIElement) throws -> [AXUIE
         guard !path.contains(where: { CFEqual($0, current) }) else { return nil }
         path.append(current)
         if CFEqual(current, root) { return path.reversed() }
-        guard let parent = attribute(current, kAXParentAttribute), CFGetTypeID(parent) == AXUIElementGetTypeID() else { return nil }
-        current = unsafeBitCast(parent, to: AXUIElement.self)
+        guard let parent = elementAttribute(current, kAXParentAttribute) else { return nil }
+        current = parent
     }
     return nil
 }
@@ -1096,8 +1129,7 @@ final class Snapshot {
     }
     func read(preferredWindowFrame: CGRect? = nil) async throws {
         try requireAccessibility()
-        let root = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(root, 0.25)
+        let root = appElement(pid)
         // Electron documents this attribute for external assistive technology.
         // Unsupported applications simply return attributeUnsupported; no OS permission is changed.
         if attribute(root, "AXManualAccessibility") as? Bool != true,
@@ -1112,11 +1144,11 @@ final class Snapshot {
         contentTruncated = windowsTruncated
         var preferredWindow = windows.first
         if let preferredWindowFrame { preferredWindow = windows.first { elementRect($0) == preferredWindowFrame } }
-        else if let raw = attribute(root, kAXFocusedWindowAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() { preferredWindow = unsafeBitCast(raw, to: AXUIElement.self) }
+        else if let raw = elementAttribute(root, kAXFocusedWindowAttribute) { preferredWindow = raw }
         var paths: [[AXUIElement]] = []
         if let preferredWindow, let path = try ancestorPath(preferredWindow, to: root) { paths.append(path) }
-        if let raw = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID(),
-           let path = try ancestorPath(unsafeBitCast(raw, to: AXUIElement.self), to: root),
+        if let raw = elementAttribute(root, kAXFocusedUIElementAttribute),
+           let path = try ancestorPath(raw, to: root),
            preferredWindow == nil || path.contains(where: { CFEqual($0, preferredWindow!) }) {
             paths.append(path)
         }
@@ -1128,7 +1160,7 @@ final class Snapshot {
             }
         }
         // The menu bar's titles and any open menu come before window content, which can exhaust the budget.
-        let mainMenuBar = attribute(root, kAXMenuBarAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? unsafeBitCast($0, to: AXUIElement.self) : nil }
+        let mainMenuBar = elementAttribute(root, kAXMenuBarAttribute)
         if let mainMenuBar { queue.append(AXTraversalEntry(element: mainMenuBar, parent: root, depth: 1, menu: false, priority: true)) }
         var menuCount = 0
         var seen = ElementIndex()
@@ -1164,7 +1196,7 @@ final class Snapshot {
             if role == kAXMenuItemRole, let shortcut = menuShortcut(attributes(element, MENU_SHORTCUT_ATTRIBUTES)) { labels.append(shortcut) }
             if !isSecure, !labels.isEmpty { node["label"] = bounded(labels.joined(separator: " "), 1024) }
             if !isSecure, let raw = values[kAXValueAttribute] {
-                if let value = raw as? String { node["value"] = bounded(value, 2048) }
+                if let value = raw as? String { node["value"] = boundedEnds(value, 2048) }
                 else if let value = raw as? NSNumber { node["value"] = value.stringValue }
             }
             if !isSecure {
@@ -1254,10 +1286,9 @@ final class Snapshot {
     /// menu (Lock Screen, Log Out and Restart run without asking). A closed menu's items report the enabled
     /// state of the last time they were shown, so it is not a filter here: the app checks the item when pressed.
     func menuItems(labelled label: String, before deadline: Date) throws -> [AXUIElement] {
-        let root = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(root, 0.25)
-        guard let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return [] }
-        var queue = [unsafeBitCast(raw, to: AXUIElement.self)], next = 0, found: [AXUIElement] = []
+        let root = appElement(pid)
+        guard let bar = elementAttribute(root, kAXMenuBarAttribute) else { return [] }
+        var queue = [bar], next = 0, found: [AXUIElement] = []
         while next < queue.count && next < 3000 {
             if next % 100 == 0 { try checkCancellation() }
             guard Date() < deadline else { throw ComputerError("element_unavailable", "The batch ran out of time looking through the app's menus for \(bounded(label, 200)).") }
@@ -1297,10 +1328,8 @@ final class Snapshot {
 }
 /// The app's Apple menu: the first item of its menu bar.
 func appleMenuBarItem(pid: pid_t) -> AXUIElement? {
-    let root = AXUIElementCreateApplication(pid)
-    AXUIElementSetMessagingTimeout(root, 0.25)
-    guard let raw = attribute(root, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
-    let bar = unsafeBitCast(raw, to: AXUIElement.self)
+    let root = appElement(pid)
+    guard let bar = elementAttribute(root, kAXMenuBarAttribute) else { return nil }
     AXUIElementSetMessagingTimeout(bar, 0.25)
     return (attribute(bar, kAXChildrenAttribute) as? [AXUIElement])?.first
 }
@@ -1469,22 +1498,22 @@ func layoutKeyCodes(_ source: TISInputSource) -> LayoutKeyCodes? {
 /// layout by default), so Cmd+Z stays undo on AZERTY and QWERTZ; named keys keep their fixed codes.
 @MainActor func parseKey(_ key: String, layout: LayoutKeyCodes? = nil) throws -> KeyChord {
     let parts = key.lowercased().split(separator: "+").map(String.init)
-            guard let last = parts.last else { throw ComputerError("invalid_arguments", "Key is empty.") }
-            var flags: CGEventFlags = []
-            for modifier in parts.dropLast() { switch modifier { case "cmd", "command", "meta", "super": flags.insert(.maskCommand); case "shift": flags.insert(.maskShift); case "alt", "option", "opt": flags.insert(.maskAlternate); case "ctrl", "control": flags.insert(.maskControl); default: throw ComputerError("invalid_arguments", "Unknown key modifier.") } }
-            let aliases = ["esc": "escape", "arrowleft": "left", "arrowright": "right", "arrowup": "up", "arrowdown": "down", "forwarddelete": "delete", "pgup": "pageup", "pgdn": "pagedown", "pgdown": "pagedown", "minus": "-", "equal": "=", "equals": "=", "comma": ",", "period": ".", "slash": "/", "semicolon": ";", "quote": "'", "backslash": "\\", "backtick": "`", "grave": "`", "leftbracket": "[", "rightbracket": "]"]
-            let name = aliases[last] ?? last
-            let layoutCode = name.count == 1 ? (layout ?? currentLayoutKeyCodes())?.code(for: name, flags: flags) : nil
-            guard let code = layoutCode ?? ANSI_KEY_CODES[name] else { throw ComputerError("unsupported_key", "Unsupported key name. Use names such as Enter, Tab, Escape, Backspace, Delete (forward delete), Left, PageUp, F5, or a single character, with Cmd/Shift/Alt/Ctrl modifiers.") }
-            // The Apple menu's Log Out (Shift-Command-Q, with Option without asking), Lock Screen (Control-Command-Q) and
-            // Force Quit (Option-Command-Escape), and Control-F2, which moves keyboard focus to the menu bar. Q is matched by
-            // the key the app reads as Command-Q, so a layout that types another letter there is covered too.
-            let command = flags.contains(.maskCommand)
-            if (command && !flags.isDisjoint(with: [.maskShift, .maskControl]) && code == (layout ?? currentLayoutKeyCodes())?.code(for: "q", flags: .maskCommand) ?? 12)
-                || (name == "escape" && command && flags.contains(.maskAlternate)) || (name == "f2" && flags.contains(.maskControl)) {
-                throw ComputerError("protected_control", "Computer use does not send system shortcuts (Log Out, Lock Screen, Force Quit, menu-bar focus); ask the user.")
-            }
-            return KeyChord(code: code, flags: flags, name: name)
+    guard let last = parts.last else { throw ComputerError("invalid_arguments", "Key is empty.") }
+    var flags: CGEventFlags = []
+    for modifier in parts.dropLast() { switch modifier { case "cmd", "command", "meta", "super": flags.insert(.maskCommand); case "shift": flags.insert(.maskShift); case "alt", "option", "opt": flags.insert(.maskAlternate); case "ctrl", "control": flags.insert(.maskControl); default: throw ComputerError("invalid_arguments", "Unknown key modifier.") } }
+    let aliases = ["esc": "escape", "arrowleft": "left", "arrowright": "right", "arrowup": "up", "arrowdown": "down", "forwarddelete": "delete", "pgup": "pageup", "pgdn": "pagedown", "pgdown": "pagedown", "minus": "-", "equal": "=", "equals": "=", "comma": ",", "period": ".", "slash": "/", "semicolon": ";", "quote": "'", "backslash": "\\", "backtick": "`", "grave": "`", "leftbracket": "[", "rightbracket": "]"]
+    let name = aliases[last] ?? last
+    let layoutCode = name.count == 1 ? (layout ?? currentLayoutKeyCodes())?.code(for: name, flags: flags) : nil
+    guard let code = layoutCode ?? ANSI_KEY_CODES[name] else { throw ComputerError("unsupported_key", "Unsupported key name. Use names such as Enter, Tab, Escape, Backspace, Delete (forward delete), Left, PageUp, F5, or a single character, with Cmd/Shift/Alt/Ctrl modifiers.") }
+    // The Apple menu's Log Out (Shift-Command-Q, with Option without asking), Lock Screen (Control-Command-Q) and
+    // Force Quit (Option-Command-Escape), and Control-F2, which moves keyboard focus to the menu bar. Q is matched by
+    // the key the app reads as Command-Q, so a layout that types another letter there is covered too.
+    let command = flags.contains(.maskCommand)
+    if (command && !flags.isDisjoint(with: [.maskShift, .maskControl]) && code == (layout ?? currentLayoutKeyCodes())?.code(for: "q", flags: .maskCommand) ?? 12)
+        || (name == "escape" && command && flags.contains(.maskAlternate)) || (name == "f2" && flags.contains(.maskControl)) {
+        throw ComputerError("protected_control", "Computer use does not send system shortcuts (Log Out, Lock Screen, Force Quit, menu-bar focus); ask the user.")
+    }
+    return KeyChord(code: code, flags: flags, name: name)
 }
 /// The actions a batch may run; each is validated again by its own action path when it runs.
 let BATCH_ACTIONS: Set<String> = ["click", "type_text", "set_value", "press_key", "scroll", "perform_action"]
@@ -1560,20 +1589,18 @@ func postChord(pid: pid_t, chord: KeyChord) throws {
 /// reach Empty Trash, and when the button is a permanent delete, such as the alert for an item that cannot go to the
 /// Trash. Menu commands stay available by label or elementId.
 func requireKeyRunsNoPermanentDelete(pid: pid_t) throws {
-    let root = AXUIElementCreateApplication(pid)
-    AXUIElementSetMessagingTimeout(root, 0.25)
+    let root = appElement(pid)
     // A context menu is the app's own child; a menu-bar menu shows as its selected bar item.
     let contextMenuOpen = (attribute(root, kAXChildrenAttribute) as? [AXUIElement] ?? []).contains { attribute($0, kAXRoleAttribute) as? String == kAXMenuRole }
-    let barItems = attribute(root, kAXMenuBarAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? attribute(unsafeBitCast($0, to: AXUIElement.self), kAXChildrenAttribute) as? [AXUIElement] : nil } ?? []
+    let barItems = elementAttribute(root, kAXMenuBarAttribute).flatMap { attribute($0, kAXChildrenAttribute) as? [AXUIElement] } ?? []
     if contextMenuOpen || barItems.contains(where: { attribute($0, kAXSelectedAttribute) as? Bool == true }) {
         throw ComputerError("protected_control", "A menu is open in this app; close it with Escape, and run menu commands by label or elementId instead of the keyboard.")
     }
     for name in [kAXFocusedWindowAttribute, kAXFocusedUIElementAttribute] {
-        guard let raw = attribute(root, name), CFGetTypeID(raw) == AXUIElementGetTypeID() else { continue }
-        var target = unsafeBitCast(raw, to: AXUIElement.self)
+        guard var target = elementAttribute(root, name) else { continue }
         if name == kAXFocusedWindowAttribute {
-            guard let rawButton = attribute(target, kAXDefaultButtonAttribute), CFGetTypeID(rawButton) == AXUIElementGetTypeID() else { continue }
-            target = unsafeBitCast(rawButton, to: AXUIElement.self)
+            guard let button = elementAttribute(target, kAXDefaultButtonAttribute) else { continue }
+            target = button
         }
         try requirePermittedControl(target, pid: pid)
     }
@@ -1595,8 +1622,10 @@ func mapPoint(frame: CGRect, x: Double, y: Double) throws -> CGPoint {
     guard x.isFinite, y.isFinite, x >= 0, y >= 0, x < frame.width, y < frame.height else { throw ComputerError("invalid_coordinates", "Coordinates must lie within the selected window in points.") }
     return CGPoint(x: frame.minX + x, y: frame.minY + y)
 }
-func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, point: CGPoint, frame: CGRect) throws {
-    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { throw ComputerError("foreground_required", "Coordinate mouse input requires the target app in front. Retry this action with the same snapshot and activateFirst: true, or call activate_app and observe again.") }
+/// `target` is the observed element an element-targeted click aims at: a point in no window, which the checks would
+/// refuse, is still accepted when it lands on that element, such as a Finder desktop icon.
+func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, point: CGPoint, frame: CGRect, target: AXUIElement? = nil) throws {
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { throw ComputerError("foreground_required", "Coordinate mouse input requires the target app in front. Retry this action with the same snapshot and activateFirst: true.") }
     guard try windowRect(windowID, pid: pid) == frame else { throw ComputerError("stale_window", "Window moved during input; observe it again.") }
     guard let hit = elementAtPoint(point) else { throw ComputerError("window_occluded", "Cannot confirm which window receives this point; observe again before retrying.") }
     var owner: pid_t = 0
@@ -1616,23 +1645,36 @@ func requireForegroundTarget(pid: pid_t, windowID: String, window: AXUIElement, 
         guard acceptsInput(hitWindow, observed: [(window, frame)]) else {
             throw ComputerError("window_occluded", "Another of this app's windows covers the target point; observe that window and target it instead.")
         }
-    } else if ![kAXMenuRole, kAXMenuItemRole, kAXMenuBarRole, kAXMenuBarItemRole].contains(attribute(hit, kAXRoleAttribute) as? String ?? "") {
+    } else if ![kAXMenuRole, kAXMenuItemRole, kAXMenuBarRole, kAXMenuBarItemRole].contains(attribute(hit, kAXRoleAttribute) as? String ?? ""), !hitLandsOnTarget(hit, target, pid: pid) {
         // Out-of-process panels (open and save) expose their contents without a window; they are
         // reachable only inside the app's focused sheet, which must belong to the observed window.
         let root = AXUIElementCreateApplication(pid)
-        guard let rawSheet = attribute(root, kAXFocusedWindowAttribute), CFGetTypeID(rawSheet) == AXUIElementGetTypeID(),
-              case let sheet = unsafeBitCast(rawSheet, to: AXUIElement.self), attribute(sheet, kAXRoleAttribute) as? String == kAXSheetRole,
+        guard let sheet = elementAttribute(root, kAXFocusedWindowAttribute), attribute(sheet, kAXRoleAttribute) as? String == kAXSheetRole,
               elementRect(sheet)?.contains(point) == true, acceptsInput(sheet, observed: [(window, frame)]) else {
             throw ComputerError("window_occluded", "Cannot confirm which window receives this point; observe again before retrying.")
         }
     }
 }
+/// Whether a hit lands on the targeted element or inside it, and passes the checks the target itself passed:
+/// a container's center can hold another control.
+func hitLandsOnTarget(_ hit: AXUIElement, _ target: AXUIElement?, pid: pid_t) -> Bool {
+    guard let target else { return false }
+    AXUIElementSetMessagingTimeout(hit, 0.25)
+    return isSelfOrDescendant(hit, of: target) && (try? requireNonSecure(hit)) != nil && (try? requirePermittedControl(hit, pid: pid)) != nil
+}
+/// Finder's rename editor takes keyboard focus outside any window: it hangs off the application element, and the app
+/// reports no focused window while it is open. Such a text editor counts as in an observed window when it lies inside one.
+func windowlessEditorInside(_ element: AXUIElement, pid: pid_t, observed: [(element: AXUIElement, frame: CGRect)]) -> Bool {
+    let root = appElement(pid)
+    guard attribute(root, kAXFocusedWindowAttribute) == nil, containingWindow(element) == nil, takesText(element),
+          let rect = elementRect(element), rect.width > 0, rect.height > 0 else { return false }
+    return observed.contains { $0.frame.contains(rect) && elementRect($0.element) == $0.frame }
+}
 /// The window a sheet is attached to: its parent, or for an out-of-process panel that reports no
 /// parent, the window it reports as its own.
 func sheetOwner(_ sheet: AXUIElement) -> AXUIElement? {
     for name in [kAXParentAttribute, kAXWindowAttribute] {
-        if let raw = attribute(sheet, name), CFGetTypeID(raw) == AXUIElementGetTypeID() {
-            let owner = unsafeBitCast(raw, to: AXUIElement.self)
+        if let owner = elementAttribute(sheet, name) {
             if attribute(owner, kAXRoleAttribute) as? String == kAXWindowRole { return owner }
         }
     }
@@ -1672,11 +1714,10 @@ func coordinateAction(_ operation: (CoordinateDispatch) async throws -> Void) as
     do { try await operation(dispatch) }
     catch let error as ComputerError { throw dispatch.classify(error) }
 }
-func postMouse(pid: pid_t, type: CGEventType, point: CGPoint, button: CGMouseButton, count: Int = 1, windowID: String? = nil, window: AXUIElement? = nil, frame: CGRect? = nil, release: Bool = false, dispatch: CoordinateDispatch) throws {
-    guard let windowID, let frame else { throw ComputerError("invalid_window", "Mouse input requires an observed app window.") }
+func postMouse(pid: pid_t, type: CGEventType, point: CGPoint, button: CGMouseButton, count: Int = 1, windowID: String, window: AXUIElement?, frame: CGRect, target: AXUIElement? = nil, release: Bool = false, dispatch: CoordinateDispatch) throws {
     if !release {
         guard let window else { throw ComputerError("invalid_window", "Mouse input requires an observed app window.") }
-        try requireForegroundTarget(pid: pid, windowID: windowID, window: window, point: point, frame: frame)
+        try requireForegroundTarget(pid: pid, windowID: windowID, window: window, point: point, frame: frame, target: target)
     }
     guard let source = CGEventSource(stateID: .privateState), let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: button) else { throw ComputerError("input_failed", "Could not create mouse event.") }
     event.setIntegerValueField(.mouseEventClickState, value: Int64(count))
@@ -1777,14 +1818,30 @@ final class Driver {
         guard snapshot.windowFrames[windowId] == frame else { throw ComputerError("stale_window", "Window moved or changed; observe it again.") }
         let x = try required(end ? p.toX : p.x, end ? "toX" : "x"); let y = try required(end ? p.toY : p.y, end ? "toY" : "y")
         let position = try mapPoint(frame: frame, x: x, y: y)
-        let root = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(root, 0.25)
+        let root = appElement(app.processIdentifier)
         var target: AXUIElement?
         if AXUIElementCopyElementAtPosition(root, Float(position.x), Float(position.y), &target) == .success, let target {
             try requireNonSecure(target)
             try requirePermittedControl(target, pid: app.processIdentifier)
         }
         return position
+    }
+    /// Pointer clicks at an element's center or at window-local coordinates, each press checked for where it lands.
+    func pointerClick(_ p: Parameters, app: NSRunningApplication, snapshot: Snapshot, button: String, count: Int) async throws {
+        let pid = app.processIdentifier
+        try await coordinateAction { dispatch in
+            let position = try point(p, app: app, snapshot: snapshot); let mouse: CGMouseButton = button == "right" ? .right : .left
+            // Coordinates are window-local to the requested (or selected) window. An element targets its own window;
+            // one in no window (a desktop icon, an out-of-process panel's content) is checked against the selected one.
+            let target = try p.elementId.map { try snapshot.element($0) }
+            let windowID = try required(p.windowId ?? target.flatMap { snapshot.windowId(holding: $0) } ?? snapshot.selectedWindowId, "windowId")
+            let frame = try required(snapshot.windowFrames[windowID], "window frame")
+            for click in 1...count {
+                try checkCancellation()
+                try postMouse(pid: pid, type: button == "right" ? .rightMouseDown : .leftMouseDown, point: position, button: mouse, count: click, windowID: windowID, window: snapshot.windowElements[windowID], frame: frame, target: target, dispatch: dispatch)
+                try postMouse(pid: pid, type: button == "right" ? .rightMouseUp : .leftMouseUp, point: position, button: mouse, count: click, windowID: windowID, window: snapshot.windowElements[windowID], frame: frame, release: true, dispatch: dispatch)
+            }
+        }
     }
     func activate(_ app: NSRunningApplication) async throws {
         guard app.activate(options: []) else { throw ComputerError("activation_failed", "macOS did not accept app activation.") }
@@ -1865,7 +1922,7 @@ final class Driver {
             lastObserved[bundle] = snapshot
             nextOrdinals[bundle] = (app.processIdentifier, app.launchDate, snapshot.nextOrdinal)
             let root = AXUIElementCreateApplication(app.processIdentifier)
-            let focusedID = attribute(root, kAXFocusedWindowAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? snapshot.windowId(holding: unsafeBitCast($0, to: AXUIElement.self)) : nil }
+            let focusedID = elementAttribute(root, kAXFocusedWindowAttribute).flatMap { snapshot.windowId(holding: $0) }
             // Parents precede children in traversal order, so one pass carries each window's id down its subtree.
             var nodeWindows: [String: String] = [:]
             for index in snapshot.nodes.indices {
@@ -2044,7 +2101,25 @@ final class Driver {
             }
             // Actions that open UI (a sheet, a menu) hold the reply like a press; others fail as uncertain on timeout.
             let opensUI = [kAXPressAction, kAXPickAction, kAXShowMenuAction].contains(action)
-            try performAXAction(element, advertised, press: opensUI)
+            let beforeOpen = action == "AXOpen" ? openState(pid: pid) : []
+            do {
+                try performAXAction(element, advertised, press: opensUI)
+            } catch let error as ComputerError where error.code == "unsupported_action" && action == "AXOpen" {
+                // Finder and file panels advertise AXOpen on files and folders and answer it with a refusal, yet
+                // often open the item a moment later; a brief wait catches the open, and a longer one would only
+                // delay the answer. Only a folder that did not open is redone as a double-click, with the app in
+                // front and the click landing on it. A file's app can take longer to come up, and opening it twice
+                // could run it twice, so anything else is reported as uncertain for the agent to observe.
+                var waited = 0
+                while openState(pid: pid) == beforeOpen && waited < 12 { try await Task.sleep(for: .milliseconds(50)); waited += 1 }
+                inputDispatched = true
+                if openState(pid: pid) != beforeOpen { break }
+                guard (attribute(element, kAXURLAttribute) as? URL)?.hasDirectoryPath == true,
+                      NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, pointerLands(on: element) else {
+                    throw ComputerError(error.code, "The app answered that it would not open this item, but it may still open it. Observe the app before trying again; if it did not open, double-click it (clickCount 2).")
+                }
+                try await pointerClick(p, app: app, snapshot: snapshot, button: "left", count: 2)
+            }
             if action == kAXPressAction || action == kAXPickAction { try await completeMenuPress(element, pid: pid) }
         case "set_value":
             let element = try snapshot.element(p.elementId); let value = try required(p.value, "value")
@@ -2054,6 +2129,12 @@ final class Driver {
                 verified = try await choosePopUpOption(element, title: value, pid: pid)
             } else {
                 guard writable.boolValue else { throw ComputerError("unsupported_action", "This element does not support setting its value; click it and use type_text instead.") }
+                // Finder accepts a new value on a file's name field in its list and shows it, but renames nothing on disk;
+                // only its rename editor, which holds keyboard focus, renames. Its search and Go to Folder fields are not in a row.
+                if bundle == "com.apple.finder", attribute(element, kAXRoleAttribute) as? String == kAXTextFieldRole,
+                   attribute(element, kAXFocusedAttribute) as? Bool != true, ancestor(of: element, role: kAXRowRole) != nil {
+                    throw ComputerError("unsupported_action", "Finder renames a file only through its rename editor: select the item, press Return to open the editor, type the new name, and press Return.")
+                }
                 try dispatchAX(element) { AXUIElementSetAttributeValue($0, kAXValueAttribute as CFString, value as CFString) }
             }
         case "click":
@@ -2066,31 +2147,16 @@ final class Driver {
                     try await completeMenuPress(element, pid: pid)
                     pressed = true
                 } catch let error as ComputerError where error.code == "unsupported_action" {
-                    // The element refused its advertised press before the app saw it. A pointer click stands in
-                    // only where it would land on this element, inside a window the snapshot observed.
-                    guard let frame = elementRect(element), frame.width > 0, frame.height > 0, snapshot.windowId(holding: element) != nil,
-                          let hit = elementAtPoint(CGPoint(x: frame.midX, y: frame.midY)), isSelfOrDescendant(hit, of: element) else {
+                    // The element refused its advertised press before the app saw it; a pointer click stands in.
+                    guard pointerLands(on: element) else {
                         throw ComputerError("unsupported_action", "The element refused a press, and a pointer click could not be confirmed to land on it. If another window covers it, retry with activateFirst: true; otherwise use another of its actions, clickCount 2, or a coordinate click.")
                     }
                 }
             }
-            if !pressed {
-                try await coordinateAction { dispatch in
-                    let position = try point(p, app: app, snapshot: snapshot); let mouse: CGMouseButton = button == "right" ? .right : .left
-                    // Coordinates are window-local to the requested (or selected) window. An element targets its
-                    // own window; an out-of-process panel's content reports none and the selected window's sheet check applies.
-                    let windowID = try required(p.windowId ?? p.elementId.flatMap { snapshot.windowId(holding: try snapshot.element($0)) } ?? snapshot.selectedWindowId, "windowId")
-                    let frame = try required(snapshot.windowFrames[windowID], "window frame")
-                    for click in 1...count {
-                        try checkCancellation()
-                        try postMouse(pid: pid, type: button == "right" ? .rightMouseDown : .leftMouseDown, point: position, button: mouse, count: click, windowID: windowID, window: snapshot.windowElements[windowID], frame: frame, dispatch: dispatch)
-                        try postMouse(pid: pid, type: button == "right" ? .rightMouseUp : .leftMouseUp, point: position, button: mouse, count: click, windowID: windowID, window: snapshot.windowElements[windowID], frame: frame, release: true, dispatch: dispatch)
-                    }
-                }
-            }
+            if !pressed { try await pointerClick(p, app: app, snapshot: snapshot, button: button, count: count) }
         case "type_text", "input_sequence":
             // Without an elementId, text goes to whatever field holds keyboard focus, as a typing user's would.
-            let element = try p.elementId == nil ? focusedElement(pid: pid) : snapshot.element(p.elementId)
+            let element = try await p.elementId == nil ? focusedTextTarget(pid: pid) : snapshot.element(p.elementId)
             let steps = request.method == "type_text" ? [Parameters(action: "type_text", text: try required(p.text, "text"))] : try required(p.steps, "steps")
             try validateInputSteps(steps)
             let root = AXUIElementCreateApplication(pid)
@@ -2123,7 +2189,7 @@ final class Driver {
             func validateFocus() throws {
                 try checkCancellation()
                 // The editor must still sit in an observed window (or a dialog above it) at the observed frame.
-                guard let window = containingWindow(element), acceptsInput(window, observed: observedWindows) else {
+                guard containingWindow(element).map({ acceptsInput($0, observed: observedWindows) }) ?? windowlessEditorInside(element, pid: pid, observed: observedWindows) else {
                     throw ComputerError("stale_window", "The editor's window moved or is not an observed window; observe again.")
                 }
                 guard let current = attribute(root, kAXFocusedUIElementAttribute), holdsFocus(current, element), editor.map({ CFEqual($0, current) }) ?? true else { throw ComputerError("focus_changed", "The exact editor is no longer focused; remaining input was not dispatched. Observe again.") }
@@ -2198,24 +2264,21 @@ final class Driver {
             }
             // Keys go to the app's key window: the observed window, or a dialog, panel or popover above it,
             // but never another document window the snapshot did not observe.
-            guard let rawWindow = attribute(root, kAXFocusedWindowAttribute), CFGetTypeID(rawWindow) == AXUIElementGetTypeID() else { throw ComputerError("focus_failed", "The app has no focused window to receive keys; click a window or call activate_app, then observe again.") }
-            let focusedWindow = unsafeBitCast(rawWindow, to: AXUIElement.self)
             let targets: [(element: AXUIElement, frame: CGRect)]
             if let windowId = p.windowId, let frame { targets = snapshot.windowElements[windowId].map { [($0, frame)] } ?? [] }
             else { targets = snapshot.observedWindows() }
-            guard acceptsInput(focusedWindow, observed: targets) else { throw ComputerError("focus_failed", "Another document window has keyboard focus; observe that window and target it instead.") }
-            if let focused = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(focused) == AXUIElementGetTypeID() { try requireNonSecure(unsafeBitCast(focused, to: AXUIElement.self)) }
-            let chord = try parseKey(required(p.key, "key"))
-            var selectedAll = false
-            if chord.isSelectAll, let rawFocused = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(rawFocused) == AXUIElementGetTypeID() {
-                let element = unsafeBitCast(rawFocused, to: AXUIElement.self)
-                var settable: DarwinBoolean = false
-                if AXUIElementIsAttributeSettable(element, kAXSelectedTextRangeAttribute as CFString, &settable) == .success, settable.boolValue, let value = attribute(element, kAXValueAttribute) as? String {
-                    var range = CFRange(location: 0, length: value.utf16.count)
-                    if let selectedRange = AXValueCreate(.cfRange, &range) { try dispatchAX(element) { AXUIElementSetAttributeValue($0, kAXSelectedTextRangeAttribute as CFString, selectedRange) }; selectedAll = true }
+            if let focusedWindow = elementAttribute(root, kAXFocusedWindowAttribute) {
+                guard acceptsInput(focusedWindow, observed: targets) else { throw ComputerError("focus_failed", "Another document window has keyboard focus; observe that window and target it instead.") }
+            } else {
+                guard let focused = elementAttribute(root, kAXFocusedUIElementAttribute),
+                      windowlessEditorInside(focused, pid: pid, observed: targets) else {
+                    throw ComputerError("focus_failed", "The app has no focused window to receive keys; click a window or call activate_app, then observe again.")
                 }
             }
-            if !selectedAll { try postChord(pid: pid, chord: chord) }
+            let focused = elementAttribute(root, kAXFocusedUIElementAttribute)
+            if let focused { try requireNonSecure(focused) }
+            let chord = try parseKey(required(p.key, "key"))
+            if chord.isSelectAll, let focused { try sendEditorKey(element: focused, pid: pid, chord: chord) } else { try postChord(pid: pid, chord: chord) }
         case "scroll":
             try await coordinateAction { dispatch in
                 let position = try point(p, app: app, snapshot: snapshot); let dx = p.deltaX ?? 0; let dy = p.deltaY ?? 0
@@ -2264,19 +2327,27 @@ func settle(pid: pid_t) async {
         last = current
     }
 }
+/// What opening an item changes: the front app, the app's window structure and the focused window's title, which
+/// is all that changes when Finder shows another folder in the same window.
+func openState(pid: pid_t) -> [String] {
+    let root = appElement(pid, timeout: 0.1)
+    let window = elementAttribute(root, kAXFocusedWindowAttribute)
+    if let window { AXUIElementSetMessagingTimeout(window, 0.1) }
+    let title = window.flatMap { attribute($0, kAXTitleAttribute) as? String } ?? ""
+    return [String(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0), title] + uiStructure(pid: pid).map(String.init)
+}
 /// The app's window structure by identity: its on-screen windows (sheets, menus and popovers are
 /// windows of their own), the focused window, and that window's direct content, where a sheet sits.
 /// Identities rather than counts, so switching one open menu or sheet for another still registers.
 func uiStructure(pid: pid_t) -> [Int] {
-    let root = AXUIElementCreateApplication(pid)
-    AXUIElementSetMessagingTimeout(root, 0.1)
+    let root = appElement(pid, timeout: 0.1)
     var structure = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [])
         .filter { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid }
         .compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue }
         .sorted()
-    if let raw = attribute(root, kAXFocusedWindowAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() {
+    if let raw = elementAttribute(root, kAXFocusedWindowAttribute) {
         structure.append(Int(bitPattern: UInt(CFHash(raw))))
-        let (children, _) = pagedElements(unsafeBitCast(raw, to: AXUIElement.self), name: kAXChildrenAttribute, limit: 64)
+        let (children, _) = pagedElements(raw, name: kAXChildrenAttribute, limit: 64)
         structure.append(contentsOf: children.map { Int(bitPattern: UInt(CFHash($0))) })
     }
     return structure

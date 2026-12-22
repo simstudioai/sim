@@ -305,14 +305,23 @@ export interface DriverCallbacks {
 }
 
 let driverCallbacks: DriverCallbacks | null = null
+/**
+ * The panel window on screen with the active browser scope, which the cursor and login pickers
+ * draw over.
+ */
+function shownPanel(): { scopeId: string; window: BrowserWindow } | null {
+  const scopeId = session.getActiveBrowserScopeId()
+  const window = panelWindow()
+  if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
+    return null
+  return { scopeId, window }
+}
 const agentCursor = new AgentCursor({
   visiblePage: () => {
-    const scopeId = session.getActiveBrowserScopeId()
-    const window = panelWindow()
-    if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
-      return null
-    const view = session.withBrowserScope(scopeId, () => session.activeTab()?.view)
-    return view?.getVisible() ? { window, view } : null
+    const shown = shownPanel()
+    if (!shown) return null
+    const view = session.withBrowserScope(shown.scopeId, () => session.activeTab()?.view)
+    return view?.getVisible() ? { window: shown.window, view } : null
   },
 })
 /** The app origin and authenticated session file transfers use; absent in headless tests. */
@@ -796,10 +805,9 @@ export function initDriver(
   // tool call behind a promise nothing can ever settle.
   initFillCoordinator({
     pickerHost: (contents, bounds) => {
-      const scopeId = session.getActiveBrowserScopeId()
-      const window = panelWindow()
-      if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
-        return null
+      const shown = shownPanel()
+      if (!shown) return null
+      const { scopeId, window } = shown
       return session.withBrowserScope(scopeId, () => {
         const tab = session.activeTab()
         if (!tab || tab.view.webContents !== contents || !tab.view.getVisible()) return null
@@ -825,10 +833,9 @@ export function initDriver(
       })
     },
     promptHost: (requestedScopeId) => {
-      const scopeId = session.getActiveBrowserScopeId()
-      const window = panelWindow()
-      if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
-        return null
+      const shown = shownPanel()
+      if (!shown) return null
+      const { scopeId, window } = shown
       // A chat's request is asked over that chat's own panel, never over another chat's page.
       if (requestedScopeId && session.resolveBrowserScopeId(requestedScopeId) !== scopeId)
         return null
@@ -4120,6 +4127,8 @@ async function executeToolInner(
         assertCurrentExecution()
         assertElementActionCurrent(contents, elementId, target)
       }
+      // A structured field, or the fallback below, takes its text by script without keystrokes.
+      cdp.notifyAgentTyping(contents)
       const valueInput = initialSurface.valueInput === true
       let trusted = !valueInput
       let nativeInserted = false
@@ -4668,7 +4677,17 @@ async function executeToolInner(
       ) {
         throw new ToolError('The page did not return a valid scroll result.')
       }
-      return scrolled
+      const { cursorAt, ...result } = scrolled
+      // A framed page reports a point in its own viewport, not the tab's.
+      if (
+        !targetFrame &&
+        isRecordLike(cursorAt) &&
+        typeof cursorAt.x === 'number' &&
+        typeof cursorAt.y === 'number'
+      ) {
+        cdp.notifyAgentPointer(contents, { x: cursorAt.x, y: cursorAt.y }, false)
+      }
+      return result
     }
 
     case 'browser_select_option': {
@@ -4694,6 +4713,7 @@ async function executeToolInner(
       let surface = await prepareElementSurface(target, elementId, executionDeadline)
       assertCurrentExecution()
       assertElementActionCurrent(contents, elementId, target)
+      let selectPoint = targetFrame ? undefined : pointFromPrepared(surface)
       if (targetFrame) {
         await assertFrameEmbeddingVisible(
           targetFrame,
@@ -4708,14 +4728,16 @@ async function executeToolInner(
         surface = await prepareElementSurface(target, elementId, executionDeadline)
         assertCurrentExecution()
         assertElementActionCurrent(contents, elementId, target)
-        await assertFrameEmbeddingVisible(
+        const embedding = await assertFrameEmbeddingVisible(
           targetFrame,
           pointFromPrepared(surface),
           executionDeadline
         )
+        selectPoint = embedding.nativePointReliable ? embedding.point : undefined
         assertCurrentExecution()
         assertElementActionCurrent(contents, elementId, target)
       }
+      if (selectPoint) cdp.notifyAgentPointer(contents, selectPoint, true)
       const selected = unwrapPageResult(
         await execInPage(
           target,
@@ -5416,6 +5438,8 @@ async function executeToolInner(
           )
         }
         assertCurrentExecution()
+        // The page fills the login itself, so no keystroke announces it.
+        cdp.notifyAgentTyping(contents)
       }
       return describeSavedLoginResult(
         await coordinator.signInForAgent(contents, session.getBrowserScopeId(), {
