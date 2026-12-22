@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipSelect, toast } from '@sim/emcn'
+import { ChipDropdown, toast } from '@sim/emcn'
 import type { SearchIntegrationStatus } from '@/lib/api/contracts/knowledge/search-integrations'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
@@ -55,7 +55,7 @@ export function AssistantAccountIntegrations({
       label='Assistant apps'
       action={
         admin && available.length ? (
-          <ChipSelect
+          <ChipDropdown
             aria-label='Add Assistant app'
             placeholder='Add app'
             value=''
@@ -79,6 +79,7 @@ export function AssistantAccountIntegrations({
                   { onError }
                 )
             }}
+            matchTriggerWidth={false}
           />
         ) : undefined
       }

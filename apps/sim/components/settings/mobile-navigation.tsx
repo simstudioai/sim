@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip, ChipSelect, SimWordmark } from '@sim/emcn'
+import { Chip, ChipDropdown, SimWordmark } from '@sim/emcn'
 import { ChevronLeft } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import {
@@ -55,7 +55,7 @@ export function SettingsMobileNavigation<Section extends SettingsSection>({
           Back
         </Chip>
       )}
-      <ChipSelect
+      <ChipDropdown
         value={selectedSection}
         options={items.map((item) => ({ value: item.id, label: item.label, icon: item.icon }))}
         onChange={(value) => {
@@ -64,9 +64,9 @@ export function SettingsMobileNavigation<Section extends SettingsSection>({
           requestLeave(() => navigateToSection(item.id, hrefForSection(item.id)))
         }}
         align='end'
-        modal={false}
         searchable
         className='max-w-full min-w-0'
+        matchTriggerWidth={false}
       />
     </nav>
   )

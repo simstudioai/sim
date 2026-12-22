@@ -3,7 +3,7 @@ export const chipFilledFillTokens = 'bg-[var(--surface-5)] dark:bg-[var(--surfac
 /**
  * The filled surface WITH a `--border` border, for chip FIELDS ({@link ChipInput},
  * {@link ChipTextarea}). The `filled` chip variant itself is borderless
- * ({@link chipFilledFillTokens}); pill triggers (`ChipDropdown`/`ChipSelect`/
+ * ({@link chipFilledFillTokens}); pill triggers (`ChipDropdown`/
  * `ChipDatePicker`) opt into the border via `TRIGGER_BORDER_CLASS`.
  */
 const chipFilledSurfaceTokens = `border border-[var(--border)] ${chipFilledFillTokens}`

@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentType } from 'react'
-import { ChipInput, ChipSelect, ChipTextarea, SecretInput, Switch } from '@sim/emcn'
+import { ChipDropdown, ChipInput, ChipTextarea, SecretInput, Switch } from '@sim/emcn'
 import type { CreateDataDrainBody } from '@/lib/api/contracts/data-drains'
 import { SettingRow } from '@/ee/components/setting-row'
 import type { DestinationType } from '@/ee/data-drains/lib/types'
@@ -347,12 +347,13 @@ const datadogFormSpec: DestinationFormSpec<DatadogState> = {
   FormFields: ({ state, setState }) => (
     <>
       <SettingRow label='Site'>
-        <ChipSelect
+        <ChipDropdown
           aria-label='Site'
           value={state.site}
           onChange={(v) => setState({ ...state, site: v as DatadogState['site'] })}
           options={DATADOG_SITE_OPTIONS}
           align='start'
+          matchTriggerWidth={false}
         />
       </SettingRow>
       <SettingRow label='Service (optional)' htmlFor='drain-datadog-service-optional'>

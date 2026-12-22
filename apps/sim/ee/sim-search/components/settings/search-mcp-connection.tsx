@@ -3,9 +3,9 @@
 import { useState } from 'react'
 import {
   Chip,
+  ChipDropdown,
   chipFieldSurfaceClass,
   ChipModalField,
-  ChipSelect,
   Code,
   useCopyToClipboard,
 } from '@sim/emcn'
@@ -262,7 +262,7 @@ export function SearchMcpConnection({ endpoint, allowedApps }: SearchMcpConnecti
     <>
       <ChipModalField type='custom' title='App' flush>
         <div className='w-[240px] shrink-0'>
-          <ChipSelect
+          <ChipDropdown
             value={client}
             onChange={(value) => {
               const next = clients.find((item) => item.value === value)
@@ -272,7 +272,6 @@ export function SearchMcpConnection({ endpoint, allowedApps }: SearchMcpConnecti
             aria-label={`MCP app: ${option.label}`}
             align='start'
             fullWidth
-            dropdownWidth='trigger'
           />
         </div>
       </ChipModalField>

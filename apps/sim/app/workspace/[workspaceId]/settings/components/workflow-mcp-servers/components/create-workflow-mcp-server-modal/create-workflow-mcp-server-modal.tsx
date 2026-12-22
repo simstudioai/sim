@@ -4,13 +4,13 @@ import { useCallback, useState } from 'react'
 import {
   ChipButtonGroup,
   ChipButtonGroupItem,
+  ChipDropdown,
   ChipModal,
   ChipModalBody,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSelect,
   type ComboboxOption,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
@@ -95,23 +95,18 @@ export function CreateWorkflowMcpServerModal({
         />
         {showWorkflows && (
           <ChipModalField type='custom' title='Workflows'>
-            <ChipSelect
+            <ChipDropdown
               options={workflowOptions ?? []}
-              multiSelect
-              multiSelectValues={selectedWorkflowIds}
-              onMultiSelectChange={setSelectedWorkflowIds}
-              placeholder='Select workflows...'
+              multiple
+              value={selectedWorkflowIds}
+              onChange={setSelectedWorkflowIds}
+              allLabel='Select workflows...'
               searchable
               searchPlaceholder='Search workflows...'
               disabled={createServerMutation.isPending}
               fullWidth
-              dropdownWidth='trigger'
               align='start'
-              displayLabel={
-                selectedWorkflowIds.length > 0
-                  ? `${selectedWorkflowIds.length} workflow${selectedWorkflowIds.length !== 1 ? 's' : ''} selected`
-                  : undefined
-              }
+              showAllOption={false}
             />
           </ChipModalField>
         )}

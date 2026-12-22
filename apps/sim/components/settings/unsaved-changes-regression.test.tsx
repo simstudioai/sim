@@ -403,7 +403,7 @@ it('protects a language-only new sandbox draft and clears protection on revert',
   )
   if (!trigger) throw new Error('Missing language trigger')
   act(() => trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
-  const option = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+  const option = [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find(
     (node) => node.textContent?.trim() === 'Python'
   )
   if (!option) throw new Error('Missing Python option')
@@ -416,7 +416,7 @@ it('protects a language-only new sandbox draft and clears protection on revert',
   act(() =>
     restoredTrigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
   )
-  const javascript = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+  const javascript = [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find(
     (node) => node.textContent?.trim() === 'JavaScript'
   )
   if (!javascript) throw new Error('Missing JavaScript option')

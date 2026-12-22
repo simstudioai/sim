@@ -4,9 +4,9 @@ import { useMemo, useState } from 'react'
 import {
   Chip,
   ChipCombobox,
+  ChipDropdown,
   ChipModalError,
   ChipModalField,
-  ChipSelect,
   type ComboboxOption,
 } from '@sim/emcn'
 import { ChevronDown, ChevronRight, Plus } from '@sim/emcn/icons'
@@ -553,9 +553,8 @@ export function ConnectorSettingsFields({
                 )
           }
         >
-          <ChipSelect
+          <ChipDropdown
             fullWidth
-            dropdownWidth='trigger'
             aria-label='Sync frequency'
             value={String(syncInterval)}
             onChange={(value) => setSyncInterval(Number(value))}

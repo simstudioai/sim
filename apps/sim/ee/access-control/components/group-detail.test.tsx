@@ -119,7 +119,7 @@ function setProviderState(provider: string, state: 'Allowed' | 'Can request' | '
   const trigger = providerControl(provider)
   if (!trigger) throw new Error(`Missing ${provider} access control`)
   act(() => trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
-  const option = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+  const option = [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find(
     (node) => node.textContent?.trim() === state
   )
   if (!option) throw new Error(`Missing ${state} option`)
@@ -306,7 +306,7 @@ describe('features an organization is not offered', () => {
     expect(container.querySelector('[aria-label^="Meeting Notes: "]')).toBeNull()
 
     press('button', 'Set shown permissions to')
-    press('[role="menuitem"]', 'Allowed')
+    press('[role^="menuitem"]', 'Allowed')
     press('button', 'Save')
     await settle()
     expect(saved).toEqual([

@@ -6,8 +6,8 @@ import {
   Chip,
   ChipCombobox,
   ChipCopyInput,
+  ChipDropdown,
   ChipInput,
-  ChipSelect,
   ChipSwitch,
   ChipTextarea,
   Expandable,
@@ -747,7 +747,7 @@ export function SsoProviderSettings({
                 label='Provider type'
                 labelTooltip='Choose the protocol configured in your identity provider.'
               >
-                <ChipSelect
+                <ChipDropdown
                   aria-label='Provider type'
                   align='start'
                   value={formData.providerType}
@@ -759,6 +759,7 @@ export function SsoProviderSettings({
                     { label: 'SAML', value: 'saml' },
                   ]}
                   placeholder='Select provider type'
+                  matchTriggerWidth={false}
                 />
               </SettingRow>
 
@@ -1088,7 +1089,7 @@ export function SsoProviderSettings({
                           </div>
 
                           <SettingRow label='NameID format' optional>
-                            <ChipSelect
+                            <ChipDropdown
                               aria-label='NameID format'
                               align='start'
                               value={formData.identifierFormat}
@@ -1097,6 +1098,7 @@ export function SsoProviderSettings({
                               }
                               options={[...SAML_NAMEID_FORMATS]}
                               placeholder='Provider default'
+                              matchTriggerWidth={false}
                             />
                           </SettingRow>
 

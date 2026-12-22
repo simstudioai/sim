@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipInput, ChipSelect, toast } from '@sim/emcn'
+import { ChipDropdown, ChipInput, toast } from '@sim/emcn'
 import { ArrowLeft, Database } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
@@ -17,7 +17,6 @@ import { DESTINATION_FORM_REGISTRY } from '@/ee/data-drains/destinations/registr
 import { useCreateDataDrain } from '@/ee/data-drains/hooks/data-drains'
 import {
   CADENCE_OPTIONS,
-  DESTINATION_LABELS,
   DESTINATION_OPTIONS,
   SOURCE_OPTIONS,
 } from '@/ee/data-drains/labels'
@@ -132,23 +131,25 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
                   />
                 </SettingRow>
                 <SettingRow label='Source'>
-                  <ChipSelect
+                  <ChipDropdown
                     disabled={createDrain.isPending}
                     aria-label='Source'
                     value={source}
                     onChange={(v) => setSource(v as (typeof SOURCE_TYPES)[number])}
                     options={SOURCE_OPTIONS}
                     align='start'
+                    matchTriggerWidth={false}
                   />
                 </SettingRow>
                 <SettingRow label='Cadence'>
-                  <ChipSelect
+                  <ChipDropdown
                     disabled={createDrain.isPending}
                     aria-label='Cadence'
                     value={cadence}
                     onChange={(v) => setCadence(v as (typeof CADENCE_TYPES)[number])}
                     options={CADENCE_OPTIONS}
                     align='start'
+                    matchTriggerWidth={false}
                   />
                 </SettingRow>
               </div>
@@ -157,7 +158,7 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
             <SettingsSection label='Destination'>
               <div className='flex flex-col gap-4'>
                 <SettingRow label='Type'>
-                  <ChipSelect
+                  <ChipDropdown
                     disabled={createDrain.isPending}
                     aria-label='Destination type'
                     value={destinationType}
@@ -165,8 +166,8 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
                       handleDestinationChange(v as (typeof DESTINATION_TYPES)[number])
                     }
                     options={DESTINATION_OPTIONS}
-                    displayLabel={DESTINATION_LABELS[destinationType]}
                     align='start'
+                    matchTriggerWidth={false}
                   />
                 </SettingRow>
                 <spec.FormFields

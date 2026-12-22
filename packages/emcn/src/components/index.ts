@@ -48,7 +48,6 @@ export {
   ChipModalTabs,
   focusChipModalContent,
 } from './chip-modal/chip-modal'
-export { ChipSelect, type ChipSelectOption } from './chip-select/chip-select'
 export { ChipSwitch } from './chip-switch/chip-switch'
 export { ChipTag, chipTagVariants } from './chip-tag/chip-tag'
 export { ChipTextarea } from './chip-textarea/chip-textarea'

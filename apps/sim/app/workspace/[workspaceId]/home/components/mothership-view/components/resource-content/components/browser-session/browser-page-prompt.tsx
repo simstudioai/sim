@@ -14,14 +14,14 @@ import {
   Checkbox,
   Chip,
   ChipConfirmModal,
+  ChipDropdown,
+  type ChipDropdownOption,
   ChipModal,
   ChipModalBody,
   ChipModalDescription,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSelect,
-  type ChipSelectOption,
   Label,
 } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
@@ -121,7 +121,7 @@ interface ChoicePromptModalProps {
   description: string
   fieldTitle: string
   placeholder: string
-  options: ChipSelectOption[]
+  options: ChipDropdownOption[]
   hintFor?: (choiceId: string) => string | undefined
   cancelLabel?: string
   onCancel: () => void
@@ -167,13 +167,12 @@ function ChoicePromptModal({
           hint={choiceId ? hintFor?.(choiceId) : undefined}
           submitOnEnter={false}
         >
-          <ChipSelect
+          <ChipDropdown
             options={options}
             value={choiceId || undefined}
             onChange={setChoiceId}
             placeholder={placeholder}
             fullWidth
-            dropdownWidth='trigger'
             align='start'
           />
         </ChipModalField>

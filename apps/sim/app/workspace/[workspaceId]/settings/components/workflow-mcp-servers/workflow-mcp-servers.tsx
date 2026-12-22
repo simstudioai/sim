@@ -9,6 +9,7 @@ import {
   ChipButtonGroup,
   ChipButtonGroupItem,
   ChipConfirmModal,
+  ChipDropdown,
   ChipInput,
   ChipModal,
   ChipModalBody,
@@ -17,7 +18,6 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
-  ChipSelect,
   Code,
   type ComboboxOption,
   Label,
@@ -254,10 +254,6 @@ function ServerDetailView({
       value: w.id,
     }))
   }, [availableWorkflows])
-
-  const selectedWorkflow = useMemo(() => {
-    return availableWorkflows.find((w) => w.id === selectedWorkflowId)
-  }, [availableWorkflows, selectedWorkflowId])
 
   const getConfigSnippet = useCallback(
     (client: McpClientType, isPublic: boolean, serverName: string): string => {
@@ -782,7 +778,7 @@ function ServerDetailView({
               as a tool.
             </p>
             <ChipModalField type='custom' title='Select Workflow'>
-              <ChipSelect
+              <ChipDropdown
                 options={workflowOptions}
                 value={selectedWorkflowId || undefined}
                 onChange={(value: string) => setSelectedWorkflowId(value)}
@@ -791,9 +787,7 @@ function ServerDetailView({
                 searchPlaceholder='Search workflows...'
                 disabled={addToolMutation.isPending}
                 fullWidth
-                dropdownWidth='trigger'
                 align='start'
-                displayLabel={selectedWorkflow?.name}
               />
             </ChipModalField>
             <ChipModalError>

@@ -6,13 +6,13 @@ import {
   Button,
   Chip,
   ChipCombobox,
+  ChipDropdown,
   ChipLink,
   ChipModal,
   ChipModalBody,
   ChipModalError,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSelect,
   cn,
   Input,
   Label,
@@ -443,11 +443,10 @@ export function General() {
             <div className='flex flex-col gap-2 md:flex-row md:items-center md:justify-between'>
               <Label>Theme</Label>
               <div className={DROPDOWN_TRIGGER_CLASS}>
-                <ChipSelect
+                <ChipDropdown
                   aria-label='Theme'
                   align='start'
                   fullWidth
-                  dropdownWidth='trigger'
                   value={settings?.theme}
                   onChange={handleThemeChange}
                   placeholder='Select theme'
@@ -568,11 +567,10 @@ export function General() {
             <div className='flex flex-col gap-2 md:flex-row md:items-center md:justify-between'>
               <Label>Snap to grid</Label>
               <div className={DROPDOWN_TRIGGER_CLASS}>
-                <ChipSelect
+                <ChipDropdown
                   aria-label='Snap to grid'
                   align='start'
                   fullWidth
-                  dropdownWidth='trigger'
                   value={String(snapToGridValue)}
                   onChange={handleSnapToGridChange}
                   placeholder='Select size'

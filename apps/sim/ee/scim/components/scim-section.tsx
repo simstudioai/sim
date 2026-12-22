@@ -6,12 +6,12 @@ import {
   Chip,
   ChipConfirmModal,
   ChipCopyInput,
+  ChipDropdown,
   ChipModal,
   ChipModalBody,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSelect,
   ChipSwitch,
   ChipTag,
   Expandable,
@@ -257,13 +257,14 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
             empty='No tokens yet.'
             actions={
               <>
-                <ChipSelect
+                <ChipDropdown
                   disabled={issueCredential.isPending}
                   aria-label='Token expiry'
                   align='start'
                   value={credentialExpiry}
                   onChange={(next) => setCredentialExpiry(next as CredentialExpiry)}
                   options={[...CREDENTIAL_EXPIRY_OPTIONS]}
+                  matchTriggerWidth={false}
                 />
                 <Chip
                   onClick={handleIssue}

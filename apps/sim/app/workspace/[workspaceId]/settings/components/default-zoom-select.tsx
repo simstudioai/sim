@@ -5,7 +5,7 @@ import {
   type DesktopZoomPercent,
   isDesktopZoomPercent,
 } from '@sim/desktop-bridge'
-import { ChipSelect } from '@sim/emcn'
+import { ChipDropdown } from '@sim/emcn'
 
 const OPTIONS = DESKTOP_ZOOM_PERCENTS.map((zoom) => ({
   label: `${zoom}%`,
@@ -28,11 +28,10 @@ export function DefaultZoomSelect({
 }: DefaultZoomSelectProps) {
   return (
     <div className='w-[240px] max-w-[55%] shrink-0 md:max-w-none'>
-      <ChipSelect
+      <ChipDropdown
         aria-label={ariaLabel}
         align='start'
         fullWidth
-        dropdownWidth='trigger'
         value={String(value)}
         onChange={(next) => {
           const zoom = Number.parseInt(next, 10)

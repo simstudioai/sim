@@ -7,8 +7,8 @@ import {
   Calendar,
   Chip,
   ChipCombobox,
+  ChipDropdown,
   ChipInput,
-  ChipSelect,
   type ComboboxOption,
   OverflowText,
   Popover,
@@ -368,13 +368,6 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
     [data, isScopeAnswerable]
   )
 
-  const typeDisplayLabel =
-    selectedTypes.length === 0
-      ? 'All types'
-      : selectedTypes.length === 1
-        ? RESOURCE_TYPE_OPTIONS.find((t) => t.value === selectedTypes[0])?.label || '1 selected'
-        : `${selectedTypes.length} types`
-
   const timeDisplayLabel =
     timeRange === 'Custom range' && customStartDate && customEndDate
       ? `${formatDateShort(customStartDate)} - ${formatDateShort(customEndDate)}`
@@ -497,18 +490,17 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
-        <ChipSelect
+        <ChipDropdown
           options={RESOURCE_TYPE_OPTIONS}
-          multiSelect
-          multiSelectValues={selectedTypes}
-          onMultiSelectChange={(values) => void setUrlFilters({ types: values })}
-          placeholder='All types'
-          displayLabel={typeDisplayLabel}
+          multiple
+          value={selectedTypes}
+          onChange={(values) => void setUrlFilters({ types: values })}
           searchable
           searchPlaceholder='Search types...'
           showAllOption
-          allOptionLabel='All types'
+          allLabel='All types'
           align='start'
+          matchTriggerWidth={false}
         />
         {workspaceScope && (
           /*
@@ -533,10 +525,10 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
           </Chip>
         )}
         <div className='relative'>
-          {/* ChipCombobox (Radix Popover, non-modal), not ChipSelect (Radix
-              DropdownMenu, modal by default) — a modal trigger closing in the
-              same tick that opens the Calendar popover below traps it behind
-              the modal's focus lock, so "Custom range" silently did nothing. */}
+          {/* ChipCombobox (Radix Popover), not a DropdownMenu picker — a menu
+              closing in the same tick that opens the Calendar popover below
+              can trap it behind the menu's focus lock, so "Custom range"
+              silently did nothing. */}
           <ChipCombobox
             options={TIME_RANGE_OPTIONS}
             value={timeRange}

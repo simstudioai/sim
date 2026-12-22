@@ -39,14 +39,14 @@ export const LANGUAGE_OPTIONS = [
 
 export const CLI_TOOL_GROUPS = SANDBOX_CLI_TOOL_CATEGORIES.map((category) => ({
   section: category,
-  items: SANDBOX_CLI_TOOL_IDS.filter((id) => SANDBOX_CLI_TOOLS[id].category === category).map(
+  options: SANDBOX_CLI_TOOL_IDS.filter((id) => SANDBOX_CLI_TOOLS[id].category === category).map(
     (id) => ({
       value: id,
       label: SANDBOX_CLI_TOOLS[id].label,
       searchTerms: SANDBOX_CLI_TOOLS[id].searchTerms,
     })
   ),
-})).filter((group) => group.items.length > 0)
+})).filter((group) => group.options.length > 0)
 
 /**
  * Placeholders double as the format documentation, so they swap with the

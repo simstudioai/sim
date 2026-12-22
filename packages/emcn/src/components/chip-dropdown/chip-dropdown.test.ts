@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { chipSelectOptionMatchesSearch } from './chip-select'
+import { chipDropdownOptionMatchesSearch } from './chip-dropdown'
 
-describe('chipSelectOptionMatchesSearch', () => {
+describe('chipDropdownOptionMatchesSearch', () => {
   it('does not expose unrelated options through another option alias', () => {
     expect(
-      chipSelectOptionMatchesSearch(
+      chipDropdownOptionMatchesSearch(
         { label: 'GitHub CLI', value: 'github', searchTerms: ['gh'] },
         'bq'
       )

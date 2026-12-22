@@ -99,7 +99,7 @@ vi.mock('@sim/emcn', () => ({
     id?: string
     placeholder?: string
   }) => <input id={id} placeholder={placeholder} value={value ?? ''} onChange={onChange} />,
-  ChipSelect: () => <div />,
+  ChipDropdown: () => <div />,
   ChipModalTabs: ({
     tabs,
     value,
