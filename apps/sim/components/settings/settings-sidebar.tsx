@@ -1,6 +1,6 @@
 'use client'
 
-import { type ComponentType, useRef } from 'react'
+import { type ComponentType, useEffect, useRef } from 'react'
 import {
   Badge,
   Chip,
@@ -96,6 +96,13 @@ export function SettingsSidebar<Section extends SettingsSection>({
     enabled: !isCollapsed,
   })
 
+  /** A short window scrolls the nav; the open section must never sit under the bottom fade. */
+  useEffect(() => {
+    scrollContainerRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [selectedSection])
+
   return (
     <>
       <div
@@ -136,7 +143,7 @@ export function SettingsSidebar<Section extends SettingsSection>({
           SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
           scrollFadeClass,
-          'flex flex-1 flex-col overflow-x-hidden overflow-y-auto'
+          'flex flex-1 scroll-py-4 flex-col overflow-x-hidden overflow-y-auto'
         )}
         {...scrollFadeAttributes(scrollEdges)}
       >
