@@ -1,7 +1,8 @@
 'use client'
 
-import { Checkbox, Chip, Info, OverflowText } from '@sim/emcn'
+import { Checkbox, Info, OverflowText } from '@sim/emcn'
 import { isApiClientError } from '@/lib/api/client/errors'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useProjects } from '@/hooks/queries/projects'
 
@@ -33,32 +34,22 @@ export function ProjectIssueRestrictions({
   const selected = new Set(value)
   return (
     <SettingsSection
-      label='Project Issues'
+      label='Project issues'
       headerAccessory={
         <Info side='top'>
           People in this group need access to every active environment of a selected project to use
           its Issues.
         </Info>
       }
-      action={
-        projects.hasNextPage ? (
-          <Chip
-            disabled={projects.isFetchingNextPage}
-            onClick={() => void projects.fetchNextPage()}
-          >
-            {projects.isFetchingNextPage ? 'Loading…' : 'Load more'}
-          </Chip>
-        ) : undefined
-      }
     >
-      {projects.error && (
+      {projects.error && !projects.isFetchNextPageError && (
         <p className='pl-2 text-caption text-[var(--text-muted)]'>{projects.error.message}</p>
       )}
       <div className='flex flex-col gap-0.5'>
         {choices.map((project) => (
           <div
             key={project.id}
-            className='flex items-center gap-1.5 rounded-md pr-2 transition-colors hover-hover:bg-[var(--surface-active)]'
+            className='flex items-center gap-1.5 rounded-md pr-2 transition-colors hover-hover:bg-[var(--surface-hover)]'
           >
             <label
               htmlFor={`project-issues-${project.id}`}
@@ -80,6 +71,14 @@ export function ProjectIssueRestrictions({
           </div>
         ))}
       </div>
+      <SettingsListPagination
+        hasNextPage={projects.hasNextPage}
+        isFetchingNextPage={projects.isFetchingNextPage}
+        isFetchNextPageError={projects.isFetchNextPageError}
+        error={projects.error}
+        fetchNextPage={projects.fetchNextPage}
+        fallback='Failed to load more projects'
+      />
     </SettingsSection>
   )
 }

@@ -202,10 +202,7 @@ function SyncFolderRow({ folder, level, syncedIds, onToggle, disabled }: SyncFol
   return (
     <div className='flex flex-col gap-0.5'>
       <div
-        className={cn(
-          'flex min-w-0 items-center gap-2 py-0.5 text-sm text-[var(--text-body)]',
-          disabled && 'opacity-60'
-        )}
+        className='flex min-w-0 items-center gap-2 py-0.5 text-sm text-[var(--text-body)]'
         style={{ paddingLeft: `${level * INDENT_PER_LEVEL}px` }}
       >
         <Checkbox
@@ -282,9 +279,7 @@ function SyncWorkflowRow({ workflow, level, syncedIds, onToggle, disabled }: Syn
       htmlFor={itemId}
       className={cn(
         'flex min-w-0 items-center gap-2 py-0.5 text-sm text-[var(--text-body)]',
-        disabled
-          ? 'cursor-not-allowed opacity-60'
-          : 'cursor-pointer hover:text-[var(--text-primary)]'
+        disabled ? 'cursor-not-allowed' : 'cursor-pointer'
       )}
       style={{ paddingLeft: `${level * INDENT_PER_LEVEL}px` }}
     >

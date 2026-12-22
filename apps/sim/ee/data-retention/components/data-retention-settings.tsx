@@ -333,7 +333,7 @@ function EntityCheckboxGrid({
                   <label
                     key={entity.value}
                     htmlFor={checkboxId}
-                    className='flex cursor-pointer items-center gap-2 rounded-md px-2 py-[5px] transition-colors hover-hover:bg-[var(--surface-active)]'
+                    className='flex cursor-pointer items-center gap-2 rounded-md px-2 py-[5px] transition-colors hover-hover:bg-[var(--surface-hover)]'
                   >
                     <Checkbox
                       id={checkboxId}

@@ -20,6 +20,7 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { getTileIconColorClass } from '@/blocks/icon-color'
 import type { BlockConfig } from '@/blocks/types'
 import {
   AccessStateSelect,
@@ -232,7 +233,7 @@ export function PermissionGrid({
       .sort((a, b) => a.label.localeCompare(b.label))
   }, [items, search])
   const targetFor = (id: string): AccessRequestTarget => ({ kind, id }) as AccessRequestTarget
-  if (loading) return <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
+  if (loading) return null
   if (!items.length) return <SettingsEmptyState variant='inline'>{emptyLabel}</SettingsEmptyState>
   return (
     <div className='flex flex-col gap-2'>
@@ -378,7 +379,7 @@ export function BlockIcon({ block }: BlockIconProps) {
       className='flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-sm'
       style={{ background: block.bgColor }}
     >
-      {Icon && <Icon className='size-[9px]! text-white' />}
+      {Icon && <Icon className={cn('size-[9px]!', getTileIconColorClass(block.bgColor, true))} />}
     </span>
   )
 }

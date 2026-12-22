@@ -123,7 +123,7 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
         title={grants.data ? `Grants (${matching.length})` : 'Grants'}
         empty={
           grants.isPending
-            ? 'Loading grants...'
+            ? undefined
             : query
               ? `No grants matching "${searchTerm.trim()}"`
               : 'No grants yet'

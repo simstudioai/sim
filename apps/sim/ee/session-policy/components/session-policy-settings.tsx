@@ -226,7 +226,7 @@ export function SessionPolicySettings({ organizationId }: SessionPolicySettingsP
           }),
         ]}
       >
-        <SettingsEmptyState>Loading session policy...</SettingsEmptyState>
+        {null}
       </SettingsPanel>
     )
   }

@@ -574,7 +574,7 @@ export function GroupDetail({
   const tabs = useMemo(
     () => [
       { value: 'general' as const, label: 'General' },
-      { value: 'providers' as const, label: 'Model Providers' },
+      { value: 'providers' as const, label: 'Model providers' },
       { value: 'blocks' as const, label: 'Blocks' },
       { value: 'platform' as const, label: 'Platform' },
     ],
@@ -696,9 +696,7 @@ export function GroupDetail({
               onRetry={() => void blacklistedProviders.refetch()}
               variant='inline'
             />
-          ) : !blacklistedProviders.isSuccess ? (
-            <SettingsEmptyState variant='inline'>Loading providers</SettingsEmptyState>
-          ) : (
+          ) : !blacklistedProviders.isSuccess ? null : (
             <div className='flex flex-col gap-8'>
               <AgentDefault
                 config={editingConfig}
@@ -771,7 +769,7 @@ export function GroupDetail({
             )}
             {filteredCoreBlocks.length > 0 && (
               <SettingsSection
-                label='Core Blocks'
+                label='Core blocks'
                 action={
                   <PermissionBulkSelect
                     targets={filteredCoreBlocks.map((block) => ({

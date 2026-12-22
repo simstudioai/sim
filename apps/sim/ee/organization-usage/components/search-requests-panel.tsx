@@ -70,15 +70,13 @@ export function SearchRequestsPanel({ organizationId }: SearchRequestsPanelProps
           options={GROUPINGS}
           value={searchGroup}
           onChange={(value) => void setState({ searchGroup: value as SearchRequestGrouping })}
-          aria-label='Group Search requests by'
+          aria-label='Group search requests by'
         />
         {isError ? (
           <SettingsEmptyState variant='inline'>
             Failed to load Search requests. <Chip onClick={() => void refetch()}>Retry</Chip>
           </SettingsEmptyState>
-        ) : !data ? (
-          <SettingsEmptyState variant='inline'>Loading Search requests...</SettingsEmptyState>
-        ) : data.rows.length === 0 ? (
+        ) : !data ? null : data.rows.length === 0 ? (
           <SettingsEmptyState variant='inline'>
             No Search requests in this period.
           </SettingsEmptyState>

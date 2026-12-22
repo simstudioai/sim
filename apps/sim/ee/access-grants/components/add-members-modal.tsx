@@ -136,9 +136,9 @@ export function AddMembersModal({
       onOpenChange={onOpenChange}
       dismissDisabled={isAdding}
       size='sm'
-      srTitle='Add Members'
+      srTitle='Add members'
     >
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Add Members</ChipModalHeader>
+      <ChipModalHeader onClose={() => onOpenChange(false)}>Add members</ChipModalHeader>
       <ChipModalBody>
         {everyoneAdded ? (
           <p className='px-2 text-sm text-[var(--text-muted)]'>{everyoneAddedLabel}</p>
@@ -174,9 +174,8 @@ export function AddMembersModal({
                     onRetry={() => void roster.refetch()}
                     variant='inline'
                   />
-                ) : roster.isPending || waiting ? (
-                  <SettingsEmptyState variant='inline'>Loading members…</SettingsEmptyState>
-                ) : filteredMembers.length === 0 && !roster.hasNextPage ? (
+                ) : roster.isPending || waiting ? null : filteredMembers.length === 0 &&
+                  !roster.hasNextPage ? (
                   <SettingsEmptyState variant='inline'>
                     No members found matching "{searchTerm}"
                   </SettingsEmptyState>
@@ -187,7 +186,7 @@ export function AddMembersModal({
                       return (
                         <div
                           key={member.userId}
-                          className='flex items-center gap-2.5 rounded-lg p-2 transition-colors hover-hover:bg-[var(--surface-active)]'
+                          className='flex items-center gap-2.5 rounded-lg p-2 transition-colors hover-hover:bg-[var(--surface-hover)]'
                         >
                           <Checkbox
                             id={`add-member-${member.userId}`}
@@ -228,7 +227,7 @@ export function AddMembersModal({
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
         primaryAction={{
-          label: isAdding ? 'Adding...' : 'Add Members',
+          label: isAdding ? 'Adding...' : 'Add members',
           onClick: () => onAdd([...selected.values()]),
           disabled: selected.size === 0 || isAdding,
         }}

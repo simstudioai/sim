@@ -405,7 +405,7 @@ export function Forks() {
           pendingLabel: 'Disconnecting...',
         }}
       >
-        <div className='flex items-start gap-1.5 px-2 text-caption text-[var(--text-secondary)]'>
+        <div className='flex items-start gap-1.5 px-2 text-caption text-[var(--text-muted)]'>
           <TriangleAlert className='mt-[1px] size-[14px] shrink-0' />
           <span>Their mappings and sync history will be deleted. This cannot be undone.</span>
         </div>
@@ -428,7 +428,7 @@ export function Forks() {
           pendingLabel: 'Rolling back...',
         }}
       >
-        <div className='flex items-start gap-1.5 px-2 text-caption text-[var(--text-secondary)]'>
+        <div className='flex items-start gap-1.5 px-2 text-caption text-[var(--text-muted)]'>
           <TriangleAlert className='mt-[1px] size-[14px] shrink-0' />
           <span>Copied resources are not removed.</span>
         </div>

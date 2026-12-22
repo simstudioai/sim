@@ -163,7 +163,7 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
   }
 
   if (isLoading) {
-    return <SettingsEmptyState variant='inline'>Loading groups...</SettingsEmptyState>
+    return null
   }
   if (groups === undefined && isError) {
     return (

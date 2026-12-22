@@ -1,8 +1,7 @@
 'use client'
 
-import { useCallback, useMemo } from 'react'
-import { Badge, Button, Tooltip } from '@sim/emcn'
-import { createLogger } from '@sim/logger'
+import { useMemo } from 'react'
+import { Badge, Tooltip } from '@sim/emcn'
 import { formatDateTime } from '@sim/utils/formatting'
 import { truncate } from '@sim/utils/string'
 import type { BackgroundWorkItem, BackgroundWorkMetadata } from '@/lib/api/contracts/workspace-fork'
@@ -10,10 +9,12 @@ import {
   ActivityLog,
   type ActivityLogEntry,
 } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useWorkspaceBackgroundWork } from '@/ee/workspace-forking/hooks/background-work'
-
-const logger = createLogger('ForkActivityPanel')
 
 /**
  * Errors can carry a full driver message; the badge tooltip is a glance-level
@@ -288,7 +289,7 @@ function jobDetails(job: BackgroundWorkItem, report: JobReport) {
       {report.notes.map((note, index) => (
         <span
           key={`${index}:${note.value}`}
-          className={note.warning ? 'text-[var(--text-error)]' : 'text-[var(--text-secondary)]'}
+          className={note.warning ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'}
         >
           {note.value}
         </span>
@@ -341,8 +342,17 @@ interface ForkActivityPanelProps {
  * badge, description, actor) expands to a per-kind breakdown of what changed.
  */
 export function ForkActivityPanel({ workspaceId, workspaceNames }: ForkActivityPanelProps) {
-  const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useWorkspaceBackgroundWork(workspaceId)
+  const {
+    data,
+    error,
+    isPending,
+    isFetching,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    refetch,
+  } = useWorkspaceBackgroundWork(workspaceId)
   const view: ActivityView = { workspaceId, workspaceNames }
 
   const jobs = useMemo(() => {
@@ -350,36 +360,33 @@ export function ForkActivityPanel({ workspaceId, workspaceNames }: ForkActivityP
     return data.pages.flatMap((page) => page.items)
   }, [data])
 
-  const handleLoadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) {
-      fetchNextPage().catch((error: unknown) => {
-        logger.error('Failed to load more fork activity', { error })
-      })
-    }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
-
   return (
     <ActivityLog
       entries={jobs.map((job) => toActivityEntry(job, view))}
       eventColumn='compact'
       // A failed or still-loading feed must never claim "nothing here yet".
       emptyState={
-        isError ? (
-          <SettingsEmptyState variant='inline'>
-            Failed to load activity. Try again.
-          </SettingsEmptyState>
+        error && !data ? (
+          <SettingsQueryErrorState
+            error={error}
+            fallback='Failed to load activity'
+            isRetrying={isFetching}
+            onRetry={() => void refetch()}
+            variant='inline'
+          />
         ) : isPending ? undefined : (
           <SettingsEmptyState variant='inline'>No activity yet</SettingsEmptyState>
         )
       }
       footer={
-        hasNextPage ? (
-          <div className='flex py-4'>
-            <Button variant='ghost' onClick={handleLoadMore} disabled={isFetchingNextPage}>
-              {isFetchingNextPage ? 'Loading...' : 'Load more'}
-            </Button>
-          </div>
-        ) : undefined
+        <SettingsListPagination
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          isFetchNextPageError={isFetchNextPageError}
+          error={error}
+          fetchNextPage={fetchNextPage}
+          fallback='Failed to load more activity'
+        />
       }
     />
   )

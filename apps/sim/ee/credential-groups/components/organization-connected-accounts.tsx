@@ -38,8 +38,7 @@ export function OrganizationConnectedAccounts({
         }}
       />
     )
-  if (!accounts.data)
-    return <SettingsEmptyState variant='inline'>Loading Credential Groups...</SettingsEmptyState>
+  if (!accounts.data) return null
   if (!accounts.data.canManage)
     return <SettingsEmptyState>An organization admin manages Credential Groups.</SettingsEmptyState>
   const group = accounts.data.credentialGroup
@@ -61,7 +60,7 @@ export function OrganizationConnectedAccounts({
     <div className='flex flex-col gap-8'>
       <div>
         <ChipSwitch
-          aria-label='Credential Groups views'
+          aria-label='Credential groups views'
           value={tab}
           onChange={(value) => void setView({ tab: value })}
           options={[

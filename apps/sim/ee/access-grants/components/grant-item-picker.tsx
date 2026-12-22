@@ -2,6 +2,7 @@
 
 import { type ReactNode, useMemo, useState } from 'react'
 import {
+  Button,
   Checkbox,
   ChipInput,
   ChipModal,
@@ -182,7 +183,7 @@ export function GrantItemPicker({
       models: [{ label: 'Model providers', items: [...providers, ...vendors] }],
       blocks: [
         {
-          label: 'Core Blocks',
+          label: 'Core blocks',
           items: grantable.filter((block) => block.category === 'blocks').map(blockItem),
         },
         {
@@ -229,7 +230,7 @@ export function GrantItemPicker({
     return (
       <div
         key={item.key}
-        className={cn('flex min-h-9 items-center gap-2.5 rounded-lg px-2', nested && 'ml-6')}
+        className={cn('flex min-h-[30px] items-center gap-2 rounded-md px-2', nested && 'ml-6')}
       >
         <Checkbox
           checked={selected.has(item.key)}
@@ -238,10 +239,7 @@ export function GrantItemPicker({
           aria-label={item.label}
         />
         {item.icon}
-        <OverflowText
-          label={item.label}
-          className={cn('min-w-0 text-sm text-[var(--text-body)]', blocked && 'opacity-60')}
-        />
+        <OverflowText label={item.label} className='min-w-0 text-sm text-[var(--text-body)]' />
         {blocked && (
           <span className='shrink-0 text-caption text-[var(--text-muted)]'>Needs Everywhere</span>
         )}
@@ -251,12 +249,13 @@ export function GrantItemPicker({
           </span>
         )}
         {item.children?.length ? (
-          <button
-            type='button'
+          <Button
+            variant='quiet'
+            size='icon-sm'
             aria-expanded={isExpanded}
             aria-label={`${isExpanded ? 'Hide' : 'Show'} ${item.label} options`}
             onClick={() => toggleExpanded(item.key)}
-            className='ml-auto flex size-7 shrink-0 items-center justify-center rounded-md hover-hover:bg-[var(--surface-active)]'
+            className='ml-auto'
           >
             <ChevronDown
               className={cn(
@@ -264,7 +263,7 @@ export function GrantItemPicker({
                 isExpanded && 'rotate-180'
               )}
             />
-          </button>
+          </Button>
         ) : null}
       </div>
     )

@@ -10,10 +10,7 @@ import {
   ORGANIZATION_SEARCH_APP_CLIENTS_MAX,
   type OrganizationSearchApp,
 } from '@/lib/api/contracts/organization-search-apps'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import {
   useOrganizationSearchApps,
@@ -92,9 +89,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
           isRetrying={apps.isFetching}
           onRetry={() => void apps.refetch()}
         />
-      ) : apps.isPending ? (
-        <SettingsEmptyState variant='inline'>Loading connected apps…</SettingsEmptyState>
-      ) : (
+      ) : apps.isPending ? null : (
         <>
           {apps.isError && (
             <SettingsQueryErrorState

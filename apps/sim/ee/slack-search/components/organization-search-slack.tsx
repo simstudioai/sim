@@ -9,10 +9,7 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { slackSetupResultParam } from '@/app/o/[organizationId]/settings/components/search-params'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SlackSearchSetupWizard } from '@/ee/slack-search/components/slack-search-setup-wizard'
 import {
@@ -60,7 +57,7 @@ export function OrganizationSearchSlack() {
 
   return (
     <SettingsPanel>
-      <div className='flex max-w-xl flex-col gap-4'>
+      <div className='flex flex-col gap-4'>
         {installations.error ? (
           <SettingsQueryErrorState
             error={installations.error}
@@ -69,9 +66,7 @@ export function OrganizationSearchSlack() {
             onRetry={() => void installations.refetch()}
             variant='inline'
           />
-        ) : !installations.data ? (
-          <SettingsEmptyState variant='inline'>Loading Slack connection</SettingsEmptyState>
-        ) : (
+        ) : !installations.data ? null : (
           <SettingsList
             title='Connection'
             empty='Connect your workspace to ask questions in Slack.'
@@ -116,13 +111,17 @@ export function OrganizationSearchSlack() {
                     )
                   }
                   textMetadata={
-                    <Badge variant='mono'>
-                      {needsInstall || installation.needsValidation
-                        ? 'Reconnect required'
-                        : installation.enabled
-                          ? 'Enabled'
-                          : 'Disabled'}
-                    </Badge>
+                    needsInstall || installation.needsValidation ? (
+                      <Badge variant='amber' dot>
+                        Reconnect required
+                      </Badge>
+                    ) : installation.enabled ? (
+                      <Badge variant='green' dot>
+                        Enabled
+                      </Badge>
+                    ) : (
+                      <Badge>Disabled</Badge>
+                    )
                   }
                   actions={
                     <RowActionsMenu
@@ -179,7 +178,7 @@ export function OrganizationSearchSlack() {
           </SettingsList>
         )}
         {configure.error && (
-          <p role='alert' className='text-sm text-[var(--text-error)]'>
+          <p role='alert' className='text-caption text-[var(--text-error)]'>
             {configure.error.message}
           </p>
         )}

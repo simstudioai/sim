@@ -279,7 +279,7 @@ export function UsageConsumers({
     return <SettingsEmptyState variant='inline'>Failed to load usage</SettingsEmptyState>
   }
   if (isLoading || !breakdown) {
-    return <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
+    return null
   }
   if (breakdown.rows.length === 0) {
     return (
@@ -335,7 +335,7 @@ export function UsageConsumers({
                 : {})}
               className={cn(
                 USAGE_ROW_CLASSES,
-                onExpandOther && 'transition-colors hover-hover:bg-[var(--surface-active)]'
+                onExpandOther && 'transition-colors hover-hover:bg-[var(--surface-hover)]'
               )}
             >
               <span className='min-w-0 flex-1 truncate text-sm text-[var(--text-muted)]'>

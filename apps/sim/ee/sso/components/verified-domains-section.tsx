@@ -15,10 +15,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type { OrganizationDomain } from '@/lib/api/contracts/organization'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingRow } from '@/ee/components/setting-row'
 import {
@@ -142,9 +139,7 @@ export function VerifiedDomainsSection({
   return (
     <>
       <div className='flex flex-col gap-4.5'>
-        {isLoading ? (
-          <SettingsEmptyState variant='inline'>Loading domains...</SettingsEmptyState>
-        ) : data === undefined && isError ? (
+        {isLoading ? null : data === undefined && isError ? (
           <SettingsQueryErrorState
             error={error}
             fallback='Failed to load verified domains'

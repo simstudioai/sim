@@ -7,10 +7,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
 import type { OrganizationAccountWorkspaceAccess as WorkspaceAccess } from '@/lib/api/contracts/organization-accounts'
 import { ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT } from '@/lib/credential-groups/limits'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { OrganizationConnectionRequests } from '@/ee/credential-groups/components/organization-connection-requests'
@@ -52,9 +49,7 @@ export function OrganizationAccountWorkspaceAccess({
           onRetry={() => void access.refetch()}
           variant='inline'
         />
-      ) : !access.data ? (
-        <SettingsEmptyState variant='inline'>Loading workspace access...</SettingsEmptyState>
-      ) : (
+      ) : !access.data ? null : (
         <WorkspaceAccessForm
           key={organizationId}
           organizationId={organizationId}

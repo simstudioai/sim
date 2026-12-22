@@ -574,7 +574,7 @@ function MappingEntry({ controller, group, entry }: MappingEntryProps) {
         />
       ))}
       {usedOnly.length > 0 ? (
-        <p className='text-caption text-[var(--text-tertiary)]'>
+        <p className='text-caption text-[var(--text-muted)]'>
           Also used in {usedOnly.map((workflow) => workflow.workflowName).join(', ')}. No changes
           required.
         </p>
@@ -876,8 +876,6 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
         <SettingsSection label='Sync details'>
           <div className='text-caption text-[var(--text-muted)]'>{detailsError}</div>
         </SettingsSection>
-      ) : !controller.hasDiff ? (
-        <div className='text-caption text-[var(--text-muted)]'>Loading sync details...</div>
       ) : null}
 
       {/* Always shown once the diff loads so the user sees the section even with nothing
@@ -1050,7 +1048,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
               return (
                 <div
                   key={`${ref.targetWorkflowId}:${ref.blockId}:${ref.kind}:${ref.sourceId}:${ref.fieldLabel}:${index}`}
-                  className='flex min-w-0 items-start justify-between gap-3 text-caption text-[var(--text-secondary)]'
+                  className='flex min-w-0 items-start justify-between gap-3 text-caption text-[var(--text-muted)]'
                 >
                   <span className='min-w-0'>
                     <span className='text-[var(--text-body)]'>{ref.blockLabel}</span>
@@ -1106,7 +1104,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
               return (
                 <div
                   key={`${ref.targetWorkflowId}:${ref.blockId}:${ref.kind}:${ref.sourceId}:${ref.fieldLabel}:${index}`}
-                  className='flex min-w-0 items-start justify-between gap-3 text-caption text-[var(--text-secondary)]'
+                  className='flex min-w-0 items-start justify-between gap-3 text-caption text-[var(--text-muted)]'
                 >
                   <span className='min-w-0'>
                     <span className='text-[var(--text-body)]'>{ref.blockLabel}</span> will lose{' '}

@@ -4,10 +4,7 @@ import { useState } from 'react'
 import { ChipConfirmModal, ChipSwitch, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { OrganizationSsoPolicy } from '@/lib/api/contracts/organization'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { SettingRow } from '@/ee/components/setting-row'
 import { useOrganizationSsoPolicy, useUpdateOrganizationSsoPolicy } from '@/ee/sso/hooks/sso-policy'
@@ -61,11 +58,7 @@ export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
         </SettingsSection>
       )
     }
-    return (
-      <SettingsSection label='Sign-in requirement'>
-        <SettingsEmptyState variant='inline'>Loading sign-in requirement...</SettingsEmptyState>
-      </SettingsSection>
-    )
+    return <SettingsSection label='Sign-in requirement'>{null}</SettingsSection>
   }
 
   const save = async (requireSso: boolean) => {

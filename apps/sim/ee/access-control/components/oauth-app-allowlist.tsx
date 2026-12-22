@@ -178,7 +178,7 @@ function AppCheckbox({
     <label
       htmlFor={id}
       className={cn(
-        'flex cursor-pointer items-start gap-2 rounded-md py-[5px] pr-2 transition-colors hover-hover:bg-[var(--surface-active)]',
+        'flex cursor-pointer items-start gap-2 rounded-md py-[5px] pr-2 transition-colors hover-hover:bg-[var(--surface-hover)]',
         indented ? 'pl-8' : 'pl-2'
       )}
     >

@@ -207,9 +207,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
             <SettingsEmptyState variant='inline'>
               Failed to load members. <Chip onClick={() => void members.refetch()}>Retry</Chip>
             </SettingsEmptyState>
-          ) : !members.data ? (
-            <SettingsEmptyState variant='inline'>Loading members...</SettingsEmptyState>
-          ) : (
+          ) : !members.data ? null : (
             <AdoptionMembersTable rows={members.data.rows} />
           )}
           {(adoptionPage > 0 || members.data?.hasMore) && (
@@ -261,9 +259,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
               Failed to load the breakdown.{' '}
               <Chip onClick={() => void breakdown.refetch()}>Retry</Chip>
             </SettingsEmptyState>
-          ) : !breakdown.data ? (
-            <SettingsEmptyState variant='inline'>Loading breakdown...</SettingsEmptyState>
-          ) : breakdown.data.rows.length === 0 ? (
+          ) : !breakdown.data ? null : breakdown.data.rows.length === 0 ? (
             <SettingsEmptyState variant='inline'>No activity in this period.</SettingsEmptyState>
           ) : (
             <>

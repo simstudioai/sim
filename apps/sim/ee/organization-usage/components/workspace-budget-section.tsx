@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, Skeleton } from '@sim/emcn'
+import { Chip } from '@sim/emcn'
 import type { WorkspaceBudgetData } from '@/lib/api/contracts/workspace-budgets'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -80,9 +80,7 @@ function WorkspaceBudgetBody({ budget, error, isRetrying, onRetry }: WorkspaceBu
         isRetrying={isRetrying}
         onRetry={onRetry}
       />
-    ) : (
-      <Skeleton className='h-[44px] w-[200px]' />
-    )
+    ) : null
   }
   return (
     <div className='flex flex-col gap-3'>

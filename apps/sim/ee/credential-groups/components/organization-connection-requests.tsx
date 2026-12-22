@@ -12,7 +12,6 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   Label,
-  Skeleton,
   Switch,
   toast,
 } from '@sim/emcn'
@@ -85,12 +84,7 @@ export function OrganizationConnectionRequests({
         />
       </SettingsSection>
     )
-  if (!state.data)
-    return (
-      <SettingsSection label={SECTION_LABEL}>
-        <Skeleton className='h-[52px] w-full rounded-lg' />
-      </SettingsSection>
-    )
+  if (!state.data) return null
   const { policy, revision, inEffect } = state.data
 
   const openEditor = (enabled: boolean) => {

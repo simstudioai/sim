@@ -8,7 +8,6 @@ import {
   Chip,
   ChipCombobox,
   ChipDropdown,
-  ChipInput,
   type ComboboxOption,
   OverflowText,
   Popover,
@@ -16,7 +15,7 @@ import {
   PopoverContent,
   toast,
 } from '@sim/emcn'
-import { Download, RefreshCw, Search, X } from '@sim/emcn/icons'
+import { Download, RefreshCw, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatDateTime } from '@sim/utils/formatting'
 import { isRecordLike } from '@sim/utils/object'
@@ -29,7 +28,11 @@ import {
   ActivityLog,
   type ActivityLogEntry,
 } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useOrganizationWorkspace } from '@/ee/access-control/hooks/permission-groups'
@@ -113,7 +116,7 @@ function renderMetadataValue(value: unknown) {
     }
 
     return (
-      <pre className='min-w-0 flex-1 overflow-x-auto text-caption break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
+      <pre className='min-w-0 flex-1 overflow-x-auto text-caption break-all whitespace-pre-wrap text-[var(--text-muted)]'>
         {JSON.stringify(value, null, 2)}
       </pre>
     )
@@ -142,14 +145,14 @@ function renderMetadataValue(value: unknown) {
     }
 
     return (
-      <pre className='min-w-0 flex-1 overflow-x-auto text-caption break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
+      <pre className='min-w-0 flex-1 overflow-x-auto text-caption break-all whitespace-pre-wrap text-[var(--text-muted)]'>
         {JSON.stringify(value, null, 2)}
       </pre>
     )
   }
 
   return (
-    <pre className='min-w-0 flex-1 overflow-x-auto text-caption break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
+    <pre className='min-w-0 flex-1 overflow-x-auto text-caption break-all whitespace-pre-wrap text-[var(--text-muted)]'>
       {JSON.stringify(value, null, 2)}
     </pre>
   )
@@ -354,9 +357,12 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
     !isWorkspaceScopePending && !isWorkspaceScopeUnresolved && !isWorkspaceScopeUnavailable
   const {
     data,
+    error,
     isLoading,
+    isFetching,
     isPlaceholderData,
     isFetchingNextPage,
+    isFetchNextPageError,
     hasNextPage,
     fetchNextPage,
     refetch,
@@ -419,14 +425,6 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
     })
   }
 
-  const handleLoadMore = () => {
-    if (hasNextPage && !isFetchingNextPage) {
-      fetchNextPage().catch((error: unknown) => {
-        logger.error('Failed to load more audit logs', { error })
-      })
-    }
-  }
-
   const handleExportCsv = async () => {
     setIsExporting(true)
     try {
@@ -480,126 +478,135 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
             !isScopeAnswerable || allEntries.length === 0 || isExporting || isPlaceholderData,
         },
       ]}
-    >
-      <div className='flex items-center gap-2'>
-        <ChipInput
-          icon={Search}
-          className='min-w-0 flex-1'
-          placeholder='Search audit logs...'
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-        <ChipDropdown
-          options={RESOURCE_TYPE_OPTIONS}
-          multiple
-          value={selectedTypes}
-          onChange={(values) => void setUrlFilters({ types: values })}
-          searchable
-          searchPlaceholder='Search types...'
-          showAllOption
-          allLabel='All types'
-          align='start'
-          matchTriggerWidth={false}
-        />
-        {workspaceScope && (
-          /*
-            A deep-linked scope, not a picker: the organization can hold hundreds of
-            workspaces, so this narrows the feed only when a link asks it to and
-            offers exactly one action — take it back off. Trailing `X` and a bounded
-            width, matching the app's other removable filter chips; the label names
-            the dimension because a bare workspace name gives no clue what it scopes.
-          */
-          <Chip
-            rightIcon={X}
-            onClick={() => void setUrlFilters({ workspace: null })}
-            aria-label='Clear the workspace filter'
-            className='max-w-[280px] shrink-0'
-          >
-            {/* Rendered for an unresolved scope too, or a bad link would leave the
-                feed closed with no control to reopen it. */}
-            <OverflowText
-              label={`Workspace: ${scopedWorkspace?.name ?? (isWorkspaceScopeUnavailable ? 'unavailable' : 'not found')}`}
-              className='block min-w-0'
+      search={{
+        value: searchTerm,
+        onChange: setSearchTerm,
+        placeholder: 'Search audit logs...',
+        trailing: (
+          <>
+            <ChipDropdown
+              options={RESOURCE_TYPE_OPTIONS}
+              multiple
+              value={selectedTypes}
+              onChange={(values) => void setUrlFilters({ types: values })}
+              searchable
+              searchPlaceholder='Search types...'
+              showAllOption
+              allLabel='All types'
+              align='start'
+              matchTriggerWidth={false}
             />
-          </Chip>
-        )}
-        <div className='relative'>
-          {/* ChipCombobox (Radix Popover), not a DropdownMenu picker — a menu
-              closing in the same tick that opens the Calendar popover below
-              can trap it behind the menu's focus lock, so "Custom range"
-              silently did nothing. */}
-          <ChipCombobox
-            options={TIME_RANGE_OPTIONS}
-            value={timeRange}
-            onChange={handleTimeRangeChange}
-            placeholder='All time'
-            overlayLabel={timeDisplayLabel}
-            overlayContent={timeDisplayLabel}
-            maxHeight={320}
-            align='start'
-          />
-          <Popover
-            open={datePickerOpen}
-            onOpenChange={(isOpen) => {
-              if (!isOpen) {
-                if (dateRangeAppliedRef.current) {
-                  dateRangeAppliedRef.current = false
-                } else {
-                  handleDatePickerCancel()
-                }
-              }
-            }}
-          >
-            <PopoverAnchor className='pointer-events-none absolute inset-0' />
-            <PopoverContent align='start' sideOffset={4} className='w-auto p-0'>
-              <Calendar
-                mode='range'
-                showTime
-                startDate={customStartDate}
-                endDate={customEndDate}
-                onRangeChange={handleDateRangeApply}
-                onCancel={handleDatePickerCancel}
+            {workspaceScope && (
+              /*
+                A deep-linked scope, not a picker: the organization can hold hundreds of
+                workspaces, so this narrows the feed only when a link asks it to and
+                offers exactly one action — take it back off. Trailing `X` and a bounded
+                width, matching the app's other removable filter chips; the label names
+                the dimension because a bare workspace name gives no clue what it scopes.
+              */
+              <Chip
+                rightIcon={X}
+                onClick={() => void setUrlFilters({ workspace: null })}
+                aria-label='Clear the workspace filter'
+                className='max-w-[280px] shrink-0'
+              >
+                {/* Rendered for an unresolved scope too, or a bad link would leave the
+                    feed closed with no control to reopen it. */}
+                <OverflowText
+                  label={`Workspace: ${scopedWorkspace?.name ?? (isWorkspaceScopeUnavailable ? 'unavailable' : 'not found')}`}
+                  className='block min-w-0'
+                />
+              </Chip>
+            )}
+            <div className='relative'>
+              {/* ChipCombobox (Radix Popover), not a DropdownMenu picker — a menu
+                  closing in the same tick that opens the Calendar popover below
+                  can trap it behind the menu's focus lock, so "Custom range"
+                  silently did nothing. */}
+              <ChipCombobox
+                options={TIME_RANGE_OPTIONS}
+                value={timeRange}
+                onChange={handleTimeRangeChange}
+                placeholder='All time'
+                overlayLabel={timeDisplayLabel}
+                overlayContent={timeDisplayLabel}
+                maxHeight={320}
+                align='start'
               />
-            </PopoverContent>
-          </Popover>
-        </div>
-        <Button
-          variant='ghost'
-          onClick={handleRefresh}
-          disabled={isVisuallyRefreshing}
-          aria-label='Refresh audit logs'
-        >
-          <RefreshCw animate={isVisuallyRefreshing} className='size-4' />
-        </Button>
-      </div>
-
-      <ActivityLog
-        entries={allEntries.map(toActivityEntry)}
-        emptyState={
-          isLoading || isWorkspaceScopePending ? undefined : isWorkspaceScopeUnavailable ? (
-            <SettingsEmptyState>
-              Failed to load that workspace. Refresh to try again.
-            </SettingsEmptyState>
-          ) : isWorkspaceScopeUnresolved ? (
-            <SettingsEmptyState>
-              That workspace is not part of this organization.
-            </SettingsEmptyState>
-          ) : debouncedSearch ? (
-            <SettingsEmptyState variant='inline'>No audit logs found</SettingsEmptyState>
-          ) : (
-            <SettingsEmptyState>No audit logs found</SettingsEmptyState>
-          )
-        }
-        footer={
-          hasNextPage ? (
-            <div className='flex py-4'>
-              <Button variant='ghost' onClick={handleLoadMore} disabled={isFetchingNextPage}>
-                {isFetchingNextPage ? 'Loading...' : 'Load more'}
-              </Button>
+              <Popover
+                open={datePickerOpen}
+                onOpenChange={(isOpen) => {
+                  if (!isOpen) {
+                    if (dateRangeAppliedRef.current) {
+                      dateRangeAppliedRef.current = false
+                    } else {
+                      handleDatePickerCancel()
+                    }
+                  }
+                }}
+              >
+                <PopoverAnchor className='pointer-events-none absolute inset-0' />
+                <PopoverContent align='start' sideOffset={4} className='w-auto p-0'>
+                  <Calendar
+                    mode='range'
+                    showTime
+                    startDate={customStartDate}
+                    endDate={customEndDate}
+                    onRangeChange={handleDateRangeApply}
+                    onCancel={handleDatePickerCancel}
+                  />
+                </PopoverContent>
+              </Popover>
             </div>
-          ) : undefined
-        }
-      />
+            <Button
+              variant='ghost'
+              onClick={handleRefresh}
+              disabled={isVisuallyRefreshing}
+              aria-label='Refresh audit logs'
+            >
+              <RefreshCw animate={isVisuallyRefreshing} className='size-4' />
+            </Button>
+          </>
+        ),
+      }}
+    >
+      {error && !data ? (
+        <SettingsQueryErrorState
+          error={error}
+          fallback='Failed to load audit logs'
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+        />
+      ) : (
+        <ActivityLog
+          entries={allEntries.map(toActivityEntry)}
+          emptyState={
+            isLoading || isWorkspaceScopePending ? undefined : isWorkspaceScopeUnavailable ? (
+              <SettingsEmptyState>
+                Failed to load that workspace. Refresh to try again.
+              </SettingsEmptyState>
+            ) : isWorkspaceScopeUnresolved ? (
+              <SettingsEmptyState>
+                That workspace is not part of this organization.
+              </SettingsEmptyState>
+            ) : debouncedSearch ? (
+              <SettingsEmptyState variant='inline'>No audit logs found</SettingsEmptyState>
+            ) : (
+              <SettingsEmptyState>No audit logs found</SettingsEmptyState>
+            )
+          }
+          footer={
+            <SettingsListPagination
+              hasNextPage={hasNextPage}
+              isFetchingNextPage={isFetchingNextPage}
+              isFetchNextPageError={isFetchNextPageError}
+              error={error}
+              fetchNextPage={fetchNextPage}
+              fallback='Failed to load more audit logs'
+            />
+          }
+        />
+      )}
     </SettingsPanel>
   )
 }

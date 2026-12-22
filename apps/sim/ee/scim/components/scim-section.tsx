@@ -32,10 +32,7 @@ import type {
   ScimCredentialView,
 } from '@/lib/api/contracts/organization-scim'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { SettingRow } from '@/ee/components/setting-row'
@@ -102,9 +99,7 @@ function ActivityList({ organizationId, active, actions }: ActivityListProps) {
   if (isLoading || (entries === undefined && isError)) {
     return (
       <div className='flex flex-col gap-3'>
-        {isLoading ? (
-          <SettingsEmptyState variant='inline'>Loading activity...</SettingsEmptyState>
-        ) : (
+        {isLoading ? null : (
           <SettingsQueryErrorState
             error={error}
             fallback='Failed to load directory activity'

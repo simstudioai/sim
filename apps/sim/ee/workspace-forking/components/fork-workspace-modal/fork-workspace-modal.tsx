@@ -254,7 +254,7 @@ export function ForkWorkspaceModal({
                   )
                 )}
                 {hasDeselection ? (
-                  <div className='flex items-start gap-1.5 text-caption text-[var(--text-secondary)]'>
+                  <div className='flex items-start gap-1.5 text-caption text-[var(--text-muted)]'>
                     <TriangleAlert className='mt-[1px] size-[14px] shrink-0' />
                     <span>References to unselected resources will be cleared in the fork.</span>
                   </div>

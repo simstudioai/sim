@@ -316,7 +316,7 @@ export function SearchSourceSetup({
           </ChipModalField>
         ) : isIntegrationAvailabilityLoading ? (
           <ChipModalField type='custom' title='Sources'>
-            <SettingsEmptyState variant='inline'>Loading sources</SettingsEmptyState>
+            {null}
           </ChipModalField>
         ) : managedSource ? (
           <ChipModalField type='custom' title='Source'>
@@ -345,9 +345,7 @@ export function SearchSourceSetup({
                 }}
                 variant='inline'
               />
-            ) : (
-              <SettingsEmptyState variant='inline'>Loading source setup</SettingsEmptyState>
-            )}
+            ) : null}
           </ChipModalField>
         ) : (
           <>

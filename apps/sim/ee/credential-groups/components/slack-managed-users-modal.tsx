@@ -9,7 +9,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Skeleton,
   toast,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -472,7 +471,7 @@ export function SlackManagedUsersModal({
           {organizationSetup ? (
             checkingSetup ? (
               <ChipModalField type='custom' title='Sim Search app'>
-                <p role='status' className='text-sm text-[var(--text-secondary)]'>
+                <p role='status' className='text-sm text-[var(--text-muted)]'>
                   Checking the installed Slack app…
                 </p>
               </ChipModalField>
@@ -488,7 +487,7 @@ export function SlackManagedUsersModal({
               </ChipModalField>
             ) : sharedAppWithoutBot ? (
               <ChipModalField type='custom' title='Member accounts'>
-                <p className='text-sm text-[var(--text-secondary)]'>
+                <p className='text-sm text-[var(--text-muted)]'>
                   {memberAccountsMessage(
                     previousAppSetup,
                     memberOption && memberOption.status === 'active'
@@ -497,7 +496,7 @@ export function SlackManagedUsersModal({
               </ChipModalField>
             ) : needsApp ? (
               <ChipModalField type='custom' title='Install Sim Search first'>
-                <p className='text-sm text-[var(--text-secondary)]'>
+                <p className='text-sm text-[var(--text-muted)]'>
                   Install the Sim Search app in your Slack workspace to use the bot and connect
                   Slack accounts.
                 </p>
@@ -527,7 +526,7 @@ export function SlackManagedUsersModal({
                   </ChipModalField>
                 )}
                 <ChipModalField type='custom' title='Member accounts'>
-                  <p className='text-sm text-[var(--text-secondary)]'>
+                  <p className='text-sm text-[var(--text-muted)]'>
                     {sharedAppInstalled
                       ? sharedAppNeedsUpdate
                         ? 'Verify member permissions. Members must reconnect if the app or permissions change.'
@@ -542,12 +541,7 @@ export function SlackManagedUsersModal({
                 </ChipModalField>
               </>
             )
-          ) : isLoading ? (
-            <div className='flex flex-col gap-2 px-2'>
-              <Skeleton className='h-4 w-24 rounded' />
-              <Skeleton className='h-[30px] w-full rounded-lg' />
-            </div>
-          ) : noBots ? (
+          ) : isLoading ? null : noBots ? (
             <ChipModalField
               type='custom'
               title='Slack app'

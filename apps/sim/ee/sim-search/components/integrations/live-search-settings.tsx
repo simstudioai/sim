@@ -252,7 +252,7 @@ export function LiveSearchSettings() {
         title='Sources'
         empty={
           !sourcesLoaded
-            ? 'Loading sources'
+            ? undefined
             : search
               ? 'No matching sources'
               : memberAppsListed

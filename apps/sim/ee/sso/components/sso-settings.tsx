@@ -113,7 +113,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
   }
 
   if (billingEnabled && billing.isLoading) {
-    return <SettingsEmptyState variant='inline'>Loading sign-in settings...</SettingsEmptyState>
+    return null
   }
 
   if (billingEnabled && billing.data === undefined && billing.error) {
@@ -155,9 +155,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
       />
 
       <div hidden={tab !== 'sign-in'}>
-        {providers.isLoading ? (
-          <SettingsEmptyState variant='inline'>Loading identity providers...</SettingsEmptyState>
-        ) : providers.data === undefined && providers.error ? (
+        {providers.isLoading ? null : providers.data === undefined && providers.error ? (
           <SettingsQueryErrorState
             error={providers.error}
             fallback='Failed to load single sign-on settings'

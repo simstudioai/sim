@@ -17,11 +17,9 @@ import type {
   CredentialGroupEnrollmentDetail,
 } from '@/lib/api/contracts/credential-groups'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { OrganizationAccountInviteModal } from '@/ee/credential-groups/components/organization-account-invite-modal'
 import { OrganizationPersonConnections } from '@/ee/credential-groups/components/organization-person-connections'
@@ -125,7 +123,6 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
         },
       ]}
     >
-      {people.isPending && <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>}
       {people.error && !people.isFetchNextPageError && (
         <SettingsQueryErrorState
           error={people.error}
@@ -220,21 +217,15 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
               )
             })}
           </SettingsList>
-          {people.hasNextPage && !people.isFetchNextPageError && (
-            <Chip disabled={people.isFetchingNextPage} onClick={() => void people.fetchNextPage()}>
-              {people.isFetchingNextPage ? 'Loading...' : 'Load more'}
-            </Chip>
-          )}
+          <SettingsListPagination
+            hasNextPage={people.hasNextPage}
+            isFetchingNextPage={people.isFetchingNextPage}
+            isFetchNextPageError={people.isFetchNextPageError}
+            error={people.error}
+            fetchNextPage={people.fetchNextPage}
+            fallback='Failed to load more people'
+          />
         </>
-      )}
-      {people.isFetchNextPageError && (
-        <SettingsQueryErrorState
-          error={people.error}
-          fallback='Failed to load more people'
-          isRetrying={people.isFetchingNextPage}
-          onRetry={() => void people.fetchNextPage()}
-          variant='inline'
-        />
       )}
       {inviteOpen && (
         <OrganizationAccountInviteModal

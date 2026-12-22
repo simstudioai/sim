@@ -144,9 +144,7 @@ export function MemberAccess({
           onRetry={() => void access.refetch()}
           variant='inline'
         />
-      ) : !data ? (
-        <SettingsEmptyState variant='inline'>Loading access...</SettingsEmptyState>
-      ) : (
+      ) : !data ? null : (
         <>
           <SettingsSection label='Permission group'>
             <p className='text-sm text-[var(--text-body)]'>
@@ -194,9 +192,7 @@ export function MemberAccess({
               onRetry={() => void personalGrants.refetch()}
               variant='inline'
             />
-          ) : personalGrants.isPending ? (
-            <SettingsEmptyState variant='inline'>Loading personal grants...</SettingsEmptyState>
-          ) : (
+          ) : personalGrants.isPending ? null : (
             otherPersonalGrants.length > 0 && (
               <SettingsList
                 title={`Other personal grants (${otherPersonalGrants.length})`}
@@ -306,9 +302,7 @@ export function ItemHolders({
           onRetry={() => void holders.refetch()}
           variant='inline'
         />
-      ) : !data ? (
-        <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
-      ) : (
+      ) : !data ? null : (
         <>
           <SettingsSection label={`Permission groups (${data.groups.length})`}>
             {data.groups.length === 0 ? (

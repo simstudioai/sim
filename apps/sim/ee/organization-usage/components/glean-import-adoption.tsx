@@ -85,11 +85,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
     )
   }
   if (isSetUp && adoption.isPending) {
-    return (
-      <SettingsSection label='Glean import'>
-        <SettingsEmptyState variant='inline'>Loading the Glean import...</SettingsEmptyState>
-      </SettingsSection>
-    )
+    return <SettingsSection label='Glean import'>{null}</SettingsSection>
   }
   if (!data || (!data.enabled && data.connected + data.imported === 0)) return null
 
@@ -215,9 +211,7 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
         isRetrying={list.isFetching}
         onRetry={() => void list.refetch()}
       />
-    ) : (
-      <SettingsEmptyState variant='inline'>Loading members...</SettingsEmptyState>
-    )
+    ) : null
   }
   const refreshError = list.isError && !list.isFetchNextPageError && (
     <SettingsQueryErrorState

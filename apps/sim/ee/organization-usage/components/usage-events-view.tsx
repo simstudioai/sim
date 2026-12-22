@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip, cn } from '@sim/emcn'
+import { ActivityRow, cn } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
@@ -11,7 +11,9 @@ import {
   type InternalUsageLogSource,
   toBillingUsageLogSource,
 } from '@/lib/billing/usage-sources'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import { useOrganizationUsageEvents } from '@/hooks/queries/organization-usage'
@@ -22,25 +24,6 @@ function eventLabel(event: OrganizationUsageEvent): string {
   return BILLING_USAGE_LOG_SOURCE_LABELS[
     toBillingUsageLogSource(event.source as InternalUsageLogSource)
   ]
-}
-
-function UsageEventRow({ event }: { event: OrganizationUsageEvent }) {
-  return (
-    <div className='flex items-center gap-2.5 rounded-lg p-2 text-left'>
-      <span className='w-[150px] shrink-0 text-caption text-[var(--text-muted)]'>
-        {formatDateTime(new Date(event.createdAt))}
-      </span>
-      <span className='min-w-0 flex-1 truncate text-sm text-[var(--text-body)]'>
-        {eventLabel(event)}
-      </span>
-      <span className='max-w-[180px] min-w-0 shrink truncate text-caption text-[var(--text-muted)]'>
-        {event.description}
-      </span>
-      <span className='w-[92px] shrink-0 text-right text-caption text-[var(--text-muted)] tabular-nums'>
-        {formatApportionedCreditCost(event.credits, event.hasCost)}
-      </span>
-    </div>
-  )
 }
 
 interface UsageEventsViewProps {
@@ -60,12 +43,15 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
   const { window } = useUsageWindow()
   const {
     data,
+    error,
     isLoading,
-    isError,
+    isFetching,
     isPlaceholderData,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
     fetchNextPage,
+    refetch,
   } = useOrganizationUsageEvents(organizationId, window)
 
   const events = data?.pages.flatMap((page) => page.events) ?? []
@@ -75,36 +61,48 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
       back={{ text: 'Insights', icon: ArrowLeft, onSelect: () => router.push(backHref) }}
       title='Usage events'
     >
-      <div
-        className={cn(
-          '-mx-2 flex flex-col gap-y-0.5',
-          isPlaceholderData && 'opacity-50 transition-opacity'
-        )}
-      >
-        {isLoading ? (
-          <SettingsEmptyState variant='inline'>Loading usage...</SettingsEmptyState>
-        ) : isError ? (
-          <SettingsEmptyState variant='inline'>Failed to load usage events</SettingsEmptyState>
-        ) : events.length === 0 ? (
-          <SettingsEmptyState variant='inline'>No usage in this period.</SettingsEmptyState>
-        ) : (
-          <>
+      {isLoading ? null : error && !data ? (
+        <SettingsQueryErrorState
+          error={error}
+          fallback='Failed to load usage events'
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+        />
+      ) : (
+        <div
+          className={cn(
+            'flex flex-col gap-2',
+            isPlaceholderData && 'opacity-50 transition-opacity'
+          )}
+        >
+          <SettingsList title='Events' empty='No usage in this period'>
             {events.map((event) => (
-              <UsageEventRow key={event.id} event={event} />
+              <ActivityRow
+                key={event.id}
+                readOnly
+                density='comfortable'
+                title={eventLabel(event)}
+                detail={[formatDateTime(new Date(event.createdAt)), event.description]
+                  .filter(Boolean)
+                  .join(' · ')}
+                textMetadata={
+                  <span className='tabular-nums'>
+                    {formatApportionedCreditCost(event.credits, event.hasCost)}
+                  </span>
+                }
+              />
             ))}
-            {hasNextPage && (
-              <Chip
-                fullWidth
-                onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-                aria-label='Load more usage events'
-              >
-                {isFetchingNextPage ? 'Loading...' : 'Load more'}
-              </Chip>
-            )}
-          </>
-        )}
-      </div>
+          </SettingsList>
+          <SettingsListPagination
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            isFetchNextPageError={isFetchNextPageError}
+            error={error}
+            fetchNextPage={fetchNextPage}
+            fallback='Failed to load more usage events'
+          />
+        </div>
+      )}
     </SettingsPanel>
   )
 }

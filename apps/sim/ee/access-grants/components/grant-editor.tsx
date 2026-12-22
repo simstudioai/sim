@@ -161,7 +161,7 @@ export function GrantEditor({ organizationId, grantId, ...props }: GrantEditorPr
   if (!grant.data || (workspaceIds.length > 0 && !workspaces.data)) {
     return (
       <SettingsPanel back={back} title='Grant'>
-        <SettingsEmptyState variant='inline'>Loading grant...</SettingsEmptyState>
+        {null}
       </SettingsPanel>
     )
   }
@@ -519,7 +519,7 @@ function GrantForm({
             title={`Items (${planned.length})`}
             empty={
               access.blacklistedProviders.isPending && planned.length > 0
-                ? 'Loading items...'
+                ? undefined
                 : 'No items yet'
             }
             actions={
@@ -665,9 +665,7 @@ function GrantForm({
                 onRetry={() => void grantMembers.refetch()}
                 variant='inline'
               />
-            ) : grant && grantMembers.isPending ? (
-              <SettingsEmptyState variant='inline'>Loading people...</SettingsEmptyState>
-            ) : people.length === 0 ? (
+            ) : grant && grantMembers.isPending ? null : people.length === 0 ? (
               <SettingsEmptyState variant='inline'>
                 {peopleSearch ? `No people matching "${peopleSearch}"` : 'No people yet'}
               </SettingsEmptyState>

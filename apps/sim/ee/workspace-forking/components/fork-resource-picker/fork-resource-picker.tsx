@@ -94,9 +94,7 @@ export function ResourceKindRow({
                   htmlFor={itemId}
                   className={cn(
                     'flex min-w-0 items-center gap-2 rounded-md py-0.5 text-sm text-[var(--text-body)]',
-                    disabled
-                      ? 'cursor-not-allowed opacity-60'
-                      : 'cursor-pointer hover:text-[var(--text-primary)]'
+                    disabled ? 'cursor-not-allowed' : 'cursor-pointer'
                   )}
                 >
                   <Checkbox

@@ -577,9 +577,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
           </SettingRow>
 
           <SettingRow label='Inputs'>
-            {deployed.isLoading ? (
-              <p className='text-caption text-[var(--text-muted)]'>Loading workflow…</p>
-            ) : visibleInputs.length === 0 ? (
+            {deployed.isLoading ? null : visibleInputs.length === 0 ? (
               <p className='text-caption text-[var(--text-muted)]'>
                 This workflow’s Start block has no inputs.
               </p>
@@ -605,7 +603,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                         }}
                       >
                         <div className='flex min-w-0 flex-1 items-center gap-2'>
-                          <span className='block truncate text-sm text-[var(--text-tertiary)]'>
+                          <span className='block truncate text-sm text-[var(--text-muted)]'>
                             {i.name}
                           </span>
                           <Badge>{i.type}</Badge>

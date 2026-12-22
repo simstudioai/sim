@@ -118,7 +118,7 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
         title='Data drains'
         empty={
           isPending
-            ? 'Loading data drains...'
+            ? undefined
             : query
               ? `No drains found matching "${searchTerm}"`
               : 'No data drains yet'
