@@ -76,7 +76,7 @@ vi.mock('@/lib/permissions/super-user', () => ({ isPlatformAdmin: hoisted.isPlat
 vi.mock('@/lib/workflows/custom-blocks/operations', () => customBlockOperationsMock)
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
-vi.mock('@/ee/workspace-forking/lib/lineage/authz', () => workspaceForkingAuthzMock)
+vi.mock('@/lib/workspace-forking/authz', () => workspaceForkingAuthzMock)
 
 import { authorizeWorkspaceSettingsSection } from '@/lib/settings/application/workspace-section-access'
 

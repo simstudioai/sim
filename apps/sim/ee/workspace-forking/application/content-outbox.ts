@@ -10,8 +10,8 @@ import {
   withOutboxHandlerTimeout,
 } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
+import { FORK_CONTENT_COPY_EVENT } from '@/lib/workspace-forking/application/content-outbox-event'
 import type { WorkspaceOperationReport } from '@/lib/workspaces/operations/receipts'
-import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/content-outbox-event'
 import {
   type ForkContentCopyPayload,
   runForkContentCopy,

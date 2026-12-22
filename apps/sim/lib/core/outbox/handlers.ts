@@ -71,7 +71,6 @@ import {
   PROJECT_FILE_PREFIX_CLEANUP_EVENT,
   PROJECT_STORAGE_RECONCILE_EVENT,
 } from '@/lib/projects/files/outbox-events'
-import { SLACK_SEARCH_TURN_EVENT } from '@/lib/slack-search/turn-event'
 import {
   WORKSPACE_FILE_LIVE_DOC_OUTBOX_EVENT,
   WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT,
@@ -81,6 +80,7 @@ import {
   ACCOUNT_WORKSPACE_STORAGE_SWEEP_EVENT,
 } from '@/lib/users/storage-sweep-events'
 import { WORKFLOW_DEPLOYMENT_OUTBOX_EVENTS } from '@/lib/workflows/deployment-outbox-events'
+import { FORK_CONTENT_COPY_EVENT } from '@/lib/workspace-forking/application/content-outbox-event'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import {
   MEMBER_WORKSPACE_BACKFILL_EVENT,
@@ -102,7 +102,7 @@ import {
 } from '@/lib/access-requests/notification-events'
 import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/lib/data-drains/failure-notice-event'
 import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/lib/scim/projection/events'
-import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/content-outbox-event'
+import { SLACK_SEARCH_TURN_EVENT } from '@/lib/slack-search/turn-event'
 
 /**
  * Every handler module the outbox processor serves, with the event types its handler map

@@ -1,6 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { SettingsSection } from '@/app/workspace/[workspaceId]/settings/navigation'
-import { forkLineageQueryOptions } from '@/ee/workspace-forking/hooks/workspace-fork'
 import { apiKeysQueryOptions } from '@/hooks/queries/api-key-list'
 import { customToolsQueryOptions } from '@/hooks/queries/custom-tools'
 import {
@@ -71,8 +70,14 @@ const SETTINGS_QUERY_WARMERS: Partial<
       workspaceCredentialListQueryOptions(workspaceId, 'env_workspace')
     )
   },
-  forks: (queryClient, { workspaceId }) =>
-    prefetchQueryOnIntent(queryClient, forkLineageQueryOptions(workspaceId)),
+  // Loaded on demand: the section is listed only where forking is available.
+  forks: (queryClient, { workspaceId }) => {
+    import('@/ee/workspace-forking/hooks/workspace-fork')
+      .then(({ forkLineageQueryOptions }) =>
+        prefetchQueryOnIntent(queryClient, forkLineageQueryOptions(workspaceId))
+      )
+      .catch(() => {})
+  },
   teammates: (queryClient, { workspaceId }) =>
     prefetchQueryOnIntent(queryClient, pendingInvitationsQueryOptions(workspaceId)),
   apikeys: (queryClient, { workspaceId }) =>

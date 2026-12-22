@@ -5,13 +5,13 @@ import {
   internalOrchestrationErrorPolicy,
 } from '@/lib/api/server/routes'
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
+import { ForkError } from '@/lib/workspace-forking/authz'
 import { WorkspaceOperationConflict } from '@/lib/workspaces/operations/receipts'
 import {
   v2CaughtOrchestrationError,
   v2Error,
   v2ErrorForOrchestration,
 } from '@/app/api/v2/lib/response'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
 
 export const v2ForkErrorPolicy = createV2ResourceConcealmentPolicy({
   notFoundMessage: 'Workspace not found',

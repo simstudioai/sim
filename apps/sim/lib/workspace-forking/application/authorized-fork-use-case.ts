@@ -18,9 +18,9 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { assertForkingEnabled } from '@/lib/workspace-forking/authz'
+import type { ForkEdge } from '@/lib/workspace-forking/edge'
 import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
-import { assertForkingEnabled } from '@/ee/workspace-forking/lib/lineage/authz'
-import { type ForkEdge, resolveForkEdge } from '@/ee/workspace-forking/lib/lineage/lineage'
 
 export interface ForkApplicationContext extends WorkspaceAuthorizationContext {
   userId: string
@@ -81,6 +81,8 @@ export function defineForkUseCase<
       if (definition.edge) {
         if (!input.otherWorkspaceId)
           throw new OrchestrationError('validation', 'otherWorkspaceId is required')
+        // Enterprise lineage loads only past the forking gate above.
+        const { resolveForkEdge } = await import('@/ee/workspace-forking/lib/lineage/lineage')
         const edge = await resolveForkEdge(context.workspaceId, input.otherWorkspaceId)
         if (!edge)
           throw new OrchestrationError('validation', 'These workspaces are not a direct fork edge')

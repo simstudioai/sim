@@ -30,12 +30,12 @@ import { ForkActivityPanel } from '@/ee/workspace-forking/components/fork-activi
 import { ForkSyncDefaultToggle } from '@/ee/workspace-forking/components/fork-sync-default-toggle/fork-sync-default-toggle'
 import { ForkSyncedWorkflows } from '@/ee/workspace-forking/components/fork-synced-workflows/fork-synced-workflows'
 import { ForkWorkspaceModal } from '@/ee/workspace-forking/components/fork-workspace-modal/fork-workspace-modal'
-import { useForkingAvailability } from '@/ee/workspace-forking/hooks/use-forking-available'
 import {
   useForkLineage,
   useRollbackFork,
   useUnlinkFork,
 } from '@/ee/workspace-forking/hooks/workspace-fork'
+import { useForkingAvailability } from '@/hooks/queries/use-forking-available'
 import { useWorkspaceCreationPolicy, useWorkspacesQuery } from '@/hooks/queries/workspace'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'

@@ -3,7 +3,7 @@ import {
   type ForkContentRefMaps,
   rewriteForkContentRefs,
   rewriteForkResourceUrls,
-} from '@/ee/workspace-forking/lib/remap/remap-content-refs'
+} from '@/lib/workspace-forking/remap-content-refs'
 
 const SRC_KEY = 'workspace/SRC/1700000000000-deadbeef-photo.png'
 const DST_KEY = 'workspace/DST/1700000000001-cafebabe-photo.png'

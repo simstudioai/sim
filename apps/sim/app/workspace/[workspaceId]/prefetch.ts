@@ -9,14 +9,14 @@ import { getWorkspaceHostContextForViewer } from '@/lib/workspaces/host-context'
 import { seedWorkspaceList } from '@/lib/workspaces/seed-workspace-list'
 import { prefetchResourceFolders } from '@/app/workspace/[workspaceId]/lib/prefetch-resource-folders'
 import {
-  FORK_AVAILABILITY_STALE_TIME,
-  forkAvailabilityKeys,
-} from '@/ee/workspace-forking/hooks/use-forking-available'
-import {
   mapChat,
   MOTHERSHIP_CHAT_LIST_STALE_TIME,
   mothershipChatKeys,
 } from '@/hooks/queries/mothership-chats'
+import {
+  FORK_AVAILABILITY_STALE_TIME,
+  forkAvailabilityKeys,
+} from '@/hooks/queries/use-forking-available'
 import { workflowKeys } from '@/hooks/queries/utils/workflow-keys'
 import { mapWorkflow, WORKFLOW_LIST_STALE_TIME } from '@/hooks/queries/utils/workflow-list-query'
 import {
@@ -126,7 +126,7 @@ export async function prefetchWorkspaceForkAvailability(
     queryKey: forkAvailabilityKeys.detail(workspaceId),
     queryFn: async () => {
       const { getWorkspaceForkAvailability } =
-        await import('@/ee/workspace-forking/application/discovery')
+        await import('@/lib/workspace-forking/application/availability')
       return getWorkspaceForkAvailability.execute({ principal, input: { workspaceId } })
     },
     staleTime: FORK_AVAILABILITY_STALE_TIME,
