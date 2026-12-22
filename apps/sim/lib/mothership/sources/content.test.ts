@@ -36,6 +36,8 @@ describe('withoutSecrets', () => {
     'primary_keyboard=1',
     '{"key": "ENG-1"}',
     'https://example.com:8080/path',
+    'Never log bearer tokens/credentials',
+    'the bearer responsibilities',
   ])('leaves %s as it is', (text) => {
     expect(withoutSecrets(text)).toBe(text)
   })
