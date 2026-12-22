@@ -84,7 +84,7 @@ async function send<T = unknown>(
 }
 
 /** Told where the agent points and when it types, before the page gets its input or script. */
-export interface AgentInputObserver {
+interface AgentInputObserver {
   pointer: (contents: WebContents, x: number, y: number, press: boolean) => void
   typing: (contents: WebContents) => void
 }

@@ -224,6 +224,34 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
         (node.placeholder?.length ?? 0) > 256 ||
         node.actions.length > 16
     ) || allWindows.some((window) => window.title.length > 256)
+  /**
+   * What a change list and a whole tree both end with: whether anything was left out, the
+   * image, and what the model now knows.
+   */
+  const finish = (sentCount: number, knownRows: Map<string, string>, changesSinceFull: number) => ({
+    truncated:
+      state.truncated ||
+      sentCount < shown.length ||
+      windows.length < allWindows.length ||
+      clipped ||
+      screenshotOmitted,
+    ...(image
+      ? {
+          observations: [
+            { name: 'Computer screenshot', mediaType: image.mimeType, data: image.base64 },
+          ],
+        }
+      : {}),
+    known: {
+      snapshotId: state.snapshotId,
+      bundleId: state.bundleId,
+      windowId: state.windowId,
+      windowIds: allWindows.map((window) => window.windowId),
+      rows: knownRows,
+      allRows: rows,
+      changesSinceFull,
+    },
+  })
   const changes = base && changesSince(base, result, shown, rows)
   if (changes) {
     /** Rows the model holds after this list; a parent it has never been sent is left out of a row. */
@@ -252,31 +280,7 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
       const known = new Map(base.rows)
       for (const id of changes.removed) known.delete(id)
       for (const [id, row] of listed) known.set(id, row)
-      return {
-        ...changed,
-        truncated:
-          state.truncated ||
-          sent.size < shown.length ||
-          windows.length < allWindows.length ||
-          clipped ||
-          screenshotOmitted,
-        ...(image
-          ? {
-              observations: [
-                { name: 'Computer screenshot', mediaType: image.mimeType, data: image.base64 },
-              ],
-            }
-          : {}),
-        known: {
-          snapshotId: state.snapshotId,
-          bundleId: state.bundleId,
-          windowId: state.windowId,
-          windowIds: allWindows.map((window) => window.windowId),
-          rows: known,
-          allRows: rows,
-          changesSinceFull: base.changesSinceFull + 1,
-        },
-      }
+      return { ...changed, ...finish(sent.size, known, base.changesSinceFull + 1) }
     }
   }
   const priority = (node: SnapshotNode) => {
@@ -344,26 +348,10 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
       .map((node) => nodeRow(node, shownParent.get(node.elementId), state.windowId, selected))
       .join('\n'),
     omittedNodeCount: shown.length - selected.size,
-    truncated:
-      state.truncated ||
-      selected.size < shown.length ||
-      windows.length < allWindows.length ||
-      clipped ||
-      screenshotOmitted,
-    ...(image
-      ? {
-          observations: [
-            { name: 'Computer screenshot', mediaType: image.mimeType, data: image.base64 },
-          ],
-        }
-      : {}),
-    known: {
-      snapshotId: state.snapshotId,
-      bundleId: state.bundleId,
-      windowId: state.windowId,
-      windowIds: allWindows.map((window) => window.windowId),
-      /** Exactly the rows sent, so a parent link left out here is sent once that parent shows. */
-      rows: new Map(
+    // Exactly the rows sent, so a parent link left out here is sent once that parent shows.
+    ...finish(
+      selected.size,
+      new Map(
         shown
           .filter((node) => selected.has(node.elementId))
           .map((node) => [
@@ -371,9 +359,8 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
             nodeRow(node, shownParent.get(node.elementId), state.windowId, selected),
           ])
       ),
-      allRows: rows,
-      changesSinceFull: 0,
-    },
+      0
+    ),
   }
 }
 

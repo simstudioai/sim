@@ -108,7 +108,6 @@ import AppKit
         return 3.9 / rate
     }
 
-
     private func dip(after delay: CFTimeInterval) {
         let begin = mark.convertTime(CACurrentMediaTime(), from: nil) + delay
         let dip = CAKeyframeAnimation(keyPath: "transform.scale")
