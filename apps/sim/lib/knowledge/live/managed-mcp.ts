@@ -103,7 +103,7 @@ export async function createManagedSearchMcpClient(
         'mcp_schema_incompatible'
       )
   }
-  let checking: Promise<void> | undefined
+  let checking: ReturnType<typeof loadCurrent> | undefined
   const check = () => {
     const current = loadCurrent()
     checking = current

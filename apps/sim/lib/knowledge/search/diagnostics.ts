@@ -449,6 +449,8 @@ const TIMEOUT_CODES = new Set([
 ])
 
 function failureReason(error: unknown, record: Record<string, unknown>): string {
+  /** A provider error reports its own timeout by status, whatever default code it carries. */
+  if (record.status === 'timeout') return 'timeout'
   const coded = FAILURE_REASONS.find((candidate) => candidate === record.diagnosticCode)
   if (coded) return coded
   if (error instanceof OrchestrationError) return error.code

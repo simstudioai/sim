@@ -561,12 +561,12 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
             ? tokenUser
             : project
       )
-      const operations = [
-        (current: Awaited<ReturnType<typeof session>>) => current.read(issue),
-        (current: Awaited<ReturnType<typeof session>>) => current.verify(file),
-        (current: Awaited<ReturnType<typeof session>>) =>
-          current.search({ query: 'atlas', limit: 10, scopes: [] }),
-        (current: Awaited<ReturnType<typeof session>>) =>
+      type Session = Awaited<ReturnType<typeof session>>
+      const operations: Array<(current: Session) => Promise<unknown>> = [
+        (current) => current.read(issue),
+        (current) => current.verify(file),
+        (current) => current.search({ query: 'atlas', limit: 10, scopes: [] }),
+        (current) =>
           current.activity({
             start: '2026-11-01T00:00:00.000Z',
             end: '2026-11-03T00:00:00.000Z',

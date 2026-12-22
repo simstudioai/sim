@@ -303,6 +303,7 @@ describe('search pipeline diagnostics', () => {
         cause: Object.assign(new Error('private'), { code: 'UND_ERR_HEADERS_TIMEOUT' }),
       }),
       new NativeRefusal('group_moved', 'private refusal text'),
+      new NativeSearchError('timeout', 'private provider timeout text'),
     ]
     for (const error of failures)
       await expect(
@@ -318,6 +319,7 @@ describe('search pipeline diagnostics', () => {
       { reason: 'timeout', code: 'ETIMEDOUT' },
       { reason: 'timeout', causeCode: 'UND_ERR_HEADERS_TIMEOUT' },
       { reason: 'provider_validation', refusal: 'group_moved' },
+      { reason: 'timeout' },
     ])
     expect(JSON.stringify(logs.info.mock.calls)).not.toContain('private')
   })
