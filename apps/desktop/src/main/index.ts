@@ -52,7 +52,7 @@ import {
 import {
   canReportPanelBounds,
   capturePanelSnapshot as captureBrowserAgentPanelSnapshot,
-  getActivePanelScopeId,
+  isPanelHeld as isBrowserPanelHeld,
   setPanelBounds as setBrowserAgentPanelBounds,
   setPanelOccluded as setBrowserAgentPanelOccluded,
 } from '@/main/browser-agent/panel'
@@ -1340,13 +1340,19 @@ function main(): void {
           if (bounds !== null && isBrowserScopeSuspended(scopeId)) return false
           // A window may have become focused without its chat changing, so no
           // renderer activation effect reran. Its live bounds lease is the
-          // authoritative signal to move the singleton compositor now.
-          if (bounds !== null && focusedAppWindow() === win) {
+          // authoritative signal to move the singleton compositor now. A
+          // background window may take it too while no window holds it, so a
+          // second window that opened a chat without a browser does not leave
+          // this one blank. Once one window holds it the others are refused,
+          // so background windows cannot pass it back and forth.
+          const focused = focusedAppWindow() === win
+          if (bounds !== null && (focused || !isBrowserPanelHeld())) {
             activateAgentBrowserScope(scopeId)
           }
           if (bounds !== null && !canReportPanelBounds(win, focusedAppWindow(), scopeId)) {
-            // A focused window always takes the browser, so only a background one is displaced.
-            return focusedAppWindow() !== win && getActivePanelScopeId() !== null
+            // Another window holds the browser. A focused window always takes
+            // it, so only a background one is told it is displaced.
+            return !focused
           }
           setBrowserAgentPanelBounds(bounds, win, anchor, scopeId)
           return false

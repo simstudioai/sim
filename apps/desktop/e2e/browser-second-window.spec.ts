@@ -6,7 +6,8 @@ import { serveSignedIn } from './session-fixture'
 /**
  * The desktop app has one native browser page for all its windows. When a second window opens or
  * switches to another chat, the browser moves there, and the first window must say so rather than
- * leave its panel blank. Focusing the first window, as clicking it does, takes the browser back.
+ * leave its panel blank. Focusing the first window, as clicking it does, takes the browser back, and
+ * so does no other window showing it any more.
  */
 
 const FIXTURE = fileURLToPath(
@@ -150,9 +151,10 @@ test('a window whose browser moved to another window says so and takes it back o
       await expect(standIn(first)).toBeVisible()
     })
 
-    await test.step('focusing the first window brings its page back again', async () => {
-      await focusWindow(app, firstId)
-      await expect.poll(() => nativePageVisibleIn(app, firstId)).toBe(true)
+    await test.step('once no window shows the browser, the first window takes its page back', async () => {
+      // A page without a browser panel: the second window's lease on the browser lapses.
+      await second.goto(`${server.origin}/page`)
+      await expect.poll(() => nativePageVisibleIn(app, firstId), { timeout: 15_000 }).toBe(true)
       await expect(standIn(first)).toHaveCount(0)
       expect(pageErrors).toEqual([])
     })
