@@ -728,7 +728,7 @@ describe('refreshing documents', () => {
       .flatMap(({ items }) => items)
       .filter((item) => item.action === 'save' && item.content === 'Version 2')
     expect(firstSave).toMatchObject({
-      access: remaining.map(({ token }) => token),
+      access: remaining.map(({ token }) => token).sort(),
     })
     expect(memory.readableBy(...remaining.map(({ token }) => token))).toEqual({
       '7': 'Version 2',
