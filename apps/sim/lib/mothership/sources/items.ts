@@ -359,36 +359,52 @@ export async function dropObservations(
   return dropped.length
 }
 
-/** The sources that have something due. */
-export async function listDueSources(limit?: number): Promise<SourceScope[]> {
-  /** Steps from one source to the next through the index, however long each one's queue is. */
+/**
+ * Steps from one source to the next through the due index, however long each one's queue is, with
+ * when the oldest of its items is due.
+ */
+function eachSource(): SQL {
   const next = (after: SQL) => sql`(
-    SELECT organization_id, provider, tenant FROM ${item}
+    SELECT organization_id, provider, tenant, refresh_at FROM ${item}
     WHERE refresh_at IS NOT NULL ${after}
-    ORDER BY organization_id, provider, tenant LIMIT 1
+    ORDER BY organization_id, provider, tenant, refresh_at LIMIT 1
   )`
+  return sql`WITH RECURSIVE source AS (
+    ${next(sql``)}
+    UNION ALL
+    SELECT following.* FROM source, LATERAL ${next(
+      sql`AND (organization_id, provider, tenant) > (source.organization_id, source.provider, source.tenant)`
+    )} AS following
+  )`
+}
+
+/**
+ * The sources that have something due, the one whose oldest due item has waited longest first: one
+ * that is worked on moves on through its queue, so however many keep work due, no source is left
+ * out of every run.
+ */
+export async function listDueSources(limit?: number): Promise<SourceScope[]> {
   const rows = await db.execute<{
     organization_id: string
     provider: string
     tenant: string
-  }>(sql`
-    WITH RECURSIVE source AS (
-      ${next(sql``)}
-      UNION ALL
-      SELECT following.* FROM source, LATERAL ${next(
-        sql`AND (organization_id, provider, tenant) > (source.organization_id, source.provider, source.tenant)`
-      )} AS following
-    )
-    SELECT * FROM source WHERE EXISTS (
-      SELECT 1 FROM ${item}
-      WHERE ${item.organizationId} = source.organization_id AND ${item.provider} = source.provider
-        AND ${item.tenant} = source.tenant AND ${item.refreshAt} <= ${timeOf(new Date())}
-    ) ${limit ? sql`LIMIT ${limit}` : sql``}`)
+  }>(sql`${eachSource()}
+    SELECT organization_id, provider, tenant FROM source
+    WHERE refresh_at <= ${timeOf(new Date())}
+    ORDER BY refresh_at, random()
+    ${limit ? sql`LIMIT ${limit}` : sql``}`)
   return [...rows].map(({ organization_id, provider, tenant }) => ({
     organizationId: organization_id,
     provider,
     tenant,
   }))
+}
+
+/** Whether any source has something due, which stops at the first one found. */
+export async function hasDueSource(): Promise<boolean> {
+  const rows = await db.execute(sql`${eachSource()}
+    SELECT 1 FROM source WHERE refresh_at <= ${timeOf(new Date())} LIMIT 1`)
+  return [...rows].length > 0
 }
 
 /**

@@ -5,7 +5,7 @@ import { dispatchBackgroundTask } from '@/lib/core/async-jobs/background-task'
 import { listDueAccounts, syncAccountAccess } from '@/lib/mothership/sources/access-sync'
 import { bindEligibleAccounts, sweepAccounts } from '@/lib/mothership/sources/accounts'
 import { refreshDueItems } from '@/lib/mothership/sources/item-refresh'
-import { listDueSources } from '@/lib/mothership/sources/items'
+import { hasDueSource } from '@/lib/mothership/sources/items'
 import type { assistantAccessSyncTask } from '@/background/assistant-access-sync'
 import type { assistantNodeRefreshTask } from '@/background/assistant-node-refresh'
 
@@ -124,7 +124,7 @@ export async function sweepAccessSyncs(): Promise<{
 
 /** Starts one more refresh worker when something is due. */
 export async function sweepNodeRefreshes(): Promise<{ started: boolean }> {
-  if (!(await listDueSources(1)).length) return { started: false }
+  if (!(await hasDueSource())) return { started: false }
   const minute = Math.floor(Date.now() / 60_000)
   await dispatchBackgroundTask<typeof assistantNodeRefreshTask>(
     NODE_REFRESH_TASK_ID,

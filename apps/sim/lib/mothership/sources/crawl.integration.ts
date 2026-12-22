@@ -1964,6 +1964,29 @@ it('does nothing for an organization that has the feature off', async () => {
   expect(await items(organizationId)).toEqual({})
 })
 
+it('lists the sources that have waited longest first, however many come before them and stay due', async () => {
+  const dueAt = (minutes: number) => new Date(Date.now() - minutes * 60_000)
+  await db.insert(assistantSourceItem).values(
+    [
+      ['T1', 1],
+      ['T2', 1],
+      ['T3', 60],
+    ].map(([tenant, minutes]) => ({
+      id: generateId(),
+      organizationId,
+      provider: 'slack',
+      tenant: String(tenant),
+      type: 'channel',
+      externalId: `C-${tenant}`,
+      name: `#${tenant}`,
+      version: '1',
+      isDocument: false,
+      refreshAt: dueAt(Number(minutes)),
+    }))
+  )
+  expect((await listDueSources(2)).map(({ tenant }) => tenant)[0]).toBe('T3')
+})
+
 it('puts off what was due when the feature is turned off, so no worker starts for it each minute', async () => {
   const ada = await addSlack()
   slack.add({ id: 'C1', name: 'general' })
