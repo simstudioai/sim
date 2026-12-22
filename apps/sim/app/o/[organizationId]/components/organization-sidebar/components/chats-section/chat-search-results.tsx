@@ -11,7 +11,10 @@ import { useOrganizationChatSearch } from '@/hooks/queries/mothership-chats'
 const STATUS_ROW_CLASS = 'flex h-[30px] items-center px-2 text-[var(--text-muted)] text-small'
 
 /** Where a match opens: Assistant chats in Search, the rest in Chat, as the chat list links them. */
-function chatSearchHref(organizationId: string, match: Pick<ChatSearchMatch, 'id' | 'mode'>) {
+export function chatSearchHref(
+  organizationId: string,
+  match: Pick<ChatSearchMatch, 'id' | 'mode'>
+) {
   return match.mode === 'assistant'
     ? organizationRoutes(organizationId).searchChat(match.id)
     : organizationRoutes(organizationId).chat(match.id)
@@ -22,7 +25,7 @@ interface SnippetProps {
 }
 
 /** The snippet as text, its matched words drawn in the body color against muted surroundings. */
-function Snippet({ snippet }: SnippetProps) {
+export function ChatSearchSnippet({ snippet }: SnippetProps) {
   const parts: ReactNode[] = []
   let at = 0
   for (const [start, end] of snippet.highlights) {
@@ -55,6 +58,15 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>, onFocusInput: () => voi
   else rows[event.key === 'ArrowDown' ? Math.min(index + 1, rows.length - 1) : index - 1]?.focus()
 }
 
+export function useChatMatches(organizationId: string, query: string) {
+  const search = useOrganizationChatSearch(organizationId, query)
+  const top = search.data?.pages[0]?.topMatches ?? []
+  const topIds = new Set(top.map((chat) => chat.id))
+  const recent =
+    search.data?.pages.flatMap((page) => page.chats.filter((chat) => !topIds.has(chat.id))) ?? []
+  return { search, top, recent }
+}
+
 interface ChatSearchResultsProps {
   organizationId: string
   query: string
@@ -68,11 +80,7 @@ export function ChatSearchResults({
   pathname,
   onFocusInput,
 }: ChatSearchResultsProps) {
-  const search = useOrganizationChatSearch(organizationId, query)
-  const top = search.data?.pages[0]?.topMatches ?? []
-  const topIds = new Set(top.map((chat) => chat.id))
-  const recent =
-    search.data?.pages.flatMap((page) => page.chats.filter((chat) => !topIds.has(chat.id))) ?? []
+  const { search, top, recent } = useChatMatches(organizationId, query)
   const hasMatches = top.length > 0 || recent.length > 0
 
   if (search.isError && !hasMatches) {
@@ -99,7 +107,7 @@ export function ChatSearchResults({
         )}
       >
         <OverflowText label={match.title ?? 'New chat'} className='text-[var(--text-body)]' />
-        {match.snippet && <Snippet snippet={match.snippet} />}
+        {match.snippet && <ChatSearchSnippet snippet={match.snippet} />}
       </ChatNavigationLink>
     )
   }

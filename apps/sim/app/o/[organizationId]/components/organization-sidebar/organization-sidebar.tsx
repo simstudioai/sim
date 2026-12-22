@@ -17,6 +17,7 @@ import {
 } from '@/app/o/[organizationId]/components/organization-sidebar/components'
 import { useOrganizationChats } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { buildOrganizationNavItems } from '@/app/o/[organizationId]/components/organization-sidebar/navigation'
+import { OrganizationSearchResults } from '@/app/o/[organizationId]/components/organization-sidebar/organization-search-results'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { OrganizationSettingsSidebar } from '@/app/o/[organizationId]/settings/organization-settings-sidebar'
 import { useSidebarChrome } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
@@ -40,6 +41,7 @@ import { isSidebarBackgroundClick } from '@/app/workspace/[workspaceId]/w/compon
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { usePostHog } from '@/hooks/use-posthog'
 import { useFolderStore } from '@/stores/folders/store'
+import { useSearchModalStore } from '@/stores/modals/search/store'
 
 const logger = createLogger('OrganizationSidebar')
 
@@ -108,6 +110,8 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   })
 
   const isMac = isMacPlatform()
+  const isSearchOpen = useSearchModalStore((state) => state.isOpen)
+  const canSearchChats = mothershipAvailable && (canBuild || searchAccess.memberScoped)
   const canUseHome = mothershipAvailable && canBuild
   const navItems = buildOrganizationNavItems(organization.id, {
     searchAvailable: searchAccess.memberScoped,
@@ -176,6 +180,13 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
 
   useRegisterGlobalCommands(() =>
     createCommands([
+      {
+        id: 'open-search',
+        handler: () => {
+          const modal = useSearchModalStore.getState()
+          modal.setOpen(!modal.isOpen)
+        },
+      },
       {
         id: 'toggle-sidebar',
         handler: () => {
@@ -297,7 +308,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                     isCollapsed={isCollapsed}
                     pathname={pathname}
                   />
-                  {mothershipAvailable && (canBuild || searchAccess.memberScoped) && (
+                  {canSearchChats && (
                     <OrganizationChats
                       key={organization.id}
                       organizationId={organization.id}
@@ -329,6 +340,14 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
         </div>
       </aside>
 
+      {isSearchOpen && (
+        <OrganizationSearchResults
+          key={organization.id}
+          organizationId={organization.id}
+          pages={navItems}
+          canSearchChats={canSearchChats}
+        />
+      )}
       <HelpModal open={isHelpModalOpen} onOpenChange={setIsHelpModalOpen} />
 
       {/* Not on the peek card: the resize hook writes an inline `--sidebar-width` that

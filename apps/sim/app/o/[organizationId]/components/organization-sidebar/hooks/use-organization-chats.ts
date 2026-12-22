@@ -13,8 +13,8 @@ export interface OrganizationChat {
 }
 
 /** Lists only the current member's private organization conversations. */
-export function useOrganizationChats(organizationId: string) {
-  const query = useOrganizationMothershipChats(organizationId)
+export function useOrganizationChats(organizationId: string, enabled = true) {
+  const query = useOrganizationMothershipChats(organizationId, 'active', { enabled })
   const chats: OrganizationChat[] = (query.data ?? []).map((chat) => ({
     id: chat.id,
     name: chat.name,
