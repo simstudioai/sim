@@ -16,9 +16,9 @@ interface OrganizationLandingProps {
 
 /**
  * Home's one frame, for every mode and for Search results: the top bar, then the header over a
- * full-width composer, top-aligned in the page column. The top bar's height comes out of the
- * page's top padding, so the greeting sits where workspace Home's does, level with the sidebar's
- * first row.
+ * full-width composer, top-aligned in the page column. The greeting sits 12px under the top bar,
+ * or 68px down without one, where workspace Home's does. On desktop the greeting insets 8px from
+ * the composer's edge, the same inset as every row's label below it.
  */
 export function OrganizationLanding({
   heading,
@@ -32,9 +32,8 @@ export function OrganizationLanding({
       {header && <div className={RESOURCE_HEADER_CLASSES.content}>{header}</div>}
       <div
         className={cn(
-          'min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-3 pt-14 pb-8 md:px-page-inline md:py-page-block',
-          header &&
-            'pt-[calc(3.5rem-var(--resource-header-controls-height))] md:pt-[calc(var(--spacing-page-block)-var(--resource-header-controls-height))]'
+          'min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-4 pb-8 md:px-page-inline md:pb-page-block',
+          header ? 'pt-3' : 'pt-14 md:pt-17'
         )}
       >
         <div className='mx-auto flex w-full max-w-page flex-col'>

@@ -102,7 +102,7 @@ export function HomeWidgets({ choices }: HomeWidgetsProps) {
   const shown = choices.available.filter((widget) => !choices.isHidden(widget))
   if (shown.length === 0) return null
   return (
-    <div className='-mx-2 mt-8 grid grid-cols-1 items-start gap-8 md:grid-cols-2'>
+    <div className='mt-8 grid grid-cols-1 items-start gap-8 md:grid-cols-2'>
       {shown.includes('Activity') && <ActivityWidget organizationId={organization.id} />}
     </div>
   )

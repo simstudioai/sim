@@ -92,7 +92,7 @@ export function HomeRecents() {
     void setParams({ mode: 'search', q: query }, { history: 'push' })
   }
   return (
-    <div className='-mx-2 mt-8'>
+    <div className='mt-8'>
       <Section
         label='Recents'
         size='default'

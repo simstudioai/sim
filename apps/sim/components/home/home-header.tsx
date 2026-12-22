@@ -29,13 +29,15 @@ export function HomeHeader({ heading, firstName, action }: HomeHeaderProps) {
   const greeting = hydrated ? greetingAt(new Date().getHours()) : ''
   const title = heading ?? (greeting && firstName ? `${greeting}, ${firstName}` : greeting)
   return (
-    <header className='-mr-2 mb-8 flex items-start justify-between gap-2'>
-      <div className='flex min-w-0 flex-col gap-0.5'>
+    <header className='mb-7 flex items-start justify-between gap-2 md:px-2'>
+      <div className='flex min-w-0 flex-col'>
         <h1 className='min-h-8 text-2xl font-medium tracking-[-0.02em] text-[var(--text-primary)]'>
           {title}
         </h1>
         {heading === undefined && (
-          <p className='text-sm text-pretty text-[var(--text-muted)]'>{HOME_DESCRIPTION}</p>
+          <p className='text-sm leading-5.5 text-pretty text-[var(--text-muted)]'>
+            {HOME_DESCRIPTION}
+          </p>
         )}
       </div>
       {action && <div className='flex shrink-0 items-center'>{action}</div>}

@@ -24,7 +24,7 @@ export function HomeSection({
   children,
 }: HomeSectionProps) {
   return (
-    <div className='group/suggested -mx-2 mt-8'>
+    <div className='group/suggested mt-8'>
       <button
         type='button'
         onClick={onToggle}

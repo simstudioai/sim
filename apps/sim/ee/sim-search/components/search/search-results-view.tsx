@@ -39,7 +39,7 @@ export function SearchResultsView({
       <OrganizationLanding firstName={firstName} header={header}>
         {composer}
         {query.trim() ? (
-          <div className='-mx-2 mt-4'>
+          <div className='mt-4'>
             <KnowledgeSearchResults
               scope={{ kind: 'organization', organizationId: organization.id }}
               query={query}
