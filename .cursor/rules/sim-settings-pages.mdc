@@ -68,7 +68,7 @@ return (
   not `Add Override`). A disabled action that needs to explain itself sets
   `tooltip` (the shell renders the hover tooltip, disabled chip included). An action
   that wants to warm a route on hover sets `onPrefetch`; the shell wires it. A label
-  that flips while pending (`Delete` → `Deleting...`) sets a stable `id`, or the chip
+  that flips while pending (`Delete` → `Deleting…`) sets a stable `id`, or the chip
   remounts mid-action. Save/Discard pairs come from the `saveDiscardActions()`
   helper (spread it into `actions`).
 - `back?: SettingsBackAction` (`{ text, icon?, onSelect }`) — left-aligned back
@@ -138,7 +138,7 @@ See "Lists: one row pattern" below.
 A setting on one line (a `Switch`, a select, a chip or a value beside its title) is a
 **`SettingsRow`** (`…/components/settings-field`): the emcn `Label` title, an optional
 muted `description` under it, an optional `accessory` beside it (an info tooltip), and
-the control on the right. Never hand-roll the `flex items-center justify-between` row.
+the control on the right. An on/off setting is a `Switch` here, never an On/Off `ChipSwitch`. Never hand-roll the `flex items-center justify-between` row.
 Pair `htmlFor` with the control's `id`:
 
 ```tsx
@@ -164,10 +164,10 @@ and `ActivityRow` (`@sim/emcn`). Never hand-roll a row, an arrow, or a per-row m
   the header line, e.g. `Add integration`), optional `status` (a notice in place of the
   rows, such as a `SettingsQueryErrorState`, keeping the title and actions), optional
   `layout='columns'` for a two-up grid. Its rows' hover reaches 8px past the page column so row text lines up with
-  the page. A list header never carries a `...` menu.
+  the page. A list header never carries a `⋯` menu.
 - **A row that opens a record** (a detail page, sheet or modal) is a selectable
   `ActivityRow` (`href`, `onOpen`, or `render` for a guarded link): the whole row is
-  the target, with the hover fill and a focus ring. No trailing arrow, no `...`, no
+  the target, with the hover fill and a focus ring. No trailing arrow, no `⋯`, no
   buttons: the record's actions live on its detail page header.
 - **A row with no detail** is `readOnly`: right-side text and a status tag go in
   `textMetadata`, its actions are visible quiet `Chip`s in `actions`, ordered most
@@ -227,7 +227,17 @@ records; settings lists do not use it.
   (sections separate by the column's 32px block gap). Also carries `headerAccessory`
   and `action` slots. Never re-derive the label chrome or draw a `h-px` divider.
 - **Loading**: while a page's first read is in flight its body renders nothing (the
-  header stays). No skeletons and no `Loading...` lines.
+  page header stays). A section or list waiting on its own read renders nothing either,
+  not even its `SettingsSection` label or `SettingsList` title. No skeletons, no
+  `Loading…` lines, and no "(3)" counts in a section header.
+- **Views**: a page with several views (SSO, Recently deleted, Requests, Credential
+  groups) switches them with emcn `ChipTabs` as the body's first child, never a
+  `ChipSwitch` or hand-rolled tabs.
+- **Roles**: `RoleSelect` (`…/team-management/components/role-controls`) is the one
+  role control: a `ChipDropdown` when the viewer can change the role, otherwise a `gray`
+  `Badge`, in the same fixed-width slot so rows line up.
+- **Empty lines** read `No API keys yet`: one short sentence, no trailing period, no
+  action (the list header holds it).
 - **`SettingsListPagination`** (`…/components/settings-list-pagination`) — the one
   `Load more` under a paginated list, with its own retry. Pass the infinite query's
   `hasNextPage`, `isFetchingNextPage`, `isFetchNextPageError`, `error`, `fetchNextPage`
@@ -249,7 +259,7 @@ records; settings lists do not use it.
   is unavailable; preserve cached content, mounted editors, and unsaved drafts
   during background failures, using an inline status. Validation and mutation
   failures retain their error styling.
-- **`RowActionsMenu`** (`…/components/row-actions-menu`) — the one `...` menu a
+- **`RowActionsMenu`** (`…/components/row-actions-menu`) — the one `⋯` menu a
   read-only row uses when it has more than three actions (see "Lists"). Pass `label`
   (aria-label) and `actions: RowAction[]` (`{ label, onSelect, destructive?, disabled? }`).
   Conditional items become array spreads: `...(canManage ? [{…}] : [])`. Never
@@ -315,7 +325,7 @@ onSelect: … }` behind a `ChipConfirmModal` — a **plain chip**, never
 `textTone: 'error'`, and never unconfirmed. In a `SettingsPanel` header it is
 action *data*, never a hand-rolled `<Chip>`; only `CredentialDetailLayout`
 surfaces, which take a `ReactNode`, render one directly. Always set `id: 'delete'`; without a
-stable id the chip remounts when the label flips to `Deleting...`.
+stable id the chip remounts when the label flips to `Deleting…`.
 
 `variant: 'destructive'` is reserved for actions that are destructive at
 **scale** — `Delete all` passwords, `Clear all` browsing data, `Sign out all
@@ -340,7 +350,7 @@ changes" modal:
   sibling actions (a detail view's Delete / Remove override). Config: `dirty`,
   `saving`, `onSave`, `onDiscard`, `saveDisabled?`, `saveTooltip?`, `creating?`,
   `saveLabel?`, `savingLabel?`. Create flows pass `creating` — the
-  Create / Creating... labels come as a pair and can never drift apart.
+  Create / Creating… labels come as a pair and can never drift apart.
   `saveLabel`/`savingLabel` are only for genuinely bespoke wording (SSO's
   `Update`); never hand-roll the pair to get a create label.
 - **`<SaveDiscardChips {...config} />`** (same module) — the identical rule
@@ -411,7 +421,7 @@ A settings page is design-system-clean when:
 - [ ] If it has editable state: Save/Discard go through `saveDiscardActions()`, dirty is wired via `useSettingsUnsavedGuard` (called before any early-return gate), and there is **no** hand-rolled Save button / `beforeunload` / "Unsaved changes" modal.
 - [ ] No business logic, handlers, or conditional rendering changed by the migration — except where the row pattern makes a gate structural (a row the viewer cannot open becomes a `readOnly` row).
 - [ ] No literal `text-[Npx]` classes — named scale tokens only (see "Text-scale tokens" above).
-- [ ] Every list of records is a `SettingsList` of `ActivityRow`s: selectable rows have no arrow, `...` or buttons; read-only rows show their actions as quiet buttons (destructive left, red on hover, confirmed); a list header has quiet buttons, never a `...`; an empty list shows its one `empty` line.
+- [ ] Every list of records is a `SettingsList` of `ActivityRow`s: selectable rows have no arrow, `⋯` or buttons; read-only rows show their actions as quiet buttons (destructive left, red on hover, confirmed); a list header has quiet buttons, never a `⋯`; an empty list shows its one `empty` line.
 - [ ] Labeled sections use `SettingsSection`; read-only fields use `SettingsField`; empty/loading messages use `SettingsEmptyState`; a read failure is `SettingsQueryErrorState`.
 - [ ] Delete is a plain `id:'delete'` header action behind a `ChipConfirmModal`; `destructive` is reserved for bulk actions.
 - [ ] The local gate in the root `CLAUDE.md` ("How your work is checked") passes.

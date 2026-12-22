@@ -46,8 +46,12 @@ Everything else — restatements, "Manage your X", "Configure your Y", feature b
 
 Description/hint slots on shared components are **optional**, never required, and must reserve no layout space when omitted. A component that forces every consumer to supply a subtitle forces every consumer to violate this rule. When adding a new shared component, ship it without a description slot and add one only once a real caller meets the bar above.
 
-## Case and names
+## Case, names and formats
 
 Sentence case everywhere in the product: titles, labels, buttons, menu items, nav entries, empty lines (`Add override`, `Credential groups`, `Load more`). Proper nouns and product names keep their capitals (`Sim API keys`, `BYOK`, `Single sign-on`).
 
-Use the current names: `Connections` (an organization's connected accounts), `Organization settings`, `MCP connections` (servers the workspace calls), `Published MCP servers` (workflows Sim serves over MCP). A loading line names what loads, with an ellipsis character (`Loading meeting…`); a retry is `Try again`.
+- **Names**: `Home` (the first item in both sidebars), `Connections` (an organization's connected accounts), `Organization settings`, `MCP connections` (servers the workspace calls), `Published MCP servers` (workflows Sim serves over MCP).
+- **Ellipsis**: always the one character `…`, never `...`: placeholders (`Search tables…`), pending labels (`Deleting…`), loading lines that name what loads (`Loading meeting…`).
+- **Empty lines**: `No API keys yet`: one short sentence, no trailing period, no action.
+- **Dates**: `Dec 22, 2026` (`formatDate` from `@sim/utils/formatting`), or `Dec 22` within the current year (`formatDay` from `@/lib/core/utils/date-display`). Usage reads `Last used Dec 22, 2026` or `Never used`.
+- **Retry**: `Try again`.

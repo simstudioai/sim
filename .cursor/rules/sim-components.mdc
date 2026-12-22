@@ -34,10 +34,11 @@ export function Component({ requiredProp, optionalProp = false }: ComponentProps
 Before building a row, list, picker, spinner, empty or error state, composer, find bar or page frame, use the one form in `sim-styling.md` → "The sanctioned forms". App-level shared components:
 
 - `LoadingStatus` (`@/components/ui/loading-status`): a view's centred loading line.
-- `ResourceLoadError` (`…/components/resource/components/resource-empty-state`): every load failure.
+- `ResourceLoadError` (`…/components/resource/components/resource-empty-state`): every load failure. The same barrel holds `ResourceEmptyLine` (a resource page's one empty line) and `ResourceNoResults` (a search or filter that matched nothing).
+- `EmptyState` (`@/components/empty-state/empty-state`): a view-level notice (an access gate, a missing item) as a title and a muted line on the content edge; never for a list that is merely empty.
 - `Resource` / `Resource.Header` / `Resource.Table` (`…/components/resource/resource`): workspace resource pages and organization pages.
 - `READING_COLUMN_CLASS` (`@/app/o/[organizationId]/components/reading-column`): an organization reading view's column.
-- `UserInput` (`…/home/components/user-input`): the one composer, for workspace chat, organization chat and Search (`variant='search'`).
+- `UserInput` (`…/home/components/user-input`): the one chat composer, for workspace chat and every organization Home mode that chats (Agent, Assistant). Search mode's field is `SearchInputBar`, in the same Home frame (`OrganizationLanding`).
 - `FindBar` (`…/components/find-bar`): find in a table, file or the browser (`docked`).
 
 When a pattern recurs and nothing covers it, add it once (to `@sim/emcn` when it is chrome) and migrate the copies.

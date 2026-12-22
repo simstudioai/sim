@@ -65,9 +65,11 @@ Each grep lists candidates; review every match against the expected ones named b
    Then the off-scale tokens (should be 0; settings text is `text-sm` or muted `text-caption`):
    `git grep -nE "text-(small|base|md)\b" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`.
    Then hand-rolled shared states (each should be the shared form named in the rule):
-   `git grep -nE "Loader animate|Load more|Previous|justify-between" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`
-   — a spinner is `Spinner`, a load-more is `SettingsListPagination`, a label-and-control line is
-   `SettingsRow`, a read failure is `SettingsQueryErrorState`; a `justify-between` that is not a
+   `git grep -nE "Loader|Skeleton|Load more|Previous|justify-between|ChipSwitch|\(\{.*length\}\)|\.\.\.'" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`
+   — a pending control's spinner is `Spinner` and a loading section renders nothing; a
+   load-more is `SettingsListPagination`; a label-and-control line is `SettingsRow`; an
+   On/Off `ChipSwitch` is a `Switch` in a `SettingsRow` and a view switch is `ChipTabs`; a
+   section header carries no count; copy uses `…`. A `justify-between` that is not a
    label-and-control line is fine.
    And body chips with a fill (`variant='primary'` outside a dialog footer or a form's own
    submit, `variant='destructive'` anywhere in a body): they rest quiet per the rule.
