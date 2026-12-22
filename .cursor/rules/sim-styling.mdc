@@ -149,7 +149,7 @@ Surfaces: page `--bg`; resting tint (tags, cards, inputs) `--surface-5` light / 
 Only these surfaces keep their own palette:
 
 - **The workflow canvas** (`.workflow-container`, `.preview-mode`, `.workflow-palette`) keeps its legacy palette, scoped in `globals.css`.
-- **Auth pages** use `@sim/auth-ui`: always light, their own `--auth-*` tokens and `au:` utilities, and `AuthSkeleton` and the animated `Loader` for their loading states. App tokens and emcn rules do not apply inside them.
+- **Auth pages** use `@sim/auth-ui`, a separate package that never imports emcn or app tokens. They follow Paper's Auth file and its Auth Light/Dark design systems, light and dark (the dark block keys off `html.dark`, so auth segments are not forced light in `ThemeProvider`). Style them only with the `--auth-*` tokens in `packages/auth-ui/src/styles.module.css` and the `au:` utilities: 32px controls with 8px radius and 13px/400 labels, a 24px/500 title, the primary action in the body ink (80% black light, `#e6e6e6` dark), secondary actions with a 12% border, provider buttons (`variant='provider'`) with a 6% border, a keyboard ring of 2px `--auth-focus` (30% ink light, `#8abeff` dark), no ring on text fields or code slots (the caret marks focus), a hover border on inputs, and 40% opacity for disabled. Loading shows the animated `Loader` or an empty shell, never a skeleton.
 - **react-email templates** keep inline values, since email clients render no CSS variables.
 
 ### Line weight

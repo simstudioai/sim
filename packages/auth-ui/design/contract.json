@@ -68,7 +68,8 @@
     "hover": "--color-app-hover",
     "selected": "--color-app-selected",
     "pressed": "--color-app-pressed",
-    "focus": "--blue",
+    "focus": "--color-focus (light, ink 30%) / --color-dark-focus (dark)",
+    "dark": "Auth Dark mirror: --color-dark-canvas, --color-dark-text, --color-dark-muted, --color-dark-reading, --color-dark-border, --color-dark-red; follows html.dark",
     "error": "#C83232 from Auth state boards",
     "disabledOpacity": 0.4
   },
