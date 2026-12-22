@@ -114,7 +114,7 @@ export function TransferWorkspaceModal({
         onCancel={close}
         cancelDisabled={transfer.isPending}
         primaryAction={{
-          label: transfer.isPending ? 'Transferring...' : 'Transfer',
+          label: transfer.isPending ? 'Transferring…' : 'Transfer',
           disabled: transfer.isPending || !recipient,
           onClick: () => {
             if (!recipient) return

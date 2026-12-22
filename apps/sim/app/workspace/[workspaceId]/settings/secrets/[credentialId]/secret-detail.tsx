@@ -271,7 +271,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
               rows={4}
               value={form.descriptionDraft}
               onChange={(event) => form.setDescriptionDraft(event.target.value)}
-              placeholder='Add a description...'
+              placeholder='Add a description…'
               maxLength={500}
               autoComplete='off'
               data-lpignore='true'

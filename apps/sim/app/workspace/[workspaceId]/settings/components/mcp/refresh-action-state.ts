@@ -16,7 +16,7 @@ export function getRefreshActionState({
   workflowsUpdated,
 }: RefreshActionStateInput): RefreshActionState {
   if (mutationStatus === 'pending') {
-    return { text: 'Refreshing...', textTone: undefined, disabled: true }
+    return { text: 'Refreshing…', textTone: undefined, disabled: true }
   }
 
   if (

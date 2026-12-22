@@ -129,7 +129,7 @@ function setProviderState(provider: string, state: 'Allowed' | 'Can request' | '
 function expectNoProviderControls() {
   for (const provider of ['openai', 'anthropic', 'google'])
     expect(providerControl(provider)).toBeNull()
-  expect(container.querySelector('input[placeholder="Search providers..."]')).toBeNull()
+  expect(container.querySelector('input[placeholder="Search providers…"]')).toBeNull()
   expect(container.querySelector('button[aria-label="Set shown permissions to"]')).toBeNull()
 }
 

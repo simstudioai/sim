@@ -172,7 +172,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
         text='Everyone who has not imported yet gets an email with a link. Anyone reminded in the last 3 days is left out.'
         confirm={{
           label: 'Send reminders',
-          pendingLabel: 'Sending...',
+          pendingLabel: 'Sending…',
           pending: remind.isPending,
           variant: 'primary',
           onClick: () =>

@@ -665,7 +665,7 @@ export function General() {
           cancelDisabled={resetPassword.isPending || resetPassword.isSuccess}
           primaryAction={{
             label: resetPassword.isPending
-              ? 'Sending...'
+              ? 'Sending…'
               : resetPassword.isSuccess
                 ? 'Sent'
                 : 'Send reset email',

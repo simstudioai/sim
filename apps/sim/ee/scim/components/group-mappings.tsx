@@ -124,7 +124,7 @@ function AddMapping({ organizationId, groupId }: AddMappingProps) {
           </>
         )}
         <Chip onClick={handleAdd} disabled={!body || upsertMapping.isPending}>
-          {upsertMapping.isPending ? 'Adding...' : 'Add mapping'}
+          {upsertMapping.isPending ? 'Adding…' : 'Add mapping'}
         </Chip>
       </div>
     </div>
@@ -231,7 +231,7 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
           label: 'Remove',
           onClick: handleRemove,
           pending: deleteMapping.isPending,
-          pendingLabel: 'Removing...',
+          pendingLabel: 'Removing…',
         }}
       />
     </>

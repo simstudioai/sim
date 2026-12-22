@@ -235,13 +235,13 @@ export function RequestAccessModal({
         onCancel={onClose}
         primaryAction={{
           label: discovery.isPending
-            ? 'Loading...'
+            ? 'Loading…'
             : discovery.isError
               ? 'Retry'
               : pendingRequestId
                 ? 'View request'
                 : createRequest.isPending
-                  ? 'Sending...'
+                  ? 'Sending…'
                   : 'Send request',
           onClick: discovery.isError
             ? () => {

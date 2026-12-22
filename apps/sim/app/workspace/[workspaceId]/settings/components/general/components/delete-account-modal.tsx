@@ -69,7 +69,7 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
            * telling us so — what matters is that its cookie is dropped and no
            * cached client state survives the redirect. The race bounds that
            * cleanup: the account is deleted either way, so a request left hanging
-           * must not strand the user on "Deleting..." forever. The redirect is a
+           * must not strand the user on "Deleting…" forever. The redirect is a
            * full document load, which discards anything the cleanup missed.
            */
           getDesktopBridge()?.signingOut?.()
@@ -101,7 +101,7 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
       defaultAction='none'
       confirm={{
         label: 'Delete account',
-        pendingLabel: 'Deleting...',
+        pendingLabel: 'Deleting…',
         onClick: handleDelete,
         pending: isPending,
         disabled: isBlocked || isPlanFetching || !isConfirmed || !plan,

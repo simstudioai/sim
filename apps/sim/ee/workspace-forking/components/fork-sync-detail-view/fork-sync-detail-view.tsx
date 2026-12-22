@@ -93,7 +93,7 @@ export function ForkSyncDetailView({
     : [
         ...actions,
         {
-          text: controller.submitting ? 'Working...' : 'Sync',
+          text: controller.submitting ? 'Working…' : 'Sync',
           variant: 'primary' as const,
           onSelect: () => setConfirmSyncOpen(true),
           disabled: controller.syncDisabled,
@@ -140,7 +140,7 @@ export function ForkSyncDetailView({
             void controller.sync()
           },
           pending: controller.submitting,
-          pendingLabel: 'Syncing...',
+          pendingLabel: 'Syncing…',
         }}
       >
         {controller.archivedWorkflowNames.length > 0 ? (

@@ -220,7 +220,7 @@ export function OrganizationAccountProviders({
 
   return (
     <SettingsPanel
-      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search integrations...' }}
+      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search integrations…' }}
     >
       <SettingsList
         title='Integrations'

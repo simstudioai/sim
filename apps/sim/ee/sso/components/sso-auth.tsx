@@ -116,7 +116,7 @@ export default function SSOAuth({ identifier }: SSOAuthProps) {
               error={showEmailValidationError && emailErrors.length > 0}
             />
           </AuthField>
-          <AuthSubmitButton loading={isLoading} loadingLabel='Redirecting to SSO...'>
+          <AuthSubmitButton loading={isLoading} loadingLabel='Redirecting to SSO…'>
             Continue with SSO
           </AuthSubmitButton>
         </form>

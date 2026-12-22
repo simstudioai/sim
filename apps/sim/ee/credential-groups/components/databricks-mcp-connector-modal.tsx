@@ -115,7 +115,7 @@ export function DatabricksMcpConnectorModal({
               title='MCP URL'
               value={url}
               onChange={setUrlInput}
-              placeholder='https://workspace.cloud.databricks.com/api/2.0/mcp/...'
+              placeholder='https://workspace.cloud.databricks.com/api/2.0/mcp/…'
               disabled={pending}
               maxLength={2048}
               required
@@ -158,7 +158,7 @@ export function DatabricksMcpConnectorModal({
         onCancel={() => handleOpenChange(false)}
         cancelDisabled={pending}
         primaryAction={{
-          label: pending ? (adding ? 'Adding...' : 'Saving...') : adding ? 'Add' : 'Save',
+          label: pending ? (adding ? 'Adding…' : 'Saving…') : adding ? 'Add' : 'Save',
           onClick: () => void handleSubmit(),
           disabled: pending || !canSave,
         }}

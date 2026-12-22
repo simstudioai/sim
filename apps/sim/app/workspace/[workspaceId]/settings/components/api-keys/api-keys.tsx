@@ -294,7 +294,7 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search API keys...',
+          placeholder: 'Search API keys…',
         }}
         actions={actions}
       >
@@ -421,7 +421,7 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
           label: 'Delete',
           onClick: handleDeleteKey,
           pending: deleteApiKeyMutation.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
     </>

@@ -426,7 +426,7 @@ function ServerDetailView({
                   ? [
                       {
                         id: 'delete',
-                        text: isDeleting ? 'Deleting...' : 'Delete',
+                        text: isDeleting ? 'Deleting…' : 'Delete',
                         onSelect: onDelete,
                         disabled: isDeleting,
                       },
@@ -552,7 +552,7 @@ function ServerDetailView({
                         }}
                       >
                         {addToWorkspaceMutation.isPending
-                          ? 'Adding...'
+                          ? 'Adding…'
                           : addedToWorkspace
                             ? 'Added to workspace'
                             : 'Add to workspace'}
@@ -649,7 +649,7 @@ function ServerDetailView({
             label: 'Remove',
             onClick: handleDeleteTool,
             pending: deleteToolMutation.isPending,
-            pendingLabel: 'Removing...',
+            pendingLabel: 'Removing…',
           }}
         />
       )}
@@ -674,7 +674,7 @@ function ServerDetailView({
               title='Description'
               value={editingDescription}
               onChange={setEditingDescription}
-              placeholder='Describe what this tool does...'
+              placeholder='Describe what this tool does…'
               minHeight={80}
             />
 
@@ -720,7 +720,7 @@ function ServerDetailView({
           <ChipModalFooter
             onCancel={() => setToolToView(null)}
             primaryAction={{
-              label: updateToolMutation.isPending ? 'Saving...' : 'Save',
+              label: updateToolMutation.isPending ? 'Saving…' : 'Save',
               onClick: handleSaveToolEdit,
               disabled: isSaveToolDisabled,
             }}
@@ -752,9 +752,9 @@ function ServerDetailView({
                 options={workflowOptions}
                 value={selectedWorkflowId || undefined}
                 onChange={(value: string) => setSelectedWorkflowId(value)}
-                placeholder='Select a workflow...'
+                placeholder='Select a workflow…'
                 searchable
-                searchPlaceholder='Search workflows...'
+                searchPlaceholder='Search workflows…'
                 disabled={addToolMutation.isPending}
                 fullWidth
                 align='start'
@@ -772,7 +772,7 @@ function ServerDetailView({
               setSelectedWorkflowId(null)
             }}
             primaryAction={{
-              label: addToolMutation.isPending ? 'Adding...' : 'Add workflow',
+              label: addToolMutation.isPending ? 'Adding…' : 'Add workflow',
               onClick: handleAddWorkflow,
               disabled: !selectedWorkflowId || addToolMutation.isPending,
             }}
@@ -828,7 +828,7 @@ function ServerDetailView({
           <ChipModalFooter
             onCancel={() => setShowEditServer(false)}
             primaryAction={{
-              label: updateServerMutation.isPending ? 'Saving...' : 'Save',
+              label: updateServerMutation.isPending ? 'Saving…' : 'Save',
               onClick: handleSaveServerEdit,
               disabled:
                 !editServerName.trim() ||
@@ -1001,7 +1001,7 @@ export function WorkflowMcpServers() {
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search servers...',
+          placeholder: 'Search servers…',
         }}
         actions={actions}
       >

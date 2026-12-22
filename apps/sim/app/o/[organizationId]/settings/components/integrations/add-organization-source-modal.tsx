@@ -100,7 +100,7 @@ export function AddOrganizationSourceModal({
           <ChipModalField type='custom' title='Find a source' submitOnEnter={false}>
             <ChipInput
               icon={Search}
-              placeholder='Search sources'
+              placeholder='Search sources…'
               aria-label='Find a source'
               value={search}
               onChange={(event) => setSearch(event.target.value)}

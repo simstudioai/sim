@@ -303,7 +303,7 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
         }
         confirm={{
           label: 'Delete',
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
           pending: archiveWorkspace.isPending,
           disabled: archiveWorkspace.isPending,
           onClick: () => {

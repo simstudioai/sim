@@ -357,7 +357,7 @@ export function RecentlyDeleted() {
       search={{
         value: urlSearchTerm,
         onChange: setSearchTerm,
-        placeholder: 'Search deleted items...',
+        placeholder: 'Search deleted items…',
         trailing: (
           <SortDropdown
             config={{
@@ -415,7 +415,7 @@ export function RecentlyDeleted() {
                   }
                   actions={
                     !canRestore ? null : isRestoring ? (
-                      <Chip disabled>Restoring...</Chip>
+                      <Chip disabled>Restoring…</Chip>
                     ) : isRestored ? (
                       <Chip onClick={() => handleView(resource)}>View</Chip>
                     ) : (

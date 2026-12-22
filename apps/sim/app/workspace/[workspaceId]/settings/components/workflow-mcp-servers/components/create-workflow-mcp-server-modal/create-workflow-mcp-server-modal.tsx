@@ -100,9 +100,9 @@ export function CreateWorkflowMcpServerModal({
               multiple
               value={selectedWorkflowIds}
               onChange={setSelectedWorkflowIds}
-              allLabel='Select workflows...'
+              allLabel='Select workflows…'
               searchable
-              searchPlaceholder='Search workflows...'
+              searchPlaceholder='Search workflows…'
               disabled={createServerMutation.isPending}
               fullWidth
               align='start'
@@ -132,7 +132,7 @@ export function CreateWorkflowMcpServerModal({
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
         primaryAction={{
-          label: createServerMutation.isPending ? 'Adding...' : 'Add server',
+          label: createServerMutation.isPending ? 'Adding…' : 'Add server',
           onClick: handleCreateServer,
           disabled: !isFormValid || createServerMutation.isPending,
         }}

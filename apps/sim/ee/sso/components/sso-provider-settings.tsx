@@ -681,7 +681,7 @@ export function SsoProviderSettings({
       saving: configureSSOMutation.isPending,
       /** Never disabled on validation errors: showErrors is only set by handleSubmit, so disabling Save left a greyed button and no message. */
       saveLabel: isEditing ? 'Update' : 'Save',
-      savingLabel: isEditing ? 'Updating...' : 'Saving...',
+      savingLabel: isEditing ? 'Updating…' : 'Saving…',
       onSave: () => void handleSubmit(),
       onDiscard: handleDiscard,
     }),

@@ -478,7 +478,7 @@ function GrantForm({
             ? [
                 {
                   id: 'delete',
-                  text: deleteGrant.isPending ? 'Deleting...' : 'Delete',
+                  text: deleteGrant.isPending ? 'Deleting…' : 'Delete',
                   onSelect: () => setConfirmDelete(true),
                   disabled: deleteGrant.isPending,
                 },
@@ -652,7 +652,7 @@ function GrantForm({
               <ChipInput
                 icon={Search}
                 aria-label='Search people'
-                placeholder='Search people...'
+                placeholder='Search people…'
                 value={peopleSearch}
                 onChange={(event) => setPeopleSearch(event.target.value)}
               />
@@ -771,7 +771,7 @@ function GrantForm({
         <ChipModalFooter
           onCancel={() => setEndDateFor(null)}
           primaryAction={{
-            label: updateMember.isPending ? 'Saving...' : 'Save',
+            label: updateMember.isPending ? 'Saving…' : 'Save',
             onClick: () => void handleChangeEndDate(),
             disabled: updateMember.isPending || endDateInvalid,
           }}
@@ -794,7 +794,7 @@ function GrantForm({
           label: 'Remove',
           onClick: () => void confirmRemovePerson(),
           pending: removeMember.isPending,
-          pendingLabel: 'Removing...',
+          pendingLabel: 'Removing…',
         }}
       />
 
@@ -814,7 +814,7 @@ function GrantForm({
           label: 'Delete',
           onClick: () => void handleDelete(),
           pending: deleteGrant.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
     </>

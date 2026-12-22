@@ -128,7 +128,7 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
       <SettingsPanel
         back={back}
         title={workspaceName}
-        search={{ value: search, onChange: setSearch, placeholder: 'Search people...' }}
+        search={{ value: search, onChange: setSearch, placeholder: 'Search people…' }}
         actions={actions}
       >
         {term && rowCount === 0 ? (

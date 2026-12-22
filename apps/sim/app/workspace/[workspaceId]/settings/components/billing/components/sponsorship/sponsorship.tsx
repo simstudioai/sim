@@ -413,7 +413,7 @@ function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: Cont
         onCancel={() => onOpenChange(false)}
         cancelDisabled={startSetup.isPending}
         primaryAction={{
-          label: startSetup.isPending ? 'Opening Stripe...' : 'Add card and continue',
+          label: startSetup.isPending ? 'Opening Stripe…' : 'Add card and continue',
           onClick: handleConfirm,
           disabled: startSetup.isPending,
         }}

@@ -204,7 +204,7 @@ export function AccessRequestReview({
                             : grantPlaces.isError
                               ? 'Could not load the workspace.'
                               : !grantPlaces.data
-                                ? 'Loading workspaces...'
+                                ? 'Loading workspaces…'
                                 : grantPlaces.data.length === 0
                                   ? 'Workspace no longer available'
                                   : grantPlaces.data.map((workspace) => workspace.name).join(', ')}
@@ -441,7 +441,7 @@ export function AccessRequestReview({
           pending
             ? {
                 label: resolveRequest.isPending
-                  ? 'Saving...'
+                  ? 'Saving…'
                   : declining
                     ? 'Decline request'
                     : data?.resolutionKind === 'usage_limit'

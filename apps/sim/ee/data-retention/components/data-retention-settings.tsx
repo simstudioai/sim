@@ -316,7 +316,7 @@ function EntityCheckboxGrid({
     <div className='flex flex-col gap-3'>
       <ChipInput
         icon={Search}
-        placeholder='Search PII types...'
+        placeholder='Search PII types…'
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         className='w-full'
@@ -735,7 +735,7 @@ function PolicyDetail({
           label: 'Remove override',
           onClick: onRemove,
           pending: isSaving,
-          pendingLabel: 'Removing...',
+          pendingLabel: 'Removing…',
         }}
       />
     </>

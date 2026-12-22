@@ -344,7 +344,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
         confirm={{
           label: 'Remove',
           pending: removeFromWorkspace.isPending,
-          pendingLabel: 'Removing...',
+          pendingLabel: 'Removing…',
           onClick: () => {
             if (!removingFrom) return
             removeFromWorkspace

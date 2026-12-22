@@ -6,7 +6,7 @@ export interface SaveDiscardActionsConfig {
   onSave: () => void
   onDiscard: () => void
   saveDisabled?: boolean
-  /** Labels the primary action `Create` / `Creating...` instead of `Save` / `Saving...`. */
+  /** Labels the primary action `Create` / `Creating…` instead of `Save` / `Saving…`. */
   creating?: boolean
   /** Bespoke wording (e.g. `Update`). Prefer `creating` for the standard create flow. */
   saveLabel?: string
@@ -32,7 +32,7 @@ export function saveDiscardActions({
   saveDisabled = false,
   creating = false,
   saveLabel = creating ? 'Create' : 'Save',
-  savingLabel = creating ? 'Creating...' : 'Saving...',
+  savingLabel = creating ? 'Creating…' : 'Saving…',
   saveTooltip,
 }: SaveDiscardActionsConfig): SettingsAction[] {
   return [

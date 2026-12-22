@@ -191,7 +191,7 @@ export function Teammates() {
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search teammates...',
+          placeholder: 'Search teammates…',
         }}
         actions={
           canManage
@@ -387,7 +387,7 @@ export function Teammates() {
         confirm={{
           label: pendingRemoval?.kind === 'invite' ? 'Revoke' : 'Remove',
           pending: removeMember.isPending || cancelInvitation.isPending,
-          pendingLabel: pendingRemoval?.kind === 'invite' ? 'Revoking...' : 'Removing...',
+          pendingLabel: pendingRemoval?.kind === 'invite' ? 'Revoking…' : 'Removing…',
           onClick: () => {
             if (!pendingRemoval) return
             if (pendingRemoval.kind === 'invite') {

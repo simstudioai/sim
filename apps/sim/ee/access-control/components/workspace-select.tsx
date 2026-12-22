@@ -51,7 +51,7 @@ function useWorkspacePickerOptions(
       searchMode: 'server',
       onSearchChange: setSearch,
       onOpenChange: setOpen,
-      searchPlaceholder: 'Search workspaces...',
+      searchPlaceholder: 'Search workspaces…',
       isLoading: waiting || query.isPending,
       hasMore: query.hasNextPage,
       isLoadingMore: query.isFetchingNextPage,
@@ -107,7 +107,7 @@ export function WorkspaceSelect({
       options={options}
       multiSelectValues={selected.map((workspace) => workspace.id)}
       onMultiSelectChange={(ids) => onChange(ids.flatMap((id) => known.get(id) ?? []))}
-      placeholder={allowAllWorkspaces ? 'All workspaces' : 'Select workspaces...'}
+      placeholder={allowAllWorkspaces ? 'All workspaces' : 'Select workspaces…'}
       showAllOption={allowAllWorkspaces}
       allOptionLabel='All workspaces'
       disabled={disabled}

@@ -457,7 +457,7 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
                 !approvalReference.trim()
               }
             >
-              {generateLicense.isPending ? 'Generating...' : 'Generate'}
+              {generateLicense.isPending ? 'Generating…' : 'Generate'}
             </Chip>
           </div>
 

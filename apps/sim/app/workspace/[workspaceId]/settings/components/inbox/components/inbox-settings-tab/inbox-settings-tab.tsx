@@ -337,7 +337,7 @@ export function InboxSettingsTab() {
           cancelDisabled={updateAddress.isPending}
           defaultAction='none'
           primaryAction={{
-            label: updateAddress.isPending ? 'Updating...' : 'Change address',
+            label: updateAddress.isPending ? 'Updating…' : 'Change address',
             onClick: handleEditAddress,
             disabled: !newUsername.trim() || updateAddress.isPending,
             variant: 'destructive',
@@ -360,7 +360,7 @@ export function InboxSettingsTab() {
         confirm={{
           label: 'Remove',
           pending: removeSender.isPending,
-          pendingLabel: 'Removing...',
+          pendingLabel: 'Removing…',
           onClick: () => {
             if (removingSender) void handleRemoveSender(removingSender.id)
           },

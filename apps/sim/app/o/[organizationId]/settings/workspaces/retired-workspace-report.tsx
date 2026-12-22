@@ -369,7 +369,7 @@ export function RetiredWorkspaceReport({
         }
         confirm={{
           label: 'Delete',
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
           pending: deleteWorkspace.isPending,
           disabled: deleteWorkspace.isPending,
           onClick: () =>

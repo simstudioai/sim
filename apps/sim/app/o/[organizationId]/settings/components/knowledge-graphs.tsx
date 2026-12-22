@@ -130,7 +130,7 @@ function CreateKnowledgeGraph({ organizationId, onClose }: CreateKnowledgeGraphP
       <ChipModalFooter
         onCancel={onClose}
         primaryAction={{
-          label: create.isPending ? 'Creating...' : 'Create and activate',
+          label: create.isPending ? 'Creating…' : 'Create and activate',
           onClick: submit,
           disabled: create.isPending || !name.trim(),
         }}

@@ -201,7 +201,7 @@ export function AddUserModal({ open, onOpenChange, onCreated }: AddUserModalProp
         onCancel={handleClose}
         cancelDisabled={isSubmissionPending}
         primaryAction={{
-          label: isSubmissionPending ? 'Adding...' : 'Add user',
+          label: isSubmissionPending ? 'Adding…' : 'Add user',
           onClick: handleAddUser,
           disabled: !canSubmit,
         }}

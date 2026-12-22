@@ -433,7 +433,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
             ? [
                 {
                   id: 'delete',
-                  text: remove.isPending ? 'Deleting...' : 'Delete',
+                  text: remove.isPending ? 'Deleting…' : 'Delete',
                   onSelect: () => {
                     setShowDelete(true)
                     // The warning must reflect the org's CURRENT usage, not a
@@ -745,7 +745,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
           label: 'Delete',
           onClick: handleDelete,
           pending: remove.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
           disabled: confirmationText !== (existing?.name ?? ''),
         }}
       >

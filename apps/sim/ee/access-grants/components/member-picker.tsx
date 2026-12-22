@@ -42,7 +42,7 @@ export function MemberPicker({ organizationId, selected, onChange }: MemberPicke
       searchMode='server'
       onSearchChange={setSearch}
       onOpenChange={setOpen}
-      searchPlaceholder='Search members...'
+      searchPlaceholder='Search members…'
       isLoading={waiting || roster.isPending}
       hasMore={!waiting && roster.hasNextPage}
       isLoadingMore={roster.isFetchingNextPage}

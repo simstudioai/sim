@@ -283,7 +283,7 @@ export function Sandboxes() {
               ? [
                   {
                     id: 'delete',
-                    text: deleteSandbox.isPending ? 'Deleting...' : 'Delete',
+                    text: deleteSandbox.isPending ? 'Deleting…' : 'Delete',
                     onSelect: () => setShowDeleteConfirm(true),
                     disabled: deleteSandbox.isPending,
                   },
@@ -327,7 +327,7 @@ export function Sandboxes() {
 
   return (
     <SettingsPanel
-      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search sandboxes...' }}
+      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search sandboxes…' }}
       actions={
         canAdmin
           ? [

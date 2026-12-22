@@ -155,7 +155,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
           label: 'Revoke',
           onClick: confirmRevoke,
           pending: revoke.isPending,
-          pendingLabel: 'Revoking...',
+          pendingLabel: 'Revoking…',
         }}
       />
     </>

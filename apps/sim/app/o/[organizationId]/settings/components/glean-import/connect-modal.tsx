@@ -64,7 +64,7 @@ export function ConnectModal({
       <ChipModalFooter
         onCancel={onCancel}
         primaryAction={{
-          label: isConnecting ? 'Waiting for Glean...' : error ? 'Try again' : 'Continue to Glean',
+          label: isConnecting ? 'Waiting for Glean…' : error ? 'Try again' : 'Continue to Glean',
           onClick: onConnect,
           disabled: isConnecting,
         }}

@@ -237,7 +237,7 @@ export function LiveSearchSettings() {
           onSelect: () => setAdding(true),
         },
       ]}
-      search={{ value: search, onChange: setSearch, placeholder: 'Search sources' }}
+      search={{ value: search, onChange: setSearch, placeholder: 'Search sources…' }}
     >
       {accounts.data && (
         <AssistantAccountIntegrations

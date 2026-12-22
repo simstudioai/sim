@@ -88,7 +88,7 @@ export function PasswordsView({
         back={{ text: 'Browser', icon: ArrowLeft, onSelect: onBack }}
         title='Passwords'
         description='Saved logins for the built-in browser, encrypted on this device.'
-        search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search passwords...' }}
+        search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search passwords…' }}
         actions={[
           ...(credentials.length > 0
             ? [
@@ -156,7 +156,7 @@ export function PasswordsView({
         confirm={{
           label: 'Delete all',
           pending: deleteAllPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
           onClick: () => void forgetAll(),
         }}
       />

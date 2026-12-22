@@ -234,7 +234,7 @@ export function Browser() {
                 disabled={downloadDirectoryPending}
                 onClick={() => void chooseDownloadDirectory()}
               >
-                {downloadDirectoryPending ? 'Choosing...' : 'Change'}
+                {downloadDirectoryPending ? 'Choosing…' : 'Change'}
               </Chip>
             </SettingsRow>
           </div>
@@ -275,7 +275,7 @@ export function Browser() {
         confirm={{
           label: target ? target.action : 'Clear all',
           pending: clearPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
           onClick: () => void clear(target ? [target.kind] : BROWSER_DATA_KINDS),
         }}
       />

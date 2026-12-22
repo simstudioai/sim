@@ -127,7 +127,7 @@ export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps
             )
           },
           pending: deleteKey.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
     </>

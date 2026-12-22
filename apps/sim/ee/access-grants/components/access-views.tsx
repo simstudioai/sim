@@ -208,7 +208,7 @@ export function MemberAccess({
               <ChipInput
                 icon={Search}
                 aria-label='Search settings'
-                placeholder='Search settings...'
+                placeholder='Search settings…'
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 className='w-[220px]'

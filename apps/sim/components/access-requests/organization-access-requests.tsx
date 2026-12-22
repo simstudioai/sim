@@ -62,7 +62,7 @@ export function OrganizationAccessRequests({
   const content = (
     <div className='flex flex-col gap-8'>
       {settings.isPending ? (
-        <SettingsEmptyState variant='inline'>Loading request settings...</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>Loading request settings…</SettingsEmptyState>
       ) : settings.isError ? (
         <SettingsQueryErrorState
           variant='inline'
@@ -188,7 +188,7 @@ export function OrganizationAccessRequests({
   const search = {
     value: searchTerm,
     onChange: setSearchTerm,
-    placeholder: 'Search requests...',
+    placeholder: 'Search requests…',
     maxLength: ACCESS_REQUEST_MAX_SEARCH_LENGTH,
   }
 

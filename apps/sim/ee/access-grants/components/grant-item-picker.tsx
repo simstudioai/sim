@@ -284,7 +284,7 @@ export function GrantItemPicker({
             <ChipInput
               icon={Search}
               aria-label='Search items'
-              placeholder='Search items...'
+              placeholder='Search items…'
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />

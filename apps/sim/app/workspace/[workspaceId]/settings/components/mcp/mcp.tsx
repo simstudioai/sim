@@ -117,11 +117,11 @@ function serverRow({
   const statusText = server.managedConnectorId
     ? 'Managed by Connected accounts'
     : isConnecting
-      ? 'Waiting for authorization...'
+      ? 'Waiting for authorization…'
       : isRefreshing
-        ? 'Refreshing...'
+        ? 'Refreshing…'
         : isLoadingTools && tools.length === 0
-          ? 'Finding tools...'
+          ? 'Finding tools…'
           : showDiscoveryError
             ? discoveryError
             : toolsLabel
@@ -453,7 +453,7 @@ export function MCP() {
                 },
                 {
                   id: 'delete',
-                  text: deletingServers.has(server.id) ? 'Deleting...' : 'Delete',
+                  text: deletingServers.has(server.id) ? 'Deleting…' : 'Delete',
                   onSelect: () => handleRemoveServer(server.id),
                   disabled: deletingServers.has(server.id),
                 },
@@ -656,7 +656,7 @@ export function MCP() {
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search servers...',
+          placeholder: 'Search servers…',
         }}
         actions={
           canEdit

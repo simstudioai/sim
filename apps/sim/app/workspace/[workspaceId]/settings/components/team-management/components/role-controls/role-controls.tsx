@@ -144,7 +144,7 @@ export function SeatClassControl({ organizationId, member, canManage }: SeatClas
         ]}
         confirm={{
           label: 'Make Search-only',
-          pendingLabel: 'Saving...',
+          pendingLabel: 'Saving…',
           pending: updateMember.isPending,
           disabled: updateMember.isPending,
           onClick: () => changeTo('search'),
@@ -336,7 +336,7 @@ export function useWorkspaceInvitationActions(organizationId: string) {
       confirm={{
         label: 'Withdraw',
         pending: withdrawInvitation.isPending,
-        pendingLabel: 'Withdrawing...',
+        pendingLabel: 'Withdrawing…',
         onClick: () => {
           if (!pending?.workspaceId) return
           withdrawInvitation
@@ -398,7 +398,7 @@ export function useOrganizationInvitationActions(organizationId: string) {
       confirm={{
         label: 'Revoke',
         pending: cancelInvitation.isPending,
-        pendingLabel: 'Revoking...',
+        pendingLabel: 'Revoking…',
         onClick: () => {
           if (!pending) return
           cancelInvitation

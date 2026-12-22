@@ -148,7 +148,7 @@ export function AddMembersModal({
               <div className='flex flex-wrap items-center gap-2'>
                 <ChipInput
                   icon={Search}
-                  placeholder='Search members...'
+                  placeholder='Search members…'
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className='min-w-0 flex-1'
@@ -227,7 +227,7 @@ export function AddMembersModal({
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
         primaryAction={{
-          label: isAdding ? 'Adding...' : 'Add members',
+          label: isAdding ? 'Adding…' : 'Add members',
           onClick: () => onAdd([...selected.values()]),
           disabled: selected.size === 0 || isAdding,
         }}

@@ -175,7 +175,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
           variant: 'primary',
           onClick: () => void save(true),
           pending: updatePolicy.isPending,
-          pendingLabel: 'Saving...',
+          pendingLabel: 'Saving…',
         }}
       />
     </>

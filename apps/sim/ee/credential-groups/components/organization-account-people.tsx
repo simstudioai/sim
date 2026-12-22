@@ -112,7 +112,7 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
   const enrollments = people.data?.pages.flatMap((page) => page.enrollments) ?? []
   return (
     <SettingsPanel
-      search={{ value: peopleSearch, onChange: setPeopleSearch, placeholder: 'Search people...' }}
+      search={{ value: peopleSearch, onChange: setPeopleSearch, placeholder: 'Search people…' }}
       actions={[
         {
           text: 'Request connections',
@@ -244,7 +244,7 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
           defaultAction='none'
           confirm={{
             label: 'Revoke',
-            pendingLabel: 'Revoking...',
+            pendingLabel: 'Revoking…',
             pending: revoke.isPending,
             onClick: () =>
               revoke.mutate(

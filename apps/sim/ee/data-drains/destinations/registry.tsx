@@ -95,7 +95,7 @@ const s3FormSpec: DestinationFormSpec<S3State> = {
           id='drain-s3-access-key-id'
           value={state.accessKeyId}
           onChange={(v) => setState({ ...state, accessKeyId: v })}
-          placeholder='AKIA...'
+          placeholder='AKIA…'
         />
       </SettingRow>
       <SettingRow label='Secret access key' htmlFor='drain-s3-secret-access-key'>

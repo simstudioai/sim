@@ -258,7 +258,7 @@ function impersonateFromMenu(email: string) {
   if (!trigger) throw new Error('Impersonation rows did not load')
   act(() => trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
   const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((node) =>
-    ['Impersonate', 'Switching...'].includes(node.textContent?.trim() ?? '')
+    ['Impersonate', 'Switching…'].includes(node.textContent?.trim() ?? '')
   )
   if (!item) throw new Error('Missing Impersonate action')
   act(() => item.click())

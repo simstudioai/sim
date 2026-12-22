@@ -160,7 +160,7 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
         onCancel={onClose}
         cancelDisabled={pending}
         primaryAction={{
-          label: pending ? 'Setting up...' : 'Set up',
+          label: pending ? 'Setting up…' : 'Set up',
           onClick: submit,
           disabled: !canSave,
         }}

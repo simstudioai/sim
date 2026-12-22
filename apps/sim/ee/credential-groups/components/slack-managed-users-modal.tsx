@@ -438,9 +438,9 @@ export function SlackManagedUsersModal({
         : null
   const title = organizationSetup ? 'Set up Slack app' : 'Set up Slack'
   const primaryLabel = isLoading
-    ? 'Loading...'
+    ? 'Loading…'
     : pending
-      ? 'Waiting for Slack...'
+      ? 'Waiting for Slack…'
       : sharedAppNeedsUpdate || (sharedAppWithoutBot && memberOption)
         ? 'Update member access'
         : 'Verify and add'

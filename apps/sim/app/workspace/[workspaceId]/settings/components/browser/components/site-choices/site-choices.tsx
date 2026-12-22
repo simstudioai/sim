@@ -60,7 +60,7 @@ export function SiteChoices() {
                     disabled={pending !== null}
                     onClick={() => setRevoking(grant)}
                   >
-                    {pending === key ? 'Revoking...' : 'Revoke'}
+                    {pending === key ? 'Revoking…' : 'Revoke'}
                   </Chip>
                 }
               />
@@ -84,7 +84,7 @@ export function SiteChoices() {
                     void update(origin, async () => setNeverSaved(await allowSaving(origin)))
                   }
                 >
-                  {pending === origin ? 'Removing...' : 'Remove'}
+                  {pending === origin ? 'Removing…' : 'Remove'}
                 </Chip>
               }
             />
@@ -106,7 +106,7 @@ export function SiteChoices() {
         confirm={{
           label: 'Revoke',
           pending: pending !== null,
-          pendingLabel: 'Revoking...',
+          pendingLabel: 'Revoking…',
           onClick: () => {
             if (!revoking || !revokeAgentSignIn) return
             const grant = revoking

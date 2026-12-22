@@ -154,7 +154,7 @@ export function CreateOrganizationApiKeyModal({
         <ChipModalFooter
           onCancel={handleClose}
           primaryAction={{
-            label: createKey.isPending ? 'Creating...' : 'Create',
+            label: createKey.isPending ? 'Creating…' : 'Create',
             onClick: handleCreate,
             disabled: !canCreate,
           }}

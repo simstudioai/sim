@@ -231,7 +231,7 @@ export function CustomToolDetail({
             ? [
                 {
                   id: 'delete',
-                  text: deleteTool.isPending ? 'Deleting...' : 'Delete',
+                  text: deleteTool.isPending ? 'Deleting…' : 'Delete',
                   onSelect: () => setShowDeleteConfirm(true),
                   disabled: deleteTool.isPending,
                 },
@@ -312,7 +312,7 @@ export function CustomToolDetail({
           label: 'Delete',
           onClick: handleConfirmDelete,
           pending: deleteTool.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
     </>

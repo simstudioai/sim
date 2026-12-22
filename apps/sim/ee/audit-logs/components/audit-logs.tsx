@@ -484,7 +484,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
       search={{
         value: searchTerm,
         onChange: setSearchTerm,
-        placeholder: 'Search audit logs...',
+        placeholder: 'Search audit logs…',
         trailing: (
           <>
             <ChipDropdown
@@ -493,7 +493,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
               value={selectedTypes}
               onChange={(values) => void setUrlFilters({ types: values })}
               searchable
-              searchPlaceholder='Search types...'
+              searchPlaceholder='Search types…'
               showAllOption
               allLabel='All types'
               align='start'

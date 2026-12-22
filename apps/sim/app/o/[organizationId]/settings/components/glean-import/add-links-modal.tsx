@@ -66,7 +66,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
             role='status'
           >
             <Spinner />
-            {isStarted ? 'Starting...' : "Looking through your company's Glean links"}
+            {isStarted ? 'Starting…' : "Looking through your company's Glean links"}
           </p>
         </ChipModalBody>
       )
@@ -228,7 +228,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
             ? lookAgain
             : {
                 label: start.isPending
-                  ? 'Starting...'
+                  ? 'Starting…'
                   : `${verb} ${countLabel(picked.length, 'link')}`,
                 onClick: () => onConfirm([...changed].map(([id, selected]) => ({ id, selected }))),
                 disabled: start.isPending || picked.length === 0 || isTooMany,

@@ -227,7 +227,7 @@ export function SandboxCreateModal({
           onCancel={() => onOpenChange(false)}
           cancelDisabled={saving}
           primaryAction={{
-            label: saving ? 'Creating...' : 'Create',
+            label: saving ? 'Creating…' : 'Create',
             onClick: () => void handleCreate(),
             disabled: saving || draft.name.trim().length === 0,
           }}

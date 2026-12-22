@@ -167,7 +167,7 @@ export function AccessControl({
   const listSearch = {
     value: searchTerm,
     onChange: setSearchTerm,
-    placeholder: 'Search permission groups...',
+    placeholder: 'Search permission groups…',
     disabled: isLoading,
   }
   const listActions = [
@@ -332,7 +332,7 @@ export function AccessControl({
         <ChipModalFooter
           onCancel={handleCloseCreateModal}
           primaryAction={{
-            label: createPermissionGroup.isPending ? 'Creating...' : 'Create',
+            label: createPermissionGroup.isPending ? 'Creating…' : 'Create',
             onClick: handleCreatePermissionGroup,
             disabled: !newGroupName.trim() || createPermissionGroup.isPending,
           }}

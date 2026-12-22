@@ -213,7 +213,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
             variant: 'primary',
             onClick: () => void handleConfirmPrimary(),
             pending: setPrimaryProvider.isPending,
-            pendingLabel: 'Switching...',
+            pendingLabel: 'Switching…',
           }}
         />
 
@@ -237,7 +237,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
             label: 'Delete',
             onClick: () => void handleConfirmDelete(),
             pending: deleteProvider.isPending,
-            pendingLabel: 'Deleting...',
+            pendingLabel: 'Deleting…',
           }}
         />
       </div>

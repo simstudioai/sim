@@ -275,14 +275,14 @@ export function ForkWorkspaceModal({
         onCancel={() => onOpenChange(false)}
         cancelDisabled={isForking}
         primaryAction={{
-          label: isForking ? 'Forking...' : 'Fork',
+          label: isForking ? 'Forking…' : 'Fork',
           onClick: handleSubmit,
           // At the cap the button stays clickable (no name needed) so it can route to
           // upgrade. Otherwise it needs a name AND the resources query loaded - forking
           // before `resources.data` arrives would clear every reference (P1-C).
           disabled: isForking || (canFork && (!name.trim() || !resources.data)),
           disabledTooltip:
-            canFork && name.trim() && !resources.data ? 'Loading resources...' : undefined,
+            canFork && name.trim() && !resources.data ? 'Loading resources…' : undefined,
         }}
       />
     </ChipModal>

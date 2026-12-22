@@ -222,7 +222,7 @@ export function SandboxStatus({
                     retryDisabled ? 'Retry build — save or discard changes first' : undefined
                   }
                 >
-                  {retrying ? 'Retrying...' : 'Retry build'}
+                  {retrying ? 'Retrying…' : 'Retry build'}
                 </Chip>
               </span>
             </Tooltip.Trigger>

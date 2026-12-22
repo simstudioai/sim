@@ -65,7 +65,7 @@ export function ChooseView({
           onClick={onImport}
         >
           {isStarting
-            ? 'Starting...'
+            ? 'Starting…'
             : total > 0
               ? `Import ${countLabel(total, 'item')}`
               : takesNew

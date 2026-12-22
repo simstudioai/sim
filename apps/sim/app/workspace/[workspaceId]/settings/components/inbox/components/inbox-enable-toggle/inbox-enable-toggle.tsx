@@ -107,7 +107,7 @@ export function InboxEnableToggle() {
           onCancel={() => handleEnableOpenChange(false)}
           cancelDisabled={toggleInbox.isPending}
           primaryAction={{
-            label: toggleInbox.isPending ? 'Enabling...' : 'Enable',
+            label: toggleInbox.isPending ? 'Enabling…' : 'Enable',
             onClick: handleEnable,
             disabled: toggleInbox.isPending,
           }}
@@ -128,7 +128,7 @@ export function InboxEnableToggle() {
           label: 'Disable',
           onClick: handleDisable,
           pending: toggleInbox.isPending,
-          pendingLabel: 'Disabling...',
+          pendingLabel: 'Disabling…',
         }}
       >
         <ChipModalDescription>Existing tasks and their chats are kept.</ChipModalDescription>

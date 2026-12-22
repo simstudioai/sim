@@ -97,7 +97,7 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
 
   const actions: SettingsAction[] = [
     {
-      text: createDrain.isPending ? 'Creating...' : 'Create',
+      text: createDrain.isPending ? 'Creating…' : 'Create',
       variant: 'primary',
       onSelect: handleSubmit,
       disabled: !canSubmit || createDrain.isPending,

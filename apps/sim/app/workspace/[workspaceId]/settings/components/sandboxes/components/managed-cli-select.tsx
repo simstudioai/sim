@@ -21,7 +21,7 @@ export function ManagedCliSelect({ value, onChange, disabled = false }: ManagedC
       fullWidth
       multiple
       searchable
-      searchPlaceholder='Search managed CLI tools...'
+      searchPlaceholder='Search managed CLI tools…'
       allLabel='Select managed CLI tools'
       groups={CLI_TOOL_GROUPS}
       value={value}

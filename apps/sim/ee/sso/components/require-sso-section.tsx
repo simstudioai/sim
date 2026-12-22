@@ -112,7 +112,7 @@ export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
           variant: 'primary',
           onClick: () => void save(true),
           pending: updatePolicy.isPending,
-          pendingLabel: 'Saving...',
+          pendingLabel: 'Saving…',
         }}
       />
     </>

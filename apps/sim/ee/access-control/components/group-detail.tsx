@@ -398,7 +398,7 @@ export function GroupDetail({
       <PermissionGrid
         items={CHAT_DEPLOY_AUTH_TYPE_OPTIONS.map(({ value, label }) => ({ id: value, label }))}
         kind='chat_deploy_auth'
-        searchPlaceholder='Search authentication modes...'
+        searchPlaceholder='Search authentication modes…'
         emptyLabel='No modes available.'
         {...controls}
       />
@@ -407,7 +407,7 @@ export function GroupDetail({
       <PermissionGrid
         items={FILE_SHARE_AUTH_TYPE_OPTIONS.map(({ value, label }) => ({ id: value, label }))}
         kind='file_share_auth'
-        searchPlaceholder='Search authentication modes...'
+        searchPlaceholder='Search authentication modes…'
         emptyLabel='No modes available.'
         {...controls}
       />
@@ -450,7 +450,7 @@ export function GroupDetail({
       <PermissionGrid
         items={KNOWLEDGE_CONNECTOR_OPTIONS.map(({ value, label }) => ({ id: value, label }))}
         kind='knowledge_connector'
-        searchPlaceholder='Search connectors...'
+        searchPlaceholder='Search connectors…'
         emptyLabel='No connectors available.'
         {...controls}
       />
@@ -601,7 +601,7 @@ export function GroupDetail({
           }),
           {
             id: 'delete',
-            text: deletePermissionGroup.isPending ? 'Deleting...' : 'Delete',
+            text: deletePermissionGroup.isPending ? 'Deleting…' : 'Delete',
             onSelect: () => setShowDeleteConfirm(true),
             disabled: deletePermissionGroup.isPending,
           },
@@ -709,7 +709,7 @@ export function GroupDetail({
               <div className='flex flex-wrap items-center gap-2'>
                 <ChipInput
                   icon={Search}
-                  placeholder='Search providers...'
+                  placeholder='Search providers…'
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className='min-w-0 basis-full sm:flex-1 sm:basis-0'
@@ -752,7 +752,7 @@ export function GroupDetail({
             <div className='flex flex-wrap items-center gap-2'>
               <ChipInput
                 icon={Search}
-                placeholder='Search blocks...'
+                placeholder='Search blocks…'
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className='min-w-0 basis-full sm:flex-1 sm:basis-0'
@@ -815,7 +815,7 @@ export function GroupDetail({
             <div className='flex flex-wrap items-center gap-2'>
               <ChipInput
                 icon={Search}
-                placeholder='Search features...'
+                placeholder='Search features…'
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className='min-w-0 basis-full sm:flex-1 sm:basis-0'
@@ -917,7 +917,7 @@ export function GroupDetail({
           label: 'Delete',
           onClick: confirmDelete,
           pending: deletePermissionGroup.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
     </>

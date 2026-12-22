@@ -109,7 +109,7 @@ export function HexMcpConnectorModal({
         onCancel={() => handleOpenChange(false)}
         cancelDisabled={pending}
         primaryAction={{
-          label: pending ? (configured ? 'Saving...' : 'Adding...') : configured ? 'Save' : 'Add',
+          label: pending ? (configured ? 'Saving…' : 'Adding…') : configured ? 'Save' : 'Add',
           onClick: () => void handleSubmit(),
           disabled: pending || !canSave,
         }}

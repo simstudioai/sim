@@ -105,7 +105,7 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
   )
   return (
     <SettingsPanel
-      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search grants...' }}
+      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search grants…' }}
       actions={[
         {
           id: 'create-grant',

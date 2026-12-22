@@ -298,7 +298,7 @@ function DynamicProviderModels({ provider, workspaceId, ...controls }: DynamicPr
       items={items}
       kind='model'
       loading={isPending}
-      searchPlaceholder='Search models...'
+      searchPlaceholder='Search models…'
       emptyLabel='No models available'
       {...controls}
     />
@@ -338,7 +338,7 @@ export function ProviderRow({ providerId, workspaceId, ...controls }: ProviderRo
         <PermissionGrid
           items={items}
           kind='model'
-          searchPlaceholder='Search models...'
+          searchPlaceholder='Search models…'
           emptyLabel='No models available'
           {...childControls}
         />
@@ -416,7 +416,7 @@ export function BlockToolRow({ block, ...controls }: BlockToolRowProps) {
         <PermissionGrid
           items={items}
           kind='tool'
-          searchPlaceholder='Search tools...'
+          searchPlaceholder='Search tools…'
           emptyLabel='No tools available'
           {...childControls}
         />

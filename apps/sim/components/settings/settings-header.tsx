@@ -372,7 +372,7 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
             <div className='flex items-center gap-2'>
               <ChipInput
                 icon={Search}
-                placeholder={search.placeholder ?? 'Search...'}
+                placeholder={search.placeholder ?? 'Search…'}
                 value={search.value}
                 onChange={(event) => configRef?.current?.search?.onChange(event.target.value)}
                 disabled={search.disabled}

@@ -115,7 +115,7 @@ export function CustomTools() {
       search={{
         value: searchTerm,
         onChange: setSearchTerm,
-        placeholder: 'Search tools...',
+        placeholder: 'Search tools…',
         disabled: isLoading,
       }}
       actions={actions}

@@ -220,7 +220,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
         confirm={{
           label: 'Forget',
           pending: busy,
-          pendingLabel: 'Forgetting...',
+          pendingLabel: 'Forgetting…',
           onClick: () => void forget(),
         }}
       />

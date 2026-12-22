@@ -92,7 +92,7 @@ export function AddToWorkspaceModal({
         onCancel={onClose}
         cancelDisabled={addToWorkspace.isPending}
         primaryAction={{
-          label: addToWorkspace.isPending ? 'Adding...' : 'Add',
+          label: addToWorkspace.isPending ? 'Adding…' : 'Add',
           onClick: handleAdd,
           disabled: addToWorkspace.isPending || !workspaceId,
         }}

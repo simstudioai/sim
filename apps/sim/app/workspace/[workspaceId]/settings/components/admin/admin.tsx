@@ -238,7 +238,7 @@ export function Admin() {
     const disabled = pendingUserIds.has(u.id)
     return [
       {
-        label: impersonatingUserId === u.id ? 'Switching...' : 'Impersonate',
+        label: impersonatingUserId === u.id ? 'Switching…' : 'Impersonate',
         onSelect: () => handleImpersonate(u.id, u.email),
         disabled: importWorkflow.isPending || isImpersonating || disabled,
       },
@@ -324,7 +324,7 @@ export function Admin() {
       search={{
         value: searchTerm,
         onChange: setSearchTerm,
-        placeholder: 'Search users by email or ID...',
+        placeholder: 'Search users by email or ID…',
       }}
     >
       <SettingsList
@@ -439,7 +439,7 @@ export function Admin() {
                 !targetWorkspaceId.trim()
               }
             >
-              {importWorkflow.isPending ? 'Importing...' : 'Import'}
+              {importWorkflow.isPending ? 'Importing…' : 'Import'}
             </Button>
           </div>
           {importWorkflow.error && (
@@ -478,7 +478,7 @@ export function Admin() {
           label: 'Ban',
           onClick: handleConfirmBan,
           pending: banUser.isPending,
-          pendingLabel: 'Banning...',
+          pendingLabel: 'Banning…',
         }}
       >
         <ChipModalField
@@ -512,7 +512,7 @@ export function Admin() {
           onClick: handleConfirmRoleChange,
           variant: isDemotion ? 'destructive' : 'primary',
           pending: setUserRole.isPending,
-          pendingLabel: isDemotion ? 'Demoting...' : 'Promoting...',
+          pendingLabel: isDemotion ? 'Demoting…' : 'Promoting…',
         }}
       >
         <ChipModalError>{setUserRole.error?.message}</ChipModalError>
@@ -539,7 +539,7 @@ export function Admin() {
           label: 'Reset',
           onClick: handleConfirmResetTwoFactor,
           pending: resetTwoFactor.isPending,
-          pendingLabel: 'Resetting...',
+          pendingLabel: 'Resetting…',
         }}
       >
         <ChipModalError>

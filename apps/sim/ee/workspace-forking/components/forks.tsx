@@ -288,7 +288,7 @@ export function Forks() {
           search={{
             value: searchTerm,
             onChange: setSearchTerm,
-            placeholder: 'Search forks...',
+            placeholder: 'Search forks…',
           }}
           actions={[
             { text: 'See activity', onSelect: () => void setForkView('activity') },
@@ -402,7 +402,7 @@ export function Forks() {
           label: 'Disconnect',
           onClick: () => void runUnlink(),
           pending: unlink.isPending,
-          pendingLabel: 'Disconnecting...',
+          pendingLabel: 'Disconnecting…',
         }}
       >
         <div className='flex items-start gap-1.5 px-2 text-caption text-[var(--text-muted)]'>
@@ -425,7 +425,7 @@ export function Forks() {
           label: 'Rollback',
           onClick: () => void runRollback(),
           pending: rollback.isPending,
-          pendingLabel: 'Rolling back...',
+          pendingLabel: 'Rolling back…',
         }}
       >
         <div className='flex items-start gap-1.5 px-2 text-caption text-[var(--text-muted)]'>

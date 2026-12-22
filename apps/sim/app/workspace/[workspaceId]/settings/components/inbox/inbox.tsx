@@ -99,7 +99,7 @@ export function Inbox() {
           ? {
               value: searchTerm,
               onChange: setSearchTerm,
-              placeholder: 'Search tasks...',
+              placeholder: 'Search tasks…',
               trailing: (
                 <ChipDropdown
                   align='start'

@@ -130,7 +130,7 @@ export function OAuthAppAllowlist({
             items={origins.map((origin) => ({ value: origin, isValid: true }))}
             disabled={disabled}
             placeholder='https://example.com'
-            placeholderWithTags='Add address...'
+            placeholderWithTags='Add address…'
             triggerKeys={['Enter', ',']}
             onAdd={(input) => addOrigins([input])}
             onAddMany={addOrigins}

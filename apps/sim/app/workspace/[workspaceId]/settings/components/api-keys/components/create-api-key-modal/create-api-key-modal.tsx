@@ -258,7 +258,7 @@ export function CreateApiKeyModal({
         <ChipModalFooter
           onCancel={handleClose}
           primaryAction={{
-            label: createApiKeyMutation.isPending ? 'Creating...' : 'Create',
+            label: createApiKeyMutation.isPending ? 'Creating…' : 'Create',
             onClick: handleCreateKey,
             disabled: !keyName.trim() || createApiKeyMutation.isPending || !canCreateKeyType,
           }}

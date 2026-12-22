@@ -244,7 +244,7 @@ function LoadedSetup({
         text='Everyone is signed out of Glean, and importing stops until you set it up again and they reconnect. What they imported stays.'
         confirm={{
           label: 'Remove',
-          pendingLabel: 'Removing...',
+          pendingLabel: 'Removing…',
           pending: remove.isPending,
           onClick: () =>
             remove.mutate(
@@ -262,7 +262,7 @@ function LoadedSetup({
         text='Every import stops, and nobody can start one. What came over stays in Sim, and imports resume when you turn it back on. Members stay signed in to Glean; remove the Glean connection to sign them out.'
         confirm={{
           label: 'Turn off',
-          pendingLabel: 'Turning off...',
+          pendingLabel: 'Turning off…',
           pending: update.isPending,
           variant: 'primary',
           onClick: () => save({ enabled: false }),

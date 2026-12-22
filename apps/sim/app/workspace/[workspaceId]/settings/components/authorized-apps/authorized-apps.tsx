@@ -62,7 +62,7 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search authorized apps...',
+          placeholder: 'Search authorized apps…',
         }}
       >
         {apps.isError && apps.data === undefined ? (
@@ -135,7 +135,7 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
           label: 'Revoke',
           onClick: confirmRevoke,
           pending: revoke.isPending,
-          pendingLabel: 'Revoking...',
+          pendingLabel: 'Revoking…',
         }}
       />
     </>

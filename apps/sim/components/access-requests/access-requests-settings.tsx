@@ -107,7 +107,7 @@ export function AccessRequestsSettings({
               ? {
                   value: search,
                   onChange: setSearch,
-                  placeholder: 'Search features, integrations, and models...',
+                  placeholder: 'Search features, integrations, and models…',
                   maxLength: ACCESS_REQUEST_MAX_SEARCH_LENGTH,
                 }
               : undefined

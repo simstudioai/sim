@@ -263,7 +263,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
                   onClick={handleIssue}
                   disabled={issueCredential.isPending || connection.credentials.length >= 2}
                 >
-                  {issueCredential.isPending ? 'Issuing...' : 'Issue token'}
+                  {issueCredential.isPending ? 'Issuing…' : 'Issue token'}
                 </Chip>
               </>
             }
@@ -365,7 +365,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
             active={active}
             actions={
               <Chip onClick={handleReconcile} disabled={reconcile.isPending}>
-                {reconcile.isPending ? 'Reconciling...' : 'Reconcile now'}
+                {reconcile.isPending ? 'Reconciling…' : 'Reconcile now'}
               </Chip>
             }
           />
@@ -407,7 +407,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
           label: 'Revoke',
           onClick: handleConfirmRevoke,
           pending: revokeCredential.isPending,
-          pendingLabel: 'Revoking...',
+          pendingLabel: 'Revoking…',
         }}
       />
     </>

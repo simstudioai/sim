@@ -116,7 +116,7 @@ function getTestButtonLabel(
   testResult: { success: boolean; error?: string; authRequired?: boolean } | null,
   isTestingConnection: boolean
 ): string {
-  if (isTestingConnection) return 'Testing...'
+  if (isTestingConnection) return 'Testing…'
   if (testResult?.success) return 'Connected'
   if (testResult?.authRequired) return 'Requires OAuth'
   if (testResult && !testResult.success) return 'Retry connection'
@@ -660,12 +660,12 @@ export function McpServerFormModal({
   const primaryAction: ChipModalFooterAction =
     formMode === 'json'
       ? {
-          label: isSubmitting ? 'Adding...' : submitLabel,
+          label: isSubmitting ? 'Adding…' : submitLabel,
           onClick: handleSubmitJson,
           disabled: domainPolicyUnavailable || isSubmitting || !jsonInput.trim(),
         }
       : {
-          label: isSubmitting ? (mode === 'add' ? 'Adding...' : 'Saving...') : submitLabel,
+          label: isSubmitting ? (mode === 'add' ? 'Adding…' : 'Saving…') : submitLabel,
           onClick: handleSubmitForm,
           disabled: isSubmitDisabled,
         }

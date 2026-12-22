@@ -181,7 +181,7 @@ export function VerifiedDomainsSection({
                             onClick={() => void handleVerify(domain)}
                             disabled={checking}
                           >
-                            {checking ? 'Checking...' : 'Verify'}
+                            {checking ? 'Checking…' : 'Verify'}
                           </Chip>
                         )}
                       </>
@@ -221,7 +221,7 @@ export function VerifiedDomainsSection({
               className='min-w-0 flex-1'
             />
             <Chip type='submit' variant='primary' disabled={!canAddDomain}>
-              {addDomain.isPending ? 'Adding...' : 'Add domain'}
+              {addDomain.isPending ? 'Adding…' : 'Add domain'}
             </Chip>
           </form>
         </SettingRow>
@@ -240,7 +240,7 @@ export function VerifiedDomainsSection({
           label: 'Remove',
           onClick: handleConfirmRemove,
           pending: removeDomain.isPending,
-          pendingLabel: 'Removing...',
+          pendingLabel: 'Removing…',
         }}
       />
     </>

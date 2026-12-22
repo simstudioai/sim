@@ -227,7 +227,7 @@ export function TeamManagement({
         search={{
           value: memberQuery,
           onChange: setMemberQuery,
-          placeholder: 'Search members...',
+          placeholder: 'Search members…',
         }}
         actions={[
           ...(confirmedRole === 'owner'

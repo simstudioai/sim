@@ -33,7 +33,7 @@ export function DisconnectGlean({ organizationId, credentialId }: DisconnectGlea
         text='Sim signs out of your Glean and stops importing from it. Everything already imported stays in Sim.'
         confirm={{
           label: 'Disconnect',
-          pendingLabel: 'Disconnecting...',
+          pendingLabel: 'Disconnecting…',
           pending: disconnect.isPending,
           onClick: () =>
             disconnect.mutate(

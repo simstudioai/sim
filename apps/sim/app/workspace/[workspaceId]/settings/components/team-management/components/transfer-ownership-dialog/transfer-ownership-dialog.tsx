@@ -133,7 +133,7 @@ export function TransferOwnershipDialog({
         label: 'Transfer & leave',
         onClick: handleConfirm,
         pending: isSubmitting,
-        pendingLabel: 'Transferring...',
+        pendingLabel: 'Transferring…',
         disabled:
           !selectedUserId ||
           !hasCandidates ||
@@ -173,7 +173,7 @@ export function TransferOwnershipDialog({
                 variant='default'
                 className='rounded-md px-3 py-2'
                 textClassName='text-[var(--text-primary)]'
-                actionLabel={isOpeningBillingPortal ? 'Opening...' : 'Open Stripe billing portal'}
+                actionLabel={isOpeningBillingPortal ? 'Opening…' : 'Open Stripe billing portal'}
                 actionDisabled={isOpeningBillingPortal}
                 onAction={onOpenBillingPortal}
                 text={
@@ -195,7 +195,7 @@ export function TransferOwnershipDialog({
               icon={Search}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder='Search members...'
+              placeholder='Search members…'
             />
 
             <div className='flex max-h-80 flex-col gap-0.5 overflow-y-auto'>

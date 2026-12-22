@@ -85,7 +85,7 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
           request?.status === 'pending'
             ? [
                 {
-                  label: cancelRequest.isPending ? 'Cancelling...' : 'Cancel request',
+                  label: cancelRequest.isPending ? 'Cancelling…' : 'Cancel request',
                   disabled: cancelRequest.isPending || details.isFetching,
                   onClick: () =>
                     cancelRequest.mutate(

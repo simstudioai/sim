@@ -107,7 +107,7 @@ export function OrganizationAccountInviteModal({
         onCancel={() => handleOpenChange(false)}
         cancelDisabled={invite.isPending}
         primaryAction={{
-          label: invite.isPending ? 'Sending...' : 'Send requests',
+          label: invite.isPending ? 'Sending…' : 'Send requests',
           onClick: handleSubmit,
           disabled: !canSubmit,
         }}

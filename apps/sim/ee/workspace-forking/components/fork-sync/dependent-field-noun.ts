@@ -8,7 +8,7 @@ const LEADING_IMPERATIVE_VERB = /^(?:select|choose|pick)\s+/i
 
 /**
  * The bare noun of a dependent field's title, for copy that supplies its own verb
- * ("Select {noun}", "Search {noun}...", "No {noun} found").
+ * ("Select {noun}", "Search {noun}…", "No {noun} found").
  *
  * Falls back to the whole title when stripping would leave nothing — a title that is only a
  * verb has no noun to extract, and an empty noun would render "Select " and "No  found".

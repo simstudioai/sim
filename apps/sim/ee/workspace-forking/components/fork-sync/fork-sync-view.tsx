@@ -924,7 +924,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
                           onSelect: () => controller.openComparison(change),
                           disabled:
                             !controller.comparisonReady || comparison?.status !== 'available',
-                          tooltip: controller.comparisonReady ? tooltip : 'Loading sync details...',
+                          tooltip: controller.comparisonReady ? tooltip : 'Loading sync details…',
                         }}
                       />
                     )

@@ -292,7 +292,7 @@ export function MoveItemsModal({
         onCancel={close}
         cancelDisabled={move.isPending}
         primaryAction={{
-          label: move.isPending ? 'Moving...' : 'Move',
+          label: move.isPending ? 'Moving…' : 'Move',
           disabled: move.isPending || !target || (clearable && !clearCredentials),
           onClick: () => {
             if (!target) return

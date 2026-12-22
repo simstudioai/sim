@@ -196,7 +196,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
           label: 'Sign out all',
           onClick: handleConfirmRevoke,
           pending: revokeSessions.isPending,
-          pendingLabel: 'Signing out...',
+          pendingLabel: 'Signing out…',
         }}
       />
     </>

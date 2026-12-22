@@ -506,7 +506,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
           onCancel={closeEditModal}
           cancelDisabled={isSaving}
           primaryAction={{
-            label: isSaving ? 'Saving...' : 'Save',
+            label: isSaving ? 'Saving…' : 'Save',
             onClick: handleSave,
             disabled: !hasRequiredInput || isSaving || !canSaveEditingKey,
           }}
@@ -534,7 +534,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
           onClick: handleDelete,
           disabled: !capabilities.delete,
           pending: isDeleting,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
     </>

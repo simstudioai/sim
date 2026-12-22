@@ -32,12 +32,12 @@ export function SlackSearchOnboarding({ token, userId }: SlackSearchOnboardingPr
   const callbackUrl = slackSearchOnboardingPath(token)
   const refresh = (
     <Chip disabled={status.isFetching} onClick={() => void status.refetch()}>
-      {status.isFetching ? 'Checking...' : 'Check again'}
+      {status.isFetching ? 'Checking…' : 'Check again'}
     </Chip>
   )
   if (status.isPending)
     return (
-      <p className='au:text-[var(--auth-secondary)] au:text-body'>Checking your connection...</p>
+      <p className='au:text-[var(--auth-secondary)] au:text-body'>Checking your connection…</p>
     )
   if (status.isError)
     return (

@@ -10,7 +10,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Label,
   toast,
   useCopyToClipboard,
 } from '@sim/emcn'
@@ -35,6 +34,7 @@ import {
   useReplaceAuthenticatorApp,
   useStartTwoFactorSetup,
 } from '@/hooks/queries/two-factor'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 
 type Dialog = 'setup' | 'regenerate' | 'replace' | 'disable'
 
@@ -85,12 +85,10 @@ export function TwoFactorSettings() {
 
   return (
     <>
-      <div className='flex flex-col gap-2 md:flex-row md:items-center md:justify-between'>
-        <div className='flex items-center gap-2'>
-          <Label>Two-factor authentication</Label>
-          {enabled && <span className='text-caption text-[var(--text-muted)]'>On</span>}
-        </div>
-        <div className='flex flex-wrap items-center gap-2'>
+      <SettingsRow
+        label='Two-factor authentication'
+        accessory={enabled && <span className='text-caption text-[var(--text-muted)]'>On</span>}
+      >
           {passwordAccount.isError ? (
             <>
               <span role='alert' className='text-caption text-[var(--text-error)]'>
@@ -124,11 +122,10 @@ export function TwoFactorSettings() {
             </>
           ) : (
             <Chip onClick={handleSetUp} disabled={passwordUnknown || startSetup.isPending}>
-              {startSetup.isPending && !dialog ? 'Setting up...' : 'Set up'}
+              {startSetup.isPending && !dialog ? 'Setting up…' : 'Set up'}
             </Chip>
           )}
-        </div>
-      </div>
+      </SettingsRow>
 
       {dialog === 'setup' && (
         <SetupModal enrollment={enrollment} startSetup={startSetup} onClose={closeDialog} />
@@ -206,7 +203,7 @@ function SetupModal({ enrollment, startSetup, onClose }: SetupModalProps) {
             onCancel={onClose}
             cancelDisabled={busy}
             primaryAction={{
-              label: startSetup.isPending ? 'Checking...' : 'Continue',
+              label: startSetup.isPending ? 'Checking…' : 'Continue',
               onClick: handlePassword,
               disabled: !password || busy,
             }}
@@ -299,7 +296,7 @@ function ConfirmNewSecret({
           ? { onCancel: onClose, cancelDisabled: busy }
           : { hideCancel: true as const })}
         primaryAction={{
-          label: busy ? 'Verifying...' : confirmLabel,
+          label: busy ? 'Verifying…' : confirmLabel,
           onClick: handleConfirm,
           disabled: code.length !== TOTP_CODE_LENGTH || busy,
         }}
@@ -370,9 +367,9 @@ const STEP_UP_LABELS: Record<StepUpAction, string> = {
 }
 
 const STEP_UP_PENDING_LABELS: Record<StepUpAction, string> = {
-  regenerate: 'Regenerating...',
-  replace: 'Checking...',
-  disable: 'Turning off...',
+  regenerate: 'Regenerating…',
+  replace: 'Checking…',
+  disable: 'Turning off…',
 }
 
 const STEP_UP_FAILURES: Record<StepUpAction, string> = {

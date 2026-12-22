@@ -39,7 +39,7 @@ export function OrganizationAccountWorkspaceAccess({
   const setSearchTerm = useDebouncedSearchSetter(setSearchParam)
   return (
     <SettingsPanel
-      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search workspaces...' }}
+      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search workspaces…' }}
     >
       {access.error ? (
         <SettingsQueryErrorState

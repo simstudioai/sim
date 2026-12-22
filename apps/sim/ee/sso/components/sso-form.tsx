@@ -268,7 +268,7 @@ function SSOFormContent({
           variant='primary'
           fullWidth
           loading={isLoading}
-          loadingLabel='Opening your browser...'
+          loadingLabel='Opening your browser…'
           onClick={() => void startSso(submittedEmail)}
         >
           Open browser again
@@ -301,7 +301,7 @@ function SSOFormContent({
         </AuthField>
         <AuthSubmitButton
           loading={isLoading}
-          loadingLabel='Redirecting to SSO provider...'
+          loadingLabel='Redirecting to SSO provider…'
           disabled={!hydrated || email.trim().length === 0}
         >
           Continue with SSO

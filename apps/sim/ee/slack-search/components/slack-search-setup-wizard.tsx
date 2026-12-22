@@ -192,7 +192,7 @@ export function SlackSearchSetupWizard({
               : undefined
           }
           primaryAction={{
-            label: busy ? 'Connecting...' : 'Continue with Slack',
+            label: busy ? 'Connecting…' : 'Continue with Slack',
             disabled: busy || !prepare.data.sharedAppId || Boolean(prepare.error),
             onClick: installShared,
           }}
@@ -305,7 +305,7 @@ export function SlackSearchSetupWizard({
               value={botToken}
               onChange={setBotToken}
               inputType='password'
-              placeholder='xoxb-...'
+              placeholder='xoxb-…'
               required
             />
           </>
@@ -339,7 +339,7 @@ export function SlackSearchSetupWizard({
               }
         }
         primaryAction={{
-          label: busy ? 'Connecting...' : step === 'credentials' ? 'Connect app' : 'Continue',
+          label: busy ? 'Connecting…' : step === 'credentials' ? 'Connect app' : 'Continue',
           onClick: advance,
           disabled:
             busy ||

@@ -126,7 +126,7 @@ export function Copilot() {
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search Chat keys...',
+          placeholder: 'Search Chat keys…',
         }}
         actions={actions}
       >
@@ -197,7 +197,7 @@ export function Copilot() {
             setCreateError(null)
           }}
           primaryAction={{
-            label: generateKey.isPending ? 'Creating...' : 'Create',
+            label: generateKey.isPending ? 'Creating…' : 'Create',
             onClick: handleCreateKey,
             disabled: !newKeyName.trim() || generateKey.isPending,
           }}
@@ -227,7 +227,7 @@ export function Copilot() {
           label: 'Delete',
           onClick: handleDeleteKey,
           pending: deleteKeyMutation.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
     </>

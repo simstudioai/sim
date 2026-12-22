@@ -110,7 +110,7 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
       search={{
         value: searchTerm,
         onChange: setSearchTerm,
-        placeholder: 'Search data drains...',
+        placeholder: 'Search data drains…',
         disabled: isPending,
       }}
     >

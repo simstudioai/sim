@@ -92,14 +92,14 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
     name: 'OpenAI',
     icon: OpenAIIcon,
     description: 'LLM calls and Knowledge Base embeddings',
-    placeholder: 'sk-...',
+    placeholder: 'sk-…',
   },
   {
     id: 'anthropic',
     name: 'Anthropic',
     icon: AnthropicIcon,
     description: 'LLM calls',
-    placeholder: 'sk-ant-...',
+    placeholder: 'sk-ant-…',
   },
   {
     id: 'google',
@@ -134,14 +134,14 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
     name: 'xAI',
     icon: xAIIcon,
     description: 'LLM calls',
-    placeholder: 'xai-...',
+    placeholder: 'xai-…',
   },
   {
     id: 'kimi',
     name: 'Kimi',
     icon: KimiIcon,
     description: 'LLM calls',
-    placeholder: 'sk-...',
+    placeholder: 'sk-…',
   },
   {
     id: 'typesafe',
@@ -289,14 +289,14 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
     name: 'Perplexity',
     icon: PerplexityIcon,
     description: 'AI-powered chat and web search',
-    placeholder: 'pplx-...',
+    placeholder: 'pplx-…',
   },
   {
     id: 'jina',
     name: 'Jina AI',
     icon: JinaAIIcon,
     description: 'Web reading and search',
-    placeholder: 'jina_...',
+    placeholder: 'jina_…',
   },
   {
     id: 'google_cloud',
@@ -661,7 +661,7 @@ export function BYOK() {
       search={{
         value: searchTerm,
         onChange: setSearchTerm,
-        placeholder: 'Search providers...',
+        placeholder: 'Search providers…',
         disabled: isLoading,
       }}
     >

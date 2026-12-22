@@ -702,7 +702,7 @@ export function useForkSync(params: {
         : !reconfigComplete
           ? 'Reconfigure all required fields first'
           : dataPending
-            ? 'Loading sync details...'
+            ? 'Loading sync details…'
             : undefined
 
   const workflowChanges = useMemo<ForkWorkflowChange[]>(() => {

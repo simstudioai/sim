@@ -105,7 +105,7 @@ export function CustomBlocks() {
       search={{
         value: searchTerm,
         onChange: setSearchTerm,
-        placeholder: 'Search custom blocks...',
+        placeholder: 'Search custom blocks…',
       }}
       actions={
         canCreate

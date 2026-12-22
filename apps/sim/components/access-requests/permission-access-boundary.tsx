@@ -90,7 +90,7 @@ export function PermissionAccessBoundary({
     return (
       <EmptyState
         title='Checking access'
-        description='Loading your permissions...'
+        description='Loading your permissions…'
         action={navigationAction}
       />
     )
@@ -121,7 +121,7 @@ export function PermissionAccessBoundary({
     return (
       <EmptyState
         title='Checking access'
-        description='Loading your permissions...'
+        description='Loading your permissions…'
         action={navigationAction}
       />
     )
@@ -143,7 +143,7 @@ export function PermissionAccessBoundary({
         title='Access updated'
         description={
           policy.isFetching
-            ? 'Refreshing your permissions...'
+            ? 'Refreshing your permissions…'
             : 'Refresh to load your latest permissions.'
         }
         action={withNavigationAction(

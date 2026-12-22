@@ -198,7 +198,7 @@ function ComputerUseSettingsControls() {
           confirm={{
             label: 'Revoke',
             pending,
-            pendingLabel: 'Revoking...',
+            pendingLabel: 'Revoking…',
             onClick: () => {
               if (!revoking) return
               const { bundleId } = revoking

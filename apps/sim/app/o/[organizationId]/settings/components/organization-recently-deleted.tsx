@@ -36,7 +36,7 @@ function DeletedChatRow({ organizationId, chat }: DeletedChatRowProps) {
           disabled={isPending}
           onClick={() => restoreChat(chat.id, { onError: (error) => toast.error(error.message) })}
         >
-          {isPending ? 'Restoring...' : 'Restore'}
+          {isPending ? 'Restoring…' : 'Restore'}
         </Chip>
       }
     />
