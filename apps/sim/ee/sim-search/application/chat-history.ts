@@ -145,7 +145,7 @@ function resolveWindow(input: ListMyChatHistoryInput): { from: Date; to: Date } 
 }
 
 function answerExcerpt(content: string | null): string | undefined {
-  const text = content && readableAnswerText(content)
+  const text = content && readableAnswerText(content, ANSWER_READ_CHARS)
   return text ? truncateAtCodePoint(text, ANSWER_EXCERPT_MAX_CHARS) : undefined
 }
 

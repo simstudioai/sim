@@ -89,7 +89,10 @@ interface ChatRow extends Record<string, unknown> {
  * Only answers carry generated markup; a person can ask about the literal tags.
  */
 function snippetOf({ role, text }: MatchedMessage, terms: string[]): ChatSearchMatch['snippet'] {
-  const visible = role === 'user' ? text.replace(/\s+/g, ' ').trim() : readableAnswerText(text)
+  const visible =
+    role === 'user'
+      ? text.replace(/\s+/g, ' ').trim()
+      : readableAnswerText(text, MESSAGE_READ_CHARS)
   const matches: [number, number][] = []
   for (const term of terms) {
     const before = matches.length

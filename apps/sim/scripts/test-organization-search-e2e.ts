@@ -484,7 +484,17 @@ try {
       const sidebar = page.getByRole('complementary', { name: 'Organization sidebar' })
       await sidebar.getByRole('button', { name: 'Search chats', exact: true }).click()
       const input = sidebar.getByRole('textbox', { name: 'Search chats' })
+      let failSearch = true
+      await page.route('**/chats/search?*', (route) =>
+        failSearch
+          ? route.fulfill({ status: 400, json: { error: 'Unavailable' } })
+          : route.continue()
+      )
       await input.fill('approval')
+      const retry = sidebar.getByRole('button', { name: 'Could not load results. Retry' })
+      await expect(retry).toBeVisible()
+      failSearch = false
+      await retry.click()
       const match = sidebar.getByRole('link', { name: /Launch readiness.*ready for approval/ })
       await expect(match).toBeVisible()
       await expect(match.getByText('approval', { exact: true })).toBeInViewport({ ratio: 1 })

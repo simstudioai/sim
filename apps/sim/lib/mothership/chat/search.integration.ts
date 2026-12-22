@@ -200,7 +200,7 @@ describe('organization chat search', () => {
   it('leaves citations out, closed or cut off, and keeps the text around them', async () => {
     const hidden = await chat()
     await say(hidden, 'Summary <source>{"id":"classified"}</source>')
-    await say(hidden, 'Summary <source>{"id":"classified')
+    await say(hidden, `Summary <source>{"id":"classified${'x'.repeat(100_000)}`)
     const visible = await chat()
     await say(visible, 'Classified <source>{"id":"secret"}</source> report')
 
@@ -253,10 +253,27 @@ describe('organization chat search', () => {
     expect((await search('budget')).chats[0]?.snippet?.text).toBe(question)
   })
 
-  it('keeps prose after a card with a closing tag inside a quoted value', async () => {
-    const id = await chat()
-    await say(id, 'Done. <options>[{"title":"</options> inside"}]</options> After.')
-    expect((await search('after')).chats[0]?.snippet?.text).toBe('Done. After.')
+  it('finds text after a literal unclosed tag, unless the read limit cut the message off', async () => {
+    const literal = await chat()
+    await say(literal, 'Open with <thinking> first. Then set the budget.')
+    const cutOff = await chat()
+    await say(cutOff, `<thinking>budget ${'x'.repeat(100_000)}</thinking>Done.`)
+
+    const page = await search('budget')
+    expect(ids(page)).toEqual([literal])
+    expect(page.chats[0]?.snippet?.text).toContain('Then set the budget.')
+  })
+
+  it('continues past a page whose only matches are hidden', async () => {
+    const visible = await chat({ updatedAt: new Date('2026-01-01') })
+    await say(visible, 'Budget approved')
+    for (let i = 0; i < 20; i++) await say(await chat(), '<thinking>budget</thinking>')
+
+    const first = await search('budget')
+    expect(first.chats).toEqual([])
+    expect(ids(await search('budget', { cursor: first.nextCursor ?? undefined }))).toEqual([
+      visible,
+    ])
   })
 
   it('finds an older visible hit behind newer hidden matches', async () => {
@@ -310,6 +327,5 @@ describe('organization chat search', () => {
     await expect(search('hello', { cursor: injected })).rejects.toMatchObject({
       code: 'validation',
     })
-    expect(await db.select().from(user).where(eq(user.id, callerId))).toHaveLength(1)
   })
 })

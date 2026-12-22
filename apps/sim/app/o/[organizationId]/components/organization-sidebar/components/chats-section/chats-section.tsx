@@ -152,20 +152,20 @@ export function ChatsSection({
         action={
           isCollapsed
             ? undefined
-            : (expand) => (
+            : ({ expanded, expand }) => (
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
                     <Button
                       ref={searchToggleRef}
                       aria-label='Search chats'
-                      aria-pressed={isSearchOpen}
+                      aria-pressed={isSearchOpen && expanded}
                       variant='quiet'
                       size='icon'
                       onMouseDown={(event) => {
                         if (isSearchOpen) event.preventDefault()
                       }}
                       onClick={() => {
-                        if (isSearchOpen) closeSearch()
+                        if (isSearchOpen && expanded) closeSearch()
                         else {
                           expand()
                           setIsSearchOpen(true)

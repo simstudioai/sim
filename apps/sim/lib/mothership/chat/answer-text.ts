@@ -60,18 +60,18 @@ export function settledAnswerPrefix(content: string): string {
     : content
 }
 
-/** Reasoning or a citation payload left open, as when only the start of a message is read. */
+/** Reasoning or a citation payload that a partial read cut off before its closing tag. */
 const UNCLOSED_HIDDEN = /<thinking>[\s\S]*$|<source>\s*(?:[[{][\s\S]*)?$/
 const SOURCE = /<source>[\s\S]*?<\/source>/g
 
 /**
- * An answer, or the start of one, on one line as its reader sees it: no interactive cards,
- * reasoning, citation tags or runs of whitespace.
+ * An answer on one line as its reader sees it: no interactive cards, reasoning, citation tags or
+ * runs of whitespace. `content` was read up to `readLimit` characters. An unclosed tag in a whole
+ * message is text the transcript shows; at the limit, what follows it may be hidden.
  */
-export function readableAnswerText(content: string): string {
-  return stripInteractiveCards(content)
-    .replace(SOURCE, '')
-    .replace(UNCLOSED_HIDDEN, '')
+export function readableAnswerText(content: string, readLimit: number): string {
+  const text = stripInteractiveCards(content).replace(SOURCE, '')
+  return (content.length < readLimit ? text : text.replace(UNCLOSED_HIDDEN, ''))
     .replace(/\s+/g, ' ')
     .trim()
 }
