@@ -1,6 +1,11 @@
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { toArray, toRecord } from '@sim/utils/object'
-import { compareStrings, truncate } from '@sim/utils/string'
+import {
+  compareStrings,
+  isValidEmailSyntax,
+  normalizeEmail,
+  truncateAtCodePoint,
+} from '@sim/utils/string'
 import { secureFetchWithValidation } from '@/lib/core/security/input-validation.server'
 import { hasRateLimitEvidence } from '@/lib/knowledge/documents/utils'
 import {
@@ -11,9 +16,8 @@ import {
   HOME_EMAIL_THREAD_LIMIT,
   HOME_TEXT_LIMITS,
 } from '@/lib/organizations/home/limits'
-import { getGmailMailboxEmail, gmailThreadUrl } from '@/connectors/gmail/mailbox'
+import { gmailThreadUrl } from '@/connectors/gmail/mailbox'
 import {
-  GoogleApiError,
   isGoogleQuotaReason,
   readGoogleErrorDetails,
 } from '@/connectors/google-workspace/api-errors'
@@ -40,7 +44,7 @@ const GMAIL_THREAD_FIELDS = [
   ['metadataHeaders', 'Date'],
 ] as const
 const OUTLOOK_MESSAGE_FIELDS = [
-  ['$select', 'id,subject,bodyPreview,from,sender,receivedDateTime'],
+  ['$select', 'id,subject,from,sender,receivedDateTime,webLink'],
 ] as const
 const OUTLOOK_EVENT_FIELDS = [
   ['$select', 'id,subject,start,end,isAllDay,isCancelled,attendees,webLink'],
@@ -70,7 +74,6 @@ export interface HomeEmailThread {
   id: string
   sender: string
   subject: string
-  excerpt: string
   receivedAt: string
   messageCount?: number
   url: string
@@ -105,23 +108,14 @@ interface ProviderReadInput {
 }
 
 /**
- * Sends a tool's own request under the widget's bounds. The tool's URL and headers are reused, with
- * the `narrowing` parameters added; what differs from a workflow run is that nothing follows a
- * redirect with the token, and a response past the byte limit fails rather than filling memory.
+ * One provider GET under the widget's bounds: nothing follows a redirect with the token, a response
+ * past the byte limit fails rather than filling memory, and a failure carries only its class.
  */
-async function requestTool<P>(
-  tool: Pick<ToolConfig<P, unknown>, 'request'>,
-  params: P,
-  signal: AbortSignal,
-  narrowing: readonly (readonly [string, string])[] = []
-) {
-  const { url, headers } = tool.request
-  const target = new URL(typeof url === 'function' ? url(params) : url)
-  for (const [name, value] of narrowing) target.searchParams.append(name, value)
-  const response = await secureFetchWithValidation(target.toString(), {
+async function providerGet(target: string, headers: Record<string, string>, signal: AbortSignal) {
+  const response = await secureFetchWithValidation(target, {
     profile: 'configuredEndpoint',
     method: 'GET',
-    headers: headers(params),
+    headers,
     signal,
     timeout: REQUEST_TIMEOUT_MS,
     maxResponseBytes: RESPONSE_MAX_BYTES,
@@ -142,6 +136,22 @@ async function requestTool<P>(
   throw new HomeProviderReadError('unavailable', response.status)
 }
 
+/**
+ * Sends a tool's own request through {@link providerGet}. The tool's URL and headers are reused, with
+ * the `narrowing` parameters added.
+ */
+function requestTool<P>(
+  tool: Pick<ToolConfig<P, unknown>, 'request'>,
+  params: P,
+  signal: AbortSignal,
+  narrowing: readonly (readonly [string, string])[] = []
+) {
+  const { url, headers } = tool.request
+  const target = new URL(typeof url === 'function' ? url(params) : url)
+  for (const [name, value] of narrowing) target.searchParams.append(name, value)
+  return providerGet(target.toString(), headers(params), signal)
+}
+
 async function runTool<P, R>(
   tool: ToolConfig<P, R>,
   params: P,
@@ -160,12 +170,15 @@ async function runTool<P, R>(
 const ELLIPSIS = '...'
 
 function bounded(value: string | null | undefined, limit: number) {
-  return truncate((value ?? '').trim(), limit - ELLIPSIS.length, ELLIPSIS)
+  return truncateAtCodePoint((value ?? '').trim(), limit - ELLIPSIS.length, ELLIPSIS)
 }
+
+/** Longer than any real mailbox header, and short enough that parsing one stays cheap. */
+const FROM_HEADER_LIMIT = 1024
 
 /** The display name from an RFC 5322 mailbox: `Ada Lovelace <ada@example.com>` reads as Ada. */
 function senderName(from: string | null | undefined) {
-  const mailbox = (from ?? '').trim()
+  const mailbox = (from ?? '').slice(0, FROM_HEADER_LIMIT).trim()
   const named = /^"?([^"<]+?)"?\s*<[^>]*>$/.exec(mailbox)?.[1]?.trim()
   return bounded(named || mailbox.replace(/^<|>$/g, ''), HOME_TEXT_LIMITS.name)
 }
@@ -175,19 +188,20 @@ function isoOrNull(value: string | null | undefined) {
   return Number.isFinite(time) ? new Date(time).toISOString() : null
 }
 
-function mailboxReadFailure(error: unknown): HomeProviderReadError {
-  if (!(error instanceof GoogleApiError)) return new HomeProviderReadError('unavailable')
-  if (error.status === 401) return new HomeProviderReadError('token_rejected', 401)
-  if (error.status === 403 && !error.rateLimited && error.category !== 'rate_limit')
-    return new HomeProviderReadError('needs_reauth', 403)
-  return new HomeProviderReadError('unavailable', error.status)
-}
+const GMAIL_PROFILE_URL =
+  'https://gmail.googleapis.com/gmail/v1/users/me/profile?fields=emailAddress'
 
-/** The address thread links open as, read with the same token as the listing. */
+/** The address thread links open as, read with the same token and bounds as the listing. */
 async function readGmailMailbox({ accessToken, signal }: ProviderReadInput) {
-  return getGmailMailboxEmail(accessToken, { signal }).catch((error: unknown) => {
-    throw mailboxReadFailure(error)
-  })
+  const response = await providerGet(
+    GMAIL_PROFILE_URL,
+    { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+    signal
+  )
+  const address = toRecord(await response.json()).emailAddress
+  if (typeof address !== 'string' || !isValidEmailSyntax(address))
+    throw new HomeProviderReadError('unavailable')
+  return normalizeEmail(address)
 }
 
 /** An account's inbox listing, newest first, and how far through it a read has come. */
@@ -250,7 +264,6 @@ export async function readMoreGmailThreads({
         id,
         sender: senderName(latest.from) || UNKNOWN_SENDER,
         subject: bounded(latest.subject, HOME_TEXT_LIMITS.title) || NO_SUBJECT,
-        excerpt: bounded(latest.snippet, HOME_TEXT_LIMITS.excerpt),
         receivedAt,
         ...(messages.length > 1 ? { messageCount: messages.length } : {}),
         url: gmailThreadUrl(id, mailbox),
@@ -326,9 +339,10 @@ export async function readOutlookMessages({
             HOME_TEXT_LIMITS.name
           ) || UNKNOWN_SENDER,
         subject: bounded(message.subject, HOME_TEXT_LIMITS.title) || NO_SUBJECT,
-        excerpt: bounded(message.bodyPreview, HOME_TEXT_LIMITS.excerpt),
         receivedAt,
-        url: `https://outlook.office.com/mail/inbox/id/${encodeURIComponent(message.id)}`,
+        url:
+          httpsUrl(message.webLink) ??
+          `https://outlook.office.com/mail/inbox/id/${encodeURIComponent(message.id)}`,
       },
     ]
   })

@@ -309,9 +309,19 @@ function dayWindow(date: string, timeZone: string): HomeCalendarWindow {
 }
 
 /**
- * Reads the picked calendar, or the primary one when the account no longer has the pick (the
- * provider's 404 for a calendar it unsubscribed from or lost), so a gone pick never fails the day.
+ * Whether a picked calendar failed on its own account: gone (404), no longer shared (403), or an id
+ * the provider's URL cannot carry. Reconnecting would fix none of these, so the primary is read.
+ * A refused token, rate limit or outage is the account's, and is left to fail the read.
  */
+function isPickFailure(error: unknown) {
+  if (error instanceof HomeProviderReadError)
+    return error.httpStatus === 403 || error.httpStatus === 404
+  const aborted =
+    error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')
+  return !aborted && !(error instanceof ManagedOAuthCredentialError)
+}
+
+/** Reads the picked calendar, or the primary one when the pick itself fails, never failing the day. */
 async function readPickedCalendar(
   calendarId: string | undefined,
   read: (calendarId?: string) => Promise<HomeCalendarEvent[]>
@@ -320,7 +330,7 @@ async function readPickedCalendar(
   try {
     return await read(calendarId)
   } catch (error) {
-    if (error instanceof HomeProviderReadError && error.httpStatus === 404) return read()
+    if (isPickFailure(error)) return read()
     throw error
   }
 }

@@ -47,17 +47,8 @@ import { GET as getEmailRoute } from '@/app/api/organizations/[id]/home/email/ro
 
 /** The organization's permission group for the acting member, when a case sets one. */
 const permissionGroup = vi.hoisted(() => ({ config: null as PermissionGroupConfig | null }))
-/** The tokens the Gmail profile read was sent with, which runs outside the tool transport. */
-const mailboxTokens = vi.hoisted(() => [] as string[])
 
 vi.mock('@/lib/auth', () => authMock)
-vi.mock('@/connectors/gmail/mailbox', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/connectors/gmail/mailbox')>()),
-  getGmailMailboxEmail: async (accessToken: string) => {
-    mailboxTokens.push(`Bearer ${accessToken}`)
-    return 'reader@example.com'
-  },
-}))
 vi.mock('@/lib/permission-groups/resolve.server', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/permission-groups/resolve.server')>()
   return {
@@ -121,6 +112,8 @@ function serveProviders(overrides: { status?: number } = {}) {
   provider.mockImplementation(async (url, options) => {
     tokens.push(String(options.headers?.Authorization))
     if (overrides.status) return providerResponse({ error: 'provider text' }, overrides.status)
+    if (url.includes('/users/me/profile'))
+      return providerResponse({ emailAddress: 'reader@example.com' })
     if (url.includes('gmail.googleapis.com') && url.includes('/threads?'))
       return providerResponse({
         threads: Array.from({ length: 40 }, (_, index) => ({ id: `thread-${index}` })),
@@ -326,7 +319,6 @@ beforeEach(async () => {
 afterEach(() => {
   provider.mockReset()
   permissionGroup.config = null
-  mailboxTokens.length = 0
 })
 
 afterAll(async () => {
@@ -344,7 +336,7 @@ describe('whose mail a widget reads', () => {
     expect(email.accounts.map((account) => account.credentialId).sort()).toEqual(
       [memberGmail, memberOutlook].sort()
     )
-    expect(new Set([...tokens, ...mailboxTokens])).toEqual(
+    expect(new Set(tokens)).toEqual(
       new Set([`Bearer token-for-${memberGmail}`, `Bearer token-for-${memberOutlook}`])
     )
   })
@@ -356,9 +348,7 @@ describe('whose mail a widget reads', () => {
       input,
     })
     expect(email.accounts.map((account) => account.credentialId)).toEqual([colleagueGmail])
-    expect(new Set([...tokens, ...mailboxTokens])).toEqual(
-      new Set([`Bearer token-for-${colleagueGmail}`])
-    )
+    expect(new Set(tokens)).toEqual(new Set([`Bearer token-for-${colleagueGmail}`]))
   })
 
   it('never lets a calendar pick reach another member’s account', async () => {
@@ -382,6 +372,24 @@ describe('whose mail a widget reads', () => {
       true
     )
     expect(urls.some((url) => url.includes('colleague-calendar'))).toBe(false)
+  })
+
+  it('reads the primary calendar when a pick is no longer shared, without asking to reconnect', async () => {
+    serveProviders()
+    const served = provider.getMockImplementation()
+    if (!served) throw new Error('The provider stand-in is not installed')
+    provider.mockImplementation(async (url, options) =>
+      decodeURIComponent(url).includes('/calendars/revoked@group.calendar.google.com/')
+        ? providerResponse({ error: 'provider text' }, 403)
+        : served(url, options)
+    )
+    const calendar = await readOrganizationHomeCalendar.execute({
+      principal: session(memberId),
+      input: { ...day, calendars: { [memberCalendar]: 'revoked@group.calendar.google.com' } },
+    })
+    expect(calendar.accounts.find((a) => a.credentialId === memberCalendar)?.state).toBe('ready')
+    const urls = provider.mock.calls.map(([url]) => decodeURIComponent(url))
+    expect(urls.some((url) => url.includes('/calendars/primary/'))).toBe(true)
   })
 
   it('lists only the acting member’s calendars for Change calendar', async () => {
@@ -500,7 +508,6 @@ describe('what a widget reports', () => {
     expect(email.accounts.find((a) => a.credentialId === memberGmail)?.state).toBe('not_offered')
     expect(email.accounts.find((a) => a.credentialId === memberOutlook)?.state).toBe('ready')
     expect(tokens).not.toContain(`Bearer token-for-${memberGmail}`)
-    expect(mailboxTokens).toEqual([])
   })
 
   it('refuses a member whose permission group withholds Search, before any provider', async () => {
@@ -531,17 +538,17 @@ describe('what a widget reports', () => {
   })
 
   it('bounds an oversized provider answer: rows, attendees and text', async () => {
-    const long = 'x'.repeat(20_000)
+    const long = 'x'.repeat(600)
     provider.mockImplementation(async (url) => {
       if (url.includes('www.googleapis.com/calendar'))
         return providerResponse({
-          items: Array.from({ length: 500 }, (_, index) => ({
+          items: Array.from({ length: 60 }, (_, index) => ({
             id: `event-${index}`,
             status: 'confirmed',
             summary: long,
             start: { dateTime: '2026-11-05T17:00:00Z' },
             end: { dateTime: '2026-11-05T17:30:00Z' },
-            attendees: Array.from({ length: 300 }, (_, person) => ({
+            attendees: Array.from({ length: 20 }, (_, person) => ({
               displayName: `${long}${person}`,
             })),
           })),
@@ -597,6 +604,8 @@ describe('merging several mailboxes', () => {
     provider.mockImplementation(async (url, options) => {
       const token = String(options.headers?.Authorization).replace('Bearer token-for-', '')
       const account = inboxGmails.indexOf(token)
+      if (url.includes('/users/me/profile'))
+        return providerResponse({ emailAddress: 'reader@example.com' })
       if (url.includes('/threads?'))
         return providerResponse({
           threads: (minutesByAccount[account] ?? []).map((value) => ({

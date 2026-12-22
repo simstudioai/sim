@@ -2,6 +2,7 @@ import { isValidTimezone } from '@sim/utils/timezone'
 import { z } from 'zod'
 import { jsonQueryValue, organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { ORGANIZATION_VIEWER_ACCOUNT_LIMIT } from '@/lib/credential-groups/limits'
 import {
   HOME_CALENDAR_ATTENDEE_LIMIT,
   HOME_CALENDAR_EVENT_LIMIT,
@@ -34,7 +35,6 @@ const homeEmailThreadSchema = z.object({
   credentialId: credentialIdSchema,
   sender: z.string().max(HOME_TEXT_LIMITS.name),
   subject: z.string().max(HOME_TEXT_LIMITS.title),
-  excerpt: z.string().max(HOME_TEXT_LIMITS.excerpt),
   receivedAt: z.iso.datetime(),
   /** Messages in the thread, when the provider groups them and there is more than one. */
   messageCount: z.number().int().min(2).optional(),
@@ -48,7 +48,7 @@ export const getOrganizationHomeEmailContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: z.object({
-      accounts: z.array(homeWidgetAccountSchema),
+      accounts: z.array(homeWidgetAccountSchema).max(ORGANIZATION_VIEWER_ACCOUNT_LIMIT),
       threads: z.array(homeEmailThreadSchema).max(HOME_EMAIL_THREAD_LIMIT),
     }),
   },
@@ -93,7 +93,7 @@ export const getOrganizationHomeCalendarContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: z.object({
-      accounts: z.array(homeWidgetAccountSchema),
+      accounts: z.array(homeWidgetAccountSchema).max(ORGANIZATION_VIEWER_ACCOUNT_LIMIT),
       /** The instants that bound the requested day in the requested zone. */
       window: z.object({ startAt: z.iso.datetime(), endAt: z.iso.datetime() }),
       events: z.array(homeCalendarEventSchema).max(HOME_CALENDAR_EVENT_LIMIT),
@@ -119,7 +119,7 @@ export const getOrganizationHomeCalendarsContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: z.object({
-      accounts: z.array(homeWidgetAccountSchema),
+      accounts: z.array(homeWidgetAccountSchema).max(ORGANIZATION_VIEWER_ACCOUNT_LIMIT),
       calendars: z
         .array(homeCalendarOptionSchema)
         .max(HOME_CALENDAR_LIST_LIMIT * HOME_WIDGET_ACCOUNT_LIMIT),

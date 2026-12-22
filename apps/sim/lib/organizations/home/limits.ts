@@ -6,7 +6,7 @@ export const HOME_CALENDAR_ATTENDEE_LIMIT = 8
 export const HOME_CALENDAR_LIST_LIMIT = 50
 /** Longer than either provider's calendar ids, which Google and Graph keep under a few hundred. */
 export const HOME_CALENDAR_ID_LIMIT = 1024
-export const HOME_TEXT_LIMITS = { name: 256, title: 512, excerpt: 512 } as const
+export const HOME_TEXT_LIMITS = { name: 256, title: 512 } as const
 
 /** Accounts one read will reach, so a viewer's account count cannot multiply provider requests. */
 export const HOME_WIDGET_ACCOUNT_LIMIT = 4
