@@ -4,9 +4,12 @@ import { cn } from '../../lib/cn'
 import { Button, type ButtonProps } from '../button/button'
 import { chipFilledFillTokens, chipRadiusClass } from '../chip/chrome'
 
-/** The shared 28px geometry and brand-hover treatment of selection action bars. */
+/**
+ * A selection action bar's icon action: the 30px icon control on the filled chip surface, with the
+ * platform's neutral hover tint layered over the fill.
+ */
 const bulkActionButtonVariants = cva(
-  `${chipRadiusClass} size-[28px] p-0 max-md:pointer-coarse:size-11 hover-hover:bg-[var(--brand-secondary)] hover-hover:text-[var(--text-inverse)]!`,
+  `${chipRadiusClass} max-md:pointer-coarse:size-11 hover-hover:tint-hover hover-hover:text-[var(--text-primary)]`,
   {
     variants: {
       surface: {
@@ -35,7 +38,7 @@ export interface BulkActionButtonProps extends Omit<ButtonProps, 'variant' | 'si
  * Forwards the native button ref and props for tooltip/menu `asChild` composition.
  * Native form behavior is inherited from Button; pass `type` when it must be explicit.
  *
- * @example <BulkActionButton aria-label='Delete' onClick={onDelete}><Trash className='size-[12px]' /></BulkActionButton>
+ * @example <BulkActionButton aria-label='Delete' onClick={onDelete}><Trash className='size-4' /></BulkActionButton>
  */
 export const BulkActionButton = forwardRef<HTMLButtonElement, BulkActionButtonProps>(
   ({ surface, className, ...props }, ref) => (
@@ -43,7 +46,7 @@ export const BulkActionButton = forwardRef<HTMLButtonElement, BulkActionButtonPr
       {...props}
       ref={ref}
       variant='ghost'
-      size='md'
+      size='icon'
       className={cn(bulkActionButtonVariants({ surface }), className)}
     />
   )

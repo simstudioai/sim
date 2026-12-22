@@ -46,10 +46,17 @@ import {
  * `border` (the `border-shadow` shadow ring on a transparent surface — an outline drawn purely via box-shadow,
  * no CSS border, no fill); outline (a true border with no shadow or hover fill).
  * `active` renders the default/filled chip in its selected state — `--surface-active` (layered over the filled fill), held through hover.
- * `fullWidth` swaps `inline-flex` for block-level `flex`.
+ * `fullWidth` swaps `inline-flex` for block-level `flex`, content at the start (a sidebar row). An action
+ * spanning its container adds `className='justify-center'`: the label only grows to push a trailing icon to
+ * the end, so without one it sits wherever the chip justifies it.
  * `shape` picks the corner radius: the implicit `default` is the `rounded-lg` pill; `round` is fully round
  * (`rounded-full`) for a chip sitting in a row of round controls. The radius lives in this variant rather than
  * in the base string so a raw `chipVariants({ shape: 'round' })` consumer emits exactly one radius.
+ *
+ * `edge` aligns a bare text chip's label with the content edge it sits on: `start` (or `end`) pulls the chip
+ * out by exactly its own inline padding, so "Advanced options" under a form lines up with the field labels
+ * above it while its hover pill still extends past them. It is optical alignment, not spacing, and is a no-op
+ * on an `iconOnly` chip, which has no inline padding.
  *
  * The chip carries NO outer margin — spacing between chips belongs to the parent, as a `gap`. It used to ship a
  * default `mx-0.5` "cluster margin" with a `flush` prop to switch it off, which meant a chip's visual box was not
@@ -85,6 +92,7 @@ const chipVariants = cva(
       size: { default: '', sm: 'h-[24px] px-1.5 text-caption' },
       /** A square, icon-only chip at the chip's height. Requires an `aria-label`. */
       iconOnly: { true: 'justify-center gap-0 px-0', false: '' },
+      edge: { none: '', start: '', end: '' },
     },
     compoundVariants: [
       { shape: 'default', size: 'default', className: chipRadiusClass },
@@ -92,6 +100,10 @@ const chipVariants = cva(
       { shape: 'default', size: 'sm', className: 'rounded-sm' },
       { iconOnly: true, size: 'default', className: 'w-[30px]' },
       { iconOnly: true, size: 'sm', className: 'w-[24px]' },
+      { iconOnly: false, size: 'default', edge: 'start', className: '-ml-2' },
+      { iconOnly: false, size: 'default', edge: 'end', className: '-mr-2' },
+      { iconOnly: false, size: 'sm', edge: 'start', className: '-ml-1.5' },
+      { iconOnly: false, size: 'sm', edge: 'end', className: '-mr-1.5' },
       {
         variant: 'default',
         active: false,
@@ -113,6 +125,7 @@ const chipVariants = cva(
       fullWidth: false,
       size: 'default',
       iconOnly: false,
+      edge: 'none',
     },
   }
 )
@@ -162,6 +175,7 @@ function ChipContent({
   mobileIconOnly,
   children,
 }: ChipBaseProps) {
+  const hasTrailing = RightIcon != null || rightAdornment != null
   const isInverse = variant === 'primary' || variant === 'destructive'
   const iconClass = cn(
     chipContentIconClass,
@@ -170,7 +184,7 @@ function ChipContent({
   )
   const labelClass = cn(
     chipContentLabelClass,
-    'flex-1',
+    hasTrailing && 'flex-1',
     isInverse && 'text-current',
     mobileIconOnly && 'max-md:sr-only'
   )
@@ -205,6 +219,7 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
     fullWidth,
     size,
     iconOnly,
+    edge,
     leftIcon,
     leftAdornment,
     rightIcon,
@@ -232,7 +247,7 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
         ref={ref}
         type={type ?? 'button'}
         className={cn(
-          chipVariants({ variant, shape, active, fullWidth, size, iconOnly }),
+          chipVariants({ variant, shape, active, fullWidth, size, iconOnly, edge }),
           (compactOnMobile || mobileCompact) && mobileTouchTargetClass,
           compactOnMobile && CHIP_MOBILE_ICON_ONLY_CLASS,
           className
@@ -273,6 +288,7 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
     fullWidth,
     size,
     iconOnly,
+    edge,
     leftIcon,
     leftAdornment,
     rightIcon,
@@ -298,7 +314,7 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
       <Link
         ref={ref}
         className={cn(
-          chipVariants({ variant, shape, active, fullWidth, size, iconOnly }),
+          chipVariants({ variant, shape, active, fullWidth, size, iconOnly, edge }),
           (compactOnMobile || mobileCompact) && mobileTouchTargetClass,
           compactOnMobile && CHIP_MOBILE_ICON_ONLY_CLASS,
           className
