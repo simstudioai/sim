@@ -470,6 +470,10 @@ const REPLAY_RULES: ReplayRule[] = [
     fix: 'Write CREATE {kind} IF NOT EXISTS.',
   },
   {
+    pattern: /\bCREATE MATERIALIZED (VIEW)\b(?! IF NOT EXISTS\b)/gi,
+    fix: 'Write CREATE MATERIALIZED VIEW IF NOT EXISTS.',
+  },
+  {
     pattern: new RegExp(String.raw`\bCREATE (FUNCTION|PROCEDURE|VIEW) ${TABLE_NAME}`, 'gi'),
     fix: 'Write CREATE OR REPLACE {kind}.',
   },
@@ -478,14 +482,17 @@ const REPLAY_RULES: ReplayRule[] = [
     fix: 'Precede it with DROP TRIGGER IF EXISTS on its table, or write CREATE OR REPLACE TRIGGER (a CONSTRAINT TRIGGER has no OR REPLACE).',
   },
   {
-    pattern: new RegExp(String.raw`\bDROP (${DROPPABLE}|COLUMN)\b(?! IF EXISTS\b)`, 'gi'),
+    pattern: new RegExp(
+      String.raw`\bDROP (?:MATERIALIZED )?(${DROPPABLE}|COLUMN)\b(?! IF EXISTS\b)`,
+      'gi'
+    ),
     fix: 'Write DROP {kind} IF EXISTS.',
   },
 ]
 
 /** `DROP … IF EXISTS` of a named object, which makes a later create of that name replay-safe. */
 const DROP_IF_EXISTS = new RegExp(
-  String.raw`\bDROP (${DROPPABLE}|INDEX)(?: CONCURRENTLY)? IF EXISTS ${TABLE_NAME}`,
+  String.raw`\bDROP (?:MATERIALIZED )?(${DROPPABLE}|INDEX)(?: CONCURRENTLY)? IF EXISTS ${TABLE_NAME}`,
   'gi'
 )
 

@@ -368,6 +368,11 @@ describe('migration safety audit', () => {
       'CREATE OR REPLACE FUNCTION',
     ],
     [
+      'CREATE MATERIALIZED VIEW',
+      'CREATE MATERIALIZED VIEW "job_totals" AS SELECT count(*) FROM "jobs";',
+      'CREATE MATERIALIZED VIEW IF NOT EXISTS',
+    ],
+    [
       'CREATE TRIGGER',
       'CREATE TRIGGER "jobs_touch" BEFORE UPDATE ON "jobs" FOR EACH ROW EXECUTE FUNCTION "noop"();',
       'CREATE OR REPLACE TRIGGER',
