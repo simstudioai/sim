@@ -9,7 +9,7 @@ import { computeMentionRanges } from '@/app/workspace/[workspaceId]/home/compone
 import type { ChatMessageContext } from '@/app/workspace/[workspaceId]/home/types'
 
 const USER_MESSAGE_CLASSES =
-  'whitespace-pre-wrap [overflow-wrap:anywhere] text-sm text-[var(--text-primary)] antialiased'
+  'whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-5.5 text-[var(--text-primary)] antialiased'
 
 const COMPACT_CLASSES = 'truncate text-sm text-[var(--text-primary)] antialiased'
 

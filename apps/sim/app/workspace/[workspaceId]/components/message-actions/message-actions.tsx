@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from 'react'
 import {
+  Button,
   Check,
   ChipModal,
   ChipModalBody,
@@ -27,9 +28,9 @@ import { useSubmitCopilotFeedback } from '@/hooks/queries/copilot-feedback'
 import { useForkMothershipChat } from '@/hooks/queries/mothership-chats'
 import { useFolderStore } from '@/stores/folders/store'
 
-const ICON_CLASS = 'size-[14px]'
-const BUTTON_CLASS =
-  'flex size-6 items-center pointer-coarse:size-[44px] justify-center rounded-sm text-[var(--text-icon)] transition-colors hover-hover:bg-[var(--surface-hover)] focus-visible:outline-hidden'
+const ICON_CLASS = 'size-4'
+/** Touch keeps a 44px target around the small control. */
+const BUTTON_CLASS = 'pointer-coarse:size-11'
 
 interface MessageActionsProps {
   content: string
@@ -170,18 +171,20 @@ export const MessageActions = memo(function MessageActions({
 
   return (
     <>
-      <div className='flex items-center gap-0.5'>
+      <div className='flex items-center gap-1'>
         {canCopyContent && (
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
-              <button
+              <Button
                 type='button'
+                variant='quiet'
+                size='icon-sm'
                 aria-label='Copy message'
                 onClick={copyToClipboard}
                 className={BUTTON_CLASS}
               >
                 {copied ? <Check className={ICON_CLASS} /> : <Duplicate className={ICON_CLASS} />}
-              </button>
+              </Button>
             </Tooltip.Trigger>
             <Tooltip.Content side='top'>
               {copied ? 'Copied message' : 'Copy message'}
@@ -192,27 +195,31 @@ export const MessageActions = memo(function MessageActions({
           <>
             <Tooltip.Root>
               <Tooltip.Trigger asChild>
-                <button
+                <Button
                   type='button'
+                  variant='quiet'
+                  size='icon-sm'
                   aria-label='Like'
                   onClick={() => handleFeedbackClick('up')}
                   className={BUTTON_CLASS}
                 >
                   <ThumbsUp className={ICON_CLASS} />
-                </button>
+                </Button>
               </Tooltip.Trigger>
               <Tooltip.Content side='top'>Good response</Tooltip.Content>
             </Tooltip.Root>
             <Tooltip.Root>
               <Tooltip.Trigger asChild>
-                <button
+                <Button
                   type='button'
+                  variant='quiet'
+                  size='icon-sm'
                   aria-label='Dislike'
                   onClick={() => handleFeedbackClick('down')}
                   className={BUTTON_CLASS}
                 >
                   <ThumbsDown className={ICON_CLASS} />
-                </button>
+                </Button>
               </Tooltip.Trigger>
               <Tooltip.Content side='top'>Bad response</Tooltip.Content>
             </Tooltip.Root>
@@ -221,15 +228,17 @@ export const MessageActions = memo(function MessageActions({
         {canFork && (
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
-              <button
+              <Button
                 type='button'
+                variant='quiet'
+                size='icon-sm'
                 aria-label='Fork in new chat'
                 onClick={handleFork}
                 disabled={forkChat.isPending}
-                className={cn(BUTTON_CLASS, forkChat.isPending && 'cursor-not-allowed')}
+                className={BUTTON_CLASS}
               >
                 <Split className={cn(ICON_CLASS, 'rotate-90')} />
-              </button>
+              </Button>
             </Tooltip.Trigger>
             <Tooltip.Content side='top'>Fork in new chat</Tooltip.Content>
           </Tooltip.Root>

@@ -10,7 +10,7 @@ export const ACTIVITY_ROW_CLASS = 'flex min-w-0 items-center gap-2'
 
 /** Activity label text, muted until the row is hovered. */
 const ACTIVITY_LABEL_CLASS =
-  'text-[var(--text-muted)] text-sm leading-5 group-hover/agent:text-[var(--text-primary)]'
+  'text-[var(--text-muted)] text-small leading-[18px] group-hover/agent:text-[var(--text-primary)]'
 
 export interface ActivityStatusProps {
   label: string

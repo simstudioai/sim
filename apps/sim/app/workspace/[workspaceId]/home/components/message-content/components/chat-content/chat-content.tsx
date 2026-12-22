@@ -93,8 +93,8 @@ const PROSE_CLASSES = cn(
   'prose-h1:text-lg prose-h1:leading-7 prose-h1:tracking-[-0.02em]',
   'prose-h2:text-lg prose-h2:leading-7 prose-h2:tracking-[-0.02em]',
   'prose-h3:text-sm prose-h4:text-sm prose-h5:text-sm prose-h6:text-sm',
-  'prose-p:text-sm prose-p:leading-5 prose-p:text-[var(--text-primary)]',
-  'prose-li:text-sm prose-li:leading-5 prose-li:text-[var(--text-primary)]',
+  'prose-p:my-3 prose-p:text-sm prose-p:leading-5.5 prose-p:text-[var(--text-primary)]',
+  'prose-li:text-sm prose-li:leading-5.5 prose-li:text-[var(--text-primary)]',
   'prose-li:my-0',
   'prose-ol:my-2 prose-ul:my-2 [&_li>ol]:my-0.5 [&_li>ul]:my-0.5',
   'prose-strong:font-medium prose-strong:text-[var(--text-primary)]',
@@ -450,7 +450,7 @@ const MARKDOWN_COMPONENTS = {
       return (
         <li
           className={cn(
-            'list-none ps-6 text-sm leading-5 text-[var(--text-primary)] [&>p]:my-0 [&>p:only-child]:inline',
+            'list-none ps-6 text-sm leading-5.5 text-[var(--text-primary)] [&>p]:my-0 [&>p:only-child]:inline',
             className
           )}
         >
@@ -459,7 +459,7 @@ const MARKDOWN_COMPONENTS = {
       )
     }
     return (
-      <li className='my-0 text-sm leading-5 text-[var(--text-primary)] marker:text-[var(--text-muted)] [&>p]:my-0 [&>p:only-child]:inline'>
+      <li className='my-0 text-sm leading-5.5 text-[var(--text-primary)] marker:text-[var(--text-muted)] [&>p]:my-0 [&>p:only-child]:inline'>
         {children}
       </li>
     )

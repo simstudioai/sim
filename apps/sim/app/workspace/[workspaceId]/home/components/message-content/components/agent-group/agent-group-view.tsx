@@ -371,7 +371,7 @@ function NarrationText({ content, isStreaming }: NarrationTextProps) {
   const revealed = useSmoothText(content, isStreaming)
 
   return (
-    <span className='text-sm leading-5 text-[var(--text-muted)]'>
+    <span className='text-sm leading-5.5 text-[var(--text-primary)]'>
       {renderInlineMarkdown(revealed.trim())}
     </span>
   )

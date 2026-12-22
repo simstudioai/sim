@@ -154,7 +154,7 @@ interface MothershipChatProps {
  * blended number would over/under-shoot both and drift the scrollbar more.
  */
 const ROW_HEIGHT_ESTIMATE = {
-  'mothership-view': { user: 64, assistant: 280 },
+  'mothership-view': { user: 72, assistant: 280 },
   'copilot-view': { user: 48, assistant: 180 },
 } as const
 
@@ -182,15 +182,15 @@ const UNSCROLLED = Symbol('unscrolled')
 const LAYOUT_STYLES = {
   'mothership-view': {
     scrollContainer:
-      'mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pt-8 [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]',
-    sizer: 'relative mx-auto w-full max-w-chat',
-    rowGap: 'pb-4',
-    userRow: 'flex flex-col items-end gap-2 pt-4',
-    attachmentWidth: 'max-w-[80%]',
-    userBubble: 'max-w-[80%] overflow-hidden rounded-md bg-[var(--surface-5)] px-2 py-[5px]',
+      'mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 md:px-6 [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]',
+    sizer: 'relative mx-auto w-full max-w-thread',
+    rowGap: 'pb-6',
+    userRow: 'flex flex-col items-end gap-2',
+    attachmentWidth: 'max-w-message',
+    userBubble: 'max-w-message overflow-hidden rounded-2xl bg-[var(--surface-5)] px-4 py-3',
     assistantRow: 'group/msg',
-    footer: 'px-2 pb-[max(16px,env(safe-area-inset-bottom))]',
-    footerInner: 'mx-auto max-w-chat',
+    footer: 'px-4 pb-[max(28px,env(safe-area-inset-bottom))] md:px-6',
+    footerInner: 'mx-auto max-w-thread',
   },
   'copilot-view': {
     scrollContainer:
@@ -1078,7 +1078,13 @@ export function MothershipChat({
         )}
         <div
           ref={setScrollElement}
-          className={cn(styles.scrollContainer, scrollFadeClass, overflowFadeSizeClass)}
+          className={cn(
+            styles.scrollContainer,
+            /* Clears the floating panel toggle when no header row sits above the thread. */
+            layout === 'mothership-view' && (reserveResourceHeader ? 'pt-12' : 'pt-6'),
+            scrollFadeClass,
+            overflowFadeSizeClass
+          )}
           {...scrollFadeAttributes(scrollEdges)}
           onCopy={handleCopy}
         >

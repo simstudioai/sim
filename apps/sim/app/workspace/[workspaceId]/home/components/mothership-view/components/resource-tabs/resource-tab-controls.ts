@@ -9,7 +9,7 @@ export const RESOURCE_HEADER_CLASSES = {
    * header); a touch pointer keeps a larger target and a wider reserve.
    */
   layout:
-    '[--resource-header-controls-height:46px] [--resource-header-end-inset:8px] [--resource-header-fixed-reserve:40px] [--resource-header-toggle-hit-size:30px] [--resource-header-toggle-size:30px] md:pointer-coarse:[--resource-header-toggle-hit-size:40px] md:pointer-coarse:[--resource-header-fixed-reserve:52px] max-md:[--resource-header-controls-height:44px] max-md:[--resource-header-fixed-reserve:52px] max-md:[--resource-header-toggle-hit-size:44px]',
+    '[--resource-header-controls-height:56px] [--resource-header-end-inset:8px] [--resource-header-fixed-reserve:40px] [--resource-header-toggle-hit-size:30px] [--resource-header-toggle-size:30px] md:pointer-coarse:[--resource-header-toggle-hit-size:40px] md:pointer-coarse:[--resource-header-fixed-reserve:52px] max-md:[--resource-header-controls-height:44px] max-md:[--resource-header-fixed-reserve:52px] max-md:[--resource-header-toggle-hit-size:44px]',
   /**
    * Drives the tab strip from this header's own tokens rather than restating the
    * strip's defaults, so the height the overlaid controls below are positioned
@@ -18,14 +18,14 @@ export const RESOURCE_HEADER_CLASSES = {
    * this panel keep their own geometry.
    *
    * The strip draws no bottom rule (`dividers={false}`), so its box is exactly
-   * the controls height the overlaid toggle centres in. The band matches the
-   * 30px collapse toggle, so tabs, actions and the toggle share one row.
+   * the controls height the overlaid toggle centres in. The 32px band is the
+   * panel tab's height, centred in the 56px header with the toggle on one row.
    *
    * The strip sizes tabs from the available width, including the space taken
    * by header actions, and scrolls once every tab reaches its minimum width.
    */
   stripGeometry:
-    '[--tab-strip-height:var(--resource-header-controls-height)] [--tab-strip-band:30px] [--tab-strip-inline-start:var(--resource-header-end-inset)] [--tab-strip-inline-end:var(--resource-header-fixed-reserve)] [--tab-strip-max-tab-width:240px]',
+    '[--tab-strip-height:var(--resource-header-controls-height)] [--tab-strip-band:32px] [--tab-strip-inline-start:var(--resource-header-end-inset)] [--tab-strip-inline-end:var(--resource-header-fixed-reserve)] [--tab-strip-max-tab-width:240px]',
   /**
    * Centred, matching the `floating` strip: its tabs and controls sit centred in
    * the header band rather than hanging from the top, so an overlaid control has
