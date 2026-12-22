@@ -2,8 +2,14 @@ export const RESOURCE_TAB_ICON_CLASS = 'size-4 text-[var(--text-icon)]'
 
 /** Shared geometry for the resource header and controls positioned over it. */
 export const RESOURCE_HEADER_CLASSES = {
+  /**
+   * The end reserve is the toggle's inset plus its hit area plus a 2px gap, so
+   * nothing in the header ever sits under the toggle's pointer target. A fine
+   * pointer hits the visible 30px button (8 + 30 + 2 = 40px, the platform's
+   * header); a touch pointer keeps a larger target and a wider reserve.
+   */
   layout:
-    '[--resource-header-controls-height:46px] [--resource-header-end-inset:8px] [--resource-header-fixed-reserve:40px] [--resource-header-toggle-hit-size:40px] [--resource-header-toggle-size:30px] max-md:[--resource-header-controls-height:44px] max-md:[--resource-header-toggle-hit-size:44px]',
+    '[--resource-header-controls-height:46px] [--resource-header-end-inset:8px] [--resource-header-fixed-reserve:40px] [--resource-header-toggle-hit-size:30px] [--resource-header-toggle-size:30px] md:pointer-coarse:[--resource-header-toggle-hit-size:40px] md:pointer-coarse:[--resource-header-fixed-reserve:52px] max-md:[--resource-header-controls-height:44px] max-md:[--resource-header-fixed-reserve:52px] max-md:[--resource-header-toggle-hit-size:44px]',
   /**
    * Drives the tab strip from this header's own tokens rather than restating the
    * strip's defaults, so the height the overlaid controls below are positioned
@@ -29,10 +35,6 @@ export const RESOURCE_HEADER_CLASSES = {
   content:
     'flex h-[var(--resource-header-controls-height)] shrink-0 items-center gap-1 pl-4 pr-[var(--resource-header-fixed-reserve)]',
   endPosition: 'right-[var(--resource-header-end-inset)]',
-  /**
-   * Clears the collapse toggle's 40px hit target so adjacent controls never
-   * compete for the same pointer area. The visible toggle remains 30px.
-   */
-  adjacentEndPosition:
-    'right-[calc(var(--resource-header-end-inset)_+_var(--resource-header-toggle-hit-size)_+_1px)]',
+  /** Sits at the end reserve, clear of the collapse toggle's hit target on every pointer. */
+  adjacentEndPosition: 'right-[var(--resource-header-fixed-reserve)]',
 } as const
