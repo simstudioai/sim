@@ -46,7 +46,8 @@ export class FakeLinear {
     const number = this.issues.length + 1
     const added = {
       id: `a0000000-0000-4000-8000-${String(number).padStart(12, '0')}`,
-      identifier: `ENG-${number}`,
+      /** Linear keys an issue by its team's key, as the team listing gives it. */
+      identifier: `${issue.team.toUpperCase()}-${number}`,
       updatedAt: new Date(Date.now() - 3 * DAY_MS).toISOString(),
       comments: [],
       ...issue,

@@ -834,6 +834,39 @@ describe('refreshing one document', () => {
     expect(memory.readableBy(mine.token)).toEqual({})
   })
 
+  it("keeps a Linear issue's key when a tool's result about it leaves its address out", async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(mine)
+    await refresh()
+    const { id, identifier, title, updatedAt } = issue
+    await recordSourceRead({
+      toolId: 'linear_get_issue',
+      credentialId: mine.credentialId,
+      params: { issueId: id },
+      output: { issue: { id, identifier, title, teamId: 'deals', updatedAt } },
+    })
+    linear.issues = linear.issues.filter((each) => each.id !== id)
+    await ask(ada, `https://linear.app/acme/issue/${identifier}/price`)
+    await refresh()
+    expect(memory.readableBy(mine.token)).toEqual({})
+  })
+
+  it('leaves the copy of a Linear issue alone when a link names its key in another workspace', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(mine)
+    await refresh()
+    linear.issues = linear.issues.filter(({ id }) => id !== issue.id)
+    expect(await ask(ada, `https://linear.app/other/issue/${issue.identifier}/price`)).toEqual({
+      status: 'not_available',
+    })
+    await refresh()
+    expect(Object.keys(memory.readableBy(mine.token))).toEqual([issue.id])
+  })
+
   it('refreshes a Linear issue only in the workspace its link names', async () => {
     const mine = await bind(ada, 'linear')
     linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })

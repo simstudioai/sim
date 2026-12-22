@@ -24,6 +24,7 @@ import {
   recordNodes,
 } from '@/lib/mothership/sources/items'
 import { SOURCE_PROVIDERS, sourceProvider } from '@/lib/mothership/sources/providers'
+import { linearWorkspaceOf } from '@/lib/mothership/sources/providers/linear'
 import { openSourceSession } from '@/lib/mothership/sources/session'
 import { seePlace, witnessOf } from '@/lib/mothership/sources/sightings'
 import {
@@ -122,10 +123,6 @@ function linkTargets(link: DocumentLink): Named[] {
   }
 }
 
-/** The workspace a Linear address is in, the first part of its path. */
-const workspaceOf = (url: string | undefined) =>
-  url && URL.canParse(url) ? new URL(url).pathname.split('/')[1]?.toLowerCase() : undefined
-
 /** A document named as `<provider>:<type>:<external id>`, or by its address at the provider. */
 function parseTargets(ref: string): Target[] {
   const links = parseDocumentLinks(ref)
@@ -196,7 +193,7 @@ export async function refreshDocumentFor(
           continue
         }
         /** The same key in another of the person's workspaces is another issue. */
-        if (target.workspace && workspaceOf(read.document.url) !== target.workspace) continue
+        if (target.workspace && linearWorkspaceOf(read.document.url) !== target.workspace) continue
         const saved = await save(account, target.provider, read.document, observedAt, signal)
         if (saved) return saved
       }
@@ -260,33 +257,52 @@ async function recheck(account: SourceAccountRow, target: Target, tenants: strin
     for (const type of [target.type, ...(target.otherTypes ?? [])]) {
       const row =
         (await findActiveItem(scope, { type, externalId: target.externalId })) ??
-        (target.workspace ? await findByKey(scope, type, target) : undefined)
+        (target.workspace
+          ? await findLinearIssue(scope, type, target.externalId, target.workspace)
+          : undefined)
       if (row?.deliveredParts && (await isSeenBy(account.id, row))) await makeItemReadAgain(row.id)
     }
   }
 }
 
 /**
- * The item a link's key names in its workspace, where items are kept by another id, as a Linear
- * issue is by its permanent one.
+ * The Linear issue a link names by its key in its workspace, as issues are kept by their permanent
+ * id. It is looked for under the teams whose key the issue key starts with.
  */
-async function findByKey(
+async function findLinearIssue(
   scope: { organizationId: string; provider: string; tenant: string },
   type: string,
-  { externalId: key, workspace }: Target
+  key: string,
+  workspace: string
 ) {
+  const team = key.slice(0, key.lastIndexOf('-'))
+  if (!team) return undefined
+  const inScope = and(
+    eq(assistantSourceItem.organizationId, scope.organizationId),
+    eq(assistantSourceItem.provider, scope.provider),
+    eq(assistantSourceItem.tenant, scope.tenant),
+    eq(assistantSourceItem.status, 'active')
+  )
+  const teams = db
+    .select({ externalId: assistantSourceItem.externalId })
+    .from(assistantSourceItem)
+    .where(
+      and(
+        inScope,
+        sql`NOT ${assistantSourceItem.isDocument}`,
+        sql`${assistantSourceItem.meta} ->> 'key' = ${team}`
+      )
+    )
   const [row] = await db
     .select()
     .from(assistantSourceItem)
     .where(
       and(
-        eq(assistantSourceItem.organizationId, scope.organizationId),
-        eq(assistantSourceItem.provider, scope.provider),
-        eq(assistantSourceItem.tenant, scope.tenant),
+        inScope,
+        inArray(assistantSourceItem.parentExternalId, teams),
         eq(assistantSourceItem.type, type),
-        eq(assistantSourceItem.status, 'active'),
         sql`${assistantSourceItem.meta} ->> 'key' = ${key}`,
-        sql`${assistantSourceItem.meta} ->> 'workspace' = ${workspace ?? ''}`
+        sql`${assistantSourceItem.meta} ->> 'workspace' = ${workspace}`
       )
     )
     .limit(1)

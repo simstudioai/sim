@@ -81,7 +81,7 @@ export interface SourceBudget {
 }
 
 /** The document a read tool returned, at a version. Without a tenant, it is in the account's own. */
-export type SourceToolRead = Omit<SourceNode, 'name' | 'meta' | 'tenant'> & {
+export type SourceToolRead = Omit<SourceNode, 'name' | 'tenant'> & {
   name?: string
   tenant?: string
 }

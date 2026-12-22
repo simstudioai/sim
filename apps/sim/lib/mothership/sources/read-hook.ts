@@ -100,6 +100,8 @@ export async function recordSourceRead({
         ...read,
         tenant: scope.tenant,
         name: read.name ?? known?.name ?? read.externalId,
+        /** A tool's result can leave out what a listing keeps of the item. */
+        meta: read.meta ?? known?.meta ?? undefined,
       },
     ])
     if (place) await seePlace(tx, provider, account, place.id)

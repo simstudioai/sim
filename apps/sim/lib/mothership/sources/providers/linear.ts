@@ -15,6 +15,10 @@ const MAX_COMMENTS = 1000
 const MAX_COMMENT_PAGES = 20
 const teamRef = (externalId: string) => ({ type: 'team', externalId })
 
+/** The workspace a Linear address is in, the first part of its path. */
+export const linearWorkspaceOf = (url: string | null | undefined) =>
+  url && URL.canParse(url) ? new URL(url).pathname.split('/')[1]?.toLowerCase() : undefined
+
 /** Issues go by their permanent id: an identifier changes when its issue moves to another team. */
 function issueNode(value: unknown, teamId?: string): SourceNode | null {
   const issue = toRecord(value)
@@ -23,9 +27,7 @@ function issueNode(value: unknown, teamId?: string): SourceNode | null {
   const version = toStringOrNull(issue.updatedAt)
   if (!id || !team || !version) return null
   const key = toStringOrNull(issue.identifier)
-  const url = toStringOrNull(issue.url)
-  const workspace =
-    url && URL.canParse(url) ? new URL(url).pathname.split('/')[1]?.toLowerCase() : undefined
+  const workspace = linearWorkspaceOf(toStringOrNull(issue.url))
   return {
     tenant: GLOBAL_TENANT,
     type: 'issue',
