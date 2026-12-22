@@ -19,15 +19,14 @@ function StatusAlert() {
   return (
     <div
       role='alert'
-      className='flex w-full flex-col gap-2 rounded-xl border border-[var(--terminal-status-error-border)] bg-[var(--terminal-status-error-bg)] p-2 [--surface-hover:color-mix(in_srgb,var(--text-error)_8%,transparent)]'
+      className='flex w-full flex-col gap-2 rounded-md bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] p-2 text-[var(--text-error)] [--surface-hover:color-mix(in_srgb,var(--text-error)_8%,transparent)]'
     >
-      <div className='flex min-w-0 items-center gap-1.5'>
-        <CircleAlert className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-        <p className='min-w-0 text-sm leading-5 text-[var(--text-body)]'>Sim is having issues</p>
+      <div className='flex min-w-0 items-center gap-2'>
+        <CircleAlert className='size-4 shrink-0' />
+        <p className='min-w-0 text-sm'>Sim is having issues</p>
       </div>
       <ChipLink
         fullWidth
-        variant='border'
         className='justify-center'
         href={STATUS_PAGE_URL}
         target='_blank'

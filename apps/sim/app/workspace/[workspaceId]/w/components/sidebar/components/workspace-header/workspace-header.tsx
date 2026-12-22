@@ -462,7 +462,7 @@ function WorkspaceHeaderImpl({
           fullWidth
           className={SIDEBAR_RAIL_CHIP_CLASS}
           leftAdornment={
-            <div className='relative flex size-[16px] shrink-0 items-center justify-center'>
+            <div className='relative flex size-4 shrink-0 items-center justify-center'>
               {activeWorkspace ? (
                 <>
                   <IdentityTile
@@ -473,11 +473,11 @@ function WorkspaceHeaderImpl({
                   />
                   <PanelLeft
                     aria-hidden
-                    className='pointer-events-none invisible absolute inset-0 m-auto size-[16px] rotate-180 text-[var(--text-icon)] group-hover:visible'
+                    className='pointer-events-none invisible absolute inset-0 m-auto size-4 rotate-180 text-[var(--text-icon)] group-hover:visible'
                   />
                 </>
               ) : (
-                <Skeleton className='size-[16px] rounded-sm' />
+                <Skeleton className='size-4 rounded-sm' />
               )}
             </div>
           }
@@ -535,13 +535,13 @@ function WorkspaceHeaderImpl({
                still bounded by the space Radix measured — at six rows the menu is tall
                enough that a short viewport would otherwise push the footer actions off
                screen with nothing able to scroll to them. */
-            className='flex max-h-[var(--radix-dropdown-menu-content-available-height,400px)] w-64 max-w-[calc(100vw-24px)] flex-col overflow-y-auto'
+            className='flex max-h-[var(--radix-dropdown-menu-content-available-height,400px)] w-60 max-w-[calc(100vw-24px)] flex-col overflow-y-auto'
           >
             {organizationHref && (
               <>
                 <DropdownMenuItem size='lg' className='shrink-0' asChild>
                   <SettingsGuardedLink href={organizationHref}>
-                    <ArrowLeft className='size-[14px]' />
+                    <ArrowLeft />
                     Back to organization
                   </SettingsGuardedLink>
                 </DropdownMenuItem>
@@ -601,13 +601,13 @@ function WorkspaceHeaderImpl({
                   }}
                   className={cn(
                     scrollFadeClass,
-                    '-mx-1.5 flex max-h-[200px] flex-col gap-0.5 overflow-y-auto px-1.5 pb-1',
+                    '-mx-1.5 flex max-h-50 flex-col gap-0.5 overflow-y-auto px-1.5 pb-1',
                     showSearch && 'pt-1.5'
                   )}
                   {...scrollFadeAttributes(listEdges)}
                 >
                   {filteredWorkspaces.length === 0 && workspaceSearch && (
-                    <div className='px-2 py-[5px] text-caption text-[var(--text-muted)]'>
+                    <div className='flex h-[30px] items-center px-2 text-caption leading-[18px] text-[var(--text-muted)]'>
                       No workspaces found
                     </div>
                   )}
@@ -701,7 +701,7 @@ function WorkspaceHeaderImpl({
                                   aria-hidden={false}
                                   role='img'
                                   aria-label='Pinned'
-                                  className='size-[12px] text-[var(--text-icon)]'
+                                  className='size-4 text-[var(--text-icon)]'
                                 />
                               ) : undefined
                             }
@@ -763,7 +763,7 @@ function WorkspaceHeaderImpl({
                       }}
                       disabled={isCreatingWorkspace || !canCreateWorkspace}
                     >
-                      <Plus className='size-[14px]' />
+                      <Plus />
                       New workspace
                     </DropdownMenuItem>
                   </DisabledReasonTooltip>
@@ -780,7 +780,7 @@ function WorkspaceHeaderImpl({
                           setIsInviteModalOpen(true)
                         }}
                       >
-                        <Send className='size-[14px]' />
+                        <Send />
                         Invite teammates
                       </DropdownMenuItem>
                     </DisabledReasonTooltip>
@@ -788,7 +788,7 @@ function WorkspaceHeaderImpl({
                   {organizationWorkspacesHref && (
                     <DropdownMenuItem size='lg' asChild>
                       <SettingsGuardedLink href={organizationWorkspacesHref}>
-                        <Workspaces className='size-[14px]' />
+                        <Workspaces />
                         Browse all workspaces
                       </SettingsGuardedLink>
                     </DropdownMenuItem>
@@ -821,7 +821,7 @@ function WorkspaceHeaderImpl({
               alt={activeWorkspaceFull?.name || 'Workspace logo'}
             />
           ) : (
-            <Skeleton className='size-[16px] shrink-0 rounded-sm' />
+            <Skeleton className='size-4 shrink-0 rounded-sm' />
           )}
           {!isCollapsed && activeWorkspace?.name && (
             <>
