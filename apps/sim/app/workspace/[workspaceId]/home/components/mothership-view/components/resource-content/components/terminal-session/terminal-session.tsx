@@ -611,7 +611,7 @@ const TerminalView = memo(function TerminalView({
         data-paste-max-bytes={PASTE_LIMITS.TERMINAL_BYTES}
         onPointerDown={() => terminalRef.current?.focus()}
         onContextMenu={openMenu}
-        className={cn('absolute inset-0 pt-[7px] pr-2 pb-1 pl-1.5', !active && 'hidden')}
+        className={cn('absolute inset-0 p-2', !active && 'hidden')}
         style={{ backgroundColor: terminalTheme.background }}
       />
       <TerminalContextMenu

@@ -32,12 +32,12 @@ export function SourcesResourceContent({ resource, chatId }: SourcesResourceCont
   return (
     <div
       ref={scrollRef}
-      className={cn('h-full overflow-y-auto p-2', scrollFadeClass)}
+      className={cn('h-full overflow-y-auto px-12 py-4', scrollFadeClass)}
       {...scrollFadeAttributes(edges)}
       aria-label='Cited sources'
     >
       <div>
-        <h2 className='px-2 py-2 text-small text-[var(--text-body)]'>
+        <h2 className='px-2 pb-2 text-caption leading-[18px] text-[var(--text-muted)]'>
           Sources
           <span className='text-[var(--text-muted)]'>
             {sources.length ? ` · ${sources.length}` : ''}
@@ -46,7 +46,7 @@ export function SourcesResourceContent({ resource, chatId }: SourcesResourceCont
         {sources.length ? (
           sources.map((source) => <SourceCard key={source.url} source={source} />)
         ) : (
-          <p className='px-2 py-2 text-small text-[var(--text-muted)]'>
+          <p className='px-2 py-1.5 text-sm text-[var(--text-muted)]'>
             {history.isPending ||
             (!persisted && history.data?.olderCursor && !history.data.olderMessagesFailed)
               ? 'Loading sources'

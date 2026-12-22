@@ -322,7 +322,7 @@ export const MothershipView = memo(
               />
             )}
             {!active && (
-              <div className='flex h-full items-center justify-center text-sm text-[var(--text-muted)]'>
+              <div className='h-full px-12 py-4 text-sm text-[var(--text-muted)]'>
                 {workspaceId ? 'No resource open' : 'Open a resource from the chat'}
               </div>
             )}
@@ -362,7 +362,7 @@ function ScopedResourceContent({
     if (props.resource.type === 'terminal')
       return <TerminalSession scopeId={props.desktopScopeId} visible={props.visible ?? true} />
     return (
-      <div role='status' className='p-4 text-sm text-[var(--text-muted)]'>
+      <div role='status' className='px-12 py-4 text-sm text-[var(--text-muted)]'>
         This resource is unavailable.
       </div>
     )
