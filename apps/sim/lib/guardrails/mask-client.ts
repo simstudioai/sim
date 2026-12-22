@@ -5,7 +5,7 @@ import { sleep } from '@sim/utils/helpers'
 import { canonicalJson } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import { sanitizeForJsonb } from '@sim/utils/string'
-import type { GuardrailsMaskBatchResult } from '@/lib/api/contracts'
+import type { GuardrailsMaskBatchResult, PiiMaskPriority } from '@/lib/api/contracts'
 import { generateInternalToken } from '@/lib/auth/internal'
 import { env, envNumber } from '@/lib/core/config/env'
 import { getInternalApiBaseUrl } from '@/lib/core/utils/urls'
@@ -113,6 +113,8 @@ interface MaskPIIBatchOptions {
   failedChunkPlaceholder?: string
   /** Results of earlier calls of the same run, reused and extended (see {@link PiiMaskMemo}). */
   memo?: PiiMaskMemo
+  /** How Presidio schedules these requests; it treats a request without one as interactive. */
+  priority?: PiiMaskPriority
 }
 
 /**
@@ -224,7 +226,14 @@ export async function maskPIIBatchViaHttp(
       }
       try {
         const chunk = indices.map((i) => pendingTexts[i])
-        const out = await postChunk(url, chunk, entityTypes, language, customPatterns)
+        const out = await postChunk(
+          url,
+          chunk,
+          entityTypes,
+          language,
+          customPatterns,
+          options.priority
+        )
         if (out.length !== chunk.length) {
           throw new Error('PII mask-batch returned an unexpected result')
         }
@@ -261,11 +270,12 @@ async function postChunk(
   texts: string[],
   entityTypes: string[],
   language: string | undefined,
-  customPatterns: CustomPiiPattern[] | undefined
+  customPatterns: CustomPiiPattern[] | undefined,
+  priority: PiiMaskPriority | undefined
 ): Promise<string[]> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await postChunkOnce(url, texts, entityTypes, language, customPatterns)
+      return await postChunkOnce(url, texts, entityTypes, language, customPatterns, priority)
     } catch (error) {
       if (attempt >= MAX_CHUNK_ATTEMPTS || !isRetryableChunkError(error)) {
         throw error
@@ -281,7 +291,8 @@ async function postChunkOnce(
   texts: string[],
   entityTypes: string[],
   language: string | undefined,
-  customPatterns: CustomPiiPattern[] | undefined
+  customPatterns: CustomPiiPattern[] | undefined,
+  priority: PiiMaskPriority | undefined
 ): Promise<string[]> {
   // Mint per attempt: a single token (5min TTL) can expire mid-batch when a
   // large execution fans out into many sequential chunk requests.
@@ -302,6 +313,7 @@ async function postChunkOnce(
       entityTypes,
       language,
       customPatterns,
+      priority,
     }),
   })
 
