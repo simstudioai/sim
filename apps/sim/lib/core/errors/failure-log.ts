@@ -17,8 +17,9 @@ import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
  * - `third_party_client`: an external service rejected the request (4xx), usually because of
  *   the author's input or credentials. Logged at warn.
  * - `third_party_server`: an external service failed (5xx) or turned the request away for now (a
- *   408 or 429 that does not say retrying is futile). Not Sim's to fix, so warn. Sim's own
- *   in-process operations are attributed explicitly at their boundary and never land here.
+ *   408 or 429 that is not an exhausted quota). Not Sim's to fix, so warn. Sim's own in-process
+ *   operations are attributed explicitly at their boundary; only a 408 or 429 they pass through
+ *   lands here.
  * - `internal`: Sim's own fault, or a cause nothing attributed. Always logged at error.
  */
 type FailureKind = 'user' | 'third_party_client' | 'third_party_server' | 'internal'
@@ -92,7 +93,7 @@ export function classifyFailure(error: unknown): FailureKind {
     if (typeof status === 'number' && status >= 400 && status < 600) {
       const transient =
         (status === 408 || status === 429) &&
-        !chain.some((cause) => 'retryable' in cause && cause.retryable === false)
+        !chain.some((cause) => 'quotaExhausted' in cause && cause.quotaExhausted === true)
       return status >= 500 || transient ? 'third_party_server' : 'third_party_client'
     }
   }

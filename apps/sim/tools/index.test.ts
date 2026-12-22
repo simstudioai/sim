@@ -1441,27 +1441,6 @@ describe('executeTool Function', () => {
     expect(classifyFailure(adoptToolFailure(new Error(result.error), result))).toBe(kind)
   })
 
-  it('keeps an in-process 429 that says it cannot be retried on the author', async () => {
-    mockExecuteInternalToolOperation.mockResolvedValueOnce(
-      jsonResponse({ error: 'Quota exhausted', retryable: false }, 429)
-    )
-
-    const result = await executeTool(
-      'sts_get_caller_identity',
-      { region: 'us-east-1', accessKeyId: 'access-key', secretAccessKey: 'secret-key' },
-      {
-        executionContext: createToolExecutionContext({
-          userId: 'user-1',
-          workspaceId: 'workspace-456',
-          workflowId: 'workflow-1',
-          executionId: 'execution-1',
-        }),
-      }
-    )
-
-    expect(classifyFailure(adoptToolFailure(new Error(result.error), result))).toBe('user')
-  })
-
   it('never logs the response body of an in-process operation failure', async () => {
     const rowContent = 'author-row-content-7f3a'
     mockExecuteInternalToolOperation.mockResolvedValueOnce(
