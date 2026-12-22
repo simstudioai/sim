@@ -8,7 +8,6 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { chunkArray } from '@sim/utils/helpers'
 import { toRecord } from '@sim/utils/object'
 import { compareStrings, stripTrailingSlashes, truncateAtCodePoint } from '@sim/utils/string'
 import { and, asc, eq, gt, inArray, min, sql } from 'drizzle-orm'
@@ -38,6 +37,8 @@ export const MAX_DELIVERY_ITEMS = 200
 export const MAX_DELIVERY_CHARACTERS = 2_000_000
 const DELIVERY_TIMEOUT_MS = 30_000
 const NODES_PER_ITEM = 500
+/** What one page of places may come to, encoded, so that a request holds a page and more. */
+const PAGE_BYTES = MAX_DELIVERY_CHARACTERS / 2
 /** How many pages of places are read at once. */
 const PAGES_PER_READ = 4
 /**
@@ -290,7 +291,7 @@ async function deliverPlaces(
         .limit(perRead + 1)
       const isLast = read.length <= perRead
       const places = read.slice(0, perRead)
-      const pages = chunkArray(places, NODES_PER_ITEM)
+      const pages = pagesOf(places)
       const final = isLast ? (pages.pop() ?? []) : undefined
       /** Where to start again after each page: past its last place, at the next page's number. */
       const resumeAfter = new Map<string, NonNullable<typeof resume>>()
@@ -317,12 +318,32 @@ async function deliverPlaces(
   if (settled) await renewFreshness(organizationId, signal)
 }
 
-/** Items grouped into requests that each carry no more than one request may. */
+const encodedSize = (value: unknown) => Buffer.byteLength(JSON.stringify(value), 'utf8')
+
+/** Places in pages of no more than so many, nor so much once encoded. */
+function pagesOf<T extends Place>(places: T[]): T[][] {
+  const pages: T[][] = []
+  let size = 0
+  for (const place of places) {
+    const length = encodedSize(nodeOf(place))
+    const last = pages.at(-1)
+    if (!last || last.length === NODES_PER_ITEM || size + length > PAGE_BYTES) {
+      pages.push([place])
+      size = length
+    } else {
+      last.push(place)
+      size += length
+    }
+  }
+  return pages
+}
+
+/** Items grouped into requests that each carry no more than one request may, encoded. */
 function inRequests(items: SourceItem[]): SourceItem[][] {
   const requests: SourceItem[][] = []
   let size = 0
   for (const item of items) {
-    const length = JSON.stringify(item).length
+    const length = encodedSize(item)
     const last = requests.at(-1)
     if (!last || last.length === MAX_DELIVERY_ITEMS || size + length > MAX_DELIVERY_CHARACTERS) {
       requests.push([item])

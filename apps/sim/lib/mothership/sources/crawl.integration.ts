@@ -409,6 +409,26 @@ describe('a listing that finds less than before', () => {
     expect(sent.at(-1)).toHaveLength(1)
   })
 
+  it('sends places in pages small enough to go whole, however much each says once encoded', async () => {
+    const ada = await addSlack()
+    /** Quotes double once escaped, and each euro sign takes three bytes. */
+    const said = (n: number) => `${n} `.padEnd(990, '"€')
+    for (let n = 0; n < 1_000; n++) slack.add({ id: `C${n}`, name: said(n), topic: said(n) })
+    await list(ada)
+    for (const request of memory.requests)
+      expect(Buffer.byteLength(JSON.stringify(request), 'utf8')).toBeLessThanOrEqual(2_000_000)
+    const pages = memory.requests
+      .flatMap(({ items }) => items)
+      .filter((item) => item.action === 'observe')
+    expect(pages.flatMap((page) => ('nodes' in page ? page.nodes : []))).toHaveLength(1_000)
+    const started = pages.map((page) => ('runStartedAt' in page ? page.runStartedAt : undefined))
+    expect(new Set(started).size).toBe(1)
+    expect(pages.map((page) => 'complete' in page && page.complete === true)).toEqual([
+      ...pages.slice(1).map(() => false),
+      true,
+    ])
+  })
+
   it('hands a long delivery on between its requests, not only between reads', async () => {
     const ada = await addSlack()
     /** Enough said about each that a read of pages goes in more than one request. */
