@@ -238,6 +238,18 @@ export async function recordNodes(
     }
     const rewritten = new Set(differing.map((values) => values.id))
     for (const row of known.values()) if (!rewritten.has(row.id)) ids.push(row.id)
+    /**
+     * A document a worker holds, found again by a listing, is asked for again, changed or not: the
+     * worker may be about to take it for gone by an older read.
+     */
+    const held = [...known.values()]
+      .filter((row) => row.isDocument && row.leaseExpiresAt && row.leaseExpiresAt > now)
+      .map((row) => row.id)
+    if (held.length)
+      await tx
+        .update(item)
+        .set(requestBy(now))
+        .where(and(inArray(item.id, held), isNotNull(item.leaseToken)))
   }
   if (witness) await observeItems(tx, provider, witness, ids)
   return { ids, changed }
@@ -498,6 +510,7 @@ export async function finishItems(
   changes: ItemChanges = {}
 ): Promise<void> {
   if (!claimed.length) return
+  const { status, ...rest } = changes
   const nextOf = typeof next === 'function' ? next : () => next
   const finished = claimed.map((row) => ({
     id: row.id,
@@ -509,7 +522,14 @@ export async function finishItems(
   await db
     .update(item)
     .set({
-      ...changes,
+      ...rest,
+      /** One asked for again while held is not taken for gone by what the worker read: it is read anew. */
+      ...(status && {
+        status:
+          status === 'gone'
+            ? sql`CASE WHEN ${item.requestedWhileHeld} THEN 'active' ELSE 'gone' END`
+            : status,
+      }),
       refreshAt: sql`CASE WHEN ${item.requestedWhileHeld}
         THEN least(${item.refreshAt}, held.next_at) ELSE held.next_at END`,
       requestedWhileHeld: false,

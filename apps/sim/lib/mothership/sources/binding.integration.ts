@@ -85,6 +85,7 @@ import {
   refresh,
   removeFixtures,
 } from '@/lib/mothership/sources/fixtures.test-helpers'
+import { makeItemReadAgain, recordNodes } from '@/lib/mothership/sources/items'
 import { FakeLinear } from '@/lib/mothership/sources/linear.test-helpers'
 import { SOURCE_PROVIDERS } from '@/lib/mothership/sources/providers'
 import { recordSourceRead } from '@/lib/mothership/sources/read-hook'
@@ -887,6 +888,40 @@ describe('refreshing one document', () => {
       .from(assistantSourceItem)
       .where(eq(assistantSourceItem.externalId, issue.id))
     expect(row.deliveredParts).toBe(0)
+  })
+
+  it('reads again a document a listing finds while a worker reading it is told it is gone', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(mine)
+    await refresh()
+    expect(Object.keys(memory.readableBy(mine.token))).toEqual([issue.id])
+    const [row] = await db
+      .select()
+      .from(assistantSourceItem)
+      .where(eq(assistantSourceItem.externalId, issue.id))
+    await makeItemReadAgain(row.id)
+    /** The team's listing finds it unchanged as the worker's read of it is told, once, it is gone. */
+    linear.refuse = async ({ body }) => {
+      if (!/issue\s*\(\s*id/.test(String(body.query))) return undefined
+      linear.refuse = undefined
+      await recordNodes(db, { organizationId, provider: SOURCE_PROVIDERS.linear }, [
+        {
+          tenant: row.tenant,
+          type: row.type,
+          externalId: row.externalId,
+          parent: { type: 'team', externalId: 'deals' },
+          name: row.name,
+          ...(row.meta && { meta: row.meta }),
+          version: row.version,
+          document: true,
+        },
+      ])
+      return Response.json({ errors: [{ message: 'Entity not found: Issue' }] })
+    }
+    await refresh()
+    expect(Object.keys(memory.readableBy(mine.token))).toEqual([issue.id])
   })
 
   it('takes away a document once it is gone though the answer to its first save was lost', async () => {
