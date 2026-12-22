@@ -8,6 +8,7 @@ import { useQueryState } from 'nuqs'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
+import { assistantAccountOptions } from '@/lib/credential-groups/member-integrations'
 import { hasSlackSearchUserScopes } from '@/lib/credential-groups/slack-managed-user-scopes'
 import {
   defaultLiveSearchPolicy,
@@ -30,10 +31,7 @@ import {
   type RowAction,
   RowActionsMenu,
 } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { LiveSearchPolicyModal } from '@/ee/sim-search/components/integrations/live-search-policy-modal'
@@ -80,6 +78,10 @@ export function LiveSearchSettings() {
     )
   )
   const secretSource = secrets.data?.source
+  /** Member-account apps listed above count as sources, so the list does not claim there are none. */
+  const memberAppsListed = accounts.data
+    ? assistantAccountOptions(accounts.data, search).visible.length > 0
+    : false
   const showSecrets =
     secretSource && GENERIC_SECRETS_META.name.toLowerCase().includes(search.toLowerCase())
   const availableToAdd = [
@@ -245,63 +247,78 @@ export function LiveSearchSettings() {
           admin
         />
       )}
-      {policies.error || secrets.error ? (
-        <SettingsQueryErrorState
-          error={policies.error ?? secrets.error}
-          fallback='Could not load sources'
-          isRetrying={policies.isFetching || secrets.isFetching}
-          onRetry={() => {
-            void policies.refetch()
-            void secrets.refetch()
-          }}
-          variant='inline'
-        />
-      ) : !policies.data || !secrets.data ? (
-        <SettingsEmptyState variant='inline'>Loading sources</SettingsEmptyState>
-      ) : (
-        <SettingsList title='Sources' empty={search ? 'No matching sources' : 'No sources yet'}>
-          {showSecrets && (
-            <GenericSecretSourceRow
-              organizationId={organization.id}
-              source={secretSource}
-              admin
-              actionsInMenu={actionsInMenus}
+      <SettingsList
+        title='Sources'
+        empty={
+          !policies.data || !secrets.data
+            ? 'Loading sources'
+            : search
+              ? 'No matching sources'
+              : memberAppsListed
+                ? 'No other sources yet'
+                : 'No sources yet'
+        }
+        status={
+          policies.error || secrets.error ? (
+            <SettingsQueryErrorState
+              error={policies.error ?? secrets.error}
+              fallback='Could not load sources'
+              isRetrying={policies.isFetching || secrets.isFetching}
+              onRetry={() => {
+                void policies.refetch()
+                void secrets.refetch()
+              }}
+              variant='inline'
             />
-          )}
-          {sourceRows.map(({ type, name, icon: Icon, detail, actions }) => (
-            <ActivityRow
-              key={type}
-              readOnly
-              density='comfortable'
-              leading={<Icon />}
-              title={name}
-              detail={detail}
-              actions={
-                actionsInMenus ? (
-                  <RowActionsMenu label={`${name} source actions`} actions={actions} />
-                ) : (
-                  actions.map((action) =>
-                    action.href ? (
-                      <ChipLink key={action.label} href={action.href}>
-                        {action.label}
-                      </ChipLink>
-                    ) : (
-                      <Chip
-                        key={action.label}
-                        disabled={action.disabled}
-                        onClick={action.onSelect}
-                        className={action.destructive ? DESTRUCTIVE_HOVER_CLASS : undefined}
-                      >
-                        {action.label}
-                      </Chip>
-                    )
+          ) : undefined
+        }
+      >
+        {showSecrets && (
+          <GenericSecretSourceRow
+            organizationId={organization.id}
+            source={secretSource}
+            admin
+            actionsInMenu={actionsInMenus}
+          />
+        )}
+        {sourceRows.map(({ type, name, icon: Icon, detail, actions }) => (
+          <ActivityRow
+            key={type}
+            readOnly
+            density='comfortable'
+            leading={<Icon />}
+            title={name}
+            detail={detail}
+            actions={
+              actionsInMenus ? (
+                <RowActionsMenu label={`${name} source actions`} actions={actions} />
+              ) : (
+                actions.map((action) =>
+                  action.href ? (
+                    <ChipLink
+                      key={action.label}
+                      href={action.href}
+                      aria-label={`${action.label}, ${name}`}
+                    >
+                      {action.label}
+                    </ChipLink>
+                  ) : (
+                    <Chip
+                      key={action.label}
+                      aria-label={`${action.label}, ${name}`}
+                      disabled={action.disabled}
+                      onClick={action.onSelect}
+                      className={action.destructive ? DESTRUCTIVE_HOVER_CLASS : undefined}
+                    >
+                      {action.label}
+                    </Chip>
                   )
                 )
-              }
-            />
-          ))}
-        </SettingsList>
-      )}
+              )
+            }
+          />
+        ))}
+      </SettingsList>
       {editing && (
         <LiveSearchPolicyModal
           key={editing.connectorType}

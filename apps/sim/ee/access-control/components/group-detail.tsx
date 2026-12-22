@@ -666,13 +666,11 @@ export function GroupDetail({
                     allowAllWorkspaces={false}
                     claimedBy={claimedBy}
                   />
-                  {viewingGroup.workspaces.length > 0 && (
-                    <SettingsList title='Workspaces' empty='No workspaces yet'>
-                      {viewingGroup.workspaces.map((ws) => (
-                        <ActivityRow key={ws.id} readOnly title={ws.name} />
-                      ))}
-                    </SettingsList>
-                  )}
+                  <SettingsList title='Workspaces' empty='No workspaces selected'>
+                    {viewingGroup.workspaces.map((ws) => (
+                      <ActivityRow key={ws.id} readOnly title={ws.name} />
+                    ))}
+                  </SettingsList>
                   <span className='text-caption text-[var(--text-muted)]'>
                     To give specific people more access, use{' '}
                     <SettingsGuardedLink

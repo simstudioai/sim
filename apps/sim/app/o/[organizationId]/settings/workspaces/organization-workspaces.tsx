@@ -238,11 +238,18 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
                           <>
                             <Chip
                               className={DESTRUCTIVE_HOVER_CLASS}
+                              aria-label={`Delete ${workspace.name}`}
                               onClick={() => setArchiving(workspace)}
                             >
                               Delete
                             </Chip>
-                            <ChipLink href={`/workspace/${workspace.id}`}>Open</ChipLink>
+                            <ChipLink
+                              href={`/workspace/${workspace.id}`}
+                              prefetch={false}
+                              aria-label={`Open ${workspace.name}`}
+                            >
+                              Open
+                            </ChipLink>
                           </>
                         }
                       />

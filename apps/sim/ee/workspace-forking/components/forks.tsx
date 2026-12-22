@@ -65,8 +65,7 @@ function lineagePartnerNames(
 
 /**
  * A lineage workspace as a read-only row: its actions (Disconnect, then Edit mappings / Open
- * workspace) are visible chips, most destructive first. Returns the `ActivityRow` element itself
- * so a `SettingsList` sees its rows.
+ * workspace) are visible chips, most destructive first, each named for the workspace.
  */
 function forkListRow(id: string, name: string, actions: SettingsAction[]) {
   return (
@@ -76,7 +75,11 @@ function forkListRow(id: string, name: string, actions: SettingsAction[]) {
       density='comfortable'
       title={name}
       actions={actions.map((action) => (
-        <SettingsActionChip key={action.text} action={action} />
+        <SettingsActionChip
+          key={action.text}
+          action={action}
+          aria-label={`${action.text}, ${name}`}
+        />
       ))}
     />
   )

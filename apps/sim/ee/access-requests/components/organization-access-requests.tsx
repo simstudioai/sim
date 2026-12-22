@@ -99,66 +99,67 @@ export function OrganizationAccessRequests({
         />
       )}
       <div className='flex flex-col gap-5'>
-        {requests.isError && !searchPending ? (
-          <SettingsQueryErrorState
-            variant='inline'
-            error={requests.error}
-            fallback='Failed to load requests'
-            isRetrying={requests.isFetching}
-            onRetry={() => void requests.refetch()}
-          />
-        ) : (
-          <SettingsList
-            title={requestCount === undefined ? requestLabel : `${requestLabel} (${requestCount})`}
-            empty={
-              searchPending || requests.isPending ? (
-                <span role='status'>Loading requests...</span>
-              ) : debouncedSearch ? (
-                'No requests found'
-              ) : status === 'pending' ? (
-                'No pending requests'
-              ) : status === 'all' ? (
-                'No requests yet'
-              ) : (
-                `No ${ACCESS_REQUEST_STATUS_LABELS[status].toLowerCase()} requests`
-              )
-            }
-            actions={
-              <ChipDropdown
-                value={params['request-status']}
-                onChange={(value) =>
-                  void setParams({
-                    'request-status': value as (typeof params)['request-status'],
-                    'request-page': 0,
-                  })
-                }
-                options={[
-                  { value: 'pending', label: 'Pending' },
-                  { value: 'fulfilled', label: ACCESS_REQUEST_STATUS_LABELS.fulfilled },
-                  { value: 'declined', label: 'Declined' },
-                  { value: 'cancelled', label: 'Cancelled' },
-                  { value: 'closed', label: 'Closed' },
-                  { value: 'all', label: 'All requests' },
-                ]}
-                aria-label='Filter request status'
+        <SettingsList
+          title={requestCount === undefined ? requestLabel : `${requestLabel} (${requestCount})`}
+          empty={
+            searchPending || requests.isPending ? (
+              <span role='status'>Loading requests...</span>
+            ) : debouncedSearch ? (
+              'No requests found'
+            ) : status === 'pending' ? (
+              'No pending requests'
+            ) : status === 'all' ? (
+              'No requests yet'
+            ) : (
+              `No ${ACCESS_REQUEST_STATUS_LABELS[status].toLowerCase()} requests`
+            )
+          }
+          status={
+            requests.isError && !searchPending ? (
+              <SettingsQueryErrorState
+                variant='inline'
+                error={requests.error}
+                fallback='Failed to load requests'
+                isRetrying={requests.isFetching}
+                onRetry={() => void requests.refetch()}
               />
-            }
-          >
-            {!searchPending &&
-              requests.data?.requests.map((request) => (
-                <ActivityRow
-                  key={request.id}
-                  density='comfortable'
-                  title={request.targetLabel}
-                  detail={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${new Date(request.createdAt).toLocaleDateString()}`}
-                  textMetadata={
-                    <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
-                  }
-                  onOpen={() => void setParams({ 'request-id': request.id }, { history: 'push' })}
-                />
-              ))}
-          </SettingsList>
-        )}
+            ) : undefined
+          }
+          actions={
+            <ChipDropdown
+              value={params['request-status']}
+              onChange={(value) =>
+                void setParams({
+                  'request-status': value as (typeof params)['request-status'],
+                  'request-page': 0,
+                })
+              }
+              options={[
+                { value: 'pending', label: 'Pending' },
+                { value: 'fulfilled', label: ACCESS_REQUEST_STATUS_LABELS.fulfilled },
+                { value: 'declined', label: 'Declined' },
+                { value: 'cancelled', label: 'Cancelled' },
+                { value: 'closed', label: 'Closed' },
+                { value: 'all', label: 'All requests' },
+              ]}
+              aria-label='Filter request status'
+            />
+          }
+        >
+          {!searchPending &&
+            requests.data?.requests.map((request) => (
+              <ActivityRow
+                key={request.id}
+                density='comfortable'
+                title={request.targetLabel}
+                detail={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${new Date(request.createdAt).toLocaleDateString()}`}
+                textMetadata={
+                  <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
+                }
+                onOpen={() => void setParams({ 'request-id': request.id }, { history: 'push' })}
+              />
+            ))}
+        </SettingsList>
         {!searchPending && (page > 0 || requests.data?.hasMore) && (
           <div className='flex items-center justify-between'>
             <Chip
