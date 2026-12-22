@@ -1,4 +1,5 @@
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { createRouteContext, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { getAllLoggedCalls, getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { rateLimiterMock, rateLimiterMockFns } from '@sim/testing/mocks/rate-limiter.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
@@ -64,7 +65,7 @@ describe('OAuth token route', () => {
     const request = tokenRequest('grant_type=authorization_code&code=code')
     request.headers.set('authorization', `Basic ${basic}`)
 
-    const response = await POST(request)
+    const response = await POST(request, createRouteContext({}))
 
     expect(response.status).toBe(401)
     expect(response.headers.get('www-authenticate')).toContain('Basic')
@@ -148,7 +149,7 @@ describe('OAuth token route', () => {
     const request = tokenRequest('grant_type=authorization_code&code=code')
     request.headers.set('authorization', `Basic ${Buffer.from('client:secret').toString('base64')}`)
 
-    const response = await POST(request)
+    const response = await POST(request, createRouteContext({}))
 
     expect(response.status).toBe(400)
     expect(response.headers.has('www-authenticate')).toBe(false)
@@ -271,7 +272,7 @@ describe('OAuth token route', () => {
       rawBody: '{}',
     })
 
-    const response = await POST(request)
+    const response = await POST(request, createRouteContext({}))
 
     expect(response.status).toBe(429)
     expect(response.headers.get('cache-control')).toBe('no-store')
@@ -288,7 +289,7 @@ describe('OAuth token route', () => {
         ? 'grant_type=authorization_code&client_id=sim-cli&code=code'
         : 'grant_type=refresh_token&client_id=sim-cli&refresh_token=sim_ort_current'
 
-    const response = await POST(tokenRequest(body))
+    const response = await POST(tokenRequest(body), createRouteContext({}))
 
     expect(response.status).toBe(500)
     expect(response.headers.get('cache-control')).toBe('no-store')
@@ -298,6 +299,103 @@ describe('OAuth token route', () => {
       error_description: 'Token endpoint failed.',
     })
   })
+
+  const LEAK = 'leak-marker'
+  const VERIFIER = `${LEAK}-${'v'.repeat(40)}`
+  const basicAuth = `Basic ${Buffer.from(`sim-cli:${LEAK}-secret`).toString('base64')}`
+
+  it.each([
+    {
+      refusal: 'a reused refresh token',
+      body: `grant_type=refresh_token&client_id=sim-cli&refresh_token=sim_ort_${LEAK}`,
+      arrange: () =>
+        mocks.rotate.mockResolvedValueOnce({
+          success: false,
+          error: 'invalid_grant',
+          description: 'Refresh token is invalid or has already been used.',
+          reason: 'token_reused',
+        }),
+      status: 400,
+      logged: { grantType: 'refresh_token', error: 'invalid_grant', reason: 'token_reused' },
+    },
+    {
+      refusal: 'a wrong client secret',
+      body: `grant_type=authorization_code&code=${LEAK}&code_verifier=${VERIFIER}`,
+      basic: true,
+      arrange: () =>
+        mocks.validateClient.mockResolvedValueOnce({
+          success: false,
+          error: 'invalid_client',
+          description: 'Client authentication failed.',
+          reason: 'bad_secret',
+        }),
+      status: 401,
+      logged: { grantType: 'authorization_code', error: 'invalid_client', reason: 'bad_secret' },
+    },
+    {
+      refusal: 'a code exchange Better Auth refuses',
+      body: `grant_type=authorization_code&client_id=sim-cli&code=${LEAK}&code_verifier=${VERIFIER}`,
+      arrange: () =>
+        mocks.betterAuthPost.mockResolvedValueOnce(
+          Response.json(
+            { error: 'invalid_grant', error_description: `invalid code ${LEAK}` },
+            { status: 401 }
+          )
+        ),
+      status: 400,
+      logged: {
+        grantType: 'authorization_code',
+        error: 'invalid_grant',
+        reason: 'code_exchange_refused',
+      },
+    },
+    {
+      refusal: 'a code exchange Better Auth fails on',
+      body: `grant_type=authorization_code&client_id=sim-cli&code=${LEAK}&code_verifier=${VERIFIER}`,
+      arrange: () =>
+        mocks.betterAuthPost.mockResolvedValueOnce(
+          Response.json({ error: 'internal', error_description: LEAK }, { status: 502 })
+        ),
+      status: 502,
+      logged: {
+        grantType: 'authorization_code',
+        error: 'server_error',
+        reason: 'code_exchange_failed',
+      },
+    },
+    {
+      refusal: 'an unsupported grant type',
+      body: `grant_type=${LEAK}&client_id=sim-cli`,
+      status: 400,
+      logged: {
+        grantType: 'unsupported',
+        error: 'unsupported_grant_type',
+        reason: 'unsupported_grant',
+      },
+    },
+    {
+      refusal: 'a repeated parameter',
+      body: `grant_type=refresh_token&refresh_token=sim_ort_${LEAK}&refresh_token=sim_ort_${LEAK}`,
+      status: 400,
+      logged: { grantType: null, error: 'invalid_request', reason: 'duplicate_parameter' },
+    },
+  ])(
+    'logs why it refused $refusal once, without the credentials or the client-facing body',
+    async ({ body, basic, arrange, status, logged }) => {
+      arrange?.()
+      const request = tokenRequest(body)
+      if (basic) request.headers.set('authorization', basicAuth)
+
+      const response = await POST(request, createRouteContext({}))
+
+      expect(response.status).toBe(status)
+      await expect(response.json()).resolves.toMatchObject({ error: logged.error })
+      const { warn } = getMockLogger('OAuthTokenEndpoint')
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn).toHaveBeenCalledWith('OAuth request refused', logged)
+      expect(JSON.stringify(getAllLoggedCalls())).not.toContain(LEAK)
+    }
+  )
 
   it('requires authentication before token admission or issuance', async () => {
     setEnvFlags({ isAuthDisabled: true })

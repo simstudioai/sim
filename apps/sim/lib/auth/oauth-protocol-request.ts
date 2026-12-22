@@ -1,6 +1,11 @@
+import type { Logger } from '@sim/logger'
 import { truncate } from '@sim/utils/string'
 import { NextRequest, NextResponse } from 'next/server'
-import type { OAuthClientCredentials, OAuthProtocolErrorCode } from '@/lib/auth/oauth-token-family'
+import type {
+  OAuthClientCredentials,
+  OAuthProtocolErrorCode,
+  OAuthRefusalReason,
+} from '@/lib/auth/oauth-token-family'
 
 export interface ParsedOAuthForm {
   form: URLSearchParams
@@ -12,8 +17,23 @@ const MAX_OAUTH_FORM_BYTES = 16_384
 const PKCE_CODE_VERIFIER_PATTERN = /^[A-Za-z0-9._~-]{43,128}$/
 const PKCE_S256_CODE_CHALLENGE_PATTERN = /^[A-Za-z0-9_-]{43}$/
 
+/** Why a token or revocation request was refused before its grant was read, for operator logs only. */
+type OAuthFormRefusalReason =
+  | 'unsupported_content_type'
+  | 'body_too_large'
+  | 'invalid_encoding'
+  | 'duplicate_parameter'
+  | 'invalid_authorization_header'
+  | 'multiple_client_auth'
+
 export type OAuthFormParseResult =
-  { success: true; value: ParsedOAuthForm } | { success: false; response: NextResponse }
+  | { success: true; value: ParsedOAuthForm }
+  | {
+      success: false
+      response: NextResponse
+      error: 'invalid_request' | 'invalid_client'
+      reason: OAuthFormRefusalReason
+    }
 
 export function oauthErrorResponse(
   error:
@@ -90,7 +110,8 @@ export function isValidOAuthCodeVerifier(value: string): boolean {
   return PKCE_CODE_VERIFIER_PATTERN.test(value)
 }
 
-const DELEGATED_OAUTH_ERROR_CODES = new Set([
+/** The OAuth error codes a delegated code exchange can answer with once normalized. */
+export const DELEGATED_OAUTH_ERROR_CODES = [
   'invalid_client',
   'invalid_grant',
   'invalid_target',
@@ -98,7 +119,7 @@ const DELEGATED_OAUTH_ERROR_CODES = new Set([
   'invalid_scope',
   'unauthorized_client',
   'unsupported_grant_type',
-])
+] as const
 
 /** Normalizes Better Auth 1.6 token errors to RFC 6749 and RFC 7636 semantics. */
 export async function normalizeDelegatedOAuthTokenResponse(
@@ -137,9 +158,7 @@ export async function normalizeDelegatedOAuthTokenResponse(
     typeof delegatedDescription === 'string' &&
     DELEGATED_INVALID_GRANT_DESCRIPTIONS.has(delegatedDescription)
       ? 'invalid_grant'
-      : typeof payload?.error === 'string' && DELEGATED_OAUTH_ERROR_CODES.has(payload.error)
-        ? payload.error
-        : 'invalid_request'
+      : (DELEGATED_OAUTH_ERROR_CODES.find((code) => code === payload?.error) ?? 'invalid_request')
   const errorDescription =
     typeof payload?.error_description === 'string'
       ? truncate(payload.error_description, 512)
@@ -269,6 +288,8 @@ export async function parseOAuthFormRequest(request: NextRequest): Promise<OAuth
         'invalid_request',
         'Content-Type must be application/x-www-form-urlencoded.'
       ),
+      error: 'invalid_request',
+      reason: 'unsupported_content_type',
     }
   }
 
@@ -277,6 +298,8 @@ export async function parseOAuthFormRequest(request: NextRequest): Promise<OAuth
     return {
       success: false,
       response: oauthErrorResponse('invalid_request', 'OAuth request body is too large.'),
+      error: 'invalid_request',
+      reason: 'body_too_large',
     }
   }
   const bodyResult = await readBoundedOAuthBody(request)
@@ -289,6 +312,8 @@ export async function parseOAuthFormRequest(request: NextRequest): Promise<OAuth
           ? 'OAuth request body is too large.'
           : 'OAuth request body must be valid UTF-8.'
       ),
+      error: 'invalid_request',
+      reason: bodyResult.reason === 'too_large' ? 'body_too_large' : 'invalid_encoding',
     }
   }
   const body = bodyResult.body
@@ -302,6 +327,8 @@ export async function parseOAuthFormRequest(request: NextRequest): Promise<OAuth
           'invalid_request',
           `OAuth parameter ${name} appears more than once.`
         ),
+        error: 'invalid_request',
+        reason: 'duplicate_parameter',
       }
     }
     seen.add(name)
@@ -319,6 +346,8 @@ export async function parseOAuthFormRequest(request: NextRequest): Promise<OAuth
           401,
           true
         ),
+        error: 'invalid_client',
+        reason: 'invalid_authorization_header',
       }
     }
     if (form.has('client_secret')) {
@@ -328,6 +357,8 @@ export async function parseOAuthFormRequest(request: NextRequest): Promise<OAuth
           'invalid_request',
           'Use exactly one client authentication method.'
         ),
+        error: 'invalid_request',
+        reason: 'multiple_client_auth',
       }
     }
     return { success: true, value: { form, credentials: basic, rawBody: body } }
@@ -361,4 +392,52 @@ export function missingOAuthParameterResponse(name: string): NextResponse {
 
 export function unsupportedGrantResponse(grantType: string): NextResponse {
   return oauthErrorResponse('unsupported_grant_type', `Unsupported grant type ${grantType}.`)
+}
+
+/** The OAuth error codes Sim's token and revocation endpoints answer with. */
+export type OAuthRefusalError =
+  | OAuthProtocolErrorCode
+  | 'invalid_request'
+  | 'unsupported_grant_type'
+  | 'server_error'
+  | 'unrecognized'
+
+/** Why the token or revocation endpoint refused a request, for operator logs only. */
+type OAuthEndpointRefusalReason =
+  | OAuthRefusalReason
+  | OAuthFormRefusalReason
+  | 'missing_grant_type'
+  | 'unsupported_grant'
+  | 'invalid_code_verifier'
+  | 'missing_client_auth'
+  | 'missing_refresh_token'
+  | 'missing_token'
+  | 'invalid_resource'
+  | 'code_exchange_refused'
+  | 'code_exchange_failed'
+
+/**
+ * Records why an OAuth endpoint refused a request. Only static codes are logged, never the request
+ * body, a token, a secret, or a description that may echo client input. A grant type other than
+ * the two Sim serves is logged as `unsupported`.
+ */
+export function logOAuthRefusal(
+  logger: Logger,
+  refusal: {
+    error: OAuthRefusalError
+    reason: OAuthEndpointRefusalReason
+    grantType?: string | null
+  }
+): void {
+  const { error, reason, grantType } = refusal
+  logger.warn('OAuth request refused', {
+    ...(grantType !== undefined && {
+      grantType:
+        grantType === null || grantType === 'authorization_code' || grantType === 'refresh_token'
+          ? grantType
+          : 'unsupported',
+    }),
+    error,
+    reason,
+  })
 }
