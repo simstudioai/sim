@@ -64,6 +64,21 @@ describe('classifyFailure', () => {
     expect(classifyFailure(upstream)).toBe('third_party_client')
   })
 
+  it.each([
+    ['rate limit', { status: 429 }, 'third_party_server'],
+    ['request timeout', { status: 408 }, 'third_party_server'],
+    [
+      'an exhausted quota that says retrying is futile',
+      { status: 429, retryable: false },
+      'third_party_client',
+    ],
+  ] as const)(
+    'treats an upstream %s as the service turning the request away for now, not rejecting it',
+    (_name, fields, kind) => {
+      expect(classifyFailure(Object.assign(new Error('Upstream refused'), fields))).toBe(kind)
+    }
+  )
+
   it('attributes a revoked OAuth credential to its owner, not to Sim', () => {
     const revoked = new CredentialRevokedError('Reconnect your account')
     expect(classifyFailure(new Error('Tool failed', { cause: revoked }))).toBe('user')

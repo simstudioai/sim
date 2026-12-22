@@ -184,7 +184,7 @@
             "$ref": "#/components/responses/RateLimited"
           },
           "500": {
-            "description": "Synchronous execution failed because of an external service outage, an external rate limit or timeout, or an internal error.",
+            "description": "Synchronous execution failed because of an external service outage, a transient external rate limit or timeout, or an internal error.",
             "content": {
               "application/json": {
                 "schema": {
