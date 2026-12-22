@@ -969,7 +969,7 @@ try {
         await capture('search-populated-desktop')
         await page.getByRole('button', { name: 'Filter by source: All sources' }).click()
         await capture('search-source-filter')
-        await page.getByRole('menuitem', { name: 'Google Drive', exact: true }).click()
+        await page.getByRole('menuitemradio', { name: 'Google Drive', exact: true }).click()
         await expect(page).toHaveURL((url) => url.searchParams.get('source') === 'google_drive')
         await expect(wikiResult).toHaveCount(0)
         await capture('search-filtered')

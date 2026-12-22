@@ -23,7 +23,7 @@
   "local-factory\tapps/sim/app/workspace/[workspaceId]/settings/components/browser/components/password-detail/password-detail.test.tsx\t@sim/emcn",
   "local-factory\tapps/sim/app/workspace/[workspaceId]/settings/components/browser/components/passwords-view/passwords-view.test.tsx\t@sim/emcn",
   "local-factory\tapps/sim/app/workspace/[workspaceId]/settings/components/byok/byok.test.tsx\t@sim/emcn",
-  "local-factory\tapps/sim/app/workspace/[workspaceId]/settings/components/general/components/privacy-view.test.tsx\t@sim/emcn",
+  "local-factory\tapps/sim/app/workspace/[workspaceId]/settings/components/general/components/privacy-settings.test.tsx\t@sim/emcn",
   "local-factory\tapps/sim/app/workspace/[workspaceId]/settings/components/secrets/components/secret-value-field/secret-value-field.test.tsx\t@sim/emcn",
   "local-factory\tapps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/row-modal/row-modal.test.tsx\t@sim/emcn",
   "local-factory\tapps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/cells/inline-editors.test.ts\t@sim/emcn",
