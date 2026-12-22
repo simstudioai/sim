@@ -345,7 +345,7 @@ export function ItemHolders({
               <div className='flex flex-col gap-4'>
                 {data.grants.map((grant) => (
                   <div key={grant.grantId} className='flex flex-col gap-0.5'>
-                    <SettingsList title={grant.grantName} empty='No people on this grant'>
+                    <SettingsList title={grant.grantName}>
                       <ActivityRow
                         density='comfortable'
                         title={grant.reason}

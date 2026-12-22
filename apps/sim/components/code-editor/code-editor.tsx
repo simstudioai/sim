@@ -72,10 +72,10 @@ const MUTATING_EVENTS = [
 
 /**
  * The editor's chrome in the app's own roles rather than Pierre's VS Code-like defaults:
- * selections and the current search match take the app-wide `::selection` tint, other matches
- * the app's find highlight (as chat's find does), a matched bracket a quiet fill with no
- * underline, and the caret's line a full-width `--surface-hover` band with its number in body
- * text instead of an outlined row.
+ * selections take the app-wide `::selection` tint, search matches the app-wide find tints
+ * (`--highlight-search`, and `--highlight-search-active` for the current one, as chat's find
+ * does), a matched bracket a quiet fill with no underline, and the caret's line a full-width
+ * `--surface-hover` band with its number in body text instead of an outlined row.
  *
  * Pierre declares these unlayered inside its shadow root and layers `unsafeCSS` beneath them,
  * so every declaration here is important; nothing else outranks them from outside.
@@ -83,8 +83,8 @@ const MUTATING_EVENTS = [
 const EDITOR_CHROME_CSS = `
   :host {
     --diffs-editor-selection-bg: var(--selection-muted) !important;
-    --diffs-editor-match-bg: var(--selection-muted) !important;
-    --diffs-editor-match-highlight-bg: var(--highlight-match-bg) !important;
+    --diffs-editor-match-bg: var(--highlight-search-active) !important;
+    --diffs-editor-match-highlight-bg: var(--highlight-search) !important;
     --diffs-editor-bracket-match-border: transparent !important;
     --diffs-editor-bracket-match-bg: var(--surface-active) !important;
     --diffs-editor-line-highlight-border: transparent !important;

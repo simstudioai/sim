@@ -211,7 +211,7 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
           sources.isPending
             ? 'Loading connections'
             : sources.hasNextPage
-              ? ''
+              ? undefined
               : sourceSearch
                 ? 'No matching connections'
                 : unavailable

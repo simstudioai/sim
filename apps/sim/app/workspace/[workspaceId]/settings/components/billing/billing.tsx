@@ -773,7 +773,6 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       {!subscription.isFree && invoices.length > 0 && (
         <SettingsList
           title='Invoices'
-          empty='No invoices yet'
           actions={
             invoicesData?.hasMore ? (
               <Chip
@@ -788,6 +787,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
         >
           {invoices.map((invoice) => {
             const row = {
+              density: 'comfortable' as const,
               title: invoice.date,
               detail: invoice.description ?? undefined,
               textMetadata: (

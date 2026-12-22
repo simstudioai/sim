@@ -13,8 +13,11 @@ interface SectionProps {
   layout?: 'list' | 'columns'
   /** The header's text size: `sm` in the sidebar, default on pages. */
   size?: 'sm' | 'default'
-  /** The line shown where the first item would be when the section has none. */
-  empty: ReactNode
+  /**
+   * The line shown where the first item would be when the section has none. Omit it when the
+   * section always has items, or when what follows (a load-more control) stands in for it.
+   */
+  empty?: ReactNode
   /**
    * Renders the items as a list (`<ul>`). Inferred when a child is an {@link ActivityRow};
    * set it when the rows come wrapped in a component of their own.
@@ -49,9 +52,11 @@ export function Section({
   )
   const items =
     entries.length === 0 ? (
-      <p className='m-0 flex h-[30px] items-center pl-2 text-sm text-[var(--text-muted)]'>
-        {empty}
-      </p>
+      empty == null ? null : (
+        <p className='m-0 flex h-[30px] items-center pl-2 text-sm text-[var(--text-muted)]'>
+          {empty}
+        </p>
+      )
     ) : isList ? (
       <ul className={itemsClass}>{children}</ul>
     ) : (

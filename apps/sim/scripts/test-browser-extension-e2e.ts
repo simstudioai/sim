@@ -32,6 +32,7 @@ import postgres from 'postgres'
 import { chatContextsSchema } from '@/lib/api/contracts/mothership-chat-context'
 import { MOTHERSHIP_CHAT_ID_HEADER } from '@/lib/mothership/constants'
 import { SIM_NEW_TAB_ID } from '@/lib/navigation/browser-extension'
+import { MULTI_FILE_UPLOAD_MAX_FILES } from '@/lib/uploads/client/admission'
 import { dropOnChat } from '@/scripts/browser-extension-e2e/chat-file-drop'
 import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
 
@@ -2884,7 +2885,8 @@ try {
     'Large attachment stacks keep the composer reachable without nested desktop scrolling',
     async () => {
       const panelHeight = 844
-      const attachmentCap = 120
+      /** The shortest panel this check shrinks to when the upload cap's files fit in 844px. */
+      const minPanelHeight = 480
       const endpoint = `${base.origin}/api/mothership/chat`
       for (const [name, path, inputLabel, sendLabel] of [
         ['workspace-new', `/extension/${alphaId}`, 'Message', 'Send message'],
@@ -2904,22 +2906,34 @@ try {
             })
         const names: string[] = []
         let geometry = { height: 0, contentHeight: 0 }
-        while (geometry.contentHeight <= panelHeight && names.length < attachmentCap) {
+        while (
+          geometry.contentHeight <= panelHeight &&
+          names.length < MULTI_FILE_UPLOAD_MAX_FILES
+        ) {
           const filename = `extension-qa-long-attachment-name-${names.length + 1}.txt`
           await attachFile(filename)
           names.push(filename)
           geometry = await stripGeometry()
         }
+        // Uploads stop at the cap, so when its files fit a tall panel the panel shrinks instead.
+        const viewportHeight =
+          geometry.contentHeight > panelHeight
+            ? panelHeight
+            : Math.max(minPanelHeight, Math.floor(geometry.contentHeight * 0.75))
+        if (viewportHeight !== panelHeight) {
+          await setPanelViewport(320, viewportHeight)
+          geometry = await stripGeometry()
+        }
         assert(
-          geometry.contentHeight > panelHeight,
-          `The fixture did not exceed the panel height with ${names.length} attachments`
+          geometry.contentHeight > viewportHeight,
+          `The fixture did not exceed the ${viewportHeight}px panel with ${names.length} attachments`
         )
         assert(
           geometry.contentHeight <= geometry.height + 1,
           'Desktop attachments gained nested scrolling'
         )
         await shell.bringToFront()
-        await shell.mouse.move(160, 760)
+        await shell.mouse.move(160, Math.min(760, viewportHeight - 84))
         await expect
           .poll(() =>
             attachments()
