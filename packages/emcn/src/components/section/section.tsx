@@ -15,6 +15,11 @@ interface SectionProps {
   size?: 'sm' | 'default'
   /** The line shown where the first item would be when the section has none. */
   empty: string
+  /**
+   * Renders the items as a list (`<ul>`). Inferred when a child is an {@link ActivityRow};
+   * set it when the rows come wrapped in a component of their own.
+   */
+  rows?: boolean
   children?: ReactNode
 }
 
@@ -29,10 +34,12 @@ export function Section({
   layout = 'list',
   size = 'sm',
   empty,
+  rows,
   children,
 }: SectionProps) {
   const entries = Children.toArray(children)
-  const rows = entries.some((entry) => isValidElement(entry) && entry.type === ActivityRow)
+  const isList =
+    rows ?? entries.some((entry) => isValidElement(entry) && entry.type === ActivityRow)
   const itemsClass = cn(
     'm-0 min-w-0 p-0',
     layout === 'columns'
@@ -44,7 +51,7 @@ export function Section({
       <p className='m-0 flex h-[30px] items-center pl-2 text-sm text-[var(--text-muted)]'>
         {empty}
       </p>
-    ) : rows ? (
+    ) : isList ? (
       <ul className={itemsClass}>{children}</ul>
     ) : (
       <div className={itemsClass}>{children}</div>
