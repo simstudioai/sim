@@ -35,7 +35,7 @@ export const SETTINGS_SECTION_TITLE_CLASS =
 
 /** The card chrome in the frame: a 1px line, 12px corners and the card fill. */
 const CARD =
-  'in-data-[settings-frame]:rounded-[12px] in-data-[settings-frame]:border in-data-[settings-frame]:border-[var(--border)] in-data-[settings-frame]:bg-[var(--surface-2)]'
+  'in-data-[settings-frame]:rounded-card in-data-[settings-frame]:border in-data-[settings-frame]:border-[var(--border)] in-data-[settings-frame]:bg-[var(--surface-2)]'
 
 /**
  * The body of a section of settings rows. Flat: 8px in, level with the header text. In the frame:
