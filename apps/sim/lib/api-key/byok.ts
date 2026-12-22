@@ -549,8 +549,17 @@ export async function getApiKeyWithBYOK(
     throw new MissingApiKeyError(provider, model, BYOK_ONLY_PROVIDERS[provider])
   }
 
+  /**
+   * Bedrock signs with AWS credentials the provider resolves itself: the block's access keys, a
+   * saved AWS credential, or, self-hosted only, the deployment's own. Hosted Sim never lends its AWS
+   * account, so there every Bedrock credential is the caller's.
+   */
   if (provider === 'bedrock') {
-    return { apiKey: PROVIDER_PLACEHOLDER_KEY, isBYOK: false, source: 'deployment' }
+    return {
+      apiKey: PROVIDER_PLACEHOLDER_KEY,
+      isBYOK: false,
+      source: isHosted ? 'caller' : 'deployment',
+    }
   }
 
   if (provider === 'azure-openai') {

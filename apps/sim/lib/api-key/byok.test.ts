@@ -417,13 +417,17 @@ describe('getApiKeyWithBYOK provider classification', () => {
     }
   )
 
-  it('uses Bedrock credentials for an uncataloged inference profile', async () => {
+  it.each([
+    ['the author on hosted Sim, which never lends its AWS account', true, 'caller'],
+    ['the deployment where self-hosted may lend its own', false, 'deployment'],
+  ])('attributes Bedrock credentials to %s', async (_, hosted, source) => {
+    setEnvFlags({ isHosted: hosted })
     expect(
       await getApiKeyWithBYOK('bedrock', 'BEDROCK/MyInferenceProfile', uniqueWorkspaceId())
     ).toEqual({
       apiKey: providersUtilsMock.PROVIDER_PLACEHOLDER_KEY,
       isBYOK: false,
-      source: 'deployment',
+      source,
     })
     expect(dbChainMockFns.where).not.toHaveBeenCalled()
   })

@@ -1,6 +1,8 @@
+import { BedrockRuntimeServiceException } from '@aws-sdk/client-bedrock-runtime'
 import { describe, expect, it, vi } from 'vitest'
 import { toBedrockConversationUsage } from '@/providers/bedrock/usage'
 import {
+  bedrockFailureLogLevel,
   createReadableStreamFromBedrockStream,
   getBedrockInferenceProfileId,
   supportsToolResultStatus,
@@ -287,5 +289,26 @@ describe('createReadableStreamFromBedrockStream', () => {
     )
 
     await expect(collectEvents(stream)).rejects.toThrow('Model stream failed')
+  })
+})
+
+describe('bedrockFailureLogLevel', () => {
+  /** The AWS SDK keeps the HTTP status only in `$metadata`, never on `status`. */
+  it.each([
+    [
+      'logs a rejected AWS key as a client error, not Sim failing',
+      'AccessDeniedException',
+      403,
+      'warn',
+    ],
+    ['keeps a throttle at the level the shared rules gave it', 'ThrottlingException', 429, 'error'],
+  ])('%s', (_, name, httpStatusCode, level) => {
+    const error = new BedrockRuntimeServiceException({
+      name,
+      $fault: 'client',
+      $metadata: { httpStatusCode },
+      message: name,
+    })
+    expect(bedrockFailureLogLevel(error, 'error')).toBe(level)
   })
 })
