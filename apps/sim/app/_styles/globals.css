@@ -63,16 +63,17 @@
   /**
    * One family app-wide: Geist, and Geist Mono for code. `--font-geist` and
    * `--font-geist-mono` are set on `<body>` by the `next/font` loader
-   * (`app/_styles/fonts/geist/geist.ts`). `font-season` and `font-body` are kept
+   * (`app/_styles/fonts/geist/geist.ts`), and by the desktop and extension
+   * shells' own `shell.css`. `font-season` and `font-body` are kept
    * as names so their call sites need no edit; they resolve to the same family.
    */
   --font-sans:
-    var(--font-geist), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
-    "Segoe UI Symbol", "Noto Color Emoji";
-  --font-season: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-body: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+    var(--font-geist, ui-sans-serif), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-season: var(--font-geist, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-geist, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
   --font-mono:
-    var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    var(--font-geist-mono, ui-monospace), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;
 
   /**
@@ -614,8 +615,8 @@ html[data-sim-desktop-title-bar="inset"]
     /* Brand & state */
     --brand-agent: #6f3dfa;
     --brand-secondary: #0066cc;
-    --brand-accent: #33c482;
-    --brand-accent-hover: #2dac72;
+    --brand-accent: #0066cc;
+    --brand-accent-hover: #0052a3;
     /* Progress and completion — the checked step, the done state. Shares the
        accent with --selection, which stays the interactive highlight. */
     --brand-blue: #0066cc;
@@ -629,7 +630,7 @@ html[data-sim-desktop-title-bar="inset"]
     --border-inverted: #363636;
 
     /* Tooltip (true inversion: always opposite of page) */
-    --tooltip-bg: #1b1b1b;
+    --tooltip-bg: #191919;
 
     /* Utility */
     --white: #ffffff;
@@ -641,14 +642,14 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Workspace: additional text */
     --text-placeholder: #767676;
-    --text-success: #15803d;
+    --text-success: #0066cc;
 
     /* Status / semantic colors */
     --error: #c83232;
     --error-muted: #fecaca;
     --error-emphasis: #b91c1c;
-    --caution: #f59e0b;
-    --success: #15803d;
+    --caution: #856404;
+    --success: #0066cc;
 
     /* Brand extended */
     --brand-knowledge: #00b0b0;
@@ -671,7 +672,7 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-error-text: #c83232;
     --badge-gray-bg: #f1f1f1;
     --badge-gray-text: #767676;
-    --badge-blue-bg: #0066cc1a;
+    --badge-blue-bg: #ebf3fb;
     --badge-blue-text: #0066cc;
     --badge-blue-secondary-bg: #bae6fd;
     --badge-blue-secondary-text: #0369a1;
@@ -698,10 +699,10 @@ html[data-sim-desktop-title-bar="inset"]
     --selection-bg: #add6ff;
 
     /* Active indicator */
-    --indicator-online: #33c482;
+    --indicator-online: #0066cc;
     --indicator-active: #4ade80;
     --indicator-inactive: #b7b7b7;
-    --indicator-seat-filled: #34b5ff;
+    --indicator-seat-filled: #848484;
 
     /* Scrollbar colors */
     --scrollbar-thumb-color: #c0c0c0;
@@ -756,8 +757,8 @@ html[data-sim-desktop-title-bar="inset"]
     /* Brand & state */
     --brand-agent: #701ffc;
     --brand-secondary: #8abeff;
-    --brand-accent: #33c482;
-    --brand-accent-hover: #2dac72;
+    --brand-accent: #8abeff;
+    --brand-accent-hover: #9fcbff;
     --brand-blue: #8abeff;
     --selection: #8abeff;
     --selection-muted: #8abeff3d;
@@ -769,7 +770,7 @@ html[data-sim-desktop-title-bar="inset"]
     --border-inverted: #3d3d3d;
 
     /* Tooltip (true inversion: always opposite of page) */
-    --tooltip-bg: #fdfdfd;
+    --tooltip-bg: #303030;
 
     /* Utility */
     --white: #ffffff;
@@ -781,14 +782,14 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Workspace text */
     --text-placeholder: #9e9e9e;
-    --text-success: #8ed5a4;
+    --text-success: #8abeff;
 
     /* Status / semantic (dark overrides where needed) */
     --error: #f09a9a;
     --error-muted: #f6d2d2;
     --error-emphasis: #b91c1c;
-    --caution: #f59e0b;
-    --success: #8ed5a4;
+    --caution: #edb27b;
+    --success: #8abeff;
 
     /* Brand extended */
     --brand-knowledge: #00b0b0;
@@ -838,10 +839,10 @@ html[data-sim-desktop-title-bar="inset"]
     --selection-bg: #264f78;
 
     /* Active indicator */
-    --indicator-online: #33c482;
+    --indicator-online: #8abeff;
     --indicator-active: #4ade80;
     --indicator-inactive: #b7b7b7;
-    --indicator-seat-filled: #34b5ff;
+    --indicator-seat-filled: #969696;
 
     /* Scrollbar colors */
     --scrollbar-thumb-color: #5a5a5a;
@@ -851,6 +852,229 @@ html[data-sim-desktop-title-bar="inset"]
     --shadow-medium: 0 10px 15px -3px #0006;
     --shadow-overlay: 0 24px 48px -12px #0009;
     --shadow-ambient: inset 0 1px 0 #ffffff1a, 0 2px 6px #0006;
+  }
+}
+
+/**
+ * The workflow canvas keeps the pre-reskin palette. The platform does the same: it
+ * leaves the editor and previews on a frozen copy of these values
+ * (`canvas-tokens.module.css`), so blocks, edges, run states, diff rings and the
+ * agent tile paint exactly as before while the app chrome around them moves to
+ * the platform registry. Menus and popovers portalled out of the canvas take the
+ * app values.
+ */
+@layer base {
+  .workflow-container,
+  .preview-mode,
+  .dark .light :is(.workflow-container, .preview-mode) {
+    --bg: #fefefe;
+    --surface-1: #fbfbfb;
+    --surface-2: #ffffff;
+    --surface-3: #f7f7f7;
+    --surface-4: #f5f5f5;
+    --surface-5: #f3f3f3;
+    --surface-6: #e5e5e5;
+    --surface-7: #d9d9d9;
+    --surface-hover: #f2f2f2;
+    --surface-active: #ececec;
+    --workflow-edge: #e0e0e0;
+    --text-primary: #1a1a1a;
+    --text-secondary: #525252;
+    --text-tertiary: #5c5c5c;
+    --text-muted: #7a7a7a;
+    --text-subtle: #8c8c8c;
+    --text-body: #434343;
+    --text-icon: #5a5a5a;
+    --text-icon-muted: #5c5c5c;
+    --thinking-ink-current: #2c2c2c;
+    --thinking-ink-inner: #2c2c2c;
+    --thinking-ink-outer: #5f5f5f;
+    --thinking-ink-glow: rgba(255, 255, 255, 0.6);
+    --text-inverse: #ffffff;
+    --text-muted-inverse: #a0a0a0;
+    --text-error: #ef4444;
+    --border: #d8d8d8;
+    --border-success: #e0e0e0;
+    --border-1: var(--border);
+    --border-muted: var(--border);
+    --brand-agent: #6f3dfa;
+    --brand-secondary: #33b4ff;
+    --brand-accent: #33c482;
+    --brand-accent-hover: #2dac72;
+    --brand-blue: #3b6fe0;
+    --selection: #1a5cf6;
+    --selection-muted: #1a5cf647;
+    --warning: #ea580c;
+    --surface-inverted: #1b1b1b;
+    --surface-inverted-hover: #363636;
+    --border-inverted: #363636;
+    --tooltip-bg: #1b1b1b;
+    --white: #ffffff;
+    --code-bg: #f5f5f5;
+    --code-foreground: #1a1a1a;
+    --code-line-number: #737373;
+    --text-placeholder: #8d8d8d;
+    --text-success: #22c55e;
+    --error: #dc2626;
+    --error-muted: #fecaca;
+    --error-emphasis: #b91c1c;
+    --caution: #f59e0b;
+    --success: #22c55e;
+    --brand-knowledge: #00b0b0;
+    --selection-dark: #264f78;
+    --terminal-status-error-bg: #fef2f2;
+    --terminal-status-error-border: #f87171;
+    --terminal-status-info-bg: #f7f7f7;
+    --terminal-status-info-border: #a3a3a3;
+    --terminal-status-info-color: #525252;
+    --terminal-status-warning-bg: #fefce8;
+    --terminal-status-warning-border: #facc15;
+    --terminal-status-warning-color: #a16207;
+    --badge-success-bg: #bbf7d0;
+    --badge-success-text: #15803d;
+    --badge-error-bg: #fecaca;
+    --badge-error-text: #dc2626;
+    --badge-gray-bg: #e7e5e4;
+    --badge-gray-text: #57534e;
+    --badge-blue-bg: #bfdbfe;
+    --badge-blue-text: #1d4ed8;
+    --badge-blue-secondary-bg: #bae6fd;
+    --badge-blue-secondary-text: #0369a1;
+    --badge-purple-bg: #e9d5ff;
+    --badge-purple-text: #7c3aed;
+    --badge-orange-bg: #fed7aa;
+    --badge-orange-text: #c2410c;
+    --badge-amber-bg: #fde68a;
+    --badge-amber-text: #a16207;
+    --badge-teal-bg: #99f6e4;
+    --badge-teal-text: #0f766e;
+    --badge-cyan-bg: #cffafe;
+    --badge-cyan-text: #0891b2;
+    --badge-pink-bg: #fbcfe8;
+    --badge-pink-text: #be185d;
+    --highlight-search-active: #f6ad55;
+    --highlight-search: #fcd34d;
+    --highlight-match-bg: #bae6fd;
+    --highlight-match-text: #0369a1;
+    --selection-bg: #add6ff;
+    --indicator-online: #33c482;
+    --indicator-active: #4ade80;
+    --indicator-inactive: #b7b7b7;
+    --indicator-seat-filled: #34b5ff;
+    --scrollbar-thumb-color: #c0c0c0;
+    --scrollbar-thumb-hover-color: #a8a8a8;
+    --shadow-subtle: 0 2px 4px 0 rgba(0, 0, 0, 0.08);
+    --shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.1);
+    --shadow-overlay: 0 10px 30px rgba(0, 0, 0, 0.11);
+    --shadow-kbd: 0 4px 0 0 rgba(48, 48, 48, 1);
+    --shadow-kbd-sm: 0 2px 0 0 rgba(48, 48, 48, 1);
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04);
+    --shadow-ambient: 0 0 12px 0 rgba(0, 0, 0, 0.08);
+  }
+  .dark :is(.workflow-container, .preview-mode) {
+    --bg: #1b1b1b;
+    --surface-1: #1e1e1e;
+    --surface-2: #232323;
+    --surface-3: #242424;
+    --surface-4: #292929;
+    --surface-5: #363636;
+    --surface-6: #454545;
+    --surface-7: #505050;
+    --surface-hover: #262626;
+    --surface-active: #2c2c2c;
+    --workflow-edge: #454545;
+    --text-primary: #e6e6e6;
+    --text-secondary: #cccccc;
+    --text-tertiary: #b3b3b3;
+    --text-muted: #6e6e6e;
+    --text-subtle: #7d7d7d;
+    --text-body: #c1c1c1;
+    --text-icon: #969696;
+    --text-icon-muted: #949494;
+    --thinking-ink-current: #d6d6d6;
+    --thinking-ink-inner: #a7a7a7;
+    --thinking-ink-outer: #d6d6d6;
+    --thinking-ink-glow: rgba(255, 255, 255, 0.9);
+    --text-inverse: #1b1b1b;
+    --text-muted-inverse: #b3b3b3;
+    --text-error: #ef4444;
+    --border: #444444;
+    --border-success: #575757;
+    --border-1: var(--border);
+    --border-muted: var(--border);
+    --brand-agent: #701ffc;
+    --brand-secondary: #33b4ff;
+    --brand-accent: #33c482;
+    --brand-accent-hover: #2dac72;
+    --brand-blue: #5b8def;
+    --selection: #4b83f7;
+    --selection-muted: #4b83f759;
+    --warning: #ff6600;
+    --surface-inverted: #242424;
+    --surface-inverted-hover: #363636;
+    --border-inverted: #3d3d3d;
+    --tooltip-bg: #fdfdfd;
+    --white: #ffffff;
+    --code-bg: #1f1f1f;
+    --code-foreground: #eeeeee;
+    --code-line-number: #a8a8a8;
+    --text-placeholder: #8d8d8d;
+    --text-success: #22c55e;
+    --error: #f87171;
+    --error-muted: #f6d2d2;
+    --error-emphasis: #b91c1c;
+    --caution: #f59e0b;
+    --success: #22c55e;
+    --brand-knowledge: #00b0b0;
+    --selection-dark: #264f78;
+    --terminal-status-error-bg: #491515;
+    --terminal-status-error-border: #883827;
+    --terminal-status-info-bg: #383838;
+    --terminal-status-info-border: #686868;
+    --terminal-status-info-color: #b7b7b7;
+    --terminal-status-warning-bg: #3d3520;
+    --terminal-status-warning-border: #5c4d1f;
+    --terminal-status-warning-color: #d4a72c;
+    --badge-success-bg: rgba(34, 197, 94, 0.2);
+    --badge-success-text: #86efac;
+    --badge-error-bg: #551a1a;
+    --badge-error-text: #fca5a5;
+    --badge-gray-bg: #3a3a3a;
+    --badge-gray-text: #a8a8a8;
+    --badge-blue-bg: rgba(59, 130, 246, 0.2);
+    --badge-blue-text: #93c5fd;
+    --badge-blue-secondary-bg: rgba(51, 180, 255, 0.2);
+    --badge-blue-secondary-text: #7dd3fc;
+    --badge-purple-bg: rgba(168, 85, 247, 0.2);
+    --badge-purple-text: #d8b4fe;
+    --badge-orange-bg: rgba(249, 115, 22, 0.2);
+    --badge-orange-text: #fdba74;
+    --badge-amber-bg: rgba(245, 158, 11, 0.2);
+    --badge-amber-text: #fcd34d;
+    --badge-teal-bg: rgba(20, 184, 166, 0.2);
+    --badge-teal-text: #5eead4;
+    --badge-cyan-bg: rgba(14, 165, 233, 0.2);
+    --badge-cyan-text: #7dd3fc;
+    --badge-pink-bg: rgba(236, 72, 153, 0.2);
+    --badge-pink-text: #f9a8d4;
+    --highlight-search-active: #f6ad55;
+    --highlight-search: #fcd34d;
+    --highlight-match-bg: rgba(51, 180, 255, 0.2);
+    --highlight-match-text: #7dd3fc;
+    --selection-bg: #264f78;
+    --indicator-online: #33c482;
+    --indicator-active: #4ade80;
+    --indicator-inactive: #b7b7b7;
+    --indicator-seat-filled: #34b5ff;
+    --scrollbar-thumb-color: #5a5a5a;
+    --scrollbar-thumb-hover-color: #6a6a6a;
+    --shadow-subtle: 0 2px 4px 0 rgba(0, 0, 0, 0.08);
+    --shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.1);
+    --shadow-overlay: 0 10px 30px rgba(0, 0, 0, 0.3);
+    --shadow-kbd: 0 4px 0 0 rgba(48, 48, 48, 1);
+    --shadow-kbd-sm: 0 2px 0 0 rgba(48, 48, 48, 1);
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04);
+    --shadow-ambient: 0 0 12px 0 rgba(0, 0, 0, 0.22);
   }
 }
 
