@@ -1479,7 +1479,7 @@ export type ChipConfirmTextSegment =
 /**
  * Confirmation copy for {@link ChipConfirmModal}: a plain string for
  * single-style sentences, or an ordered run of {@link ChipConfirmTextSegment}s
- * when parts need emphasis or error coloring.
+ * when parts need emphasis.
  */
 type ChipConfirmText = string | readonly ChipConfirmTextSegment[]
 

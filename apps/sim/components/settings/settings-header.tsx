@@ -38,7 +38,7 @@ const COLLAPSED_DESKTOP_TOP_LEVEL_INSET =
   '[[data-sim-desktop-title-bar=inset]_[data-sidebar-collapsed]_&]:[--workspace-content-title-bar-inset:9px]'
 
 export interface SettingsAction {
-  /** Stable render identity. Falls back to `text`, which remounts the chip whenever the label flips (Save → Saving...). */
+  /** Stable render identity. Falls back to `text`, which remounts the chip whenever the label flips (Save → Saving…). */
   id?: string
   text: string
   textTone?: 'error'
