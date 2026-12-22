@@ -60,9 +60,9 @@ USER pii
 # 5001 avoids colliding with the app's 3000 in local/compose runs on one host.
 EXPOSE 5001
 
-# glibc gives each thread that allocates its own malloc arena and rarely returns their
-# memory, so a process's footprint ratchets up to a peak per thread. Two arenas keep each
-# NER worker near its largest pass, and the web process's pipe threads small.
+# By default glibc opens more malloc arenas as threads allocate at once (up to eight per
+# core) and rarely returns their memory, so a process's footprint ratchets up with its
+# threads. Capping each process at two arenas keeps an NER worker near its largest pass.
 ENV MALLOC_ARENA_MAX=2
 
 # Per-pattern regex match timeout (Presidio's `regex`-module `finditer(timeout=...)`),
