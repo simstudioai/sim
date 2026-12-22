@@ -26,8 +26,6 @@ from pydantic import BaseModel, model_validator
 from pool import Job, Priority, UnitRejected, WorkerCrashed, WorkerPool, logger
 
 Span = dict[str, Any]
-# "background" work (log masking) yields to "interactive" work (a run waiting on it).
-RequestPriority = Literal["interactive", "background"]
 
 # Worker processes per task, each with its own copy of the models (about 3.3 GB).
 PII_WORKERS = int(os.environ.get("PII_WORKERS", "1"))
@@ -229,10 +227,6 @@ async def _arrival() -> float:
 
 
 Arrival = Annotated[float, Depends(_arrival)]
-
-
-def _priority(name: RequestPriority) -> Priority:
-    return Priority.BACKGROUND if name == "background" else Priority.INTERACTIVE
 
 
 def _batches(texts: list[str], indices: list[int]) -> list[list[int]]:
@@ -480,7 +474,6 @@ class AnalyzeBatchRequest(RequestModel):
     entities: list[str] | None = None
     score_threshold: float | None = None
     patterns: list[CustomPattern] | None = None
-    priority: RequestPriority = "interactive"
 
 
 class AnonymizeRequest(RequestModel):
@@ -501,7 +494,6 @@ class AnonymizeBatchRequest(RequestModel):
     anonymizers: dict[str, dict[str, Any]] | None = None
     operators: dict[str, dict[str, Any]] | None = None
     patterns: list[CustomPattern] | None = None
-    priority: RequestPriority = "interactive"
 
 
 class RedactRequest(RequestModel):
@@ -522,7 +514,8 @@ class RedactBatchRequest(RequestModel):
     anonymizers: dict[str, dict[str, Any]] | None = None
     operators: dict[str, dict[str, Any]] | None = None
     patterns: list[CustomPattern] | None = None
-    priority: RequestPriority = "interactive"
+    # "background" work (log masking) yields to "interactive" work (a run waiting on it).
+    priority: Literal["interactive", "background"] = "interactive"
 
 
 def custom_patterns(patterns: list[CustomPattern] | None) -> list[dict[str, str]]:
@@ -602,7 +595,7 @@ async def analyze(req: AnalyzeRequest, arrived: Arrival) -> list[Span]:
 async def analyze_batch(req: AnalyzeBatchRequest, arrived: Arrival) -> list[list[Span]]:
     """Analyze many texts, returning one span list per input in request order — the
     batched counterpart to /analyze."""
-    request = RequestContext(_priority(req.priority), arrived)
+    request = RequestContext(Priority.INTERACTIVE, arrived)
     analysis = Analysis(req.language, req.entities, req.score_threshold, req.patterns)
     return await analysis.analyze(request, req.texts)
 
@@ -628,7 +621,7 @@ async def anonymize_batch(req: AnonymizeBatchRequest, arrived: Arrival) -> dict[
     """Mask many texts, returning masked text per item in request order — the batched
     counterpart to /anonymize. Anonymization is pure string work (no NLP), so callers
     should send only items with detected spans."""
-    request = RequestContext(_priority(req.priority), arrived)
+    request = RequestContext(Priority.INTERACTIVE, arrived)
     operators = resolve_operators(req.anonymizers, req.operators, req.patterns)
     texts = [item.text for item in req.items]
     batches = _batches(texts, list(range(len(texts))))
@@ -669,7 +662,9 @@ async def redact_batch(req: RedactBatchRequest, arrived: Arrival) -> dict[str, l
     """Analyze + anonymize many texts in a single round-trip (the combined counterpart
     to /analyze_batch followed by /anonymize_batch). Returns masked text per input in
     request order; texts with no detected PII pass through unchanged."""
-    request = RequestContext(_priority(req.priority), arrived)
+    request = RequestContext(
+        Priority.BACKGROUND if req.priority == "background" else Priority.INTERACTIVE, arrived
+    )
     analysis = Analysis(req.language, req.entities, req.score_threshold, req.patterns)
     operators = resolve_operators(req.anonymizers, req.operators, req.patterns)
     masked, span_count = await analysis.mask(request, req.texts, operators)
