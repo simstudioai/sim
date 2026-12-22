@@ -7,10 +7,10 @@
   justify-content: center;
   min-block-size: 0;
   padding-block: var(--gap-block) var(--padding-page-block);
-  padding-inline: var(--file-gutter, var(--padding-page-inline));
+  padding-inline: var(--file-inset, var(--padding-page-inline));
 }
 .audio {
-  inline-size: min(100%, var(--size-reading));
+  inline-size: min(100%, var(--size-page));
 }
 .video {
   display: block;

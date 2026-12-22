@@ -76,6 +76,7 @@ export function ConnectionRequests({ organizationId }: ConnectionRequestsProps) 
                     <StatusTag label='Not in effect' intent='warning' />
                   )}
                   <Button
+                    iconLeft='I036'
                     disabled={requests.pending}
                     onClick={() => setEditor({ enabled: policy.enabled })}
                   >

@@ -70,7 +70,11 @@ export default function CustomToolsSection({ workspaceId }: WorkspaceSettingsSec
       tool.schema?.function?.description?.toLowerCase().includes(term)
   )
 
-  const createTool = canEdit ? <Button onClick={subview.create}>Create tool</Button> : undefined
+  const createTool = canEdit ? (
+    <Button iconLeft='I074' onClick={subview.create}>
+      Create tool
+    </Button>
+  ) : undefined
 
   return (
     <SectionStack>

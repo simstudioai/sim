@@ -140,10 +140,19 @@ export function CredentialDetail({
         actions={
           manageable || canInvite ? (
             <>
-              {manageable && onReplace && <Button onClick={onReplace}>Replace value</Button>}
-              {manageable && onReconnect && <Button onClick={onReconnect}>Reconnect</Button>}
+              {manageable && onReplace && (
+                <Button iconLeft='I036' onClick={onReplace}>
+                  Replace value
+                </Button>
+              )}
+              {manageable && onReconnect && (
+                <Button iconLeft='I065' onClick={onReconnect}>
+                  Reconnect
+                </Button>
+              )}
               {editable && (
                 <Button
+                  iconLeft='I072'
                   disabled={!dirty || saving || !displayName.trim()}
                   onClick={() => void save()}
                 >
@@ -152,6 +161,7 @@ export function CredentialDetail({
               )}
               {canInvite && (
                 <Button
+                  iconLeft='invite'
                   disabled={!invitable.length}
                   disabledReason='Everyone who can use this credential already has access'
                   onClick={() => setInviting(true)}
@@ -160,7 +170,11 @@ export function CredentialDetail({
                 </Button>
               )}
               {manageable && onDisconnect && (
-                <Button variant='destructive' onClick={onDisconnect}>
+                <Button
+                  iconLeft={credential.type === 'secret' ? 'trash' : 'I105'}
+                  variant='destructive'
+                  onClick={onDisconnect}
+                >
                   {credential.type === 'secret' ? 'Delete' : 'Disconnect'}
                 </Button>
               )}

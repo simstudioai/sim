@@ -113,7 +113,7 @@ function RetrySummary({ organizationId, meeting }: MeetingSummaryProps) {
   const { retrySummary, retryingSummary } = useMeetingActions(organizationId, meeting.id)
   if (!meeting.isOwner) return null
   return (
-    <Button size='sm' disabled={retryingSummary} onClick={retrySummary}>
+    <Button iconLeft='I055' size='sm' disabled={retryingSummary} onClick={retrySummary}>
       {retryingSummary ? 'Retrying…' : 'Retry'}
     </Button>
   )

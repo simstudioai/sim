@@ -31,6 +31,7 @@ import {
 } from '@pierre/diffs/edit'
 import { CodeView, type CodeViewHandle, EditProvider } from '@pierre/diffs/react'
 import { registry } from '@sim/emcn/registry'
+import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import styles from '@/components/file-viewer/code-editor/code-editor.module.css'
 import { useResolvedTheme } from '@/components/file-viewer/use-resolved-theme'
 
@@ -100,6 +101,66 @@ const MUTATING_EVENTS = [
   'compositionend',
 ]
 
+/** Pierre's search, set as the find bar every other file has: a popup, its × at the end of the row. */
+const SEARCH_PANEL_CSS = `
+  [data-search-panel] { top: var(--fade-size) !important; }
+  [data-search-panel] [data-editor-widget] {
+    margin-inline-end: var(--padding-control) !important;
+    padding: var(--padding-popup) !important;
+    border: var(--stroke-border) solid var(--color-subtle) !important;
+    border-radius: var(--radius-popup) !important;
+    background: linear-gradient(var(--color-surface) 0 0) var(--color-background) !important;
+    box-shadow: var(--shadow-popup) !important;
+    font-family: var(--font-sans) !important;
+  }
+  [data-search-grid] {
+    grid-template-columns: auto 1fr auto auto auto !important;
+    grid-template-areas: "toggle find matches nav close" ". replace actions . ." !important;
+    gap: var(--gap-item) !important;
+  }
+  [data-search-grid][data-mode="find"] {
+    grid-template-areas: "toggle find matches nav close" !important;
+  }
+  [data-input-box] { width: var(--width-md) !important; }
+  [data-input-box] input {
+    height: var(--size-control) !important;
+    box-sizing: border-box !important;
+    padding-inline-start: var(--padding-control) !important;
+    border: var(--stroke-border) solid var(--color-subtle) !important;
+    border-radius: var(--radius-control) !important;
+    outline: 0 !important;
+    background: var(--color-background) !important;
+    font: var(--text-base) / var(--leading-base) var(--font-sans) !important;
+  }
+  [data-search-icon] {
+    --diffs-search-icon-size: var(--size-control-sm) !important;
+    border-radius: var(--radius-control-sm) !important;
+    color: var(--color-icon) !important;
+    transition: none !important;
+  }
+  [data-search-icon]:not(:disabled):hover, [data-search-icon][aria-pressed="true"] {
+    background: var(--color-subtle) !important;
+    color: var(--color-text) !important;
+  }
+  [data-search-icon]:focus-visible { outline: var(--stroke-focus) solid var(--color-accent) !important; }
+  [data-search-toggles] [data-search-icon] {
+    --diffs-search-icon-size: var(--size-control-sm-nested) !important;
+  }
+  [data-search-nav], [data-replace-actions] { gap: var(--gap-item) !important; }
+  [data-matches] {
+    color: var(--color-text-muted) !important;
+    font: var(--text-base) / var(--leading-base) var(--font-sans) !important;
+    font-variant-numeric: tabular-nums !important;
+    text-align: end !important;
+  }
+  [data-search-close] {
+    position: static !important;
+    grid-area: close !important;
+    background: none !important;
+    transform: none !important;
+  }
+`
+
 /**
  * The editor's chrome in registry tokens rather than Pierre's VS Code-like defaults: selections and
  * the current search match take the accent tint, other matches the find tint the rich editor uses, a
@@ -127,10 +188,7 @@ const EDITOR_CHROME_CSS = `
     border-right: 0 !important;
     text-align: left !important;
   }
-  [data-search-panel] [data-editor-widget] {
-    margin-inline-end: var(--padding-control) !important;
-  }
-`
+${SEARCH_PANEL_CSS}`
 
 const EDITOR_CSS = `${EDITOR_CHROME_CSS}
   [data-line][data-editor-active-line],
@@ -162,6 +220,8 @@ export interface CodeEditorHandle {
   replaceSelection(text: string): void
   selectAll(): void
   focus(): void
+  /** Opens the editor's own search, as its shortcut does. */
+  openFind(): void
 }
 
 interface CodeEditorProps {
@@ -233,6 +293,21 @@ function endOf(text: string): Position {
   return { line: lines.length - 1, character: lines.at(-1)?.length ?? 0 }
 }
 
+/** The find shortcut on a Mac and elsewhere. */
+const FIND_SHORTCUTS: readonly KeyboardEventInit[] = [{ metaKey: true }, { ctrlKey: true }]
+
+/** Pierre opens its search from its own shortcut alone, so a button presses that in the editor. */
+function pressFindShortcut(editor: Editor<'file'> | null) {
+  editor?.focus({ preventScroll: true })
+  let target = document.activeElement
+  while (target?.shadowRoot?.activeElement) target = target.shadowRoot.activeElement
+  for (const modifier of FIND_SHORTCUTS) {
+    const press = new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', ...modifier })
+    if (resolveEditorCommandFromKeyboardEvent(press) === 'openSearchPanel')
+      target?.dispatchEvent(press)
+  }
+}
+
 /** Whether an event belongs to a form field inside the editor, such as the search box. */
 function isFromField(event: Event): boolean {
   const target = event.composedPath()[0]
@@ -257,6 +332,8 @@ export function CodeEditor({
   const themeType = useResolvedTheme()
   const containerRef = useRef<HTMLDivElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const fadeEdges = useScrollEdges<HTMLDivElement>()
+  useEffect(() => fadeEdges(scrollerRef.current), [fadeEdges])
   const viewRef = useRef<CodeViewHandle<undefined, undefined>>(null)
   const editorRef = useRef<Editor<'file'> | null>(null)
   const readOnlyRef = useRef(readOnly)
@@ -379,6 +456,7 @@ export function CodeEditor({
         ])
       },
       focus: () => editorRef.current?.focus({ preventScroll: true }),
+      openFind: () => pressFindShortcut(editorRef.current),
     }),
     [editorText]
   )

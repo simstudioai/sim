@@ -320,7 +320,9 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
           empty='No blocking references yet'
           actions={
             controller.droppableBlockerCount > 1 ? (
-              <Button onClick={controller.dropAllDeletedRefs}>Drop all deleted</Button>
+              <Button iconLeft='I105' onClick={controller.dropAllDeletedRefs}>
+                Drop all deleted
+              </Button>
             ) : undefined
           }
         >
@@ -347,6 +349,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
                 actions={
                   droppable && ownsDrop ? (
                     <Button
+                      iconLeft='I105'
                       onClick={() => controller.toggleDroppedRef(ref.kind, ref.sourceId, true)}
                     >
                       {uses > 1 ? `Drop from ${uses} fields` : 'Drop'}
@@ -375,6 +378,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
                   actions={
                     dropped ? (
                       <Button
+                        iconLeft='I055'
                         onClick={() => controller.toggleDroppedRef(ref.kind, ref.sourceId, false)}
                       >
                         Undo

@@ -26,7 +26,7 @@ export function UpgradeNotice({ message, canUpgrade }: UpgradeNoticeProps) {
     <>
       {canUpgrade && (
         <SettingsHeaderActions>
-          <Button href={hrefFor(surfaceHref(scope, '/settings/billing/plans'))}>
+          <Button iconLeft='I023' href={hrefFor(surfaceHref(scope, '/settings/billing/plans'))}>
             Upgrade to Max
           </Button>
         </SettingsHeaderActions>

@@ -16,6 +16,8 @@ import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
 import { formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import dynamic from 'next/dynamic'
 import { CodeEditor, type CodeEditorHandle } from '@/components/file-viewer/code-editor/code-editor'
+import { FileControls } from '@/components/file-viewer/file-controls'
+import { FindButton } from '@/components/file-viewer/file-find'
 import { PreviewError } from '@/components/file-viewer/preview-shared'
 import { resolvePreviewType } from '@/components/file-viewer/preview-type'
 import styles from '@/components/file-viewer/text-editor.module.css'
@@ -368,6 +370,11 @@ export function TextEditor({
 
   return (
     <div className={styles.editor}>
+      {showEditor && (
+        <FileControls side='start'>
+          <FindButton onOpen={() => editorRef.current?.openFind()} />
+        </FileControls>
+      )}
       <div ref={containerRef} className={styles.panes} data-resizing={resizing || undefined}>
         {showEditor && (
           <div

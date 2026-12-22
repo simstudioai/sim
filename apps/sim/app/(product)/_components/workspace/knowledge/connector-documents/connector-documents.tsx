@@ -47,6 +47,7 @@ export function ConnectorDocumentFilterMenu({
   return (
     <Menu
       label='Document status'
+      icon='filter'
       value={filter}
       onValueChange={(value) => {
         const next = FILTERS.find((item) => item === value)
@@ -154,6 +155,7 @@ export function ConnectorDocuments({
                   )}
                   {status === 'failed' && !document.userExcluded && (
                     <Button
+                      iconLeft='I055'
                       size='sm'
                       disabled={busy}
                       onClick={() => {
@@ -169,6 +171,7 @@ export function ConnectorDocuments({
                     </Button>
                   )}
                   <Button
+                    iconLeft={document.userExcluded ? 'I055' : 'eye-off'}
                     size='sm'
                     disabled={busy}
                     onClick={() => {
@@ -195,6 +198,7 @@ export function ConnectorDocuments({
       ) : more ? (
         <span className={styles.more}>
           <Button
+            iconLeft='I102'
             size='sm'
             disabled={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}

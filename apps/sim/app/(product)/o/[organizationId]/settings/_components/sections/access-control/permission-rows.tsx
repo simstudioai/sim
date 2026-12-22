@@ -74,6 +74,7 @@ export function StatusFilter({ value, onChange }: StatusFilterProps) {
   return (
     <Menu
       label='Filter by access'
+      icon='filter'
       value={value}
       options={options}
       onValueChange={(next) => {

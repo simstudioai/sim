@@ -103,6 +103,7 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
           <>
             {overridden && <StatusTag label='Overridden' intent='danger' />}
             <Button
+              iconLeft='trash'
               variant='destructive'
               disabled={!canDelete}
               disabledReason='Only workspace admins can delete workspace keys'
@@ -130,6 +131,7 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
       <SettingsPageHeader
         actions={
           <Button
+            iconLeft='I074'
             disabled={!canCreate}
             disabledReason={createDisabledReason}
             onClick={() => setCreating(true)}

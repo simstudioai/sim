@@ -156,7 +156,11 @@ function ConnectionDetails({ organizationId, connection }: ConnectionDetailsProp
           label='Directory'
           description={`${plural(connection.userCount, 'provisioned member')}, ${plural(connection.groupCount, 'group')} · Last request ${formatInstant(connection.lastRequestAt, now)} · Last reconciled ${formatInstant(connection.reconciledAt, now)}`}
         >
-          <Button disabled={reconcile.isPending} onClick={() => void runReconcile()}>
+          <Button
+            iconLeft='I065'
+            disabled={reconcile.isPending}
+            onClick={() => void runReconcile()}
+          >
             {reconcile.isPending ? 'Reconciling…' : 'Reconcile now'}
           </Button>
         </SettingsRow>
@@ -173,7 +177,11 @@ function ConnectionDetails({ organizationId, connection }: ConnectionDetailsProp
               credential.expiresAt ? `expires ${formatExpiry(credential.expiresAt)}` : 'no expiry'
             }`}
             actions={
-              <Button variant='destructive' onClick={() => setPendingRevokeId(credential.id)}>
+              <Button
+                iconLeft='I105'
+                variant='destructive'
+                onClick={() => setPendingRevokeId(credential.id)}
+              >
                 Revoke
               </Button>
             }
@@ -310,7 +318,9 @@ export function ScimPanel({ organizationId, onOpenDomains }: ScimPanelProps) {
             label='Verified domains'
             description='Verify an email domain, then enable provisioning to connect your directory'
           >
-            <Button onClick={onOpenDomains}>Manage domains</Button>
+            <Button iconLeft='I030' onClick={onOpenDomains}>
+              Manage domains
+            </Button>
           </SettingsRow>
         )}
       </SettingsSection>

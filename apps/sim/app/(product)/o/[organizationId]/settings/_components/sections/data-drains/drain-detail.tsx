@@ -134,7 +134,7 @@ export function DrainDetail({ organizationId, drain, onBack }: DrainDetailProps)
         title={drain.name}
         description={`${SOURCE_LABELS[drain.source]} → ${DESTINATION_LABELS[drain.destinationType]} · ${CADENCE_LABELS[drain.scheduleCadence]}`}
       >
-        <Button variant='destructive' onClick={() => setConfirmingDelete(true)}>
+        <Button iconLeft='trash' variant='destructive' onClick={() => setConfirmingDelete(true)}>
           Delete
         </Button>
       </DetailHeader>
@@ -195,6 +195,7 @@ export function DrainDetail({ organizationId, drain, onBack }: DrainDetailProps)
           }
         >
           <Button
+            iconLeft='play'
             disabled={!drain.enabled || runDrain.isPending}
             onClick={() =>
               void report(runDrain.mutateAsync({ organizationId, drainId: drain.id }), 'Run queued')
@@ -227,6 +228,7 @@ export function DrainDetail({ organizationId, drain, onBack }: DrainDetailProps)
         </FieldStack>
         <SettingsRow label='Connection' description='Check that Sim can reach the destination'>
           <Button
+            iconLeft='I072'
             disabled={testDrain.isPending}
             onClick={() =>
               void report(

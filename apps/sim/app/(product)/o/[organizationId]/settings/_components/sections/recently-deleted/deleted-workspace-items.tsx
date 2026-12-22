@@ -270,9 +270,12 @@ function DeletedItemList({ workspaceId, workspaceName, canRestore, query }: Dele
               detail={detail}
               actions={
                 !canRestore ? undefined : restoringIds.has(resource.id) ? (
-                  <Button disabled>Restoring…</Button>
+                  <Button iconLeft='I055' disabled>
+                    Restoring…
+                  </Button>
                 ) : (
                   <Button
+                    iconLeft='I055'
                     disabled={deleted.isPlaceholderData}
                     onClick={() => void restore(resource)}
                   >
@@ -333,6 +336,7 @@ export function DeletedWorkspaceItems({ filter }: DeletedWorkspaceItemsProps) {
           // One workspace at a time, as the read is per workspace: a value to pick, not a filter to clear.
           <Menu
             label='Workspace'
+            icon='I025'
             triggerSize='default'
             options={scope.workspaces.map(({ id, name }) => ({ value: id, label: name }))}
             value={workspace?.id ?? ''}

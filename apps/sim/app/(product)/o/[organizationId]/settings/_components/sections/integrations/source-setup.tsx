@@ -74,9 +74,14 @@ export function SourceSetupForm({
         }}
         title={form.title}
       >
-        {form.docsUrl && <Button href={form.docsUrl}>Setup guide</Button>}
+        {form.docsUrl && (
+          <Button iconLeft='I082' href={form.docsUrl}>
+            Setup guide
+          </Button>
+        )}
         {!form.slackSetupRequired && (
           <Button
+            iconLeft='I074'
             disabled={!form.canSubmit || creating}
             disabledReason={form.canSubmit ? undefined : 'Complete the required fields to continue'}
             onClick={submit}

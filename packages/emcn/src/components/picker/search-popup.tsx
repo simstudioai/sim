@@ -70,7 +70,7 @@ export function SearchPopup({
         className={detached ? `${popup.positioner} ${picker.detachedPopup}` : popup.anchorWidth}
       >
         <Combobox.Popup
-          className={popup.popup}
+          className={detached ? picker.detachedSurface : popup.popup}
           data-material='floating'
           data-elevation='menu'
           aria-label={label}

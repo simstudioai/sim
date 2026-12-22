@@ -19,7 +19,7 @@ interface RestoreChatButtonProps {
 function RestoreChatButton({ organizationId, chatId }: RestoreChatButtonProps) {
   const restore = useRestoreChat(organizationId)
   return (
-    <Button disabled={restore.pending} onClick={() => restore.run(chatId)}>
+    <Button iconLeft='I055' disabled={restore.pending} onClick={() => restore.run(chatId)}>
       {restore.pending ? 'Restoring…' : 'Restore'}
     </Button>
   )

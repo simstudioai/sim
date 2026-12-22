@@ -95,6 +95,12 @@ export function Versions({
     const renameValue = rename?.version === version.version ? rename.value : null
     const actions: MenuAction[] = [
       {
+        id: 'compare',
+        label: 'Compare',
+        icon: 'columns',
+        onSelect: () => onCompare(version.version),
+      },
+      {
         id: 'rename',
         label: 'Rename',
         icon: 'I036',
@@ -111,12 +117,6 @@ export function Versions({
         label: version.description ? 'Edit description' : 'Add description',
         icon: 'I075',
         onSelect: () => onDescribe(version.version),
-      },
-      {
-        id: 'compare',
-        label: 'Compare',
-        icon: 'columns',
-        onSelect: () => onCompare(version.version),
       },
       ...(version.isActive
         ? []

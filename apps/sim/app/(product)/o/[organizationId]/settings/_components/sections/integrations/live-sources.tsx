@@ -148,6 +148,7 @@ export function LiveSources() {
       ? [
           {
             label: 'Set up accounts',
+            icon: 'I074',
             disabled: settings.pending,
             onSelect: () =>
               settings.setUpAccounts(type, integration.policy ?? defaultLiveSearchPolicy(type)),
@@ -156,11 +157,17 @@ export function LiveSources() {
       : []
     // Where the source leads: its row opens the first, and its menu holds the rest.
     const [open, ...destinations]: SourceRowAction[] = [
-      ...(needsSlackSetup ? [{ label: 'Verify permissions', href: slackHref }] : []),
-      ...(serviceAccount ? [{ label: meta.connections, href: providerHref(type) }] : []),
-      ...(meta.slackApp && !needsSlackSetup ? [{ label: 'Slack app', href: slackHref }] : []),
+      ...(needsSlackSetup
+        ? [{ label: 'Verify permissions', icon: 'I072' as const, href: slackHref }]
+        : []),
+      ...(serviceAccount
+        ? [{ label: meta.connections, icon: 'I133' as const, href: providerHref(type) }]
+        : []),
+      ...(meta.slackApp && !needsSlackSetup
+        ? [{ label: 'Slack app', icon: 'I123' as const, href: slackHref }]
+        : []),
       ...(LIVE_SEARCH_SERVICE_PROVIDERS.includes(type) && !meta.serviceAccountOnly
-        ? [{ label: 'Configure', onSelect: () => setEditing(integration) }]
+        ? [{ label: 'Configure', icon: 'I050' as const, onSelect: () => setEditing(integration) }]
         : []),
     ]
     return {
@@ -190,11 +197,15 @@ export function LiveSources() {
           description: secretSource.mode === 'organization' ? 'Organization' : 'Member',
           open:
             secretSource.mode === 'organization'
-              ? { label: 'Secrets', href: surfaceHref(surface, '/settings/integrations/secrets') }
-              : { label: 'Configure', onSelect: () => setConfiguringSecrets(true) },
+              ? {
+                  label: 'Secrets',
+                  icon: 'I137',
+                  href: surfaceHref(surface, '/settings/integrations/secrets'),
+                }
+              : { label: 'Configure', icon: 'I050', onSelect: () => setConfiguringSecrets(true) },
           more:
             secretSource.mode === 'organization'
-              ? [{ label: 'Configure', onSelect: () => setConfiguringSecrets(true) }]
+              ? [{ label: 'Configure', icon: 'I050', onSelect: () => setConfiguringSecrets(true) }]
               : [],
           removeConsequence: 'Its organization and member secrets are deleted',
           onRemove: () => removeSecrets(secretSource.id),

@@ -144,6 +144,7 @@ function ConnectorDialog({
                 {syncAction && (
                   <Button
                     size='sm'
+                    iconLeft='I065'
                     disabled={syncAction.disabled}
                     disabledReason={syncAction.tooltip}
                     onClick={syncAction.onSelect}
@@ -154,6 +155,7 @@ function ConnectorDialog({
                 {pauseAction && (
                   <Button
                     size='sm'
+                    iconLeft={state.canResume ? 'play' : 'pause'}
                     disabled={pauseAction.disabled}
                     disabledReason={pauseAction.tooltip}
                     onClick={pauseAction.onSelect}
@@ -163,6 +165,7 @@ function ConnectorDialog({
                 )}
                 {removeAction && (
                   <Button
+                    iconLeft='I105'
                     variant='destructive'
                     size='sm'
                     disabled={removeAction.disabled}

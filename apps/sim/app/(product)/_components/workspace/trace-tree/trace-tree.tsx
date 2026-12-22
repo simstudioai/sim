@@ -195,10 +195,10 @@ export function TraceToolbar({ search, copyText, onExpandAll, onCollapseAll }: T
     <div className={styles.toolbar}>
       <span className={styles.toolbarSearch}>{search}</span>
       <CopyButton label='Copy raw trace' text={copyText} />
-      <Button size='sm' onClick={onExpandAll}>
+      <Button iconLeft='I060' size='sm' onClick={onExpandAll}>
         Expand all
       </Button>
-      <Button size='sm' onClick={onCollapseAll}>
+      <Button iconLeft='I053' size='sm' onClick={onCollapseAll}>
         Collapse all
       </Button>
     </div>

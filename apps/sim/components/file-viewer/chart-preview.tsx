@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
+import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import { ChartCanvas } from '@/components/file-viewer/chart-canvas'
@@ -26,6 +27,7 @@ interface ChartPreviewProps {
 
 /** A chart document: a declarative ECharts spec over static rows or a live table sample. */
 export function ChartPreview({ content, workspaceId, isStreaming = false }: ChartPreviewProps) {
+  const scrollerRef = useScrollEdges<HTMLDivElement>()
   const { spec, error: parseError } = useMemo(() => parseChartSpec(content), [content])
   const tableSource = spec?.source?.type === 'table' ? spec.source : null
   const rowsQuery = useTableRowsSample({
@@ -62,7 +64,7 @@ export function ChartPreview({ content, workspaceId, isStreaming = false }: Char
   const barHeight = horizontalBarChartHeight(spec.option, categories)
   const chromeHeight = spec.title || spec.option.legend ? CHART_HEADER_HEIGHT : 0
   return (
-    <div className={styles.scroller}>
+    <div ref={scrollerRef} className={styles.scroller}>
       <ChartCanvas
         label={spec.title ?? 'Chart'}
         height={barHeight === null ? null : barHeight + chromeHeight}

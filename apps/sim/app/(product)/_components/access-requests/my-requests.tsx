@@ -100,6 +100,7 @@ export function MyRequests({ scope, view, mine }: MyRequestsProps) {
                   actions={
                     entry.state === 'requestable' && mine.catalogEnabled ? (
                       <Button
+                        iconLeft='lock'
                         onClick={() => setAsking({ target: entry.target, label: entry.label })}
                       >
                         {entry.target.kind === 'usage_limit'

@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense, useMemo } from 'react'
+import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import dynamic from 'next/dynamic'
 import { CsvTablePreview } from '@/components/file-viewer/csv-table-preview'
 import { resolveFileCategory } from '@/components/file-viewer/file-category'
@@ -115,7 +116,7 @@ interface FileViewerProps extends FileEditingProps {
   collaborative?: boolean
   /** Names a still-untitled markdown file after the heading its editor reports. */
   onDeriveTitleFromHeading?: (fileId: string, headingText: string) => void
-  /** Lets an open markdown file claim Cmd/Ctrl+F for find-in-document. */
+  /** Lets an open document (markdown, a PDF or a Word file) claim Cmd/Ctrl+F for its own find. */
   enableFind?: boolean
   /** Receives why a save was refused; text files only. */
   onSaveError?: (error: unknown) => void
@@ -156,7 +157,7 @@ function FileViewerContent({
   onDownload,
   collaborative,
   onDeriveTitleFromHeading,
-  enableFind,
+  enableFind = false,
   onSaveError,
   ...editing
 }: Omit<FileViewerProps, 'contentSource' | 'gutter'>) {
@@ -214,7 +215,9 @@ function FileViewerContent({
     )
   }
   if (category === 'iframe-previewable')
-    return <PdfPreview key={file.id} file={file} workspaceId={workspaceId} />
+    return (
+      <PdfPreview key={file.id} file={file} workspaceId={workspaceId} enableFind={enableFind} />
+    )
   if (category === 'image-previewable')
     return <ImagePreview key={file.key} file={file} onDownload={onDownload} />
   if (category === 'audio-previewable' || category === 'video-previewable')
@@ -228,7 +231,9 @@ function FileViewerContent({
       />
     )
   if (category === 'docx-previewable')
-    return <DocxPreview key={file.id} file={file} workspaceId={workspaceId} />
+    return (
+      <DocxPreview key={file.id} file={file} workspaceId={workspaceId} enableFind={enableFind} />
+    )
   if (category === 'pptx-previewable')
     return <PptxPreview key={file.id} file={file} workspaceId={workspaceId} />
   if (category === 'xlsx-previewable')
@@ -244,6 +249,7 @@ function ReadOnlyTextPreview({
   file,
   workspaceId,
 }: Pick<FileEditingProps, 'file' | 'workspaceId'>) {
+  const textRef = useScrollEdges<HTMLPreElement>()
   const { data: content, error } = useWorkspaceFileContent(workspaceId, file.id, file.key)
   const resolvedError = resolvePreviewError(error instanceof Error ? error : null, null)
   if (resolvedError) return <PreviewError label='file' error={resolvedError} />
@@ -260,5 +266,9 @@ function ReadOnlyTextPreview({
         readOnly
       />
     )
-  return <pre className={styles.plainText}>{content}</pre>
+  return (
+    <pre ref={textRef} className={styles.plainText}>
+      {content}
+    </pre>
+  )
 }

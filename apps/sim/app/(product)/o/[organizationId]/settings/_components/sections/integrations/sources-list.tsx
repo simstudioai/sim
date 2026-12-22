@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
+import type { IconName } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
@@ -13,8 +14,8 @@ import { SectionStack } from '@/app/(product)/_components/settings-parts/setting
 
 /** A link to one of the source's pages, or a command. */
 export type SourceRowAction =
-  | { label: string; href: string; onSelect?: never; disabled?: never }
-  | { label: string; onSelect: () => void; disabled?: boolean; href?: never }
+  | { label: string; icon: IconName; href: string; onSelect?: never; disabled?: never }
+  | { label: string; icon: IconName; onSelect: () => void; disabled?: boolean; href?: never }
 
 export interface SourceListRow {
   id: string
@@ -49,10 +50,11 @@ interface SourcesListProps {
 
 function menuAction(action: SourceRowAction, index: number): MenuAction {
   return action.href !== undefined
-    ? { id: `action-${index}`, label: action.label, href: action.href }
+    ? { id: `action-${index}`, label: action.label, icon: action.icon, href: action.href }
     : {
         id: `action-${index}`,
         label: action.label,
+        icon: action.icon,
         disabled: action.disabled,
         onSelect: action.onSelect,
       }
@@ -90,16 +92,26 @@ export function SourcesList({
             <>
               {row.more.map((action) =>
                 action.href !== undefined ? (
-                  <Button key={action.label} href={action.href}>
+                  <Button key={action.label} iconLeft={action.icon} href={action.href}>
                     {action.label}
                   </Button>
                 ) : (
-                  <Button key={action.label} disabled={action.disabled} onClick={action.onSelect}>
+                  <Button
+                    key={action.label}
+                    iconLeft={action.icon}
+                    disabled={action.disabled}
+                    onClick={action.onSelect}
+                  >
                     {action.label}
                   </Button>
                 )
               )}
-              <Button variant='destructive' disabled={row.removeDisabled} onClick={remove}>
+              <Button
+                iconLeft='I105'
+                variant='destructive'
+                disabled={row.removeDisabled}
+                onClick={remove}
+              >
                 Remove source
               </Button>
             </>
@@ -151,7 +163,7 @@ export function SourcesList({
     <SectionStack>
       <SettingsPageHeader
         actions={
-          <Button disabled={addDisabled} onClick={onAdd}>
+          <Button iconLeft='I074' disabled={addDisabled} onClick={onAdd}>
             Add source
           </Button>
         }

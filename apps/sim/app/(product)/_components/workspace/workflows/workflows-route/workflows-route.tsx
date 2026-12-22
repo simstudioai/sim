@@ -552,6 +552,13 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     const exportable = hasExportable(resourceIds, folderIds)
     return [
       {
+        id: 'export',
+        label: selectionAction('Export', count),
+        icon: 'I049',
+        disabled: !canEdit || exporting || !exportable,
+        onSelect: () => void exportWorkflows(resourceIds, folderIds),
+      },
+      {
         id: 'duplicate',
         label: selectionAction('Duplicate', count),
         icon: 'duplicate',
@@ -564,13 +571,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         onSelect: () => void ops.duplicate(resourceIds, folderIds),
       },
       ...(canEdit ? [selectionMove(folderIds, resourceIds)] : []),
-      {
-        id: 'export',
-        label: selectionAction('Export', count),
-        icon: 'I049',
-        disabled: !canEdit || exporting || !exportable,
-        onSelect: () => void exportWorkflows(resourceIds, folderIds),
-      },
       deleteAction(resourceIds, folderIds, selectionAction('Delete', count)),
     ]
   }
@@ -582,32 +582,8 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     const inherited = isFolderOrAncestorLocked(workflow.folderId, folderMap)
     return [
       pinAction(pinned, () => togglePin('workflow', workflow.id, pinned)),
-      {
-        id: 'rename',
-        label: 'Rename',
-        icon: 'I036',
-        disabled: !canEdit || locked,
-        disabledReason: canEdit && locked ? 'Unlock it to rename it' : undefined,
-        onSelect: () => listRename.startRename(workflow.id, workflow.name),
-      },
-      {
-        id: 'duplicate',
-        label: 'Duplicate',
-        icon: 'duplicate',
-        disabled: !canEdit || ops.isDuplicating || duplicateLocked([workflow.id], []),
-        disabledReason:
-          canEdit && duplicateLocked([workflow.id], [])
-            ? 'Unlock the containing folder to duplicate'
-            : undefined,
-        onSelect: () => void ops.duplicate([workflow.id], []),
-      },
-      ...(canEdit && !locked ? [selectionMove([], [workflow.id])] : []),
-      lockActions({
-        locked,
-        inherited,
-        noun: 'workflow',
-        onToggle: () => toggleWorkflowLock(workflow),
-      }),
+      openInNewTabAction(editorHref(workflow.id)),
+      copyIdAction(workflow.id),
       {
         id: 'export',
         label: 'Export',
@@ -622,8 +598,32 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         disabled: downloadCode.isDownloading,
         onSelect: () => void downloadCode.downloadWorkflowCode(workflow),
       },
-      copyIdAction(workflow.id),
-      openInNewTabAction(editorHref(workflow.id)),
+      {
+        id: 'duplicate',
+        label: 'Duplicate',
+        icon: 'duplicate',
+        disabled: !canEdit || ops.isDuplicating || duplicateLocked([workflow.id], []),
+        disabledReason:
+          canEdit && duplicateLocked([workflow.id], [])
+            ? 'Unlock the containing folder to duplicate'
+            : undefined,
+        onSelect: () => void ops.duplicate([workflow.id], []),
+      },
+      {
+        id: 'rename',
+        label: 'Rename',
+        icon: 'I036',
+        disabled: !canEdit || locked,
+        disabledReason: canEdit && locked ? 'Unlock it to rename it' : undefined,
+        onSelect: () => listRename.startRename(workflow.id, workflow.name),
+      },
+      ...(canEdit && !locked ? [selectionMove([], [workflow.id])] : []),
+      lockActions({
+        locked,
+        inherited,
+        noun: 'workflow',
+        onToggle: () => toggleWorkflowLock(workflow),
+      }),
       deleteAction([workflow.id], [], 'Delete'),
     ]
   }
@@ -638,16 +638,29 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     const lockedReason = canEdit && locked ? 'Unlock the folder first' : undefined
     return [
       pinAction(pinned, () => togglePin('folder', folder.id, pinned)),
+      ...(inList ? [openInNewTabAction(hrefFor(folder.id))] : []),
+      copyIdAction(folder.id),
       {
-        id: 'rename',
-        label: 'Rename',
-        icon: 'I036',
-        disabled: !canEdit || locked,
-        disabledReason: lockedReason,
-        onSelect: () =>
-          inList
-            ? listRename.startRename(folderRowId(folder.id), folder.name)
-            : setRenamingFolder(folder),
+        id: 'export',
+        label: 'Export',
+        icon: 'I049',
+        disabled: !canEdit || exporting || !exportable,
+        disabledReason: canEdit && !exportable ? 'This folder has no workflows' : undefined,
+        onSelect: () => void exportWorkflows([], [folder.id]),
+      },
+      {
+        id: 'duplicate',
+        label: 'Duplicate',
+        icon: 'duplicate',
+        disabled: !canEdit || ops.isDuplicating || !exportable || duplicateLocked([], [folder.id]),
+        disabledReason: !canEdit
+          ? undefined
+          : !exportable
+            ? 'This folder has no workflows'
+            : duplicateLocked([], [folder.id])
+              ? 'Unlock the containing folder to duplicate'
+              : undefined,
+        onSelect: () => void ops.duplicate([], [folder.id]),
       },
       ...(canEdit
         ? [
@@ -670,31 +683,18 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
           ]
         : []),
       {
-        id: 'duplicate',
-        label: 'Duplicate',
-        icon: 'duplicate',
-        disabled: !canEdit || ops.isDuplicating || !exportable || duplicateLocked([], [folder.id]),
-        disabledReason: !canEdit
-          ? undefined
-          : !exportable
-            ? 'This folder has no workflows'
-            : duplicateLocked([], [folder.id])
-              ? 'Unlock the containing folder to duplicate'
-              : undefined,
-        onSelect: () => void ops.duplicate([], [folder.id]),
+        id: 'rename',
+        label: 'Rename',
+        icon: 'I036',
+        disabled: !canEdit || locked,
+        disabledReason: lockedReason,
+        onSelect: () =>
+          inList
+            ? listRename.startRename(folderRowId(folder.id), folder.name)
+            : setRenamingFolder(folder),
       },
       ...(inList && canEdit && !locked ? [selectionMove([folder.id], [])] : []),
       lockActions({ locked, inherited, noun: 'folder', onToggle: () => toggleFolderLock(folder) }),
-      {
-        id: 'export',
-        label: 'Export',
-        icon: 'I049',
-        disabled: !canEdit || exporting || !exportable,
-        disabledReason: canEdit && !exportable ? 'This folder has no workflows' : undefined,
-        onSelect: () => void exportWorkflows([], [folder.id]),
-      },
-      copyIdAction(folder.id),
-      ...(inList ? [openInNewTabAction(hrefFor(folder.id))] : []),
       deleteAction([], [folder.id], 'Delete', { openFolder: inList ? undefined : folder }),
     ]
   }
@@ -811,6 +811,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       )}
       {canEdit && (
         <Button
+          iconLeft='I117'
           disabled={currentLocked || ops.isImporting}
           onClick={() => fileInput.current?.click()}
         >
@@ -819,6 +820,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       )}
       {canEdit && (
         <Button
+          iconLeft='I100'
           disabled={currentLocked || ops.isCreatingFolder}
           onClick={() => void createFolderIn(folderId)}
         >
@@ -827,6 +829,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       )}
       {canEdit && (
         <Button
+          iconLeft='I074'
           disabled={currentLocked || ops.isCreatingWorkflow}
           onClick={() => ops.createWorkflow(folderId)}
         >
@@ -905,10 +908,17 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         bulkActions={
           canEdit
             ? [
-                selectionMove(bulk.folderIds, bulk.resourceIds),
+                {
+                  id: 'export',
+                  label: 'Export',
+                  icon: 'I049',
+                  disabled: exporting || !hasExportable(bulk.resourceIds, bulk.folderIds),
+                  onSelect: () => void exportWorkflows(bulk.resourceIds, bulk.folderIds),
+                },
                 {
                   id: 'duplicate',
                   label: 'Duplicate',
+                  icon: 'duplicate',
                   disabled:
                     ops.isDuplicating ||
                     !hasExportable(bulk.resourceIds, bulk.folderIds) ||
@@ -920,12 +930,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
                       : undefined,
                   onSelect: () => void ops.duplicate(bulk.resourceIds, bulk.folderIds),
                 },
-                {
-                  id: 'export',
-                  label: 'Export',
-                  disabled: exporting || !hasExportable(bulk.resourceIds, bulk.folderIds),
-                  onSelect: () => void exportWorkflows(bulk.resourceIds, bulk.folderIds),
-                },
+                selectionMove(bulk.folderIds, bulk.resourceIds),
                 deleteAction(bulk.resourceIds, bulk.folderIds, 'Delete', {
                   pending: deleteSelection.isDeleting,
                 }),

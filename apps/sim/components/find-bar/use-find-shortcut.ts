@@ -3,6 +3,14 @@
 import type React from 'react'
 import { useCallback, useEffect } from 'react'
 
+/** Focuses the find bar's field with its term selected, once an open has painted it. */
+export function focusFindInput(inputRef: React.RefObject<HTMLInputElement | null>) {
+  requestAnimationFrame(() => {
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  })
+}
+
 interface UseFindShortcutOptions {
   /**
    * Whether this surface owns Cmd/Ctrl+F. Full-page owners must be mutually exclusive;
@@ -43,11 +51,7 @@ export function useFindShortcut({
       if (event.defaultPrevented) return
       event.preventDefault()
       onOpen()
-      // After the open has painted the bar, so there is an input to focus.
-      requestAnimationFrame(() => {
-        inputRef.current?.focus()
-        inputRef.current?.select()
-      })
+      focusFindInput(inputRef)
     },
     [enabled, inputRef, containerRef, onOpen]
   )

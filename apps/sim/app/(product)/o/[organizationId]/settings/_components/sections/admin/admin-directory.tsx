@@ -62,6 +62,7 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
               {user.id !== directory.operatorId && (
                 <>
                   <Button
+                    iconLeft='eye'
                     disabled={directory.impersonating || busy}
                     onClick={() => onImpersonate(user)}
                   >
@@ -131,7 +132,9 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
   return (
     <SectionStack>
       <SettingsHeaderActions>
-        <Button onClick={() => setAdding(true)}>Add user</Button>
+        <Button iconLeft='I074' onClick={() => setAdding(true)}>
+          Add user
+        </Button>
       </SettingsHeaderActions>
       <DirectorySearch
         key={q}
@@ -240,7 +243,7 @@ function DirectorySearch({ initial, searching, onSearch }: DirectorySearchProps)
           />
         }
       >
-        <Button submit disabled={searching}>
+        <Button iconLeft='I089' submit disabled={searching}>
           Search
         </Button>
       </ControlBar>

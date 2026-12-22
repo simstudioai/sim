@@ -41,7 +41,7 @@
  * text edge, so that much of the gutter is theirs. */
 .scroller {
   block-size: 100%;
-  padding-inline: calc(var(--file-gutter, var(--padding-page-inline)) - var(--padding-control));
+  padding-inline: calc(var(--file-inset, var(--padding-page-inline)) - var(--padding-control));
   overflow: auto;
   overscroll-behavior: contain;
 }

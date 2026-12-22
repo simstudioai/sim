@@ -173,7 +173,11 @@ export function LinksPage({ organizationId }: LinksPageProps) {
           <EmptyState
             title='No matching links'
             description='Searched every link you can see'
-            action={<Button onClick={() => links.setSearch('')}>Clear search</Button>}
+            action={
+              <Button iconLeft='I105' onClick={() => links.setSearch('')}>
+                Clear search
+              </Button>
+            }
           />
         ) : (
           <EmptyState

@@ -102,11 +102,16 @@ export function FileAccess({ workspaceId, file, canEdit }: FileAccessProps) {
                 onChange: setSelectedIds,
                 rowLabel: (row) => String(row.values.name ?? ''),
                 actions: selected.some((row) => row.kind === 'link') ? (
-                  <Button variant='destructive' onClick={() => setRemoving(selected)}>
+                  <Button
+                    iconLeft='I105'
+                    variant='destructive'
+                    onClick={() => setRemoving(selected)}
+                  >
                     Unshare
                   </Button>
                 ) : (
                   <Button
+                    iconLeft='I105'
                     variant='destructive'
                     disabled={selected.length >= rows.length}
                     disabledReason={LAST_ENTRY_REASON}

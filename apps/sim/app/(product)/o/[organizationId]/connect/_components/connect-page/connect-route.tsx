@@ -233,7 +233,11 @@ export function ConnectRoute({
         .sort((a, b) => (order === 'asc' ? 1 : -1) * compareText(a.name, b.name))
         .map((row) => ({ ...row, href: mcpLink(row.id) }))
     const skillsTab: LiveTab | undefined = skills && {
-      actions: skills.canCreate && <Button onClick={() => skills.open('new')}>Create skill</Button>,
+      actions: skills.canCreate && (
+        <Button iconLeft='I074' onClick={() => skills.open('new')}>
+          Create skill
+        </Button>
+      ),
       content: skills.query.error ? (
         <FailureNotice
           message='Could not load skills'
@@ -252,7 +256,9 @@ export function ConnectRoute({
     }
     const mcpTab: LiveTab | undefined = mcps && {
       actions: mcps.canConnect && (
-        <Button onClick={() => setConnectingMcp(true)}>Connect MCP</Button>
+        <Button iconLeft='I074' onClick={() => setConnectingMcp(true)}>
+          Connect MCP
+        </Button>
       ),
       content: mcps.query.error ? (
         <FailureNotice

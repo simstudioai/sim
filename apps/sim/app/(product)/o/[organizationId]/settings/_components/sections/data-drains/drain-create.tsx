@@ -151,6 +151,7 @@ export function DrainCreate({ organizationId, onBack, onCreated }: DrainCreatePr
         description='Export logs, chats and runs to your own storage or observability stack on a schedule'
       >
         <Button
+          iconLeft='I074'
           disabled={!canSubmit || createDrain.isPending}
           disabledReason={canSubmit ? undefined : 'Name the drain and complete its destination'}
           onClick={() => void submit()}

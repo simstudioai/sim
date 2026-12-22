@@ -42,7 +42,11 @@ export function PersonProfile({ organizationId, memberId }: PersonProfileProps) 
             }
             title={data.person.name}
             detail={data.person.title || data.person.email}
-            actions={<Button href={profile.chartHref}>View in org chart</Button>}
+            actions={
+              <Button iconLeft='I129' href={profile.chartHref}>
+                View in org chart
+              </Button>
+            }
           />
           <PersonDetails
             person={data.person}
@@ -57,7 +61,10 @@ export function PersonProfile({ organizationId, memberId }: PersonProfileProps) 
               empty='No direct reports'
               actions={
                 data.totalReports > data.reports.length && (
-                  <Button href={profile.chartHref}>{`View all ${data.totalReports}`}</Button>
+                  <Button
+                    iconLeft='I030'
+                    href={profile.chartHref}
+                  >{`View all ${data.totalReports}`}</Button>
                 )
               }
             >

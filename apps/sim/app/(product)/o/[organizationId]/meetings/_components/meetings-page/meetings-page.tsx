@@ -95,13 +95,13 @@ export function MeetingsPage({ organizationId }: MeetingsPageProps) {
       ]
     const href = meetingPaths(scope, meeting.id).meeting
     const actions: MenuAction[] = [
+      { id: 'open', label: 'Open', icon: 'I030', href },
       {
         id: 'copy-link',
         label: 'Copy link',
         icon: 'I006',
         onSelect: () => void copy(`${window.location.origin}${href}`),
       },
-      { id: 'open', label: 'Open', icon: 'I030', href },
     ]
     if (canDeleteListed(view, meeting))
       actions.push({
@@ -164,6 +164,7 @@ export function MeetingsPage({ organizationId }: MeetingsPageProps) {
                   ? {
                       action: (
                         <Button
+                          iconLeft='I055'
                           size='sm'
                           aria-label={`Restore ${meeting.title}`}
                           disabled={restoring}

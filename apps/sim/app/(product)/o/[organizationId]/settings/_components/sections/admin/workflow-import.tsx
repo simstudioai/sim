@@ -25,6 +25,7 @@ export function WorkflowImport({ importer, inputs, onChange, onImported }: Workf
     <SettingsSection title='Import workflow'>
       <SettingsHeaderActions>
         <Button
+          iconLeft='I117'
           disabled={locked || !workflow.trim() || !target.trim()}
           onClick={() => formRef.current?.requestSubmit()}
         >

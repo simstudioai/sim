@@ -1,7 +1,8 @@
 /* Registry tokens (packages/emcn/src/styles/system.css). A spreadsheet grid, flush with the page's
  * edges as a table's is: column letters and row numbers pinned while the cells scroll, one control's
- * height a row. */
+ * height a row. Rows fade out beneath the letters, which hold. */
 .frame {
+  --ui-table-head: var(--size-control);
   flex: 1;
   min-block-size: 0;
   overflow: auto;

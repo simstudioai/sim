@@ -91,10 +91,15 @@ export function ShareMeeting({ organizationId, meeting, open, onOpenChange }: Sh
                 <>
                   {emailFailed && (
                     <>
-                      <Button size='sm' onClick={() => copyLink(person.userId)}>
+                      <Button
+                        iconLeft={link.copied && copiedFor === person.userId ? 'I072' : 'I006'}
+                        size='sm'
+                        onClick={() => copyLink(person.userId)}
+                      >
                         {link.copied && copiedFor === person.userId ? 'Copied' : 'Copy link'}
                       </Button>
                       <Button
+                        iconLeft='I065'
                         size='sm'
                         disabled={sharing.resendingId === person.userId}
                         onClick={() => sharing.resend(person.userId)}
@@ -104,6 +109,7 @@ export function ShareMeeting({ organizationId, meeting, open, onOpenChange }: Sh
                     </>
                   )}
                   <Button
+                    iconLeft='I105'
                     variant='destructive'
                     size='sm'
                     aria-label={`Remove ${person.name}`}

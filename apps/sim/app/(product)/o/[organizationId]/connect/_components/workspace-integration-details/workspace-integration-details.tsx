@@ -52,7 +52,7 @@ export function RestrictedIntegration({ app, workspaceId }: RestrictedIntegratio
         title='Access required'
         description='Your organization restricts this integration. Ask an admin for access.'
         action={
-          <Button variant='outline' size='sm' onClick={() => setRequesting(true)}>
+          <Button iconLeft='lock' variant='outline' size='sm' onClick={() => setRequesting(true)}>
             Request access
           </Button>
         }

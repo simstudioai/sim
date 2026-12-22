@@ -120,7 +120,9 @@ function GroupMembers({ organizationId, group }: GroupMembersProps) {
   return (
     <>
       <SettingsHeaderActions>
-        <Button onClick={() => setAdding(true)}>Add members</Button>
+        <Button iconLeft='I074' onClick={() => setAdding(true)}>
+          Add members
+        </Button>
       </SettingsHeaderActions>
       <SettingsList
         title='Members'
@@ -143,7 +145,11 @@ function GroupMembers({ organizationId, group }: GroupMembersProps) {
               title={name}
               detail={`${member.userEmail || name} · Added ${formatTimestamp(new Date(member.assignedAt).getTime())}`}
               actions={
-                <Button variant='destructive' onClick={() => setRemoving({ id: member.id, name })}>
+                <Button
+                  iconLeft='I105'
+                  variant='destructive'
+                  onClick={() => setRemoving({ id: member.id, name })}
+                >
                   Remove
                 </Button>
               }
@@ -424,7 +430,7 @@ export function GroupDetail({
             setAttempted(false)
           }}
         />
-        <Button variant='destructive' onClick={() => setConfirmingDelete(true)}>
+        <Button iconLeft='trash' variant='destructive' onClick={() => setConfirmingDelete(true)}>
           Delete
         </Button>
       </DetailHeader>

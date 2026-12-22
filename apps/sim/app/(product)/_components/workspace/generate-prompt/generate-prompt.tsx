@@ -38,6 +38,7 @@ export function GeneratePrompt({
   if (!active)
     return (
       <Button
+        iconLeft='sparkles'
         size='sm'
         disabled={busy}
         onClick={() => {

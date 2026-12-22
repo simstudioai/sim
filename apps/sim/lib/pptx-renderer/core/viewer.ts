@@ -274,6 +274,14 @@ export class PptxViewer extends EventTarget {
     else this.fitListSlides()
   }
 
+  /** Fits the slides to `width` from here on, in place of the container's own. */
+  setWidth(width: number): void {
+    if (width === this.viewerOptions.width) return
+    this.viewerOptions.width = width
+    if (this.activeRenderMode === 'slide') void this.queueRender()
+    else this.fitListSlides()
+  }
+
   async setFitMode(mode: FitMode): Promise<void> {
     if (this._fitMode === mode) return
     this._fitMode = mode

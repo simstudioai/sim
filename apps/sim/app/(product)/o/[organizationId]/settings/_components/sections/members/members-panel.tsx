@@ -356,6 +356,7 @@ export function MembersPanel({ organization }: MembersPanelProps) {
               )}
               {canManage && (
                 <Button
+                  iconLeft='invite'
                   disabled={!members.canInvite}
                   disabledReason='Invitations are turned off for this organization'
                   onClick={() => setInviting(true)}
@@ -390,6 +391,7 @@ export function MembersPanel({ organization }: MembersPanelProps) {
                         }))}
                       />
                       <Button
+                        iconLeft='I105'
                         variant='destructive'
                         disabled={removalBlocked !== undefined}
                         disabledReason={removalBlocked}
@@ -414,6 +416,7 @@ export function MembersPanel({ organization }: MembersPanelProps) {
         <SettingsSection title='Membership'>
           <SettingsRow label='Organization membership' description='Leave this organization'>
             <Button
+              iconLeft='I132'
               variant='destructive'
               onClick={() => setRemoval([{ userId: viewerId, isSelf: true }])}
             >

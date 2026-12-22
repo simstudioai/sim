@@ -1,0 +1,14 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). Over the top of what it searches, and ending
+ * where the page does: on its margin, or on its column's edge in a wider window. */
+.frame {
+  position: absolute;
+  inset-block-start: var(--fade-size);
+  inset-inline: var(--file-inset, var(--padding-page-inline));
+  z-index: var(--layer-sticky);
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.frame > * {
+  pointer-events: auto;
+}

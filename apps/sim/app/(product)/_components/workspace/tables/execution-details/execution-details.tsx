@@ -91,7 +91,7 @@ function RunTrace({ run, costDollars }: RunTraceProps) {
           {cost && <span>{cost}</span>}
           {firstErrorId && (
             <span className={styles.traceHeaderAction}>
-              <Button size='sm' onClick={() => trace.select(firstErrorId)}>
+              <Button iconLeft='I102' size='sm' onClick={() => trace.select(firstErrorId)}>
                 Jump to error
               </Button>
             </span>
@@ -202,6 +202,7 @@ function ExecutionContent({ log, run, workspaceId, traceShown }: ExecutionConten
           action={
             failed && isLikelyExecution && troubleshoot.available ? (
               <Button
+                iconLeft='I073'
                 size='sm'
                 onClick={() =>
                   troubleshoot.troubleshoot({

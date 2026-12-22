@@ -78,6 +78,7 @@ export function AdoptionPanel({ organizationId }: { organizationId: string }) {
             control={
               <Menu
                 label='Sort members by'
+                icon='I050'
                 options={ADOPTION_MEMBER_SORT_OPTIONS}
                 value={adoptionSort}
                 onValueChange={(value) =>
@@ -127,6 +128,7 @@ export function AdoptionPanel({ organizationId }: { organizationId: string }) {
             control={
               <Menu
                 label='Group adoption by'
+                icon='columns'
                 options={ADOPTION_DIMENSION_OPTIONS}
                 value={adoptionDimension}
                 onValueChange={(value) =>

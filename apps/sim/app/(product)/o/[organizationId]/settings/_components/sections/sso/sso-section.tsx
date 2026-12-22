@@ -200,7 +200,11 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
       <SettingsPageHeader
         actions={
           tab === 'sign-in' &&
-          providers.data && <Button onClick={subview.create}>Add identity provider</Button>
+          providers.data && (
+            <Button iconLeft='I074' onClick={subview.create}>
+              Add identity provider
+            </Button>
+          )
         }
       />
       <Tabs

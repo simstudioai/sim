@@ -164,7 +164,9 @@ export function ConnectDirectory({
             />
             {live?.actions}
             {current === 'credentials' && onCreateSecret && (
-              <Button onClick={onCreateSecret}>Create credential</Button>
+              <Button iconLeft='I074' onClick={onCreateSecret}>
+                Create credential
+              </Button>
             )}
           </ControlBar>
         </div>

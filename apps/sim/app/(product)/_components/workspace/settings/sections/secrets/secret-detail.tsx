@@ -177,6 +177,7 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
         }
       >
         <Button
+          iconLeft='I135'
           disabled={!canViewUsage}
           disabledReason={
             isPersonal
@@ -187,7 +188,11 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
         >
           See usage
         </Button>
-        {isWorkspaceSecretAdmin && <Button onClick={() => setSharing(true)}>Share</Button>}
+        {isWorkspaceSecretAdmin && (
+          <Button iconLeft='invite' onClick={() => setSharing(true)}>
+            Share
+          </Button>
+        )}
         {(isWorkspaceSecretAdmin || canEditValue) && (
           <SettingsSaveBar
             dirty={form.isDirty}

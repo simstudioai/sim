@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { registry } from '@sim/emcn/registry'
 import { bindWheelZoom } from '@/components/file-viewer/preview-wheel'
 
 /** Every preview's zoom levels, in percent; the wheel and a pinch reach any value between the ends. */
@@ -15,77 +16,120 @@ export function wheelZoomPercent(percent: number, event: WheelEvent, max = ZOOM_
   return Math.min(Math.max(next, ZOOM_PRESETS[0]), max)
 }
 
-/**
- * An element's box on the screen. A browser without `currentCSSZoom` (Safari before 26.4) measures an
- * element inside a CSS zoom in that zoom's own units.
- */
-function screenRect(element: Element): DOMRect {
-  const { x, y, width, height } = element.getBoundingClientRect()
-  let zoom = 1
-  if (!('currentCSSZoom' in Element.prototype)) {
-    for (let node: Element | null = element; node; node = node.parentElement)
-      zoom *= Number.parseFloat(getComputedStyle(node).zoom) || 1
+/** What every document marks its pages with, slides included. */
+const PAGE_SELECTOR = '[data-page]'
+
+/** The page at a height of the screen, or the one above it where that falls between two. */
+function pageAt(frame: HTMLElement, y: number): Element | null {
+  let found: Element | null = null
+  for (const page of frame.querySelectorAll(PAGE_SELECTOR)) {
+    if (found && page.getBoundingClientRect().top > y) break
+    found = page
   }
-  return new DOMRect(x * zoom, y * zoom, width * zoom, height * zoom)
-}
-
-/** Redraws `content` at a new scale, keeping what is under a point of `frame` under that point. */
-export function scaleAroundPoint(
-  frame: HTMLElement,
-  content: HTMLElement,
-  anchorX: number,
-  anchorY: number,
-  draw: () => void
-) {
-  const frameRect = frame.getBoundingClientRect()
-  const x = frameRect.left + anchorX
-  const y = frameRect.top + anchorY
-  const before = screenRect(content)
-  const ratioX = before.width > 0 ? (x - before.left) / before.width : 0
-  const ratioY = before.height > 0 ? (y - before.top) / before.height : 0
-  draw()
-  const after = screenRect(content)
-  frame.scrollLeft += after.left + ratioX * after.width - x
-  frame.scrollTop += after.top + ratioY * after.height - y
+  return found
 }
 
 /**
- * A scrolling document's zoom, in percent of its own size: what to show, and a setter that scales
- * around the middle of the frame, as Ctrl/Cmd+wheel and a pinch scale around the pointer. `draw`
- * applies a percent with the point at (`anchorX`, `anchorY`) of the frame held in place.
+ * How far a point on a page moves as the page is redrawn, along one axis. The gaps between pages keep
+ * their size, so a point in one moves with the page's nearest edge.
  */
-export function useDocumentZoom(
-  frame: HTMLElement | null,
-  draw: (percent: number, anchorX: number, anchorY: number) => void
-) {
+function shiftOf(point: number, from: number, size: number, to: number, nextSize: number): number {
+  const share = Math.min(Math.max((point - from) / size, 0), 1)
+  return to + share * nextSize - (from + share * size)
+}
+
+/** How long a document's width rests before what was drawn for the last one is drawn again. */
+const WIDTH_SETTLE_MS = 200
+
+/**
+ * The width a document's pages are drawn at. At 100% that is the page's own column, so every page
+ * ends on the page's margins whatever size it was made at; a zoom is a percent of it. The width is set
+ * on `frame` as `--document-width`, from which CSS scales each page (document-frame.module.css), and
+ * handed to `draw` for pages that scale themselves. Through a zoom the page under the pointer, or in
+ * the middle, holds still, and through a resize the one at the top does.
+ */
+export function useDocumentZoom(frame: HTMLElement | null, draw?: (width: number) => void) {
   /** Unrounded, so a pinch's small steps add up instead of rounding away. */
   const percentRef = useRef(100)
+  const columnRef = useRef(0)
+  const widthRef = useRef(0)
   const [percent, setPercent] = useState(100)
+  const [settledWidth, setSettledWidth] = useState(0)
+  const settlingRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  const apply = (next: number, anchorX: number, anchorY: number) => {
-    draw(next, anchorX, anchorY)
+  /** Scales the pages, keeping what is under a point of the frame under that point. */
+  const scale = (target: HTMLElement, anchorX: number, anchorY: number) => {
+    const width = (columnRef.current * percentRef.current) / 100
+    if (width === widthRef.current) return
+    const { left, top } = target.getBoundingClientRect()
+    const x = left + anchorX
+    const y = top + anchorY
+    const page = pageAt(target, y)
+    const before = page?.getBoundingClientRect()
+    target.style.setProperty('--document-width', String(width))
+    draw?.(width)
+    const after = page?.getBoundingClientRect()
+    if (before && after) {
+      target.scrollLeft += shiftOf(x, before.left, before.width, after.left, after.width)
+      target.scrollTop += shiftOf(y, before.top, before.height, after.top, after.height)
+    }
+    clearTimeout(settlingRef.current)
+    if (widthRef.current === 0) setSettledWidth(width)
+    else settlingRef.current = setTimeout(() => setSettledWidth(width), WIDTH_SETTLE_MS)
+    widthRef.current = width
+  }
+
+  const zoomTo = (target: HTMLElement, next: number, anchorX: number, anchorY: number) => {
     percentRef.current = next
     setPercent(Math.round(next))
+    scale(target, anchorX, anchorY)
   }
 
   const onWheelZoom = useEffectEvent((target: HTMLElement, event: WheelEvent) => {
-    const rect = target.getBoundingClientRect()
-    apply(
+    const { left, top } = target.getBoundingClientRect()
+    zoomTo(
+      target,
       wheelZoomPercent(percentRef.current, event),
-      event.clientX - rect.left,
-      event.clientY - rect.top
+      event.clientX - left,
+      event.clientY - top
     )
+  })
+  const onResize = useEffectEvent((target: HTMLElement, available: number) => {
+    /** A hidden pane measures nothing, and its pages keep the width they had. */
+    if (available <= 0) return
+    columnRef.current = Math.min(available, registry.sizePage)
+    scale(target, target.clientWidth / 2, 0)
   })
   useEffect(() => {
     if (!frame) return
-    return bindWheelZoom(frame, (event) => onWheelZoom(frame, event))
+    const unbind = bindWheelZoom(frame, (event) => onWheelZoom(frame, event))
+    const observer = new ResizeObserver(([entry]) => onResize(frame, entry.contentRect.width))
+    observer.observe(frame)
+    return () => {
+      unbind()
+      observer.disconnect()
+      clearTimeout(settlingRef.current)
+    }
   }, [frame])
 
   return {
     percent,
-    percentRef,
+    widthRef,
+    /** The width once it rests, for pages whose drawing has a resolution. */
+    settledWidth,
     onChange: (next: number) => {
-      if (frame) apply(next, frame.clientWidth / 2, frame.clientHeight / 2)
+      if (frame) zoomTo(frame, next, frame.clientWidth / 2, frame.clientHeight / 2)
+    },
+    /** The page in the middle whole, with the frame's own space above and below it, never past 100%. */
+    onFit: () => {
+      if (!frame) return
+      const middle = frame.clientHeight / 2
+      const page = pageAt(frame, frame.getBoundingClientRect().top + middle)
+      if (!page) return
+      const room = frame.clientHeight - 2 * Number.parseFloat(getComputedStyle(frame).paddingTop)
+      const fit = (percentRef.current * room) / page.getBoundingClientRect().height
+      zoomTo(frame, Math.min(Math.max(fit, ZOOM_PRESETS[0]), 100), frame.clientWidth / 2, middle)
+      page.scrollIntoView({ block: 'start', inline: 'center' })
     },
   }
 }
@@ -104,7 +148,7 @@ function pageInView(frame: HTMLElement, pages: NodeListOf<Element>): number {
   let best = 0
   let bestShare = 0
   pages.forEach((page, index) => {
-    const rect = screenRect(page)
+    const rect = page.getBoundingClientRect()
     const share = (Math.min(rect.bottom, bottom) - Math.max(rect.top, top)) / rect.height
     if (share > bestShare) {
       best = index
@@ -115,25 +159,24 @@ function pageInView(frame: HTMLElement, pages: NodeListOf<Element>): number {
 }
 
 /**
- * A scrolling document's pages, the elements of `frame` that match `selector`: the one in view, and a
- * step to another. A page stepped to stays current until the reader moves the document, since one
+ * A scrolling document's pages: the one in view, and a step to another. A page stepped to stays current until the reader moves the document, since one
  * near its end, or beside others in view, never becomes the page a scroll position points at.
  */
-export function useDocumentPages(frame: HTMLElement | null, total: number, selector: string) {
+export function useDocumentPages(frame: HTMLElement | null, total: number) {
   const [current, setCurrent] = useState(1)
   const steppedRef = useRef(false)
   const settlingRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const track = useEffectEvent((target: HTMLElement) => {
-    const pages = target.querySelectorAll(selector)
+    const pages = target.querySelectorAll(PAGE_SELECTOR)
     if (!steppedRef.current && pages.length > 0) setCurrent(pageInView(target, pages))
   })
   /** The browser's find moves the document too: a scroll that ends off the page was not the step's. */
   const settle = useEffectEvent((target: HTMLElement) => {
     if (!steppedRef.current) return
-    const page = target.querySelectorAll(selector)[current - 1]
+    const page = target.querySelectorAll(PAGE_SELECTOR)[current - 1]
     if (page) {
-      const rect = screenRect(page)
+      const rect = page.getBoundingClientRect()
       const { top, bottom } = target.getBoundingClientRect()
       if (rect.bottom > top && rect.top < bottom) return
     }
@@ -167,7 +210,7 @@ export function useDocumentPages(frame: HTMLElement | null, total: number, selec
       steppedRef.current = true
       setCurrent(page)
       frame
-        ?.querySelectorAll(selector)
+        ?.querySelectorAll(PAGE_SELECTOR)
         [page - 1]?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' })
     },
   }

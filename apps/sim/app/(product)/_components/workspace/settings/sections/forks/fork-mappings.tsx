@@ -300,7 +300,11 @@ function MappingEntry({
       )}
       {canEditConfigured && (
         <div className={styles.entryEnd}>
-          <Button selected={showConfigured} onClick={() => setShowConfigured((value) => !value)}>
+          <Button
+            iconLeft={showConfigured ? 'I072' : 'I036'}
+            selected={showConfigured}
+            onClick={() => setShowConfigured((value) => !value)}
+          >
             {showConfigured ? 'Done editing' : 'Edit configuration'}
           </Button>
         </div>

@@ -226,16 +226,6 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
     }
     if (canManage && invitationId)
       return [
-        {
-          id: 'resend',
-          label: 'Resend invite',
-          icon: 'I065',
-          onSelect: () =>
-            void reportFailure(
-              resendInvitation.mutateAsync({ invitationId, workspaceId }),
-              "Couldn't resend the invite"
-            ),
-        },
         copyEmail,
         {
           id: 'copy-link',
@@ -245,6 +235,16 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
           onSelect: () => {
             if (token) void copy(`${window.location.origin}/invite/${invitationId}?token=${token}`)
           },
+        },
+        {
+          id: 'resend',
+          label: 'Resend invite',
+          icon: 'I065',
+          onSelect: () =>
+            void reportFailure(
+              resendInvitation.mutateAsync({ invitationId, workspaceId }),
+              "Couldn't resend the invite"
+            ),
         },
         {
           id: 'revoke',
@@ -276,11 +276,15 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
   const inviteControl = !canManage ? null : isInvitationsDisabled &&
     billingEnabled &&
     inviteDisabledReason ? (
-    <Button href={hrefFor(surfaceHref(scope, '/settings/billing/plans?reason=seats'))}>
+    <Button
+      iconLeft='I030'
+      href={hrefFor(surfaceHref(scope, '/settings/billing/plans?reason=seats'))}
+    >
       View plans
     </Button>
   ) : (
     <Button
+      iconLeft='invite'
       disabled={isInvitationsDisabled}
       disabledReason={inviteBlockedReason ?? undefined}
       onClick={() => setInviting(true)}
@@ -350,6 +354,7 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
                       }))}
                     />
                     <Button
+                      iconLeft='I105'
                       variant='destructive'
                       disabled={removalBlocked !== undefined}
                       disabledReason={removalBlocked}

@@ -114,7 +114,11 @@ function AddMapping({ organizationId, groupId, permissionGroups, workspaces }: A
             onValueChange={(next) => setPermission(next as WorkspacePermission)}
           />
         )}
-        <Button disabled={!body || upsertMapping.isPending} onClick={() => void add()}>
+        <Button
+          iconLeft='I074'
+          disabled={!body || upsertMapping.isPending}
+          onClick={() => void add()}
+        >
           {upsertMapping.isPending ? 'Adding…' : 'Add mapping'}
         </Button>
       </ActionRow>
@@ -215,6 +219,7 @@ export function GroupMappings({
                   detail={mapping.source === 'automatic' ? 'Automatic' : undefined}
                   actions={
                     <Button
+                      iconLeft='I105'
                       variant='destructive'
                       disabled={deleteMapping.isPending}
                       onClick={() => setPendingRemoveId(mapping.id)}
@@ -237,7 +242,12 @@ export function GroupMappings({
                     ' '
                   )} A member can belong to only one permission group per workspace. Review overlapping memberships in Permission groups, then reconcile.`}
                 action={
-                  <Button size='sm' disabled={reconciling} onClick={() => void onReconcile()}>
+                  <Button
+                    iconLeft='I065'
+                    size='sm'
+                    disabled={reconciling}
+                    onClick={() => void onReconcile()}
+                  >
                     {reconciling ? 'Reconciling…' : 'Reconcile now'}
                   </Button>
                 }

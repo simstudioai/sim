@@ -734,30 +734,20 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
             ),
           ]
         : []),
-      ...(canEdit
+      ...(single && file
         ? [
-            ...(single
-              ? [
-                  {
-                    id: 'rename',
-                    label: 'Rename',
-                    icon: 'I036' as const,
-                    onSelect: () => listRename.startRename(row.id, row.name),
-                  },
-                ]
-              : []),
-            ...(single && file && canOpenFileShare(file, access.isCapabilityAllowed)
-              ? [
-                  {
-                    id: 'share',
-                    label: 'Share',
-                    icon: 'I133' as const,
-                    onSelect: () => setShareTarget(file),
-                  },
-                ]
-              : []),
-            moveAction(targets),
+            openInNewTabAction(fileHref(file)),
+            {
+              id: 'copy-link',
+              label: 'Copy link',
+              icon: 'I006' as const,
+              onSelect: () =>
+                copy(fileAbsoluteHref(workspaceId, file.id), 'Copied link to clipboard'),
+            },
           ]
+        : []),
+      ...(single && folder
+        ? [openInNewTabAction(hrefFor(folder.id)), copyIdAction(folder.id)]
         : []),
       ...(canDownloadArchive || (single && file)
         ? [
@@ -770,20 +760,30 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
             },
           ]
         : []),
-      ...(single && file
+      ...(canEdit
         ? [
-            {
-              id: 'copy-link',
-              label: 'Copy link',
-              icon: 'I006' as const,
-              onSelect: () =>
-                copy(fileAbsoluteHref(workspaceId, file.id), 'Copied link to clipboard'),
-            },
-            openInNewTabAction(fileHref(file)),
+            ...(single && file && canOpenFileShare(file, access.isCapabilityAllowed)
+              ? [
+                  {
+                    id: 'share',
+                    label: 'Share',
+                    icon: 'invite' as const,
+                    onSelect: () => setShareTarget(file),
+                  },
+                ]
+              : []),
+            ...(single
+              ? [
+                  {
+                    id: 'rename',
+                    label: 'Rename',
+                    icon: 'I036' as const,
+                    onSelect: () => listRename.startRename(row.id, row.name),
+                  },
+                ]
+              : []),
+            moveAction(targets),
           ]
-        : []),
-      ...(single && folder
-        ? [copyIdAction(folder.id), openInNewTabAction(hrefFor(folder.id))]
         : []),
       ...(canEdit
         ? [
@@ -808,6 +808,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
     const pinned = pinnedFolders.has(folder.id)
     return [
       pinAction(pinned, () => togglePin('folder', folder.id, pinned)),
+      copyIdAction(folder.id),
       ...(canEdit
         ? [
             {
@@ -818,7 +819,6 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
             },
           ]
         : []),
-      copyIdAction(folder.id),
       ...(canEdit
         ? [
             {
@@ -924,7 +924,11 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
   )
   const controls = (
     <>
-      {filtered && <Button onClick={preferences.clearFilters}>Clear filters</Button>}
+      {filtered && (
+        <Button iconLeft='I105' onClick={preferences.clearFilters}>
+          Clear filters
+        </Button>
+      )}
       <FilterMenu
         label='Filter files'
         filters={[
@@ -967,17 +971,25 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
         />
       )}
       {canEdit && (
-        <Button disabled={uploading} onClick={chooseFiles}>
+        <Button iconLeft='I117' disabled={uploading} onClick={chooseFiles}>
           {uploadLabel}
         </Button>
       )}
       {canEdit && (
-        <Button disabled={createFolder.isPending} onClick={() => void handleCreateFolder()}>
+        <Button
+          iconLeft='I100'
+          disabled={createFolder.isPending}
+          onClick={() => void handleCreateFolder()}
+        >
           New folder
         </Button>
       )}
       {canEdit && (
-        <Button disabled={uploading || creatingFile} onClick={() => void handleCreateFile()}>
+        <Button
+          iconLeft='I074'
+          disabled={uploading || creatingFile}
+          onClick={() => void handleCreateFile()}
+        >
           New file
         </Button>
       )}

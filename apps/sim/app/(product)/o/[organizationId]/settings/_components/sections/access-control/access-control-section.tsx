@@ -139,7 +139,11 @@ export default function AccessControlSection({ organization }: SettingsSectionPr
   return (
     <SectionStack>
       <SettingsPageHeader
-        actions={<Button onClick={() => setCreating(true)}>Create group</Button>}
+        actions={
+          <Button iconLeft='I074' onClick={() => setCreating(true)}>
+            Create group
+          </Button>
+        }
       />
       {permissionGroups.length > 0 && (
         <ControlBar

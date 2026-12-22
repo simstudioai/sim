@@ -124,7 +124,11 @@ export function ActivityPanel({ organizationId }: { organizationId: string }) {
     return (
       <EmptyState
         title='Workspace unavailable.'
-        action={<Button onClick={toAllWorkspaces}>All workspaces</Button>}
+        action={
+          <Button iconLeft='I030' onClick={toAllWorkspaces}>
+            All workspaces
+          </Button>
+        }
       />
     )
   const member = activityDimension === 'member'
@@ -135,7 +139,7 @@ export function ActivityPanel({ organizationId }: { organizationId: string }) {
         title={workspace ? (summary.workspaceName ?? 'Workspace activity') : undefined}
         action={
           workspace && (
-            <Button size='sm' onClick={toAllWorkspaces}>
+            <Button iconLeft='I030' size='sm' onClick={toAllWorkspaces}>
               All workspaces
             </Button>
           )
@@ -152,6 +156,7 @@ export function ActivityPanel({ organizationId }: { organizationId: string }) {
               <ActionRow>
                 <Menu
                   label='Group activity by'
+                  icon='columns'
                   options={ACTIVITY_DIMENSIONS}
                   value={activityDimension}
                   onValueChange={(value) =>
@@ -164,6 +169,7 @@ export function ActivityPanel({ organizationId }: { organizationId: string }) {
                 {!member && (
                   <Menu
                     label='Sort activity by'
+                    icon='I050'
                     options={ACTIVITY_SORTS}
                     value={sort}
                     onValueChange={(value) =>

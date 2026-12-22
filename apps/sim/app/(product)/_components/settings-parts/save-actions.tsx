@@ -30,13 +30,17 @@ export function SaveActions({
   return (
     <>
       {dirty && (
-        <Button disabled={saving} onClick={onDiscard}>
+        <Button iconLeft='I105' disabled={saving} onClick={onDiscard}>
           Discard
         </Button>
       )}
       <Tooltip label={blockedReason ?? ''} enabled={Boolean(blockedReason)}>
         <span>
-          <Button disabled={!dirty || saving || blocked || Boolean(blockedReason)} onClick={onSave}>
+          <Button
+            iconLeft='I072'
+            disabled={!dirty || saving || blocked || Boolean(blockedReason)}
+            onClick={onSave}
+          >
             {saving ? 'Saving…' : 'Save'}
           </Button>
         </span>

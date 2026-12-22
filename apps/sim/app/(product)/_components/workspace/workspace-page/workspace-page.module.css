@@ -60,6 +60,24 @@
   min-inline-size: 0;
   gap: var(--gap-icon);
 }
+/* A record's trail and the commands on it, on one line: the trail's names fade before the commands
+ * take a line of their own. */
+.location {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-item) var(--gap-icon);
+}
+.trail {
+  flex: 1 1 0;
+  min-inline-size: var(--width-sm);
+}
+.recordActions {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+  gap: var(--gap-item);
+}
 /* A working surface keeps the column's heading and controls and takes the pane's full width below them. */
 .canvasPage {
   display: flex;

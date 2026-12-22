@@ -39,7 +39,7 @@ type ChatEdit = { kind: 'rename' | 'archive'; chat: ShellChat }
 
 /**
  * The sidebar's Chats (docs/platform-brief.md L169, L185–197): every chat as a full-width button
- * with Pin, Rename, Mark unread, Open in new tab and Archive behind its options.
+ * with Pin, Open in new tab, Mark unread, Rename and Archive behind its options.
  */
 export function ChatsSection({ chats, status, activeChat, actions, navigate }: ChatsSectionProps) {
   const hrefFor = usePlatformHref()
@@ -52,12 +52,7 @@ export function ChatsSection({ chats, status, activeChat, actions, navigate }: C
     const { setPinned, setRead } = actions
     return [
       pinAction(Boolean(chat.isPinned), () => setPinned(chat.id, !chat.isPinned)),
-      {
-        id: 'rename',
-        label: 'Rename',
-        icon: 'I036',
-        onSelect: () => setEditing({ kind: 'rename', chat }),
-      },
+      openInNewTabAction(href),
       ...(setRead
         ? [
             {
@@ -68,7 +63,12 @@ export function ChatsSection({ chats, status, activeChat, actions, navigate }: C
             } satisfies MenuAction,
           ]
         : []),
-      openInNewTabAction(href),
+      {
+        id: 'rename',
+        label: 'Rename',
+        icon: 'I036',
+        onSelect: () => setEditing({ kind: 'rename', chat }),
+      },
       {
         id: 'archive',
         destructive: true,

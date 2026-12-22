@@ -85,6 +85,7 @@ export function XlsxPreview({ file, workspaceId }: XlsxPreviewProps) {
         <FileControls side='start'>
           <Menu
             label='Sheet'
+            icon='I033'
             triggerSize='default'
             options={sheetNames}
             value={activeSheet}

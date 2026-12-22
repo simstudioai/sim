@@ -41,7 +41,11 @@ export function SlackConnections({ connections, renderSetup }: SlackConnectionsP
         <>
           {rows.length === 0 && (
             <SettingsHeaderActions>
-              <Button disabled={!canSetUp} onClick={() => setSetup(slackSetupFor(list))}>
+              <Button
+                iconLeft='I074'
+                disabled={!canSetUp}
+                onClick={() => setSetup(slackSetupFor(list))}
+              >
                 {shared ? 'Install Sim Search' : 'Set up'}
               </Button>
             </SettingsHeaderActions>

@@ -151,7 +151,9 @@ export function RunList({
     const { retry, openWorkflow, stop } = rowActions?.(run) ?? {}
     const filteredByThis = view.workflow.length === 1 && view.workflow[0] === run.workflow.id
     return [
-      ...(retry ? [retry] : []),
+      ...(openWorkflow ? [openWorkflow] : []),
+      copyLinkAction(runPath(run.id)),
+      copyIdAction(run.id, 'Copy run ID'),
       ...(filteredByThis
         ? []
         : [
@@ -173,9 +175,7 @@ export function RunList({
             },
           ]
         : []),
-      copyIdAction(run.id, 'Copy run ID'),
-      copyLinkAction(runPath(run.id)),
-      ...(openWorkflow ? [openWorkflow] : []),
+      ...(retry ? [retry] : []),
       ...(stop ? [{ ...stop, separatorBefore: true }] : []),
     ]
   }
@@ -264,7 +264,11 @@ export function RunList({
 
   const controls = (
     <>
-      {filtered && <Button onClick={clearFilters}>Clear filters</Button>}
+      {filtered && (
+        <Button iconLeft='I105' onClick={clearFilters}>
+          Clear filters
+        </Button>
+      )}
       {filters}
       <Menu
         label='Sort runs'
@@ -320,6 +324,7 @@ export function RunList({
                       action.children ? null : (
                         <Button
                           key={action.id}
+                          iconLeft={action.icon}
                           disabled={action.disabled}
                           disabledReason={action.disabledReason}
                           onClick={action.onSelect}

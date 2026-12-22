@@ -151,6 +151,7 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
           )}
           {openWorkflowId && (
             <Button
+              iconLeft='I030'
               variant='outline'
               size='sm'
               href={platformHref(
@@ -163,6 +164,7 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
           )}
           {run.status === 'failed' && live.commands.workflowRun && commands.canTroubleshoot && (
             <Button
+              iconLeft='I073'
               variant='outline'
               size='sm'
               onClick={() => commands.troubleshoot(executionId, run.workflow.name)}
@@ -172,6 +174,7 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
           )}
           {stoppable && workflowId && commands.canStop && (
             <Button
+              iconLeft='I035'
               variant='outline'
               size='sm'
               disabled={stopping}
@@ -182,6 +185,7 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
           )}
           {retryable && workflowId && (
             <Button
+              iconLeft='I055'
               variant='outline'
               size='sm'
               disabled={commands.retrying}

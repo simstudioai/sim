@@ -82,7 +82,9 @@ function ClientSecretField({
           autoComplete='off'
         />
         <ActionRow>
-          <Button onClick={onReplace}>Replace</Button>
+          <Button iconLeft='I036' onClick={onReplace}>
+            Replace
+          </Button>
         </ActionRow>
       </>
     )
@@ -100,7 +102,9 @@ function ClientSecretField({
       />
       {hasStoredSecret && (
         <ActionRow>
-          <Button onClick={onKeepSaved}>Keep saved</Button>
+          <Button iconLeft='I105' onClick={onKeepSaved}>
+            Keep saved
+          </Button>
         </ActionRow>
       )}
     </>
@@ -127,7 +131,7 @@ function AddProvider({ dirty, adding, onDiscard, onAdd }: AddProviderProps) {
   useSettingsUnsavedGuard({ isDirty: dirty, navigationBlocked: adding, onDiscard })
   return (
     // Never disabled on validation errors: errors show only once a save is attempted.
-    <Button disabled={adding} onClick={onAdd}>
+    <Button iconLeft='I074' disabled={adding} onClick={onAdd}>
       {adding ? 'Adding…' : 'Add provider'}
     </Button>
   )

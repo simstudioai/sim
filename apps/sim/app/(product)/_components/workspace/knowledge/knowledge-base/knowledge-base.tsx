@@ -378,6 +378,19 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
     const sourceUrl = document.sourceUrl
     if (!multiple) {
       actions.push({
+        id: 'open',
+        label: 'Open in new tab',
+        icon: 'I030',
+        onSelect: () => openInNewTab(document),
+      })
+      if (sourceUrl)
+        actions.push({
+          id: 'source',
+          label: 'Open source',
+          icon: 'I041',
+          onSelect: () => window.open(sourceUrl, '_blank', 'noopener,noreferrer'),
+        })
+      actions.push({
         id: 'rename',
         label: 'Rename',
         icon: 'I036',
@@ -405,21 +418,6 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         else void runBulk(enables ? 'enable' : 'disable')
       },
     })
-    if (!multiple) {
-      if (sourceUrl)
-        actions.push({
-          id: 'source',
-          label: 'Open source',
-          icon: 'I041',
-          onSelect: () => window.open(sourceUrl, '_blank', 'noopener,noreferrer'),
-        })
-      actions.push({
-        id: 'open',
-        label: 'Open in new tab',
-        icon: 'I030',
-        onSelect: () => openInNewTab(document),
-      })
-    }
     actions.push({
       id: 'delete',
       label: multiple ? `Delete ${selectedCount.toLocaleString(LOCALE)} items` : 'Delete',
@@ -463,6 +461,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   )
     bulkActions.push({
       id: 'all',
+      icon: 'I072',
       label: `Select all ${total.toLocaleString(LOCALE)}`,
       onSelect: () => setAllMode(true),
     })
@@ -470,15 +469,27 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
     bulkActions.push({
       id: 'clear',
       label: 'Clear selection',
+      icon: 'I105',
       onSelect: resetSelection,
     })
   if (disabledCount > 0)
-    bulkActions.push({ id: 'enable', label: 'Enable', onSelect: () => void runBulk('enable') })
+    bulkActions.push({
+      id: 'enable',
+      label: 'Enable',
+      icon: 'eye',
+      onSelect: () => void runBulk('enable'),
+    })
   if (enabledCount > 0)
-    bulkActions.push({ id: 'disable', label: 'Disable', onSelect: () => void runBulk('disable') })
+    bulkActions.push({
+      id: 'disable',
+      label: 'Disable',
+      icon: 'eye-off',
+      onSelect: () => void runBulk('disable'),
+    })
   bulkActions.push({
     id: 'delete',
     label: 'Delete',
+    icon: 'trash',
     destructive: true,
     onSelect: () => setBulkDeleting(true),
   })
@@ -575,6 +586,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
     >
       <Menu
         label='Status'
+        icon='filter'
         triggerSize='default'
         options={STATUS_OPTIONS}
         value={enabled}

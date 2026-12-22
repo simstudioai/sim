@@ -64,6 +64,7 @@ export function GroupAccess({
     <SectionStack>
       <SettingsHeaderActions>
         <Button
+          iconLeft='I074'
           disabled={atLimit}
           disabledReason={atLimit ? LIMIT_REASON : undefined}
           onClick={() => {

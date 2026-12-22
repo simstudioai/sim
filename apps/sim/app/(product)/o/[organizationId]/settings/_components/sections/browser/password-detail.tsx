@@ -165,7 +165,12 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
           label='Delete password'
           description='Delete the saved password for this site from this device'
         >
-          <Button variant='destructive' disabled={busy} onClick={() => setConfirmingDelete(true)}>
+          <Button
+            iconLeft='trash'
+            variant='destructive'
+            disabled={busy}
+            onClick={() => setConfirmingDelete(true)}
+          >
             Delete
           </Button>
         </SettingsRow>

@@ -103,7 +103,7 @@ export function SourceDetail({ connectorId }: SourceDetailProps) {
           account mode in Sources
         </Muted>
         <ActionRow>
-          <Button width='full' href={backHref}>
+          <Button iconLeft='I030' width='full' href={backHref}>
             Manage sources
           </Button>
         </ActionRow>
@@ -307,8 +307,8 @@ function SourceSettingsForm({
         action.id === 'delete'
           ? ('trash' as const)
           : connector.status === 'paused'
-            ? ('eye' as const)
-            : ('eye-off' as const),
+            ? ('play' as const)
+            : ('pause' as const),
       disabled: action.disabled,
       destructive: action.id === 'delete',
       separatorBefore: action.id === 'delete',

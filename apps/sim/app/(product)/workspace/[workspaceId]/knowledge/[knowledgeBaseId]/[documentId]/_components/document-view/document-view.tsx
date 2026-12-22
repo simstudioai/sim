@@ -351,6 +351,23 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
     const enables = multiple ? disabledCount > 0 : !target.enabled
     const actions: MenuAction[] = []
     if (!multiple)
+      actions.push(
+        openInNewTabAction(
+          documentHref(workspaceId, knowledgeBaseId, documentId, hrefFor, target.id)
+        ),
+        {
+          id: 'copy',
+          label: 'Copy content',
+          icon: 'I006',
+          onSelect: () => {
+            void navigator.clipboard
+              .writeText(target.content)
+              .then(() => toast.success('Copied chunk content'))
+              .catch(() => toast.error('Could not copy the chunk content'))
+          },
+        }
+      )
+    if (!multiple)
       actions.push({
         id: 'edit',
         label: connectorDocument ? 'View' : 'Edit',
@@ -378,23 +395,6 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
           )
       },
     })
-    if (!multiple)
-      actions.push(
-        {
-          id: 'copy',
-          label: 'Copy content',
-          icon: 'I006',
-          onSelect: () => {
-            void navigator.clipboard
-              .writeText(target.content)
-              .then(() => toast.success('Copied chunk content'))
-              .catch(() => toast.error('Could not copy the chunk content'))
-          },
-        },
-        openInNewTabAction(
-          documentHref(workspaceId, knowledgeBaseId, documentId, hrefFor, target.id)
-        )
-      )
     actions.push({
       id: 'delete',
       label: multiple ? `Delete ${selected.size.toLocaleString(LOCALE)} items` : 'Delete',
@@ -545,6 +545,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
           )}
           {(creating || editable) && (
             <Button
+              iconLeft='I072'
               disabled={!dirty || (creating ? createStatus : saveStatus) === 'saving'}
               onClick={() => void save().catch(() => {})}
             >
@@ -556,6 +557,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
         <>
           <Menu
             label='Status'
+            icon='filter'
             triggerSize='default'
             options={STATUS_OPTIONS}
             value={enabled}

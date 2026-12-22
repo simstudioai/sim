@@ -11,6 +11,7 @@ import {
   useState,
 } from 'react'
 import { Button } from '@sim/emcn/button'
+import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice } from '@sim/emcn/status'
 import { FILE_DOC_SEED } from '@sim/realtime-protocol/file-doc'
 import { PASTE_LIMITS, PASTE_RENDER_THRESHOLDS, utf8ByteLength } from '@sim/utils/paste'
@@ -21,6 +22,7 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import { useRouter } from 'next/navigation'
 import { useReportFileDocPeers } from '@/components/file-viewer/collaboration/file-doc-room'
 import { FileControls } from '@/components/file-viewer/file-controls'
+import { FileFindBar } from '@/components/file-viewer/file-find'
 import { PreviewError } from '@/components/file-viewer/preview-shared'
 import { EditorBubbleMenu } from '@/components/file-viewer/rich-markdown-editor/bubble-menu'
 import {
@@ -62,6 +64,7 @@ import {
   postProcessSerializedMarkdown,
   splitFrontmatter,
 } from '@/components/file-viewer/rich-markdown-editor/markdown-fidelity'
+import { MarkdownNavigation } from '@/components/file-viewer/rich-markdown-editor/markdown-navigation'
 import {
   editorNormalForm,
   parseMarkdownToDoc,
@@ -83,7 +86,6 @@ import type { FileEditingProps } from '@/components/file-viewer/types'
 import { isUntitledName } from '@/components/file-viewer/untitled-title'
 import { useEditableFileContent } from '@/components/file-viewer/use-editable-file-content'
 import { useSelectionCopyBridge } from '@/components/file-viewer/use-selection-copy-bridge'
-import { FindBar } from '@/components/find-bar/find-bar'
 import {
   buildFileSelectionLabel,
   truncateSelectionText,
@@ -549,6 +551,7 @@ function LoadedRichMarkdownEditor({
   const router = useRouter()
   const routerRef = useRef(router)
   const containerRef = useRef<HTMLDivElement>(null)
+  const scrollerRef = useScrollEdges('vertical', { viewport: containerRef })
   const uploadFile = useUploadWorkspaceFile()
   const editorInstanceRef = useRef<Editor | null>(null)
   const source = useFileContentSource()
@@ -1257,10 +1260,15 @@ function LoadedRichMarkdownEditor({
   const needsSource = canEdit && !isStreaming && settled?.verdict === false
   return (
     <div className={styles.root}>
+      {editor && enableFind && !showPlaceholder && (
+        <MarkdownNavigation editor={editor} onFind={find.onOpen} />
+      )}
       {canEdit && editor && (
         <FileControls side='end'>
           {needsSource ? (
-            <Button onClick={onEditSource}>Edit source</Button>
+            <Button iconLeft='I036' onClick={onEditSource}>
+              Edit source
+            </Button>
           ) : (
             <InsertMenu editor={editor} disabled={!isEditable} />
           )}
@@ -1279,32 +1287,30 @@ function LoadedRichMarkdownEditor({
         />
       )}
       {find.isOpen && (
-        <div className={styles.findFrame}>
-          <FindBar
-            label='Find in document'
-            query={find.query}
-            onQueryChange={find.setQuery}
-            inputRef={find.inputRef}
-            results={{ index: find.currentIndex, count: find.count, truncated: find.truncated }}
-            onStep={(direction) => (direction > 0 ? find.next() : find.prev())}
-            onClose={find.close}
-            replace={
-              isEditable
-                ? {
-                    value: find.replacement,
-                    onChange: find.setReplacement,
-                    onReplace: find.replaceCurrent,
-                    onReplaceAll: find.replaceAll,
-                    replaceAllDisabledReason: find.truncated
-                      ? 'Narrow the search to replace all'
-                      : undefined,
-                  }
-                : undefined
-            }
-          />
-        </div>
+        <FileFindBar
+          label='Find in document'
+          query={find.query}
+          onQueryChange={find.setQuery}
+          inputRef={find.inputRef}
+          results={{ index: find.currentIndex, count: find.count, truncated: find.truncated }}
+          onStep={(direction) => (direction > 0 ? find.next() : find.prev())}
+          onClose={find.close}
+          replace={
+            isEditable
+              ? {
+                  value: find.replacement,
+                  onChange: find.setReplacement,
+                  onReplace: find.replaceCurrent,
+                  onReplaceAll: find.replaceAll,
+                  replaceAllDisabledReason: find.truncated
+                    ? 'Narrow the search to replace all'
+                    : undefined,
+                }
+              : undefined
+          }
+        />
       )}
-      <div ref={containerRef} className={styles.scroller} data-editable={isEditable || undefined}>
+      <div ref={scrollerRef} className={styles.scroller} data-editable={isEditable || undefined}>
         {editor && (
           <EditorBubbleMenu
             editor={editor}

@@ -1,9 +1,0 @@
-/* Registry tokens (packages/emcn/src/styles/system.css). The page count reads as the text of the
- * buttons beside it. */
-.count {
-  flex: none;
-  color: var(--color-text);
-  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}

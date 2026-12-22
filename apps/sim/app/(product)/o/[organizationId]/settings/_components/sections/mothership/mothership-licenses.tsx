@@ -73,13 +73,16 @@ function LicenseForm({ env }: LicenseFormProps) {
         <FieldStack>
           <CopyField label='License key' value={key} hint='Copy it now. It won’t be shown again.' />
           <ActionRow>
-            <Button onClick={() => setKey('')}>Done</Button>
+            <Button iconLeft='I072' onClick={() => setKey('')}>
+              Done
+            </Button>
           </ActionRow>
         </FieldStack>
       ) : (
         <FieldStack>
           <SettingsHeaderActions>
             <Button
+              iconLeft='I137'
               disabled={!name || !approval || generator.pending}
               onClick={() => void generate()}
             >

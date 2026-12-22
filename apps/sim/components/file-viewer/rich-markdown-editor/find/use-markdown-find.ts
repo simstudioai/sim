@@ -11,7 +11,7 @@ import {
   setFindQuery,
   stepFindMatch,
 } from '@/components/file-viewer/rich-markdown-editor/find/find-extension'
-import { useFindShortcut } from '@/components/find-bar/use-find-shortcut'
+import { focusFindInput, useFindShortcut } from '@/components/find-bar/use-find-shortcut'
 import { toast } from '@/lib/toast/sink'
 
 const ACTIVE_MATCH_SELECTOR = `[class~='${ACTIVE_MATCH_CLASS}']`
@@ -30,6 +30,8 @@ interface MarkdownFindController {
   prev: () => void
   replaceCurrent: () => void
   replaceAll: () => void
+  /** Opens find from a button, or returns to it while it is open. */
+  onOpen: () => void
   close: () => void
 }
 
@@ -161,6 +163,10 @@ export function useMarkdownFind({
 
   const open = useCallback(() => setIsOpen(true), [])
   useFindShortcut({ enabled, inputRef, onOpen: open })
+  const onOpen = useCallback(() => {
+    open()
+    focusFindInput(inputRef)
+  }, [open])
 
   return {
     isOpen,
@@ -176,6 +182,7 @@ export function useMarkdownFind({
     prev,
     replaceCurrent,
     replaceAll,
+    onOpen,
     close,
   }
 }

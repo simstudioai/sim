@@ -196,6 +196,7 @@ export function PanelLauncher({
         <div className={styles.scope}>
           <Menu
             label='Workspace'
+            icon='I025'
             triggerSize='default'
             options={workspaces.map((item) => ({ label: item.name, value: item.id }))}
             value={id}

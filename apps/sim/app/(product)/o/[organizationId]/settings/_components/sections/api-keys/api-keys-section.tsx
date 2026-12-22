@@ -136,7 +136,11 @@ export default function ApiKeysSection({ organization }: SettingsSectionProps) {
   return (
     <SectionStack>
       <SettingsPageHeader
-        actions={<Button onClick={() => setCreating(true)}>Create API key</Button>}
+        actions={
+          <Button iconLeft='I074' onClick={() => setCreating(true)}>
+            Create API key
+          </Button>
+        }
       />
       <SettingsRead query={keys} failureMessage='Failed to load API keys'>
         {(data) => (
@@ -150,7 +154,7 @@ export default function ApiKeysSection({ organization }: SettingsSectionProps) {
                 detail={apiKeyCaption(key)}
                 textMetadata={key.scopes.map(organizationApiKeyScopeLabel).join(', ')}
                 actions={
-                  <Button variant='destructive' onClick={() => setDeleting(key)}>
+                  <Button iconLeft='trash' variant='destructive' onClick={() => setDeleting(key)}>
                     Delete
                   </Button>
                 }

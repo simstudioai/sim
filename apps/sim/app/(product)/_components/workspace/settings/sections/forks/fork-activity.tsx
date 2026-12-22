@@ -319,7 +319,7 @@ export function ForkActivity({
         }
       >
         {undoable && (
-          <Button variant='destructive' disabled={rollingBack} onClick={onRollback}>
+          <Button iconLeft='I055' variant='destructive' disabled={rollingBack} onClick={onRollback}>
             Undo last sync
           </Button>
         )}

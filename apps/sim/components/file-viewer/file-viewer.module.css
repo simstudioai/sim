@@ -1,12 +1,15 @@
 /* Registry tokens (packages/emcn/src/styles/system.css). A view fills its host edge to edge and is the
- * one scroller in it. What it insets, it insets by the page's gutter, or by a chat panel tab's where
- * its host is `compact`. */
+ * one scroller in it. Its gutter is the page's, or a chat panel tab's where its host is `compact`, and
+ * `--file-inset` is the text edge: that gutter, or the page's centered column in a wider window. */
 .viewer {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-block-size: 0;
   min-inline-size: 0;
+  --file-gutter: var(--padding-page-inline);
+  --file-inset: max(var(--file-gutter), calc((100% - var(--size-page)) / 2));
 }
 .viewer[data-gutter="compact"] {
   --file-gutter: var(--padding-dialog);
@@ -19,7 +22,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding-block: var(--gap-block) var(--padding-page-block);
-  padding-inline: var(--file-gutter, var(--padding-page-inline));
+  padding-inline: var(--file-inset, var(--padding-page-inline));
   color: var(--color-text);
   font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-mono);
   font-variant-ligatures: none;

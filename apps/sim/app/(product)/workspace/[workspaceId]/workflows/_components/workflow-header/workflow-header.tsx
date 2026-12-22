@@ -146,23 +146,8 @@ export function WorkflowControls({ workspaceId, workflowId }: WorkflowHeaderProp
 
   const commands: MenuAction[] = [
     {
-      id: 'rename',
-      separatorBefore: true,
-      label: 'Rename',
-      icon: 'I036',
-      disabled: !canMutateWorkflow,
-      onSelect: () => setRenaming(true),
-    },
-    {
-      id: 'duplicate',
-      label: 'Duplicate workflow',
-      icon: 'duplicate',
-      disabled: !userPermissions.canEdit || duplicateWorkflow.isPending || isInLockedFolder,
-      disabledReason: isInLockedFolder ? 'Unlock the containing folder to duplicate' : undefined,
-      onSelect: () => void duplicate(),
-    },
-    {
       id: 'export',
+      separatorBefore: true,
       label: 'Export workflow',
       icon: 'I049',
       disabled: !userPermissions.canEdit || !workflow || isExporting,
@@ -176,6 +161,21 @@ export function WorkflowControls({ workspaceId, workflowId }: WorkflowHeaderProp
       onSelect: () => {
         if (workflow) void downloadWorkflowCode({ id: workflowId, name: workflow.name })
       },
+    },
+    {
+      id: 'duplicate',
+      label: 'Duplicate workflow',
+      icon: 'duplicate',
+      disabled: !userPermissions.canEdit || duplicateWorkflow.isPending || isInLockedFolder,
+      disabledReason: isInLockedFolder ? 'Unlock the containing folder to duplicate' : undefined,
+      onSelect: () => void duplicate(),
+    },
+    {
+      id: 'rename',
+      label: 'Rename',
+      icon: 'I036',
+      disabled: !canMutateWorkflow,
+      onSelect: () => setRenaming(true),
     },
     {
       id: 'delete',

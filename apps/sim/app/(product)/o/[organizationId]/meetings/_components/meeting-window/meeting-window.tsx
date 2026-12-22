@@ -70,11 +70,15 @@ function RecordingControls({ recording, meetings, openMeeting, pageHref }: Recor
         {status}
         <span className={styles.actions}>
           {phase === 'recording' ? (
-            <Button onClick={() => void meetings.pause()}>Pause</Button>
+            <Button iconLeft='pause' onClick={() => void meetings.pause()}>
+              Pause
+            </Button>
           ) : (
-            <Button onClick={() => void resume()}>Resume</Button>
+            <Button iconLeft='I083' onClick={() => void resume()}>
+              Resume
+            </Button>
           )}
-          <Button variant='primary' onClick={() => void meetings.stop()}>
+          <Button iconLeft='I035' variant='primary' onClick={() => void meetings.stop()}>
             Stop
           </Button>
         </span>
@@ -84,13 +88,17 @@ function RecordingControls({ recording, meetings, openMeeting, pageHref }: Recor
     <div className={styles.controls}>
       {status}
       <span className={styles.actions}>
-        {recording.resumableUntil && <Button onClick={() => void resume()}>Resume</Button>}
+        {recording.resumableUntil && (
+          <Button iconLeft='I083' onClick={() => void resume()}>
+            Resume
+          </Button>
+        )}
         {openMeeting ? (
-          <Button variant='primary' onClick={() => openMeeting()}>
+          <Button iconLeft='I030' variant='primary' onClick={() => openMeeting()}>
             Open meeting
           </Button>
         ) : (
-          <Button variant='primary' href={pageHref} target='_blank'>
+          <Button iconLeft='I030' variant='primary' href={pageHref} target='_blank'>
             Open meeting
           </Button>
         )}

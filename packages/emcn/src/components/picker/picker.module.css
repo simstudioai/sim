@@ -52,6 +52,12 @@
   inline-size: min(var(--size-popover), var(--available-width));
 }
 
+/* A long list stays a popover's height, as a searchable menu's does, rather than the window's. */
+.detachedSurface {
+  composes: popup from "../menu/popup.shared.module.css";
+  max-block-size: min(var(--available-height), var(--size-popover));
+}
+
 .searchField {
   display: flex;
   align-items: center;

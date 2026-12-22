@@ -3,6 +3,8 @@
 import { createContext, type ReactNode, useContext, useMemo } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
+import type { IconName } from '@sim/emcn/icon'
+import { useCompactViewport } from '@sim/emcn/layout/use-compact-viewport'
 import { FailureNotice } from '@sim/emcn/status'
 import { DestinationTabs } from '@sim/emcn-platform/destination-tabs'
 import { PageColumn, PageOverflow } from '@sim/emcn-platform/page-column'
@@ -201,9 +203,36 @@ export function WorkspacePage({
   )
 }
 
+interface RecordButtonProps {
+  label: string
+  icon: IconName
+  destructive?: boolean
+  selected?: boolean
+  onClick: () => void
+}
+
+/** A record's command: its icon and name, or its icon alone in a chat panel tab and on a phone. */
+export function RecordButton({ label, icon, destructive, selected, onClick }: RecordButtonProps) {
+  const compactViewport = useCompactViewport()
+  const embedded = useEmbeddedWorkspacePage()
+  const variant = destructive ? 'destructive' : 'default'
+  return embedded || compactViewport ? (
+    <Button iconLeft={icon} variant={variant} selected={selected} label={label} onClick={onClick} />
+  ) : (
+    <Button iconLeft={icon} variant={variant} selected={selected} onClick={onClick}>
+      {label}
+    </Button>
+  )
+}
+
 interface WorkspaceRecordPageProps {
   /** Where the record sits, its `Breadcrumbs`, on the line a tab's heading takes. */
   trail: ReactNode
+  /**
+   * The commands on the record itself, such as its name, who it reaches and its removal: `RecordButton`s
+   * at the end of the trail's line, as a details page's subject keeps its own, a destructive one last.
+   */
+  actions?: ReactNode
   /**
    * The record's control bar beneath its trail: its search and chips, then every control and action
    * on the right. A folder's list brings its own toolbar there and passes none.
@@ -229,6 +258,7 @@ interface WorkspaceRecordPageProps {
  */
 export function WorkspaceRecordPage({
   trail,
+  actions,
   controls,
   read,
   layout,
@@ -237,7 +267,14 @@ export function WorkspaceRecordPage({
   const embedded = useEmbeddedWorkspacePage()
   const ready = read.status === 'ready'
   const scrollMemory = useScrollMemory<HTMLDivElement>({ ready })
-  const location = ready && <PageOverflow>{trail}</PageOverflow>
+  const location = ready && (
+    <PageOverflow>
+      <div className={styles.location}>
+        <div className={styles.trail}>{trail}</div>
+        {actions && <div className={styles.recordActions}>{actions}</div>}
+      </div>
+    </PageOverflow>
+  )
   const content =
     read.status === 'error' ? (
       <FailureNotice message={read.message} retrying={read.retrying} onRetry={read.onRetry} />

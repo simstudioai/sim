@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { locateOccurrences, type TextPiece } from '@/app/(product)/_lib/shared/text-occurrences'
+import { locateOccurrences, type TextPiece } from '@/components/find-bar/text-occurrences'
 
 /** Pieces for consecutive nodes joined by `separator`, as the chat's text walk assembles them. */
 function assemble(nodes: string[], separator = '') {

@@ -77,7 +77,13 @@ export default function DataDrainsSection({ organization }: SettingsSectionProps
 
   return (
     <SectionStack>
-      <SettingsPageHeader actions={<Button onClick={subview.create}>Create drain</Button>} />
+      <SettingsPageHeader
+        actions={
+          <Button iconLeft='I074' onClick={subview.create}>
+            Create drain
+          </Button>
+        }
+      />
       {drains && drains.length > 0 && (
         <ControlBar
           search={

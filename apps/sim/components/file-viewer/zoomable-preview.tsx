@@ -57,6 +57,12 @@ interface ZoomablePreviewProps {
   children: ReactNode
 }
 
+/** Which edges the shared scroll fade covers, as `useScrollEdges` names them for a native scroller. */
+function fadedEdges(start: boolean, end: boolean) {
+  if (start) return end ? 'both' : 'start'
+  return end ? 'end' : 'none'
+}
+
 /**
  * A zoomable, pannable stage for an image or a diagram. 100% shows it whole, at its own size or
  * fitted where that overflows. The wheel or a pinch zooms around the pointer, and a scroll or a drag
@@ -88,6 +94,9 @@ export function ZoomablePreview({ children }: ZoomablePreviewProps) {
     offsetRef.current = offset
     if (contentRef.current)
       contentRef.current.style.transform = `translate(${offset.x}px, ${offset.y}px) scale(${scale})`
+    const beyond = (content.height * scale - container.height) / 2
+    if (viewportRef.current)
+      viewportRef.current.dataset.edges = fadedEdges(beyond - offset.y > 1, beyond + offset.y > 1)
     setPercent(Math.round(nextPercent))
   }, [])
 
@@ -183,6 +192,7 @@ export function ZoomablePreview({ children }: ZoomablePreviewProps) {
         ref={viewportRef}
         role='application'
         aria-label='Zoomable preview'
+        data-scroll-axis='vertical'
         className={styles.viewport}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}

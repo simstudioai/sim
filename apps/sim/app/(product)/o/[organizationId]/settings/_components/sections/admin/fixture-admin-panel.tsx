@@ -38,7 +38,7 @@ export function FixtureAdminPanel({ example }: { example: AdminExample }) {
         title='Impersonation preview'
         message={`Viewing as ${viewingAs}.`}
         action={
-          <Button size='sm' onClick={() => setViewingAs(undefined)}>
+          <Button iconLeft='I105' size='sm' onClick={() => setViewingAs(undefined)}>
             End impersonation
           </Button>
         }

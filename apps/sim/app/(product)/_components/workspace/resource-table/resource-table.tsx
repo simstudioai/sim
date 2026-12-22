@@ -281,7 +281,8 @@ export function ResourceTable({
                     <Menu
                       key={action.id}
                       label={action.label}
-                      icon={null}
+                      icon={action.icon}
+                      triggerText={action.label}
                       triggerSize='default'
                       disabled={overLimit}
                       disabledReason={limitReason}
@@ -290,6 +291,7 @@ export function ResourceTable({
                   ) : (
                     <Button
                       key={action.id}
+                      iconLeft={action.icon}
                       variant={action.destructive ? 'destructive' : undefined}
                       disabled={overLimit || action.disabled}
                       disabledReason={limitReason ?? action.disabledReason}

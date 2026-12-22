@@ -23,6 +23,9 @@
 .search {
   composes: search from "@sim/emcn/data-display/toolbar.shared.module.css";
 }
+.start {
+  composes: start from "@sim/emcn/data-display/toolbar.shared.module.css";
+}
 .actions {
   composes: actions from "@sim/emcn/data-display/toolbar.shared.module.css";
 }

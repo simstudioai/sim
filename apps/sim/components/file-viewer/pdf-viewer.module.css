@@ -1,37 +1,20 @@
-/* As wide as the pages, so zoomed ones scroll from their first edge. */
-.document {
-  inline-size: max-content;
-  min-inline-size: 100%;
-}
-.pages {
-  display: grid;
-  gap: var(--gap-section);
-  inline-size: max-content;
-  margin-inline: auto;
-}
-.page {
+/* A page's drawing under its selectable text. A long file lays out only the pages near the pane; the
+ * browser's find still reads them all. */
+.sheet {
+  composes: sheet from "./document-frame.module.css";
   position: relative;
   isolation: isolate;
-  overflow: clip;
-  box-shadow: 0 0 0 var(--stroke-border) var(--color-subtle);
-  scroll-margin-block-start: var(--gap-block);
+  content-visibility: auto;
 }
-.page canvas {
-  display: block;
-}
-/* Before its first drawing starts, a page's canvas is a size of its own, which is not the page's. */
-.page:has(> :first-child canvas:not([width])) {
-  visibility: hidden;
-}
-/* The page drawn again at the zoom's scale, over the first drawing and under its selectable text. */
-.sharp {
+.drawing {
   position: absolute;
   inset: 0;
 }
-/* The library paints a page white and hides it while it draws, which would blank the one beneath. */
-.clear {
-  background: none !important;
+.drawing canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
 }
-.page [class~="textLayer"] span::selection {
+.sheet [class~="textLayer"] span::selection {
   background: color-mix(in srgb, var(--color-accent) 25%, transparent);
 }

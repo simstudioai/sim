@@ -44,7 +44,11 @@ export function SeatsOverview({ seats }: SeatsOverviewProps) {
           label='No active Team subscription'
           description='Purchase a Team plan to invite teammates to this organization'
         >
-          <Button href={surfaceHref(scope, '/settings/billing/plans')} variant='outline'>
+          <Button
+            iconLeft='I030'
+            href={surfaceHref(scope, '/settings/billing/plans')}
+            variant='outline'
+          >
             View plans
           </Button>
         </SettingsRow>

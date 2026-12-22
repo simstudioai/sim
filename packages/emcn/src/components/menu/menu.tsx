@@ -116,6 +116,8 @@ interface TriggeredMenuProps {
 interface Choice {
   label: string
   value: string
+  /** The value's own glyph, on its row and on the trigger while it is picked. */
+  icon?: IconName
   disabled?: boolean
   disabledReason?: string
 }
@@ -135,6 +137,8 @@ interface ChoiceMenuProps {
   disabledReason?: string
   /** `sm` beside an `sm` header or in a toolbar; default among default rows, such as a table's cells. */
   triggerSize?: ButtonSize
+  /** What the value sets, such as a filter or a zoom, leading it on the trigger as a command's glyph does. */
+  icon?: IconName
   actions?: never
   children?: never
 }
@@ -157,6 +161,7 @@ export function Menu(props: InlineMenuProps | TriggeredMenuProps | ChoiceMenuPro
         disabled={props.disabled}
         disabledReason={props.disabledReason}
         triggerSize={props.triggerSize}
+        icon={props.icon}
       />
     )
   if (props.actions)
@@ -726,10 +731,11 @@ function ChoiceMenu({
   disabled,
   disabledReason,
   triggerSize = 'sm',
+  icon,
 }: ChoiceMenuProps) {
   const [localValue, setLocalValue] = useState(defaultValue)
   const selection = controlledValue ?? localValue
-  const choices = options.flatMap((option) =>
+  const choices = options.flatMap((option): readonly Choice[] =>
     typeof option === 'string'
       ? [{ label: option, value: option }]
       : 'options' in option
@@ -754,7 +760,11 @@ function ChoiceMenu({
         ),
       }}
     >
-      <Button disabled={disabled || !choices.length} size={triggerSize}>
+      <Button
+        disabled={disabled || !choices.length}
+        size={triggerSize}
+        iconLeft={selected?.icon ?? icon}
+      >
         {selected?.label || label}
       </Button>
     </ButtonSlot.Provider>
@@ -785,6 +795,7 @@ function ChoiceMenu({
                       <MenuItem
                         key={choice.value}
                         label={choice.label}
+                        icon={choice.icon}
                         value={choice.value}
                         disabled={choice.disabled}
                         disabledReason={choice.disabledReason}
@@ -797,6 +808,7 @@ function ChoiceMenu({
               <MenuItem
                 key={option.value}
                 label={option.label}
+                icon={option.icon}
                 value={option.value}
                 disabled={option.disabled}
                 disabledReason={option.disabledReason}

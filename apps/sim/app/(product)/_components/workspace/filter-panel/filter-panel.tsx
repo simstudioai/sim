@@ -52,7 +52,11 @@ export function FilterPanel({
             <Button iconLeft='I074' onClick={onAdd}>
               Add filter
             </Button>
-            {applied > 0 && <Button onClick={onClear}>Clear all</Button>}
+            {applied > 0 && (
+              <Button iconLeft='I105' onClick={onClear}>
+                Clear all
+              </Button>
+            )}
           </div>
         </div>
       </Popover>

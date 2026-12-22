@@ -81,6 +81,7 @@ export function SecretUsage({ workspaceId, secretName, scope }: SecretUsageProps
         action: entry.lastExecutionId ? (
           entry.lastExecutionAvailable ? (
             <Button
+              iconLeft='I030'
               size='sm'
               href={hrefFor(
                 workspacePath(workspaceId, `logs/${encodeURIComponent(entry.lastExecutionId)}`)
@@ -90,6 +91,7 @@ export function SecretUsage({ workspaceId, secretName, scope }: SecretUsageProps
             </Button>
           ) : (
             <Button
+              iconLeft='I030'
               size='sm'
               disabled
               disabledReason='This run’s log is past your workspace’s retention window'

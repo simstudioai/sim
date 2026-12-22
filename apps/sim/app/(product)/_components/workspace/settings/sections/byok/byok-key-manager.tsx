@@ -277,7 +277,7 @@ export function ByokProviderList({
                   textMetadata={textMetadata}
                   actions={
                     canManage ? (
-                      <Button onClick={() => edit(provider)}>
+                      <Button iconLeft='I074' onClick={() => edit(provider)}>
                         {isEndpoint(provider) ? 'Add endpoint' : 'Add key'}
                       </Button>
                     ) : undefined
@@ -310,6 +310,7 @@ export function ByokProviderKeys({ providerId, onBack, actions }: ByokProviderKe
   const maxKeys = maxByokKeysForProvider(provider.id)
   const addKey = canManage ? (
     <Button
+      iconLeft='I074'
       disabled={keys.length >= maxKeys}
       disabledReason={endpoint ? 'Update the endpoint instead' : 'Key limit reached'}
       onClick={() => edit(provider)}

@@ -1,22 +1,15 @@
 .host {
-  display: grid;
-  justify-content: center;
-  inline-size: max-content;
-  min-inline-size: 100%;
+  composes: pages from "./document-frame.module.css";
   visibility: hidden;
 }
 .host[data-rendered] {
   visibility: visible;
 }
-/* docx-preview writes its own gray canvas, page shadows and gaps; these rules outrank them. */
+/* docx-preview lays its pages out on a gray canvas of its own; here they sit as every document's do. */
 .host [class~="docx-wrapper"] {
   display: grid;
+  justify-items: center;
   gap: var(--gap-section);
   padding: 0;
   background: none;
-}
-.host [class~="docx-wrapper"] > section[class~="docx"] {
-  margin: 0;
-  box-shadow: 0 0 0 var(--stroke-border) var(--color-subtle);
-  scroll-margin-block-start: var(--gap-block);
 }

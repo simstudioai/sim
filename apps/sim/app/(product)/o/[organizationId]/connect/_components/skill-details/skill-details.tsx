@@ -206,14 +206,21 @@ export function SkillDetails({
         actions={
           editable ? (
             <>
-              <Button disabled={!dirty || pending || !workspaceId} onClick={() => void save()}>
+              <Button
+                iconLeft={skill ? 'I072' : 'I074'}
+                disabled={!dirty || pending || !workspaceId}
+                onClick={() => void save()}
+              >
                 {skill ? 'Save' : 'Create skill'}
               </Button>
               {skill && workspaceId && !builtin && (
-                <Button onClick={() => setInviting(true)}>Invite</Button>
+                <Button iconLeft='invite' onClick={() => setInviting(true)}>
+                  Invite
+                </Button>
               )}
               {skill && (
                 <Button
+                  iconLeft='trash'
                   variant='destructive'
                   disabled={remove.isPending}
                   onClick={() => setDeleting(true)}
@@ -426,7 +433,11 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
                   onChange: setSelectedIds,
                   rowLabel: (row) => String(row.values.name ?? ''),
                   actions: (
-                    <Button variant='destructive' onClick={() => void removeSelected()}>
+                    <Button
+                      iconLeft='I105'
+                      variant='destructive'
+                      onClick={() => void removeSelected()}
+                    >
                       Remove access
                     </Button>
                   ),

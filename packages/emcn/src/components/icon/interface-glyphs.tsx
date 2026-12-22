@@ -533,4 +533,32 @@ export const interfaceGlyphs = {
       <path d='M3.75 7.5V5.75A2 2 0 0 1 5.75 3.75H7.5M16.5 3.75H18.25A2 2 0 0 1 20.25 5.75V7.5M20.25 16.5V18.25A2 2 0 0 1 18.25 20.25H16.5M7.5 20.25H5.75A2 2 0 0 1 3.75 18.25V16.5M8.25 9.75H15.75M8.25 14.25H15.75' />
     ),
   },
+  /** Giving someone access to a record: Invite and Share. The people who have it are `I133`. */
+  invite: {
+    label: 'Invite',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <>
+        <path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6M22 11h-6' />
+        <circle cx='9' cy='7' r='4' />
+      </>
+    ),
+  },
+  /** How large a document is drawn: the search glyph with a plus in its glass. */
+  zoom: {
+    label: 'Zoom',
+    viewBox: '-2.5 -2.5 24 24',
+    draw: (): ReactNode => (
+      <>
+        <circle cx='8.5' cy='8.5' r='7.5' />
+        <path d='M14 14L18 18M8.5 5.5v6M5.5 8.5h6' />
+      </>
+    ),
+  },
+  /** Holding a recording or a sync, beside `play` and stop (`I035`). */
+  pause: {
+    label: 'Pause',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => <path d='M8.25 5.25v13.5M15.75 5.25v13.5' />,
+  },
 } as const

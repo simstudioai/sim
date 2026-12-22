@@ -79,6 +79,7 @@ export function ReviewRequests({ organizationId }: ReviewRequestsProps) {
           >
             <Menu
               label='Filter request status'
+              icon='filter'
               options={REQUEST_STATUS_OPTIONS}
               value={list.status}
               onValueChange={(next) =>

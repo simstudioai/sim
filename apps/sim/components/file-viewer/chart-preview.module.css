@@ -7,5 +7,5 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding-block: var(--gap-block) var(--padding-page-block);
-  padding-inline: var(--file-gutter, var(--padding-page-inline));
+  padding-inline: var(--file-inset, var(--padding-page-inline));
 }

@@ -213,6 +213,7 @@ export default function AuditLogsSection({ organization }: SettingsSectionProps)
         />
         <Menu
           label='Time range'
+          icon='calendar'
           options={AUDIT_TIME_RANGE_OPTIONS}
           value={choosingRange ? 'Custom range' : feed.timeRange}
           onValueChange={(value) => {
@@ -243,6 +244,7 @@ export default function AuditLogsSection({ organization }: SettingsSectionProps)
           </Button>
         )}
         <Button
+          iconLeft='I049'
           size='sm'
           disabled={
             !canExportAuditLogs({

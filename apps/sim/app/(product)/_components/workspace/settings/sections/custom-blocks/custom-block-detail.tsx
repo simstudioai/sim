@@ -410,7 +410,11 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
         description='Publish a deployed workflow as a reusable, organization-wide block'
       >
         {isCreate ? (
-          <Button disabled={saveDisabled || saving} onClick={() => void handleSave()}>
+          <Button
+            iconLeft='I074'
+            disabled={saveDisabled || saving}
+            onClick={() => void handleSave()}
+          >
             {saving ? 'Creating…' : 'Create block'}
           </Button>
         ) : (
@@ -424,6 +428,7 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
                 onDiscard={handleDiscard}
               />
               <Button
+                iconLeft='trash'
                 variant='destructive'
                 disabled={remove.isPending}
                 onClick={() => {

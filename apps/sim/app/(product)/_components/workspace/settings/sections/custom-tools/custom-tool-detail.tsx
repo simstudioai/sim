@@ -230,6 +230,7 @@ export function CustomToolDetail({
                 onDiscard={handleDiscard}
               />
               <Button
+                iconLeft='trash'
                 variant='destructive'
                 disabled={deleteTool.isPending}
                 onClick={() => setConfirmingDelete(true)}
@@ -239,6 +240,7 @@ export function CustomToolDetail({
             </>
           ) : (
             <Button
+              iconLeft='I074'
               disabled={!dirty || !isSchemaValid || streaming || saving}
               onClick={() => void handleSave()}
             >

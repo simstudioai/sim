@@ -97,7 +97,11 @@ export default function CustomBlocksSection({ workspaceId }: WorkspaceSettingsSe
       />
     )
 
-  const createBlock = canCreate ? <Button onClick={subview.create}>Create block</Button> : undefined
+  const createBlock = canCreate ? (
+    <Button iconLeft='I074' onClick={subview.create}>
+      Create block
+    </Button>
+  ) : undefined
 
   return (
     <SectionStack>

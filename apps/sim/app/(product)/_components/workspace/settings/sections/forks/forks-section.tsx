@@ -155,7 +155,9 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
   const filteredForks = forks.filter((fork) => fork.name.toLowerCase().includes(query))
 
   const createFork = canMutate ? (
-    <Button onClick={() => setForking(true)}>Create fork</Button>
+    <Button iconLeft='fork' onClick={() => setForking(true)}>
+      Create fork
+    </Button>
   ) : undefined
 
   const view =
@@ -184,7 +186,9 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
         <SettingsPageHeader
           actions={
             <>
-              <Button onClick={() => activityView.open(ACTIVITY_VIEW)}>See activity</Button>
+              <Button iconLeft='I046' onClick={() => activityView.open(ACTIVITY_VIEW)}>
+                See activity
+              </Button>
               {createFork}
             </>
           }

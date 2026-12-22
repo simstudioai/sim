@@ -3,19 +3,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { toError } from '@sim/utils/errors'
 import frameStyles from '@/components/file-viewer/document-frame.module.css'
-import styles from '@/components/file-viewer/pptx-preview.module.css'
 import { PreviewControls } from '@/components/file-viewer/preview-controls'
 import { PreviewError, resolvePreviewError } from '@/components/file-viewer/preview-shared'
-import {
-  scaleAroundPoint,
-  useDocumentPages,
-  useDocumentZoom,
-} from '@/components/file-viewer/preview-zoom'
+import { useDocumentPages, useDocumentZoom } from '@/components/file-viewer/preview-zoom'
 import { useDocPreviewBinary } from '@/components/file-viewer/use-doc-preview-binary'
+import { useFadingEdges } from '@/components/file-viewer/use-fading-edges'
 import { openSimPptxViewer, type SimPptxViewerHandle } from '@/lib/pptx-renderer/sim-pptx-viewer'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
-
-const SLIDE_SELECTOR = '[data-slide-index]'
 
 interface PptxPreviewProps {
   file: WorkspaceFileRecord
@@ -23,8 +17,8 @@ interface PptxPreviewProps {
 }
 
 /**
- * A presentation drawn by the sandboxed slide renderer, with slide steps and zoom. A new version
- * renders off screen and replaces the one shown only once it is ready.
+ * A presentation drawn by the sandboxed slide renderer, each slide as wide as the page's column, with
+ * slide steps and zoom. A new version renders off screen and replaces the one shown once it is ready.
  */
 export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
   const preview = useDocPreviewBinary(workspaceId, file)
@@ -37,19 +31,9 @@ export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
   const [slideCount, setSlideCount] = useState(0)
   const [renderError, setRenderError] = useState<string | null>(null)
 
-  const zoom = useDocumentZoom(frame, (percent, anchorX, anchorY) => {
-    const viewer = handleRef.current?.viewer
-    if (!frame || !viewer) return
-    const y = frame.getBoundingClientRect().top + anchorY
-    /** The gaps between slides keep their size, so the point is held on the slide under it. */
-    let slide: HTMLElement | null = null
-    for (const item of frame.querySelectorAll<HTMLElement>(SLIDE_SELECTOR)) {
-      if (slide && item.getBoundingClientRect().top > y) break
-      slide = item.querySelector<HTMLElement>(':scope > div')
-    }
-    if (slide) scaleAroundPoint(frame, slide, anchorX, anchorY, () => viewer.setZoom(percent))
-  })
-  const slides = useDocumentPages(frame, slideCount, SLIDE_SELECTOR)
+  useFadingEdges(frame)
+  const zoom = useDocumentZoom(frame, (width) => handleRef.current?.viewer.setWidth(width))
+  const slides = useDocumentPages(frame, slideCount)
 
   useEffect(() => {
     const stage = stageRef.current
@@ -57,7 +41,7 @@ export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
     const controller = new AbortController()
     const sequence = ++sequenceRef.current
     const next = document.createElement('div')
-    next.style.width = '100%'
+    next.className = frameStyles.pages
     next.style.visibility = 'hidden'
     stage.appendChild(next)
     setRenderError(null)
@@ -79,8 +63,12 @@ export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
         const previousContainer = containerRef.current
         handleRef.current = handle
         containerRef.current = next
+        for (const slide of next.querySelectorAll<HTMLElement>('[data-slide-index] > div')) {
+          slide.classList.add(frameStyles.page)
+          slide.dataset.page = ''
+        }
         setSlideCount(handle.viewer.slideCount)
-        handle.viewer.setZoom(zoom.percentRef.current)
+        handle.viewer.setWidth(zoom.widthRef.current)
         next.style.visibility = 'visible'
         previousHandle?.destroy()
         previousContainer?.remove()
@@ -114,11 +102,11 @@ export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
       {slideCount > 0 && (
         <PreviewControls
           pages={{ ...slides, noun: 'slide' }}
-          zoom={{ percent: zoom.percent, onChange: zoom.onChange }}
+          zoom={{ percent: zoom.percent, onChange: zoom.onChange, onFit: zoom.onFit }}
         />
       )}
       <div ref={setFrame} className={frameStyles.frame}>
-        <div ref={stageRef} className={styles.stage} />
+        <div ref={stageRef} className={frameStyles.pages} />
       </div>
     </>
   )

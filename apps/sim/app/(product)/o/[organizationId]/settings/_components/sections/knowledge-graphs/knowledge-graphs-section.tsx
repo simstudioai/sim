@@ -20,6 +20,7 @@ export default function KnowledgeGraphsSection({ organization }: SettingsSection
       <SettingsPageHeader
         actions={
           <Button
+            iconLeft='I074'
             disabled={graphs.status !== 'success' || graphs.selecting}
             onClick={() => setCreating(true)}
           >
@@ -47,6 +48,7 @@ export default function KnowledgeGraphsSection({ organization }: SettingsSection
               actions={
                 graph.active ? undefined : (
                   <Button
+                    iconLeft='I072'
                     disabled={graphs.selecting || creating}
                     onClick={() => graphs.makeActive(graph.id)}
                   >

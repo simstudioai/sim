@@ -58,7 +58,11 @@ export function PasswordsView({ initialImportOpen, onBack }: PasswordsViewProps)
   return (
     <>
       <DetailHeader onBack={onBack} title='Passwords' description={DESCRIPTION}>
-        {canImport && <Button onClick={() => setImportOpen(true)}>Import</Button>}
+        {canImport && (
+          <Button iconLeft='I117' onClick={() => setImportOpen(true)}>
+            Import
+          </Button>
+        )}
       </DetailHeader>
       <SettingsRead query={query} failureMessage='Failed to load saved passwords'>
         {(credentials) => <PasswordList credentials={credentials} onOpen={subview.open} />}
@@ -119,7 +123,11 @@ function PasswordList({ credentials, onOpen }: PasswordListProps) {
           label='Delete all passwords'
           description='Delete every saved password from this device'
         >
-          <Button variant='destructive' onClick={() => setConfirmingDeleteAll(true)}>
+          <Button
+            iconLeft='trash'
+            variant='destructive'
+            onClick={() => setConfirmingDeleteAll(true)}
+          >
             Delete all
           </Button>
         </SettingsRow>

@@ -503,6 +503,19 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
     const pinned = pinnedBases.has(base.id)
     return [
       pinAction(pinned, () => togglePin('knowledge_base', base.id, pinned)),
+      openInNewTabAction(baseHref(base.id)),
+      copyIdAction(base.id),
+      ...(!access.isCapabilityAllowed('knowledge.export')
+        ? []
+        : [
+            {
+              id: 'export',
+              label: 'Export',
+              icon: 'I049' as const,
+              onSelect: () => downloadKnowledgeBaseExport(base.id),
+            },
+          ]),
+      { id: 'tags', label: 'View tags', icon: 'tag', onSelect: () => setTagsFor(base.id) },
       {
         id: 'edit',
         label: 'Edit',
@@ -510,7 +523,6 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
         disabled: !canEdit,
         onSelect: () => setEditing(base),
       },
-      { id: 'tags', label: 'View tags', icon: 'tag', onSelect: () => setTagsFor(base.id) },
       ...(canEdit
         ? [
             {
@@ -525,18 +537,6 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
             },
           ]
         : []),
-      ...(!access.isCapabilityAllowed('knowledge.export')
-        ? []
-        : [
-            {
-              id: 'export',
-              label: 'Export',
-              icon: 'I049' as const,
-              onSelect: () => downloadKnowledgeBaseExport(base.id),
-            },
-          ]),
-      copyIdAction(base.id),
-      openInNewTabAction(baseHref(base.id)),
       ...(!base.isSearchIndex || canDeleteBase(base)
         ? [
             {
@@ -560,6 +560,8 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
     const holdsIndex = searchIndexFolders.has(folder.id)
     return [
       pinAction(pinned, () => togglePin('folder', folder.id, pinned)),
+      ...(inList ? [openInNewTabAction(hrefFor(folder.id))] : []),
+      copyIdAction(folder.id),
       ...(canEdit
         ? [
             {
@@ -590,8 +592,6 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
               : []),
           ]
         : []),
-      copyIdAction(folder.id),
-      ...(inList ? [openInNewTabAction(hrefFor(folder.id))] : []),
       ...(canEdit
         ? [
             {
@@ -693,7 +693,11 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
   )
   const controls = (
     <>
-      {filtered && <Button onClick={preferences.clearFilters}>Clear filters</Button>}
+      {filtered && (
+        <Button iconLeft='I105' onClick={preferences.clearFilters}>
+          Clear filters
+        </Button>
+      )}
       <FilterMenu
         label='Filter knowledge bases'
         filters={[
@@ -734,11 +738,19 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
         />
       )}
       {canEdit && (
-        <Button disabled={createFolder.isPending} onClick={() => void handleCreateFolder()}>
+        <Button
+          iconLeft='I100'
+          disabled={createFolder.isPending}
+          onClick={() => void handleCreateFolder()}
+        >
           New folder
         </Button>
       )}
-      {canCreateBase && <Button onClick={() => setCreating(true)}>New base</Button>}
+      {canCreateBase && (
+        <Button iconLeft='I074' onClick={() => setCreating(true)}>
+          New base
+        </Button>
+      )}
     </>
   )
 

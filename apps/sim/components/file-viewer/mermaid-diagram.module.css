@@ -35,7 +35,7 @@
 }
 .stage > .source {
   flex: 1;
-  padding: var(--gap-block) var(--file-gutter, var(--padding-page-inline));
+  padding: var(--gap-block) var(--file-inset, var(--padding-page-inline));
   border-radius: 0;
   background: none;
 }

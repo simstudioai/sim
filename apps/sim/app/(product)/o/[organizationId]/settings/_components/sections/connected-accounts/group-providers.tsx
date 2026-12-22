@@ -192,6 +192,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
     <SectionStack>
       <SettingsHeaderActions>
         <Button
+          iconLeft='I074'
           disabled={!available.length}
           disabledReason='Every available integration is already added'
           onClick={() => {
@@ -277,11 +278,14 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
               actions={
                 <>
                   {connectLink && (
-                    <Button onClick={() => void copyLink(connectLink, CONNECT_LINK_NOTE)}>
+                    <Button
+                      iconLeft='I006'
+                      onClick={() => void copyLink(connectLink, CONNECT_LINK_NOTE)}
+                    >
                       Copy connect link
                     </Button>
                   )}
-                  <Button variant='destructive' onClick={() => setRemoving(item)}>
+                  <Button iconLeft='I105' variant='destructive' onClick={() => setRemoving(item)}>
                     Remove
                   </Button>
                 </>
@@ -296,7 +300,9 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
             label='App configurations'
             description='Apply this deployment’s current app settings; accounts whose app changed reconnect'
           >
-            <Button onClick={() => setReapplying(true)}>Update configurations</Button>
+            <Button iconLeft='I065' onClick={() => setReapplying(true)}>
+              Update configurations
+            </Button>
           </SettingsRow>
         </SettingsSection>
       )}

@@ -132,6 +132,7 @@ export function SourceSetup({ children, ...options }: SourceSetupProps) {
                 >
                   {available && (
                     <Button
+                      iconLeft='I074'
                       disabled={prepare.isPending || setup.index.isPending}
                       onClick={() => setup.startSetup(type)}
                     >

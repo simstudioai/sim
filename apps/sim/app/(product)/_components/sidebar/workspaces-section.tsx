@@ -55,6 +55,7 @@ export function WorkspacesSection({
   function options(item: ShellWorkspace, href: string): MenuAction[] {
     return [
       pinAction(Boolean(item.isPinned), () => setPinned(item.id, !item.isPinned)),
+      openInNewTabAction(href),
       ...(rename && item.permissions === 'admin'
         ? [
             {
@@ -65,7 +66,6 @@ export function WorkspacesSection({
             } satisfies MenuAction,
           ]
         : []),
-      openInNewTabAction(href),
     ]
   }
 

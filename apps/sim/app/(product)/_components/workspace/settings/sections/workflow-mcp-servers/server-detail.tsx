@@ -98,8 +98,11 @@ export function ServerDetail({
     <DetailHeader onBack={onBack} title={detail.data?.server.name ?? listed.name}>
       {canManage && detail.data && (
         <>
-          <Button onClick={() => setDialog({ kind: 'edit-server' })}>Edit server</Button>
+          <Button iconLeft='I036' onClick={() => setDialog({ kind: 'edit-server' })}>
+            Edit server
+          </Button>
           <Button
+            iconLeft='I074'
             disabled={availableWorkflows.length === 0}
             disabledReason={
               deployedWorkflows.length === 0
@@ -110,7 +113,7 @@ export function ServerDetail({
           >
             Add workflows
           </Button>
-          <Button variant='destructive' disabled={deleting} onClick={onDelete}>
+          <Button iconLeft='trash' variant='destructive' disabled={deleting} onClick={onDelete}>
             Delete
           </Button>
         </>
@@ -188,6 +191,7 @@ export function ServerDetail({
               description='Use this server’s tools in other workflows through the MCP block'
             >
               <Button
+                iconLeft='I074'
                 disabled={addToWorkspace.isPending || addedAt !== null}
                 onClick={addServerToWorkspace}
               >
@@ -218,7 +222,10 @@ export function ServerDetail({
             >
               <ActionRow>
                 {client === 'cursor' && (
-                  <Button href={getCursorInstallUrl(serverUrl, server.isPublic, server.name)}>
+                  <Button
+                    iconLeft='I074'
+                    href={getCursorInstallUrl(serverUrl, server.isPublic, server.name)}
+                  >
                     Add to Cursor
                   </Button>
                 )}
@@ -238,7 +245,7 @@ export function ServerDetail({
                 }
               >
                 {canManage && (
-                  <Button onClick={() => setDialog({ kind: 'create-api-key' })}>
+                  <Button iconLeft='I074' onClick={() => setDialog({ kind: 'create-api-key' })}>
                     Create API key
                   </Button>
                 )}

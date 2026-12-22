@@ -245,7 +245,7 @@ interface AddOverrideProps {
 function AddOverride({ dirty, isSaving, disabled, onDiscard, onSave }: AddOverrideProps) {
   useSettingsUnsavedGuard({ isDirty: dirty, navigationBlocked: isSaving, onDiscard })
   return (
-    <Button disabled={disabled || isSaving} onClick={onSave}>
+    <Button iconLeft='I074' disabled={disabled || isSaving} onClick={onSave}>
       {isSaving ? 'Adding…' : 'Add override'}
     </Button>
   )
@@ -311,7 +311,7 @@ export function PolicyDetail({
           />
         )}
         {canRemove && (
-          <Button variant='destructive' onClick={() => setConfirmingRemove(true)}>
+          <Button iconLeft='I105' variant='destructive' onClick={() => setConfirmingRemove(true)}>
             Remove override
           </Button>
         )}
@@ -392,6 +392,7 @@ export function PolicyDetail({
                 />
                 <ActionRow>
                   <Button
+                    iconLeft='I105'
                     disabled={draft.piiStages[activeStage].entityTypes.length === 0}
                     onClick={() =>
                       // Clearing entity types leaves custom patterns, so the stage may stay on.

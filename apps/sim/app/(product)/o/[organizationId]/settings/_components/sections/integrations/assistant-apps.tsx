@@ -182,6 +182,7 @@ function AccountActions({
     <>
       {permissionAccounts.map((account) => (
         <Button
+          iconLeft='I050'
           key={account.credentialId}
           href={surfaceHref(
             surface,

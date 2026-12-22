@@ -8,6 +8,14 @@
   inline-size: var(--size-menu);
   max-inline-size: 100%;
 }
+/* What moves through an open record, such as a file's pages: whole at the line's start, so the actions
+ * take the next line before a label is cut. */
+.start {
+  composes: row from "../button/button-row.shared.module.css";
+  flex: none;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+}
 /* Toward the end, moving to a new line rather than shrinking a control's label (L463). */
 .actions {
   composes: row from "../button/button-row.shared.module.css";

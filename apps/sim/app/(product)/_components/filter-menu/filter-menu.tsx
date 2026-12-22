@@ -93,6 +93,7 @@ export function FilterMenu({ label, filters }: FilterMenuProps) {
   return (
     <Menu
       label={label}
+      icon='filter'
       triggerSize='default'
       triggerText={summary(active)}
       align='end'

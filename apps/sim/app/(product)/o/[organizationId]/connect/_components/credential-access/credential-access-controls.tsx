@@ -37,6 +37,7 @@ export function CredentialAccessControls({
     <div className={styles.tools}>
       <Menu
         label='Role filter'
+        icon='filter'
         triggerSize='default'
         value={view.accessRole}
         options={[

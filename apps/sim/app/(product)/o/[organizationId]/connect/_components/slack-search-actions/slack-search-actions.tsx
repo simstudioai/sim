@@ -19,22 +19,33 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
   if (handoff.stage === 'elsewhere')
     return (
       <div className={styles.handoff}>
-        <Button href={handoff.finishHref}>Finish Slack setup</Button>
+        <Button iconLeft='I030' href={handoff.finishHref}>
+          Finish Slack setup
+        </Button>
       </div>
     )
   return (
     <div className={styles.handoff}>
       {!handoff.retried &&
         (handoff.ready ? (
-          <Button variant='primary' disabled={handoff.retrying} onClick={handoff.retry}>
+          <Button
+            iconLeft='I055'
+            variant='primary'
+            disabled={handoff.retrying}
+            onClick={handoff.retry}
+          >
             Retry question in Slack
           </Button>
         ) : (
-          <Button disabled={handoff.checking} onClick={handoff.check}>
+          <Button iconLeft='I072' disabled={handoff.checking} onClick={handoff.check}>
             Check connection
           </Button>
         ))}
-      <Button variant={handoff.retried ? 'primary' : 'outline'} href={handoff.slackUrl}>
+      <Button
+        iconLeft='I030'
+        variant={handoff.retried ? 'primary' : 'outline'}
+        href={handoff.slackUrl}
+      >
         Return to Slack
       </Button>
       {handoff.retryError && (

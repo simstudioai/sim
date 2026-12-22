@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
-import { Button } from '@sim/emcn/button'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
-import { Menu, type MenuAction } from '@sim/emcn/menu'
+import { Menu } from '@sim/emcn/menu'
 import { SidePanel } from '@sim/emcn/side-panel'
 import { getErrorMessage } from '@sim/utils/errors'
 import { notFound, useRouter } from 'next/navigation'
@@ -32,6 +31,7 @@ import { useSaveConflict } from '@/app/(product)/_components/workspace/files/fil
 import { ShareModal } from '@/app/(product)/_components/workspace/files/share-modal/share-modal'
 import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
+  RecordButton,
   useEmbeddedWorkspacePage,
   WorkspaceEmpty,
   WorkspaceRecordPage,
@@ -85,11 +85,11 @@ function offersModes(file: WorkspaceFileRecord) {
 }
 
 /**
- * A workspace file opened from Files (docs/platform-brief.md L635–639): its trail, its one control
- * bar, then the viewer or editor filling the pane and scrolling itself, with Access (who its share
- * reaches) docked beside it as a side panel. The bar holds the file's own controls on the left and,
- * on the right, who is here, how the file is shown, what its editor offers, then its actions up to
- * Invite. A chat panel tab shows the same without Access.
+ * A workspace file opened from Files (docs/platform-brief.md L635–639): its trail with the commands
+ * on the file itself, its one control bar, then the viewer or editor filling the pane and scrolling
+ * itself, with Access (who its share reaches) docked beside it as a side panel. The bar is about what
+ * is open: how it is shown and its own controls on the left and, on the right, who is here, what its
+ * editor offers, Download and Access. A chat panel tab shows the same without Access.
  */
 export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   const router = useRouter()
@@ -167,7 +167,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   }, [save])
 
   const fileName = file?.name ?? 'file'
-  const { onSaveConflictChange, draftActions, discardDialog } = useSaveConflict(fileId, fileName)
+  const { onSaveConflictChange, draftControls, discardDialog } = useSaveConflict(fileId, fileName)
   const handleSaveStatusChange = useCallback(
     (status: SaveStatus, retry?: () => Promise<void>) => {
       setSaveStatus(status)
@@ -227,40 +227,11 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
     />
   )
 
-  const fileActions: MenuAction[] = [
-    ...(access.canEdit
-      ? [
-          {
-            id: 'rename',
-            label: 'Rename',
-            icon: 'I036' as const,
-            onSelect: () => setDialog('rename'),
-          },
-        ]
-      : []),
-    {
-      id: 'copy-link',
-      label: 'Copy link',
-      icon: 'I006',
-      onSelect: () =>
-        void copy(fileAbsoluteHref(workspaceId, fileId)).then((copied) =>
-          copied ? toast.success('Copied link to clipboard') : toast.error('Failed to copy')
-        ),
-    },
-    ...draftActions,
-    ...(access.canEdit
-      ? [
-          {
-            id: 'delete',
-            label: 'Delete',
-            icon: 'trash' as const,
-            destructive: true,
-            separatorBefore: draftActions.length === 0,
-            onSelect: () => setDialog('delete'),
-          },
-        ]
-      : []),
-  ]
+  const copyLink = async () => {
+    const copied = await copy(fileAbsoluteHref(workspaceId, fileId))
+    if (copied) toast.success('Copied link to clipboard')
+    else toast.error('Failed to copy')
+  }
 
   const trail = (
     <Breadcrumbs
@@ -296,33 +267,60 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
       <FileControlsProvider>
         <WorkspaceRecordPage
           trail={trail}
-          controls={
-            <FileControlBar>
-              <FileDocAvatars />
-              {file && offersModes(file) && (
-                <Menu
-                  label='View'
-                  triggerSize='default'
-                  options={[
-                    { value: 'editor', label: access.canEdit ? 'Edit' : 'Source' },
-                    { value: 'split', label: 'Split' },
-                    { value: 'preview', label: 'Preview' },
-                  ]}
-                  value={previewMode}
-                  onValueChange={(mode) => setChosenMode(mode as PreviewMode)}
+          actions={
+            <>
+              <RecordButton label='Copy link' icon='I006' onClick={() => void copyLink()} />
+              {access.canEdit && (
+                <RecordButton label='Rename' icon='I036' onClick={() => setDialog('rename')} />
+              )}
+              {canShare && (
+                <RecordButton label='Invite' icon='invite' onClick={() => setDialog('share')} />
+              )}
+              {access.canEdit && (
+                <RecordButton
+                  label='Delete'
+                  icon='trash'
+                  destructive
+                  onClick={() => setDialog('delete')}
                 />
               )}
+            </>
+          }
+          controls={
+            <FileControlBar
+              view={
+                file &&
+                offersModes(file) && (
+                  <Menu
+                    label='View'
+                    triggerSize='default'
+                    options={[
+                      {
+                        value: 'editor',
+                        label: access.canEdit ? 'Edit' : 'Source',
+                        icon: access.canEdit ? 'I036' : 'code',
+                      },
+                      { value: 'split', label: 'Split', icon: 'columns' },
+                      { value: 'preview', label: 'Preview', icon: 'eye' },
+                    ]}
+                    value={previewMode}
+                    onValueChange={(mode) => setChosenMode(mode as PreviewMode)}
+                  />
+                )
+              }
+            >
+              <FileDocAvatars />
+              {draftControls}
               <FileControlsSlot side='end' />
-              <Menu label='File options' icon='I108' triggerSize='default' actions={fileActions} />
+              <RecordButton label='Download' icon='I049' onClick={() => void download()} />
               {!embedded && (
-                <Button selected={accessOpen} onClick={() => setAccessOpen(!accessOpen)}>
-                  Access
-                </Button>
+                <RecordButton
+                  label='Access'
+                  icon='I133'
+                  selected={accessOpen}
+                  onClick={() => setAccessOpen(!accessOpen)}
+                />
               )}
-              <Button iconLeft='I049' onClick={() => void download()}>
-                Download
-              </Button>
-              {canShare && <Button onClick={() => setDialog('share')}>Invite</Button>}
             </FileControlBar>
           }
           layout='canvas'

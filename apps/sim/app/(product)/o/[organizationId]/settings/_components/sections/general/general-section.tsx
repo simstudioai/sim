@@ -75,7 +75,9 @@ export default function GeneralSection({ organization, query, fixture }: Setting
           label='Privacy settings'
           description='Control what Sim collects about how you use it'
         >
-          <Button href={generalHref(organization, query, 'privacy')}>Manage</Button>
+          <Button iconLeft='I030' href={generalHref(organization, query, 'privacy')}>
+            Manage
+          </Button>
         </SettingsRow>
       </SettingsSection>
       {!organization.navFlags.anonymous && (

@@ -11,7 +11,7 @@ interface MemberSecretsProps {
 export function MemberSecrets({ source, editorHref }: MemberSecretsProps) {
   if (source.mode === 'member')
     return (
-      <Button width='full' href={editorHref}>
+      <Button iconLeft='I030' width='full' href={editorHref}>
         Manage secrets
       </Button>
     )

@@ -332,7 +332,10 @@ export function SecretRows({
   const actions = (
     <>
       {closedScopes.length > 0 && (
-        <Button onClick={() => setAdding((current) => new Set([...current, ...closedScopes]))}>
+        <Button
+          iconLeft='I074'
+          onClick={() => setAdding((current) => new Set([...current, ...closedScopes]))}
+        >
           Add secret
         </Button>
       )}

@@ -105,7 +105,13 @@ export default function SimChatSection() {
   const [deleting, setDeleting] = useState<CopilotKey | null>(null)
   return (
     <SectionStack>
-      <SettingsPageHeader actions={<Button onClick={() => setCreating(true)}>Create key</Button>} />
+      <SettingsPageHeader
+        actions={
+          <Button iconLeft='I074' onClick={() => setCreating(true)}>
+            Create key
+          </Button>
+        }
+      />
       <SettingsRead query={keys} failureMessage='Failed to load Sim Chat keys'>
         {(data) => (
           <>
@@ -118,7 +124,7 @@ export default function SimChatSection() {
                   title={key.name ?? 'Unnamed key'}
                   detail={keyDescription(key)}
                   actions={
-                    <Button variant='destructive' onClick={() => setDeleting(key)}>
+                    <Button iconLeft='trash' variant='destructive' onClick={() => setDeleting(key)}>
                       Delete
                     </Button>
                   }

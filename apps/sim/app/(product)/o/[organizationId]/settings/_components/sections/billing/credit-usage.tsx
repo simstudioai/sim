@@ -28,7 +28,9 @@ export function CreditUsageGlance() {
   return (
     <SettingsSection title={TITLE}>
       <SettingsRow label={summary.total} description='Last 30 days'>
-        <Button href={summary.href}>View usage logs</Button>
+        <Button iconLeft='I030' href={summary.href}>
+          View usage logs
+        </Button>
       </SettingsRow>
     </SettingsSection>
   )

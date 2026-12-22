@@ -42,7 +42,7 @@ function VerifyDomainButton({ organizationId, domain }: VerifyDomainButtonProps)
   }
 
   return (
-    <Button disabled={verifyDomain.isPending} onClick={() => void verify()}>
+    <Button iconLeft='I072' disabled={verifyDomain.isPending} onClick={() => void verify()}>
       {verifyDomain.isPending ? 'Checking…' : 'Verify'}
     </Button>
   )
@@ -81,7 +81,7 @@ export function DomainsPanel({ organizationId }: { organizationId: string }) {
   return (
     <SectionStack>
       <SettingsHeaderActions>
-        <Button disabled={!canAdd} onClick={() => formRef.current?.requestSubmit()}>
+        <Button iconLeft='I074' disabled={!canAdd} onClick={() => formRef.current?.requestSubmit()}>
           {addDomain.isPending ? 'Adding…' : 'Add domain'}
         </Button>
       </SettingsHeaderActions>
@@ -116,6 +116,7 @@ export function DomainsPanel({ organizationId }: { organizationId: string }) {
                             <VerifyDomainButton organizationId={organizationId} domain={domain} />
                           )}
                           <Button
+                            iconLeft='I105'
                             variant='destructive'
                             onClick={() => setPendingRemovalId(domain.id)}
                           >

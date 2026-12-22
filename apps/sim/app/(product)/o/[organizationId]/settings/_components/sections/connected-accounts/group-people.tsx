@@ -46,6 +46,7 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
     <SectionStack>
       <SettingsHeaderActions>
         <Button
+          iconLeft='invite'
           onClick={() => {
             setRecipients([])
             setInvite(true)
@@ -90,17 +91,27 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
                       intent={CREDENTIAL_GROUP_PERSON_STATUSES[person.status].intent}
                     />
                     {person.status === 'revoked' ? (
-                      <Button onClick={() => void actions.reinvite(person.email.toLowerCase())}>
+                      <Button
+                        iconLeft='I065'
+                        onClick={() => void actions.reinvite(person.email.toLowerCase())}
+                      >
                         Re-invite
                       </Button>
                     ) : (
                       <>
                         {person.remindable && (
-                          <Button onClick={() => void actions.resend(person.id, person.emailed)}>
+                          <Button
+                            iconLeft='I065'
+                            onClick={() => void actions.resend(person.id, person.emailed)}
+                          >
                             {person.emailed ? 'Send reminder' : 'Send email'}
                           </Button>
                         )}
-                        <Button variant='destructive' onClick={() => setRevoking(person)}>
+                        <Button
+                          iconLeft='I105'
+                          variant='destructive'
+                          onClick={() => setRevoking(person)}
+                        >
                           Revoke
                         </Button>
                       </>

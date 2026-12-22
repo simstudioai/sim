@@ -1,10 +1,11 @@
 'use client'
 
-import { memo, useEffect } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { PreviewEmpty } from '@/components/file-viewer/preview-shared'
+import { bindHorizontalWheel } from '@/components/file-viewer/preview-wheel'
 import styles from '@/components/file-viewer/sheet-grid.module.css'
 import type { SheetGridData } from '@/components/file-viewer/sheet-grid-data'
-import { useHorizontalWheelScroll } from '@/components/file-viewer/use-horizontal-wheel-scroll'
+import { useFadingEdges } from '@/components/file-viewer/use-fading-edges'
 import { toast } from '@/lib/toast/sink'
 
 interface SheetGridProps {
@@ -63,7 +64,10 @@ const SheetGrid = memo(function SheetGrid({ data: { columns, rows } }: SheetGrid
 
 /** The tabular preview shared by spreadsheets and CSV files, or the empty state of one without values. */
 export function SheetGridPreview({ data, notice }: SheetGridPreviewProps) {
-  const scrollRef = useHorizontalWheelScroll()
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null)
+  useFadingEdges(frame)
+  /** A mouse wheel with Shift reaches the columns past the edge. */
+  useEffect(() => (frame ? bindHorizontalWheel(frame) : undefined), [frame])
   useEffect(() => {
     if (!notice) return
     const id = toast.warning(notice, {
@@ -74,7 +78,7 @@ export function SheetGridPreview({ data, notice }: SheetGridPreviewProps) {
   }, [notice])
   if (data.rows.length === 0) return <PreviewEmpty title='No data to display' />
   return (
-    <div ref={scrollRef} className={styles.frame}>
+    <div ref={setFrame} data-sticky-head='' className={styles.frame}>
       <SheetGrid data={data} />
     </div>
   )

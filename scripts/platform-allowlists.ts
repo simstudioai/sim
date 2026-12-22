@@ -400,6 +400,7 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/mothership/chat/live-message-id',
       'lib/mothership/chat/selection-clipboard',
       'components/find-bar/use-find-shortcut',
+      'components/find-bar/use-text-find',
       'lib/mothership/chat/agent-group',
       'lib/mothership/chat/lane-activity',
       'lib/mothership/chat/tool-activity-labels',

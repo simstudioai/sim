@@ -470,6 +470,19 @@ export function TableList({ workspaceId }: TableListProps) {
     const pinned = pinnedTables.has(table.id)
     return [
       pinAction(pinned, () => togglePin('table', table.id, pinned)),
+      openInNewTabAction(tableHref(table.id)),
+      copyIdAction(table.id),
+      ...(canExportTable
+        ? [
+            {
+              id: 'export',
+              label: 'Export CSV',
+              icon: 'I049' as const,
+              disabled: table.rowCount === 0,
+              onSelect: () => void exportCsv(table.id),
+            },
+          ]
+        : []),
       {
         id: 'rename',
         label: 'Rename',
@@ -491,19 +504,6 @@ export function TableList({ workspaceId }: TableListProps) {
             },
           ]
         : []),
-      ...(canExportTable
-        ? [
-            {
-              id: 'export',
-              label: 'Export CSV',
-              icon: 'I049' as const,
-              disabled: table.rowCount === 0,
-              onSelect: () => void exportCsv(table.id),
-            },
-          ]
-        : []),
-      copyIdAction(table.id),
-      openInNewTabAction(tableHref(table.id)),
       {
         id: 'delete',
         label: 'Delete',
@@ -522,6 +522,8 @@ export function TableList({ workspaceId }: TableListProps) {
     const pinned = pinnedFolders.has(folder.id)
     return [
       pinAction(pinned, () => togglePin('folder', folder.id, pinned)),
+      ...(inList ? [openInNewTabAction(hrefFor(folder.id))] : []),
+      copyIdAction(folder.id),
       ...(canEdit
         ? [
             {
@@ -552,8 +554,6 @@ export function TableList({ workspaceId }: TableListProps) {
               : []),
           ]
         : []),
-      copyIdAction(folder.id),
-      ...(inList ? [openInNewTabAction(hrefFor(folder.id))] : []),
       ...(canEdit
         ? [
             {
@@ -675,7 +675,11 @@ export function TableList({ workspaceId }: TableListProps) {
   )
   const controls = (
     <>
-      {filtered && <Button onClick={clearFilters}>Clear filters</Button>}
+      {filtered && (
+        <Button iconLeft='I105' onClick={clearFilters}>
+          Clear filters
+        </Button>
+      )}
       <FilterMenu
         label='Filter tables'
         filters={[
@@ -711,12 +715,20 @@ export function TableList({ workspaceId }: TableListProps) {
         />
       )}
       {canEdit && (
-        <Button disabled={createFolder.isPending} onClick={() => void handleCreateFolder()}>
+        <Button
+          iconLeft='I100'
+          disabled={createFolder.isPending}
+          onClick={() => void handleCreateFolder()}
+        >
           New folder
         </Button>
       )}
       {canCreateTable && (
-        <Button disabled={createTable.isPending} onClick={() => void handleCreateTable()}>
+        <Button
+          iconLeft='I074'
+          disabled={createTable.isPending}
+          onClick={() => void handleCreateTable()}
+        >
           New table
         </Button>
       )}

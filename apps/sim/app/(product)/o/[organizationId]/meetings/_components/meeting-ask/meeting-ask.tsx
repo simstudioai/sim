@@ -59,7 +59,13 @@ function AskConversation({
           placeholders={PLACEHOLDERS}
           prompts={
             ask.catchUp && (
-              <Button variant='outline' shape='round' disabled={ask.running} onClick={ask.catchUp}>
+              <Button
+                iconLeft='sparkles'
+                variant='outline'
+                shape='round'
+                disabled={ask.running}
+                onClick={ask.catchUp}
+              >
                 Catch me up
               </Button>
             )

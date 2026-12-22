@@ -4,7 +4,7 @@
   flex: 1;
   min-block-size: 0;
   padding-block: var(--gap-block);
-  padding-inline: var(--file-gutter, var(--padding-page-inline));
+  padding-inline: var(--file-inset, var(--padding-page-inline));
 }
 .message > * {
   max-inline-size: var(--size-dialog);

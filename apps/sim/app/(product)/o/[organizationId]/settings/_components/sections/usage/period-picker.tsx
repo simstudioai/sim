@@ -40,6 +40,7 @@ export function PeriodPicker({
       <span ref={menu} className={styles.periodMenu}>
         <Menu
           label='Period'
+          icon='calendar'
           options={options}
           value={choosingRange ? customValue : value}
           onValueChange={(next) => {

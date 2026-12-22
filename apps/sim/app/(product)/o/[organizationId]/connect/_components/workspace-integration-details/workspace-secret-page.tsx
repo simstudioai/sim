@@ -53,7 +53,7 @@ export function WorkspaceSecretPage({
         <EmptyState
           title='This secret no longer exists.'
           action={
-            <Button width='full' href={credentialsHref}>
+            <Button iconLeft='I030' width='full' href={credentialsHref}>
               View credentials
             </Button>
           }

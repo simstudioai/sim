@@ -185,7 +185,7 @@ function RetentionPolicies({ data, workspaces, onOpen, onCreate }: RetentionPoli
   return (
     <>
       <SettingsHeaderActions>
-        <Button disabled={!hasFreeWorkspace} onClick={onCreate}>
+        <Button iconLeft='I074' disabled={!hasFreeWorkspace} onClick={onCreate}>
           Add override
         </Button>
       </SettingsHeaderActions>

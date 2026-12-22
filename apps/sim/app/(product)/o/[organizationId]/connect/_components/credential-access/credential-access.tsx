@@ -191,6 +191,7 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                       }))}
                     />
                     <Button
+                      iconLeft='I105'
                       variant='destructive'
                       disabled={!proposed(selectedKeys, null)}
                       disabledReason='Keep at least one directly assigned admin with access'

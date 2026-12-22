@@ -185,13 +185,13 @@ function invitationMenu(
   return (): readonly MenuAction[] => [
     ...(canManage
       ? [
+          copyEmail(copy, row.email),
           {
             id: 'resend',
             label: 'Resend invite',
             icon: 'I065' as const,
             onSelect: () => void actions.resendInvitation(row.id),
           },
-          copyEmail(copy, row.email),
           {
             id: 'revoke',
             label: 'Revoke invite',

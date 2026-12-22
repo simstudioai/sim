@@ -99,7 +99,9 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
       <SettingsPageHeader
         actions={
           canRequestProvider && (
-            <Button href={getAccessCatalogHref(requestScope, 'provider')}>Request provider</Button>
+            <Button iconLeft='lock' href={getAccessCatalogHref(requestScope, 'provider')}>
+              Request provider
+            </Button>
           )
         }
       />

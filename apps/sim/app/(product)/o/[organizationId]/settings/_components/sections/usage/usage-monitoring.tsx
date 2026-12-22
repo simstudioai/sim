@@ -91,7 +91,9 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
           onBack={() => void setState({ workspace: null, expanded: null })}
         >
           {(hosted || features.auditLogs) && (
-            <Button href={view.auditLogsHref(workspace)}>Open logs</Button>
+            <Button iconLeft='I030' href={view.auditLogsHref(workspace)}>
+              Open logs
+            </Button>
           )}
         </DetailHeader>
         <UsageCredits label={periodLabel} overview={workspaceOverview} />
@@ -121,7 +123,7 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
           dimension='model'
           list={{ ...models, data: topRows(models.data) }}
           control={
-            <Button size='sm' onClick={() => view.selectTab('model')}>
+            <Button iconLeft='I030' size='sm' onClick={() => view.selectTab('model')}>
               View all
             </Button>
           }
@@ -131,7 +133,7 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
           dimension='member'
           list={{ ...overview, data: overview.data?.members }}
           control={
-            <Button size='sm' onClick={() => view.selectTab('member')}>
+            <Button iconLeft='I030' size='sm' onClick={() => view.selectTab('member')}>
               View all
             </Button>
           }
@@ -192,12 +194,15 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
                 <PageOverflow>
                   <ActionRow>
                     {canSetDefaultLimit && (
-                      <Button onClick={() => setDefaultLimitOpen(true)}>
+                      <Button iconLeft='I138' onClick={() => setDefaultLimitOpen(true)}>
                         Default member limit
                       </Button>
                     )}
-                    <Button href={view.eventsHref}>All events</Button>
+                    <Button iconLeft='I030' href={view.eventsHref}>
+                      All events
+                    </Button>
                     <Button
+                      iconLeft='I049'
                       disabled={exporting}
                       onClick={async () => {
                         setExporting(true)

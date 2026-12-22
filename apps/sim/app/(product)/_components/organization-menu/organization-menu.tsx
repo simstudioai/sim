@@ -83,6 +83,7 @@ export function OrganizationMenu({
               actions={
                 actions?.canInvite && (
                   <Button
+                    iconLeft='invite'
                     variant='outline'
                     onClick={() => {
                       setOpen(false)

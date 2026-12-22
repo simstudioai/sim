@@ -87,7 +87,7 @@ export function LiveIntegrationDetails({
           <EmptyState
             title='This account is no longer connected.'
             action={
-              <Button width='full' href={integrationHref}>
+              <Button iconLeft='I030' width='full' href={integrationHref}>
                 View integration
               </Button>
             }
@@ -107,7 +107,7 @@ export function LiveIntegrationDetails({
   const [only] = methods
   const connect =
     methods.length === 1 && only ? (
-      <Button disabled={pending} onClick={only.onSelect}>
+      <Button iconLeft='link' disabled={pending} onClick={only.onSelect}>
         {only.oauth ? 'Connect' : only.label}
       </Button>
     ) : methods.length > 1 ? (
@@ -115,7 +115,8 @@ export function LiveIntegrationDetails({
         label='Connect'
         triggerSize='default'
         triggerVariant='outline'
-        icon={null}
+        icon='link'
+        triggerText='Connect'
         disabled={pending}
         actions={methods.map((method) => ({
           id: method.id,
@@ -125,6 +126,7 @@ export function LiveIntegrationDetails({
       />
     ) : (
       <Button
+        iconLeft='link'
         disabled
         disabledReason={unavailableReason ?? emptyNotice ?? 'Nothing here can be connected'}
       >

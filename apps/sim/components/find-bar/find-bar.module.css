@@ -1,32 +1,33 @@
-/* The find surface; its consumer places it over the content it searches. */
+/* Registry tokens (packages/emcn/src/styles/system.css). The find surface, set as every popup is; its
+ * consumer places it over the content it searches. */
 .bar {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
   max-inline-size: 100%;
-  padding: var(--ui-popup-padding);
-  border: var(--spacing-stroke-default) solid var(--ui-border);
-  border-radius: var(--radius-menu-shared);
-  color: var(--ui-ink);
+  padding: var(--padding-popup);
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-popup);
+  color: var(--color-text);
 }
 .bar[data-replace] {
-  inline-size: min(var(--container-440), 100%);
+  inline-size: min(var(--width-xl), 100%);
 }
 .row {
   display: flex;
   align-items: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
 .field {
   display: flex;
-  flex: 1 1 var(--container-208);
-  min-inline-size: var(--spacing-128);
+  flex: 1 1 var(--width-lg);
+  min-inline-size: var(--width-sm);
 }
 .tally {
   flex: none;
-  min-inline-size: var(--spacing-64);
-  padding-inline: var(--spacing-4);
-  color: var(--ui-secondary);
+  min-inline-size: var(--width-xs);
+  padding-inline: var(--gap-item);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
   text-align: end;
   white-space: nowrap;
@@ -34,5 +35,5 @@
 /* Holds the find row's replace toggle width, so both fields share a start edge. */
 .indent {
   flex: none;
-  inline-size: var(--spacing-24);
+  inline-size: var(--size-control-sm);
 }

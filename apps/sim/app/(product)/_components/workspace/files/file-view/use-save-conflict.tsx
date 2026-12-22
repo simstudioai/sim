@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
-import type { MenuAction } from '@sim/emcn/menu'
+import { Button } from '@sim/emcn/button'
 import type { SaveConflict } from '@/components/file-viewer/types'
 import { toast } from '@/lib/toast/sink'
 
 /**
  * A draft held back because its file changed elsewhere: one notification carries both ways out, and
- * nothing shows in the page. Dismissing it changes neither the draft nor the pause: the file's menu
+ * nothing shows in the document. Dismissing it changes neither the draft nor the pause: the file's bar
  * offers the same two actions while the conflict lasts, and saving by hand raises the notice again.
  */
 export function useSaveConflict(fileId: string, fileName: string) {
@@ -31,24 +31,16 @@ export function useSaveConflict(fileId: string, fileName: string) {
     return () => toast.dismiss(notice)
   }, [conflict, confirming, fileId, fileName])
 
-  const draftActions: MenuAction[] = conflict
-    ? [
-        {
-          id: 'download-draft',
-          label: 'Download draft',
-          icon: 'I049',
-          onSelect: conflict.downloadDraft,
-        },
-        {
-          id: 'discard-draft',
-          label: 'Discard draft',
-          icon: 'I105',
-          destructive: true,
-          separatorBefore: true,
-          onSelect: () => setConfirming(true),
-        },
-      ]
-    : []
+  const draftControls = conflict && (
+    <>
+      <Button iconLeft='I049' onClick={conflict.downloadDraft}>
+        Download draft
+      </Button>
+      <Button iconLeft='I105' variant='destructive' onClick={() => setConfirming(true)}>
+        Discard draft
+      </Button>
+    </>
+  )
 
   const discardDialog = (
     <AlertDialog
@@ -62,5 +54,5 @@ export function useSaveConflict(fileId: string, fileName: string) {
     />
   )
 
-  return { onSaveConflictChange, draftActions, discardDialog }
+  return { onSaveConflictChange, draftControls, discardDialog }
 }

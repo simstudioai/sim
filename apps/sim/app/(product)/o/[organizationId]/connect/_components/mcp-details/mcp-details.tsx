@@ -143,8 +143,11 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
         actions={
           manageable ? (
             <>
-              <Button onClick={() => setEditing(true)}>Edit</Button>
+              <Button iconLeft='I036' onClick={() => setEditing(true)}>
+                Edit
+              </Button>
               <Button
+                iconLeft='I065'
                 disabled={refreshState.disabled}
                 onClick={() =>
                   void refresh
@@ -159,11 +162,12 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
                 {refreshState.label}
               </Button>
               {needsAuthorization && (
-                <Button onClick={() => void startOauthForServer(server.id)}>
+                <Button iconLeft='I030' onClick={() => void startOauthForServer(server.id)}>
                   {connectingServers.has(server.id) ? 'Reopen authorization' : 'Authorize'}
                 </Button>
               )}
               <Button
+                iconLeft='trash'
                 variant='destructive'
                 disabled={remove.isPending}
                 onClick={() => setDeleting(true)}
@@ -314,6 +318,7 @@ export function HostedMcpDetails({
         detail={server.description}
         actions={
           <Button
+            iconLeft='link'
             disabled={!canEdit}
             disabledReason='You need write access to this workspace to connect a server'
             onClick={() => setConnecting(true)}

@@ -111,6 +111,7 @@ function SandboxStatus({
         <StatusTag label={status.label} intent={status.intent} live />
         {failed && onRetry && (
           <Button
+            iconLeft='I055'
             disabled={retrying || retryDisabled}
             disabledReason={retryDisabled ? 'Save or discard changes before retrying' : undefined}
             onClick={onRetry}
@@ -246,6 +247,7 @@ export function SandboxEditor({
                 onDiscard={discard}
               />
               <Button
+                iconLeft='trash'
                 variant='destructive'
                 disabled={deleteSandbox.isPending}
                 onClick={() => setConfirmingDelete(true)}
@@ -254,7 +256,11 @@ export function SandboxEditor({
               </Button>
             </>
           ) : (
-            <Button disabled={saving || draft.name.trim().length === 0} onClick={() => void save()}>
+            <Button
+              iconLeft='I074'
+              disabled={saving || draft.name.trim().length === 0}
+              onClick={() => void save()}
+            >
               {saving ? 'Creating…' : 'Create sandbox'}
             </Button>
           ))}

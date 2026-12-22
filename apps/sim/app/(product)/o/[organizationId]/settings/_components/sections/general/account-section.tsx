@@ -73,22 +73,31 @@ export function AccountSettingsRows({
         label={VIEWS['authorized-apps'].title}
         description={VIEWS['authorized-apps'].description}
       >
-        <Button href={authorizedAppsHref}>Manage</Button>
+        <Button iconLeft='I030' href={authorizedAppsHref}>
+          Manage
+        </Button>
       </SettingsRow>
       <SettingsRow
         label={VIEWS['organization-accounts'].title}
         description={VIEWS['organization-accounts'].description}
       >
-        <Button href={organizationAccountsHref}>Manage</Button>
+        <Button iconLeft='I030' href={organizationAccountsHref}>
+          Manage
+        </Button>
       </SettingsRow>
       <TwoFactorRow organizationId={organizationId} unavailable={actionsUnavailable} />
       <SettingsRow label='Reset password' description='Email yourself a password reset link'>
-        <Button disabled={!email || actionsUnavailable} onClick={() => setDialog('reset')}>
+        <Button
+          iconLeft='I137'
+          disabled={!email || actionsUnavailable}
+          onClick={() => setDialog('reset')}
+        >
           Reset password
         </Button>
       </SettingsRow>
       <SettingsRow label='Sign out' description='End your session on this device'>
         <Button
+          iconLeft='I132'
           disabled={actionsUnavailable || signingOut}
           onClick={() => {
             setSigningOut(true)
@@ -108,6 +117,7 @@ export function AccountSettingsRows({
         description='Permanently delete your account and everything it owns'
       >
         <Button
+          iconLeft='trash'
           variant='destructive'
           disabled={!email || actionsUnavailable}
           onClick={() => setDialog('delete')}

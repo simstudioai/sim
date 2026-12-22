@@ -130,6 +130,7 @@ export function CredentialMembers({
                 />
                 {isViewer ? (
                   <Button
+                    iconLeft='I132'
                     variant='destructive'
                     size='sm'
                     disabled={actionDisabled}
@@ -144,6 +145,7 @@ export function CredentialMembers({
                 ) : (
                   isAdmin && (
                     <Button
+                      iconLeft='I105'
                       size='sm'
                       disabled={actionDisabled}
                       disabledReason={lockReason ?? undefined}

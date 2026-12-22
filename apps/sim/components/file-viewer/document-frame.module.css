@@ -1,12 +1,45 @@
-/* Registry tokens (packages/emcn/src/styles/system.css). A document of pages or slides: they sit on
- * the page itself, `--gap-section` apart, in the file's one scroller. */
+/* Registry tokens (packages/emcn/src/styles/system.css). A document of pages or slides: sheets of
+ * paper on the page itself, `--gap-section` apart, in the file's one scroller. */
 .frame {
+  /* How wide a page is drawn, in pixels: what `useDocumentZoom` sets, one to one until it has measured. */
+  --document-width: 1;
   position: relative;
-  container-type: inline-size;
   flex: 1;
   min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  /* A page's height follows its width, so a scrollbar that took room as it came would come and go. */
+  scrollbar-gutter: stable;
   padding-block: var(--gap-block) var(--padding-page-block);
   padding-inline: var(--file-gutter, var(--padding-page-inline));
+}
+/* As wide as the widest page, so a zoomed one scrolls from its first edge. */
+.pages {
+  display: grid;
+  justify-items: center;
+  gap: var(--gap-section);
+  inline-size: max-content;
+  min-inline-size: 100%;
+}
+/* A sheet's edge, a card's: its corner and its line hold their size at every zoom. */
+.page {
+  position: relative;
+  overflow: clip;
+  border-radius: var(--radius-popup);
+  box-shadow: var(--shadow-outline);
+  scroll-margin-block-start: var(--gap-block);
+}
+/* What is on it, laid out at the size it was made and scaled to the document's width. */
+.sheet {
+  /* Its own width, in pixels, set on each. */
+  --page-width: 1;
+  zoom: calc(var(--document-width) / var(--page-width));
+}
+/* Find's matches, tinted as light is: paper stays white in either theme, and a PDF's own drawing shows
+ * through its text. The active one is the stronger. */
+.sheet ::highlight(document-find) {
+  background-color: color-mix(in srgb, var(--color-warning) 15%, transparent);
+}
+.sheet ::highlight(document-find-active) {
+  background-color: color-mix(in srgb, var(--color-warning) 35%, transparent);
 }

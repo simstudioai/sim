@@ -134,6 +134,7 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
                 (connectorAllowed &&
                   (access.admin || (typeMeta.appInstallation && access.members)))) && (
                 <Button
+                  iconLeft='I074'
                   disabled={
                     pending || (typeMeta.slackApp && (accounts.isPending || accounts.isError))
                   }
@@ -154,6 +155,7 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
               >
                 <span>
                   <Button
+                    iconLeft='I030'
                     disabled={pending || (!access.admin && !access.members)}
                     onClick={() => router.push(sourcesHref)}
                   >
@@ -164,6 +166,7 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
             )}
             {canRemoveSlackSetup && (
               <Button
+                iconLeft='I105'
                 variant='destructive'
                 disabled={accounts.isFetching}
                 onClick={() => {
@@ -247,6 +250,7 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
         {sources.data && sources.hasNextPage && !sources.isFetchNextPageError && (
           <ActionRow>
             <Button
+              iconLeft='I102'
               disabled={sources.isFetchingNextPage}
               onClick={() => void sources.fetchNextPage()}
             >
