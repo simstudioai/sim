@@ -185,9 +185,11 @@ describe('maskPIIBatchViaHttp', () => {
 
   describe('through the real mask-batch route', () => {
     let presidioTexts: string[][]
+    let presidioPriorities: unknown[]
 
     beforeEach(() => {
       presidioTexts = []
+      presidioPriorities = []
       hybridAuthMockFns.mockCheckInternalAuth.mockResolvedValue({ success: true })
       fetchMock.mockImplementation(
         async (url: string, init: { body: string; headers: Record<string, string> }) => {
@@ -197,8 +199,12 @@ describe('maskPIIBatchViaHttp', () => {
               createRouteContext({})
             )
           }
-          const { texts } = JSON.parse(init.body) as { texts: string[] }
+          const { texts, priority } = JSON.parse(init.body) as {
+            texts: string[]
+            priority?: unknown
+          }
           presidioTexts.push(texts)
+          presidioPriorities.push(priority)
           return Response.json({
             texts: texts.map((t) => t.replace('ada@example.com', '<EMAIL>')),
           })
@@ -248,6 +254,13 @@ describe('maskPIIBatchViaHttp', () => {
       expect(masked.slice(CHUNK_SIZE * CONCURRENCY).every((v, i) => v === `M(queued${i})`)).toBe(
         true
       )
+    })
+
+    it('forwards the priority to Presidio', async () => {
+      await maskPIIBatchViaHttp(['a'], [], undefined, undefined, { priority: 'background' })
+      await maskPIIBatchViaHttp(['b'], [])
+
+      expect(presidioPriorities).toEqual(['background', undefined])
     })
 
     it('sends text without a NUL to Presidio unchanged', async () => {

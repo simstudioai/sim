@@ -37,7 +37,7 @@ RUN groupadd -g 1001 pii && \
     useradd -u 1001 -g pii pii && \
     chown -R pii:pii /app
 
-COPY --chown=pii:pii apps/pii/server.py ./
+COPY --chown=pii:pii apps/pii/server.py apps/pii/pool.py apps/pii/engine.py ./
 COPY --chown=pii:pii --chmod=755 docker/pii-entrypoint.sh ./
 
 # Read-only root filesystem prep. Python skips writing __pycache__ next to

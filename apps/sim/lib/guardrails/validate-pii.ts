@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toWellFormed, truncate } from '@sim/utils/string'
+import type { PiiMaskPriority } from '@/lib/api/contracts'
 import { env, envNumber } from '@/lib/core/config/env'
 import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
@@ -384,7 +385,8 @@ async function redactBatch(
   texts: string[],
   entityTypes: string[],
   language: string,
-  patterns?: CustomPiiPattern[]
+  patterns: CustomPiiPattern[] | undefined,
+  priority: PiiMaskPriority | undefined
 ): Promise<string[] | null> {
   const entities = resolveBatchEntities(entityTypes, patterns)
 
@@ -393,6 +395,7 @@ async function redactBatch(
     language,
     ...(entities ? { entities } : {}),
     ...(patterns?.length ? { patterns } : {}),
+    ...(priority ? { priority } : {}),
   })
   if (response.status === 404) return null
   if (!response.ok) {
@@ -553,7 +556,8 @@ export async function maskPIIBatch(
   texts: string[],
   entityTypes: string[],
   language = 'en',
-  customPatterns?: CustomPiiPattern[]
+  customPatterns?: CustomPiiPattern[],
+  priority?: PiiMaskPriority
 ): Promise<string[]> {
   if (texts.length === 0) return []
 
@@ -563,7 +567,7 @@ export async function maskPIIBatch(
     const chunkTexts = indices.map((i) => texts[i])
 
     if (combinedRedactAvailable) {
-      const masked = await redactBatch(chunkTexts, entityTypes, language, customPatterns)
+      const masked = await redactBatch(chunkTexts, entityTypes, language, customPatterns, priority)
       if (masked) {
         indices.forEach((originalIndex, pos) => {
           result[originalIndex] = masked[pos]
