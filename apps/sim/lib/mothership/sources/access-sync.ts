@@ -9,7 +9,7 @@ import { describeError } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { randomInt } from '@sim/utils/random'
-import { and, asc, count, eq, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gt, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import {
   accountStanding,
@@ -211,9 +211,16 @@ export async function syncAccountAccess(accountId: string, signal?: AbortSignal)
     })
     if (refusal?.kind === 'rate_limited') {
       const nextSyncAt = new Date(Date.now() + (refusal.retryAfterMs ?? RETRY_MS))
+      await leaveUnfinished(row, { nextSyncAt })
       /** Where accounts draw on one allowance, the others would be told the same. */
-      if (sharesAllowance(provider)) await holdOffSharing(row, nextSyncAt)
-      return leaveUnfinished(row, { nextSyncAt })
+      if (sharesAllowance(provider))
+        await holdOffSharing(row, nextSyncAt).catch((holding: unknown) =>
+          logger.warn('Accounts sharing an allowance could not be held off', {
+            accountId,
+            ...describeError(holding),
+          })
+        )
+      return
     }
     const failureCount = row.failureCount + 1
     if (refusal?.kind === 'unauthorized' && failureCount >= MAX_FAILURES) return disconnect(row)
@@ -228,7 +235,9 @@ export async function syncAccountAccess(accountId: string, signal?: AbortSignal)
 
 /**
  * Holds off, until the provider may be asked again, the organization's other accounts at the same
- * provider and tenant, those no worker has now.
+ * provider and tenant, those no worker has now. One whose evidence would run out first stays due,
+ * to be paused by its own try rather than leave the organization without trust. A connection that
+ * names no tenant, as an Atlassian one, holds off all of the organization's at the provider.
  */
 async function holdOffSharing(row: SourceAccountRow, until: Date): Promise<void> {
   const [kind, providerId, tenant] = row.accountToken.split(':')
@@ -243,6 +252,10 @@ async function holdOffSharing(row: SourceAccountRow, until: Date): Promise<void>
         ne(account.id, row.id),
         eq(account.status, 'active'),
         lt(account.nextSyncAt, until),
+        or(
+          isNull(account.confirmedAt),
+          gt(account.confirmedAt, new Date(until.getTime() - EVIDENCE_LIFETIME_MS))
+        ),
         or(isNull(account.leaseExpiresAt), lt(account.leaseExpiresAt, new Date()))
       )
     )

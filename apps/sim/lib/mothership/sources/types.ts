@@ -160,11 +160,11 @@ export function keepsDocuments(provider: SourceProvider): provider is DocumentSo
   )
 }
 
-/** Whether a source's documents take their place's access, found by listing the place. */
 /** Whether a provider's connections spend allowances they share, as one workspace's or the app's. */
 export const sharesAllowance = ({ budgets }: SourceProvider) =>
   budgets.some(({ scope }) => scope !== 'account')
 
+/** Whether a source's documents take their place's access, found by listing the place. */
 export function inheritsAccess(
   provider: SourceProvider
 ): provider is DocumentSource & Required<Pick<SourceProvider, 'discover'>> {

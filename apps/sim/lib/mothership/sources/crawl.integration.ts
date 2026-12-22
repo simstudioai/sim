@@ -1862,11 +1862,16 @@ describe('provider limits', () => {
   })
 
   it('hold off the other accounts drawing on a workspace allowance a listing was refused, and no others', async () => {
-    const [ada, bob] = [await addSlack(), await addSlack()]
+    const [ada, bob, cy] = [await addSlack(), await addSlack(), await addSlack()]
     const grace = await bind(await addPerson(organizationId), 'slack', 'T2')
     const [one, two] = [await addDrive(), await addDrive()]
     slack.add({ id: 'C1', name: 'general' })
     await db.update(assistantSourceAccount).set({ nextSyncAt: new Date(0) })
+    /** Its evidence runs out before the wait does, so it is tried, and paused, on its own. */
+    await db
+      .update(assistantSourceAccount)
+      .set({ confirmedAt: new Date(Date.now() - 24 * HOUR_MS + 60_000) })
+      .where(eq(assistantSourceAccount.id, cy.accountId))
     slack.refuse = ({ url, token }) =>
       token === ada.credentialId && url.pathname.endsWith('list') ? busy() : undefined
     drive.refuse = ({ token }) => (token === one.credentialId ? busy() : undefined)
@@ -1874,7 +1879,14 @@ describe('provider limits', () => {
     const rows = await db.select().from(assistantSourceAccount)
     const isHeld = ({ accountId }: Bound) =>
       (rows.find(({ id }) => id === accountId)?.nextSyncAt.getTime() ?? 0) > Date.now() + 100_000
-    expect([ada, bob, grace, one, two].map(isHeld)).toEqual([true, true, false, true, false])
+    expect([ada, bob, cy, grace, one, two].map(isHeld)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+    ])
   })
 
   it('stop a source at its first refusal and cost it none of its attempts', async () => {
