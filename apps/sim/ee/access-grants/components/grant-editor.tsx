@@ -690,12 +690,14 @@ function GrantForm({
                     actions={
                       <>
                         <Chip
+                          aria-label={`Remove ${person.email}`}
                           onClick={() => handleRemovePerson(person)}
                           className={DESTRUCTIVE_HOVER_CLASS}
                         >
                           Remove
                         </Chip>
                         <Chip
+                          aria-label={`Change end date for ${person.email}`}
                           onClick={() => {
                             updateMember.reset()
                             setEndDateFor({ userId: person.userId, endsAt: person.endsAt })
@@ -704,7 +706,10 @@ function GrantForm({
                           Change end date
                         </Chip>
                         {grant && (
-                          <Chip onClick={() => guard.guardBack(() => onViewMember(person.userId))}>
+                          <Chip
+                            aria-label={`View access for ${person.email}`}
+                            onClick={() => guard.guardBack(() => onViewMember(person.userId))}
+                          >
                             View access
                           </Chip>
                         )}

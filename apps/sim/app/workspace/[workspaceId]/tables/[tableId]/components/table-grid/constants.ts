@@ -2,13 +2,11 @@
 export const SELECTION_TINT_BG = 'bg-[color-mix(in_srgb,var(--selection)_6%,transparent)]'
 
 /**
- * Fill marking every cell matching the active find query. Reuses the app's
- * search-highlight token (the knowledge-base search highlight paints with the
- * same one) rather than inventing a third match colour, so the two stay
- * theme-tuned together. The ACTIVE match is told apart by the selection
- * outline drawn over it, not by a different fill.
+ * Fill marking every cell matching the active find query: the app-wide find tint
+ * (`--highlight-search`), shared with chat, files and code. The ACTIVE match is told
+ * apart by the selection outline drawn over it, not by a different fill.
  */
-export const FIND_MATCH_TINT_BG = 'bg-[var(--highlight-match-bg)]'
+export const FIND_MATCH_TINT_BG = 'bg-[var(--highlight-search)]'
 
 /** Default column width in pixels. Used as a fallback when a column hasn't
  *  been measured yet and as the initial width for newly-added columns. */

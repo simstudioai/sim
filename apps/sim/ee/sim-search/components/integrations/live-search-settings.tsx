@@ -78,6 +78,7 @@ export function LiveSearchSettings() {
     )
   )
   const secretSource = secrets.data?.source
+  const sourcesLoaded = Boolean(policies.data && secrets.data)
   /** Member-account apps listed above count as sources, so the list does not claim there are none. */
   const memberAppsListed = accounts.data
     ? assistantAccountOptions(accounts.data, search).visible.length > 0
@@ -250,7 +251,7 @@ export function LiveSearchSettings() {
       <SettingsList
         title='Sources'
         empty={
-          !policies.data || !secrets.data
+          !sourcesLoaded
             ? 'Loading sources'
             : search
               ? 'No matching sources'
@@ -273,7 +274,7 @@ export function LiveSearchSettings() {
           ) : undefined
         }
       >
-        {showSecrets && (
+        {sourcesLoaded && showSecrets && (
           <GenericSecretSourceRow
             organizationId={organization.id}
             source={secretSource}
@@ -281,43 +282,44 @@ export function LiveSearchSettings() {
             actionsInMenu={actionsInMenus}
           />
         )}
-        {sourceRows.map(({ type, name, icon: Icon, detail, actions }) => (
-          <ActivityRow
-            key={type}
-            readOnly
-            density='comfortable'
-            leading={<Icon />}
-            title={name}
-            detail={detail}
-            actions={
-              actionsInMenus ? (
-                <RowActionsMenu label={`${name} source actions`} actions={actions} />
-              ) : (
-                actions.map((action) =>
-                  action.href ? (
-                    <ChipLink
-                      key={action.label}
-                      href={action.href}
-                      aria-label={`${action.label}, ${name}`}
-                    >
-                      {action.label}
-                    </ChipLink>
-                  ) : (
-                    <Chip
-                      key={action.label}
-                      aria-label={`${action.label}, ${name}`}
-                      disabled={action.disabled}
-                      onClick={action.onSelect}
-                      className={action.destructive ? DESTRUCTIVE_HOVER_CLASS : undefined}
-                    >
-                      {action.label}
-                    </Chip>
+        {sourcesLoaded &&
+          sourceRows.map(({ type, name, icon: Icon, detail, actions }) => (
+            <ActivityRow
+              key={type}
+              readOnly
+              density='comfortable'
+              leading={<Icon />}
+              title={name}
+              detail={detail}
+              actions={
+                actionsInMenus ? (
+                  <RowActionsMenu label={`${name} source actions`} actions={actions} />
+                ) : (
+                  actions.map((action) =>
+                    action.href ? (
+                      <ChipLink
+                        key={action.label}
+                        href={action.href}
+                        aria-label={`${action.label}, ${name}`}
+                      >
+                        {action.label}
+                      </ChipLink>
+                    ) : (
+                      <Chip
+                        key={action.label}
+                        aria-label={`${action.label}, ${name}`}
+                        disabled={action.disabled}
+                        onClick={action.onSelect}
+                        className={action.destructive ? DESTRUCTIVE_HOVER_CLASS : undefined}
+                      >
+                        {action.label}
+                      </Chip>
+                    )
                   )
                 )
-              )
-            }
-          />
-        ))}
+              }
+            />
+          ))}
       </SettingsList>
       {editing && (
         <LiveSearchPolicyModal

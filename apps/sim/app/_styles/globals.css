@@ -256,7 +256,8 @@
  * an opaque resting fill such as `--surface-5`, so the hover disappears in light
  * mode and reads darker than the card in dark mode. As a background image they
  * layer on top of whatever fill the element has. Use with a variant:
- * `hover:tint-hover`, `data-[state=open]:tint-active`.
+ * `hover:tint-hover`, `data-[state=open]:tint-active`. A background image does not
+ * transition, so these tints switch instantly rather than fading.
  */
 @utility tint-hover {
   background-image: linear-gradient(var(--surface-hover), var(--surface-hover));
