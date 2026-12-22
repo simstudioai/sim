@@ -360,12 +360,13 @@ const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
           </div>
           <Button
             type='button'
-            variant='ghost'
+            variant='quiet'
+            size='icon-sm'
             onClick={onClose}
             disabled={closeDisabled || dismissDisabled}
-            className='relative size-[14px] shrink-0 p-0 before:absolute before:inset-[-14px] before:content-[""]'
+            className='-mr-1'
           >
-            <X className='size-[14px] text-[var(--text-icon)]' />
+            <X className='size-[14px]' />
             <span className='sr-only'>{closeAriaLabel}</span>
           </Button>
         </div>

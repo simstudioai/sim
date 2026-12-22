@@ -19,20 +19,17 @@ export const segmentedControlVariants = cva(
   }
 )
 
-const itemVariants = cva(
-  'h-full shrink-0 justify-center rounded-[calc(var(--radius-lg)-2px)] whitespace-nowrap outline-hidden focus:outline-hidden focus-visible:outline-hidden',
-  {
-    variants: {
-      size: { default: '', compact: 'px-1.5 text-xs' },
-      active: {
-        true: `bg-[var(--surface-2)] text-[var(--text-body)] ${chipBorderShadowRing} dark:bg-[var(--surface-6)] hover-hover:bg-[var(--surface-2)] dark:hover-hover:bg-[var(--surface-6)]`,
-        false:
-          'text-[var(--text-muted)] hover-hover:bg-transparent hover-hover:text-[var(--text-body)]',
-      },
+const itemVariants = cva('h-full shrink-0 justify-center rounded-sm whitespace-nowrap', {
+  variants: {
+    size: { default: '', compact: 'px-1.5 text-xs' },
+    active: {
+      true: `bg-[var(--surface-2)] text-[var(--text-body)] ${chipBorderShadowRing} dark:bg-[var(--surface-6)] hover-hover:bg-[var(--surface-2)] dark:hover-hover:bg-[var(--surface-6)]`,
+      false:
+        'text-[var(--text-muted)] hover-hover:bg-transparent hover-hover:text-[var(--text-body)]',
     },
-    defaultVariants: { active: false, size: 'default' },
-  }
-)
+  },
+  defaultVariants: { active: false, size: 'default' },
+})
 
 /** The selected segment keeps its raised surface through hover and keyboard focus. */
 export const segmentedControlItemVariants = ({

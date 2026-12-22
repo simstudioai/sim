@@ -857,7 +857,8 @@ const Combobox = memo(
                       {...inputProps}
                       className={cn(
                         'w-full pr-10 transition-colors',
-                        (overlayContent || SelectedIcon) && 'text-transparent caret-foreground',
+                        (overlayContent || SelectedIcon) &&
+                          'text-transparent caret-[var(--text-primary)]',
                         SelectedIcon && !overlayContent && 'pl-7',
                         open && 'focus-visible:border-[var(--border-1)]',
                         className,

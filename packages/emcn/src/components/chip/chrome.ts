@@ -15,6 +15,20 @@ const chipFilledSurfaceTokens = `border border-[var(--border)] ${chipFilledFillT
  * never re-derive the literal.
  */
 export const chipPrimaryFillTokens = 'bg-[var(--surface-primary)] text-[var(--text-inverse)]'
+/**
+ * The one keyboard focus ring: a 2px Sim-blue outline drawn inside the control's
+ * box, shown only for keyboard focus. Every button-like control (Chip, Button,
+ * tabs, segments, rows, a badge's remove button) uses it; text fields mark
+ * focus with their caret instead.
+ */
+export const focusRingClass =
+  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand-blue)]'
+/**
+ * {@link focusRingClass} drawn outside the box, for controls too small to hold an
+ * inset ring: a switch, a checkbox, a slider thumb, an inline info glyph.
+ */
+export const focusRingOutsetClass =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-blue)]'
 /** The default chip corner radius. `chipVariants`' `shape: 'round'` swaps it for `rounded-full`. */
 export const chipRadiusClass = 'rounded-lg'
 /** Filled surface shared by the chip text fields ({@link ChipInput}, {@link ChipTextarea}) — aligned with `Chip` / `ChipDropdown`. */

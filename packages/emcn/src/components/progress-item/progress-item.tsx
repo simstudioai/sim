@@ -4,7 +4,7 @@ import { Check, Square, TriangleAlert, X } from '../../icons'
 import { cn } from '../../lib/cn'
 import { Spinner } from '../spinner/spinner'
 
-const progressItemVariants = cva('flex items-start gap-2.5 px-3 py-3 text-[12px]', {
+const progressItemVariants = cva('flex items-start gap-2.5 px-3 py-3 text-caption', {
   variants: {
     status: {
       pending: '',
@@ -90,7 +90,7 @@ const ProgressItem = forwardRef<HTMLDivElement, ProgressItemProps>(function Prog
           onClick={trailingAction}
           aria-label={trailingLabel}
           title={trailingLabel}
-          className='-mr-1 shrink-0 rounded-[4px] p-1 text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]'
+          className='-mr-1 shrink-0 rounded-sm p-1 text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]'
         >
           {onCancel ? <Square className='size-[12px]' /> : <X className='size-[14px]' />}
         </button>

@@ -1,7 +1,8 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Chip, Tooltip } from '@sim/emcn'
+import { Chip } from '../chip/chip'
+import { Tooltip } from '../tooltip/tooltip'
 
 interface ChartFrameProps {
   title?: string

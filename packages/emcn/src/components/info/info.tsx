@@ -2,6 +2,7 @@
 
 import { type ReactNode, useId, useState } from 'react'
 import { cn } from '../../lib/cn'
+import { focusRingClass, focusRingOutsetClass } from '../chip/chrome'
 import { Popover, PopoverContent, PopoverTrigger } from '../popover/popover'
 import { TOOLTIP_PANEL_SURFACE_CLASS } from '../tooltip/styles'
 import { FloatingTooltip, Tooltip, useFloatingTooltip } from '../tooltip/tooltip'
@@ -62,7 +63,8 @@ export function Info({
           type='button'
           aria-label={label}
           className={cn(
-            'inline-flex size-[14px] items-center justify-center text-[var(--text-icon)] focus-visible:outline-hidden',
+            'inline-flex size-[14px] items-center justify-center rounded-full text-[var(--text-icon)]',
+            focusRingOutsetClass,
             className
           )}
         >
@@ -98,7 +100,8 @@ function InteractiveInfo({ children, className, side, align, label }: InfoProps)
           aria-label={label}
           aria-describedby={!open && state.visible ? contentId : undefined}
           className={cn(
-            'inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-[var(--text-icon)] focus-visible:ring-2 focus-visible:ring-[var(--border)] focus-visible:outline-hidden focus-visible:ring-inset max-md:pointer-coarse:size-11',
+            'inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-[var(--text-icon)] max-md:pointer-coarse:size-11',
+            focusRingClass,
             className
           )}
           {...handlers}

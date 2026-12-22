@@ -1,7 +1,8 @@
 'use client'
 
-import { Chip, cn } from '@sim/emcn'
 import { cva, type VariantProps } from 'class-variance-authority'
+import { cn } from '../../lib/cn'
+import { Chip } from '../chip/chip'
 
 const chartLegendVariants = cva('flex min-w-0 flex-1 gap-0.5', {
   variants: {

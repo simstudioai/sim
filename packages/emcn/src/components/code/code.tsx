@@ -697,7 +697,7 @@ function Placeholder({ children, gutterWidth, show, className }: CodePlaceholder
     <pre
       className={cn(
         'pointer-events-none absolute overflow-visible select-none',
-        'whitespace-pre-wrap text-muted-foreground/50',
+        'whitespace-pre-wrap text-[color-mix(in_srgb,var(--text-muted)_50%,transparent)]',
         className
       )}
       style={{

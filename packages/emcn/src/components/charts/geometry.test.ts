@@ -1,10 +1,10 @@
+import { describe, expect, it } from 'vitest'
 import {
   formatTimeTick,
   resolveBarTickValues,
   resolveSpanMs,
   resolveTimeTickIndices,
-} from '@sim/emcn'
-import { describe, expect, it } from 'vitest'
+} from './geometry'
 
 describe('resolveBarTickValues', () => {
   it.each([

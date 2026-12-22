@@ -7,6 +7,7 @@ import type {
 } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '../../lib/cn'
+import { focusRingOutsetClass } from '../chip/chrome'
 
 /**
  * The platform's one inline label: a 20px, borderless tag.
@@ -126,7 +127,7 @@ interface BadgeProps
   rightIcon?: BadgeIcon
   /** Makes `rightIcon` a button. */
   onRightIconClick?: MouseEventHandler<HTMLButtonElement>
-  /** Accessible label for the right-icon button. Required when it is interactive. */
+  /** Accessible label for the right-icon button; defaults to "Remove". */
   rightIconLabel?: string
   /** Disables the right-icon button. */
   rightIconDisabled?: boolean
@@ -192,8 +193,11 @@ function Badge({
             type='button'
             onClick={onRightIconClick}
             disabled={rightIconDisabled}
-            aria-label={rightIconLabel}
-            className='relative flex shrink-0 items-center opacity-80 transition-opacity before:absolute before:inset-[-8px] before:content-[""] focus:outline-hidden disabled:cursor-not-allowed hover-hover:opacity-100'
+            aria-label={rightIconLabel ?? 'Remove'}
+            className={cn(
+              'relative flex shrink-0 items-center rounded-xs opacity-80 transition-opacity before:absolute before:inset-[-8px] before:content-[""] disabled:cursor-not-allowed hover-hover:opacity-100',
+              focusRingOutsetClass
+            )}
           >
             <RightIcon className={iconClass} />
           </button>

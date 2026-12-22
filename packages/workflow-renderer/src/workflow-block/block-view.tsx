@@ -887,10 +887,12 @@ export function WorkflowBlockView({
                   {webhookProvider && webhookPath ? (
                     <>
                       <p className='text-sm'>{webhookProviderName} Webhook</p>
-                      <p className='mt-1 text-xs text-muted-foreground'>Path: {webhookPath}</p>
+                      <p className='mt-1 text-caption text-[var(--text-muted)]'>
+                        Path: {webhookPath}
+                      </p>
                     </>
                   ) : (
-                    <p className='text-sm text-muted-foreground'>
+                    <p className='text-sm text-[var(--text-muted)]'>
                       This workflow is triggered by a webhook.
                     </p>
                   )}

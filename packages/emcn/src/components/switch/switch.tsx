@@ -3,6 +3,7 @@
 import * as React from 'react'
 import * as SwitchPrimitives from '@radix-ui/react-switch'
 import { cn } from '../../lib/cn'
+import { focusRingOutsetClass } from '../chip/chrome'
 
 /**
  * Switch component styled to match Sim's design system.
@@ -16,13 +17,14 @@ const Switch = React.memo(
     <SwitchPrimitives.Root
       disabled={disabled}
       className={cn(
-        'peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-[var(--border)] transition-colors before:absolute before:inset-[-12px] before:content-[""] focus-visible:ring-2 focus-visible:ring-[var(--selection)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-2)] focus-visible:outline-hidden data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[state=checked]:bg-[var(--switch-checked)]',
+        'peer relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-[var(--border)] transition-colors before:absolute before:inset-[-12px] before:content-[""] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[state=checked]:bg-[var(--switch-checked)]',
+        focusRingOutsetClass,
         className
       )}
       {...props}
       ref={ref}
     >
-      <SwitchPrimitives.Thumb className='pointer-events-none block size-4 rounded-full bg-[var(--surface-2)] shadow-xs ring-0 transition-transform data-[state=checked]:translate-x-[18px] data-[state=unchecked]:translate-x-0.5' />
+      <SwitchPrimitives.Thumb className='pointer-events-none block size-4 rounded-full bg-[var(--surface-2)] shadow-subtle ring-0 transition-transform data-[state=checked]:translate-x-[18px] data-[state=unchecked]:translate-x-0.5' />
     </SwitchPrimitives.Root>
   ))
 )

@@ -95,7 +95,7 @@ const STYLES = {
       text: 'text-white dark:text-[var(--text-primary)]',
       section: 'text-[var(--text-muted-inverse)]',
       content:
-        'border-[var(--border-inverted)] bg-[var(--surface-inverted)] text-white dark:text-foreground',
+        'border-[var(--border-inverted)] bg-[var(--surface-inverted)] text-white dark:text-[var(--text-primary)]',
       divider: 'border-[var(--border-inverted)]',
     },
   } satisfies Record<
@@ -173,7 +173,7 @@ interface PopoverProps extends PopoverPrimitive.PopoverProps {
   /**
    * Color scheme for the popover
    * - default: light background in light mode, dark in dark mode
-   * - inverted: dark background (#1b1b1b) in light mode, matches tooltip styling
+   * - inverted: the `--surface-inverted` dark surface in light mode, like a tooltip
    * @default 'default'
    */
   colorScheme?: PopoverColorScheme
@@ -588,7 +588,7 @@ const PopoverContent = React.forwardRef<
                 cn(
                   colorScheme === 'inverted'
                     ? 'fill-[var(--surface-inverted)] stroke-[var(--border-inverted)]'
-                    : 'fill-[var(--bg)] stroke-[var(--border)]'
+                    : 'fill-[var(--surface-popup)] stroke-[var(--border)]'
                 )
               }
             >
@@ -643,8 +643,8 @@ interface PopoverItemProps extends React.HTMLAttributes<HTMLDivElement> {
    * Show a checkmark to indicate selection/checked state.
    * Unlike `active`, this only shows the checkmark without background highlight,
    * following the pattern where hover provides interaction feedback
-   * and checkmarks indicate current value.
-   * @default false
+   * and checkmarks indicate current value. Passing it (even `false`) makes the
+   * item a `menuitemcheckbox` whose `aria-checked` follows it.
    */
   showCheck?: boolean
 }
@@ -654,17 +654,7 @@ interface PopoverItemProps extends React.HTMLAttributes<HTMLDivElement> {
  */
 const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
   (
-    {
-      className,
-      active,
-      rootOnly,
-      disabled,
-      showCheck = false,
-      children,
-      onClick,
-      onMouseEnter,
-      ...props
-    },
+    { className, active, rootOnly, disabled, showCheck, children, onClick, onMouseEnter, ...props },
     ref
   ) => {
     const context = React.useContext(PopoverContext)
@@ -734,8 +724,8 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
           disabled && 'pointer-events-none cursor-not-allowed opacity-50',
           className
         )}
-        role='menuitem'
-        aria-selected={isActive}
+        role={showCheck === undefined ? 'menuitem' : 'menuitemcheckbox'}
+        aria-checked={showCheck}
         aria-disabled={disabled}
         onClick={handleClick}
         onKeyDown={(e) => {
@@ -919,7 +909,6 @@ const PopoverFolder = React.forwardRef<HTMLDivElement, PopoverFolderProps>(
           role='menuitem'
           aria-haspopup='true'
           aria-expanded={isHoverOpen}
-          aria-selected={isActive}
           onClick={handleClick}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') (e.currentTarget as HTMLElement).click()

@@ -1,31 +1,30 @@
 'use client'
 
 import { memo, useId, useMemo, useState } from 'react'
+import { cn } from '../../lib/cn'
+import { ChartDataTable } from './data-table'
+import { formatChartCompactNumber, formatChartLatency, formatChartTimestamp } from './format'
 import {
   CHART_AXIS_LABEL_GAP,
   CHART_DEFAULT_HEIGHT,
   CHART_GRID_FRACTIONS,
   CHART_TICK_FILL,
   CHART_TICK_FONT_SIZE,
-  ChartDataTable,
-  ChartLegend,
   chartPlotBand,
-  ChartTooltip,
-  ChartTooltipRow,
-  cn,
-  estimateTooltipHeight,
-  estimateTooltipWidth,
-  formatChartCompactNumber,
-  formatChartLatency,
-  formatChartTimestamp,
   formatTimeTick,
-  positionChartTooltip,
   resolveChartPadding,
   resolveSpanMs,
   resolveTimeTickIndices,
-  useChartWidth,
-  useIsDarkTheme,
-} from '@sim/emcn'
+} from './geometry'
+import { ChartLegend } from './legend'
+import {
+  ChartTooltip,
+  ChartTooltipRow,
+  estimateTooltipHeight,
+  estimateTooltipWidth,
+  positionChartTooltip,
+} from './tooltip'
+import { useChartWidth, useIsDarkTheme } from './use-chart-theme'
 
 interface LineChartPoint {
   timestamp: string

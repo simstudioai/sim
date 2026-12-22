@@ -764,7 +764,7 @@ const Preview = ({ src, alt = '', width = 240, height, loop = true, className }:
   const [isReady, setIsReady] = React.useState(!isVideo)
 
   return (
-    <div className={cn('-mx-[6px] mt-1.5 -mb-[1.5px] overflow-hidden rounded-[4px]', className)}>
+    <div className={cn('-mx-[6px] mt-1.5 -mb-[1.5px] overflow-hidden rounded-sm', className)}>
       {isVideo ? (
         <div className='relative'>
           {!isReady && (

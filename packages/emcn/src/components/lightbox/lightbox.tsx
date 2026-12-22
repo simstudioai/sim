@@ -8,18 +8,13 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  bindPreviewWheelZoom,
-  Chip,
-  chipFieldSurfaceClass,
-  cn,
-  Modal,
-  ModalClose,
-  ModalContent,
-  ModalTrigger,
-  Slider,
-} from '@sim/emcn'
-import { Minus, Plus } from '@sim/emcn/icons'
+import { Minus, Plus } from '../../icons'
+import { cn } from '../../lib/cn'
+import { bindPreviewWheelZoom } from '../../lib/preview-wheel-zoom'
+import { Chip } from '../chip/chip'
+import { chipFieldSurfaceClass } from '../chip/chrome'
+import { Modal, ModalClose, ModalContent, ModalTrigger } from '../modal/modal'
+import { Slider } from '../slider/slider'
 
 export interface LightboxProps {
   /** A button that opens the viewer. */
@@ -179,7 +174,7 @@ export function Lightbox({
                 type='button'
                 aria-label='Close media viewer'
                 className={cn(
-                  'm-1 block shrink-0 cursor-pointer overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] bg-cover bg-center shadow-[var(--shadow-overlay)] outline-none',
+                  'm-1 block shrink-0 cursor-pointer overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] bg-cover bg-center shadow-overlay outline-none',
                   backgroundSrc ? 'p-4 sm:p-8' : 'p-0'
                 )}
                 style={backgroundSrc ? { backgroundImage: `url("${backgroundSrc}")` } : undefined}
@@ -252,7 +247,7 @@ export function Lightbox({
           aria-label={type === 'video' ? 'Media controls' : 'Media zoom'}
           className={cn(
             chipFieldSurfaceClass,
-            'mx-auto flex max-w-[92vw] shrink-0 flex-wrap items-center justify-center p-1 shadow-[var(--shadow-overlay)]',
+            'mx-auto flex max-w-[92vw] shrink-0 flex-wrap items-center justify-center p-1 shadow-overlay',
             type === 'video' && 'w-80'
           )}
         >

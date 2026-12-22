@@ -5,6 +5,7 @@ import * as CheckboxPrimitive from '@radix-ui/react-checkbox'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Check, Minus } from '../../icons'
 import { cn } from '../../lib/cn'
+import { focusRingOutsetClass } from '../chip/chrome'
 
 /**
  * Variant styles for the Checkbox component.
@@ -27,7 +28,7 @@ const checkboxVariants = cva(
     'relative peer flex shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors',
     'border-[var(--border)] bg-transparent',
     'before:absolute before:inset-[-12px] before:content-[""]',
-    'focus-visible:outline-hidden',
+    focusRingOutsetClass,
     'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
     'data-[state=checked]:border-[var(--surface-primary)] data-[state=checked]:bg-[var(--surface-primary)]',
     'data-[state=indeterminate]:border-[var(--surface-primary)] data-[state=indeterminate]:bg-[var(--surface-primary)]',

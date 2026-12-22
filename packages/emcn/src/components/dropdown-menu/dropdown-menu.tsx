@@ -22,7 +22,6 @@
 
 import * as React from 'react'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
-import { POPOVER_ANIMATION_CLASSES, RowActions, rowActionsGroupClass } from '@sim/emcn'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { chipGeometryClass } from '#chip-chrome'
 import { MENU_STYLES } from '#menu-styles'
@@ -30,6 +29,8 @@ import { Check, ChevronRight, Circle, Search } from '../../icons'
 import { cn } from '../../lib/cn'
 import { InsideModalContext } from '../modal/modal'
 import { OverflowText, type OverflowTextProps } from '../overflow-text/overflow-text'
+import { POPOVER_ANIMATION_CLASSES } from '../popover/animation'
+import { RowActions, rowActionsGroupClass } from '../row-actions/row-actions'
 
 /**
  * Rows settle instantly, matching the sidebar (`[&_.group.cursor-pointer]:duration-0`

@@ -1,6 +1,7 @@
 import { type ButtonHTMLAttributes, forwardRef } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '../../lib/cn'
+import { focusRingClass } from '../chip/chrome'
 import {
   MobileTouchTarget,
   mobileTouchTargetClass,
@@ -24,14 +25,14 @@ import {
  * @example <Button variant='quiet' size='icon-sm' aria-label='Dismiss'><X className='size-[16px]' /></Button>
  */
 const buttonVariants = cva(
-  'inline-flex items-center justify-center rounded-md outline-hidden transition-colors focus:outline-hidden focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-40',
+  `inline-flex items-center justify-center rounded-md ${focusRingClass} transition-colors disabled:pointer-events-none disabled:opacity-50`,
   {
     variants: {
       variant: {
         default:
-          'border border-[var(--border)] bg-[var(--surface-4)] text-[var(--text-secondary)] hover-hover:border-[var(--border-1)] hover-hover:bg-[var(--surface-6)] hover-hover:text-[var(--text-primary)] dark:hover-hover:bg-[var(--surface-5)]',
+          'border border-[var(--border)] bg-[var(--surface-4)] text-[var(--text-secondary)] hover-hover:tint-hover hover-hover:text-[var(--text-primary)]',
         active:
-          'border border-[var(--border-1)] bg-[var(--surface-5)] text-[var(--text-primary)] hover-hover:border-[var(--border-1)] hover-hover:bg-[var(--surface-6)] hover-hover:text-[var(--text-primary)] dark:hover-hover:bg-[var(--border-1)]',
+          'border border-[var(--border)] bg-[var(--surface-4)] tint-active text-[var(--text-primary)]',
         '3d': 'border-t border-r border-l border-[var(--border-1)] text-[var(--text-tertiary)] shadow-[0_2px_0_0_var(--border-1)] transition-[transform,box-shadow,color] hover-hover:-translate-y-0.5 hover-hover:text-[var(--text-primary)] hover-hover:shadow-[0_4px_0_0_var(--border-1)]',
         primary:
           'bg-[var(--surface-primary)] text-[var(--text-inverse)] hover-hover:bg-[var(--surface-primary-hover)]',

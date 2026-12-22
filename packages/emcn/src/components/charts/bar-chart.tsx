@@ -1,29 +1,33 @@
 'use client'
 
 import { memo, useId, useMemo, useState } from 'react'
+import { cn } from '../../lib/cn'
+import { ChartDataTable } from './data-table'
+import {
+  formatChartCompactNumber,
+  formatChartDate,
+  formatChartLatency,
+  formatChartTimestamp,
+} from './format'
 import {
   CHART_AXIS_LABEL_GAP,
   CHART_DEFAULT_HEIGHT,
   CHART_TICK_FILL,
   CHART_TICK_FONT_SIZE,
-  ChartDataTable,
-  ChartTooltip,
-  ChartTooltipRow,
-  cn,
-  estimateTooltipHeight,
-  estimateTooltipWidth,
-  formatChartCompactNumber,
-  formatChartDate,
-  formatChartLatency,
-  formatChartTimestamp,
   formatTimeTick,
-  positionChartTooltip,
   resolveBarTickValues,
   resolveChartPadding,
   resolveSpanMs,
   resolveTimeTickIndices,
-  useChartWidth,
-} from '@sim/emcn'
+} from './geometry'
+import {
+  ChartTooltip,
+  ChartTooltipRow,
+  estimateTooltipHeight,
+  estimateTooltipWidth,
+  positionChartTooltip,
+} from './tooltip'
+import { useChartWidth } from './use-chart-theme'
 
 interface BarChartPoint {
   timestamp: string

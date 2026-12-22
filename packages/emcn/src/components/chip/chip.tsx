@@ -25,6 +25,7 @@ import {
   chipHoverSurfaceClass,
   chipPrimaryFillTokens,
   chipRadiusClass,
+  focusRingClass,
 } from './chrome'
 
 /**
@@ -36,7 +37,7 @@ import {
  * - `chipVariants({...})` → any other element (`<div role='button'>`, `<DropdownMenuTrigger asChild>` inner, etc.)
  *
  * @remarks
- * The implicit **default** variant is the bare pill — transparent, `--surface-hover` on hover and keyboard focus. Omit `variant`
+ * The implicit **default** variant is the bare pill — transparent, `--surface-hover` on hover, the shared `focusRingClass` on keyboard focus. Omit `variant`
  * to get it (shadcn-style); never write `variant='default'`. Named variants:
  * `filled` (`--surface-5` light / `--surface-4` dark fill, `--surface-hover` layered over it on hover) — a borderless surface reserved for
  * chip FIELDS/TRIGGERS ({@link ChipInput}/{@link ChipDropdown}/{@link ChipDatePicker}), **never `Chip`
@@ -64,7 +65,7 @@ import {
  * {@link chipHoverSurfaceClass}.
  */
 const chipVariants = cva(
-  `group cursor-pointer ${chipGeometryUnroundedClass} transition-colors disabled:cursor-not-allowed disabled:opacity-60 max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11`,
+  `group cursor-pointer ${chipGeometryUnroundedClass} ${focusRingClass} transition-colors disabled:cursor-not-allowed disabled:opacity-50 max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11`,
   {
     variants: {
       variant: {
@@ -72,12 +73,12 @@ const chipVariants = cva(
         filled: chipFilledFillTokens,
         primary: `${chipPrimaryFillTokens} hover-hover:bg-[var(--surface-primary-hover)]`,
         destructive: 'bg-[var(--text-error)] text-[var(--text-inverse)] hover-hover:brightness-106',
-        'border-shadow': `bg-[var(--surface-2)] ${chipBorderShadowRing} focus-visible:bg-[var(--surface-hover)] hover-hover:bg-[var(--surface-hover)]`,
+        'border-shadow': `bg-[var(--surface-2)] ${chipBorderShadowRing} hover-hover:bg-[var(--surface-hover)]`,
         border: `${chipBorderShadowRing} ${chipHoverSurfaceClass}`,
         outline:
           'border border-[var(--border)] bg-transparent hover-hover:border-[color-mix(in_srgb,var(--border)_80%,var(--text-secondary))]',
       },
-      shape: { default: chipRadiusClass, round: 'rounded-full' },
+      shape: { default: '', round: 'rounded-full' },
       active: { true: '', false: '' },
       fullWidth: { true: 'flex w-full', false: 'inline-flex' },
       /** `sm` is the platform's small control: 24px tall, caption text, a 14px icon. */
@@ -86,19 +87,22 @@ const chipVariants = cva(
       iconOnly: { true: 'justify-center gap-0 px-0', false: '' },
     },
     compoundVariants: [
+      { shape: 'default', size: 'default', className: chipRadiusClass },
+      /** The small control takes the small radius, like `Button size='icon-sm'`. */
+      { shape: 'default', size: 'sm', className: 'rounded-sm' },
       { iconOnly: true, size: 'default', className: 'w-[30px]' },
       { iconOnly: true, size: 'sm', className: 'w-[24px]' },
       {
         variant: 'default',
         active: false,
-        className: `${chipHoverSurfaceClass} focus-visible:bg-[var(--surface-hover)]`,
+        className: chipHoverSurfaceClass,
       },
       { variant: 'default', active: true, className: chipActiveSurfaceClass },
       /** The filled fill is opaque, so its hover and active tints layer over it instead of replacing it. */
       {
         variant: 'filled',
         active: false,
-        className: 'focus-visible:tint-hover hover-hover:tint-hover',
+        className: 'hover-hover:tint-hover',
       },
       { variant: 'filled', active: true, className: 'tint-active' },
     ],
