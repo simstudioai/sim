@@ -1676,6 +1676,21 @@ describe('delivering to the memory service', () => {
     expect([...(memory.documents.values().next().value?.parts.keys() ?? [])]).toEqual([id])
   })
 
+  it('saves a long document in requests that each fit once encoded', async () => {
+    const ada = await addConfluence()
+    /** Each euro sign takes three bytes, so its parts take three times their length. */
+    confluence.add({ id: 'big', readers: [ada.credentialId], text: '€'.repeat(900_000) })
+    await list(ada)
+    await refresh()
+    const carrying = memory.requests.filter(({ items }) =>
+      items.some((item) => item.action === 'save')
+    )
+    for (const request of carrying)
+      expect(Buffer.byteLength(JSON.stringify(request), 'utf8')).toBeLessThanOrEqual(2_000_000)
+    expect(carrying.length).toBeGreaterThan(1)
+    expect(memory.readableBy(ada.token).big).toHaveLength(900_000)
+  })
+
   it('saves a document again when the service turns out not to hold it', async () => {
     const { ada, file, id } = await bySize(10)
     const grace = await addConfluence()

@@ -32,13 +32,13 @@ import { SOURCE_DELIVERY_EVENT } from '@/lib/mothership/sources/delivery-event'
 
 const logger = createLogger('AssistantSourceDelivery')
 
-/** The assistant's service takes at most this many items, and this much text, in one request. */
+/** The assistant's service takes at most this many items, and this many bytes once encoded, in one request. */
 export const MAX_DELIVERY_ITEMS = 200
-export const MAX_DELIVERY_CHARACTERS = 2_000_000
+const MAX_DELIVERY_BYTES = 2_000_000
 const DELIVERY_TIMEOUT_MS = 30_000
 const NODES_PER_ITEM = 500
 /** What one page of places may come to, encoded, so that a request holds a page and more. */
-const PAGE_BYTES = MAX_DELIVERY_CHARACTERS / 2
+const PAGE_BYTES = MAX_DELIVERY_BYTES / 2
 /** How many pages of places are read at once. */
 const PAGES_PER_READ = 4
 /**
@@ -339,13 +339,13 @@ function pagesOf<T extends Place>(places: T[]): T[][] {
 }
 
 /** Items grouped into requests that each carry no more than one request may, encoded. */
-function inRequests(items: SourceItem[]): SourceItem[][] {
+export function inRequests(items: SourceItem[]): SourceItem[][] {
   const requests: SourceItem[][] = []
   let size = 0
   for (const item of items) {
     const length = encodedSize(item)
     const last = requests.at(-1)
-    if (!last || last.length === MAX_DELIVERY_ITEMS || size + length > MAX_DELIVERY_CHARACTERS) {
+    if (!last || last.length === MAX_DELIVERY_ITEMS || size + length > MAX_DELIVERY_BYTES) {
       requests.push([item])
       size = length
     } else {

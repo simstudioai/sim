@@ -15,7 +15,7 @@ import { isSourcesEnabled } from '@/lib/mothership/sources/availability'
 import { partsOf, withoutSecrets } from '@/lib/mothership/sources/content'
 import {
   deliverSourceItems,
-  MAX_DELIVERY_CHARACTERS,
+  inRequests,
   MAX_DELIVERY_ITEMS,
   SourceDeliveryError,
   type SourceOutcome,
@@ -319,17 +319,22 @@ async function deliver(
   items: SourceItem[],
   signal?: AbortSignal
 ): Promise<Map<string, SourceOutcome>> {
-  /**
-   * Only a refusal of what was sent is the items' own; anything else, an outage, a timeout or a
-   * missing endpoint, is the whole service's, and costs the items none of their attempts.
-   */
-  const outcomes = await deliverSourceItems(organizationId, items, signal).catch(
-    (error: unknown) => {
-      if (isRefusalOfItems(error)) throw error
-      throw new SourcePausedError()
-    }
-  )
-  if ([...outcomes.values()].includes('off')) throw new DocumentsOffError()
+  const outcomes = new Map<string, SourceOutcome>()
+  /** In as many requests as their encoded size takes. */
+  for (const request of inRequests(items)) {
+    /**
+     * Only a refusal of what was sent is the items' own; anything else, an outage, a timeout or a
+     * missing endpoint, is the whole service's, and costs the items none of their attempts.
+     */
+    const answered = await deliverSourceItems(organizationId, request, signal).catch(
+      (error: unknown) => {
+        if (isRefusalOfItems(error)) throw error
+        throw new SourcePausedError()
+      }
+    )
+    if ([...answered.values()].includes('off')) throw new DocumentsOffError()
+    for (const [itemId, outcome] of answered) outcomes.set(itemId, outcome)
+  }
   return outcomes
 }
 
@@ -339,10 +344,6 @@ const isRefusalOfItems = (error: unknown) =>
   error.status >= 400 &&
   error.status < 500 &&
   error.status !== 429
-
-/** How many items that each carry so much text fit in one request. */
-const perRequest = (characters: number) =>
-  Math.min(MAX_DELIVERY_ITEMS, Math.max(1, Math.floor(MAX_DELIVERY_CHARACTERS / characters)))
 
 const addressOf = ({ provider, tenant, externalId }: SourceItemRow) => ({
   provider,
@@ -719,18 +720,15 @@ export async function saveDocument(
     db.update(assistantSourceItem).set({ deliveredParts }).where(eq(assistantSourceItem.id, row.id))
   if (isRaised)
     await keepParts(sql`greatest(${assistantSourceItem.deliveredParts}, ${parts.length})`)
-  const size = perRequest(parts[0].length + access.join('').length)
   const outcomes: SourceOutcome[] = []
-  for (let sent = 0; sent < items.length; sent += size) {
-    const answered = await deliver(
-      row.organizationId,
-      items.slice(sent, sent + size),
-      signal
-    ).catch(async (error: unknown) => {
-      /** Refused outright, the first request left nothing there to take away. */
-      if (sent === 0 && isRaised && isRefusalOfItems(error)) await keepParts(row.deliveredParts)
-      throw error
-    })
+  for (const [index, request] of inRequests(items).entries()) {
+    const answered = await deliver(row.organizationId, request, signal).catch(
+      async (error: unknown) => {
+        /** Refused outright, the first request left nothing there to take away. */
+        if (index === 0 && isRaised && isRefusalOfItems(error)) await keepParts(row.deliveredParts)
+        throw error
+      }
+    )
     outcomes.push(...answered.values())
   }
   const { rereadMs } = provider
@@ -818,7 +816,6 @@ async function retagPlace(
   const hash = accessHash(observers)
   if (place.deliveredAccess === hash) return true
   await requestHeldDocuments(place, hash)
-  const size = perRequest(accessOf(observers).join('').length)
   for (let after = ''; ;) {
     const stale = await db
       .select()
@@ -837,7 +834,7 @@ async function retagPlace(
         )
       )
       .orderBy(asc(assistantSourceItem.parentExternalId), asc(assistantSourceItem.id))
-      .limit(size)
+      .limit(MAX_DELIVERY_ITEMS)
     if (!stale.length) return true
     const outcomes = await retag(place.organizationId, stale, observers, observedAt, signal)
     const ids = stale.map((row) => row.id)
