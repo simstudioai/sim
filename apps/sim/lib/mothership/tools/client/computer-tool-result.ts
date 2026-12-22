@@ -117,6 +117,15 @@ function isWrapper(node: SnapshotNode): boolean {
   )
 }
 
+/** A long value's start and end around "…", within `limit` code units, so how a text ends can be checked too. */
+function startAndEnd(value: string, limit: number): string {
+  if (value.length <= limit) return value
+  let tail = value.slice(value.length - Math.floor(limit / 4))
+  // A tail that starts inside a surrogate pair drops the orphaned half.
+  if ((tail.charCodeAt(0) & 0xfc00) === 0xdc00) tail = tail.slice(1)
+  return `${truncateAtCodePoint(value, limit - tail.length - 1, '')}…${tail}`
+}
+
 function nodeRow(
   node: SnapshotNode,
   parentId: string | undefined,
@@ -126,7 +135,7 @@ function nodeRow(
   const fields = [node.elementId, node.role]
   if (parentId && (!selected || selected.has(parentId))) fields.push(`parent=${parentId}`)
   if (node.label) fields.push(`label=${JSON.stringify(truncateAtCodePoint(node.label, 512, ''))}`)
-  if (node.value) fields.push(`value=${JSON.stringify(truncateAtCodePoint(node.value, 512, ''))}`)
+  if (node.value) fields.push(`value=${JSON.stringify(startAndEnd(node.value, 512))}`)
   if (node.placeholder && node.placeholder !== node.label)
     fields.push(`placeholder=${JSON.stringify(truncateAtCodePoint(node.placeholder, 256, ''))}`)
   if (node.focused) fields.push('focused')
@@ -166,7 +175,7 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
     windows,
     omittedWindowCount: allWindows.length - windows.length,
     treeFormat:
-      'Rows: elementId role [parent=id, omitted when the parent is not shown] [label=] [value=] [placeholder=] (JSON strings) [focused] [selected] [expanded] [checked] [editable] [disabled] [actions=JSON array of exact names; menus and menu items list only actions beyond pressing] [window=id, omitted for windowId] [screenRect=x,y,w,h in global points, omitted when the element has no on-screen size, such as an item of a closed menu]. Empty layout groups and closed menus are folded into their parent.',
+      'Rows: elementId role [parent=id, omitted when the parent is not shown] [label=] [value=] [placeholder=] (JSON strings; a long value shows its start and end around …) [focused] [selected] [expanded] [checked] [editable] [disabled] [actions=JSON array of exact names; menus and menu items list only actions beyond pressing] [window=id, omitted for windowId] [screenRect=x,y,w,h in global points, omitted when the element has no on-screen size, such as an item of a closed menu]. Empty layout groups and closed menus are folded into their parent.',
     accessibilityTree: '',
     omittedNodeCount: nodes.filter((node) => !isWrapper(node)).length,
     nodeTextLimit: 512,
