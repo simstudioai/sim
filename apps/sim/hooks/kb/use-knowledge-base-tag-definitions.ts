@@ -40,7 +40,7 @@ export function useKnowledgeBaseTagDefinitions(knowledgeBaseId: string | null) {
     isLoading: query.isLoading,
     /** False until a read succeeds, so an unread or failed list is not mistaken for an empty one. */
     isLoaded: query.data !== undefined,
-    isError: query.isError,
+    isLoadingError: query.isLoadingError,
     isFetching: query.isFetching,
     refetch: query.refetch,
     error: query.error ? getErrorMessage(query.error) : null,

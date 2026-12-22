@@ -99,11 +99,11 @@ export function DocumentTagsModal({
 
   /** Matching a tag to its definition, and offering names not yet used, needs both lists. */
   const tagsLoaded = documentTagHook.isLoaded && kbTagHook.isLoaded
-  const tagsFailed = documentTagHook.isError || kbTagHook.isError
+  const tagsFailed = documentTagHook.isLoadingError || kbTagHook.isLoadingError
 
   const retryFailedReads = () => {
-    if (documentTagHook.isError) void documentTagHook.refetch()
-    if (kbTagHook.isError) void kbTagHook.refetch()
+    if (documentTagHook.isLoadingError) void documentTagHook.refetch()
+    if (kbTagHook.isLoadingError) void kbTagHook.refetch()
   }
 
   const [documentTags, setDocumentTags] = useState<DocumentTag[]>([])

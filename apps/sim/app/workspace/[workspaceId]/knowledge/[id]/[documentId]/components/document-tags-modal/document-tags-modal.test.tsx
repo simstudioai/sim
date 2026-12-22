@@ -37,12 +37,19 @@ function buttonNamed(name: string) {
 describe('DocumentTagsModal', () => {
   let root: Root
 
+  /** Lets settled queries reach the page. */
+  const settle = () => act(async () => vi.advanceTimersByTimeAsync(0))
+
   beforeEach(() => {
+    vi.useFakeTimers()
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     root = createRoot(document.body.appendChild(document.createElement('div')))
   })
 
-  afterEach(() => act(() => root.unmount()))
+  afterEach(() => {
+    act(() => root.unmount())
+    vi.useRealTimers()
+  })
 
   it.each([
     ['the document', listDocumentTagDefinitionsContract],
@@ -72,13 +79,42 @@ describe('DocumentTagsModal', () => {
       )
       expect(buttonNamed('Apply tag')).toBeUndefined()
       expect(buttonNamed('Add tag')?.disabled ?? true).toBe(true)
-      await vi.waitFor(() => expect(buttonNamed('Try again')).toBeDefined())
+      await settle()
+      expect(buttonNamed('Try again')).toBeDefined()
 
       failing = false
       await act(async () => buttonNamed('Try again')?.click())
-      await vi.waitFor(() => expect(buttonNamed('Add tag')?.disabled).toBe(false))
+      await settle()
+      expect(buttonNamed('Add tag')?.disabled).toBe(false)
     }
   )
+
+  it('keeps showing loaded tags when a later refresh fails', async () => {
+    apiClientRequestMockFns.mockRequestJson.mockResolvedValue({ data: [DEFINITION] })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <DocumentTagsModal
+            open
+            onOpenChange={vi.fn()}
+            knowledgeBaseId='kb-1'
+            documentId='document-1'
+            documentData={{ id: 'document-1', tag1: 'Design' } as DocumentData}
+          />
+        </QueryClientProvider>
+      )
+    )
+    await settle()
+    expect(buttonNamed('Add tag')?.disabled).toBe(false)
+
+    apiClientRequestMockFns.mockRequestJson.mockRejectedValue(new Error('Unavailable'))
+    await act(async () => queryClient.refetchQueries())
+    await settle()
+
+    expect(buttonNamed('Try again')).toBeUndefined()
+    expect(document.querySelector('button[aria-label="Remove tag"]')).not.toBeNull()
+  })
 
   it('leaves a tag that is missing from a stale definition list untouched when removing another', async () => {
     apiClientRequestMockFns.mockRequestJson.mockResolvedValue({ data: [DEFINITION] })
@@ -97,7 +133,8 @@ describe('DocumentTagsModal', () => {
     )
     const removeButton = () =>
       document.querySelector<HTMLButtonElement>('button[aria-label="Remove tag"]')
-    await vi.waitFor(() => expect(removeButton()).not.toBeNull())
+    await settle()
+    expect(removeButton()).not.toBeNull()
 
     await act(async () => removeButton()?.click())
 
