@@ -35,13 +35,15 @@ const CHUNK_CONCURRENCY = envNumber(env.PII_MASK_CHUNK_CONCURRENCY, 64, { min: 1
  * retry re-runs the chunk's full NER pass, so a chunk that fails on its own input (a
  * 500 from a recognizer) only repeats that work before reaching the fail-safe.
  * Without a `Retry-After`, the jittered backoff spans about 1.5s; an outage
- * (502/503/504) that outlasts it falls to the caller's fail-safe, which with
+ * (502/503) that outlasts it falls to the caller's fail-safe, which with
  * {@link MaskPIIBatchOptions.failedChunkPlaceholder} also scrubs chunks not yet sent.
- * Any other status and shape mismatches throw immediately.
+ * A 504 is final: the route returns it when the chunk outlasted Presidio's load
+ * balancer, and sending it again would only repeat that work. Any other status and
+ * shape mismatches throw immediately.
  */
 const MAX_CHUNK_ATTEMPTS = 3
 
-const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504])
+const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503])
 
 class MaskChunkHttpError extends Error {
   constructor(
@@ -86,13 +88,13 @@ function isRetryableChunkError(error: unknown): boolean {
 
 /**
  * Statuses that mean the service is down rather than that one request was bad:
- * the load balancer has no healthy target (502/503/504), or the mask-batch route
+ * the load balancer has no healthy target (502/503), or the mask-batch route
  * could not reach Presidio (503). A 500 is retried but never read as an outage —
  * Presidio answers 500 for deterministic per-input failures too (an input that
  * raises inside a recognizer), and one such chunk must not scrub the rest of the
  * payload.
  */
-const OUTAGE_STATUSES = new Set([502, 503, 504])
+const OUTAGE_STATUSES = new Set([502, 503])
 
 function isOutageError(error: unknown): boolean {
   if (error instanceof MaskChunkHttpError) {
@@ -163,7 +165,7 @@ interface MaskPIIBatchResult {
  * concurrency, so a large payload fans out rather than serializing; order is
  * preserved, so the returned `masked` array matches `texts` length.
  *
- * Transient chunk failures (network errors, 408/429/5xx) retry with jittered
+ * Transient chunk failures (network errors and {@link RETRYABLE_STATUSES}) retry with jittered
  * backoff (see {@link MAX_CHUNK_ATTEMPTS}); only a deterministic failure or an
  * exhausted retry budget fails a chunk. By default a failed chunk rejects the
  * whole call, so the caller can apply its own fail-safe (scrubbing rather than

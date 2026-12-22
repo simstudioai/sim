@@ -8,6 +8,7 @@ import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import {
   maskPIIBatch,
   PiiServiceRejectedError,
+  PiiServiceTimeoutError,
   PiiServiceUnavailableError,
 } from '@/lib/guardrails/validate-pii'
 
@@ -15,11 +16,13 @@ const logger = createLogger('GuardrailsMaskBatchAPI')
 
 /**
  * Tells the mask client how to react to a failure: 422 = Presidio rejected this
- * input (never resend it), 503 = Presidio is down (retry, and stop sending queued
+ * input (never resend it), 504 = this input outlasted Presidio's load balancer
+ * (never resend it either), 503 = Presidio is down (retry, and stop sending queued
  * chunks), 500 = anything else (retry this chunk alone).
  */
-function statusForMaskError(error: unknown): 422 | 503 | 500 {
+function statusForMaskError(error: unknown): 422 | 504 | 503 | 500 {
   if (error instanceof PiiServiceRejectedError) return 422
+  if (error instanceof PiiServiceTimeoutError) return 504
   if (error instanceof PiiServiceUnavailableError) return 503
   return 500
 }

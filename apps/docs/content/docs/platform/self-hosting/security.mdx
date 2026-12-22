@@ -242,6 +242,8 @@ networkPolicy:
 
 The service bundles about 2.2 GB of spaCy models. The chart requests 4 GiB and limits it to 8 GiB; each PII worker loads its own models, so allow for a slow cold start.
 
+One request may spend at most 240 seconds on analysis, including time spent waiting for a busy worker. A request that runs longer fails, and its strings are scrubbed to `[REDACTION_FAILED]`. To change the limit, set `PII_ANALYSIS_BUDGET_SECONDS` on the PII service (with Helm, under `pii.env`), and keep it below the timeout of any proxy or load balancer in front of the service.
+
 ## Related docs
 
 - [Go to production](/platform/self-hosting/production)
