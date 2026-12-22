@@ -23,13 +23,20 @@ async function runAudit(
 
 const tempDirs: string[] = []
 
-/** A scratch migrations directory holding one file. */
-function migrationsDir(sql: string): string {
+/** A scratch migrations directory holding the given files, by name. */
+function migrationFiles(files: Record<string, string>): string {
   const dir = mkdtempSync(path.join(tmpdir(), 'migration-owner-'))
   tempDirs.push(dir)
-  writeFileSync(path.join(dir, '0001_seq.sql'), sql)
+  for (const [name, sql] of Object.entries(files)) writeFileSync(path.join(dir, name), sql)
   return dir
 }
+
+/** A scratch migrations directory holding one file. */
+function migrationsDir(sql: string): string {
+  return migrationFiles({ '0001_seq.sql': sql })
+}
+
+const COMMIT = 'COMMIT;--> statement-breakpoint\n'
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
@@ -300,5 +307,127 @@ describe('migration safety audit', () => {
     )
     const { stdout } = await execFileAsync('bun', ['run', script, 'HEAD'], { cwd: repo })
     expect(stdout).toContain('No new migrations to check')
+  }, 30_000)
+
+  /**
+   * A `COMMIT;` ends drizzle's migration transaction, and drizzle journals a migration only after
+   * its last statement, so a failed run replays that file, and every later one, from the top.
+   * Migration 0540 reached a release with plain CREATE TABLE, CREATE INDEX and ADD CONSTRAINT
+   * after 0539's COMMIT.
+   */
+  it.each([
+    ['CREATE TABLE', 'CREATE TABLE "jobs" ("id" text PRIMARY KEY);', 'CREATE TABLE IF NOT EXISTS'],
+    [
+      'CREATE INDEX on a table the migration creates',
+      'CREATE TABLE IF NOT EXISTS "jobs" ("id" text PRIMARY KEY);--> statement-breakpoint\nCREATE UNIQUE INDEX "jobs_id_idx" ON "jobs" USING btree ("id");',
+      'CREATE INDEX IF NOT EXISTS',
+    ],
+    ['ADD COLUMN', 'ALTER TABLE "jobs" ADD COLUMN "kind" text;', 'ADD COLUMN IF NOT EXISTS'],
+    [
+      'ADD CONSTRAINT',
+      'ALTER TABLE "jobs" ADD CONSTRAINT "jobs_kind_check" CHECK ("kind" <> \'\') NOT VALID;',
+      'pg_constraint',
+    ],
+    [
+      'ADD CONSTRAINT in a DO block with no guard',
+      'DO $$ BEGIN\n  ALTER TABLE "jobs" ADD CONSTRAINT "jobs_kind_check" CHECK ("kind" <> \'\') NOT VALID;\nEND $$;',
+      'pg_constraint',
+    ],
+    [
+      'ADD CONSTRAINT after dropping a different one',
+      'ALTER TABLE "jobs" DROP CONSTRAINT IF EXISTS "jobs_old_check";--> statement-breakpoint\nALTER TABLE "jobs" ADD CONSTRAINT "jobs_kind_check" CHECK ("kind" <> \'\') NOT VALID;',
+      'pg_constraint',
+    ],
+    ['CREATE TYPE', "CREATE TYPE \"job_kind\" AS ENUM ('a', 'b');", 'pg_type'],
+    ['an enum ADD VALUE', 'ALTER TYPE "job_kind" ADD VALUE \'c\';', 'ADD VALUE IF NOT EXISTS'],
+    ['CREATE SEQUENCE', 'CREATE SEQUENCE "jobs_seq";', 'CREATE SEQUENCE IF NOT EXISTS'],
+    [
+      'CREATE FUNCTION',
+      'CREATE FUNCTION "noop"() RETURNS void AS $fn$ BEGIN END $fn$ LANGUAGE plpgsql;',
+      'CREATE OR REPLACE FUNCTION',
+    ],
+    [
+      'CREATE TRIGGER',
+      'CREATE TRIGGER "jobs_touch" BEFORE UPDATE ON "jobs" FOR EACH ROW EXECUTE FUNCTION "noop"();',
+      'CREATE OR REPLACE TRIGGER',
+    ],
+    [
+      'DROP CONSTRAINT',
+      '-- migration-safe: no release reads it\nALTER TABLE "jobs" DROP CONSTRAINT "jobs_kind_check";',
+      'DROP CONSTRAINT IF EXISTS',
+    ],
+  ])(
+    'refuses %s that cannot run twice after a COMMIT',
+    async (_case, sql, fix) => {
+      const { code, stdout, stderr } = await runAudit('--dir', migrationsDir(`${COMMIT}${sql}`))
+      const output = `${stdout}${stderr}`
+
+      expect(code).toBe(1)
+      expect(output).toContain('not-replay-safe')
+      expect(output).toContain(fix)
+    },
+    30_000
+  )
+
+  it('refuses a statement above the COMMIT, which the COMMIT commits before the file is journaled', async () => {
+    const dir = migrationsDir(
+      `CREATE TABLE "jobs" ("id" text PRIMARY KEY);--> statement-breakpoint\n${COMMIT}SET lock_timeout = '5s';`
+    )
+    const { code, stdout, stderr } = await runAudit('--dir', dir)
+
+    expect(code).toBe(1)
+    expect(`${stdout}${stderr}`).toContain('0001_seq.sql:1  [not-replay-safe]')
+  }, 30_000)
+
+  it('refuses a statement that cannot run twice after a COMMIT in an earlier migration', async () => {
+    const dir = migrationFiles({
+      '0001_contract.sql': `${COMMIT}DROP INDEX CONCURRENTLY IF EXISTS "jobs_old_idx";`,
+      '0002_jobs.sql': 'CREATE TABLE "jobs" ("id" text PRIMARY KEY);',
+    })
+    const { code, stdout, stderr } = await runAudit('--dir', dir)
+
+    expect(code).toBe(1)
+    expect(`${stdout}${stderr}`).toContain('0002_jobs.sql:1  [not-replay-safe]')
+    expect(`${stdout}${stderr}`).toContain('packages/db/scripts/migrate.ts')
+  }, 30_000)
+
+  /** The replay-safe forms migrations 0540 and 0541 use, and a create after `DROP … IF EXISTS`. */
+  it('accepts statements written to run twice after a COMMIT', async () => {
+    const sql = [
+      `${COMMIT}CREATE TABLE IF NOT EXISTS "jobs" ("id" text PRIMARY KEY, "user_id" text, "kind" text)`,
+      'DO $$ BEGIN\n  IF NOT EXISTS (\n    SELECT 1 FROM pg_constraint WHERE conname = \'jobs_user_id_fk\' AND conrelid = \'jobs\'::regclass\n  ) THEN\n    ALTER TABLE "jobs" ADD CONSTRAINT "jobs_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id");\n  END IF;\nEND $$',
+      'DO $$ BEGIN\n  CREATE TYPE "job_kind" AS ENUM (\'a\');\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$',
+      "DO $$ BEGIN\n  IF to_regtype('job_state') IS NULL THEN\n    CREATE TYPE \"job_state\" AS ENUM ('open');\n  END IF;\nEND $$",
+      'ALTER TYPE "job_kind" ADD VALUE IF NOT EXISTS \'b\'',
+      'ALTER TABLE "jobs" ADD COLUMN IF NOT EXISTS "note" text',
+      'CREATE INDEX IF NOT EXISTS "jobs_kind_idx" ON "jobs" USING btree ("kind")',
+      'CREATE SEQUENCE IF NOT EXISTS "jobs_seq"',
+      'CREATE OR REPLACE FUNCTION "noop"() RETURNS void AS $fn$ BEGIN CREATE TABLE t (); END $fn$ LANGUAGE plpgsql',
+      'DROP TRIGGER IF EXISTS "jobs_touch" ON "jobs"',
+      'CREATE TRIGGER "jobs_touch" BEFORE UPDATE ON "jobs" FOR EACH ROW EXECUTE FUNCTION "noop"()',
+      'ALTER TABLE "jobs" DROP CONSTRAINT IF EXISTS "jobs_kind_check", ADD CONSTRAINT "jobs_kind_check" CHECK ("kind" <> \'\') NOT VALID',
+      'DROP INDEX CONCURRENTLY IF EXISTS "jobs_old_idx"',
+      '-- migration-safe: no release reads it\nALTER TABLE "jobs" DROP COLUMN IF EXISTS "legacy"',
+      '-- migration-safe: no release reads it\nDROP TABLE IF EXISTS "jobs_archive";',
+    ].join(';--> statement-breakpoint\n')
+    const { code, stdout, stderr } = await runAudit('--dir', migrationsDir(sql))
+
+    expect(`${stdout}${stderr}`).not.toContain('not-replay-safe')
+    expect(code).toBe(0)
+  }, 30_000)
+
+  /** drizzle's own output, which the COMMIT of a later migration journals before anything can replay it. */
+  it('accepts a migration before the one with the COMMIT', async () => {
+    const dir = migrationFiles({
+      '0001_jobs.sql': [
+        'CREATE TABLE "jobs" ("id" text PRIMARY KEY, "user_id" text);',
+        'ALTER TABLE "jobs" ADD CONSTRAINT "jobs_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id");',
+      ].join('--> statement-breakpoint\n'),
+      '0002_contract.sql': `${COMMIT}SET lock_timeout = '5s';`,
+    })
+    const { code, stdout, stderr } = await runAudit('--dir', dir)
+
+    expect(`${stdout}${stderr}`).not.toContain('not-replay-safe')
+    expect(code).toBe(0)
   }, 30_000)
 })
