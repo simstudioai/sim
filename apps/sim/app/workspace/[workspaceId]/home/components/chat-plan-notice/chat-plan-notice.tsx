@@ -41,7 +41,7 @@ function ChatPlanNoticeContent() {
   }
 
   return (
-    <p className='mb-4 max-w-chat text-center text-small text-[var(--text-muted)]'>
+    <p className='mb-4 max-w-chat text-center text-caption leading-[18px] text-[var(--text-quiet)]'>
       Chat with Sim is included with paid plans.{' '}
       {canManageBilling ? (
         <button

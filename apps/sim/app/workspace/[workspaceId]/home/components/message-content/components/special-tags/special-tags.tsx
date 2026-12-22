@@ -11,25 +11,19 @@ import {
   useState,
 } from 'react'
 import {
+  Chip,
+  chipGeometryClass,
   ChipLink,
   cn,
   Expandable,
   ExpandableContent,
   SecretReveal,
   toast,
-  Tooltip,
 } from '@sim/emcn'
-import {
-  ArrowRight,
-  Check,
-  ChevronDown,
-  Lock,
-  SquareArrowUpRight,
-  TerminalWindow,
-  TriangleAlert,
-} from '@sim/emcn/icons'
+import { Check, ChevronDown, Lock, SquareArrowUpRight } from '@sim/emcn/icons'
 import { isRecordLike, omit } from '@sim/utils/object'
 import { useParams } from 'next/navigation'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { useSession } from '@/lib/auth/client'
 import { CHAT_PLAN_REQUIRED_REASON } from '@/lib/billing/chat-plan'
 import { isBrowserAgentAvailable, sendBrowserPanelAction } from '@/lib/browser-agent/transport'
@@ -60,7 +54,6 @@ import { ContextMentionIcon } from '@/app/workspace/[workspaceId]/home/component
 import {
   INTERACTION_CARD_ROW_CLASSES,
   InteractionCard,
-  InteractionCardActionRow,
   InteractionCardInputRow,
   InteractionCardRecap,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
@@ -1846,7 +1839,9 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
           aria-expanded={expanded}
           className='flex items-center gap-2'
         >
-          <span className='text-sm text-[var(--text-body)]'>Suggested follow-ups</span>
+          <span className='text-caption leading-[18px] text-[var(--text-quiet)]'>
+            Suggested follow-ups
+          </span>
           <ChevronDown
             className={cn(
               'size-[14px] text-[var(--text-icon)] transition-transform duration-150',
@@ -1855,32 +1850,32 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
           />
         </button>
       ) : (
-        <span className='block text-sm text-[var(--text-body)]'>Suggested follow-ups</span>
+        <span className='block text-caption leading-[18px] text-[var(--text-quiet)]'>
+          Suggested follow-ups
+        </span>
       )}
       <Expandable expanded={expanded}>
-        <ExpandableContent className='mt-1.5'>
-          <div className='flex flex-col'>
+        <ExpandableContent className='mt-2'>
+          <div className='flex flex-col items-start gap-[2px]'>
             {entries.map(([key, value], i) => {
               const title = value.title
 
               return (
-                <button
+                <Chip
                   key={key}
                   type='button'
+                  size='sm'
                   disabled={disabled}
                   onClick={() => onSelect?.(title)}
-                  className={cn(
-                    'flex items-center gap-2 border-[var(--border)] px-2 py-2 text-left transition-colors',
-                    disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-5)]',
-                    i > 0 && 'border-t'
-                  )}
+                  leftAdornment={
+                    <span className='shrink-0 text-caption leading-[18px] text-[var(--text-quiet)] tabular-nums'>
+                      {i + 1}
+                    </span>
+                  }
+                  className='h-auto min-h-6 max-w-full py-[3px]'
                 >
-                  <div className='flex size-[16px] shrink-0 items-center justify-center'>
-                    <span className='text-sm text-[var(--text-icon)]'>{i + 1}</span>
-                  </div>
-                  <span className='flex-1 text-sm text-[var(--text-body)]'>{title}</span>
-                  <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-                </button>
+                  <span className='min-w-0 break-words whitespace-normal'>{title}</span>
+                </Chip>
               )
             })}
           </div>
@@ -2075,7 +2070,6 @@ interface CredentialControlProps {
   requestMode?: 'agent' | 'assistant' | 'plan'
   controlId?: string
   embedded?: boolean
-  divided?: boolean
   secretValue?: string
   disabled?: boolean
   onSecretValueChange?: (value: string) => void
@@ -2140,7 +2134,7 @@ function useWorkspaceSecretDescriptions(items: CredentialItemData[]) {
   )
 }
 
-function SecretInputDisplay({ data, divided = false, onSaved }: CredentialControlProps) {
+function SecretInputDisplay({ data, onSaved }: CredentialControlProps) {
   const workspaceId = useCredentialWorkspaceId()
   const secretName = (data.name ?? '').trim()
   const scope = data.scope ?? 'workspace'
@@ -2204,58 +2198,48 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
   if (!canManage) return null
 
   return (
-    <InteractionCardInputRow
-      divided={divided}
-      type='text'
-      value={isFocused ? value : '•'.repeat(value.length)}
-      disabled={isSaving}
-      placeholder={`Paste ${secretName}`}
-      autoComplete='off'
-      aria-label={secretName}
-      onFocus={() => setIsFocused(true)}
-      onBlur={() => setIsFocused(false)}
-      onChange={(event) => {
-        if (isFocused) setValue(event.target.value)
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.currentTarget.blur()
-          return
-        }
-        if (event.key === 'Enter' && canSave) {
-          event.preventDefault()
-          void handleSave()
-        }
-      }}
-      trailing={
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <button
-              type='button'
-              onClick={() => void handleSave()}
-              disabled={!canSave}
-              aria-label='Save'
-              className='disabled:cursor-default'
-            >
-              <ArrowRight
-                className={cn(
-                  'size-[16px] shrink-0 transition-colors',
-                  canSave ? 'text-[var(--text-body)]' : 'text-[var(--text-icon)]'
-                )}
-              />
-            </button>
-          </Tooltip.Trigger>
-          <Tooltip.Content>{isSaving ? 'Saving' : 'Save'}</Tooltip.Content>
-        </Tooltip.Root>
-      }
-    />
+    <InteractionCard>
+      <div className='flex min-w-0 items-center gap-2'>
+        <InteractionCardInputRow
+          type='text'
+          value={isFocused ? value : '•'.repeat(value.length)}
+          disabled={isSaving}
+          placeholder={`Paste ${secretName}`}
+          autoComplete='off'
+          aria-label={secretName}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          onChange={(event) => {
+            if (isFocused) setValue(event.target.value)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.currentTarget.blur()
+              return
+            }
+            if (event.key === 'Enter' && canSave) {
+              event.preventDefault()
+              void handleSave()
+            }
+          }}
+        />
+        <Chip
+          type='button'
+          variant='primary'
+          size='sm'
+          onClick={() => void handleSave()}
+          disabled={!canSave}
+        >
+          {isSaving ? 'Saving' : 'Save'}
+        </Chip>
+      </div>
+    </InteractionCard>
   )
 }
 
 interface CredentialSecretInputRowProps {
   name: string
   value: string
-  divided?: boolean
   disabled?: boolean
   onChange: (value: string) => void
 }
@@ -2264,7 +2248,6 @@ interface CredentialSecretInputRowProps {
 function CredentialSecretInputRow({
   name,
   value,
-  divided = false,
   disabled = false,
   onChange,
 }: CredentialSecretInputRowProps) {
@@ -2272,7 +2255,6 @@ function CredentialSecretInputRow({
 
   return (
     <InteractionCardInputRow
-      divided={divided}
       disabled={disabled}
       type='text'
       value={isFocused ? value : '•'.repeat(value.length)}
@@ -2293,7 +2275,7 @@ function CredentialSecretInputRow({
 }
 
 /**
- * Folder icon for the local-folder grant chip (matches the credential chip
+ * Folder icon for the local-folder grant row (matches the credential row
  * icon sizing).
  */
 const FolderGrantIcon = ({ className }: { className?: string }) => (
@@ -2347,24 +2329,25 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
   }
 
   return (
-    <button
-      type='button'
-      onClick={() => void handleClick()}
-      disabled={picking || grantedName !== null}
-      className={cn(
-        'flex w-full items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 text-left transition-colors',
-        grantedName === null && !picking && 'hover-hover:bg-[var(--surface-5)]',
-        picking && 'opacity-60'
-      )}
-    >
-      <FolderGrantIcon className='size-[16px] shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-body)]'>
-        {picking ? 'Choose a folder' : label}
-      </span>
-      {grantedName === null && (
-        <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-      )}
-    </button>
+    <InteractionCard>
+      <Chip
+        type='button'
+        fullWidth
+        onClick={() => void handleClick()}
+        disabled={picking || grantedName !== null}
+        leftAdornment={<FolderGrantIcon className='size-[16px] shrink-0' />}
+        rightAdornment={
+          grantedName !== null ? (
+            <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          ) : undefined
+        }
+        className={INTERACTION_CARD_ROW_CLASSES}
+      >
+        <span className='min-w-0 flex-1 break-words whitespace-normal'>
+          {picking ? 'Choose a folder' : label}
+        </span>
+      </Chip>
+    </InteractionCard>
   )
 }
 
@@ -2442,7 +2425,6 @@ function BrowserTakeoverDisplay({ data }: { data: CredentialItemData }) {
 function ServiceAccountConnectDisplay({
   data,
   embedded = false,
-  divided = false,
   onConnected,
 }: CredentialControlProps) {
   const workspaceId = useCredentialWorkspaceId()
@@ -2478,30 +2460,23 @@ function ServiceAccountConnectDisplay({
     : `${target.label} for ${target.serviceName}`
   const displayLabel = connected ? `Connected ${target.serviceName}` : label
 
-  return (
+  const control = (
     <>
-      <button
+      <Chip
         type='button'
+        fullWidth
         onClick={() => {
           if (!connected) setOpen(true)
         }}
         disabled={connected}
-        className={cn(
-          embedded
-            ? INTERACTION_CARD_ROW_CLASSES
-            : 'flex w-full items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 text-left transition-colors',
-          embedded && divided && 'border-t',
-          'hover-hover:bg-[var(--surface-5)]'
-        )}
+        leftAdornment={<BrandIcon icon={target.serviceIcon} className='size-[16px] shrink-0' />}
+        rightAdornment={
+          connected ? <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' /> : undefined
+        }
+        className={INTERACTION_CARD_ROW_CLASSES}
       >
-        <BrandIcon icon={target.serviceIcon} className='size-[16px] shrink-0' />
-        <span className='flex-1 text-sm text-[var(--text-body)]'>{displayLabel}</span>
-        {connected ? (
-          <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-        ) : (
-          <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-        )}
-      </button>
+        <span className='min-w-0 flex-1 break-words whitespace-normal'>{displayLabel}</span>
+      </Chip>
       {open && (
         <Suspense fallback={null}>
           <ConnectServiceAccountModal
@@ -2524,13 +2499,13 @@ function ServiceAccountConnectDisplay({
       )}
     </>
   )
+  return embedded ? control : <InteractionCard>{control}</InteractionCard>
 }
 
 function CredentialLinkDisplay({
   data,
   controlId = 'credential-link',
   embedded = false,
-  divided = false,
   onConnected,
 }: CredentialControlProps) {
   const { canEdit } = useUserPermissionsContext()
@@ -2578,37 +2553,30 @@ function CredentialLinkDisplay({
           ? retryLabel
           : label
 
-  return (
-    <a
+  const control = (
+    <ChipLink
       href={data.value}
       target='_blank'
       rel='noopener noreferrer'
+      fullWidth
       onClick={onConnectClick}
       aria-disabled={!isReady || connectedFromAttempt}
-      className={cn(
-        embedded
-          ? INTERACTION_CARD_ROW_CLASSES
-          : 'flex items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 transition-colors',
-        embedded && divided && 'border-t',
-        'hover-hover:bg-[var(--surface-5)]'
-      )}
+      leftAdornment={<BrandIcon icon={Icon} className='size-[16px] shrink-0' />}
+      rightAdornment={
+        connected ? <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' /> : undefined
+      }
+      className={INTERACTION_CARD_ROW_CLASSES}
     >
-      <BrandIcon icon={Icon} className='size-[16px] shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-body)]'>{displayLabel}</span>
-      {connected ? (
-        <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-      ) : (
-        <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-      )}
-    </a>
+      <span className='min-w-0 flex-1 break-words whitespace-normal'>{displayLabel}</span>
+    </ChipLink>
   )
+  return embedded ? control : <InteractionCard>{control}</InteractionCard>
 }
 
 function PersonalCredentialLinkDisplay({
   data,
   controlId = 'credential-link',
   embedded = false,
-  divided = false,
   onConnected,
 }: CredentialControlProps) {
   const workspaceId = useCredentialWorkspaceId()
@@ -2638,10 +2606,11 @@ function PersonalCredentialLinkDisplay({
           : connection.status === 'failed'
             ? `Not connected. Connect ${name}`
             : `Connect ${name}`
-  return (
+  const control = (
     <>
-      <button
+      <Chip
         type='button'
+        fullWidth
         disabled={
           (!connection.isReady && !connection.hasMetadataError) ||
           connected ||
@@ -2657,27 +2626,15 @@ function PersonalCredentialLinkDisplay({
             setTokenModalOpen(true)
           } else connection.connectOAuth()
         }}
-        className={cn(
-          embedded
-            ? INTERACTION_CARD_ROW_CLASSES
-            : 'flex w-full items-center gap-2 rounded-2xl border border-[var(--border)] px-3 py-2.5 text-left transition-colors',
-          embedded && divided && 'border-t',
-          'hover-hover:bg-[var(--surface-5)]'
-        )}
+        leftAdornment={<BrandIcon icon={Icon} className='size-[16px] shrink-0' />}
+        rightAdornment={
+          connected ? <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' /> : undefined
+        }
+        className={INTERACTION_CARD_ROW_CLASSES}
       >
-        <BrandIcon icon={Icon} className='size-[16px] shrink-0' />
-        <span className='flex-1 text-sm text-[var(--text-body)]'>{label}</span>
-        {connected ? (
-          <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-        ) : (
-          <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-        )}
-      </button>
-      {connection.error && (
-        <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
-          {connection.error}
-        </p>
-      )}
+        <span className='min-w-0 flex-1 break-words whitespace-normal'>{label}</span>
+      </Chip>
+      {connection.error && <InlineNotice intent='danger' message={connection.error} />}
       {tokenModalOpen && (
         <Suspense fallback={null}>
           <ConnectPersonalTokenModal
@@ -2693,10 +2650,11 @@ function PersonalCredentialLinkDisplay({
       )}
     </>
   )
+  return embedded ? control : <InteractionCard>{control}</InteractionCard>
 }
 
 /**
- * Inline hand-back chip rendered while a terminal handoff waits on the user —
+ * Inline hand-back card rendered while a terminal handoff waits on the user —
  * a command sitting on a prompt only they can answer. Without it the tool row
  * just spins: the command is blocked in a panel the user may not even be
  * looking at, with nothing saying it wants them. Clicking tells the waiting
@@ -2711,28 +2669,24 @@ function TerminalHandoffDisplay({ data }: { data: CredentialItemData }) {
   if (!isTerminalAvailable()) return null
 
   const reason = (data.name ?? '').trim()
-  const label = handedBack
-    ? 'Handed control back to Sim'
-    : reason || 'Finish in the terminal, then hand control back'
 
   return (
-    <button
-      type='button'
-      onClick={() => {
-        if (handedBack) return
-        setHandedBack(true)
-        finishTerminalHandoff(data.value ?? '', desktopChatScopeId(workspaceId, chatId))
-      }}
-      disabled={handedBack}
-      className={cn(
-        'flex w-full items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 text-left transition-colors',
-        !handedBack && 'hover-hover:bg-[var(--surface-5)]'
-      )}
-    >
-      <TerminalWindow className='size-[16px] shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-body)]'>{label}</span>
-      {!handedBack && <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />}
-    </button>
+    <InteractionCard title={reason || 'Sim is waiting for you in the terminal.'}>
+      <div className='flex'>
+        <Chip
+          type='button'
+          size='sm'
+          onClick={() => {
+            if (handedBack) return
+            setHandedBack(true)
+            finishTerminalHandoff(data.value ?? '', desktopChatScopeId(workspaceId, chatId))
+          }}
+          disabled={handedBack}
+        >
+          {handedBack ? 'Handed control back to Sim' : 'Hand control back to Sim'}
+        </Chip>
+      </div>
+    </InteractionCard>
   )
 }
 
@@ -2795,7 +2749,6 @@ function CredentialItemDisplay({
   requestMode,
   controlId = 'credential-link',
   embedded = false,
-  divided = false,
   secretValue,
   disabled,
   onSecretValueChange,
@@ -2821,7 +2774,6 @@ function CredentialItemDisplay({
         <CredentialSecretInputRow
           name={secretName}
           value={secretValue ?? ''}
-          divided={divided}
           disabled={disabled}
           onChange={onSecretValueChange}
         />
@@ -2832,7 +2784,6 @@ function CredentialItemDisplay({
         key={data.scope === 'organization' ? organizationSecretInput?.sourceKey : undefined}
         data={data}
         embedded={embedded}
-        divided={divided}
         onSaved={onSaved}
       />
     )
@@ -2864,7 +2815,6 @@ function CredentialItemDisplay({
             target={target.data}
             controlId={controlId}
             embedded={embedded}
-            divided={divided}
             onConnected={onConnected}
           />
         )
@@ -2874,7 +2824,6 @@ function CredentialItemDisplay({
           data={data}
           controlId={controlId}
           embedded={embedded}
-          divided={divided}
           onConnected={onConnected}
         />
       )
@@ -2884,7 +2833,6 @@ function CredentialItemDisplay({
         data={data}
         controlId={controlId}
         embedded={embedded}
-        divided={divided}
         onConnected={onConnected}
       />
     )
@@ -2892,12 +2840,7 @@ function CredentialItemDisplay({
 
   if (data.type === 'service_account') {
     return (
-      <ServiceAccountConnectDisplay
-        data={data}
-        embedded={embedded}
-        divided={divided}
-        onConnected={onConnected}
-      />
+      <ServiceAccountConnectDisplay data={data} embedded={embedded} onConnected={onConnected} />
     )
   }
 
@@ -3076,14 +3019,13 @@ function CredentialInputCard({
         ? 'Connect integrations'
         : 'Add secrets'
   const rows = [
-    ...integrationRows.map(({ item, dataIndex, integrationIndex }, index) => (
+    ...integrationRows.map(({ item, dataIndex, integrationIndex }) => (
       <CredentialItemDisplay
         key={`${item.type}-${item.provider ?? dataIndex}-${dataIndex}`}
         data={item}
         requestMode={requestMode}
         controlId={`${controlIdPrefix}:${dataIndex}`}
         embedded
-        divided={index > 0}
         onConnected={() =>
           setConnectedIntegrationRows((current) => {
             if (integrationIndex === undefined || current.has(integrationIndex)) return current
@@ -3094,18 +3036,15 @@ function CredentialInputCard({
         }
       />
     )),
-    ...secretRows.map(({ item, dataIndex, secretIndex }, index) => {
+    ...secretRows.map(({ item, dataIndex, secretIndex }) => {
       if (secretIndex !== undefined && savedSecretRows.has(secretIndex))
         return (
           <div
             key={`saved-${dataIndex}`}
-            className={cn(
-              INTERACTION_CARD_ROW_CLASSES,
-              (integrationRows.length > 0 || index > 0) && 'border-t'
-            )}
+            className={cn(chipGeometryClass, 'flex w-full', INTERACTION_CARD_ROW_CLASSES)}
           >
-            <span className='flex-1 text-sm'>{item.name}</span>
-            <span className='text-sm text-[var(--text-muted)]'>Added</span>
+            <span className='min-w-0 flex-1 break-words text-[var(--text-body)]'>{item.name}</span>
+            <span className='text-[var(--text-quiet)]'>Added</span>
           </div>
         )
       return (
@@ -3114,7 +3053,6 @@ function CredentialInputCard({
           data={item}
           embedded
           disabled={isSubmitting}
-          divided={integrationRows.length > 0 || index > 0}
           secretValue={
             item.type === 'secret_input' ? (secretDrafts[secretIndex ?? -1] ?? '') : undefined
           }
@@ -3279,16 +3217,20 @@ function CredentialInputCard({
 
   return (
     <InteractionCard title={title}>
-      <div className='flex flex-col'>
-        {rows}
-        {needsContinuation && onContinue && (
-          <InteractionCardActionRow
-            label='Submit'
+      <div className='flex flex-col gap-[2px]'>{rows}</div>
+      {needsContinuation && onContinue && (
+        <div className='flex'>
+          <Chip
+            type='button'
+            variant='primary'
+            size='sm'
             disabled={isSubmitting}
             onClick={() => void handleSubmit()}
-          />
-        )}
-      </div>
+          >
+            Submit
+          </Chip>
+        </div>
+      )}
     </InteractionCard>
   )
 }
@@ -3427,9 +3369,7 @@ function CredentialDisplayContent({
  * logs and support, just not on screen.
  */
 function MothershipErrorDisplay({ data }: { data: MothershipErrorTagData }) {
-  return (
-    <p className='text-small leading-[20px] text-[var(--text-secondary)] italic'>{data.message}</p>
-  )
+  return <InlineNotice intent='danger' message={data.message} />
 }
 
 function UsageUpgradeDisplay({ data }: { data: UsageUpgradeTagData }) {
@@ -3442,30 +3382,14 @@ function UsageUpgradeDisplay({ data }: { data: UsageUpgradeTagData }) {
 
 /**
  * A scheduled job's run reached its own spend cap. The cap belongs to the job, not to the
- * account, so the card offers no billing action: the next run starts with a fresh cap.
+ * account, so the notice offers no billing action: the next run starts with a fresh cap.
  */
 interface JobRunBudgetDisplayProps {
   message: string
 }
 
 function JobRunBudgetDisplay({ message }: JobRunBudgetDisplayProps) {
-  return (
-    <InteractionCard
-      title={
-        <span className='inline-flex items-center gap-2'>
-          <TriangleAlert
-            aria-hidden
-            className='size-[14px] shrink-0 text-[var(--badge-amber-text)]'
-          />
-          Run spend limit reached
-        </span>
-      }
-    >
-      <div className='px-2 pb-2'>
-        <p className='text-small leading-5 text-[var(--text-body)]'>{message}</p>
-      </div>
-    </InteractionCard>
-  )
+  return <InlineNotice intent='warning' title='Run spend limit reached' message={message} />
 }
 
 interface PlanUsageLimitDisplayProps {
@@ -3473,7 +3397,7 @@ interface PlanUsageLimitDisplayProps {
 }
 
 /**
- * The payer's plan limit, or a free plan that does not include Chat: the card links to where
+ * The payer's plan limit, or a free plan that does not include Chat: the notice links to where
  * the plan or the limit can change, and a workspace's plan to its upgrade page.
  */
 function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
@@ -3487,44 +3411,43 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
   const creditLimitKind = usageGate.isSuccess ? creditLimitTargetKind(usageGate.data.scope) : null
 
   return (
-    <InteractionCard
-      title={
-        <span className='inline-flex items-center gap-2'>
-          <TriangleAlert
-            aria-hidden
-            className='size-[14px] shrink-0 text-[var(--badge-amber-text)]'
-          />
-          {planRequired ? 'Paid plan required' : 'Usage limit reached'}
-        </span>
+    <InlineNotice
+      intent='warning'
+      title={planRequired ? 'Paid plan required' : 'Usage limit reached'}
+      message={
+        canManageBilling ? (
+          data.message
+        ) : (
+          <span className='grid gap-[2px]'>
+            <span>{data.message}</span>
+            <span>{unavailableMessage}</span>
+          </span>
+        )
       }
-    >
-      <div className='px-2 pb-2'>
-        <p className='text-small leading-5 text-[var(--text-body)]'>{data.message}</p>
-        {canManageBilling ? (
+      action={
+        canManageBilling ? (
           <ChipLink
             href={href}
+            size='sm'
             onNavigate={() => rememberSettingsReturnUrl(href)}
-            variant='border'
-            rightIcon={opensInNewTab ? SquareArrowUpRight : ArrowRight}
             target={opensInNewTab ? '_blank' : undefined}
             rel={opensInNewTab ? 'noopener noreferrer' : undefined}
             aria-label={opensInNewTab ? `${buttonLabel} (opens in a new tab)` : undefined}
-            className='mt-2'
+            rightAdornment={
+              opensInNewTab ? (
+                <SquareArrowUpRight className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+              ) : undefined
+            }
           >
             {buttonLabel}
           </ChipLink>
-        ) : (
-          <div className='mt-2 flex flex-col items-start gap-2'>
-            <p className='text-small text-[var(--text-secondary)]'>{unavailableMessage}</p>
-            {hostContext && usageGate.isSuccess && usageGate.data.isExceeded && creditLimitKind && (
-              <CreditLimitRequestAction
-                scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}
-                targetKind={creditLimitKind}
-              />
-            )}
-          </div>
-        )}
-      </div>
-    </InteractionCard>
+        ) : hostContext && usageGate.isSuccess && usageGate.data.isExceeded && creditLimitKind ? (
+          <CreditLimitRequestAction
+            scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}
+            targetKind={creditLimitKind}
+          />
+        ) : undefined
+      }
+    />
   )
 }

@@ -1,11 +1,14 @@
 import { forwardRef, type InputHTMLAttributes, type MouseEventHandler, type ReactNode } from 'react'
-import { ArrowRight, cn } from '@sim/emcn'
+import { Chip, cn } from '@sim/emcn'
 
-export const INTERACTION_CARD_ROW_CLASSES =
-  'flex items-center gap-2 border-[var(--border)] px-2 py-2 text-left transition-colors'
+/**
+ * Lets a full-width chip row grow past the 30px pill when its label wraps: an option, a connect
+ * control or a saved secret.
+ */
+export const INTERACTION_CARD_ROW_CLASSES = 'h-auto min-h-[30px] py-[5px]'
 
 const INTERACTION_CARD_TEXT_INPUT_CLASSES =
-  'min-w-0 flex-1 border-0 bg-transparent p-0 text-[var(--text-body)] text-sm outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed'
+  'min-w-0 flex-1 border-0 bg-transparent p-0 text-sm leading-5 text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed'
 
 interface InteractionCardRecapItem {
   label: string
@@ -20,22 +23,25 @@ interface InteractionCardProps {
 }
 
 /**
- * Shared chat-inline card chrome for terminal UI tags that need user input.
- * Question choices and credential controls use this same shell so their
- * spacing, border, surface, and header remain visually identical.
+ * Shared chat-inline card chrome for terminal UI tags that need user input:
+ * no border, the neutral tint, a 16px corner. Question choices and credential
+ * controls use this same shell so their spacing, surface, and header remain
+ * visually identical.
  */
 export function InteractionCard({ children, title, actions, className }: InteractionCardProps) {
   return (
     <div
       data-interaction-card
       className={cn(
-        'rounded-2xl border border-[var(--border-1)] bg-[var(--white)] px-2.5 py-2 dark:bg-[var(--surface-4)]',
+        'flex min-w-0 flex-col gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5',
         className
       )}
     >
       {title !== undefined && (
-        <div className='flex items-center justify-between gap-2 px-2 py-2'>
-          <p className='min-w-0 flex-1 text-sm break-words text-[var(--text-primary)]'>{title}</p>
+        <div className='flex min-w-0 flex-wrap items-center justify-between gap-2'>
+          <p className='min-w-0 flex-1 text-sm leading-5 break-words text-[var(--text-primary)]'>
+            {title}
+          </p>
           {actions}
         </div>
       )}
@@ -48,21 +54,29 @@ interface InteractionCardRecapProps {
   items: readonly InteractionCardRecapItem[]
 }
 
-/** Shared answered-state layout used by questions and credential requests. */
+/**
+ * Shared answered-state layout used by questions and credential requests:
+ * each prompt in 12px muted text over its answer.
+ */
 export function InteractionCardRecap({ items }: InteractionCardRecapProps) {
   return (
-    <InteractionCard>
+    <dl data-interaction-card className='flex min-w-0 flex-col gap-2'>
       {items.map((item, index) => (
-        <div key={`${item.label}-${index}`} className='px-2 py-2'>
-          <p className='text-sm text-[var(--text-primary)]'>{item.label}</p>
-          <div className='mt-1.5 flex flex-col gap-1 text-sm text-[var(--text-muted)]'>
-            {item.values.map((value, valueIndex) => (
-              <p key={`${value}-${valueIndex}`}>{value}</p>
-            ))}
-          </div>
+        <div key={`${item.label}-${index}`} className='flex min-w-0 flex-col gap-[2px]'>
+          <dt className='text-caption leading-[18px] break-words text-[var(--text-quiet)]'>
+            {item.label}
+          </dt>
+          {item.values.map((value, valueIndex) => (
+            <dd
+              key={`${value}-${valueIndex}`}
+              className='text-sm leading-5 break-words whitespace-pre-wrap text-[var(--text-primary)]'
+            >
+              {value}
+            </dd>
+          ))}
         </div>
       ))}
-    </InteractionCard>
+    </dl>
   )
 }
 
@@ -70,16 +84,20 @@ export interface InteractionCardInputRowProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
   'className'
 > {
-  divided?: boolean
   leading?: ReactNode
   trailing?: ReactNode
   inputClassName?: string
 }
 
-/** Shared inline-input row used by question free text and credential secrets. */
+/** Shared text field used by question free text and credential secrets. */
 export const InteractionCardInputRow = forwardRef<HTMLInputElement, InteractionCardInputRowProps>(
-  ({ divided = false, leading, trailing, inputClassName, ...inputProps }, ref) => (
-    <div className={cn(INTERACTION_CARD_ROW_CLASSES, divided && 'border-t')}>
+  ({ leading, trailing, inputClassName, ...inputProps }, ref) => (
+    <div
+      className={cn(
+        'flex h-[30px] w-full min-w-0 items-center gap-2 rounded-[6px] border border-[var(--border)]/50 bg-[var(--bg)] px-2',
+        inputProps.disabled && 'cursor-not-allowed'
+      )}
+    >
       {leading}
       <input
         ref={ref}
@@ -93,7 +111,6 @@ export const InteractionCardInputRow = forwardRef<HTMLInputElement, InteractionC
 InteractionCardInputRow.displayName = 'InteractionCardInputRow'
 
 interface InteractionCardActionRowProps {
-  divided?: boolean
   trailing?: ReactNode
   label: string
   leading?: ReactNode
@@ -101,37 +118,25 @@ interface InteractionCardActionRowProps {
   onClick: MouseEventHandler<HTMLButtonElement>
 }
 
-/** Shared terminal action row used for question and credential submission. */
+/** Shared full-width quiet row button, such as a connect control inside a card. */
 export function InteractionCardActionRow({
   label,
   leading,
-  divided = true,
   trailing,
   disabled = false,
   onClick,
 }: InteractionCardActionRowProps) {
   return (
-    <button
+    <Chip
       type='button'
+      fullWidth
       disabled={disabled}
       onClick={onClick}
-      className={cn(
-        INTERACTION_CARD_ROW_CLASSES,
-        'w-full',
-        divided && 'border-t',
-        disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-5)]'
-      )}
+      leftAdornment={leading}
+      rightAdornment={trailing}
+      className={INTERACTION_CARD_ROW_CLASSES}
     >
-      {leading}
-      <span
-        className={cn(
-          'flex-1 truncate text-sm',
-          disabled ? 'text-[var(--text-muted)]' : 'text-[var(--text-body)]'
-        )}
-      >
-        {label}
-      </span>
-      {trailing ?? <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />}
-    </button>
+      <span className='min-w-0 flex-1 break-words whitespace-normal'>{label}</span>
+    </Chip>
   )
 }

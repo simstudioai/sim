@@ -20,7 +20,7 @@ export function MessageTime({ sentAt, className }: MessageTimeProps) {
     <time
       dateTime={iso}
       className={cn(
-        'text-caption whitespace-nowrap text-[var(--text-muted)] transition-opacity select-none',
+        'px-[5px] text-caption leading-[18px] whitespace-nowrap text-[var(--text-quiet)] transition-opacity select-none',
         MESSAGE_HOVER_REVEAL_CLASS,
         className
       )}

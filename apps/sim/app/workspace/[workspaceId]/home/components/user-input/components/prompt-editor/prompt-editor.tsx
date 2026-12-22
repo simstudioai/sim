@@ -150,12 +150,12 @@ export function PromptEditor({
       const mentionIconNode = matchingCtx ? (
         <ContextMentionIcon
           context={matchingCtx}
-          className='absolute inset-0 m-auto size-[12px] translate-y-[1.25px] text-[var(--text-icon)]'
+          className='absolute inset-0 m-auto size-[12px] translate-y-[1.25px]'
         />
       ) : null
 
       elements.push(
-        <span key={`mention-${i}-${range.start}-${range.end}`}>
+        <span key={`mention-${i}-${range.start}-${range.end}`} className='text-[var(--brand-blue)]'>
           <span className='relative'>
             {/* Invisible trigger glyph keeps the overlay's advance identical to
                 the transparent textarea; the icon centers over its slot. */}

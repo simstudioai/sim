@@ -327,12 +327,11 @@ const UserMessageRow = memo(function UserMessageRow({
             disabled={!canShowSource}
             onClick={() => onQuoteSelect(quote.sourceMessageId)}
             className={cn(
-              'flex min-w-0 items-start gap-1.5 text-left text-caption text-[var(--text-muted)] transition-colors',
+              'flex min-w-0 text-left text-caption leading-[18px] text-[var(--text-quiet)] transition-colors',
               canShowSource && 'cursor-pointer hover-hover:text-[var(--text-body)]',
               attachmentWidthClassName
             )}
           >
-            <TextQuote className='mt-[3px] size-[12px] shrink-0 text-[var(--text-icon)]' />
             <span className='line-clamp-2 min-w-0 break-words'>{quote.text}</span>
           </button>
         )
@@ -347,7 +346,7 @@ const UserMessageRow = memo(function UserMessageRow({
       <div className={bubbleClassName} data-chat-find-content>
         <UserMessageContent content={content} contexts={contexts} />
       </div>
-      <div className='-mt-1.5 flex h-[26px] items-center pointer-coarse:h-[44px]'>
+      <div className='mt-0.5 -mr-[5px] flex h-6 items-center gap-0.5 pointer-coarse:h-[44px]'>
         {sentAt !== undefined && <MessageTime sentAt={sentAt} />}
         {content.trim() && (
           <CopyMessageButton

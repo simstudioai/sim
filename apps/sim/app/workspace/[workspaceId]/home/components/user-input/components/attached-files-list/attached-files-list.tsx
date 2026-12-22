@@ -6,30 +6,26 @@ import {
   Lightbox,
   Loader,
   scrollFadeAttributes,
-  scrollFadeClass,
+  scrollFadeXClass,
   useScrollEdges,
 } from '@sim/emcn'
 import { TextQuote, X } from '@sim/emcn/icons'
 import { getDocumentIcon } from '@/components/icons/document-icons'
-import { getFileExtension } from '@/lib/uploads/utils/file'
 import type { AttachedFile } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import type { ChatQuoteContext } from '@/stores/panel'
 
-/**
- * Chrome shared by every chip shape. Not `chipFilledFillTokens`: its dark fill is
- * `--surface-4`, which is the composer's own background.
- */
-const CHIP_FRAME = 'relative rounded-lg border border-[var(--border)] bg-[var(--surface-5)]'
+/** Hovering anywhere on the chip, its remove button included, keeps the chip lit. */
+const CHIP_ROW = 'group/chip relative flex min-w-0 shrink-0 items-center'
 
-const CHIP_SURFACE = `${CHIP_FRAME} cursor-pointer transition-colors hover-hover:bg-[var(--surface-active)] dark:hover-hover:bg-[var(--surface-6)]`
+/** A 30px quiet button: a 16px glyph, then the name. */
+const CHIP_FACE =
+  'flex h-[30px] w-full min-w-0 items-center gap-1.5 rounded-[6px] px-2 text-left text-sm text-[var(--text-primary)] transition-colors [@media(hover:hover)]:group-hover/chip:bg-[var(--surface-hover)]'
 
-/**
- * Fill is constant; the chip's own hover is the only hover affordance. It sits a step
- * below `--surface-6` in light mode so the chip's hover fill (`--surface-active`) cannot
- * close on it.
- */
-const CHIP_ICON_TILE =
-  'flex size-[32px] shrink-0 items-center justify-center rounded-md bg-[var(--surface-7)] text-[var(--text-icon)] dark:bg-[var(--surface-3)]'
+/** The glyph gives way to the remove × drawn in its place. */
+const CHIP_GLYPH =
+  'flex size-[16px] shrink-0 items-center justify-center overflow-hidden text-[var(--text-icon)]'
+const CHIP_GLYPH_REMOVABLE =
+  '[@media(hover:hover)]:group-hover/chip:invisible group-has-[:focus-visible]/chip:invisible max-md:pointer-coarse:invisible'
 
 interface AttachedFilesListProps {
   additionalAttachments?: React.ReactNode
@@ -44,27 +40,20 @@ interface AttachedFilesListProps {
 interface ChipRemoveButtonProps {
   label: string
   onRemove: () => void
-  disabled?: boolean
 }
 
-function ChipRemoveButton({ label, onRemove, disabled = false }: ChipRemoveButtonProps) {
+function ChipRemoveButton({ label, onRemove }: ChipRemoveButtonProps) {
   return (
     <button
       type='button'
-      disabled={disabled}
       onClick={(e) => {
         e.stopPropagation()
         onRemove()
       }}
       aria-label={label}
-      className={cn(
-        'absolute top-[2px] right-[2px] flex size-[16px] items-center justify-center max-md:pointer-coarse:static max-md:pointer-coarse:size-11 max-md:pointer-coarse:shrink-0',
-        disabled && 'invisible'
-      )}
+      className='absolute top-[3px] left-1 flex size-6 items-center justify-center rounded-[4px] text-[var(--text-icon)] opacity-0 transition-colors group-has-[:focus-visible]/chip:opacity-100 max-md:pointer-coarse:opacity-100 max-md:pointer-coarse:after:absolute max-md:pointer-coarse:after:-inset-[10px] max-md:pointer-coarse:after:content-[""] hover-hover:bg-[var(--surface-active)] [@media(hover:hover)]:group-hover/chip:opacity-100'
     >
-      <span className='flex size-[16px] items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-body)]'>
-        <X className='size-[10px]' />
-      </span>
+      <X className='size-[14px]' />
     </button>
   )
 }
@@ -79,19 +68,12 @@ const AttachedQuoteChip = React.memo(function AttachedQuoteChip({
   onRemoveQuote,
 }: AttachedQuoteChipProps) {
   return (
-    <div className='group relative h-[48px] max-w-[min(280px,100%)] min-w-0 max-md:pointer-coarse:flex max-md:pointer-coarse:items-center'>
-      <div
-        className={cn(
-          CHIP_FRAME,
-          'flex size-full items-center gap-2 py-[7px] pr-5 pl-2 max-md:pointer-coarse:min-w-0 max-md:pointer-coarse:flex-1 max-md:pointer-coarse:pr-2'
-        )}
-      >
-        <span className={CHIP_ICON_TILE}>
+    <div className={cn(CHIP_ROW, 'max-w-[280px]')}>
+      <div className={CHIP_FACE}>
+        <span className={cn(CHIP_GLYPH, onRemoveQuote && CHIP_GLYPH_REMOVABLE)}>
           <TextQuote className='size-[16px]' />
         </span>
-        <span className='line-clamp-2 min-w-0 text-small leading-tight break-words text-[var(--text-body)]'>
-          {quote.text}
-        </span>
+        <span className='min-w-0 truncate'>{quote.text}</span>
       </div>
       {onRemoveQuote && (
         <ChipRemoveButton label='Remove quote' onRemove={() => onRemoveQuote(quote)} />
@@ -106,95 +88,44 @@ interface AttachedFileChipProps {
   onRemoveFile: (id: string) => void
 }
 
-/**
- * One attachment: media renders as a thumbnail, anything else as a labelled card.
- * Shape keys off the media type, not preview presence — a HEIC has no preview until its
- * server derivative lands, and flipping shape mid-upload would jump the layout.
- */
+/** One attachment: its image (or file glyph) and name; a still image opens in the lightbox. */
 const AttachedFileChip = React.memo(function AttachedFileChip({
   file,
   onFileClick,
   onRemoveFile,
 }: AttachedFileChipProps) {
   const Icon = getDocumentIcon(file.type, file.name)
-  const isVideo = file.type.startsWith('video/')
-  const isMedia = isVideo || file.type.startsWith('image/')
-  const extension = getFileExtension(file.name)
   const [previewFailed, setPreviewFailed] = useState(false)
   const lightboxSrc = file.type.startsWith('image/') && !previewFailed ? file.previewUrl : undefined
 
   const preview = (
     <button
       type='button'
-      className={cn(
-        CHIP_SURFACE,
-        'size-full',
-        isMedia
-          ? 'block overflow-hidden max-md:pointer-coarse:size-12 max-md:pointer-coarse:shrink-0'
-          : 'flex items-center gap-2 py-[7px] pr-5 pl-2 max-md:pointer-coarse:min-w-0 max-md:pointer-coarse:flex-1 max-md:pointer-coarse:pr-2'
-      )}
+      className={cn(CHIP_FACE, 'cursor-pointer')}
       onClick={lightboxSrc ? undefined : () => onFileClick(file)}
       aria-label={lightboxSrc ? `Preview ${file.name}` : `Open ${file.name}`}
     >
-      {isMedia ? (
-        <>
-          <span className='absolute inset-0 flex items-center justify-center text-[var(--text-icon)]'>
-            <Icon className='size-[18px]' />
-          </span>
-          {file.previewUrl &&
-            !previewFailed &&
-            (isVideo ? (
-              <video
-                src={file.previewUrl}
-                muted
-                playsInline
-                preload='metadata'
-                className='relative size-full object-cover'
-              />
-            ) : (
-              <img
-                src={file.previewUrl}
-                alt={file.name}
-                onError={() => setPreviewFailed(true)}
-                className='relative size-full object-cover'
-              />
-            ))}
-        </>
-      ) : (
-        <>
-          <span className={CHIP_ICON_TILE}>
-            <Icon className='size-[16px]' />
-          </span>
-          <span className='flex min-w-0 flex-col items-start'>
-            <span className='w-full truncate text-small leading-tight text-[var(--text-body)]'>
-              {file.name}
-            </span>
-            {extension && (
-              <span className='text-caption leading-tight text-[var(--text-icon)] uppercase'>
-                {extension}
-              </span>
-            )}
-          </span>
-        </>
-      )}
+      <span className={cn(CHIP_GLYPH, !file.uploading && CHIP_GLYPH_REMOVABLE)}>
+        {lightboxSrc ? (
+          <img
+            src={lightboxSrc}
+            alt=''
+            onError={() => setPreviewFailed(true)}
+            className='size-full rounded-[3px] object-cover'
+          />
+        ) : (
+          <Icon className='size-[16px]' />
+        )}
+      </span>
+      <span className='min-w-0 truncate'>{file.name}</span>
       {file.uploading && (
-        <span className='absolute inset-0 flex items-center justify-center rounded-[inherit] bg-[var(--surface-5)]/70 dark:bg-[var(--surface-4)]/70'>
-          <Loader className='size-[14px] text-[var(--text-icon)]' animate />
-        </span>
+        <Loader className='size-[14px] shrink-0 text-[var(--text-icon)]' animate />
       )}
     </button>
   )
 
   return (
-    /* Owns the width cap: it anchors the remove badge, which a max-content button would strand. */
-    <div
-      className={cn(
-        'group relative max-md:pointer-coarse:flex max-md:pointer-coarse:items-center',
-        isMedia
-          ? 'size-[48px] shrink-0 max-md:pointer-coarse:w-auto'
-          : 'h-[48px] max-w-[min(220px,100%)] min-w-0'
-      )}
-    >
+    <div className={cn(CHIP_ROW, 'max-w-[220px]')}>
       {lightboxSrc ? (
         <Lightbox src={lightboxSrc} alt={file.name}>
           {preview}
@@ -202,17 +133,16 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
       ) : (
         preview
       )}
-      <ChipRemoveButton
-        label={`Remove ${file.name}`}
-        onRemove={() => onRemoveFile(file.id)}
-        disabled={file.uploading}
-      />
+      {!file.uploading && (
+        <ChipRemoveButton label={`Remove ${file.name}`} onRemove={() => onRemoveFile(file.id)} />
+      )}
     </div>
   )
 })
 
 const EMPTY_QUOTES: ChatQuoteContext[] = []
 
+/** The composer's attachments: one sideways-scrolling row above the draft. */
 export const AttachedFilesList = React.memo(function AttachedFilesList({
   attachedFiles,
   additionalAttachments,
@@ -223,19 +153,19 @@ export const AttachedFilesList = React.memo(function AttachedFilesList({
 }: AttachedFilesListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const hasChips = quotes.length > 0 || attachedFiles.length > 0 || Boolean(additionalAttachments)
-  const edges = useScrollEdges(scrollRef, { enabled: hasChips })
+  const edges = useScrollEdges(scrollRef, { enabled: hasChips, axis: 'x' })
   if (!hasChips) return null
 
   return (
     <div
       ref={scrollRef}
       className={cn(
-        '-mt-1.5 py-1.5 max-md:pointer-coarse:box-content max-md:pointer-coarse:max-h-[102px] max-md:pointer-coarse:overflow-y-auto max-md:pointer-coarse:overscroll-contain',
-        (edges.top || edges.bottom) && scrollFadeClass
+        '[scrollbar-width:none] overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden',
+        (edges.left || edges.right) && scrollFadeXClass
       )}
       {...scrollFadeAttributes(edges)}
     >
-      <div className='flex flex-wrap items-center gap-1.5'>
+      <div className='flex w-max items-center gap-0.5'>
         {quotes.map((quote) => (
           <AttachedQuoteChip key={quote.label} quote={quote} onRemoveQuote={onRemoveQuote} />
         ))}

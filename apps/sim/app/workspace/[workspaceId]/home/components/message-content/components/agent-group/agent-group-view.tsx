@@ -2,6 +2,7 @@
 
 import { type ComponentType, type ReactNode, useState } from 'react'
 import { ActivityTextColumn } from '@/components/ui/activity-status'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { isBrowserAgentAvailable } from '@/lib/browser-agent/transport'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { readCallActivity } from '@/lib/mothership/tools/activity'
@@ -330,7 +331,7 @@ export function AgentGroupView({
           {activity}
         </ActivityStream>
       )}
-      {error && <p className='text-caption text-[var(--text-tertiary)]'>{error}</p>}
+      {error && <InlineNotice intent='danger' message={error} />}
       {activeBrowserTakeover && (
         <div key={activeBrowserTakeover.id} className='animate-stream-fade-in'>
           {renderBrowserTakeover?.(activeBrowserTakeover.reason)}
@@ -355,7 +356,7 @@ function NarrationText({ content, isStreaming }: NarrationTextProps) {
   const revealed = useSmoothText(content, isStreaming)
 
   return (
-    <span className='text-base leading-5 text-[var(--text-tertiary)]'>
+    <span className='text-sm leading-5 text-[var(--text-quiet)]'>
       {renderInlineMarkdown(revealed.trim())}
     </span>
   )

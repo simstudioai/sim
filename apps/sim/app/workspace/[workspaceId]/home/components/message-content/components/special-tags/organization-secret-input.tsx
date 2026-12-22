@@ -1,7 +1,9 @@
 'use client'
 
 import { createContext, type ReactNode, useContext } from 'react'
+import { Chip } from '@sim/emcn'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -43,7 +45,7 @@ export function OrganizationSecretInputHost({
       key={`${organizationId}:${session?.user?.id ?? ''}`}
       value={value}
     >
-      <div className='space-y-3'>
+      <div className='flex min-w-0 flex-col gap-2'>
         {status}
         {children}
       </div>
@@ -53,46 +55,59 @@ export function OrganizationSecretInputHost({
   if (!organizationContext || !matchesOrganization || !session?.user?.id)
     return renderContent(
       null,
-      <p role='status'>Open this chat in your organization to add Generic Secrets.</p>
+      <InlineNotice
+        announce='status'
+        message='Open this chat in your organization to add Generic Secrets.'
+      />
     )
   if (sourceQuery.isPending)
-    return renderContent(null, <p role='status'>Loading Generic Secrets</p>)
+    return renderContent(null, <InlineNotice announce='status' message='Loading Generic Secrets' />)
   if (sourceQuery.isError)
     return renderContent(
       null,
-      <p role='status'>
-        Failed to load Generic Secrets.{' '}
-        <button type='button' className='underline' onClick={() => void sourceQuery.refetch()}>
-          Retry
-        </button>
-      </p>
+      <InlineNotice
+        announce='status'
+        intent='danger'
+        message='Failed to load Generic Secrets.'
+        action={
+          <Chip type='button' size='sm' onClick={() => void sourceQuery.refetch()}>
+            Retry
+          </Chip>
+        }
+      />
     )
 
   const source = sourceQuery.data?.source
   if (!source)
     return renderContent(
       null,
-      <p role='status'>
-        {organizationContext.viewer.isAdmin ? (
-          <>
-            Enable Generic Secrets in{' '}
-            <SettingsGuardedLink
-              className='underline'
-              href={organizationRoutes(organizationId).settingsSection('integrations')}
-            >
-              organization Integrations settings
-            </SettingsGuardedLink>
-            , then return here to enter the keys.
-          </>
-        ) : (
-          'Ask an organization admin to enable Generic Secrets in Integrations.'
-        )}
-      </p>
+      <InlineNotice
+        announce='status'
+        message={
+          organizationContext.viewer.isAdmin ? (
+            <>
+              Enable Generic Secrets in{' '}
+              <SettingsGuardedLink
+                className='underline'
+                href={organizationRoutes(organizationId).settingsSection('integrations')}
+              >
+                organization Integrations settings
+              </SettingsGuardedLink>
+              , then return here to enter the keys.
+            </>
+          ) : (
+            'Ask an organization admin to enable Generic Secrets in Integrations.'
+          )
+        }
+      />
     )
   if (source.mode === 'organization' && !organizationContext.viewer.isAdmin)
     return renderContent(
       null,
-      <p role='status'>Ask an organization admin to add these shared Generic Secrets.</p>
+      <InlineNotice
+        announce='status'
+        message='Ask an organization admin to add these shared Generic Secrets.'
+      />
     )
 
   const save = async (variables: Record<string, string>) => {

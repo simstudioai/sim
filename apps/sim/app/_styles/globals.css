@@ -590,6 +590,7 @@ html[data-sim-desktop-title-bar="inset"]
     --text-secondary: #525252;
     --text-tertiary: #5c5c5c;
     --text-muted: #7a7a7a;
+    --text-quiet: var(--text-muted); /* chat activity, footers and notes: secondary to the answer */
     --text-subtle: #8c8c8c;
     --text-body: #434343;
     --text-icon: #5a5a5a;
@@ -729,6 +730,7 @@ html[data-sim-desktop-title-bar="inset"]
     --text-secondary: #cccccc;
     --text-tertiary: #b3b3b3;
     --text-muted: #6e6e6e;
+    --text-quiet: #969696;
     --text-subtle: #7d7d7d;
     --text-body: #c1c1c1;
     --text-icon: #969696;

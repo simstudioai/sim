@@ -49,11 +49,20 @@ export function WaitForUserCard({ toolCallId, reason, waiting, output }: WaitFor
       title={reason}
       actions={
         waiting ? (
-          <Chip variant='primary' disabled={sending} onClick={() => void finish()}>
+          <Chip
+            type='button'
+            variant='primary'
+            size='sm'
+            disabled={sending}
+            onClick={() => void finish()}
+          >
             Done
           </Chip>
         ) : settled ? (
-          <OverflowText label={settled} className='max-w-[50%] text-sm text-[var(--text-muted)]' />
+          <OverflowText
+            label={settled}
+            className='max-w-[50%] text-sm leading-5 text-[var(--text-quiet)]'
+          />
         ) : null
       }
     >
