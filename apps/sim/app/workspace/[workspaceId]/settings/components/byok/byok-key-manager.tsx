@@ -2,6 +2,7 @@
 
 import { type ReactNode, useMemo, useState } from 'react'
 import {
+  ActivityRow,
   Button,
   Chip,
   ChipConfirmModal,
@@ -16,13 +17,10 @@ import {
 import { Eye, EyeOff, Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { BYOKProviderKeysModal } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-provider-keys-modal'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 
 const logger = createLogger('BYOKKeyManager')
 
@@ -314,25 +312,36 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
     }
 
     if (props.multiKey) {
-      const keyCount = getProviderKeys(provider.id).length
       return (
-        <div className='flex items-center gap-2'>
-          <span className='text-caption text-[var(--text-muted)]'>
-            {keyCount} {keyCount === 1 ? 'key' : 'keys'}
-          </span>
-          <Chip onClick={() => setManagingProviderId(provider.id)}>
-            {canManageKeys ? 'Manage' : 'View'}
-          </Chip>
-        </div>
+        <Chip onClick={() => setManagingProviderId(provider.id)}>
+          {canManageKeys ? 'Manage' : 'View'}
+        </Chip>
       )
     }
 
     if (!capabilities.update && !capabilities.delete) return null
     return (
-      <div className='flex items-center gap-2'>
+      <>
+        {capabilities.delete && (
+          <Chip className={DESTRUCTIVE_HOVER_CLASS} onClick={() => openDeleteConfirm(provider.id)}>
+            Delete
+          </Chip>
+        )}
         {capabilities.update && <Chip onClick={() => openEditModal(provider.id)}>Update</Chip>}
-        {capabilities.delete && <Chip onClick={() => openDeleteConfirm(provider.id)}>Delete</Chip>}
-      </div>
+      </>
+    )
+  }
+
+  const renderMetadata = (provider: BYOKManagerProvider) => {
+    const keyCount = props.multiKey ? getProviderKeys(provider.id).length : 0
+    if (keyCount === 0) return provider.badge
+    return (
+      <>
+        {provider.badge}
+        <span className='whitespace-nowrap'>
+          {keyCount} {keyCount === 1 ? 'key' : 'keys'}
+        </span>
+      </>
     )
   }
 
@@ -340,13 +349,15 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
     const Icon = provider.icon
 
     return (
-      <SettingsResourceRow
+      <ActivityRow
         key={provider.id}
-        icon={<Icon />}
+        readOnly
+        density='comfortable'
+        leading={<Icon />}
         title={provider.name}
-        description={provider.description}
-        badge={provider.badge}
-        trailing={renderActions(provider)}
+        detail={provider.description}
+        textMetadata={renderMetadata(provider)}
+        actions={renderActions(provider)}
       />
     )
   }
@@ -382,15 +393,19 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
               if (rows.length === 0 && !footer) return null
 
               return (
-                <SettingsSection key={section.label} label={section.label}>
-                  <div className={RESOURCE_LIST_STACK}>{rows.map(renderRow)}</div>
+                <div key={section.label} className='flex flex-col gap-2'>
+                  <SettingsList title={section.label} empty='No providers'>
+                    {rows.map(renderRow)}
+                  </SettingsList>
                   {footer}
-                </SettingsSection>
+                </div>
               )
             })}
           </div>
         ) : (
-          <div className={RESOURCE_LIST_STACK}>{filteredProviders.map(renderRow)}</div>
+          <SettingsList title='Providers' empty='No providers'>
+            {filteredProviders.map(renderRow)}
+          </SettingsList>
         )}
       </div>
 

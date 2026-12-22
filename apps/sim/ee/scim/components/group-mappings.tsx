@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, ChipSelect, ChipTag, toast } from '@sim/emcn'
-import { X } from '@sim/emcn/icons'
+import { ActivityRow, Chip, ChipConfirmModal, ChipSelect, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { PERMISSION_OPTIONS } from '@/components/permissions'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type {
   ScimGroupMappingBody,
@@ -15,7 +15,7 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
 import {
   type MappingTargetKind,
@@ -187,29 +187,29 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
       <div className='flex flex-col gap-5'>
         {groups.map((group) => (
           <div key={group.id} className='flex flex-col gap-3'>
-            <SettingsResourceRow
-              title={group.displayName}
-              description={`${group.memberCount} member${group.memberCount === 1 ? '' : 's'}`}
-            />
-            <div className='flex flex-col gap-3'>
-              {group.mappings.length > 0 && (
-                <div className='flex flex-wrap gap-1.5'>
-                  {group.mappings.map((mapping) => (
-                    <ChipTag
-                      key={mapping.id}
-                      variant='gray'
-                      rightIcon={X}
-                      rightIconLabel={`Remove ${describeMapping(mapping)} mapping`}
-                      rightIconDisabled={deleteMapping.isPending}
-                      onRightIconClick={() => setPendingRemoveId(mapping.id)}
+            <SettingsList
+              title={`${group.displayName} · ${group.memberCount} member${group.memberCount === 1 ? '' : 's'}`}
+              empty='No mappings yet'
+            >
+              {group.mappings.map((mapping) => (
+                <ActivityRow
+                  key={mapping.id}
+                  readOnly
+                  title={describeMapping(mapping)}
+                  actions={
+                    <Chip
+                      className={DESTRUCTIVE_HOVER_CLASS}
+                      aria-label={`Remove ${describeMapping(mapping)} mapping`}
+                      disabled={deleteMapping.isPending}
+                      onClick={() => setPendingRemoveId(mapping.id)}
                     >
-                      {describeMapping(mapping)}
-                    </ChipTag>
-                  ))}
-                </div>
-              )}
-              <AddMapping organizationId={organizationId} groupId={group.id} />
-            </div>
+                      Remove
+                    </Chip>
+                  }
+                />
+              ))}
+            </SettingsList>
+            <AddMapping organizationId={organizationId} groupId={group.id} />
           </div>
         ))}
       </div>

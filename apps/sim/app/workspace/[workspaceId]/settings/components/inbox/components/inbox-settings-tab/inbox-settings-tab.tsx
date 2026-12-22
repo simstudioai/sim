@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react'
 import {
+  ActivityRow,
   Badge,
   Chip,
   ChipInput,
@@ -16,9 +17,11 @@ import {
   Tooltip,
   useCopyToClipboard,
 } from '@sim/emcn'
-import { Check, Clipboard, Pencil, Plus, Trash } from '@sim/emcn/icons'
+import { Check, Clipboard, Pencil, Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useAddInboxSender,
@@ -170,80 +173,64 @@ export function InboxSettingsTab() {
           </SettingsSection>
         )}
 
-        <SettingsSection label='Allowed senders'>
-          <div className='flex flex-col gap-1.5'>
-            <p className='text-caption text-[var(--text-muted)]'>
-              Only emails from these addresses can create tasks.
+        <div className='flex flex-col gap-1.5'>
+          <SettingsList
+            title='Allowed senders'
+            empty={sendersLoading ? 'Loading…' : 'No allowed senders'}
+            actions={
+              <Chip
+                leftIcon={Plus}
+                onClick={() => {
+                  setNewSenderEmail('')
+                  setNewSenderLabel('')
+                  setAddSenderError(null)
+                  setIsAddSenderOpen(true)
+                }}
+              >
+                Add sender
+              </Chip>
+            }
+          >
+            {!sendersLoading &&
+              sendersData?.workspaceMembers.map((member) => (
+                <ActivityRow
+                  key={member.email}
+                  readOnly
+                  title={member.email}
+                  textMetadata={
+                    <Badge variant='gray' size='sm'>
+                      member
+                    </Badge>
+                  }
+                />
+              ))}
+            {!sendersLoading &&
+              sendersData?.senders.map((sender) => (
+                <ActivityRow
+                  key={sender.id}
+                  readOnly
+                  title={sender.email}
+                  detail={sender.label || undefined}
+                  actions={
+                    <Chip
+                      className={DESTRUCTIVE_HOVER_CLASS}
+                      onClick={() => handleRemoveSender(sender.id)}
+                    >
+                      Remove
+                    </Chip>
+                  }
+                />
+              ))}
+          </SettingsList>
+          <p className='text-caption text-[var(--text-muted)]'>
+            Only emails from these addresses can create tasks.
+          </p>
+          {removeSenderError && (
+            <p className='text-caption leading-tight text-[var(--text-error)]'>
+              {removeSenderError}
             </p>
-
-            <div className='mt-1 flex flex-col gap-0.5 overflow-hidden rounded-lg border border-[var(--border)]'>
-              {sendersLoading ? null : (
-                <>
-                  {sendersData?.workspaceMembers.map((member) => (
-                    <div
-                      key={member.email}
-                      className='flex items-center justify-between border-b border-[var(--border)] px-3 py-2.5 last:border-b-0'
-                    >
-                      <div className='flex items-center gap-2'>
-                        <span className='text-sm text-[var(--text-body)]'>{member.email}</span>
-                        <Badge variant='gray' size='sm'>
-                          member
-                        </Badge>
-                      </div>
-                    </div>
-                  ))}
-
-                  {sendersData?.senders.map((sender) => (
-                    <div
-                      key={sender.id}
-                      className='flex items-center justify-between border-b border-[var(--border)] px-3 py-2.5 last:border-b-0'
-                    >
-                      <div className='flex items-center gap-2'>
-                        <span className='text-sm text-[var(--text-body)]'>{sender.email}</span>
-                        {sender.label && (
-                          <span className='text-caption text-[var(--text-muted)]'>
-                            ({sender.label})
-                          </span>
-                        )}
-                      </div>
-                      <Chip
-                        leftIcon={Trash}
-                        aria-label='Remove sender'
-                        onClick={() => handleRemoveSender(sender.id)}
-                      />
-                    </div>
-                  ))}
-
-                  {sendersData?.workspaceMembers.length === 0 &&
-                    sendersData?.senders.length === 0 && (
-                      <div className='px-3 py-2.5 text-caption text-[var(--text-muted)]'>
-                        No allowed senders
-                      </div>
-                    )}
-                </>
-              )}
-            </div>
-
-            {removeSenderError && (
-              <p className='px-3 text-caption leading-tight text-[var(--text-error)]'>
-                {removeSenderError}
-              </p>
-            )}
-
-            <Chip
-              className='mt-1 w-fit'
-              leftIcon={Plus}
-              onClick={() => {
-                setNewSenderEmail('')
-                setNewSenderLabel('')
-                setAddSenderError(null)
-                setIsAddSenderOpen(true)
-              }}
-            >
-              Add sender
-            </Chip>
-          </div>
-        </SettingsSection>
+          )}
+        </div>
 
         <SettingsSection label='Secrets'>
           <div className='flex flex-col gap-4'>

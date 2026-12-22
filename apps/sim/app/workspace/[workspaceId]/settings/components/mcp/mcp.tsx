@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Badge, Button, Chip, ChipConfirmModal, cn, toast, Tooltip } from '@sim/emcn'
+import { ActivityRow, Badge, Button, Chip, ChipConfirmModal, cn, toast, Tooltip } from '@sim/emcn'
 import { ArrowLeft, ChevronDown, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -28,11 +28,8 @@ import { getRefreshActionState } from '@/app/workspace/[workspaceId]/settings/co
 import { getServerToolsLabel } from '@/app/workspace/[workspaceId]/settings/components/mcp/server-tools-label'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useMcpOauthPopup } from '@/hooks/mcp/use-mcp-oauth-popup'
@@ -68,8 +65,7 @@ function formatTransportLabel(transport: string): string {
     .join('-')
 }
 
-interface ServerListItemProps {
-  canManage: boolean
+interface ServerRowProps {
   server: McpServer
   tools: McpTool[]
   isConnecting: boolean
@@ -77,11 +73,13 @@ interface ServerListItemProps {
   isRefreshing?: boolean
   discoveryError?: string | null
   onViewDetails: () => void
-  onAuthorize: () => void
 }
 
-function ServerListItem({
-  canManage,
+/**
+ * A server's row, built by a plain call rather than as a component so the list sees an
+ * `ActivityRow` child and renders its `<ul>`.
+ */
+function serverRow({
   server,
   tools,
   isConnecting,
@@ -89,8 +87,7 @@ function ServerListItem({
   isRefreshing = false,
   discoveryError = null,
   onViewDetails,
-  onAuthorize,
-}: ServerListItemProps) {
+}: ServerRowProps) {
   const transportLabel = formatTransportLabel(server.transport || 'http')
   const ServerIcon = server.managedConnectorId
     ? getManagedMcpConnectorIcon(server.managedConnectorId)
@@ -130,11 +127,12 @@ function ServerListItem({
             : toolsLabel
 
   return (
-    <SettingsResourceRow
-      icon={<ServerIcon className='text-[var(--text-icon)]' />}
-      iconFilled={!server.managedConnectorId}
+    <ActivityRow
+      key={server.id}
+      density='comfortable'
+      leading={<ServerIcon />}
       title={serverName}
-      description={
+      detail={
         <>
           {`${transportLabel} · `}
           {/* Only the status reddens — the transport is neutral metadata. */}
@@ -147,17 +145,7 @@ function ServerListItem({
           </span>
         </>
       }
-      onClick={onViewDetails}
-      clickLabel={`Open ${serverName}`}
-      navigable
-      trailing={
-        canManage &&
-        !server.managedConnectorId &&
-        server.authType === 'oauth' &&
-        server.connectionStatus !== 'connected' ? (
-          <Chip onClick={onAuthorize}>{isConnecting ? 'Reopen authorization' : 'Authorize'}</Chip>
-        ) : undefined
-      }
+      onOpen={onViewDetails}
     />
   )
 }
@@ -409,7 +397,6 @@ export function MCP() {
   // not blank the page — the servers still render, each row surfacing its own discovery
   // state via `toolsStateByServer`.
   const listError = serversError
-  const hasServers = servers && servers.length > 0
   const showNoResults = searchTerm.trim() && filteredServers.length === 0 && servers.length > 0
 
   // Delete is reachable from both the list and the detail header, so the confirm
@@ -705,10 +692,12 @@ export function MCP() {
           </SettingsEmptyState>
         ) : serversLoading ? (
           <SettingsEmptyState>Loading...</SettingsEmptyState>
-        ) : !hasServers ? (
-          <SettingsEmptyState>No MCP servers yet</SettingsEmptyState>
+        ) : showNoResults ? (
+          <SettingsEmptyState variant='inline'>
+            No servers found matching &quot;{searchTerm}&quot;
+          </SettingsEmptyState>
         ) : (
-          <div className={RESOURCE_LIST_STACK}>
+          <SettingsList title='Servers' empty='No MCP servers yet'>
             {filteredServers.map((server) => {
               if (!server?.id) return null
               const tools = toolsByServer[server.id] || []
@@ -717,32 +706,21 @@ export function MCP() {
                 ? serverToolsState.isLoading || serverToolsState.isFetching
                 : false
 
-              return (
-                <ServerListItem
-                  key={server.id}
-                  canManage={canEdit}
-                  server={server}
-                  tools={tools}
-                  isConnecting={connectingOauthServers.has(server.id)}
-                  isLoadingTools={isLoadingTools}
-                  isRefreshing={
-                    refreshServerMutation.isPending &&
-                    refreshServerMutation.variables?.serverId === server.id
-                  }
-                  discoveryError={
-                    serverToolsState?.error ? getErrorMessage(serverToolsState.error) : null
-                  }
-                  onViewDetails={() => handleViewDetails(server.id)}
-                  onAuthorize={() => startOauthForServer(server.id)}
-                />
-              )
+              return serverRow({
+                server,
+                tools,
+                isConnecting: connectingOauthServers.has(server.id),
+                isLoadingTools,
+                isRefreshing:
+                  refreshServerMutation.isPending &&
+                  refreshServerMutation.variables?.serverId === server.id,
+                discoveryError: serverToolsState?.error
+                  ? getErrorMessage(serverToolsState.error)
+                  : null,
+                onViewDetails: () => handleViewDetails(server.id),
+              })
             })}
-            {showNoResults && (
-              <SettingsEmptyState variant='inline'>
-                No servers found matching &quot;{searchTerm}&quot;
-              </SettingsEmptyState>
-            )}
-          </div>
+          </SettingsList>
         )}
       </SettingsPanel>
 

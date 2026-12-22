@@ -2,12 +2,22 @@
 
 import { useMemo, useState } from 'react'
 import { isGeneralApiScope, type PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
-import { Chip, ChipConfirmModal, ChipTag, Label, Switch, toast, Tooltip } from '@sim/emcn'
+import {
+  ActivityRow,
+  Chip,
+  ChipConfirmModal,
+  ChipTag,
+  Label,
+  Switch,
+  toast,
+  Tooltip,
+} from '@sim/emcn'
 import { CircleInfo, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import type { ApiKey } from '@/lib/api/contracts/api-keys'
 import { useSession } from '@/lib/auth/client'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
@@ -17,14 +27,10 @@ import {
   apiKeyTags,
   formatApiKeyCaption,
 } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import type { ApiKeyScope } from '@/hooks/queries/api-key-list'
@@ -69,28 +75,44 @@ function ApiKeyRowBadge({ apiKey }: ApiKeyRowBadgeProps) {
   )
 }
 
-interface ApiKeyRowMenuProps {
-  keyName: string
+interface ApiKeyRowProps {
+  apiKey: ApiKey
   onDelete: () => void
-  /** When false, the Delete item is disabled (e.g. non-admins on workspace keys). */
+  /** When false, Delete is disabled (e.g. non-admins on workspace keys). */
   canDelete?: boolean
+  /** Shown under the key when a workspace key of the same name overrides it. */
+  conflict?: boolean
 }
 
-/**
- * Trailing `...` actions menu for an API key row. Mirrors the Secrets /
- * Teammates row menu so the settings experience is consistent.
- */
-function ApiKeyRowMenu({ keyName, onDelete, canDelete = true }: ApiKeyRowMenuProps) {
+/** A read-only API key row: tags and last use on the right, then Delete and Copy name. */
+function ApiKeyRow({ apiKey, onDelete, canDelete = true, conflict = false }: ApiKeyRowProps) {
   return (
-    <div className='shrink-0'>
-      <RowActionsMenu
-        label='API key actions'
-        actions={[
-          { label: 'Copy name', onSelect: () => copyKeyName(keyName) },
-          { label: 'Delete', destructive: true, disabled: !canDelete, onSelect: onDelete },
-        ]}
-      />
-    </div>
+    <ActivityRow
+      readOnly
+      density='comfortable'
+      title={apiKey.name}
+      detail={
+        conflict ? (
+          <>
+            <span className='block truncate'>{apiKey.displayKey}</span>
+            <span className='block text-[var(--text-error)]'>
+              A workspace API key with this name takes precedence. Rename this key to use it.
+            </span>
+          </>
+        ) : (
+          apiKey.displayKey
+        )
+      }
+      textMetadata={<ApiKeyRowBadge apiKey={apiKey} />}
+      actions={
+        <>
+          <Chip disabled={!canDelete} onClick={onDelete} className={DESTRUCTIVE_HOVER_CLASS}>
+            Delete
+          </Chip>
+          <Chip onClick={() => copyKeyName(apiKey.name)}>Copy name</Chip>
+        </>
+      }
+    />
   )
 }
 
@@ -283,93 +305,37 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
         ) : isLoading ? null : personalKeys.length === 0 && workspaceKeys.length === 0 ? (
           <SettingsEmptyState>No API keys yet</SettingsEmptyState>
         ) : (
-          <div className='flex flex-col gap-6'>
-            {showsWorkspaceKeys && !searchTerm.trim() ? (
-              <SettingsSection label='Workspace'>
-                {workspaceKeys.length === 0 ? (
-                  <SettingsEmptyState variant='inline'>
-                    No workspace API keys yet
-                  </SettingsEmptyState>
-                ) : (
-                  <div className={RESOURCE_LIST_STACK}>
-                    {workspaceKeys.map((key) => (
-                      <SettingsResourceRow
-                        key={key.id}
-                        title={key.name}
-                        description={key.displayKey}
-                        badge={<ApiKeyRowBadge apiKey={key} />}
-                        trailing={
-                          <ApiKeyRowMenu
-                            keyName={key.name}
-                            onDelete={() => {
-                              setDeleteKey(key)
-                              setShowDeleteDialog(true)
-                            }}
-                            canDelete={canManageWorkspaceKeys}
-                          />
-                        }
-                      />
-                    ))}
-                  </div>
-                )}
-              </SettingsSection>
-            ) : showsWorkspaceKeys && filteredWorkspaceKeys.length > 0 ? (
-              <SettingsSection label='Workspace'>
-                <div className={RESOURCE_LIST_STACK}>
-                  {filteredWorkspaceKeys.map(({ key }) => (
-                    <SettingsResourceRow
-                      key={key.id}
-                      title={key.name}
-                      description={key.displayKey}
-                      badge={<ApiKeyRowBadge apiKey={key} />}
-                      trailing={
-                        <ApiKeyRowMenu
-                          keyName={key.name}
-                          onDelete={() => {
-                            setDeleteKey(key)
-                            setShowDeleteDialog(true)
-                          }}
-                          canDelete={canManageWorkspaceKeys}
-                        />
-                      }
-                    />
-                  ))}
-                </div>
-              </SettingsSection>
-            ) : null}
+          <div className='flex flex-col gap-8'>
+            {showsWorkspaceKeys && (!searchTerm.trim() || filteredWorkspaceKeys.length > 0) && (
+              <SettingsList title='Workspace' empty='No workspace API keys yet'>
+                {filteredWorkspaceKeys.map(({ key }) => (
+                  <ApiKeyRow
+                    key={key.id}
+                    apiKey={key}
+                    onDelete={() => {
+                      setDeleteKey(key)
+                      setShowDeleteDialog(true)
+                    }}
+                    canDelete={canManageWorkspaceKeys}
+                  />
+                ))}
+              </SettingsList>
+            )}
 
             {showsPersonalKeys && (!searchTerm.trim() || filteredPersonalKeys.length > 0) && (
-              <SettingsSection label='Personal'>
-                <div className={RESOURCE_LIST_STACK}>
-                  {filteredPersonalKeys.map(({ key }) => {
-                    const isConflict = conflictNames.has(key.name)
-                    return (
-                      <div key={key.id} className='flex flex-col'>
-                        <SettingsResourceRow
-                          title={key.name}
-                          description={key.displayKey}
-                          badge={<ApiKeyRowBadge apiKey={key} />}
-                          trailing={
-                            <ApiKeyRowMenu
-                              keyName={key.name}
-                              onDelete={() => {
-                                setDeleteKey(key)
-                                setShowDeleteDialog(true)
-                              }}
-                            />
-                          }
-                        />
-                        {isConflict && (
-                          <p className='text-caption leading-tight text-[var(--text-error)]'>
-                            A workspace API key with this name takes precedence. Rename this key to
-                            use it.
-                          </p>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              </SettingsSection>
+              <SettingsList title='Personal' empty='No personal API keys yet'>
+                {filteredPersonalKeys.map(({ key }) => (
+                  <ApiKeyRow
+                    key={key.id}
+                    apiKey={key}
+                    conflict={conflictNames.has(key.name)}
+                    onDelete={() => {
+                      setDeleteKey(key)
+                      setShowDeleteDialog(true)
+                    }}
+                  />
+                ))}
+              </SettingsList>
             )}
 
             {searchTerm.trim() &&

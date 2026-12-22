@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip, ChipDropdown, ChipSwitch, ChipTag, toast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipDropdown, ChipSwitch, ChipTag, toast } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { AccessRequestReview } from '@/components/access-requests/access-request-review'
 import {
@@ -15,12 +15,9 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import {
   ACCESS_REQUEST_PAGE_SIZE,
   useAccessRequestSettings,
@@ -101,34 +98,8 @@ export function OrganizationAccessRequests({
           }
         />
       )}
-      <SettingsSection
-        label={requestCount === undefined ? requestLabel : `${requestLabel} (${requestCount})`}
-        action={
-          <ChipDropdown
-            value={params['request-status']}
-            onChange={(value) =>
-              void setParams({
-                'request-status': value as (typeof params)['request-status'],
-                'request-page': 0,
-              })
-            }
-            options={[
-              { value: 'pending', label: 'Pending' },
-              { value: 'fulfilled', label: ACCESS_REQUEST_STATUS_LABELS.fulfilled },
-              { value: 'declined', label: 'Declined' },
-              { value: 'cancelled', label: 'Cancelled' },
-              { value: 'closed', label: 'Closed' },
-              { value: 'all', label: 'All requests' },
-            ]}
-            aria-label='Filter request status'
-          />
-        }
-      >
-        {searchPending || requests.isPending ? (
-          <SettingsEmptyState variant='inline'>
-            <span role='status'>Loading requests...</span>
-          </SettingsEmptyState>
-        ) : requests.isError ? (
+      <div className='flex flex-col gap-5'>
+        {requests.isError && !searchPending ? (
           <SettingsQueryErrorState
             variant='inline'
             error={requests.error}
@@ -137,34 +108,57 @@ export function OrganizationAccessRequests({
             onRetry={() => void requests.refetch()}
           />
         ) : (
-          <div className={RESOURCE_LIST_STACK}>
-            {requests.data.requests.length === 0 && (
-              <SettingsEmptyState variant='inline'>
-                {debouncedSearch
+          <SettingsList
+            title={requestCount === undefined ? requestLabel : `${requestLabel} (${requestCount})`}
+            empty={
+              searchPending || requests.isPending
+                ? 'Loading requests...'
+                : debouncedSearch
                   ? 'No requests found'
                   : status === 'pending'
                     ? 'No pending requests'
                     : status === 'all'
                       ? 'No requests yet'
-                      : `No ${ACCESS_REQUEST_STATUS_LABELS[status].toLowerCase()} requests`}
-              </SettingsEmptyState>
-            )}
-            {requests.data.requests.map((request) => (
-              <SettingsResourceRow
-                key={request.id}
-                title={request.targetLabel}
-                description={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${new Date(request.createdAt).toLocaleDateString()}`}
-                badge={
-                  <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
+                      : `No ${ACCESS_REQUEST_STATUS_LABELS[status].toLowerCase()} requests`
+            }
+            actions={
+              <ChipDropdown
+                value={params['request-status']}
+                onChange={(value) =>
+                  void setParams({
+                    'request-status': value as (typeof params)['request-status'],
+                    'request-page': 0,
+                  })
                 }
-                onClick={() => void setParams({ 'request-id': request.id }, { history: 'push' })}
-                clickLabel={`Review ${request.targetLabel} request from ${request.requester.name || request.requester.email}`}
+                options={[
+                  { value: 'pending', label: 'Pending' },
+                  { value: 'fulfilled', label: ACCESS_REQUEST_STATUS_LABELS.fulfilled },
+                  { value: 'declined', label: 'Declined' },
+                  { value: 'cancelled', label: 'Cancelled' },
+                  { value: 'closed', label: 'Closed' },
+                  { value: 'all', label: 'All requests' },
+                ]}
+                aria-label='Filter request status'
               />
-            ))}
-          </div>
+            }
+          >
+            {!searchPending &&
+              requests.data?.requests.map((request) => (
+                <ActivityRow
+                  key={request.id}
+                  density='comfortable'
+                  title={request.targetLabel}
+                  detail={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${new Date(request.createdAt).toLocaleDateString()}`}
+                  textMetadata={
+                    <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
+                  }
+                  onOpen={() => void setParams({ 'request-id': request.id }, { history: 'push' })}
+                />
+              ))}
+          </SettingsList>
         )}
         {!searchPending && (page > 0 || requests.data?.hasMore) && (
-          <div className='mt-5 flex items-center justify-between'>
+          <div className='flex items-center justify-between'>
             <Chip
               disabled={page === 0 || requests.isFetching}
               onClick={() => void setParams({ 'request-page': page - 1 })}
@@ -180,7 +174,7 @@ export function OrganizationAccessRequests({
             </Chip>
           </div>
         )}
-      </SettingsSection>
+      </div>
       {params['request-id'] && (
         <AccessRequestReview
           key={params['request-id']}

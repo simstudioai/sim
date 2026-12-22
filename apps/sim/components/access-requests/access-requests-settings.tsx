@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip, ChipSwitch, ChipTag } from '@sim/emcn'
+import { ActivityRow, Chip, ChipSwitch, ChipTag } from '@sim/emcn'
 import { Lock } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -22,10 +22,7 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import {
   ACCESS_REQUEST_PAGE_SIZE,
   useDiscoverAccessRequests,
@@ -142,57 +139,56 @@ export function AccessRequestsSettings({
               onRetry={() => void currentQuery.refetch()}
             />
           ) : view === 'requests' ? (
-            <div className={RESOURCE_LIST_STACK}>
-              {requests.data?.requests.length === 0 && (
-                <SettingsEmptyState variant='inline'>
-                  {page > 0 ? 'No requests on this page' : 'No requests yet'}
-                </SettingsEmptyState>
-              )}
+            <SettingsList
+              title='My requests'
+              empty={page > 0 ? 'No requests on this page' : 'No requests yet'}
+            >
               {requests.data?.requests.map((request) => (
-                <SettingsResourceRow
+                <ActivityRow
                   key={request.id}
+                  density='comfortable'
                   title={request.targetLabel}
-                  description={new Date(request.createdAt).toLocaleDateString()}
-                  badge={
+                  detail={new Date(request.createdAt).toLocaleDateString()}
+                  textMetadata={
                     <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
                   }
-                  onClick={() => void setParams({ requestId: request.id }, { history: 'push' })}
-                  clickLabel={`View request for ${request.targetLabel}`}
+                  onOpen={() => void setParams({ requestId: request.id }, { history: 'push' })}
                 />
               ))}
-            </div>
+            </SettingsList>
           ) : !catalog.data?.organizationId ? (
             <SettingsEmptyState variant='inline'>
               Access requests are available in organization workspaces.
             </SettingsEmptyState>
           ) : (
-            <div className={RESOURCE_LIST_STACK}>
-              {catalog.data.entries.length === 0 && (
-                <SettingsEmptyState variant='inline'>
-                  <div className='flex flex-col items-start gap-2'>
-                    <span>
-                      {debouncedSearch
-                        ? 'No results found'
-                        : page > 0
-                          ? 'No more access to request'
-                          : `Nothing to request in this ${scope.kind}`}
-                    </span>
-                    {debouncedSearch && <Chip onClick={() => setSearch('')}>Clear search</Chip>}
-                  </div>
-                </SettingsEmptyState>
-              )}
+            <SettingsList
+              title='Browse access'
+              empty={
+                debouncedSearch
+                  ? 'No results found'
+                  : page > 0
+                    ? 'No more access to request'
+                    : `Nothing to request in this ${scope.kind}`
+              }
+              actions={
+                debouncedSearch ? (
+                  <Chip onClick={() => setSearch('')}>Clear search</Chip>
+                ) : undefined
+              }
+            >
               {catalog.data.entries.map((entry) => (
-                <SettingsResourceRow
+                <ActivityRow
                   key={JSON.stringify(entry.target)}
-                  icon={entry.state === 'allowed' ? undefined : <Lock />}
-                  iconVariant='plain'
+                  readOnly
+                  density='comfortable'
+                  leading={entry.state === 'allowed' ? undefined : <Lock />}
                   title={entry.label}
-                  badge={
+                  textMetadata={
                     entry.state === 'allowed' ? (
                       <ChipTag variant='gray'>Available</ChipTag>
                     ) : undefined
                   }
-                  trailing={
+                  actions={
                     entry.state === 'requestable' &&
                     (catalog.data.enabled || entry.pendingRequestId) ? (
                       <RequestAccessAction
@@ -209,7 +205,7 @@ export function AccessRequestsSettings({
                   }
                 />
               ))}
-            </div>
+            </SettingsList>
           )}
           {(page > 0 || currentQuery.data?.hasMore) && (
             <div className='flex items-center justify-between gap-2'>

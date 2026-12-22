@@ -175,18 +175,7 @@ describe('organization provider configuration UI', () => {
       requiredScopes: ['search:read'],
     }
     await render([], [github, gmail, slack])
-    const menu = document.querySelector<HTMLButtonElement>(
-      'button[aria-label="Integration actions"]'
-    )
-    expect(menu).not.toBeNull()
-    await act(async () =>
-      menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    )
-    const reapply = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-      (node) => node.textContent?.trim() === 'Re-apply app configuration'
-    )
-    expect(reapply).toBeDefined()
-    await act(async () => reapply?.click())
+    await clickButton('Re-apply app configuration')
     expect(mocks.update).not.toHaveBeenCalled()
     await clickButton('Re-apply')
     expect(mocks.update).toHaveBeenCalledExactlyOnceWith(

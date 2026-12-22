@@ -1,14 +1,11 @@
 'use client'
 
-import { Chip, toast } from '@sim/emcn'
+import { ActivityRow, Chip, toast } from '@sim/emcn'
 import { Task } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   type MothershipChatMetadata,
@@ -21,14 +18,17 @@ interface DeletedChatRowProps {
   chat: MothershipChatMetadata
 }
 
+/** Each row owns its restore mutation, so restoring one chat never resets another's state. */
 function DeletedChatRow({ organizationId, chat }: DeletedChatRowProps) {
   const { mutate: restoreChat, isPending } = useRestoreMothershipChat({ organizationId })
   return (
-    <SettingsResourceRow
-      icon={<Task />}
+    <ActivityRow
+      readOnly
+      density='comfortable'
+      leading={<Task />}
       title={chat.name}
-      description={chat.deletedAt ? `Deleted ${formatDate(chat.deletedAt)}` : undefined}
-      trailing={
+      detail={chat.deletedAt ? `Deleted ${formatDate(chat.deletedAt)}` : undefined}
+      actions={
         <Chip
           disabled={isPending}
           onClick={() => restoreChat(chat.id, { onError: (error) => toast.error(error.message) })}
@@ -67,16 +67,14 @@ export function OrganizationRecentlyDeleted({ organizationId }: OrganizationRece
     >
       {error ? (
         <SettingsEmptyState>{error.message}</SettingsEmptyState>
-      ) : isLoading ? null : filtered.length === 0 ? (
-        <SettingsEmptyState>
-          {searchTerm && chats.length > 0 ? 'No chats match your search' : 'No deleted chats'}
-        </SettingsEmptyState>
+      ) : isLoading ? null : searchTerm && chats.length > 0 && filtered.length === 0 ? (
+        <SettingsEmptyState>No chats match your search</SettingsEmptyState>
       ) : (
-        <div className={RESOURCE_LIST_STACK}>
+        <SettingsList title='Deleted chats' empty='No deleted chats'>
           {filtered.map((chat) => (
             <DeletedChatRow key={chat.id} organizationId={organizationId} chat={chat} />
           ))}
-        </div>
+        </SettingsList>
       )}
     </SettingsPanel>
   )

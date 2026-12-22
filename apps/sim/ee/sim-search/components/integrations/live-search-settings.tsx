@@ -1,13 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, ChipLink, toast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipConfirmModal, ChipLink, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
-import { assistantAccountOptions } from '@/lib/credential-groups/member-integrations'
 import { hasSlackSearchUserScopes } from '@/lib/credential-groups/slack-managed-user-scopes'
 import {
   defaultLiveSearchPolicy,
@@ -32,16 +32,15 @@ import {
 } from '@/app/o/[organizationId]/settings/components/integrations/generic-secret-source'
 import { connectedAccountsParam } from '@/app/o/[organizationId]/settings/components/integrations/search-params'
 import { OrganizationSlackAccountSetup } from '@/app/o/[organizationId]/settings/components/integrations/slack-account-setup'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import {
+  type RowAction,
+  RowActionsMenu,
+} from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { LiveSearchPolicyModal } from '@/ee/sim-search/components/integrations/live-search-policy-modal'
 import {
@@ -118,6 +117,111 @@ export function LiveSearchSettings() {
       : []),
   ]
   const routes = organizationRoutes(organization.id)
+  const sourceRows = visible.map((integration) => {
+    const [type, meta] = LIVE_SEARCH_SOURCE_TYPES.find(
+      ([sourceType]) => sourceType === integration.connectorType
+    )!
+    const serviceAccount = type === 'gitlab' || integration.policy?.accessMode === 'service_account'
+    const memberProvider = liveSearchMemberAccountProvider(type)
+    const mcpProvider = liveSearchMcpConnector(type)
+    const group = accounts.data?.credentialGroup
+    const slackOption = group?.options.find((option) => option.provider === 'slack')
+    const needsSlackSetup =
+      type === 'slack' &&
+      accounts.data &&
+      (group?.status !== 'active' ||
+        slackOption?.status !== 'active' ||
+        slackOption.configurationStatus !== 'ready' ||
+        !hasSlackSearchUserScopes(slackOption.requiredScopes))
+    const needsMemberSetup =
+      integration.available !== false &&
+      accounts.data &&
+      (memberProvider || mcpProvider) &&
+      (group?.status !== 'active' ||
+        (mcpProvider
+          ? !group.mcpServers.some(
+              (server) => server.managedConnectorId === mcpProvider && server.enabled
+            )
+          : !group.options.some(
+              (option) =>
+                option.provider === memberProvider &&
+                option.status === 'active' &&
+                option.configurationStatus === 'ready'
+            )))
+    const scope = serviceAccount
+      ? type === 'gitlab'
+        ? 'Connections and permissions'
+        : type === 'github'
+          ? 'GitHub App repositories'
+          : integration.policy?.sourceId
+            ? 'Service account'
+            : 'Service account · Add a connection'
+      : 'Member accounts'
+    /** Most destructive first, friendliest last; `href` actions navigate. */
+    const actions: (RowAction & { href?: string })[] = [
+      {
+        label: 'Remove source',
+        destructive: true,
+        disabled: update.isPending,
+        onSelect: () => setRemoving(type),
+      },
+      ...(needsMemberSetup
+        ? [
+            {
+              label: 'Set up accounts',
+              disabled: update.isPending,
+              onSelect: () =>
+                update.mutate(
+                  {
+                    organizationId: organization.id,
+                    connectorType: type,
+                    approved: true,
+                    policy: integration.policy ?? defaultLiveSearchPolicy(type),
+                  },
+                  {
+                    onSuccess: () => toast.success('Source settings saved'),
+                    onError: (error) => toast.error(error.message),
+                  }
+                ),
+            },
+          ]
+        : []),
+      ...(LIVE_SEARCH_SERVICE_PROVIDERS.includes(type) && type !== 'gitlab'
+        ? [{ label: 'Configure', onSelect: () => setEditing(integration) }]
+        : []),
+      ...(type === 'slack'
+        ? [
+            {
+              label: needsSlackSetup ? 'Verify permissions' : 'Slack app',
+              onSelect: () => void setConnectedAccounts('slack'),
+            },
+          ]
+        : []),
+      ...(serviceAccount
+        ? [
+            {
+              label: type === 'github' ? 'Repositories' : 'Connections',
+              href: routes.searchProvider(type),
+              onSelect: () => router.push(routes.searchProvider(type)),
+            },
+          ]
+        : []),
+    ]
+    return {
+      type,
+      name: meta.name,
+      icon: meta.icon,
+      detail:
+        integration.available === false
+          ? 'Currently unavailable'
+          : needsSlackSetup
+            ? 'Member accounts · Verify Search permissions'
+            : scope,
+      actions,
+    }
+  })
+  /** A list whose busiest row holds more than three actions puts every row's into its menu. */
+  const actionsInMenus = sourceRows.some((row) => row.actions.length > 3)
 
   return (
     <SettingsPanel
@@ -154,135 +258,44 @@ export function LiveSearchSettings() {
         />
       ) : !policies.data || !secrets.data ? (
         <SettingsEmptyState variant='inline'>Loading sources</SettingsEmptyState>
-      ) : added.length === 0 &&
-        !secretSource &&
-        !search &&
-        !(accounts.data && assistantAccountOptions(accounts.data, search).visible.length) ? (
-        <SettingsEmptyState>No sources yet</SettingsEmptyState>
       ) : (
-        <>
-          <div className={RESOURCE_LIST_STACK}>
-            {showSecrets && (
-              <GenericSecretSourceRow
-                organizationId={organization.id}
-                source={secretSource}
-                admin
-              />
-            )}
-            {visible.map((integration) => {
-              const [type, meta] = LIVE_SEARCH_SOURCE_TYPES.find(
-                ([sourceType]) => sourceType === integration.connectorType
-              )!
-              const serviceAccount =
-                type === 'gitlab' || integration.policy?.accessMode === 'service_account'
-              const memberProvider = liveSearchMemberAccountProvider(type)
-              const mcpProvider = liveSearchMcpConnector(type)
-              const group = accounts.data?.credentialGroup
-              const slackOption = group?.options.find((option) => option.provider === 'slack')
-              const needsSlackSetup =
-                type === 'slack' &&
-                accounts.data &&
-                (group?.status !== 'active' ||
-                  slackOption?.status !== 'active' ||
-                  slackOption.configurationStatus !== 'ready' ||
-                  !hasSlackSearchUserScopes(slackOption.requiredScopes))
-              const needsMemberSetup =
-                integration.available !== false &&
-                accounts.data &&
-                (memberProvider || mcpProvider) &&
-                (group?.status !== 'active' ||
-                  (mcpProvider
-                    ? !group.mcpServers.some(
-                        (server) => server.managedConnectorId === mcpProvider && server.enabled
-                      )
-                    : !group.options.some(
-                        (option) =>
-                          option.provider === memberProvider &&
-                          option.status === 'active' &&
-                          option.configurationStatus === 'ready'
-                      )))
-              const scope = serviceAccount
-                ? type === 'gitlab'
-                  ? 'Connections and permissions'
-                  : type === 'github'
-                    ? 'GitHub App repositories'
-                    : integration.policy?.sourceId
-                      ? 'Service account'
-                      : 'Service account · Add a connection'
-                : 'Member accounts'
-              return (
-                <SettingsResourceRow
-                  key={type}
-                  iconVariant='custom'
-                  icon={<IntegrationTile blockType={type} icon={meta.icon} />}
-                  title={meta.name}
-                  description={
-                    integration.available === false
-                      ? 'Currently unavailable'
-                      : needsSlackSetup
-                        ? 'Member accounts · Verify Search permissions'
-                        : scope
-                  }
-                  trailing={
-                    <div className='flex gap-2'>
-                      {serviceAccount && (
-                        <ChipLink href={routes.searchProvider(type)}>
-                          {type === 'github' ? 'Repositories' : 'Connections'}
-                        </ChipLink>
-                      )}
-                      {type === 'slack' && (
-                        <Chip onClick={() => void setConnectedAccounts('slack')}>
-                          {needsSlackSetup ? 'Verify permissions' : 'Slack app'}
-                        </Chip>
-                      )}
-                      {needsMemberSetup && (
-                        <Chip
-                          disabled={update.isPending}
-                          onClick={() =>
-                            update.mutate(
-                              {
-                                organizationId: organization.id,
-                                connectorType: type,
-                                approved: true,
-                                policy: integration.policy ?? defaultLiveSearchPolicy(type),
-                              },
-                              {
-                                onSuccess: () => toast.success('Source settings saved'),
-                                onError: (error) => toast.error(error.message),
-                              }
-                            )
-                          }
-                        >
-                          Set up accounts
-                        </Chip>
-                      )}
-                      {LIVE_SEARCH_SERVICE_PROVIDERS.includes(type) && type !== 'gitlab' && (
-                        <Chip onClick={() => setEditing(integration)}>Configure</Chip>
-                      )}
-                      <RowActionsMenu
-                        label={`${meta.name} source actions`}
-                        actions={[
-                          {
-                            label: 'Remove source',
-                            destructive: true,
-                            disabled: update.isPending,
-                            onSelect: () => setRemoving(type),
-                          },
-                        ]}
-                      />
-                    </div>
-                  }
-                />
-              )
-            })}
-          </div>
-          {search &&
-            visible.length === 0 &&
-            !showSecrets &&
-            !(accounts.data && assistantAccountOptions(accounts.data, search).visible.length) && (
-              <SettingsEmptyState variant='inline'>No matching sources</SettingsEmptyState>
-            )}
-        </>
+        <SettingsList title='Sources' empty={search ? 'No matching sources' : 'No sources yet'}>
+          {showSecrets && (
+            <GenericSecretSourceRow organizationId={organization.id} source={secretSource} admin />
+          )}
+          {sourceRows.map(({ type, name, icon: Icon, detail, actions }) => (
+            <ActivityRow
+              key={type}
+              readOnly
+              density='comfortable'
+              leading={<Icon />}
+              title={name}
+              detail={detail}
+              actions={
+                actionsInMenus ? (
+                  <RowActionsMenu label={`${name} source actions`} actions={actions} />
+                ) : (
+                  actions.map((action) =>
+                    action.href ? (
+                      <ChipLink key={action.label} href={action.href}>
+                        {action.label}
+                      </ChipLink>
+                    ) : (
+                      <Chip
+                        key={action.label}
+                        disabled={action.disabled}
+                        onClick={action.onSelect}
+                        className={action.destructive ? DESTRUCTIVE_HOVER_CLASS : undefined}
+                      >
+                        {action.label}
+                      </Chip>
+                    )
+                  )
+                )
+              }
+            />
+          ))}
+        </SettingsList>
       )}
       {editing && (
         <LiveSearchPolicyModal

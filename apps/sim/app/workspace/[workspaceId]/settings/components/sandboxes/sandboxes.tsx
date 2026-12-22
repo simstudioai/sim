@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { ChipConfirmModal, toast } from '@sim/emcn'
+import { ActivityRow, ChipConfirmModal, toast } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
@@ -32,11 +32,8 @@ import {
   toSubmittedLines,
 } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/utils'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
@@ -348,25 +345,21 @@ export function Sandboxes() {
           : []
       }
     >
-      {filtered.length === 0 ? (
-        <SettingsEmptyState variant={searchTerm ? 'inline' : 'fill'}>
-          {searchTerm ? `No sandboxes found matching "${searchTerm}"` : 'No sandboxes yet'}
-        </SettingsEmptyState>
+      {filtered.length === 0 && searchTerm ? (
+        <SettingsEmptyState variant='inline'>{`No sandboxes found matching "${searchTerm}"`}</SettingsEmptyState>
       ) : (
-        <div className={RESOURCE_LIST_STACK}>
+        <SettingsList title='Sandboxes' empty='No sandboxes yet'>
           {filtered.map((sandbox) => (
-            <SettingsResourceRow
+            <ActivityRow
               key={sandbox.id}
-              icon={<CodeIcon className='text-[var(--text-icon)]' />}
-              iconFilled
+              density='comfortable'
+              leading={<CodeIcon />}
               title={sandbox.name}
-              description={`${sandbox.language === 'python' ? 'Python' : 'JavaScript'} · ${sandbox.dependencies.length} ${sandbox.dependencies.length === 1 ? 'dependency' : 'dependencies'} · ${sandbox.systemPackages.length} ${sandbox.systemPackages.length === 1 ? 'system package' : 'system packages'} · ${sandbox.cliTools.length} ${sandbox.cliTools.length === 1 ? 'managed CLI' : 'managed CLIs'}`}
-              onClick={() => void setSelectedId(sandbox.id)}
-              clickLabel={`Open ${sandbox.name}`}
-              navigable
+              detail={`${sandbox.language === 'python' ? 'Python' : 'JavaScript'} · ${sandbox.dependencies.length} ${sandbox.dependencies.length === 1 ? 'dependency' : 'dependencies'} · ${sandbox.systemPackages.length} ${sandbox.systemPackages.length === 1 ? 'system package' : 'system packages'} · ${sandbox.cliTools.length} ${sandbox.cliTools.length === 1 ? 'managed CLI' : 'managed CLIs'}`}
+              onOpen={() => void setSelectedId(sandbox.id)}
             />
           ))}
-        </div>
+        </SettingsList>
       )}
     </SettingsPanel>
   )

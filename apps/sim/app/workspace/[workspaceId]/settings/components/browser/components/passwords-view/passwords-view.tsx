@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
-import { ArrowLeft, ChipConfirmModal, Plus, toast } from '@sim/emcn'
+import { ActivityRow, ArrowLeft, ChipConfirmModal, Plus, toast } from '@sim/emcn'
 import { BrowserCredentialIcon } from '@/components/browser-credential-icon'
 import { BrowserImportDialog } from '@/components/browser-import/browser-import-dialog'
 import { getDesktopBridge } from '@/lib/desktop'
@@ -10,11 +10,8 @@ import { PasswordDetail } from '@/app/workspace/[workspaceId]/settings/component
 import { SiteChoices } from '@/app/workspace/[workspaceId]/settings/components/browser/components/site-choices/site-choices'
 import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_GRID,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 
 function pluralize(count: number, noun: string): string {
@@ -115,35 +112,31 @@ export function PasswordsView({
             : []),
         ]}
       >
-        {credentials.length === 0 ? (
-          <SettingsEmptyState>
-            {canImport
-              ? 'No saved passwords yet. Import them from another browser.'
-              : 'No saved passwords yet'}
+        {filtered.length === 0 && credentials.length > 0 ? (
+          <SettingsEmptyState variant='inline'>
+            No passwords found matching &ldquo;{searchTerm}&rdquo;
           </SettingsEmptyState>
         ) : (
-          <>
-            <div className={RESOURCE_LIST_GRID}>
-              {filtered.map((credential) => (
-                <SettingsResourceRow
-                  key={credential.id}
-                  icon={<BrowserCredentialIcon icon={credential.icon} />}
-                  iconFill
-                  title={siteLabel(credential.origin)}
-                  description={credential.username || 'No username'}
-                  onClick={() => setSelectedId(credential.id)}
-                  clickLabel={`Open ${siteLabel(credential.origin)}`}
-                  navigable
-                />
-              ))}
-            </div>
-
-            {filtered.length === 0 && (
-              <SettingsEmptyState variant='inline'>
-                No passwords found matching &ldquo;{searchTerm}&rdquo;
-              </SettingsEmptyState>
-            )}
-          </>
+          <SettingsList
+            title='Passwords'
+            layout='columns'
+            empty={
+              canImport
+                ? 'No saved passwords yet. Import them from another browser.'
+                : 'No saved passwords yet'
+            }
+          >
+            {filtered.map((credential) => (
+              <ActivityRow
+                key={credential.id}
+                density='comfortable'
+                leading={<BrowserCredentialIcon icon={credential.icon} />}
+                title={siteLabel(credential.origin)}
+                detail={credential.username || 'No username'}
+                onOpen={() => setSelectedId(credential.id)}
+              />
+            ))}
+          </SettingsList>
         )}
         {/* Deleting a password drops its agent sign-in too, so the list reloads with them. */}
         <SiteChoices key={credentials.length} />

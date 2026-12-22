@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
@@ -23,11 +24,8 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { SearchSourceSetup } from '@/ee/sim-search/components/integrations/search-source-setup'
@@ -182,6 +180,11 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
       </SettingsPanel>
     )
 
+  const connections =
+    sources.data?.filter(
+      (source) =>
+        source.accessMode === 'admin' || (connectorType === 'github' && source.isGitHubInstallation)
+    ) ?? []
   const renderSources = () => (
     <SettingsPanel {...panel} actions={actions}>
       {availability.integrationAvailabilityError && (
@@ -213,41 +216,33 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
       ) : sources.isPending ? (
         <SettingsEmptyState variant='inline'>Loading connections</SettingsEmptyState>
       ) : (
-        <div className={RESOURCE_LIST_STACK}>
-          {sources.data
-            ?.filter(
-              (source) =>
-                source.accessMode === 'admin' ||
-                (connectorType === 'github' && source.isGitHubInstallation)
-            )
-            .map((source) => (
-              <SettingsResourceRow
-                key={source.connectorId}
-                title={source.sourceDescription || meta.name}
-                description={!approved ? 'Unavailable' : !source.enabled ? 'Paused' : undefined}
-                href={organizationRoutes(organization.id).searchSource(source.connectorId)}
-                clickLabel={`Open ${source.sourceDescription || meta.name}`}
-                navigable
-              />
-            ))}
-          {!sources.data?.some(
-            (source) =>
-              source.accessMode === 'admin' ||
-              (connectorType === 'github' && source.isGitHubInstallation)
-          ) &&
-            !sources.hasNextPage && (
-              <SettingsEmptyState variant='inline'>
-                {sourceSearch
-                  ? 'No matching connections'
-                  : unavailable
-                    ? `${meta.name} must be configured for this deployment before you can add a connection.`
-                    : !approved
-                      ? 'Activate this integration to add a connection.'
-                      : labels.empty}
-              </SettingsEmptyState>
-            )}
+        <>
+          {sourceSearch && connections.length === 0 && !sources.hasNextPage ? (
+            <SettingsEmptyState variant='inline'>No matching connections</SettingsEmptyState>
+          ) : (
+            <SettingsList
+              title='Connections'
+              empty={
+                unavailable
+                  ? `${meta.name} must be configured for this deployment before you can add a connection.`
+                  : !approved
+                    ? 'Activate this integration to add a connection.'
+                    : labels.empty
+              }
+            >
+              {connections.map((source) => (
+                <ActivityRow
+                  key={source.connectorId}
+                  density='comfortable'
+                  title={source.sourceDescription || meta.name}
+                  detail={!approved ? 'Unavailable' : !source.enabled ? 'Paused' : undefined}
+                  href={organizationRoutes(organization.id).searchSource(source.connectorId)}
+                />
+              ))}
+            </SettingsList>
+          )}
           <SettingsListPagination {...sources} fallback='Could not load more connections' />
-        </div>
+        </>
       )}
     </SettingsPanel>
   )

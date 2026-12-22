@@ -1,11 +1,23 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipDropdown, ChipInput, ChipModalError, ChipTag, cn } from '@sim/emcn'
+import {
+  ActivityRow,
+  Chip,
+  ChipConfirmModal,
+  ChipDropdown,
+  ChipInput,
+  ChipLink,
+  ChipModalError,
+  ChipTag,
+  cn,
+} from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import dynamic from 'next/dynamic'
+import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import {
   ORGANIZATION_WORKSPACE_KIND_LABELS,
@@ -24,15 +36,11 @@ import {
   organizationWorkspacesParsers,
   organizationWorkspacesUrlKeys,
 } from '@/app/o/[organizationId]/settings/workspaces/search-params'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import {
   useArchiveOrganizationWorkspace,
   useOrganizationWorkspaceDirectory,
@@ -105,9 +113,9 @@ interface OrganizationWorkspacesProps {
 /**
  * The organization's workspaces for its administrators, one group at a time and searched on the
  * server, so it stays usable when every member has a member workspace. A team or member workspace
- * opens the people who can use it; a retired member workspace opens its report, where it can be
- * handed to another member or deleted before its retention window ends; inactive ones can be
- * archived from the list.
+ * opens the people who can use it (where a team workspace's budget is managed); a retired member
+ * workspace opens its report, where it can be handed to another member or deleted before its
+ * retention window ends; inactive ones can be opened or deleted from the list.
  */
 export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspacesProps) {
   const [params, setParams] = useQueryStates(
@@ -129,7 +137,7 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
 }
 
 function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
-  const { organization, settingsFeatures } = useOrganizationContext()
+  const { organization } = useOrganizationContext()
   const [params, setParams] = useQueryStates(
     organizationWorkspacesParsers,
     organizationWorkspacesUrlKeys
@@ -166,9 +174,6 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
 
   const [archiving, setArchiving] = useState<OrganizationWorkspaceDirectoryEntry | null>(null)
   const archiveWorkspace = useArchiveOrganizationWorkspace()
-  const [budgeting, setBudgeting] = useState<OrganizationWorkspaceDirectoryEntry | null>(null)
-  /** Budgets exist only on Sim-hosted plans, and their settings only where Insights is offered. */
-  const canManageBudgets = settingsFeatures.hosted && settingsFeatures.hasEnterprisePlan
 
   return (
     <>
@@ -208,17 +213,10 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
           <SettingsEmptyState variant='inline'>
             <span role='status'>Loading workspaces...</span>
           </SettingsEmptyState>
-        ) : workspaces.length === 0 ? (
-          <SettingsEmptyState variant={search ? 'inline' : 'fill'}>
-            {search ? `No workspaces match “${search}”` : EMPTY_GROUP_TEXT[group]}
-          </SettingsEmptyState>
+        ) : search && workspaces.length === 0 ? (
+          <SettingsEmptyState variant='inline'>No workspaces match “{search}”</SettingsEmptyState>
         ) : (
-          <div
-            className={cn(
-              RESOURCE_LIST_STACK,
-              isPlaceholderData && 'opacity-50 transition-opacity'
-            )}
-          >
+          <>
             {error && !isFetchNextPageError && (
               <SettingsQueryErrorState
                 error={error}
@@ -228,55 +226,70 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
                 variant='inline'
               />
             )}
-            {workspaces.map((workspace) => (
-              <SettingsResourceRow
-                key={workspace.id}
-                title={workspace.name}
-                description={workspaceDescription(workspace)}
-                {...(workspace.retiredAt
-                  ? {
-                      onClick: () => void setParams({ report: workspace.id }, { history: 'push' }),
-                      clickLabel: `Open the report for ${workspace.name}`,
-                    }
-                  : {
-                      href:
-                        group === 'team' || group === 'member'
-                          ? organizationRoutes(organizationId).workspacePeople(workspace.id)
-                          : `/workspace/${workspace.id}`,
-                      prefetch: false,
-                      clickLabel: `Open ${workspace.name}`,
-                    })}
-                badge={
-                  group === 'inactive' || workspace.kind === 'managed' ? (
-                    <ChipTag variant='gray'>
-                      {ORGANIZATION_WORKSPACE_KIND_LABELS[workspace.kind]}
-                    </ChipTag>
-                  ) : undefined
-                }
-                navigable={group !== 'inactive'}
-                trailing={
-                  group === 'inactive' ? (
-                    <RowActionsMenu
-                      label={`${workspace.name} actions`}
-                      actions={[
-                        {
-                          label: 'Delete',
-                          destructive: true,
-                          onSelect: () => setArchiving(workspace),
-                        },
-                      ]}
+            <div className={cn(isPlaceholderData && 'opacity-50 transition-opacity')}>
+              <SettingsList title='Workspaces' empty={EMPTY_GROUP_TEXT[group]}>
+                {workspaces.map((workspace) => {
+                  const kindTag =
+                    group === 'inactive' || workspace.kind === 'managed' ? (
+                      <ChipTag variant='gray'>
+                        {ORGANIZATION_WORKSPACE_KIND_LABELS[workspace.kind]}
+                      </ChipTag>
+                    ) : undefined
+                  if (group === 'inactive')
+                    return (
+                      <ActivityRow
+                        key={workspace.id}
+                        readOnly
+                        density='comfortable'
+                        title={workspace.name}
+                        detail={workspaceDescription(workspace)}
+                        textMetadata={kindTag}
+                        actions={
+                          <>
+                            <Chip
+                              className={DESTRUCTIVE_HOVER_CLASS}
+                              onClick={() => setArchiving(workspace)}
+                            >
+                              Delete
+                            </Chip>
+                            <ChipLink href={`/workspace/${workspace.id}`}>Open</ChipLink>
+                          </>
+                        }
+                      />
+                    )
+                  if (workspace.retiredAt)
+                    return (
+                      <ActivityRow
+                        key={workspace.id}
+                        density='comfortable'
+                        title={workspace.name}
+                        detail={workspaceDescription(workspace)}
+                        textMetadata={kindTag}
+                        onOpen={() => void setParams({ report: workspace.id }, { history: 'push' })}
+                      />
+                    )
+                  return (
+                    <ActivityRow
+                      key={workspace.id}
+                      density='comfortable'
+                      title={workspace.name}
+                      detail={workspaceDescription(workspace)}
+                      textMetadata={kindTag}
+                      render={
+                        <Link
+                          href={
+                            group === 'team' || group === 'member'
+                              ? organizationRoutes(organizationId).workspacePeople(workspace.id)
+                              : `/workspace/${workspace.id}`
+                          }
+                          prefetch={false}
+                        />
+                      }
                     />
-                  ) : group === 'team' && canManageBudgets ? (
-                    <RowActionsMenu
-                      label={`${workspace.name} actions`}
-                      actions={[
-                        { label: 'Manage budget', onSelect: () => setBudgeting(workspace) },
-                      ]}
-                    />
-                  ) : undefined
-                }
-              />
-            ))}
+                  )
+                })}
+              </SettingsList>
+            </div>
             {isFetchNextPageError ? (
               <SettingsQueryErrorState
                 error={error}
@@ -288,7 +301,7 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
             ) : (
               <div ref={loadMoreRef} aria-hidden />
             )}
-          </div>
+          </>
         )}
       </SettingsPanel>
 
@@ -325,16 +338,6 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
       >
         <ChipModalError>{archiveWorkspace.error?.message}</ChipModalError>
       </ChipConfirmModal>
-      {budgeting && (
-        <WorkspaceBudgetModal
-          open
-          onOpenChange={() => setBudgeting(null)}
-          organizationId={organizationId}
-          workspaceId={budgeting.id}
-          workspaceName={budgeting.name}
-          teamWorkspace
-        />
-      )}
     </>
   )
 }

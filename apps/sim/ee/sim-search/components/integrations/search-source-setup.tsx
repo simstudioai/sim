@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
+  ActivityRow,
   Chip,
   ChipInput,
   ChipModal,
@@ -34,15 +35,11 @@ import {
 import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { allowlistDenies } from '@/lib/permission-groups/capabilities'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
 import { usePrepareSearchSource, useSearchIndex } from '@/hooks/queries/kb/connectors'
@@ -362,8 +359,8 @@ export function SearchSourceSetup({
                 onChange={(event) => setSearch(event.target.value)}
               />
             </ChipModalField>
-            <ChipModalField type='custom' title='Sources'>
-              <div className={RESOURCE_LIST_STACK}>
+            <div className='-mx-2 px-2'>
+              <SettingsList title='Sources' empty='No matching sources'>
                 {visibleTypes.map(([type, meta]) => {
                   const { admin: central, members } = getConnectorAccessAvailability(
                     meta,
@@ -377,12 +374,13 @@ export function SearchSourceSetup({
                   )
                   const available = initialMode(type) === 'members' ? members : central
                   return (
-                    <SettingsResourceRow
+                    <ActivityRow
                       key={type}
-                      iconVariant='custom'
-                      icon={<IntegrationTile blockType={type} icon={meta.icon} />}
+                      readOnly
+                      density='comfortable'
+                      leading={<meta.icon />}
                       title={meta.name}
-                      description={
+                      detail={
                         !available
                           ? `Not available in this ${scope.kind}`
                           : central
@@ -390,7 +388,7 @@ export function SearchSourceSetup({
                             : undefined
                       }
                       disabled={!available}
-                      trailing={
+                      actions={
                         available ? (
                           <Chip
                             disabled={prepare.isPending || index.isPending}
@@ -418,11 +416,8 @@ export function SearchSourceSetup({
                     />
                   )
                 })}
-                {visibleTypes.length === 0 && (
-                  <SettingsEmptyState variant='inline'>No matching sources</SettingsEmptyState>
-                )}
-              </div>
-            </ChipModalField>
+              </SettingsList>
+            </div>
             <ChipModalError>{prepare.error?.message}</ChipModalError>
           </>
         )}

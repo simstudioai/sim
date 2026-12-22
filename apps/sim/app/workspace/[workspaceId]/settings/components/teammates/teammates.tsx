@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { ChipDropdown, Plus, toast } from '@sim/emcn'
+import { ActivityRow, Avatar, ChipDropdown, Plus, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
@@ -17,11 +17,9 @@ import type { WorkspacePermission } from '@/lib/api/contracts/workspaces'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
-import {
-  MemberRow,
-  MemberSection,
-} from '@/app/workspace/[workspaceId]/settings/components/member-list'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { CurrentWorkspaceBudget } from '@/app/workspace/[workspaceId]/settings/components/teammates/components/current-workspace-budget/current-workspace-budget'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
@@ -171,7 +169,7 @@ export function Teammates() {
     )
   }, [teammates, searchTerm])
 
-  const showNoResults = !permissionsLoading && filteredTeammates.length === 0
+  const showNoResults = filteredTeammates.length === 0
 
   const handleRoleChange = (teammate: Teammate, role: WorkspacePermission) => {
     if (!teammate.userId || role === teammate.role) return
@@ -205,134 +203,142 @@ export function Teammates() {
         }
       >
         <CurrentWorkspaceBudget workspaceId={workspaceId} />
-        <MemberSection
-          label={`Teammates (${teammates.length})`}
-          isEmpty={showNoResults}
-          emptyText={
-            searchTerm.trim() ? `No teammates found matching “${searchTerm}”` : 'No teammates yet'
-          }
-        >
-          {filteredTeammates.map((teammate) => {
-            const lockReason = teammate.isPending
-              ? null
-              : workspaceRoleLockReason(teammate.roleSource, {
-                  isBilledAccount: teammate.isBilledAccount,
-                })
-            /**
-             * Removal is refused for a different set than the role control locks,
-             * so it carries its own reason — and stays visible-but-disabled rather
-             * than hidden, so the row explains the derived access instead of
-             * leaving an Admin who cannot be acted on.
-             */
-            const removalLockReason = teammate.isPending
-              ? null
-              : workspaceMemberRemovalLockReason({
-                  isOrgAdmin: teammate.isOrgAdmin,
-                  isBilledAccount: teammate.isBilledAccount,
-                })
+        {permissionsLoading ? null : showNoResults && searchTerm.trim() ? (
+          <SettingsEmptyState variant='inline'>
+            {`No teammates found matching “${searchTerm}”`}
+          </SettingsEmptyState>
+        ) : (
+          <SettingsList title={`Teammates (${teammates.length})`} empty='No teammates yet'>
+            {filteredTeammates.map((teammate) => {
+              const lockReason = teammate.isPending
+                ? null
+                : workspaceRoleLockReason(teammate.roleSource, {
+                    isBilledAccount: teammate.isBilledAccount,
+                  })
+              /**
+               * Removal is refused for a different set than the role control locks,
+               * so it carries its own reason — and stays visible-but-disabled rather
+               * than hidden, so the row explains the derived access instead of
+               * leaving an Admin who cannot be acted on.
+               */
+              const removalLockReason = teammate.isPending
+                ? null
+                : workspaceMemberRemovalLockReason({
+                    isOrgAdmin: teammate.isOrgAdmin,
+                    isBilledAccount: teammate.isBilledAccount,
+                  })
 
-            return (
-              <MemberRow
-                key={teammate.key}
-                name={teammate.name}
-                email={teammate.email}
-                image={teammate.image}
-                status={teammate.status}
-                roleControl={
-                  <RoleLockTooltip reason={lockReason}>
-                    <ChipDropdown
-                      value={teammate.role}
-                      onChange={(role) => handleRoleChange(teammate, role as WorkspacePermission)}
-                      options={ROLE_OPTIONS}
-                      matchTriggerWidth={false}
-                      disabled={
-                        teammate.isPending ||
-                        !canManage ||
-                        teammate.userId === viewer?.userId ||
-                        lockReason !== null
-                      }
+              return (
+                <ActivityRow
+                  key={teammate.key}
+                  readOnly
+                  density='comfortable'
+                  leading={
+                    <Avatar size='xs' name={teammate.name} src={teammate.image} aria-hidden />
+                  }
+                  title={teammate.name}
+                  detail={teammate.name === teammate.email ? undefined : teammate.email}
+                  textMetadata={
+                    <>
+                      <span className='whitespace-nowrap'>{teammate.status}</span>
+                      <RoleLockTooltip reason={lockReason}>
+                        <ChipDropdown
+                          value={teammate.role}
+                          onChange={(role) =>
+                            handleRoleChange(teammate, role as WorkspacePermission)
+                          }
+                          options={ROLE_OPTIONS}
+                          matchTriggerWidth={false}
+                          disabled={
+                            teammate.isPending ||
+                            !canManage ||
+                            teammate.userId === viewer?.userId ||
+                            lockReason !== null
+                          }
+                        />
+                      </RoleLockTooltip>
+                    </>
+                  }
+                  actions={
+                    <RowActionsMenu
+                      label='Teammate actions'
+                      actions={[
+                        {
+                          label: 'Copy email',
+                          onSelect: () => copyToClipboard(teammate.email),
+                        },
+                        ...(canManage && teammate.isPending
+                          ? [
+                              {
+                                label: 'Resend invite',
+                                onSelect: () => {
+                                  if (teammate.invitationId) {
+                                    resendInvitation.mutate({
+                                      invitationId: teammate.invitationId,
+                                      workspaceId,
+                                    })
+                                  }
+                                },
+                              },
+                              {
+                                label: 'Copy invite link',
+                                onSelect: () => {
+                                  if (teammate.invitationId && teammate.token) {
+                                    copyToClipboard(
+                                      buildInviteLink(teammate.invitationId, teammate.token)
+                                    )
+                                  }
+                                },
+                              },
+                              {
+                                label: 'Revoke invite',
+                                destructive: true,
+                                onSelect: () => {
+                                  if (teammate.invitationId) {
+                                    cancelInvitation.mutate({
+                                      invitationId: teammate.invitationId,
+                                      workspaceId,
+                                    })
+                                  }
+                                },
+                              },
+                            ]
+                          : []),
+                        ...(canManage && !teammate.isPending && teammate.userId !== viewer?.userId
+                          ? [
+                              {
+                                label: 'Remove',
+                                destructive: true,
+                                disabled: removalLockReason !== null,
+                                tooltip: removalLockReason ?? undefined,
+                                onSelect: () => {
+                                  if (teammate.userId) {
+                                    removeMember.mutate(
+                                      { userId: teammate.userId, workspaceId },
+                                      {
+                                        onError: (error) => {
+                                          toast.error("Couldn't remove teammate", {
+                                            description: getErrorMessage(
+                                              error,
+                                              'Try again in a moment.'
+                                            ),
+                                          })
+                                        },
+                                      }
+                                    )
+                                  }
+                                },
+                              },
+                            ]
+                          : []),
+                      ]}
                     />
-                  </RoleLockTooltip>
-                }
-                menu={
-                  <RowActionsMenu
-                    label='Teammate actions'
-                    actions={[
-                      {
-                        label: 'Copy email',
-                        onSelect: () => copyToClipboard(teammate.email),
-                      },
-                      ...(canManage && teammate.isPending
-                        ? [
-                            {
-                              label: 'Resend invite',
-                              onSelect: () => {
-                                if (teammate.invitationId) {
-                                  resendInvitation.mutate({
-                                    invitationId: teammate.invitationId,
-                                    workspaceId,
-                                  })
-                                }
-                              },
-                            },
-                            {
-                              label: 'Copy invite link',
-                              onSelect: () => {
-                                if (teammate.invitationId && teammate.token) {
-                                  copyToClipboard(
-                                    buildInviteLink(teammate.invitationId, teammate.token)
-                                  )
-                                }
-                              },
-                            },
-                            {
-                              label: 'Revoke invite',
-                              destructive: true,
-                              onSelect: () => {
-                                if (teammate.invitationId) {
-                                  cancelInvitation.mutate({
-                                    invitationId: teammate.invitationId,
-                                    workspaceId,
-                                  })
-                                }
-                              },
-                            },
-                          ]
-                        : []),
-                      ...(canManage && !teammate.isPending && teammate.userId !== viewer?.userId
-                        ? [
-                            {
-                              label: 'Remove',
-                              destructive: true,
-                              disabled: removalLockReason !== null,
-                              tooltip: removalLockReason ?? undefined,
-                              onSelect: () => {
-                                if (teammate.userId) {
-                                  removeMember.mutate(
-                                    { userId: teammate.userId, workspaceId },
-                                    {
-                                      onError: (error) => {
-                                        toast.error("Couldn't remove teammate", {
-                                          description: getErrorMessage(
-                                            error,
-                                            'Try again in a moment.'
-                                          ),
-                                        })
-                                      },
-                                    }
-                                  )
-                                }
-                              },
-                            },
-                          ]
-                        : []),
-                    ]}
-                  />
-                }
-              />
-            )
-          })}
-        </MemberSection>
+                  }
+                />
+              )
+            })}
+          </SettingsList>
+        )}
       </SettingsPanel>
 
       {canManage && (

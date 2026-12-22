@@ -1,7 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import {
+  ActivityRow,
   Chip,
   ChipConfirmModal,
   ChipCopyInput,
@@ -22,6 +23,7 @@ import {
 import { Key } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type {
   ScimActivityEntry,
@@ -30,15 +32,11 @@ import type {
   ScimCredentialView,
 } from '@/lib/api/contracts/organization-scim'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { SettingRow } from '@/ee/components/setting-row'
 import { GroupMappings } from '@/ee/scim/components/group-mappings'
@@ -76,35 +74,22 @@ function formatRelative(iso: string | null): string {
   return RELATIVE_TIME.format(Math.round(hours / 24), 'day')
 }
 
-interface CredentialRowProps {
-  credential: ScimCredentialView
-  onRevoke: (credential: ScimCredentialView) => void
-}
-
-function CredentialRow({ credential, onRevoke }: CredentialRowProps) {
+/** A token's last use and expiry, for its row's muted line. */
+function describeCredential(credential: ScimCredentialView): string {
   const expiry = credential.expiresAt
     ? `expires ${formatRelative(credential.expiresAt)}`
     : 'no expiry'
-  return (
-    <SettingsResourceRow
-      title={`${credential.tokenPrefix}…`}
-      description={`Last used ${formatRelative(credential.lastUsedAt)} · ${expiry}`}
-      trailing={
-        <RowActionsMenu
-          label={`${credential.tokenPrefix} actions`}
-          actions={[{ label: 'Revoke', onSelect: () => onRevoke(credential), destructive: true }]}
-        />
-      }
-    />
-  )
+  return `Last used ${formatRelative(credential.lastUsedAt)} · ${expiry}`
 }
 
 interface ActivityListProps {
   organizationId: string
   active: boolean
+  /** List-wide buttons on the list's title line. */
+  actions: ReactNode
 }
 
-function ActivityList({ organizationId, active }: ActivityListProps) {
+function ActivityList({ organizationId, active, actions }: ActivityListProps) {
   const {
     data: entries,
     isLoading,
@@ -114,51 +99,51 @@ function ActivityList({ organizationId, active }: ActivityListProps) {
     refetch,
   } = useScimActivity(organizationId, active)
 
-  if (isLoading) {
-    return <SettingsEmptyState variant='inline'>Loading activity...</SettingsEmptyState>
-  }
-  if (entries === undefined && isError) {
+  if (isLoading || (entries === undefined && isError)) {
     return (
-      <SettingsQueryErrorState
-        error={error}
-        fallback='Failed to load directory activity'
-        isRetrying={isFetching}
-        onRetry={() => void refetch()}
-        variant='inline'
-      />
+      <div className='flex flex-col gap-3'>
+        {isLoading ? (
+          <SettingsEmptyState variant='inline'>Loading activity...</SettingsEmptyState>
+        ) : (
+          <SettingsQueryErrorState
+            error={error}
+            fallback='Failed to load directory activity'
+            isRetrying={isFetching}
+            onRetry={() => void refetch()}
+            variant='inline'
+          />
+        )}
+        <div>{actions}</div>
+      </div>
     )
   }
-  if (!entries || entries.length === 0) {
-    return <SettingsEmptyState variant='inline'>No requests yet.</SettingsEmptyState>
-  }
-
   return (
-    <div className='flex flex-col gap-2'>
-      {entries.map((entry: ScimActivityEntry) => {
+    <SettingsList title='Recent requests' empty='No requests yet.' actions={actions}>
+      {(entries ?? []).map((entry: ScimActivityEntry) => {
         const failed = entry.status >= 400
         return (
-          <div key={entry.id} className='flex flex-col gap-0.5 text-sm'>
-            <div className='flex items-center gap-2'>
-              <ChipTag variant={failed ? 'gray' : 'mono'} invalid={failed}>
-                {entry.status}
-              </ChipTag>
-              <span className='truncate text-[var(--text-body)]'>
-                {entry.method} {entry.path}
-              </span>
-              <span className='ml-auto shrink-0 text-[var(--text-muted)]'>
-                {formatRelative(entry.createdAt)}
-              </span>
-            </div>
-            {failed && entry.detail && (
-              <p className='pl-1 text-[var(--text-muted)]'>
-                {entry.scimType ? `${entry.scimType}: ` : ''}
-                {entry.detail}
-              </p>
-            )}
-          </div>
+          <ActivityRow
+            key={entry.id}
+            readOnly
+            title={`${entry.method} ${entry.path}`}
+            detail={
+              failed && entry.detail
+                ? `${entry.scimType ? `${entry.scimType}: ` : ''}${entry.detail}`
+                : undefined
+            }
+            wrapDetail
+            textMetadata={
+              <>
+                <ChipTag variant={failed ? 'gray' : 'mono'} invalid={failed}>
+                  {entry.status}
+                </ChipTag>
+                <span className='whitespace-nowrap'>{formatRelative(entry.createdAt)}</span>
+              </>
+            }
+          />
         )
       })}
-    </div>
+    </SettingsList>
   )
 }
 
@@ -265,26 +250,12 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
         </div>
       </SettingsSection>
 
-      <SettingsSection label='Tokens'>
-        <SettingRow
-          label='Access tokens'
-          description='Shown once. Keep up to two active tokens for rotation.'
-        >
-          <div className='flex flex-col gap-3'>
-            {connection.credentials.length === 0 ? (
-              <SettingsEmptyState variant='inline'>No tokens yet.</SettingsEmptyState>
-            ) : (
-              <div className={RESOURCE_LIST_STACK}>
-                {connection.credentials.map((credential) => (
-                  <CredentialRow
-                    key={credential.id}
-                    credential={credential}
-                    onRevoke={(credential) => setPendingRevokeId(credential.id)}
-                  />
-                ))}
-              </div>
-            )}
-            <div className='flex flex-wrap items-center gap-2'>
+      <div className='flex flex-col gap-2'>
+        <SettingsList
+          title='Tokens'
+          empty='No tokens yet.'
+          actions={
+            <>
               <ChipSelect
                 disabled={issueCredential.isPending}
                 aria-label='Token expiry'
@@ -299,10 +270,31 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
               >
                 {issueCredential.isPending ? 'Issuing...' : 'Issue token'}
               </Chip>
-            </div>
-          </div>
-        </SettingRow>
-      </SettingsSection>
+            </>
+          }
+        >
+          {connection.credentials.map((credential) => (
+            <ActivityRow
+              key={credential.id}
+              readOnly
+              density='comfortable'
+              title={`${credential.tokenPrefix}…`}
+              detail={describeCredential(credential)}
+              actions={
+                <Chip
+                  className={DESTRUCTIVE_HOVER_CLASS}
+                  onClick={() => setPendingRevokeId(credential.id)}
+                >
+                  Revoke
+                </Chip>
+              }
+            />
+          ))}
+        </SettingsList>
+        <p className='text-caption text-[var(--text-muted)]'>
+          Shown once. Keep up to two active tokens for rotation.
+        </p>
+      </div>
 
       <SettingsSection
         label='Provisioning rules'
@@ -366,18 +358,15 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
         </SettingRow>
       </SettingsSection>
 
-      <SettingsSection label='Activity'>
-        <SettingRow label='Recent requests'>
-          <div className='flex flex-col gap-3'>
-            <ActivityList organizationId={organizationId} active={active} />
-            <div>
-              <Chip onClick={handleReconcile} disabled={reconcile.isPending}>
-                {reconcile.isPending ? 'Reconciling...' : 'Reconcile now'}
-              </Chip>
-            </div>
-          </div>
-        </SettingRow>
-      </SettingsSection>
+      <ActivityList
+        organizationId={organizationId}
+        active={active}
+        actions={
+          <Chip onClick={handleReconcile} disabled={reconcile.isPending}>
+            {reconcile.isPending ? 'Reconciling...' : 'Reconcile now'}
+          </Chip>
+        }
+      />
 
       <ChipModal
         open={active && issuedSecret !== null}

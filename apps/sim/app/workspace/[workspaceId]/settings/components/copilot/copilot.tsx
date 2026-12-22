@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import {
+  ActivityRow,
+  Chip,
   ChipConfirmModal,
   ChipModal,
   ChipModalBody,
@@ -14,14 +16,11 @@ import {
 import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatDate } from '@sim/utils/formatting'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   type CopilotKey,
@@ -104,8 +103,6 @@ export function Copilot() {
     }
   }
 
-  const hasKeys = keys.length > 0
-  const showEmptyState = !hasKeys
   const showNoResults = searchTerm.trim() && filteredKeys.length === 0 && keys.length > 0
 
   const actions: SettingsAction[] = [
@@ -131,43 +128,34 @@ export function Copilot() {
         }}
         actions={actions}
       >
-        {isLoading ? null : showEmptyState ? (
-          <SettingsEmptyState>No Chat keys yet</SettingsEmptyState>
+        {isLoading ? null : showNoResults ? (
+          <SettingsEmptyState variant='inline'>
+            No Chat keys found matching "{searchTerm}"
+          </SettingsEmptyState>
         ) : (
-          <div className={RESOURCE_LIST_STACK}>
+          <SettingsList title='Chat keys' empty='No Chat keys yet'>
             {filteredKeys.map((key) => (
-              <SettingsResourceRow
+              <ActivityRow
                 key={key.id}
+                readOnly
+                density='comfortable'
                 title={key.name || 'Unnamed key'}
-                description={key.displayKey}
-                badge={
-                  <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-                    {`last used ${formatLastUsed(key.lastUsed).toLowerCase()}`}
-                  </span>
-                }
-                trailing={
-                  <RowActionsMenu
-                    label={`Actions for ${key.name || 'Unnamed key'}`}
-                    actions={[
-                      {
-                        label: 'Delete',
-                        destructive: true,
-                        onSelect: () => {
-                          setDeleteKey(key)
-                          setShowDeleteDialog(true)
-                        },
-                      },
-                    ]}
-                  />
+                detail={key.displayKey}
+                textMetadata={`last used ${formatLastUsed(key.lastUsed).toLowerCase()}`}
+                actions={
+                  <Chip
+                    className={DESTRUCTIVE_HOVER_CLASS}
+                    onClick={() => {
+                      setDeleteKey(key)
+                      setShowDeleteDialog(true)
+                    }}
+                  >
+                    Delete
+                  </Chip>
                 }
               />
             ))}
-            {showNoResults && (
-              <SettingsEmptyState variant='inline'>
-                No Chat keys found matching "{searchTerm}"
-              </SettingsEmptyState>
-            )}
-          </div>
+          </SettingsList>
         )}
       </SettingsPanel>
 

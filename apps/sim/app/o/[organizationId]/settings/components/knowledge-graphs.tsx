@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import {
+  ActivityRow,
   Chip,
   ChipInput,
   ChipModal,
@@ -16,10 +17,7 @@ import {
 import { Database, Plus } from '@sim/emcn/icons'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import {
   useCreateMemorySpace,
   useMemorySpaces,
@@ -50,37 +48,41 @@ export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
       ) : isLoading ? (
         <SettingsEmptyState>Loading knowledge graphs...</SettingsEmptyState>
       ) : (
-        <div className={RESOURCE_LIST_STACK}>
-          {data?.spaces.map((space) => (
-            <SettingsResourceRow
-              key={space.id ?? 'default'}
-              icon={<Database />}
-              title={space.name}
-              description={
-                space.id === null
-                  ? 'Your original knowledge graph.'
-                  : 'Private to you in this organization.'
-              }
-              trailing={
-                space.id === data.activeSpaceId ? (
-                  <ChipTag>Active</ChipTag>
-                ) : (
-                  <Chip
-                    disabled={select.isPending || creating}
-                    onClick={() =>
-                      select.mutate(
-                        { spaceId: space.id },
-                        { onError: (failure) => toast.error(failure.message) }
-                      )
-                    }
-                  >
-                    Make active
-                  </Chip>
-                )
-              }
-            />
-          ))}
-        </div>
+        <SettingsList title='Knowledge graphs' empty='No knowledge graphs yet'>
+          {data?.spaces.map((space) => {
+            const active = space.id === data.activeSpaceId
+            return (
+              <ActivityRow
+                key={space.id ?? 'default'}
+                readOnly
+                density='comfortable'
+                leading={<Database />}
+                title={space.name}
+                detail={
+                  space.id === null
+                    ? 'Your original knowledge graph.'
+                    : 'Private to you in this organization.'
+                }
+                textMetadata={active ? <ChipTag>Active</ChipTag> : undefined}
+                actions={
+                  active ? undefined : (
+                    <Chip
+                      disabled={select.isPending || creating}
+                      onClick={() =>
+                        select.mutate(
+                          { spaceId: space.id },
+                          { onError: (failure) => toast.error(failure.message) }
+                        )
+                      }
+                    >
+                      Make active
+                    </Chip>
+                  )
+                }
+              />
+            )
+          })}
+        </SettingsList>
       )}
       {creating && (
         <CreateKnowledgeGraph organizationId={organizationId} onClose={() => setCreating(false)} />

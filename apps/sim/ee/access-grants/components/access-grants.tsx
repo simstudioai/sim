@@ -6,12 +6,13 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { ItemHolders, MemberAccess } from '@/ee/access-grants/components/access-views'
 import { GrantEditor } from '@/ee/access-grants/components/grant-editor'
-import { GrantRows } from '@/ee/access-grants/components/grant-rows'
+import { grantRow } from '@/ee/access-grants/components/grant-rows'
 import { MemberPicker } from '@/ee/access-grants/components/member-picker'
 import {
   accessGrantsSearchParams,
@@ -131,16 +132,14 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
         />
       ) : grants.isPending ? (
         <SettingsEmptyState variant='inline'>Loading grants...</SettingsEmptyState>
+      ) : query && matching.length === 0 ? (
+        <SettingsEmptyState variant='inline'>
+          No grants matching "{searchTerm.trim()}"
+        </SettingsEmptyState>
       ) : (
-        <SettingsSection label={`Grants (${matching.length})`}>
-          {matching.length === 0 ? (
-            <SettingsEmptyState variant='inline'>
-              {query ? `No grants matching "${searchTerm.trim()}"` : 'No grants yet'}
-            </SettingsEmptyState>
-          ) : (
-            <GrantRows grants={matching} onOpen={openGrant} />
-          )}
-        </SettingsSection>
+        <SettingsList title={`Grants (${matching.length})`} empty='No grants yet'>
+          {matching.map((grant) => grantRow(grant, openGrant))}
+        </SettingsList>
       )}
     </SettingsPanel>
   )

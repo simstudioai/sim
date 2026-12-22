@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, toast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipConfirmModal, toast } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import type { PersonalOrganizationAccount } from '@/lib/api/contracts/organization-accounts'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import {
@@ -11,17 +12,12 @@ import {
   isManagedMcpConnectorId,
 } from '@/lib/credential-groups/managed-mcp-connectors'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useDisconnectPersonalOrganizationAccount,
   usePersonalOrganizationAccounts,
@@ -106,47 +102,39 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
         ) : accounts.isPending ? (
           <SettingsEmptyState>Loading connected accounts…</SettingsEmptyState>
         ) : list.length === 0 ? (
-          <SettingsEmptyState>No accounts connected for an organization</SettingsEmptyState>
+          <SettingsList
+            title='Connected accounts'
+            empty='No accounts connected for an organization'
+          />
         ) : (
           <>
             {groupByOrganization(list).map(([organizationId, group]) => (
-              <SettingsSection key={organizationId} label={group.name}>
-                <div className={RESOURCE_LIST_STACK}>
-                  {group.accounts.map((account) => {
-                    const service = accountService(account)
-                    const statusLabel = STATUS_LABELS[account.status]
-                    return (
-                      <SettingsResourceRow
-                        key={account.credentialId}
-                        icon={service ? <service.icon /> : undefined}
-                        title={account.displayName}
-                        description={service?.name ?? account.providerId}
-                        badge={
-                          statusLabel && (
-                            <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-                              {statusLabel}
-                            </span>
-                          )
-                        }
-                        trailing={
-                          account.status !== 'revoked' && (
-                            <RowActionsMenu
-                              label='Connected account actions'
-                              actions={[
-                                {
-                                  label: 'Disconnect',
-                                  destructive: true,
-                                  onSelect: () => setPendingDisconnectId(account.credentialId),
-                                },
-                              ]}
-                            />
-                          )
-                        }
-                      />
-                    )
-                  })}
-                </div>
-              </SettingsSection>
+              <SettingsList key={organizationId} title={group.name} empty='No accounts yet'>
+                {group.accounts.map((account) => {
+                  const service = accountService(account)
+                  return (
+                    <ActivityRow
+                      key={account.credentialId}
+                      readOnly
+                      density='comfortable'
+                      leading={service ? <service.icon /> : undefined}
+                      title={account.displayName}
+                      detail={service?.name ?? account.providerId}
+                      textMetadata={STATUS_LABELS[account.status] ?? undefined}
+                      actions={
+                        account.status !== 'revoked' && (
+                          <Chip
+                            className={DESTRUCTIVE_HOVER_CLASS}
+                            onClick={() => setPendingDisconnectId(account.credentialId)}
+                          >
+                            Disconnect
+                          </Chip>
+                        )
+                      }
+                    />
+                  )
+                })}
+              </SettingsList>
             ))}
             {accounts.isError && (
               <SettingsQueryErrorState

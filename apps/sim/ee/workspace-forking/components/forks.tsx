@@ -1,16 +1,15 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, toast } from '@sim/emcn'
+import { ActivityRow, ChipConfirmModal, toast } from '@sim/emcn'
 import { ArrowLeft, Plus, TriangleAlert } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
-import type { SettingsAction } from '@/components/settings/settings-header'
+import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import type { ForkLineageChildApi, ForkLineageNodeApi } from '@/lib/api/contracts/workspace-fork'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import {
   forkIdParam,
@@ -18,11 +17,8 @@ import {
   forkViewParam,
   forkViewUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import {
-  type RowAction,
-  RowActionsMenu,
-} from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
@@ -67,23 +63,22 @@ function lineagePartnerNames(
   return names
 }
 
-interface ForkListRowProps {
-  name: string
-  /** Entries for the row's `...` menu (Edit mappings / Open workspace / Disconnect). */
-  actions: RowAction[]
-}
-
-function ForkListRow({ name, actions }: ForkListRowProps) {
+/**
+ * A lineage workspace as a read-only row: its actions (Disconnect, then Edit mappings / Open
+ * workspace) are visible chips, most destructive first. Returns the `ActivityRow` element itself
+ * so a `SettingsList` sees its rows.
+ */
+function forkListRow(id: string, name: string, actions: SettingsAction[]) {
   return (
-    <div className='flex items-center justify-between gap-3'>
-      <FloatingOverflowText
-        label={name}
-        className='block min-w-0 truncate text-sm text-[var(--text-body)]'
-      />
-      <div className='flex shrink-0 items-center gap-1'>
-        <RowActionsMenu label='Fork actions' actions={actions} />
-      </div>
-    </div>
+    <ActivityRow
+      key={id}
+      readOnly
+      density='comfortable'
+      title={name}
+      actions={actions.map((action) => (
+        <SettingsActionChip key={action.text} action={action} />
+      ))}
+    />
   )
 }
 
@@ -119,9 +114,9 @@ function ForkActivityDetailView({
 
 /**
  * Forks settings page. The workspace's single parent (if it's a fork) sits in its own
- * "Parent" section, above the "Forks" list of child forks. The parent row's `...` menu
- * has Edit mappings (the child owns its edge's re-picks), Open workspace, and
- * Disconnect; fork rows offer Open workspace and Disconnect only. Activity is
+ * "Parent" list, above the "Forks" list of child forks. The parent row's buttons are
+ * Disconnect, Edit mappings (the child owns its edge's re-picks), and Open workspace;
+ * fork rows offer Disconnect and Open workspace only. Activity is
  * workspace-scoped and lives behind the header's "See activity" action (including
  * Rollback when the last sync into this workspace is undoable). Sync lives on the
  * parent's sync detail page.
@@ -311,63 +306,54 @@ export function Forks() {
           ) : lineage.isLoading ? null : (
             <div className='flex flex-col gap-8'>
               {parentVisible && parent !== null && (
-                <SettingsSection label='Parent'>
-                  <ForkListRow
-                    name={parent.name}
-                    actions={[
-                      {
-                        label: 'Edit mappings',
-                        onSelect: () => openForkMappings(parent.id),
-                        disabled: !parent.viewerAccessible,
-                        tooltip: parent.viewerAccessible ? undefined : NO_ACCESS_TOOLTIP,
-                      },
-                      {
-                        label: 'Open workspace',
-                        onSelect: () => openForkWorkspace(parent.id),
-                        disabled: !parent.viewerAccessible,
-                        tooltip: parent.viewerAccessible ? undefined : NO_ACCESS_TOOLTIP,
-                      },
-                      // Disconnect stays enabled regardless of access: severing the edge is a
-                      // current-workspace operation (admin on the acting side only), and must
-                      // remain reachable exactly when the other side is inaccessible.
-                      {
-                        label: 'Disconnect',
-                        destructive: true,
-                        onSelect: () => setConfirmUnlink({ id: parent.id, name: parent.name }),
-                      },
-                    ]}
-                  />
-                </SettingsSection>
+                <SettingsList title='Parent' empty='No parent workspace'>
+                  {forkListRow(parent.id, parent.name, [
+                    // Disconnect stays enabled regardless of access: severing the edge is a
+                    // current-workspace operation (admin on the acting side only), and must
+                    // remain reachable exactly when the other side is inaccessible.
+                    {
+                      text: 'Disconnect',
+                      variant: 'destructive',
+                      onSelect: () => setConfirmUnlink({ id: parent.id, name: parent.name }),
+                    },
+                    {
+                      text: 'Edit mappings',
+                      onSelect: () => openForkMappings(parent.id),
+                      disabled: !parent.viewerAccessible,
+                      tooltip: parent.viewerAccessible ? undefined : NO_ACCESS_TOOLTIP,
+                    },
+                    {
+                      text: 'Open workspace',
+                      onSelect: () => openForkWorkspace(parent.id),
+                      disabled: !parent.viewerAccessible,
+                      tooltip: parent.viewerAccessible ? undefined : NO_ACCESS_TOOLTIP,
+                    },
+                  ])}
+                </SettingsList>
               )}
-              <SettingsSection label='Forks'>
-                {filteredForks.length > 0 ? (
-                  <div className='flex flex-col gap-2'>
-                    {filteredForks.map((fork) => (
-                      <ForkListRow
-                        key={fork.id}
-                        name={fork.name}
-                        actions={[
-                          {
-                            label: 'Open workspace',
-                            onSelect: () => openForkWorkspace(fork.id),
-                            disabled: !fork.viewerAccessible,
-                            tooltip: fork.viewerAccessible ? undefined : NO_ACCESS_TOOLTIP,
-                          },
-                          {
-                            label: 'Disconnect',
-                            destructive: true,
-                            onSelect: () => setConfirmUnlink({ id: fork.id, name: fork.name }),
-                          },
-                        ]}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <SettingsEmptyState variant='inline'>
-                    {searchTerm.trim() ? `No forks found matching "${searchTerm}"` : 'No forks yet'}
-                  </SettingsEmptyState>
-                )}
-              </SettingsSection>
+              {searchTerm.trim() && filteredForks.length === 0 ? (
+                <SettingsEmptyState variant='inline'>
+                  No forks found matching "{searchTerm}"
+                </SettingsEmptyState>
+              ) : (
+                <SettingsList title='Forks' empty='No forks yet'>
+                  {filteredForks.map((fork) =>
+                    forkListRow(fork.id, fork.name, [
+                      {
+                        text: 'Disconnect',
+                        variant: 'destructive',
+                        onSelect: () => setConfirmUnlink({ id: fork.id, name: fork.name }),
+                      },
+                      {
+                        text: 'Open workspace',
+                        onSelect: () => openForkWorkspace(fork.id),
+                        disabled: !fork.viewerAccessible,
+                        tooltip: fork.viewerAccessible ? undefined : NO_ACCESS_TOOLTIP,
+                      },
+                    ])
+                  )}
+                </SettingsList>
+              )}
               <SettingsSection label='Synced workflows'>
                 <div className='flex flex-col gap-4'>
                   {/* Only this workspace's own value: a placeholder from the previous workspace

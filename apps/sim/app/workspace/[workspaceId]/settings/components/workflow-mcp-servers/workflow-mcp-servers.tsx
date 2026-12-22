@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  ActivityRow,
   Badge,
   Button,
+  Chip,
   ChipButtonGroup,
   ChipButtonGroupItem,
   ChipConfirmModal,
@@ -28,6 +30,7 @@ import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { McpIcon } from '@/components/icons'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import {
@@ -37,15 +40,11 @@ import {
   serverTabUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { CreateApiKeyModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { CreateWorkflowMcpServerModal } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/components'
 import { useApiKeys } from '@/hooks/queries/api-keys'
@@ -440,35 +439,31 @@ function ServerDetailView({
           <div className='min-h-[300px] pt-4'>
             {activeServerTab === 'workflows' && (
               <div className='flex flex-col gap-4.5'>
-                {tools.length === 0 ? (
-                  <p className='text-sm text-[var(--text-muted)]'>No workflows added yet</p>
-                ) : (
-                  <div className={RESOURCE_LIST_STACK}>
-                    {tools.map((tool) => (
-                      <SettingsResourceRow
-                        key={tool.id}
-                        title={tool.toolName}
-                        description={tool.toolDescription || 'No description'}
-                        trailing={
-                          canManage ? (
-                            <RowActionsMenu
-                              label='Tool actions'
-                              actions={[
-                                { label: 'Edit', onSelect: () => handleOpenToolEdit(tool) },
-                                {
-                                  label: 'Remove',
-                                  destructive: true,
-                                  disabled: deleteToolMutation.isPending,
-                                  onSelect: () => setToolToDelete(tool),
-                                },
-                              ]}
-                            />
-                          ) : undefined
-                        }
-                      />
-                    ))}
-                  </div>
-                )}
+                <SettingsList title='Workflows' empty='No workflows added yet'>
+                  {tools.map((tool) => (
+                    <ActivityRow
+                      key={tool.id}
+                      readOnly
+                      density='comfortable'
+                      title={tool.toolName}
+                      detail={tool.toolDescription || 'No description'}
+                      actions={
+                        canManage ? (
+                          <>
+                            <Chip
+                              className={DESTRUCTIVE_HOVER_CLASS}
+                              disabled={deleteToolMutation.isPending}
+                              onClick={() => setToolToDelete(tool)}
+                            >
+                              Remove
+                            </Chip>
+                            <Chip onClick={() => handleOpenToolEdit(tool)}>Edit</Chip>
+                          </>
+                        ) : undefined
+                      }
+                    />
+                  ))}
+                </SettingsList>
 
                 {deployedWorkflows.length === 0 && !isLoadingWorkflows && (
                   <p className='mt-1 text-caption text-[var(--text-muted)]'>
@@ -958,8 +953,7 @@ export function WorkflowMcpServers() {
     }
   }
 
-  const hasServers = servers.length > 0
-  const showNoResults = searchTerm.trim() && filteredServers.length === 0 && hasServers
+  const showNoResults = searchTerm.trim() && filteredServers.length === 0 && servers.length > 0
 
   /**
    * Render the detail view only while the id can still resolve — while the
@@ -1037,45 +1031,37 @@ export function WorkflowMcpServers() {
             <SettingsEmptyState>
               {getErrorMessage(error, 'Failed to load MCP servers')}
             </SettingsEmptyState>
-          ) : isLoading ? null : !hasServers ? (
-            <SettingsEmptyState>No MCP servers yet</SettingsEmptyState>
+          ) : isLoading ? null : showNoResults ? (
+            <SettingsEmptyState variant='inline'>
+              No servers found matching "{searchTerm}"
+            </SettingsEmptyState>
           ) : (
-            <div className={RESOURCE_LIST_STACK}>
+            <SettingsList title='Servers' empty='No MCP servers yet'>
               {filteredServers.map((server) => {
                 const count = server.toolCount || 0
-                const toolsLabel = `${count} tool${count !== 1 ? 's' : ''}`
                 return (
-                  <SettingsResourceRow
+                  <ActivityRow
                     key={server.id}
-                    icon={<McpIcon className='text-[var(--text-icon)]' />}
-                    iconFilled
+                    density='comfortable'
+                    leading={<McpIcon />}
                     title={server.name}
-                    description={toolsLabel}
-                    onClick={() => {
-                      // A lingering ?server-tab= (dead deep link) must not re-target the next open — reset it in the same batched push.
-                      void setServerTab(null)
-                      void setSelectedServerId(server.id)
-                    }}
-                    clickLabel={`Open ${server.name}`}
-                    navigable
-                    // The badge sits at the row's end, not beside the name — the
-                    // title truncates, so a long name would clip it out of view.
-                    badge={
+                    detail={`${count} tool${count !== 1 ? 's' : ''}`}
+                    textMetadata={
                       server.isPublic ? (
                         <Badge variant='outline' size='sm'>
                           Public
                         </Badge>
                       ) : undefined
                     }
+                    onOpen={() => {
+                      // A lingering ?server-tab= (dead deep link) must not re-target the next open — reset it in the same batched push.
+                      void setServerTab(null)
+                      void setSelectedServerId(server.id)
+                    }}
                   />
                 )
               })}
-              {showNoResults && (
-                <SettingsEmptyState variant='inline'>
-                  No servers found matching "{searchTerm}"
-                </SettingsEmptyState>
-              )}
-            </div>
+            </SettingsList>
           )}
         </div>
       </SettingsPanel>

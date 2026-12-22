@@ -2,14 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import type { BrowserAgentSignIn } from '@sim/desktop-bridge'
-import { Chip, toast } from '@sim/emcn'
+import { ActivityRow, Chip, toast } from '@sim/emcn'
+import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { getDesktopBridge } from '@/lib/desktop'
 import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 
 /**
  * The per-site choices beside saved passwords: logins the agent may sign in
@@ -44,54 +41,56 @@ export function SiteChoices() {
   return (
     <>
       {agentSignIns.length > 0 && revokeAgentSignIn && (
-        <SettingsSection label='Sites Chat can sign in to'>
-          <div className={RESOURCE_LIST_STACK}>
-            {agentSignIns.map((grant) => {
-              const key = `${grant.origin}\u0000${grant.credentialId}`
-              return (
-                <SettingsResourceRow
-                  key={key}
-                  title={siteLabel(grant.origin)}
-                  description={grant.username || 'No username'}
-                  trailing={
-                    <Chip
-                      disabled={pending !== null}
-                      onClick={() =>
-                        void update(key, async () =>
-                          setAgentSignIns(await revokeAgentSignIn(grant.origin, grant.credentialId))
-                        )
-                      }
-                    >
-                      {pending === key ? 'Revoking...' : 'Revoke'}
-                    </Chip>
-                  }
-                />
-              )
-            })}
-          </div>
-        </SettingsSection>
-      )}
-      {neverSaved.length > 0 && allowSaving && (
-        <SettingsSection label='Never saved'>
-          <div className={RESOURCE_LIST_STACK}>
-            {neverSaved.map((origin) => (
-              <SettingsResourceRow
-                key={origin}
-                title={siteLabel(origin)}
-                trailing={
+        <SettingsList title='Sites Chat can sign in to' empty='No sites yet'>
+          {agentSignIns.map((grant) => {
+            const key = `${grant.origin}\u0000${grant.credentialId}`
+            return (
+              <ActivityRow
+                key={key}
+                readOnly
+                density='comfortable'
+                title={siteLabel(grant.origin)}
+                detail={grant.username || 'No username'}
+                actions={
                   <Chip
+                    className={DESTRUCTIVE_HOVER_CLASS}
                     disabled={pending !== null}
                     onClick={() =>
-                      void update(origin, async () => setNeverSaved(await allowSaving(origin)))
+                      void update(key, async () =>
+                        setAgentSignIns(await revokeAgentSignIn(grant.origin, grant.credentialId))
+                      )
                     }
                   >
-                    {pending === origin ? 'Removing...' : 'Remove'}
+                    {pending === key ? 'Revoking...' : 'Revoke'}
                   </Chip>
                 }
               />
-            ))}
-          </div>
-        </SettingsSection>
+            )
+          })}
+        </SettingsList>
+      )}
+      {neverSaved.length > 0 && allowSaving && (
+        <SettingsList title='Never saved' empty='No sites yet'>
+          {neverSaved.map((origin) => (
+            <ActivityRow
+              key={origin}
+              readOnly
+              density='comfortable'
+              title={siteLabel(origin)}
+              actions={
+                <Chip
+                  className={DESTRUCTIVE_HOVER_CLASS}
+                  disabled={pending !== null}
+                  onClick={() =>
+                    void update(origin, async () => setNeverSaved(await allowSaving(origin)))
+                  }
+                >
+                  {pending === origin ? 'Removing...' : 'Remove'}
+                </Chip>
+              }
+            />
+          ))}
+        </SettingsList>
       )}
     </>
   )

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipLink, ChipTag, toast } from '@sim/emcn'
+import { ActivityRow, Chip, ChipLink, ChipTag, toast } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
@@ -29,10 +29,7 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   MemberRemovalDialog,
@@ -210,9 +207,10 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
         </SettingsSection>
 
         {canManage && (
-          <SettingsSection
-            label={`Workspaces (${workspaces.length})`}
-            action={
+          <SettingsList
+            title={`Workspaces (${workspaces.length})`}
+            empty='No workspaces'
+            actions={
               viewer.canInviteMembers &&
               member.role === 'member' &&
               !isSearchOnlySeat(member.seatClass) &&
@@ -223,89 +221,83 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
               ) : undefined
             }
           >
-            {workspaces.length === 0 ? (
-              <SettingsEmptyState variant='inline'>No workspaces</SettingsEmptyState>
-            ) : (
-              <div className={RESOURCE_LIST_STACK}>
-                {workspaces.map((access) => {
-                  const removalLock = access.isOwnMemberWorkspace
-                    ? 'Their own member workspace: remove them from the organization instead'
-                    : workspaceMemberRemovalLockReason({
-                        isOrgAdmin: member.isTeamWorkspaceAdmin === true,
-                        isBilledAccount: access.isBilledAccount,
-                      })
-                  return (
-                    <SettingsResourceRow
-                      key={access.workspaceId}
-                      title={access.workspaceName}
-                      trailing={
-                        <span className='flex items-center gap-2'>
-                          <WorkspaceRoleControl
-                            organizationId={organizationId}
-                            userId={member.userId}
-                            access={access}
-                            canManage={canManage}
-                            isSelf={isSelf}
-                          />
-                          <RowActionsMenu
-                            label={`Actions for ${access.workspaceName}`}
-                            actions={[
-                              {
-                                label: 'Open workspace',
-                                onSelect: () => router.push(`/workspace/${access.workspaceId}`),
-                              },
-                              {
-                                label: 'View people',
-                                onSelect: () =>
-                                  router.push(routes.workspacePeople(access.workspaceId)),
-                              },
-                              ...(canViewAccess
-                                ? [
-                                    {
-                                      label: 'Check access here',
-                                      onSelect: () => router.push(accessHref(access.workspaceId)),
-                                    },
-                                  ]
-                                : []),
-                              ...(isSelf
-                                ? []
-                                : [
-                                    {
-                                      label: 'Remove from workspace',
-                                      destructive: true,
-                                      disabled:
-                                        removalLock !== null || removeFromWorkspace.isPending,
-                                      tooltip: removalLock ?? undefined,
-                                      onSelect: () =>
-                                        removeFromWorkspace
-                                          .mutateAsync({
-                                            userId: member.userId,
-                                            workspaceId: access.workspaceId,
-                                            organizationId,
-                                          })
-                                          .catch((error) => {
-                                            logger.error('Failed to remove workspace member', {
-                                              error,
-                                            })
-                                            toast.error("Couldn't remove from workspace", {
-                                              description: getErrorMessage(
-                                                error,
-                                                'Try again in a moment.'
-                                              ),
-                                            })
-                                          }),
-                                    },
-                                  ]),
-                            ]}
-                          />
-                        </span>
-                      }
-                    />
-                  )
-                })}
-              </div>
-            )}
-          </SettingsSection>
+            {workspaces.map((access) => {
+              const removalLock = access.isOwnMemberWorkspace
+                ? 'Their own member workspace: remove them from the organization instead'
+                : workspaceMemberRemovalLockReason({
+                    isOrgAdmin: member.isTeamWorkspaceAdmin === true,
+                    isBilledAccount: access.isBilledAccount,
+                  })
+              return (
+                <ActivityRow
+                  key={access.workspaceId}
+                  readOnly
+                  density='comfortable'
+                  title={access.workspaceName}
+                  actions={
+                    <>
+                      <WorkspaceRoleControl
+                        organizationId={organizationId}
+                        userId={member.userId}
+                        access={access}
+                        canManage={canManage}
+                        isSelf={isSelf}
+                      />
+                      <RowActionsMenu
+                        label={`Actions for ${access.workspaceName}`}
+                        actions={[
+                          {
+                            label: 'Open workspace',
+                            onSelect: () => router.push(`/workspace/${access.workspaceId}`),
+                          },
+                          {
+                            label: 'View people',
+                            onSelect: () => router.push(routes.workspacePeople(access.workspaceId)),
+                          },
+                          ...(canViewAccess
+                            ? [
+                                {
+                                  label: 'Check access here',
+                                  onSelect: () => router.push(accessHref(access.workspaceId)),
+                                },
+                              ]
+                            : []),
+                          ...(isSelf
+                            ? []
+                            : [
+                                {
+                                  label: 'Remove from workspace',
+                                  destructive: true,
+                                  disabled: removalLock !== null || removeFromWorkspace.isPending,
+                                  tooltip: removalLock ?? undefined,
+                                  onSelect: () =>
+                                    removeFromWorkspace
+                                      .mutateAsync({
+                                        userId: member.userId,
+                                        workspaceId: access.workspaceId,
+                                        organizationId,
+                                      })
+                                      .catch((error) => {
+                                        logger.error('Failed to remove workspace member', {
+                                          error,
+                                        })
+                                        toast.error("Couldn't remove from workspace", {
+                                          description: getErrorMessage(
+                                            error,
+                                            'Try again in a moment.'
+                                          ),
+                                        })
+                                      }),
+                                },
+                              ]),
+                        ]}
+                      />
+                    </>
+                  }
+                />
+              )
+            })}
+          </SettingsList>
         )}
 
         {canViewAccess && (
@@ -356,24 +348,25 @@ interface PersonalGrantsProps {
 function PersonalGrants({ organizationId, userId, accessHref }: PersonalGrantsProps) {
   const router = useRouter()
   const grants = useAccessGrants(organizationId, userId)
+  if (grants.isError)
+    return (
+      <SettingsQueryErrorState
+        error={grants.error}
+        fallback='Failed to load personal grants'
+        isRetrying={grants.isFetching}
+        onRetry={() => void grants.refetch()}
+        variant='inline'
+      />
+    )
+  if (!grants.data)
+    return <SettingsEmptyState variant='inline'>Loading personal grants...</SettingsEmptyState>
   return (
-    <SettingsSection
-      label={grants.data ? `Personal grants (${grants.data.length})` : 'Personal grants'}
-      action={<ChipLink href={accessHref}>Check access</ChipLink>}
+    <SettingsList
+      title={`Personal grants (${grants.data.length})`}
+      empty='No personal grants'
+      actions={<ChipLink href={accessHref}>Check access</ChipLink>}
     >
-      {grants.isError ? (
-        <SettingsQueryErrorState
-          error={grants.error}
-          fallback='Failed to load personal grants'
-          isRetrying={grants.isFetching}
-          onRetry={() => void grants.refetch()}
-          variant='inline'
-        />
-      ) : !grants.data ? (
-        <SettingsEmptyState variant='inline'>Loading personal grants...</SettingsEmptyState>
-      ) : grants.data.length === 0 ? (
-        <SettingsEmptyState variant='inline'>No personal grants</SettingsEmptyState>
-      ) : (
+      {grants.data.length > 0 && (
         <GrantRows
           grants={grants.data}
           onOpen={(grantId) =>
@@ -387,6 +380,6 @@ function PersonalGrants({ organizationId, userId, accessHref }: PersonalGrantsPr
           }
         />
       )}
-    </SettingsSection>
+    </SettingsList>
   )
 }

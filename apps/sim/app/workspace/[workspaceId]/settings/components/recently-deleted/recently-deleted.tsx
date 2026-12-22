@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Chip, ChipInput, ChipModalTabs, cn } from '@sim/emcn'
+import { ActivityRow, Chip, ChipInput, ChipModalTabs, cn } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { useParams, useRouter } from 'next/navigation'
@@ -30,11 +30,8 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useFolders, useRestoreFolder } from '@/hooks/queries/folders'
 import { useRestoreKnowledgeBase } from '@/hooks/queries/kb/knowledge'
@@ -96,7 +93,7 @@ const SORT_OPTIONS: ColumnOption[] = [
   { id: 'type', label: 'Type' },
 ]
 
-const ICON_CLASS = 'size-5 shrink-0'
+const ICON_CLASS = 'size-4 shrink-0'
 
 const RESOURCE_TYPE_TO_MOTHERSHIP: Record<Exclude<ResourceType, 'all'>, MothershipResourceType> = {
   workflow: 'workflow',
@@ -394,61 +391,54 @@ export function RecentlyDeleted() {
           isRetrying={deletedQuery.isFetching}
           onRetry={() => void deletedQuery.refetch()}
         />
-      ) : isLoading && filtered.length === 0 ? null : filtered.length === 0 ? (
-        showNoResults ? (
-          <SettingsEmptyState variant='inline'>
-            {`No items found matching \u201c${debouncedSearch}\u201d`}
-          </SettingsEmptyState>
-        ) : (
-          <SettingsEmptyState>No deleted items</SettingsEmptyState>
-        )
+      ) : isLoading && filtered.length === 0 ? null : showNoResults ? (
+        <SettingsEmptyState variant='inline'>
+          {`No items found matching \u201c${debouncedSearch}\u201d`}
+        </SettingsEmptyState>
       ) : (
-        <div
-          className={cn(RESOURCE_LIST_STACK, isPlaceholderData && 'opacity-50 transition-opacity')}
-        >
-          {filtered.map((resource) => {
-            const isRestoring = restoringIds.has(resource.id)
-            const isRestored = restoredItems.has(resource.id)
-            // Chats are per-user (the archived list and restore are scoped to the
-            // viewer's own rows), so chat restore skips the workspace edit gate —
-            // mirroring that any member can delete their own chats.
-            const canRestore = resource.type === 'chat' || canEdit
+        <div className={cn(isPlaceholderData && 'opacity-50 transition-opacity')}>
+          <SettingsList title='Deleted items' empty='No deleted items'>
+            {filtered.map((resource) => {
+              const isRestoring = restoringIds.has(resource.id)
+              const isRestored = restoredItems.has(resource.id)
+              // Chats are per-user (the archived list and restore are scoped to the
+              // viewer's own rows), so chat restore skips the workspace edit gate —
+              // mirroring that any member can delete their own chats.
+              const canRestore = resource.type === 'chat' || canEdit
 
-            return (
-              <SettingsResourceRow
-                key={resource.id}
-                icon={<ResourceIcon resource={resource} />}
-                title={resource.name}
-                description={
-                  <>
-                    {TYPE_LABEL[resource.type]}
-                    {' \u00b7 '}
-                    Deleted {formatDate(resource.deletedAt)}
-                  </>
-                }
-                badge={
-                  canRestore && isRestored ? (
-                    <span className='text-caption text-[var(--text-muted)]'>
-                      {PAUSED_AUTOMATION_TYPES.has(resource.type)
+              return (
+                <ActivityRow
+                  key={resource.id}
+                  readOnly
+                  density='comfortable'
+                  leading={<ResourceIcon resource={resource} />}
+                  title={resource.name}
+                  detail={`${TYPE_LABEL[resource.type]} \u00b7 Deleted ${formatDate(resource.deletedAt)}`}
+                  textMetadata={
+                    canRestore && isRestored
+                      ? PAUSED_AUTOMATION_TYPES.has(resource.type)
                         ? 'Restored \u00b7 schedules and webhooks stay paused'
-                        : 'Restored'}
-                    </span>
-                  ) : undefined
-                }
-                trailing={
-                  !canRestore ? null : isRestoring ? (
-                    <Chip disabled>Restoring...</Chip>
-                  ) : isRestored ? (
-                    <Chip onClick={() => handleView(resource)}>View</Chip>
-                  ) : (
-                    <Chip disabled={isPlaceholderData} onClick={() => void handleRestore(resource)}>
-                      Restore
-                    </Chip>
-                  )
-                }
-              />
-            )
-          })}
+                        : 'Restored'
+                      : undefined
+                  }
+                  actions={
+                    !canRestore ? null : isRestoring ? (
+                      <Chip disabled>Restoring...</Chip>
+                    ) : isRestored ? (
+                      <Chip onClick={() => handleView(resource)}>View</Chip>
+                    ) : (
+                      <Chip
+                        disabled={isPlaceholderData}
+                        onClick={() => void handleRestore(resource)}
+                      >
+                        Restore
+                      </Chip>
+                    )
+                  }
+                />
+              )
+            })}
+          </SettingsList>
           {isFetchNextPageError ? (
             <SettingsQueryErrorState
               error={error}
