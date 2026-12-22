@@ -51,7 +51,10 @@ export function attributeStreamedKeyRejection(
           else controller.enqueue(value)
         } catch (error) {
           attributeProviderKeyRejection(error, source)
-          controller.error(error)
+          /** Consumers rebuild a non-`Error` without its cause, which would drop the mark. */
+          controller.error(
+            error instanceof Error ? error : new Error(String(error), { cause: error })
+          )
         }
       },
       cancel: (reason) => reader.cancel(reason),
