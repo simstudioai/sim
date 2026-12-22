@@ -1425,6 +1425,34 @@ describe('places', () => {
     ])
   })
 
+  it('carry a place that is renamed or described anew at the next listing, as nothing reads it', async () => {
+    const ada = await addLinear()
+    const team = linear.addTeam({ id: 'eng', name: 'Engineering', description: 'Builds things' })
+    await list(ada)
+    team.name = 'Platform'
+    team.description = 'Runs things'
+    await list(ada)
+    expect([...memory.places.values()].map(({ name, meta }) => ({ name, meta }))).toEqual([
+      { name: 'Platform', meta: { description: 'Runs things' } },
+    ])
+  })
+
+  it('save a document that comes back unchanged after it went', async () => {
+    const ada = await addConfluence()
+    const page = confluence.add({ id: 'plan', readers: [ada.credentialId] })
+    await list(ada)
+    await refresh()
+    expect(Object.keys(memory.readableBy(ada.token))).toEqual(['plan'])
+    page.readers = []
+    await list(ada)
+    await refresh()
+    expect(memory.readableBy(ada.token)).toEqual({})
+    page.readers = [ada.credentialId]
+    await list(ada)
+    await refresh()
+    expect(Object.keys(memory.readableBy(ada.token))).toEqual(['plan'])
+  })
+
   it('carry only the details the memory keeps of them', async () => {
     const ada = await addLinear()
     linear.addTeam({
