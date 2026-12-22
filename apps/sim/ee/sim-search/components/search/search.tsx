@@ -16,15 +16,15 @@ import type { OrganizationSummaryRequest } from '@/app/o/[organizationId]/compon
 import { SearchInputBar } from '@/app/o/[organizationId]/components/search-input-bar'
 import { SearchLandingHistory } from '@/app/o/[organizationId]/components/search-landing-history'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import {
+  organizationSearchParsers,
+  organizationSearchUrlKeys,
+} from '@/app/o/[organizationId]/search/search-params'
 import { useSearchHistoryActions } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import { MicButton } from '@/app/workspace/[workspaceId]/home/components/user-input/components/mic-button/mic-button'
 import { MicrophonePermissionHelp } from '@/app/workspace/[workspaceId]/home/components/user-input/components/microphone-permission-help/microphone-permission-help'
 import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
-import {
-  organizationSearchParsers,
-  organizationSearchUrlKeys,
-} from '@/ee/sim-search/components/search/search-params'
 import { SearchResultsView } from '@/ee/sim-search/components/search/search-results-view'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { useHydrated } from '@/hooks/use-hydrated'
