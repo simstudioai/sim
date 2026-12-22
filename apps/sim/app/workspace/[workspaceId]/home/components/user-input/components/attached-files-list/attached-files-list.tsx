@@ -15,21 +15,20 @@ import { getFileExtension } from '@/lib/uploads/utils/file'
 import type { AttachedFile } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import type { ChatQuoteContext } from '@/stores/panel'
 
-/**
- * Chrome shared by every chip shape. Not `chipFilledFillTokens`: its dark fill is
- * `--surface-4`, which is the composer's own background.
- */
-const CHIP_FRAME = 'relative rounded-lg border border-[var(--border)] bg-[var(--surface-5)]'
+/** Chrome shared by every chip shape: the resting tint, no border. */
+const CHIP_FRAME = 'relative rounded-lg bg-[var(--surface-5)]'
 
-const CHIP_SURFACE = `${CHIP_FRAME} cursor-pointer transition-colors hover-hover:bg-[var(--surface-active)] dark:hover-hover:bg-[var(--surface-6)]`
+/** Hover steps to `--surface-6`, the one fill that differs from the resting tint in both themes. */
+const CHIP_SURFACE = `${CHIP_FRAME} cursor-pointer transition-colors hover-hover:bg-[var(--surface-6)]`
 
-/**
- * Fill is constant; the chip's own hover is the only hover affordance. It sits a step
- * below `--surface-6` in light mode so the chip's hover fill (`--surface-active`) cannot
- * close on it.
- */
-const CHIP_ICON_TILE =
-  'flex size-[32px] shrink-0 items-center justify-center rounded-md bg-[var(--surface-7)] text-[var(--text-icon)] dark:bg-[var(--surface-3)]'
+/** Leading icon of a labelled chip, in the icon column. */
+const CHIP_ICON = 'flex shrink-0 items-center text-[var(--text-icon)]'
+
+/** Remove button of a labelled chip: a small button in the chip's trailing slot. */
+const INLINE_REMOVE_CLASSES = 'inset-y-0 right-0.5 my-auto size-6 rounded-sm'
+
+/** Remove badge of a media thumbnail, on its corner so the preview stays visible. */
+const CORNER_REMOVE_CLASSES = 'top-[2px] right-[2px] size-4'
 
 interface AttachedFilesListProps {
   additionalAttachments?: React.ReactNode
@@ -45,9 +44,16 @@ interface ChipRemoveButtonProps {
   label: string
   onRemove: () => void
   disabled?: boolean
+  /** Media thumbnails keep a corner badge; labelled chips take a trailing slot. */
+  corner?: boolean
 }
 
-function ChipRemoveButton({ label, onRemove, disabled = false }: ChipRemoveButtonProps) {
+function ChipRemoveButton({
+  label,
+  onRemove,
+  disabled = false,
+  corner = false,
+}: ChipRemoveButtonProps) {
   return (
     <button
       type='button'
@@ -58,13 +64,18 @@ function ChipRemoveButton({ label, onRemove, disabled = false }: ChipRemoveButto
       }}
       aria-label={label}
       className={cn(
-        'absolute top-[2px] right-[2px] flex size-[16px] items-center justify-center max-md:pointer-coarse:static max-md:pointer-coarse:size-11 max-md:pointer-coarse:shrink-0',
+        'absolute flex items-center justify-center text-[var(--text-icon)] max-md:pointer-coarse:static max-md:pointer-coarse:size-11 max-md:pointer-coarse:shrink-0',
+        corner ? CORNER_REMOVE_CLASSES : INLINE_REMOVE_CLASSES,
         disabled && 'invisible'
       )}
     >
-      <span className='flex size-[16px] items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-body)]'>
-        <X className='size-[10px]' />
-      </span>
+      {corner ? (
+        <span className='flex size-4 items-center justify-center rounded-full bg-[var(--bg)]'>
+          <X className='size-[10px]' />
+        </span>
+      ) : (
+        <X className='size-[14px]' />
+      )}
     </button>
   )
 }
@@ -79,19 +90,17 @@ const AttachedQuoteChip = React.memo(function AttachedQuoteChip({
   onRemoveQuote,
 }: AttachedQuoteChipProps) {
   return (
-    <div className='group relative h-[48px] max-w-[min(280px,100%)] min-w-0 max-md:pointer-coarse:flex max-md:pointer-coarse:items-center'>
+    <div className='group relative h-[30px] max-w-60 min-w-0 max-md:pointer-coarse:flex max-md:pointer-coarse:h-11 max-md:pointer-coarse:items-center'>
       <div
         className={cn(
           CHIP_FRAME,
-          'flex size-full items-center gap-2 py-[7px] pr-5 pl-2 max-md:pointer-coarse:min-w-0 max-md:pointer-coarse:flex-1 max-md:pointer-coarse:pr-2'
+          'flex size-full items-center gap-2 pr-7 pl-2 max-md:pointer-coarse:min-w-0 max-md:pointer-coarse:flex-1 max-md:pointer-coarse:pr-2'
         )}
       >
-        <span className={CHIP_ICON_TILE}>
-          <TextQuote className='size-[16px]' />
+        <span className={CHIP_ICON}>
+          <TextQuote className='size-4' />
         </span>
-        <span className='line-clamp-2 min-w-0 text-small leading-tight break-words text-[var(--text-body)]'>
-          {quote.text}
-        </span>
+        <span className='min-w-0 truncate text-sm text-[var(--text-primary)]'>{quote.text}</span>
       </div>
       {onRemoveQuote && (
         <ChipRemoveButton label='Remove quote' onRemove={() => onRemoveQuote(quote)} />
@@ -131,7 +140,7 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
         'size-full',
         isMedia
           ? 'block overflow-hidden max-md:pointer-coarse:size-12 max-md:pointer-coarse:shrink-0'
-          : 'flex items-center gap-2 py-[7px] pr-5 pl-2 max-md:pointer-coarse:min-w-0 max-md:pointer-coarse:flex-1 max-md:pointer-coarse:pr-2'
+          : 'flex items-center gap-2 pr-7 pl-2 max-md:pointer-coarse:min-w-0 max-md:pointer-coarse:flex-1 max-md:pointer-coarse:pr-2'
       )}
       onClick={lightboxSrc ? undefined : () => onFileClick(file)}
       aria-label={lightboxSrc ? `Preview ${file.name}` : `Open ${file.name}`}
@@ -139,7 +148,7 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
       {isMedia ? (
         <>
           <span className='absolute inset-0 flex items-center justify-center text-[var(--text-icon)]'>
-            <Icon className='size-[18px]' />
+            <Icon className='size-4' />
           </span>
           {file.previewUrl &&
             !previewFailed &&
@@ -162,15 +171,13 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
         </>
       ) : (
         <>
-          <span className={CHIP_ICON_TILE}>
-            <Icon className='size-[16px]' />
+          <span className={CHIP_ICON}>
+            <Icon className='size-4' />
           </span>
-          <span className='flex min-w-0 flex-col items-start'>
-            <span className='w-full truncate text-small leading-tight text-[var(--text-body)]'>
-              {file.name}
-            </span>
+          <span className='flex min-w-0 items-baseline gap-2'>
+            <span className='min-w-0 truncate text-sm text-[var(--text-primary)]'>{file.name}</span>
             {extension && (
-              <span className='text-caption leading-tight text-[var(--text-icon)] uppercase'>
+              <span className='shrink-0 text-caption text-[var(--text-muted)] uppercase'>
                 {extension}
               </span>
             )}
@@ -178,7 +185,7 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
         </>
       )}
       {file.uploading && (
-        <span className='absolute inset-0 flex items-center justify-center rounded-[inherit] bg-[var(--surface-5)]/70 dark:bg-[var(--surface-4)]/70'>
+        <span className='absolute inset-0 flex items-center justify-center rounded-[inherit] bg-[var(--surface-5)]/70'>
           <Loader className='size-[14px] text-[var(--text-icon)]' animate />
         </span>
       )}
@@ -192,7 +199,7 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
         'group relative max-md:pointer-coarse:flex max-md:pointer-coarse:items-center',
         isMedia
           ? 'size-[48px] shrink-0 max-md:pointer-coarse:w-auto'
-          : 'h-[48px] max-w-[min(220px,100%)] min-w-0'
+          : 'h-[30px] max-w-60 min-w-0 max-md:pointer-coarse:h-11'
       )}
     >
       {lightboxSrc ? (
@@ -206,6 +213,7 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
         label={`Remove ${file.name}`}
         onRemove={() => onRemoveFile(file.id)}
         disabled={file.uploading}
+        corner={isMedia}
       />
     </div>
   )
@@ -235,7 +243,7 @@ export const AttachedFilesList = React.memo(function AttachedFilesList({
       )}
       {...scrollFadeAttributes(edges)}
     >
-      <div className='flex flex-wrap items-center gap-1.5'>
+      <div className='flex flex-wrap items-center gap-0.5'>
         {quotes.map((quote) => (
           <AttachedQuoteChip key={quote.label} quote={quote} onRemoveQuote={onRemoveQuote} />
         ))}

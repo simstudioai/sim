@@ -43,14 +43,14 @@ export function InputToolbar({
     <div
       className={
         editor
-          ? '@container/input-toolbar grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-3'
+          ? '@container/input-toolbar grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-2'
           : '@container/input-toolbar flex flex-wrap items-center justify-between gap-y-1'
       }
     >
       <div
         ref={leadingRef}
         className={cn(
-          'flex min-h-[30px] shrink-0 items-center gap-1 @max-[280px]/input-toolbar:gap-0',
+          'flex min-h-[30px] shrink-0 items-center gap-0.5 @max-[280px]/input-toolbar:gap-0',
           editor && 'col-start-1',
           editor && (expanded ? 'row-start-2' : 'row-start-1')
         )}
@@ -67,7 +67,7 @@ export function InputToolbar({
       <div
         ref={trailingRef}
         className={cn(
-          'ml-auto flex min-h-[30px] shrink-0 items-center gap-1 @max-[280px]/input-toolbar:gap-0',
+          'ml-auto flex min-h-[30px] shrink-0 items-center gap-0.5 @max-[280px]/input-toolbar:gap-0',
           editor && 'col-start-3',
           editor && (expanded ? 'row-start-2' : 'row-start-1')
         )}

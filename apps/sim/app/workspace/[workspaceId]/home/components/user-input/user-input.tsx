@@ -650,10 +650,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
           composerOwnsFocusRef.current = false
         }
       }}
-      className={cn(
-        'relative z-10 mx-auto w-full max-w-chat cursor-text rounded-2xl border border-[var(--border-1)] bg-[var(--white)] px-2.5 py-2 dark:bg-[var(--surface-4)]',
-        isInitialView && 'shadow-ambient'
-      )}
+      className='relative z-10 mx-auto w-full max-w-chat cursor-text rounded-[20px] border border-[var(--border)] bg-[var(--bg)] p-2.5 shadow-ambient'
       aria-busy={preparingSubmission || undefined}
       inert={preparingSubmission}
       onDragEnter={handleDragEnter}
@@ -682,7 +679,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         onNavigateHistory={hasAdditionalAttachments ? undefined : history.navigate}
         className={cn(
           'max-h-[200px] max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))]',
-          isInitialView && 'min-h-[56px] max-md:min-h-0'
+          isInitialView && 'min-h-10 max-md:min-h-0'
         )}
       />
 
