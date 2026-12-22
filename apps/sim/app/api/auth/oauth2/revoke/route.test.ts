@@ -1,5 +1,5 @@
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
-import { getAllLoggedCalls } from '@sim/testing/mocks/logger.mock'
+import { getAllLoggedCalls, getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { rateLimiterMock } from '@sim/testing/mocks/rate-limiter.mock'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 vi.mock('@/lib/auth/oauth-token-family', () => ({ revokeOAuthToken: mocks.revoke }))
 
-import { readResponseError } from '@/lib/core/utils/response-error'
 import { POST } from '@/app/api/auth/oauth2/revoke/route'
 
 function revokeRequest(body: string) {
@@ -56,10 +55,11 @@ describe('OAuth revocation route', () => {
     const response = await POST(request)
     expect(response.status).toBe(401)
     expect(response.headers.get('www-authenticate')).toContain('Basic')
-    expect(readResponseError(response)).toEqual({
-      errorCode: 'invalid_client',
-      errorReason: 'bad_secret',
-    })
+    expect(getMockLogger('RouteHandler').warn).toHaveBeenCalledWith(
+      'Client error response',
+      expect.objectContaining({ errorCode: 'invalid_client', errorReason: 'bad_secret' })
+    )
+    expect(getMockLogger('OAuthRevocationEndpoint').warn).not.toHaveBeenCalled()
     expect(JSON.stringify(getAllLoggedCalls())).not.toContain('leak-marker')
   })
 })

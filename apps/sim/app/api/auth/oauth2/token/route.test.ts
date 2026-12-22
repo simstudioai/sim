@@ -1,5 +1,5 @@
 import { createRouteContext, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
-import { getAllLoggedCalls } from '@sim/testing/mocks/logger.mock'
+import { getAllLoggedCalls, getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { rateLimiterMock, rateLimiterMockFns } from '@sim/testing/mocks/rate-limiter.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
@@ -25,7 +25,6 @@ vi.mock('@/lib/auth/oauth-token-family', () => ({
 }))
 
 import { bindOAuthIssuedResource, getOAuthIssuedResource } from '@/lib/auth/oauth-resource'
-import { readResponseError } from '@/lib/core/utils/response-error'
 import { POST } from '@/app/api/auth/oauth2/token/route'
 
 urlsMockFns.mockGetBaseUrl.mockReturnValue('https://sim.example')
@@ -399,7 +398,14 @@ describe('OAuth token route', () => {
 
       expect(response.status).toBe(status)
       await expect(response.json()).resolves.toMatchObject({ error: summary.errorCode })
-      expect(readResponseError(response)).toEqual(summary)
+      const routeLogger = getMockLogger('RouteHandler')
+      const line = status >= 500 ? routeLogger.error : routeLogger.warn
+      expect(line).toHaveBeenCalledTimes(1)
+      expect(line).toHaveBeenCalledWith(
+        status >= 500 ? 'Server error response' : 'Client error response',
+        expect.objectContaining(summary)
+      )
+      expect(getMockLogger('OAuthTokenEndpoint').warn).not.toHaveBeenCalled()
       expect(JSON.stringify(getAllLoggedCalls())).not.toContain(LEAK)
     }
   )
