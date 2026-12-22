@@ -3,7 +3,11 @@ import { assistantSourceAccount } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { subjectTokenTenant } from '@/lib/knowledge/access/tokens'
-import { credentialToken, type SourceAccountRow } from '@/lib/mothership/sources/accounts'
+import {
+  credentialToken,
+  lockFoundAccount,
+  type SourceAccountRow,
+} from '@/lib/mothership/sources/accounts'
 import { canHaveSources, isSourcesEnabled } from '@/lib/mothership/sources/availability'
 import { expediteItem, findActiveItem, recordNodes } from '@/lib/mothership/sources/items'
 import { SOURCE_PROVIDERS } from '@/lib/mothership/sources/providers'
@@ -93,9 +97,12 @@ export async function recordSourceRead({
   if (inheritsAccess(provider) && !place) return
   const known = await findActiveItem(scope, read)
   await db.transaction(async (tx) => {
+    /** An account opted out or withdrawn since it was found takes nothing more from the read. */
+    const current = await lockFoundAccount(tx, account)
+    if (current?.credentialId !== credentialId) return
     const {
       ids: [itemId],
-    } = await recordNodes(tx, { organizationId, provider, account: witnessOf(account) }, [
+    } = await recordNodes(tx, { organizationId, provider, account: witnessOf(current) }, [
       {
         ...read,
         tenant: scope.tenant,
@@ -104,7 +111,7 @@ export async function recordSourceRead({
         meta: read.meta ?? known?.meta ?? undefined,
       },
     ])
-    if (place) await seePlace(tx, provider, account, place.id)
+    if (place) await seePlace(tx, provider, current, place.id)
     await expediteItem(tx, itemId)
   })
 }

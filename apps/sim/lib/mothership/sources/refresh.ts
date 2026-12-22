@@ -7,6 +7,7 @@ import { subjectTokenTenant } from '@/lib/knowledge/access/tokens'
 import { type DocumentLink, parseDocumentLinks } from '@/lib/knowledge/live/links'
 import {
   accountStanding,
+  lockFoundAccount,
   reachedAccounts,
   type SourceAccountRow,
 } from '@/lib/mothership/sources/accounts'
@@ -324,14 +325,18 @@ async function save(
     inheritsAccess(provider) && node.parent && (await findActiveItem(scope, node.parent))
   if (inheritsAccess(provider) && !place) return null
   const itemId = await db.transaction(async (tx) => {
+    /** An account opted out or withdrawn as the document was read takes nothing from the read. */
+    const current = await lockFoundAccount(tx, account)
+    if (!current) return undefined
     const { ids } = await recordNodes(
       tx,
-      { organizationId, provider, account: witnessOf(account) },
+      { organizationId, provider, account: witnessOf(current) },
       [node]
     )
-    if (place) await seePlace(tx, provider, account, place.id)
+    if (place) await seePlace(tx, provider, current, place.id)
     return ids[0]
   })
+  if (!itemId) return null
   const row = await claimItem(itemId)
   /** A worker has it and is reading it now, or is about to. */
   if (!row) {

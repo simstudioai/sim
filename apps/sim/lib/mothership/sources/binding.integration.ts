@@ -59,6 +59,7 @@ import { TOPOLOGY_ONLY_PROVIDERS } from '@/lib/mothership/generated/memory-sourc
 import { listDueAccounts } from '@/lib/mothership/sources/access-sync'
 import {
   bindEligibleAccounts,
+  clearObservations,
   credentialToken,
   sweepAccounts,
 } from '@/lib/mothership/sources/accounts'
@@ -834,6 +835,24 @@ describe('refreshing one document', () => {
     expect(memory.readableBy(mine.token)).toEqual({})
   })
 
+  it('takes nothing from a document read for someone whose account is opted out as it is read', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(mine)
+    await refresh()
+    linear.refuse = async () => {
+      linear.refuse = undefined
+      await choose(ada, mine.credentialId, false)
+      expect(await clearObservations(mine.accountId, Date.now() + 60_000)).toBe(true)
+      return undefined
+    }
+    expect(await ask(ada, `https://linear.app/acme/issue/${issue.identifier}/price`)).toEqual({
+      status: 'not_available',
+    })
+    expect(await observations()).toEqual([])
+  })
+
   it("keeps a Linear issue's key when a tool's result about it leaves its address out", async () => {
     const mine = await bind(ada, 'linear')
     linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
@@ -950,6 +969,42 @@ describe('what the assistant reads for someone', () => {
     })
     return result
   }
+
+  it('takes nothing from a read when its account is opted out and cleared as it is taken in', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(mine)
+    await refresh()
+    const flags = await import('@/lib/core/config/feature-flags')
+    const isEnabled = flags.isFeatureEnabled
+    let isOptingOut = true
+    /**
+     * The opt-out lands after the read found the account, before it records what it saw. One that
+     * comes after the read took its lock waits for it, and clears what it recorded.
+     */
+    const meanwhile = vi.spyOn(flags, 'isFeatureEnabled').mockImplementation(async (...args) => {
+      if (isOptingOut && args[0] === 'assistant-document-memory') {
+        isOptingOut = false
+        await choose(ada, mine.credentialId, false)
+        expect(await clearObservations(mine.accountId, Date.now() + 60_000)).toBe(true)
+      }
+      return isEnabled(...args)
+    })
+    const { id, identifier, title, updatedAt } = issue
+    try {
+      await recordSourceRead({
+        toolId: 'linear_get_issue',
+        credentialId: mine.credentialId,
+        params: { issueId: id },
+        output: { issue: { id, identifier, title, teamId: 'deals', updatedAt } },
+      })
+    } finally {
+      meanwhile.mockRestore()
+    }
+    expect(isOptingOut).toBe(false)
+    expect(await observations()).toEqual([])
+  })
 
   it('shows that they can see it, and has it read again once, if it changed', async () => {
     const mine = await bind(ada, 'linear')

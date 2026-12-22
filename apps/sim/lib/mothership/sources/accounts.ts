@@ -49,6 +49,30 @@ const ENDED: SourceAccountRow['status'][] = ['withdrawn', 'opted_out']
  * is listed anew when its connection works again, a withdrawn one is over, and an opted-out one
  * waits for its owner.
  */
+/**
+ * An account as it is now, while it is still the one found before: active, with the same epoch,
+ * which an opt-out or withdrawal changes. The lock holds one off until the transaction ends, so what
+ * the transaction records is cleared after the account's forget rather than left past it.
+ */
+export async function lockFoundAccount(
+  tx: DbOrTx,
+  { id, epoch, accountToken }: Pick<SourceAccountRow, 'id' | 'epoch' | 'accountToken'>
+): Promise<SourceAccountRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(assistantSourceAccount)
+    .where(
+      and(
+        eq(assistantSourceAccount.id, id),
+        eq(assistantSourceAccount.status, 'active'),
+        eq(assistantSourceAccount.epoch, epoch),
+        eq(assistantSourceAccount.accountToken, accountToken)
+      )
+    )
+    .for('share')
+  return row
+}
+
 export async function withdrawAccount(
   tx: DbOrTx,
   {
