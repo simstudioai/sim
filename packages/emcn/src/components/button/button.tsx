@@ -10,7 +10,7 @@ import {
  * `size='icon'` is the square 20px icon-only button — a chip field's trailing
  * affordance, a toast dismiss, a section-header action. It drops the text padding
  * the `sm`/`md` sizes carry and tightens the radius to `rounded-sm` (4px), which
- * reads correctly at this size where the base 5px does not. The box is deliberately
+ * reads correctly at this size where the base 6px does not. The box is deliberately
  * larger than every glyph it holds; that margin IS the button's padding, since the
  * glyph is sized at the call site rather than here.
  *
@@ -25,7 +25,7 @@ import {
  * @example <Button variant='quiet' size='icon' aria-label='Dismiss'><X className='size-[16px]' /></Button>
  */
 const buttonVariants = cva(
-  'inline-flex items-center justify-center rounded-[5px] outline-hidden transition-colors focus:outline-hidden focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-70',
+  'inline-flex items-center justify-center rounded-md outline-hidden transition-colors focus:outline-hidden focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-70',
   {
     variants: {
       variant: {
@@ -37,9 +37,8 @@ const buttonVariants = cva(
         outline:
           'border border-[var(--text-muted)] bg-transparent text-[var(--text-secondary)] hover-hover:border-[var(--text-secondary)] hover-hover:text-[var(--text-primary)]',
         primary:
-          'bg-[var(--text-primary)] text-[var(--text-inverse)] dark:bg-white dark:text-[var(--bg)] hover-hover:bg-[var(--text-body)] hover-hover:text-[var(--text-inverse)] dark:hover-hover:bg-[var(--text-secondary)] dark:hover-hover:text-[var(--bg)]',
-        destructive:
-          'bg-[var(--text-error)] text-white hover-hover:text-white hover-hover:brightness-106',
+          'bg-[var(--surface-primary)] text-[var(--text-inverse)] hover-hover:bg-[var(--surface-primary-hover)]',
+        destructive: 'bg-[var(--text-error)] text-[var(--text-inverse)] hover-hover:brightness-106',
         secondary: 'bg-[var(--brand-secondary)] text-[var(--text-primary)]',
         tertiary:
           'bg-[var(--brand-accent)] text-[var(--text-inverse)] dark:bg-[var(--brand-accent)] dark:text-[var(--text-inverse)] hover-hover:bg-[var(--brand-accent-hover)] hover-hover:text-[var(--text-inverse)] dark:hover-hover:bg-[var(--brand-accent-hover)] dark:hover-hover:text-[var(--text-inverse)]',

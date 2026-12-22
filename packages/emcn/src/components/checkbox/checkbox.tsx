@@ -25,12 +25,12 @@ import { cn } from '../../lib/cn'
 const checkboxVariants = cva(
   [
     'relative peer flex shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors',
-    'border-[var(--border-1)] bg-transparent',
+    'border-[var(--border)] bg-transparent',
     'before:absolute before:inset-[-12px] before:content-[""]',
     'focus-visible:outline-hidden',
     'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
-    'data-[state=checked]:border-[var(--text-primary)] data-[state=checked]:bg-[var(--text-primary)]',
-    'data-[state=indeterminate]:border-[var(--text-primary)] data-[state=indeterminate]:bg-[var(--text-primary)]',
+    'data-[state=checked]:border-[var(--surface-primary)] data-[state=checked]:bg-[var(--surface-primary)]',
+    'data-[state=indeterminate]:border-[var(--surface-primary)] data-[state=indeterminate]:bg-[var(--surface-primary)]',
   ].join(' '),
   {
     variants: {
@@ -93,7 +93,7 @@ const Checkbox = React.memo(
         className={cn(checkboxVariants({ size }), className)}
         {...props}
       >
-        <CheckboxPrimitive.Indicator className='flex items-center justify-center text-[var(--surface-2)]'>
+        <CheckboxPrimitive.Indicator className='flex items-center justify-center text-[var(--text-inverse)]'>
           {props.checked === 'indeterminate' ? (
             <Minus className={cn(checkboxIconVariants({ size }))} />
           ) : (
