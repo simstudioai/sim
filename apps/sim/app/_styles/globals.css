@@ -217,7 +217,17 @@
    * visibly misaligns with the messages above it — so they read this key rather
    * than repeating a literal.
    */
-  --container-chat: 44rem;
+  --container-chat: 42.5rem;
+
+  /**
+   * A page's column and its padding, from the platform registry: the widest
+   * reading column (81rem), 3rem inline, and 54px block (the sidebar's padding,
+   * its control row and a section gap, so a page header starts level with the
+   * sidebar's first row). `max-w-page`, `px-page-inline`, `py-page-block`.
+   */
+  --container-page: 81rem;
+  --spacing-page-inline: 3rem;
+  --spacing-page-block: 54px;
 
   --animate-running-hatch-scroll: running-hatch-scroll 900ms linear infinite;
   --animate-ring-pulse: ring-pulse 1.5s ease-in-out infinite;
@@ -308,7 +318,7 @@
 :root {
   --sidebar-width: 0px; /* 0 outside workspace; blocking script always sets actual value on workspace pages */
   --sidebar-collapsed-width: 48px; /* icon rail on web; desktop overrides to 0 before first paint */
-  --sidebar-expanded-width: 256px; /* SIDEBAR_WIDTH.DEFAULT; the width to restore to, held even while collapsed */
+  --sidebar-expanded-width: 280px; /* the platform sidebar width (17.5rem); the width to restore to, held even while collapsed */
   --desktop-title-bar-height: 0px; /* macOS traffic-light lane; desktop overrides before first paint */
   --workspace-content-title-bar-inset: 0px; /* lane the content pane must leave clear; only non-zero when the pane, not the sidebar, sits under it */
   --desktop-title-bar-inset-x: 0px; /* clearance past the traffic lights; desktop overrides */
