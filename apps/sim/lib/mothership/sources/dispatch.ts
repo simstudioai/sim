@@ -135,7 +135,11 @@ export async function sweepNodeRefreshes(): Promise<{ started: boolean }> {
         if (refreshesRunning >= CONCURRENT_REFRESHES) return
         refreshesRunning++
         try {
-          await refreshDueItems(Date.now() + REFRESH_WORK_MS)
+          /** As the task queue's run would be, it is stopped a little past its own end. */
+          await refreshDueItems(
+            Date.now() + REFRESH_WORK_MS,
+            AbortSignal.timeout(REFRESH_WORK_MS + 60_000)
+          )
         } finally {
           refreshesRunning--
         }

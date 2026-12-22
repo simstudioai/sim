@@ -303,12 +303,12 @@ async function deliverPlaces(
         ...inRequests(items),
         ...(final ? [[observe(tenant, final, complete === true)]] : []),
       ]
-      for (const [at, request] of requests.entries()) {
+      for (const request of requests) {
         const outcomes = await deliverSourceItems(organizationId, request, signal)
         if ([...outcomes.values()].includes('off')) return
+        /** A tenant's last page has no place after it, so the next tenant is where to start. */
         const next = resumeAfter.get(request[request.length - 1].itemId)
-        const isTenantDone = isLast && at === requests.length - 1
-        if (next && !isTenantDone && Date.now() > stopAt) return handOn(next)
+        if (next && Date.now() > stopAt) return handOn(next)
       }
       if (isLast) break
       after = places[places.length - 1].id

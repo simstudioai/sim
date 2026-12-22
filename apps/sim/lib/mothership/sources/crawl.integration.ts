@@ -426,13 +426,51 @@ describe('a listing that finds less than before', () => {
     const pages = memory.requests.flatMap(({ items }) =>
       items.filter(({ action }) => action === 'observe')
     )
+    /** Each place once, in pages numbered once, the last of them alone saying it is complete. */
     expect(new Set(pages.map(({ itemId }) => itemId)).size).toBe(pages.length)
+    expect(pages.flatMap((page) => ('nodes' in page ? page.nodes : []))).toHaveLength(2_500)
+    expect(pages.map((page) => 'complete' in page && page.complete === true)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+    ])
     expect(memory.placesOf(ada.token)).toHaveLength(2_500)
     const handedOn = await db
       .select()
       .from(outboxEvent)
       .where(sql`${outboxEvent.payload} ->> 'resume' IS NOT NULL`)
     expect(handedOn.length).toBeGreaterThan(1)
+  })
+
+  it('hands a long delivery on between the sites of one account', async () => {
+    const ada = await addConfluence()
+    confluence.sitesOf[ada.credentialId] = [
+      { id: '11111111-1111-4111-8111-111111111111', url: 'https://acme.atlassian.net' },
+      { id: '22222222-2222-4222-8222-222222222222', url: 'https://beta.atlassian.net' },
+    ]
+    await list(ada)
+    memory.reset()
+    memory.organizationId = organizationId
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    memory.reject = () => {
+      vi.setSystemTime(Date.now() + 60_000)
+      return undefined
+    }
+    try {
+      await list(ada)
+      for (let run = 0; run < 3; run++) await deliverEvents()
+    } finally {
+      memory.reject = undefined
+      vi.useRealTimers()
+    }
+    expect(memory.placesOf(ada.token)).toEqual(['HR', 'HR'])
+    const handedOn = await db
+      .select()
+      .from(outboxEvent)
+      .where(sql`${outboxEvent.payload} -> 'resume' ->> 'after' = ''`)
+    expect(handedOn).toHaveLength(1)
   })
 
   it('hands what is left of a long delivery to another run, which sends each page once', async () => {

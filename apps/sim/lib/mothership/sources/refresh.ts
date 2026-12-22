@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { assistantSourceItem } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { subjectTokenTenant } from '@/lib/knowledge/access/tokens'
 import { type DocumentLink, parseDocumentLinks } from '@/lib/knowledge/live/links'
@@ -46,6 +46,8 @@ interface Named extends SourceRef {
   tenant?: string
   /** The workspace a link named, where an id repeats across them, as a Linear issue's key does. */
   workspace?: string
+  /** Other kinds it may be kept as, where one address names either, as a GitHub number does. */
+  otherTypes?: readonly string[]
 }
 
 /** A document that can be refreshed: one of a source that keeps documents. */
@@ -105,12 +107,15 @@ function linkTargets(link: DocumentLink): Named[] {
      */
     case 'github':
       return link.reference.kind === 'issues'
-        ? (['issue', 'pull-request'] as const).map((type) => ({
-            provider: SOURCE_PROVIDERS.github,
-            tenant: GLOBAL_TENANT,
-            type,
-            externalId: `${link.reference.container}#${link.reference.id}`,
-          }))
+        ? [
+            {
+              provider: SOURCE_PROVIDERS.github,
+              tenant: GLOBAL_TENANT,
+              type: 'issue',
+              otherTypes: ['pull-request'],
+              externalId: `${link.reference.container}#${link.reference.id}`,
+            },
+          ]
         : []
     default:
       return []
@@ -151,7 +156,7 @@ async function tenantsOf(target: Target, account: SourceAccountRow): Promise<str
         eq(assistantSourceItem.organizationId, account.organizationId),
         eq(assistantSourceItem.provider, target.provider.key),
         eq(assistantSourceItem.externalId, target.externalId),
-        eq(assistantSourceItem.type, target.type)
+        inArray(assistantSourceItem.type, [target.type, ...(target.otherTypes ?? [])])
       )
     )
   const tenants = known.map((row) => row.tenant)
@@ -252,8 +257,10 @@ async function recheck(account: SourceAccountRow, target: Target, tenants: strin
       provider: target.provider.key,
       tenant,
     }
-    const row = await findActiveItem(scope, target)
-    if (row?.deliveredParts && (await isSeenBy(account.id, row))) await makeItemReadAgain(row.id)
+    for (const type of [target.type, ...(target.otherTypes ?? [])]) {
+      const row = await findActiveItem(scope, { type, externalId: target.externalId })
+      if (row?.deliveredParts && (await isSeenBy(account.id, row))) await makeItemReadAgain(row.id)
+    }
   }
 }
 
