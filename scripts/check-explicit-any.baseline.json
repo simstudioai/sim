@@ -1308,7 +1308,6 @@
     "apps/sim/lib/credentials/application/organization-credentials.ts": 1,
     "apps/sim/lib/credentials/client-credential-accounts/descriptors.test.ts": 1,
     "apps/sim/lib/credentials/deletion.test.ts": 2,
-    "apps/sim/lib/credentials/environment.ts": 1,
     "apps/sim/lib/credentials/managed-oauth.ts": 2,
     "apps/sim/lib/credentials/oauth.ts": 1,
     "apps/sim/lib/credentials/orchestration/credential-create.ts": 1,
