@@ -1492,7 +1492,7 @@ function TablesContent() {
           'Delete ',
           { text: activeTable?.name ?? 'this table', bold: true },
           '? ',
-          { text: `All ${activeTable?.rowCount ?? 0} rows will be removed.`, error: true },
+          { text: `All ${activeTable?.rowCount ?? 0} rows will be removed.` },
           ' You can restore it from Recently deleted in Settings.',
         ]}
         confirm={{
@@ -1515,7 +1515,7 @@ function TablesContent() {
           'Delete ',
           { text: activeFolder?.name ?? 'this folder', bold: true },
           '? ',
-          { text: 'Every table and subfolder inside it will be deleted too.', error: true },
+          { text: 'Every table and subfolder inside it will be deleted too.' },
           ' You can restore the tables from Recently deleted in Settings.',
         ]}
         confirm={{
@@ -1540,7 +1540,6 @@ function TablesContent() {
               selectedFolderIds.length > 0
                 ? 'Every table and subfolder inside the selected folders will be deleted too.'
                 : 'All of their rows will be removed.',
-            error: true,
           },
           ' You can restore the tables from Recently deleted in Settings.',
         ]}

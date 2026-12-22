@@ -147,7 +147,6 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
           ' ',
           {
             text: 'immediately signs it out for every member who connected it, everywhere in Sim, not only Sim Search.',
-            error: true,
           },
           ' Members can reconnect it unless OAuth App Access in the default permission group blocks it and none of their grants allows it.',
         ]}

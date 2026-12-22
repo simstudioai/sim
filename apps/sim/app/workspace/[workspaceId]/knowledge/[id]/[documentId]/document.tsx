@@ -1351,7 +1351,6 @@ export function Document({
             text: documentData?.connectorId
               ? 'It will be excluded from search and future syncs. To only hide it from search, disable it instead.'
               : 'This cannot be undone.',
-            error: true,
           },
         ]}
         confirm={{

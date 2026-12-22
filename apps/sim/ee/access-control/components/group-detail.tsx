@@ -909,7 +909,6 @@ export function GroupDetail({
               : hasDefaultGroup
                 ? 'Its workspaces will fall back to the organization default group.'
                 : 'Its workspaces will have no restrictions.',
-            error: true,
           },
           ' This cannot be undone.',
         ]}

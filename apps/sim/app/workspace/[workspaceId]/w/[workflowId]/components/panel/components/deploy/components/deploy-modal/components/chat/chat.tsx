@@ -479,7 +479,6 @@ export function ChatDeploy({
           '? ',
           {
             text: `The chat at "${buildChatDeploymentUrl(existingChat?.identifier ?? '').replace(/^https?:\/\//, '')}" will stop working for everyone.`,
-            error: true,
           },
           ' This cannot be undone.',
         ]}

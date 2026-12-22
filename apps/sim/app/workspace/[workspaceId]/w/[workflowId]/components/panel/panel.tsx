@@ -1185,7 +1185,6 @@ export const Panel = memo(function Panel() {
           '? ',
           {
             text: 'Its API, chat, schedules, and triggers will stop working.',
-            error: true,
           },
           ' Past runs stay in Logs. You can restore it from Recently deleted in Settings, but must redeploy it.',
         ]}

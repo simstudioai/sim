@@ -226,7 +226,6 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
               ? `People at ${deleteDomain} ${pendingDelete?.isPrimary ? 'will sign in through' : 'keep signing in through'} ${deleteSignInProvider.providerId}.`
               : {
                   text: `People at ${deleteDomain} can no longer sign in through it.`,
-                  error: true,
                 },
             ' Their accounts and memberships stay.',
           ]}

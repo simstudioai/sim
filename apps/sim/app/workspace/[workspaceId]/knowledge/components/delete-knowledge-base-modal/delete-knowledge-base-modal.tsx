@@ -52,7 +52,6 @@ export const DeleteKnowledgeBaseModal = memo(function DeleteKnowledgeBaseModal({
               '? ',
               {
                 text: 'All of its documents will be removed.',
-                error: true,
               },
               ' You can restore it from Recently deleted in Settings.',
             ]
@@ -60,7 +59,6 @@ export const DeleteKnowledgeBaseModal = memo(function DeleteKnowledgeBaseModal({
               'Delete this knowledge base? ',
               {
                 text: 'All of its documents will be removed.',
-                error: true,
               },
               ' You can restore it from Recently deleted in Settings.',
             ]

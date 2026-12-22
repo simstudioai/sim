@@ -468,7 +468,6 @@ export function Admin() {
           ' ',
           {
             text: 'signs them out everywhere and blocks them from signing back in.',
-            error: true,
           },
           ' You can unban them later.',
         ]}
@@ -529,7 +528,6 @@ export function Admin() {
           ' ',
           {
             text: 'removes their two-factor authentication and signs them out everywhere.',
-            error: true,
           },
           ' If their organization requires it, they set it up again on their next sign-in.',
         ]}

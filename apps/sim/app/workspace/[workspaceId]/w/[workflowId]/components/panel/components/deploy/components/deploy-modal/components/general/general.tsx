@@ -314,7 +314,6 @@ export function GeneralDeploy({
           '? ',
           {
             text: 'This will replace your current workflow.',
-            error: true,
           },
         ]}
         confirm={{

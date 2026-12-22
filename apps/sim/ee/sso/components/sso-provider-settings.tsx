@@ -737,7 +737,7 @@ export function SsoProviderSettings({
               <p className='text-caption text-[var(--text-muted)]'>
                 Use a verified email domain for this connection.
               </p>
-              <Chip onClick={onOpenDomains} className='-mr-2'>
+              <Chip onClick={onOpenDomains} edge='end'>
                 Manage domains
               </Chip>
             </div>
@@ -906,7 +906,8 @@ export function SsoProviderSettings({
                       rightIcon={ChevronDown}
                       aria-expanded={showAdvanced}
                       aria-controls='sso-advanced'
-                      className='-ml-2 w-fit'
+                      edge='start'
+                      className='w-fit'
                     >
                       Advanced options
                     </Chip>
@@ -1036,7 +1037,8 @@ export function SsoProviderSettings({
                       rightIcon={ChevronDown}
                       aria-expanded={showAdvanced}
                       aria-controls='sso-advanced'
-                      className='-ml-2 w-fit'
+                      edge='start'
+                      className='w-fit'
                     >
                       Advanced options
                     </Chip>
@@ -1152,7 +1154,8 @@ export function SsoProviderSettings({
                   rightIcon={ChevronDown}
                   aria-expanded={showMapping}
                   aria-controls='sso-mapping'
-                  className='-ml-2 w-fit'
+                  edge='start'
+                  className='w-fit'
                 >
                   Attribute mapping
                 </Chip>

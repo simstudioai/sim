@@ -410,7 +410,6 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
           '? ',
           {
             text: `It will be removed from ${selectedTagUsage?.documentCount || 0} document${selectedTagUsage?.documentCount !== 1 ? 's' : ''}.`,
-            error: true,
           },
           ' This cannot be undone.',
         ]}

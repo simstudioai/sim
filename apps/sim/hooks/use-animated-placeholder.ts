@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 const PLACEHOLDER = {
   prefix: 'Ask Sim to ',
   suffixes: [
-    'respond to my emails...',
-    'find and track leads...',
-    'DM me Linear updates on Slack...',
-    'track GitHub commits...',
+    'respond to my emails…',
+    'find and track leads…',
+    'DM me Linear updates on Slack…',
+    'track GitHub commits…',
   ],
 } as const
 const TYPE_SPEED_MS = 60
@@ -27,6 +27,10 @@ export function useAnimatedPlaceholder(enabled = true): string {
     stateRef.current = { suffixIndex: 0, charIndex: 0, phase: 'typing' }
     setText(prefix)
     if (!enabled) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setText(prefix + suffixes[0])
+      return
+    }
 
     const tick = () => {
       const s = stateRef.current

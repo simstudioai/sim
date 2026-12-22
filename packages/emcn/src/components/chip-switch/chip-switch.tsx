@@ -34,8 +34,6 @@ export interface ChipSwitchProps<T extends string = string> {
   onChange: (value: T) => void
   /** Disables every option while preserving the current selection. */
   disabled?: boolean
-  /** Compact controls use a 22px outer height for dense settings rows. */
-  size?: 'default' | 'compact'
   /** Optional accessible label for the radio group. */
   'aria-label'?: string
   /** Extra classes merged onto the outer container. */
@@ -62,7 +60,6 @@ export function ChipSwitch<T extends string>({
   value,
   onChange,
   disabled = false,
-  size = 'default',
   'aria-label': ariaLabel,
   className,
 }: ChipSwitchProps<T>) {
@@ -79,7 +76,7 @@ export function ChipSwitch<T extends string>({
         if (!disabled && option && !option.disabled) onChange(option.value)
       }}
       aria-label={ariaLabel}
-      className={cn(scrollFadeXClass, segmentedControlVariants({ size }), className)}
+      className={cn(scrollFadeXClass, segmentedControlVariants(), className)}
     >
       {options.map((option) => {
         const Icon = option.icon
@@ -89,9 +86,9 @@ export function ChipSwitch<T extends string>({
             key={option.value}
             value={option.value}
             disabled={option.disabled}
-            className={cn(segmentedControlItemVariants({ active: isActive, size }))}
+            className={cn(segmentedControlItemVariants({ active: isActive }))}
           >
-            {Icon ? <Icon className='size-[16px] shrink-0 text-[var(--text-icon)]' /> : null}
+            {Icon ? <Icon className='size-4 shrink-0 text-[var(--text-icon)]' /> : null}
             {option.label}
           </RadioGroup.Item>
         )

@@ -418,7 +418,7 @@ export function ConnectedCredentialDetail({
           'Disconnect ',
           { text: credential.displayName, bold: true },
           '?',
-          usage && { text: ` ${describeWorkflowUsage(usage.total)}`, error: true },
+          usage && { text: ` ${describeWorkflowUsage(usage.total)}` },
           ' This cannot be undone.',
         ]}
         confirm={{

@@ -238,7 +238,7 @@ export function RowModal({
         title={`Delete ${isSingleRow ? 'row' : `${deleteCount} rows`}`}
         text={[
           `Delete ${isSingleRow ? 'this row' : `these ${deleteCount} rows`}? `,
-          { text: 'This cannot be undone.', error: true },
+          { text: 'This cannot be undone.' },
         ]}
         confirm={{
           label: 'Delete',

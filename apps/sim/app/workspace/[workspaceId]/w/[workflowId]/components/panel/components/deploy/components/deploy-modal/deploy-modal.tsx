@@ -715,7 +715,6 @@ export function DeployModal({
           'Undeploy this workflow? ',
           {
             text: 'Its API endpoint will be removed and external users will lose access.',
-            error: true,
           },
         ]}
         confirm={{

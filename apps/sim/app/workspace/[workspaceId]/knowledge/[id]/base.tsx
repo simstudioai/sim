@@ -1322,7 +1322,6 @@ export function KnowledgeBase({
           '? ',
           {
             text: 'All of its documents will be removed.',
-            error: true,
           },
           ' You can restore it from Recently deleted in Settings.',
         ]}
@@ -1354,10 +1353,9 @@ export function KnowledgeBase({
                 ...base,
                 {
                   text: 'It will be excluded from future syncs. To only hide it from search, disable it instead.',
-                  error: true,
                 },
               ]
-            : [...base, { text: 'This cannot be undone.', error: true }]
+            : [...base, { text: 'This cannot be undone.' }]
         })()}
         confirm={{
           label: 'Delete document',
@@ -1377,7 +1375,6 @@ export function KnowledgeBase({
               isSelectAllMode || selectedDocumentsList.some((doc) => doc.connectorId)
                 ? 'Synced documents will be excluded from future syncs. Other documents cannot be recovered.'
                 : 'This cannot be undone.',
-            error: true,
           },
         ]}
         confirm={{

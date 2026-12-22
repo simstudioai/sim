@@ -93,7 +93,6 @@ export function DeleteModal({
         text: isMultiple
           ? 'Their APIs, chats, schedules, and triggers will stop working.'
           : 'Its API, chat, schedules, and triggers will stop working.',
-        error: true,
       }
       if (isMultiple) {
         return ['Delete ', { text: displayNames.join(', '), bold: true }, '? ', warning]
@@ -112,13 +111,11 @@ export function DeleteModal({
           '? ',
           {
             text: 'Everything inside these folders will be deleted too.',
-            error: true,
           },
         ]
       }
       const warning = {
         text: 'Everything inside will be deleted too.',
-        error: true,
       }
       if (isSingle && displayNames.length > 0) {
         return ['Delete ', { text: displayNames[0], bold: true }, '? ', warning]
@@ -139,7 +136,6 @@ export function DeleteModal({
     if (itemType === 'mixed') {
       const warning = {
         text: 'Everything inside the selected folders will be deleted too.',
-        error: true,
       }
       if (displayNames.length > 0) {
         return ['Delete ', { text: displayNames.join(', '), bold: true }, '? ', warning]
@@ -149,7 +145,6 @@ export function DeleteModal({
 
     const workspaceWarning = {
       text: 'All its workflows, tables, files, logs, and knowledge bases will be permanently deleted.',
-      error: true,
     }
     if (isSingle && displayNames.length > 0) {
       return ['Delete ', { text: displayNames[0], bold: true }, '? ', workspaceWarning]

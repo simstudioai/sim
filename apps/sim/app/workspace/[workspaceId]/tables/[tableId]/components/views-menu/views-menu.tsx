@@ -219,7 +219,7 @@ export const ViewsMenu = memo(function ViewsMenu({
           'Delete ',
           { text: deleteTarget?.name ?? 'this view', bold: true },
           '? ',
-          { text: 'This cannot be undone.', error: true },
+          { text: 'This cannot be undone.' },
         ]}
         confirm={{
           label: 'Delete',

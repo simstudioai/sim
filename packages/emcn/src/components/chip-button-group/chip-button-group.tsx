@@ -17,7 +17,6 @@ const chipButtonGroupVariants = ({
 
 interface ChipButtonGroupContextValue {
   value: string | undefined
-  size: 'default' | 'compact'
 }
 
 const ChipButtonGroupContext = createContext<ChipButtonGroupContextValue | null>(null)
@@ -60,7 +59,6 @@ interface ChipButtonGroupProps
 function ChipButtonGroup({
   className,
   gap,
-  size = 'default',
   value,
   onValueChange,
   disabled = false,
@@ -70,7 +68,7 @@ function ChipButtonGroup({
   const groupRef = useRef<HTMLDivElement>(null)
   const edges = useScrollEdges(groupRef, { axis: 'x' })
   return (
-    <ChipButtonGroupContext.Provider value={{ value, size: size ?? 'default' }}>
+    <ChipButtonGroupContext.Provider value={{ value }}>
       <RadioGroup.Root
         value={value ?? ''}
         onValueChange={onValueChange}
@@ -79,7 +77,7 @@ function ChipButtonGroup({
       >
         <div
           ref={groupRef}
-          className={cn(scrollFadeXClass, chipButtonGroupVariants({ gap, size }), className)}
+          className={cn(scrollFadeXClass, chipButtonGroupVariants({ gap }), className)}
           {...scrollFadeAttributes(edges)}
           {...props}
         >
@@ -115,10 +113,7 @@ function ChipButtonGroupItem({
     <RadioGroup.Item value={value} disabled={itemDisabled} asChild>
       <button
         type='button'
-        className={cn(
-          chipButtonGroupItemVariants({ active: isActive, size: context.size }),
-          className
-        )}
+        className={cn(chipButtonGroupItemVariants({ active: isActive }), className)}
         {...props}
       >
         {children}

@@ -1900,7 +1900,6 @@ export function Table({
           '? ',
           {
             text: `All data in ${deletingColumns && deletingColumns.length > 1 ? 'these columns' : 'this column'} will be removed.`,
-            error: true,
           },
           ' You can undo this.',
         ]}
@@ -1920,7 +1919,7 @@ export function Table({
             'Delete ',
             { text: tableData?.name ?? 'this table', bold: true },
             '? ',
-            { text: `All ${tableData?.rowCount ?? 0} rows will be removed.`, error: true },
+            { text: `All ${tableData?.rowCount ?? 0} rows will be removed.` },
             ' You can restore it from Recently deleted in Settings.',
           ]}
           confirm={{

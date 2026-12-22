@@ -1471,8 +1471,6 @@ export type ChipConfirmTextSegment =
       text: string
       /** Emphasizes the run (a `font-medium` `<strong>`). */
       bold?: boolean
-      /** Renders the run in `--text-error`. */
-      error?: boolean
     }
   | false
   | null
@@ -1507,19 +1505,9 @@ function renderChipConfirmText(text: ChipConfirmText): React.ReactNode {
     }
     if (segment.bold) {
       return (
-        <strong
-          key={index}
-          className={cn('font-medium', segment.error && 'text-[var(--text-error)]')}
-        >
+        <strong key={index} className='font-medium'>
           {segment.text}
         </strong>
-      )
-    }
-    if (segment.error) {
-      return (
-        <span key={index} className='text-[var(--text-error)]'>
-          {segment.text}
-        </span>
       )
     }
     return <React.Fragment key={index}>{segment.text}</React.Fragment>
