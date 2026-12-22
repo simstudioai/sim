@@ -22,6 +22,8 @@ export interface ErrorStateProps extends ErrorBoundaryProps {
 interface ErrorShellProps {
   title: string
   description: string
+  /** `h1` when this state is the whole page (access denied, not found); `h2` inside a page. */
+  headingLevel?: 'h1' | 'h2'
   /** Action chips. Omit for a state the reader cannot act on. */
   children?: ReactNode
 }
@@ -31,12 +33,17 @@ interface ErrorShellProps {
  * resource and denied access all render it. A page heading, a muted line, and
  * an optional row of action chips.
  */
-export function ErrorShell({ title, description, children }: ErrorShellProps) {
+export function ErrorShell({
+  title,
+  description,
+  headingLevel: Heading = 'h2',
+  children,
+}: ErrorShellProps) {
   return (
     <div className='flex h-full flex-1 items-center justify-center bg-[var(--bg)] px-6 py-12'>
       <div className='flex w-full max-w-md flex-col items-center gap-3 text-center'>
         <div className='flex flex-col items-center gap-0.5'>
-          <h2 className={pageHeadingClassName}>{title}</h2>
+          <Heading className={pageHeadingClassName}>{title}</Heading>
           <p className='text-sm text-[var(--text-muted)]'>{description}</p>
         </div>
         {children && (

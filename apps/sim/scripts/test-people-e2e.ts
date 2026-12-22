@@ -735,7 +735,7 @@ async function run() {
         const profileLink = page.getByRole('link', { name: 'Amara Cole', exact: true })
         await profileLink.focus()
         await page.keyboard.press('Enter')
-        await page.getByRole('link', { name: 'Open Maya Chen' }).click()
+        await page.getByRole('link', { name: /^Maya Chen\b/ }).click()
         const backToResults = page
           .getByRole('link', { name: 'People', exact: true })
           .and(page.locator('a[href*="search=Amara"]'))

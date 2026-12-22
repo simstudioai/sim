@@ -86,7 +86,7 @@ export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarPro
 
   return (
     // The panel and the global command layer both listen for keys typed here.
-    <div onKeyDown={(event) => event.stopPropagation()}>
+    <div className='min-w-0' onKeyDown={(event) => event.stopPropagation()}>
       <FindBar
         docked
         autoFocus

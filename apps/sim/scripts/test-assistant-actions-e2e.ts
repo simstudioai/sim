@@ -8,6 +8,7 @@ import { createDeferred } from '@sim/testing/helpers/deferred'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { toArray, toRecord } from '@sim/utils/object'
+import { escapeRegExp } from '@sim/utils/string'
 import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
 import {
@@ -591,7 +592,9 @@ try {
       const data = readAssistantToolPermissionsContract.response.schema.parse(await response.json())
       assert.equal(data.account.credentialId, account.credentialId)
       assert.equal(data.tools.length > 0, account.supported, account.name)
-      await page.getByRole('link', { name: new RegExp(`^${account.name}\\b`) }).click()
+      await page
+        .getByRole('link', { name: new RegExp(`^${escapeRegExp(account.name)}\\b`) })
+        .click()
       const permissions = page.getByRole('textbox', { name: 'Search tools', exact: true })
       if (account.supported) {
         await expect(permissions).toBeVisible()
@@ -1723,7 +1726,9 @@ try {
           await captureExpandedReceipt(
             `action-receipt-${fixture.label.toLowerCase().replaceAll(' ', '-')}`,
             receipt.getByRole('button', {
-              name: new RegExp(`^(View|Hide) Create Jira issue receipt: ${fixture.label}$`),
+              name: new RegExp(
+                `^(View|Hide) Create Jira issue receipt: ${escapeRegExp(fixture.label)}$`
+              ),
             })
           )
         }

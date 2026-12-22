@@ -1262,10 +1262,6 @@ input[type="search"]::-ms-clear {
     background: transparent;
   }
 
-  .bg-input-background {
-    background-color: var(--input-background);
-  }
-
   .loading-placeholder::placeholder {
     animation: placeholder-pulse 1.5s ease-in-out infinite;
   }
@@ -1343,21 +1339,15 @@ input[type="search"]::-ms-clear {
 }
 
 /**
- * The last values outside the platform scale: the workflow wand bar's field,
- * the scrollbar's size, and the brand green of the Agent block and a chat's
- * default accent.
+ * The last values outside the platform scale: the scrollbar's size, and the
+ * brand green of the Agent block and a chat's default accent.
  */
 @layer base {
   :root,
   .light {
-    --input-background: #ffffff;
     --scrollbar-size: 8px;
     --brand: #33c482;
     --brand-hover: #2dac72;
-  }
-
-  .dark {
-    --input-background: #353535;
   }
 }
 

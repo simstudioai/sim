@@ -158,7 +158,7 @@ export const FindBar = memo(function FindBar({
           spellCheck={false}
           autoComplete='off'
           icon={Search}
-          className={replace ? 'min-w-0 flex-1' : 'w-[200px]'}
+          className={replace ? 'min-w-0 flex-1' : 'w-50 min-w-0'}
           onChange={(e) => onQueryChange(e.target.value)}
           onKeyDown={handleKeyDown}
           endAdornment={

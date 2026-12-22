@@ -24,7 +24,10 @@ import {
   type MothershipTab,
   mothershipUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/components/mothership/search-params'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
@@ -184,12 +187,20 @@ function OverviewTab({
   start: string
   end: string
 }) {
-  const { data: breakdown, isLoading: breakdownLoading } = useMothershipUserBreakdown(
-    environment,
-    start,
-    end
-  )
-  const { data: requests } = useMothershipRequests(environment, start, end)
+  const breakdownQuery = useMothershipUserBreakdown(environment, start, end)
+  const requestsQuery = useMothershipRequests(environment, start, end)
+  const { data: breakdown, isLoading: breakdownLoading } = breakdownQuery
+  const { data: requests } = requestsQuery
+
+  if (breakdownQuery.isError && !breakdown)
+    return (
+      <SettingsQueryErrorState
+        error={breakdownQuery.error}
+        fallback='Failed to load Mothership usage'
+        isRetrying={breakdownQuery.isFetching}
+        onRetry={() => void breakdownQuery.refetch()}
+      />
+    )
 
   return (
     <>
@@ -277,6 +288,15 @@ function OverviewTab({
       </SettingsSection>
 
       <SettingsSection label={requests ? `Recent requests (${requests.count})` : 'Recent requests'}>
+        {requestsQuery.isError && !requests && (
+          <SettingsQueryErrorState
+            error={requestsQuery.error}
+            fallback='Failed to load recent requests'
+            isRetrying={requestsQuery.isFetching}
+            onRetry={() => void requestsQuery.refetch()}
+            variant='inline'
+          />
+        )}
         {requests?.requests && (
           <div className='-mx-2 max-h-80 overflow-auto'>
             <Table variant='list'>
@@ -356,7 +376,8 @@ function OverviewTab({
 }
 
 function LicensesTab({ environment }: { environment: MothershipEnv }) {
-  const { data } = useMothershipLicenses(environment)
+  const licensesQuery = useMothershipLicenses(environment)
+  const { data } = licensesQuery
   const generateLicense = useGenerateLicense(environment)
   const [newName, setNewName] = useState('')
   const [newExpiry, setNewExpiry] = useState('')
@@ -461,6 +482,15 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
       </SettingsSection>
 
       <SettingsSection label='Licenses'>
+        {licensesQuery.isError && !data && (
+          <SettingsQueryErrorState
+            error={licensesQuery.error}
+            fallback='Failed to load licenses'
+            isRetrying={licensesQuery.isFetching}
+            onRetry={() => void licensesQuery.refetch()}
+            variant='inline'
+          />
+        )}
         {data?.licenses &&
           (data.licenses.length === 0 ? (
             <SettingsEmptyState variant='inline'>No licenses yet</SettingsEmptyState>

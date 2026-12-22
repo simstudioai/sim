@@ -8,6 +8,7 @@ export function OrganizationAccessDenied() {
     <main className='desktop-title-bar-page flex bg-[var(--bg)]'>
       <DesktopTitleBarLane />
       <ErrorShell
+        headingLevel='h1'
         title='Organization access denied'
         description='You are not a member of this organization. Ask an organization admin to add you.'
       >

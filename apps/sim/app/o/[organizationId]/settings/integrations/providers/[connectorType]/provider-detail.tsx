@@ -170,7 +170,7 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
         />
       </SettingsPanel>
     )
-  if (overview.isPending) return <SettingsPanel {...panel}>null</SettingsPanel>
+  if (overview.isPending) return <SettingsPanel {...panel} />
 
   const connections =
     sources.data?.filter(

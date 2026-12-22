@@ -8,6 +8,7 @@ export function WorkspaceAccessDenied() {
     <main className='desktop-title-bar-page flex bg-[var(--bg)]'>
       <DesktopTitleBarLane />
       <ErrorShell
+        headingLevel='h1'
         title='Workspace access denied'
         description='Ask a workspace admin for access, or choose another workspace.'
       >

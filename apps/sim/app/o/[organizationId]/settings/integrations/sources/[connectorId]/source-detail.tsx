@@ -99,11 +99,7 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
     detail.data.id !== connectorId ||
     detail.data.knowledgeBaseId !== knowledgeBaseId
   )
-    return (
-      <SettingsPanel back={back} title='Connection'>
-        null
-      </SettingsPanel>
-    )
+    return <SettingsPanel back={back} title='Connection' />
   if (
     detail.data.accessMode === 'members' &&
     !(detail.data.connectorType === 'github' && detail.data.sourceConfig.githubRepositoryId)
@@ -200,7 +196,7 @@ function SourceDetailContent({
   const integrationFeedback = (
     <>
       {queryError}
-      {integrations.isError ? (
+      {integrations.isError && (
         <SettingsQueryErrorState
           error={integrations.error}
           isRetrying={integrations.isFetching}
@@ -208,7 +204,7 @@ function SourceDetailContent({
           fallback='Could not load integration status'
           variant='inline'
         />
-      ) : integrations.isPending ? null : null}
+      )}
       {integrations.data?.find((item) => item.connectorType === connector.connectorType)
         ?.approved === false && (
         <SettingsResourceRow

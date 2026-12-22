@@ -12,7 +12,11 @@ export default function OrganizationNotFound() {
   const homeHref = organizationId ? organizationRoutes(organizationId).home : '/o'
 
   return (
-    <ErrorShell title='Page not found' description="This page doesn't exist or has been moved.">
+    <ErrorShell
+      headingLevel='h1'
+      title='Page not found'
+      description="This page doesn't exist or has been moved."
+    >
       <Chip leftIcon={ArrowLeft} onClick={() => router.back()}>
         Go back
       </Chip>

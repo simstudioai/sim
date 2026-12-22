@@ -1,7 +1,14 @@
 'use client'
 
 import { memo, type RefObject } from 'react'
-import { Popover, PopoverAnchor, PopoverContent, PopoverDivider, PopoverItem } from '@sim/emcn'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@sim/emcn'
 import type { ContextMenuPosition } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/types'
 
 export interface OutputContextMenuProps {
@@ -24,7 +31,8 @@ export interface OutputContextMenuProps {
 
 /**
  * Context menu for terminal output panel (right side).
- * Displays copy, search, and display options for the code viewer.
+ * Displays copy, search, and display options for the code viewer. The display
+ * toggles keep the menu open.
  */
 export const OutputContextMenu = memo(function OutputContextMenu({
   isOpen,
@@ -44,67 +52,84 @@ export const OutputContextMenu = memo(function OutputContextMenu({
   hasSelection,
 }: OutputContextMenuProps) {
   return (
-    <Popover open={isOpen} onOpenChange={(open) => !open && onClose()} size='sm'>
-      <PopoverAnchor
-        style={{
-          position: 'fixed',
-          left: `${position.x}px`,
-          top: `${position.y}px`,
-          width: '1px',
-          height: '1px',
-        }}
-      />
-      <PopoverContent ref={menuRef} align='start' side='bottom' sideOffset={4}>
-        {/* Copy and search actions */}
-        <PopoverItem
+    <DropdownMenu open={isOpen} onOpenChange={(open) => !open && onClose()} modal={false}>
+      <DropdownMenuTrigger asChild>
+        <div
+          style={{
+            position: 'fixed',
+            left: `${position.x}px`,
+            top: `${position.y}px`,
+            width: '1px',
+            height: '1px',
+            pointerEvents: 'none',
+          }}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        ref={menuRef}
+        align='start'
+        side='bottom'
+        sideOffset={4}
+        width='menu'
+        onCloseAutoFocus={(e) => e.preventDefault()}
+      >
+        <DropdownMenuItem
           disabled={!hasSelection}
-          onClick={() => {
+          onSelect={() => {
             onCopySelection()
             onClose()
           }}
         >
           Copy selection
-        </PopoverItem>
-        <PopoverItem
-          onClick={() => {
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => {
             onCopyAll()
             onClose()
           }}
         >
           Copy all
-        </PopoverItem>
-        <PopoverItem
-          onClick={() => {
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => {
             onSearch()
             onClose()
           }}
         >
           Search
-        </PopoverItem>
-
-        {/* Display settings - toggles don't close menu */}
-        <PopoverDivider />
-        <PopoverItem showCheck={structuredView} onClick={onToggleStructuredView}>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuCheckboxItem
+          checked={structuredView}
+          onCheckedChange={onToggleStructuredView}
+          onSelect={(e) => e.preventDefault()}
+        >
           Structured view
-        </PopoverItem>
-        <PopoverItem showCheck={wrapText} onClick={onToggleWrap}>
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
+          checked={wrapText}
+          onCheckedChange={onToggleWrap}
+          onSelect={(e) => e.preventDefault()}
+        >
           Wrap text
-        </PopoverItem>
-        <PopoverItem showCheck={openOnRun} onClick={onToggleOpenOnRun}>
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
+          checked={openOnRun}
+          onCheckedChange={onToggleOpenOnRun}
+          onSelect={(e) => e.preventDefault()}
+        >
           Open on run
-        </PopoverItem>
-
-        {/* Destructive action */}
-        <PopoverDivider />
-        <PopoverItem
-          onClick={() => {
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={() => {
             onClearConsole()
             onClose()
           }}
         >
           Clear console
-        </PopoverItem>
-      </PopoverContent>
-    </Popover>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 })

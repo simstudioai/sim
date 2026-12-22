@@ -8,6 +8,7 @@ import {
   expect as browserExpect,
   type Locator,
   type Page,
+  type Request,
   request as playwrightRequest,
 } from '@playwright/test'
 import { assertDisposableTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
@@ -139,6 +140,7 @@ interface ShotResult extends PageEvents {
   name: string
   area: string
   page: string
+  optional: boolean
   theme: Theme
   width: number
   path: string
@@ -198,9 +200,24 @@ function emptyEvents(): PageEvents {
   return { consoleErrors: [], pageErrors: [], serverErrors: [], failedRequests: [] }
 }
 
-/** Collects each page's console errors, uncaught errors, 5xx responses and failed requests. */
-function observe(page: Page): { events: PageEvents } {
-  const holder = { events: emptyEvents() }
+/** The events of the step under way, and its number. */
+interface StepObserver {
+  events: PageEvents
+  step: number
+}
+
+/**
+ * Collects each page's console errors, uncaught errors, 5xx responses and failed requests. A
+ * response or failure counts only against the step its request started in, so a slow request
+ * from the previous page cannot fail the next one.
+ */
+function observe(page: Page): StepObserver {
+  const holder: StepObserver = { events: emptyEvents(), step: 0 }
+  const requestSteps = new WeakMap<Request, number>()
+  const startedThisStep = (request: Request) => requestSteps.get(request) === holder.step
+  page.on('request', (request) => {
+    requestSteps.set(request, holder.step)
+  })
   page.on('console', (message) => {
     if (message.type() === 'error' && holder.events.consoleErrors.length < 20) {
       holder.events.consoleErrors.push(truncate(message.text(), 500))
@@ -215,6 +232,7 @@ function observe(page: Page): { events: PageEvents } {
     const url = new URL(response.url())
     if (
       url.origin === baseUrl.origin &&
+      startedThisStep(response.request()) &&
       response.status() >= 500 &&
       !EXTERNAL_SERVICE_PATHS.some((path) => url.pathname.startsWith(path))
     ) {
@@ -224,7 +242,11 @@ function observe(page: Page): { events: PageEvents } {
   page.on('requestfailed', (failed) => {
     const url = new URL(failed.url())
     const reason = failed.failure()?.errorText ?? ''
-    if (url.origin === baseUrl.origin && !reason.includes('ERR_ABORTED')) {
+    if (
+      url.origin === baseUrl.origin &&
+      startedThisStep(failed) &&
+      !reason.includes('ERR_ABORTED')
+    ) {
       holder.events.failedRequests.push(`${reason} ${url.pathname}`)
     }
   })
@@ -339,20 +361,16 @@ async function routeSearch(context: BrowserContext) {
   })
 }
 
-async function shoot(
-  page: Page,
-  holder: { events: PageEvents },
-  theme: Theme,
-  width: number,
-  step: Step
-) {
+async function shoot(page: Page, holder: StepObserver, theme: Theme, width: number, step: Step) {
   const name = `${step.area}-${step.page}-${theme}-${width}`
   const started = performance.now()
   holder.events = emptyEvents()
+  holder.step += 1
   const result: ShotResult = {
     name,
     area: step.area,
     page: step.page,
+    optional: Boolean(step.optional),
     theme,
     width,
     path: step.path,
@@ -1010,6 +1028,12 @@ try {
     skipped: results.filter((result) => result.status === 'skipped').length,
     failed: results.filter((result) => result.status === 'failed').length,
     broken: results.filter((result) => result.breakage).length,
+    failedPages: results
+      .filter((result) => result.status === 'failed')
+      .map((result) => `${result.name}: ${truncate(result.reason ?? '', 300)}`),
+    skippedRequiredPages: results
+      .filter((result) => result.status === 'skipped' && !result.optional)
+      .map((result) => `${result.name}: ${result.reason ?? ''}`),
   }
   await mkdir(dirname(reportPath), { recursive: true })
   await writeFile(
@@ -1029,6 +1053,20 @@ try {
       2
     )
   )
-  logger.info('Visual tour finished', summary)
+  logger.info('Visual tour finished', {
+    captured: summary.captured,
+    skipped: summary.skipped,
+    failed: summary.failed,
+    broken: summary.broken,
+  })
+  if (summary.failedPages.length) {
+    logger.warn('Failed pages', { count: summary.failedPages.length, pages: summary.failedPages })
+  }
+  if (summary.skippedRequiredPages.length) {
+    logger.warn('Skipped required pages', {
+      count: summary.skippedRequiredPages.length,
+      pages: summary.skippedRequiredPages,
+    })
+  }
   if (fatal || summary.broken) process.exitCode = 1
 }

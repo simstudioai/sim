@@ -18,7 +18,6 @@ export {
   getCodeEditorProps,
 } from './components/code/code'
 export {
-  SCROLL_FADE_BAND_PX,
   scrollFadeAttributes,
   scrollFadeClass,
   scrollFadeXClass,

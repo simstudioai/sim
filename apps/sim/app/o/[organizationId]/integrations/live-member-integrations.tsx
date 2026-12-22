@@ -69,7 +69,7 @@ export function LiveMemberIntegrations({
       onRetry={() => void inventory.refetch()}
       variant='inline'
     />
-  ) : !inventory.data ? null : null
+  ) : null
   const errors = (
     <>
       {policies.error && (
