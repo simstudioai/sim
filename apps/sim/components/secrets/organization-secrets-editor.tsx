@@ -7,10 +7,7 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SecretSourceMode } from '@/lib/organization-secrets/validation'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import {
   useOrganizationSecrets,
   useSaveOrganizationSecrets,
@@ -37,7 +34,7 @@ export function OrganizationSecretsEditor({ mode, backHref }: OrganizationSecret
         title='Generic Secrets'
         back={{ text: back.text, icon: ArrowLeft, onSelect: () => router.push(back.href) }}
       >
-        {secrets.error ? (
+        {secrets.error && (
           <SettingsQueryErrorState
             error={secrets.error}
             fallback='Failed to load secrets'
@@ -45,8 +42,6 @@ export function OrganizationSecretsEditor({ mode, backHref }: OrganizationSecret
             onRetry={() => void secrets.refetch()}
             variant='inline'
           />
-        ) : (
-          <SettingsEmptyState variant='inline'>Loading secrets...</SettingsEmptyState>
         )}
       </SettingsPanel>
     )

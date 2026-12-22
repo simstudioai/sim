@@ -5,6 +5,7 @@ import { useQueryStates } from 'nuqs'
 import { DashboardControls } from '@/components/dashboards/dashboard-controls'
 import { DashboardInteractionContext } from '@/components/dashboards/dashboard-interactions'
 import { DashboardLayout } from '@/components/dashboards/dashboard-layout'
+import { DashboardLoading } from '@/components/dashboards/dashboard-loading'
 import {
   dashboardParsers,
   dashboardUrlKeys,
@@ -91,11 +92,7 @@ export function DashboardPreview({
   readOnly,
 }: DashboardPreviewProps) {
   const parsed = useMemo(() => parseDashboardSpec(content), [content])
-  const loading = (
-    <p role='status' className='p-6 text-caption text-[var(--text-muted)]'>
-      Loading dashboard...
-    </p>
-  )
+  const loading = <DashboardLoading />
   if (!parsed.spec)
     return isStreaming ? (
       loading

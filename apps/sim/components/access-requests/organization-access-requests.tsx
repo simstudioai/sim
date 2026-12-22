@@ -102,17 +102,15 @@ export function OrganizationAccessRequests({
         <SettingsList
           title={requestCount === undefined ? requestLabel : `${requestLabel} (${requestCount})`}
           empty={
-            searchPending || requests.isPending ? (
-              <span role='status'>Loading requests...</span>
-            ) : debouncedSearch ? (
-              'No requests found'
-            ) : status === 'pending' ? (
-              'No pending requests'
-            ) : status === 'all' ? (
-              'No requests yet'
-            ) : (
-              `No ${ACCESS_REQUEST_STATUS_LABELS[status].toLowerCase()} requests`
-            )
+            searchPending || requests.isPending
+              ? null
+              : debouncedSearch
+                ? 'No requests found'
+                : status === 'pending'
+                  ? 'No pending requests'
+                  : status === 'all'
+                    ? 'No requests yet'
+                    : `No ${ACCESS_REQUEST_STATUS_LABELS[status].toLowerCase()} requests`
           }
           status={
             requests.isError && !searchPending ? (
