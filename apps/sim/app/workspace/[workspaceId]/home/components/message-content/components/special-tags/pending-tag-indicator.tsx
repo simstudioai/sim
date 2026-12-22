@@ -1,17 +1,20 @@
-import { ThinkingLoader } from '@/components/ui'
+import { Spinner } from '@sim/emcn'
 
 interface PendingTagIndicatorProps {
-  /** Activity phrase next to the loader; crossfades on change. */
+  /** Activity phrase next to the spinner. */
   label: string
 }
 
 /**
- * Renders the turn-level activity shimmer.
+ * Renders the turn-level activity indicator: the platform spinner beside a muted label.
  */
 export function PendingTagIndicator({ label }: PendingTagIndicatorProps) {
   return (
-    <div className='animate-stream-fade-in'>
-      <ThinkingLoader size={20} startVariant='corners' label={label} labelRatio={0.7} />
+    <div className='flex animate-stream-fade-in items-center gap-2'>
+      <span className='flex size-4 shrink-0 items-center justify-center'>
+        <Spinner />
+      </span>
+      <span className='text-sm text-[var(--text-muted)]'>{label}</span>
     </div>
   )
 }

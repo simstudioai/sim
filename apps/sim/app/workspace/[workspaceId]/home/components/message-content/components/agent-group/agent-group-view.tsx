@@ -1,8 +1,8 @@
 'use client'
 
 import { type ComponentType, type ReactNode, useState } from 'react'
+import { Spinner } from '@sim/emcn'
 import { ActivityTextColumn } from '@/components/ui/activity-status'
-import { ThinkingLoader } from '@/components/ui/thinking-loader'
 import { isBrowserAgentAvailable } from '@/lib/browser-agent/transport'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { readCallActivity } from '@/lib/mothership/tools/activity'
@@ -210,7 +210,7 @@ export function AgentGroupView({
     isLaneLive || (isWorking && statusTool !== undefined && !isToolDone(statusTool.status))
   const agentIcon =
     headerActive && !statusTool ? (
-      <ThinkingLoader size={14} startVariant='corners' />
+      <Spinner />
     ) : agentName === 'browser' ? (
       <BrowserAgentIcon items={items} />
     ) : (
