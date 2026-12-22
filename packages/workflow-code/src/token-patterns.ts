@@ -14,5 +14,6 @@ export const TOKEN_PATTERNS: readonly RegExp[] = [
   // Starts only where a run of token characters starts, so a long run of `-eyJ` is scanned once.
   /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
   /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/,
-  /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/,
+  /** The scheme's name is case-insensitive (RFC 6750). */
+  /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/i,
 ]
