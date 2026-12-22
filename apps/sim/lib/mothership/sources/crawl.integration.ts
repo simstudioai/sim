@@ -1549,6 +1549,8 @@ describe('delivering to the memory service', () => {
     await list(grace, ada)
     await refresh()
     expect(Object.keys(memory.readableBy(grace.token))).toEqual(['other'])
+    /** Nobody is shown the old copy of what changed, which is saved anew once documents are on. */
+    expect(memory.readableBy(ada.token)).toEqual({})
   })
 
   it('sends again what the memory left out of its answer', async () => {

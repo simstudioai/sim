@@ -91,8 +91,10 @@ const inScope = ({ organizationId, provider, tenant }: SourceScope) =>
 const identityOf = ({ tenant, type, externalId }: SourceRef & { tenant: string }) =>
   JSON.stringify([tenant, type, externalId])
 
-/** What a listing says of an item, as it is stored. */
-/** A place's name and details as they are kept: without the credentials people paste into them. */
+/**
+ * What a listing says of an item, as it is stored: a place's name and details without the
+ * credentials people paste into them.
+ */
 function valuesOf(node: SourceNode) {
   return {
     parentType: node.parent?.type ?? null,

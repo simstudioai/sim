@@ -11,6 +11,7 @@ import {
   credential,
   credentialGroup,
   member,
+  organization,
   outboxEvent,
   user,
 } from '@sim/db/schema'
@@ -255,6 +256,19 @@ describe('the accounts the crawler is bound to', () => {
     ])
   })
 
+  it('passes to another member who reaches it once its owner no longer does', async () => {
+    const mine = await connect(ada, 'linear', null, 'one-account')
+    const theirs = await connect(grace, 'linear', null, 'one-account')
+    await choose(ada, mine, true)
+    await choose(grace, theirs, false)
+    await deliverEvents()
+    await db.delete(member).where(eq(member.userId, ada.userId))
+    await choose(grace, theirs, true)
+    expect(await db.select().from(assistantSourceAccount)).toEqual([
+      expect.objectContaining({ status: 'active', userId: grace.userId, credentialId: theirs }),
+    ])
+  })
+
   it('waits only for withdrawals of its own organization', async () => {
     const elsewhere = await addOrganization()
     const theirs = await connect(await addPerson(elsewhere), 'linear', null, 'in-two-places')
@@ -495,6 +509,21 @@ describe('the accounts the crawler is bound to', () => {
 })
 
 describe('a withdrawal', () => {
+  it('ends once its organization is gone, though the memory refuses it', async () => {
+    const mine = await bind(ada, 'slack')
+    slack.add({ id: 'C1', name: 'general' })
+    await list(mine)
+    memory.refuse = ({ action }) => action === 'forget'
+    await choose(ada, mine.credentialId, false)
+    await db.delete(organization).where(eq(organization.id, organizationId))
+    await deliverEvents()
+    const [event] = await db
+      .select()
+      .from(outboxEvent)
+      .where(sql`${outboxEvent.payload} ->> 'kind' = 'forget'`)
+    expect(event).toMatchObject({ status: 'completed' })
+  })
+
   it('waits, spending none of its attempts, while the memory refuses it', async () => {
     const mine = await bind(ada, 'slack')
     slack.add({ id: 'C1', name: 'general' })
@@ -871,7 +900,7 @@ describe('what the assistant reads for someone', () => {
 
   it('takes what the newer GitHub read tools show as it does the older', async () => {
     const mine = await bind(ada, 'github')
-    const user = { login: 'ada', id: 1, avatar_url: '', html_url: '', type: 'User' }
+    const author = { login: 'ada', id: 1, avatar_url: '', html_url: '', type: 'User' }
     const branch = (ref: string) => ({ label: ref, ref, sha: ref })
     const shown = (kind: string, number: number) => ({
       id: number,
@@ -885,7 +914,7 @@ describe('what the assistant reads for someone', () => {
       created_at: '2026-01-01T03:04:05Z',
       closed_at: null,
       merged_at: null,
-      user,
+      user: author,
       head: branch('fix'),
       base: branch('main'),
       merged: false,

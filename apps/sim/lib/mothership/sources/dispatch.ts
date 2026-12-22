@@ -59,7 +59,8 @@ async function startAccessSync(accountId: string, due: string): Promise<boolean>
 
 /** Lists a newly bound account right away. The sweep finds one this could not start. */
 export async function dispatchAccessSync(accountId: string): Promise<void> {
-  await startAccessSync(accountId, 'bound')
+  /** Each time its owner turns it on is a start of its own. */
+  await startAccessSync(accountId, `bound:${Date.now()}`)
 }
 
 /**

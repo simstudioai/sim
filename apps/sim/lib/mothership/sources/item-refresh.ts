@@ -213,11 +213,17 @@ async function refreshBatch(
     if (Date.now() > batch.stopAt) return
     batch.signal?.throwIfAborted()
     /**
-     * Reading waits while documents are off, and the rest goes on, so none of it is held up. Who
-     * may open what the memory already has is still passed on, which it takes meanwhile.
+     * Reading waits while documents are off, and the rest goes on, so none of it is held up. What
+     * the memory already has stays right meanwhile: who may open it is passed on, and an old copy
+     * of a document that changed since goes, since a new reader would be shown what it no longer
+     * says.
      */
     const waitForDocuments = async () => {
-      const changes = await passOnAccessAlone(batch, row).catch((passing: unknown) => {
+      const changes = await (
+        row.deliveredParts && row.deliveredVersion !== row.version
+          ? takeOutOldCopy(row)
+          : passOnAccessAlone(batch, row)
+      ).catch((passing: unknown) => {
         if (isStop(batch, passing)) throw passing
         return {}
       })
@@ -267,6 +273,14 @@ async function refreshBatch(
 }
 
 const observersOf = (batch: Batch, row: SourceItemRow) => batch.observers.get(row.id) ?? []
+
+/** Removes the memory's copy of a document that changed since, to be saved anew. */
+async function takeOutOldCopy(row: SourceItemRow): Promise<ItemChanges> {
+  await deliver(row.organizationId, [
+    { itemId: row.id, action: 'remove', ...addressOf(row), observedAt: new Date().toISOString() },
+  ])
+  return UNDELIVERED
+}
 
 /** Gives a document that could not be read again who can open it now, if that changed. */
 async function passOnAccessAlone(batch: Batch, row: SourceItemRow): Promise<ItemChanges> {

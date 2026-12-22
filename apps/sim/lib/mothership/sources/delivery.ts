@@ -3,18 +3,20 @@ import {
   assistantSourceAccount,
   assistantSourceItem,
   assistantSourceObservation,
+  organization,
+  outboxEvent,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
 import { toRecord } from '@sim/utils/object'
 import { compareStrings, stripTrailingSlashes, truncateAtCodePoint } from '@sim/utils/string'
-import { and, asc, eq, gt, min } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, min, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   deferOutboxHandler,
   enqueueOutboxEvent,
-  listInflightOutboxEvents,
+  INFLIGHT_OUTBOX_STATUSES,
   type OutboxHandlerRegistry,
   OutboxPermanentError,
 } from '@/lib/core/outbox/service'
@@ -158,22 +160,25 @@ export async function enqueueSourceDelivery(
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
-/** Withdrawals of one provider account in flight at once, across every organization. */
-const MAX_PENDING_LOOKED_AT = 100
-
 /** Whether what was found with an account is still being taken back, which binding it would undo. */
 export async function isForgetPending(
   organizationId: string,
   accountToken: string
 ): Promise<boolean> {
   /** A provider account can be in several organizations, each with its own withdrawals. */
-  const pending = await listInflightOutboxEvents(
-    db,
-    [SOURCE_DELIVERY_EVENT],
-    { payloadKey: 'accountToken', payloadValue: accountToken },
-    MAX_PENDING_LOOKED_AT
-  )
-  return pending.some(({ payload }) => toRecord(payload).organizationId === organizationId)
+  const [pending] = await db
+    .select({ id: outboxEvent.id })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, SOURCE_DELIVERY_EVENT),
+        inArray(outboxEvent.status, [...INFLIGHT_OUTBOX_STATUSES]),
+        sql`${outboxEvent.payload} ->> 'accountToken' = ${accountToken}`,
+        sql`${outboxEvent.payload} ->> 'organizationId' = ${organizationId}`
+      )
+    )
+    .limit(1)
+  return pending !== undefined
 }
 
 /**
@@ -401,8 +406,16 @@ export const sourceDeliveryOutboxHandlers: OutboxHandlerRegistry = {
           ],
           signal
         )
-        /** Refused, nothing was taken back, and nothing else would send it again. */
+        /**
+         * Refused, nothing was taken back, and nothing else would send it again, unless the
+         * organization is gone, and everything it had with it.
+         */
         if (outcomes.get('forget') === 'refused') {
+          const [stillThere] = await db
+            .select({ id: organization.id })
+            .from(organization)
+            .where(eq(organization.id, delivery.organizationId))
+          if (!stillThere) return undefined
           logger.error('The assistant refused a withdrawal')
           return deferOutboxHandler(
             'The assistant refused a withdrawal',

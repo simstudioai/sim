@@ -15,6 +15,7 @@ import {
   optInAccount,
   optOutAccount,
   ownSourceAccounts,
+  reachesAccount,
 } from '@/lib/mothership/sources/accounts'
 import { isSourcesEnabled } from '@/lib/mothership/sources/availability'
 import { isForgetPending } from '@/lib/mothership/sources/delivery'
@@ -103,8 +104,16 @@ export const setSourceAccount = defineAuthorizedOrganizationUseCase({
     }
     if (!(await isSourcesEnabled(organizationId)))
       throw new OrchestrationError('not_found', 'Connected account not found')
-    /** One account, one owner: another member who reaches it cannot undo the owner's opt-out. */
-    if (account && account.userId !== userId)
+    /**
+     * One account, one owner: another member who reaches it cannot undo the owner's opt-out, unless
+     * the owner no longer reaches it, which would leave it off for good.
+     */
+    const owner = account ? account.userId : userId
+    if (
+      owner !== null &&
+      owner !== userId &&
+      (await reachesAccount(owner, organizationId, accountToken))
+    )
       throw new OrchestrationError(
         'forbidden',
         `Only the member whose connection the crawler uses for this ${provider.name} account can turn its crawling back on`
@@ -136,7 +145,7 @@ export const setSourceAccount = defineAuthorizedOrganizationUseCase({
       )
     const bound =
       (account
-        ? await optInAccount(account.id, { userId, credentialId })
+        ? await optInAccount(account.id, owner, { userId, credentialId })
         : await bindAccount(values)) ??
       /** The sweep may have bound it through this same connection a moment ago. */
       (await ownSourceAccounts(userId, organizationId)).find(

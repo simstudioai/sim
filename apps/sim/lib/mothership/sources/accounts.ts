@@ -231,21 +231,45 @@ export async function readerAccountTokens(
   userId: string,
   organizationId: string
 ): Promise<string[]> {
+  /** Someone kept from personal connections reads through none of them. */
+  if (!(await mayBindPersonalAccounts(userId, organizationId))) return []
+  const reached = await liveAccountTokens(userId, organizationId)
+  if (!reached.length) return []
   const rows = await db
     .select({ accountToken: assistantSourceAccount.accountToken })
     .from(assistantSourceAccount)
     .where(
       and(
         eq(assistantSourceAccount.organizationId, organizationId),
-        eq(assistantSourceAccount.status, 'active'),
-        sql`EXISTS (SELECT 1 FROM ${credential}
-          WHERE ${credential.createdBy} = ${userId}
-            AND ${credential.organizationId} = ${organizationId}
-            AND ${LIVE_CONNECTION}
-            AND ${tokenOfCredential} = ${assistantSourceAccount.accountToken})`
+        inArray(assistantSourceAccount.accountToken, reached),
+        eq(assistantSourceAccount.status, 'active')
       )
     )
   return rows.map((row) => row.accountToken)
+}
+
+/** The provider accounts a person's own connections that work now name, in one organization. */
+async function liveAccountTokens(userId: string, organizationId: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ accountToken: sql<string>`${tokenOfCredential}` })
+    .from(credential)
+    .where(
+      and(
+        eq(credential.organizationId, organizationId),
+        eq(credential.createdBy, userId),
+        LIVE_CONNECTION
+      )
+    )
+  return rows.map((row) => row.accountToken)
+}
+
+/** Whether a person still reaches an account through a connection of their own that works. */
+export async function reachesAccount(
+  userId: string,
+  organizationId: string,
+  accountToken: string
+): Promise<boolean> {
+  return (await liveAccountTokens(userId, organizationId)).includes(accountToken)
 }
 
 /** The token of each connection that names its provider account; one that cannot is left out. */
@@ -380,12 +404,13 @@ export async function optOutAccount(values: AccountValues): Promise<string> {
 }
 
 /**
- * Binds the crawler again to an account opted out, once that has been cleared. Only its owner can,
- * so another member who reaches the same account cannot undo the owner's opt-out, and the account
- * stays the owner's, now through the connection the owner turned it back on with.
+ * Binds the crawler again to an account opted out, once that has been cleared. Its owner turns it
+ * back on, and it stays theirs, through the connection they turned it on with. Another member who
+ * reaches the account takes it over only from an owner who no longer does.
  */
 export async function optInAccount(
   accountId: string,
+  owner: string | null,
   { userId, credentialId }: { userId: string; credentialId: string }
 ): Promise<SourceAccountRow | undefined> {
   return db.transaction(async (tx) => {
@@ -394,6 +419,7 @@ export async function optInAccount(
       .update(assistantSourceAccount)
       .set({
         status: 'active',
+        userId,
         credentialId,
         epoch: generateId(),
         nextSyncAt: new Date(),
@@ -406,7 +432,9 @@ export async function optInAccount(
         and(
           eq(assistantSourceAccount.id, accountId),
           eq(assistantSourceAccount.status, 'opted_out'),
-          eq(assistantSourceAccount.userId, userId)
+          owner === null
+            ? isNull(assistantSourceAccount.userId)
+            : eq(assistantSourceAccount.userId, owner)
         )
       )
       .returning()
