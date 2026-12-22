@@ -184,15 +184,14 @@ const UNSCROLLED = Symbol('unscrolled')
 const LAYOUT_STYLES = {
   'mothership-view': {
     scrollContainer:
-      'mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pt-4 pb-2 md:px-6 [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]',
+      'mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pt-8 [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]',
     sizer: 'relative mx-auto w-full max-w-chat',
-    rowGap: 'pb-6',
-    userRow: 'flex flex-col items-end gap-[6px] pt-3',
-    attachmentWidth: 'max-w-[85%] md:max-w-[70%]',
-    userBubble:
-      'max-w-[85%] md:max-w-[70%] overflow-hidden rounded-[16px] bg-[var(--surface-5)] px-3.5 py-2',
+    rowGap: 'pb-4',
+    userRow: 'flex flex-col items-end gap-2 pt-4',
+    attachmentWidth: 'max-w-[80%]',
+    userBubble: 'max-w-[80%] overflow-hidden rounded-md bg-[var(--surface-5)] px-2 py-[5px]',
     assistantRow: 'group/msg',
-    footer: 'px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-[24px] md:pb-[16px]',
+    footer: 'px-2 pb-[max(16px,env(safe-area-inset-bottom))]',
     footerInner: 'mx-auto max-w-chat',
   },
   'copilot-view': {
@@ -200,9 +199,9 @@ const LAYOUT_STYLES = {
       'min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pt-2 pb-4 [overflow-anchor:none]',
     sizer: 'relative w-full',
     rowGap: 'pb-4',
-    userRow: 'flex flex-col items-end gap-[6px] pt-2',
-    attachmentWidth: 'max-w-[85%]',
-    userBubble: 'max-w-[85%] overflow-hidden rounded-[16px] bg-[var(--surface-5)] px-3 py-2',
+    userRow: 'flex flex-col items-end gap-2 pt-2',
+    attachmentWidth: 'max-w-[80%]',
+    userBubble: 'max-w-[80%] overflow-hidden rounded-md bg-[var(--surface-5)] px-2 py-[5px]',
     assistantRow: 'group/msg',
     footer: 'px-3 pb-3',
     footerInner: '',
@@ -279,8 +278,8 @@ const AutomatedTurnRow = memo(function AutomatedTurnRow({
   const Icon = origin === 'task' ? Clock : Calendar
   return (
     <div className={rowClassName}>
-      <div className='flex items-center gap-1.5 text-caption text-[var(--text-muted)]'>
-        <Icon className='size-[12px] text-[var(--text-icon)]' />
+      <div className='flex items-center gap-2 text-caption leading-[18px] text-[var(--text-muted)]'>
+        <Icon className='size-[14px] text-[var(--text-icon)]' />
         {label}
       </div>
       <div className={bubbleClassName} title={note}>
@@ -313,12 +312,12 @@ const UserMessageRow = memo(function UserMessageRow({
             disabled={!canShowSource}
             onClick={() => onQuoteSelect(quote.sourceMessageId)}
             className={cn(
-              'flex min-w-0 items-start gap-1.5 text-left text-caption text-[var(--text-muted)] transition-colors',
-              canShowSource && 'cursor-pointer hover-hover:text-[var(--text-body)]',
+              'flex min-w-0 items-start gap-2 text-left text-caption leading-[18px] text-[var(--text-muted)] transition-colors',
+              canShowSource && 'cursor-pointer hover-hover:text-[var(--text-primary)]',
               attachmentWidthClassName
             )}
           >
-            <TextQuote className='mt-[3px] size-[12px] shrink-0 text-[var(--text-icon)]' />
+            <TextQuote className='mt-0.5 size-[14px] shrink-0 text-[var(--text-icon)]' />
             <span className='line-clamp-2 min-w-0 break-words'>{quote.text}</span>
           </button>
         )
@@ -1056,7 +1055,7 @@ export function MothershipChat({
         onKeyDown={find.onKeyDown}
         tabIndex={-1}
         className={cn(
-          'relative flex h-full min-h-0 min-w-0 flex-col [&::highlight(chat-find)]:bg-[var(--highlight-match-bg)] [&::highlight(chat-find)]:text-[var(--highlight-match-text)] [&::highlight(chat-find-active)]:bg-[var(--highlight-search-active)] [&::highlight(chat-find-active)]:text-[var(--color-black)]',
+          'relative flex h-full min-h-0 min-w-0 flex-col [&::highlight(chat-find)]:bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] [&::highlight(chat-find-active)]:bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] [&::highlight(chat-find-active)]:underline [&::highlight(chat-find-active)]:decoration-[var(--warning)] [&::highlight(chat-find-active)]:decoration-2',
           layout === 'mothership-view' &&
             reserveResourceHeader &&
             'max-md:mt-[var(--resource-header-controls-height)] max-md:h-auto max-md:flex-1',

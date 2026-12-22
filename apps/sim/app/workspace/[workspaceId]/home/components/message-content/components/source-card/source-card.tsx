@@ -155,7 +155,7 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
             data-source-link=''
             onClick={navigate}
             onAuxClick={navigate}
-            className='min-w-0 flex-1 text-sm text-[var(--text-body)] no-underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-[var(--text-icon)]'
+            className='min-w-0 flex-1 text-sm text-[var(--text-primary)] no-underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-[var(--text-icon)]'
           >
             <OverflowText
               label={source.title?.trim() || sourceLabel(source)}
@@ -164,7 +164,7 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
           </a>
           <OverflowText
             label={meta.join(' · ')}
-            className='max-w-[40%] shrink-0 text-caption text-[var(--text-tertiary)]'
+            className='max-w-[40%] shrink-0 text-caption leading-[18px] text-[var(--text-muted)]'
           />
           <SourceActions source={source} />
         </div>
@@ -186,7 +186,7 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
             data-source-link=''
             onClick={navigate}
             onAuxClick={navigate}
-            className='min-w-0 flex-1 text-small [overflow-wrap:anywhere] text-[var(--text-body)] no-underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-[var(--text-icon)]'
+            className='min-w-0 flex-1 text-sm [overflow-wrap:anywhere] text-[var(--text-primary)] no-underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-[var(--text-icon)]'
           >
             {sourceLabel(source)}
           </a>
@@ -197,10 +197,10 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
         <div className='flex min-w-0 flex-col gap-1 pl-6'>
           <OverflowText
             label={meta.join(' · ')}
-            className='text-caption text-[var(--text-tertiary)]'
+            className='text-caption leading-[18px] text-[var(--text-muted)]'
           />
           {source.snippet && (
-            <p className='line-clamp-3 text-small [overflow-wrap:anywhere] text-[var(--text-body)]'>
+            <p className='line-clamp-3 text-sm [overflow-wrap:anywhere] text-[var(--text-primary)]'>
               {highlightTerms(source.snippet, query)}
             </p>
           )}

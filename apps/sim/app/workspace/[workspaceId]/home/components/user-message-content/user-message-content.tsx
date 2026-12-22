@@ -9,10 +9,9 @@ import { computeMentionRanges } from '@/app/workspace/[workspaceId]/home/compone
 import type { ChatMessageContext } from '@/app/workspace/[workspaceId]/home/types'
 
 const USER_MESSAGE_CLASSES =
-  'whitespace-pre-wrap [overflow-wrap:anywhere] text-base text-[var(--text-primary)] leading-[23px] tracking-[0] antialiased'
+  'whitespace-pre-wrap [overflow-wrap:anywhere] text-sm text-[var(--text-primary)] antialiased'
 
-const COMPACT_CLASSES =
-  'truncate text-small leading-[20px] text-[var(--text-primary)] tracking-[0] antialiased'
+const COMPACT_CLASSES = 'truncate text-sm text-[var(--text-primary)] antialiased'
 
 interface UserMessageContentProps {
   content: string
@@ -38,7 +37,7 @@ function MentionHighlight({ context }: MentionHighlightProps) {
       icon={
         <ContextMentionIcon
           context={context}
-          className='size-[12px] shrink-0 text-[var(--text-icon)]'
+          className='size-[14px] shrink-0 text-[var(--text-icon)]'
         />
       }
     />

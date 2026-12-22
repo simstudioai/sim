@@ -29,7 +29,7 @@ import { useFolderStore } from '@/stores/folders/store'
 
 const ICON_CLASS = 'size-[14px]'
 const BUTTON_CLASS =
-  'flex size-[26px] items-center pointer-coarse:size-[44px] justify-center rounded-[6px] text-[var(--text-icon)] transition-colors hover-hover:bg-[var(--surface-hover)] focus-visible:outline-hidden'
+  'flex size-6 items-center pointer-coarse:size-[44px] justify-center rounded-sm text-[var(--text-icon)] transition-colors hover-hover:bg-[var(--surface-hover)] focus-visible:outline-hidden'
 
 interface MessageActionsProps {
   content: string
@@ -226,7 +226,7 @@ export const MessageActions = memo(function MessageActions({
                 aria-label='Fork in new chat'
                 onClick={handleFork}
                 disabled={forkChat.isPending}
-                className={cn(BUTTON_CLASS, forkChat.isPending && 'cursor-not-allowed opacity-50')}
+                className={cn(BUTTON_CLASS, forkChat.isPending && 'cursor-not-allowed')}
               >
                 <Split className={cn(ICON_CLASS, 'rotate-90')} />
               </button>
