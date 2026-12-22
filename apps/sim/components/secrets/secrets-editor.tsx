@@ -42,7 +42,7 @@ function copyName(key: string) {
 }
 
 interface SecretRowActionsProps {
-  /** The secret's name, for the narrow-width menu's accessible label. */
+  /** The secret's name, for the buttons' and the narrow-width menu's accessible labels. */
   name: string
   /** Copies the secret's name. */
   onCopyName: () => void
@@ -67,12 +67,22 @@ function SecretRowActions({ name, onCopyName, onViewDetails, onDelete }: SecretR
     <div className='ml-2 flex items-center justify-end gap-2'>
       <div className='hidden items-center gap-2 md:flex'>
         {onDelete && (
-          <Chip onClick={onDelete} className={DESTRUCTIVE_HOVER_CLASS}>
+          <Chip
+            onClick={onDelete}
+            className={DESTRUCTIVE_HOVER_CLASS}
+            aria-label={name ? `Delete ${name}` : undefined}
+          >
             Delete
           </Chip>
         )}
-        <Chip onClick={onCopyName}>Copy name</Chip>
-        {onViewDetails && <Chip onClick={onViewDetails}>View details</Chip>}
+        <Chip onClick={onCopyName} aria-label={name ? `Copy name of ${name}` : undefined}>
+          Copy name
+        </Chip>
+        {onViewDetails && (
+          <Chip onClick={onViewDetails} aria-label={name ? `View details for ${name}` : undefined}>
+            View details
+          </Chip>
+        )}
       </div>
       <div className='md:hidden'>
         <RowActionsMenu label={`${name || 'Secret'} actions`} actions={menuActions} />

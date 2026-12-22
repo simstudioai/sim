@@ -467,7 +467,6 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
         ) : null}
         {t.action ? (
           <Chip
-            variant='filled'
             fullWidth
             onClick={() => {
               t.action!.onClick()

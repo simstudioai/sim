@@ -108,8 +108,6 @@ const inboxTaskSchema = z.object({
   completedAt: z.string().nullable(),
 })
 
-export type InboxTask = z.output<typeof inboxTaskSchema>
-
 const inboxTasksResponseSchema = z.object({
   tasks: z.array(inboxTaskSchema),
   pagination: z.object({

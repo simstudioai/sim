@@ -3,8 +3,11 @@ import { Section } from '@sim/emcn'
 
 interface SettingsListProps {
   title: string
-  /** The muted line in place of the first row while there are none, such as `No API keys yet`. */
-  empty: ReactNode
+  /**
+   * The muted line in place of the first row while there are none, such as `No API keys yet`.
+   * Omit it only when the list always has rows or a load-more control follows in its place.
+   */
+  empty?: ReactNode
   /** Quiet buttons on the title's line that act on the whole list, such as `Add integration`. */
   actions?: ReactNode
   /**
