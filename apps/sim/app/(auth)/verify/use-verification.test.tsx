@@ -119,6 +119,20 @@ describe('verification offered to someone who just signed in', () => {
     expect(renderVerification().current.skipTo).toBe(DEFAULT_POST_AUTH_ROUTE)
   })
 
+  it('skips to the app entry once another tab signs in to a different account', async () => {
+    nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
+      new URLSearchParams({ sendCode: 'true', redirectAfter: '/workspace/ws', skippable: 'true' })
+    )
+    const result = renderVerification()
+    await act(async () => {})
+    authClientMockFns.mockUseSession.mockReturnValue({
+      data: { user: { email: 'other@example.com', emailVerified: false } },
+      refetch: vi.fn(),
+    })
+    result.rerender()
+    expect(result.current.skipTo).toBe(DEFAULT_POST_AUTH_ROUTE)
+  })
+
   it('offers no skip where a verified email is required, or to someone not signed in', async () => {
     nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
       new URLSearchParams({ sendCode: 'true', redirectAfter: '/workspace/ws' })

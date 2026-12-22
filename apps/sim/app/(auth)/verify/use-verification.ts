@@ -345,9 +345,12 @@ export function useVerification({
 
   const hasAccount = sendCodeOnOpen && Boolean(sessionEmail)
   const redirectAfter = searchParams.get('redirectAfter')
+  /** Skipping keeps the destination only for the account this visit sent its code to. */
   const skipTo =
     hasAccount && searchParams.get('skippable') === 'true'
-      ? redirectAfter && validateCallbackUrl(redirectAfter)
+      ? redirectAfter &&
+        validateCallbackUrl(redirectAfter) &&
+        addressBeingVerified() === normalizeEmail(sessionEmail ?? '')
         ? redirectAfter
         : DEFAULT_POST_AUTH_ROUTE
       : null
