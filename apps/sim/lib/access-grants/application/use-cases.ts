@@ -109,7 +109,7 @@ async function requireAccessControl<I extends OrganizationInput>({
   if (!(await isOrganizationPermissionRegimeActive(input.organizationId)))
     throw new ForbiddenOperationError(
       'ENTERPRISE_PLAN_REQUIRED',
-      'Access Control is an Enterprise feature'
+      'Grants are an Enterprise feature'
     )
 }
 

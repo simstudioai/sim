@@ -498,7 +498,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'hide-org-member-directory',
     label: 'Member Directory',
     category: 'Collaboration',
-    hint: "Prevent members from seeing other members' names and emails.",
+    hint: "Prevent members from seeing the organization's member list.",
   }),
   disableCliAccess: booleanRestriction('capability', {
     scope: 'workspace-or-organization',

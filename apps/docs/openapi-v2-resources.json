@@ -28167,7 +28167,7 @@
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
-                "description": "Prevent members from seeing other members' names and emails."
+                "description": "Prevent members from seeing the organization's member list."
               },
               "disableCliAccess": {
                 "type": "boolean",
@@ -28808,7 +28808,7 @@
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
-                "description": "Prevent members from seeing other members' names and emails."
+                "description": "Prevent members from seeing the organization's member list."
               },
               "disableCliAccess": {
                 "type": "boolean",
@@ -29360,7 +29360,7 @@
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
-                "description": "Prevent members from seeing other members' names and emails."
+                "description": "Prevent members from seeing the organization's member list."
               },
               "disableCliAccess": {
                 "type": "boolean",
@@ -36070,7 +36070,7 @@
                   },
                   "hideOrgMemberDirectory": {
                     "type": "boolean",
-                    "description": "Prevent members from seeing other members' names and emails."
+                    "description": "Prevent members from seeing the organization's member list."
                   },
                   "disableCliAccess": {
                     "type": "boolean",

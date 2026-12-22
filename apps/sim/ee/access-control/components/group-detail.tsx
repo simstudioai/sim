@@ -871,7 +871,8 @@ export function GroupDetail({
                     <Label htmlFor='allow-search-api'>Search API</Label>
                     <Info label='About Search API'>
                       Lets everyone in the organization use Search and the Assistant with their own
-                      API keys, even where API keys are restricted.
+                      API keys, even where API keys are restricted. When off, a General API key can
+                      still reach Search through Chat or a workflow.
                     </Info>
                   </div>
                   <Switch
@@ -901,8 +902,8 @@ export function GroupDetail({
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={() => setShowDeleteConfirm(false)}
-        srTitle='Delete Permission Group'
-        title='Delete Permission Group'
+        srTitle='Delete permission group'
+        title='Delete permission group'
         text={[
           'Delete ',
           { text: viewingGroup.name, bold: true },
