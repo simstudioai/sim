@@ -9,7 +9,7 @@ globs: ["apps/sim/app/workspace/*/settings/**","apps/sim/app/o/*/settings/**","a
 
 Workspace and organization `settings/[section]/layout.tsx` own page chrome via
 `SettingsHeaderShell` — a fixed header bar (a left back chip + right-aligned
-action chips), a scroll region, and a centered `max-w-[48rem]` content column led
+action chips), a scroll region, and a centered `max-w-[81rem]` content column led
 by a **title + description from navigation metadata**. The chrome stays mounted
 across section navigation. Its routed title and description are available before
 the section body resolves. Each section renders through the **`SettingsPanel`**
@@ -23,9 +23,9 @@ shell (fed through `SettingsPanel`):
 
 - `<div className='flex h-full flex-col bg-[var(--bg)]'>` shell
 - the header bar — compose `PAGE_HEADER_BAR` (`@/components/page-header-bar`); never rewrite its padding
-- the scroll container (`min-h-0 flex-1 overflow-y-auto px-6 [scrollbar-gutter:stable_both-edges]`)
-- the content column (`mx-auto … max-w-[48rem] … gap-7`)
-- a title block (`<h1 className='font-medium text-[var(--text-body)] text-lg'>` + `<p className='text-[var(--text-muted)] text-md'>`)
+- the scroll container (`min-h-0 flex-1 overflow-y-auto px-4 md:px-12 [scrollbar-gutter:stable_both-edges]`)
+- the content column (`mx-auto … max-w-[81rem] … gap-8 pb-[54px]`): the platform page frame, 48px inline padding and 32px between header, search and content blocks
+- a title block, 2px apart (`gap-0.5`): `<h1 className='font-medium text-2xl tracking-[-0.02em] text-[var(--text-primary)]'>` (a detail sub-view with `back` drops to `font-medium text-lg`) + `<p className='text-[var(--text-muted)] text-sm'>`
 - the page-level search input
 
 ## Canonical page shape
@@ -59,7 +59,9 @@ return (
 - `actions?: SettingsAction[]` — right-aligned header chips, **data only**:
   `{ id?, text, textTone?: 'error', icon?, variant?: 'primary'|'destructive', active?,
   onSelect, onPrefetch?, disabled?, tooltip? }`.
-  The shell renders each as a `Chip` — never pass JSX, a `<div>`, or `className`
+  The shell renders each as a quiet default `Chip` — `variant` ranks the action
+  (below) but never paints a fill, and `destructive` / `textTone: 'error'` rest
+  like any other chip and turn red only on hover. Never pass JSX, a `<div>`, or `className`
   (the locked contract: it's structurally impossible to vibe-code a padding
   change). Multiple/conditional actions are a plain array
   (`[...(canManage ? [{…}] : []), …]`). Labels are **sentence case** (`Add override`,
@@ -73,7 +75,9 @@ return (
   chip for a **detail sub-view** (e.g. a selected MCP server, a permission group,
   a retention policy). Detail sub-views render through `SettingsPanel` like list
   pages — they do NOT hand-roll their own shell.
-- `docsLink?: string` — renders the header's `Docs` `ChipLink`.
+- `docsLink?: string` — renders the header's `Docs` `ChipLink`. Only the pages
+  whose platform counterpart keeps one set it (SSO and its tabs, Search MCP, an
+  integration's provider and source details); never add a Docs link to another page.
 - `search?: { value; onChange: (value: string) => void; placeholder?; disabled? }` —
   renders the canonical search field directly below the title. Pass `setSearchTerm`
   straight to `onChange`. Use this for a standalone search; if search shares a row
@@ -117,10 +121,18 @@ Settings pages never use a literal `text-[Npx]` class — always a named token f
 the scale in `sim-styling.md` ("Text Scale"). Find stragglers with
 `rg 'text-\[1[0-8]px\]' apps/sim/app/workspace apps/sim/ee`.
 
+Settings text has two sizes: 14px (`text-sm`) for labels, values, row titles and
+body copy, and 12px (`text-caption`, muted) for descriptions, hints and errors
+under a field. Never `text-small`, `text-base` or `text-md` in a settings page.
+Labels and values take body ink (`--text-primary`); muted ink is for secondary
+lines only. Chips in a page body rest quiet (no `variant`): `primary` is for a
+dialog footer's main action or a form's own submit, and a destructive body chip
+turns red only on hover.
+
 The two-line list row (title over a muted subtitle — a name + email, a tool name
 + description, a server name + status) is **not something you build**: it is
 `SettingsResourceRow`, which owns the pairing
-(`text-[var(--text-body)] text-sm` over `text-[var(--text-muted)] text-caption`).
+(`text-[var(--text-primary)] text-sm` over `text-[var(--text-muted)] text-caption leading-[18px]`, 2px apart).
 See "The resource row" below.
 
 For a toggle row (a `Switch` with a title and optional description), use the emcn
@@ -129,7 +141,7 @@ For a toggle row (a `Switch` with a title and optional description), use the emc
 
 ```tsx
 <div className='flex items-center justify-between'>
-  <div className='flex flex-col gap-1'>
+  <div className='flex flex-col gap-0.5'>
     <Label htmlFor='my-toggle'>Enable thing</Label>
     <p className='text-[var(--text-muted)] text-caption'>One-line description.</p>
   </div>
@@ -137,8 +149,8 @@ For a toggle row (a `Switch` with a title and optional description), use the emc
 </div>
 ```
 
-`Label`'s own default styling (`font-medium text-[var(--text-primary)]
-text-small`) already matches the established title treatment — do not add a
+`Label`'s own default styling (`text-[var(--text-primary)] text-sm`, regular
+weight) already matches the established title treatment — do not add a
 `className` overriding its size/color unless the row genuinely needs something
 different.
 
@@ -174,7 +186,7 @@ and — on activatable rows only — the hover band. Never hand-roll any of it, 
 ```
 
 - `icon?` + `iconVariant` — `tile` (default, the 36px bordered tile), `plain` (a
-  bare 14px glyph), `custom` (you supply the whole tile, e.g. the brand-tinted
+  bare 16px glyph), `custom` (you supply the whole tile, e.g. the brand-tinted
   `IntegrationTile`). Omit `icon` entirely for resources with no identity glyph
   (an API key, a permission group). `iconFilled` uses the skills/tools fill;
   `iconFill` lets an uploaded image reach the tile edge.
@@ -219,19 +231,22 @@ and — on activatable rows only — the hover band. Never hand-roll any of it, 
 ## Other shared settings primitives (do not re-roll these)
 
 - **`SettingsSection`** (`…/components/settings-section/settings-section` — this
-  directory has no barrel) — muted label, hairline
-  divider, body. Also carries `headerAccessory` and `action` slots. Never
-  re-derive the label/divider chrome; `sim-styling.md` owns those tokens.
+  directory has no barrel) — a muted 14px label, then the body 8px below it; no
+  divider (sections separate by the column's 32px block gap). Also carries
+  `headerAccessory` and `action` slots. Never re-derive the label chrome;
+  `sim-styling.md` owns those tokens.
 - **`SettingsField`** (`…/components/settings-field`) — a read-only label/value
-  pair in a detail body: muted caption over the value. Pass the value as text and it
+  pair in a detail body: a 14px body-ink label 8px over the value. Pass the value as text and it
   renders the value paragraph itself; pass a node when the value needs its own
   presentation (a control, an icon beside the value, status styling).
 - **`SettingsEmptyState`** (`…/components/settings-empty-state`) — the canonical
-  muted status message for empty lists, "no results", loading gates, and failed
-  reads. `variant='fill'` (default) centers in the available height;
-  `variant='inline'` sits in flow. Never hand-roll its layout.
-- **`SettingsQueryErrorState`** (same module) — the muted read-failure message
-  with an accessible alert and retry control. Show an initial failure when data
+  status message for empty lists, "no results", and loading gates: one line of
+  14px body ink on the content edge (`pl-2`), never a centered box.
+  `variant='fill'` (default) takes the available height; `variant='inline'` is a
+  30px line in flow. Never hand-roll its layout.
+- **`SettingsQueryErrorState`** (same module) — the read failure as a danger
+  inline notice (10% red tint, red text) with an accessible alert and a quiet
+  retry chip. Show an initial failure when data
   is unavailable; preserve cached content, mounted editors, and unsaved drafts
   during background failures, using an inline status. Validation and mutation
   failures retain their error styling.
@@ -279,13 +294,16 @@ leave a destructive chip in the slot a primary would occupy.
 The bar geometry and the action cluster are both single-sourced in
 `@/components/page-header-bar` — `PAGE_HEADER_BAR` (or `Resource.Header`'s
 bordered variant) and `HEADER_ACTION_CLUSTER`. Never re-derive `h-[30px]`,
-`gap-1`, or the lane padding per header.
+`gap-1`, or the lane padding per header. The settings shell and
+`CredentialDetailLayout` tighten the cluster to `gap-0.5` (quiet buttons 2px
+apart, as the platform's page actions).
 Covered by `settings-header-order.test.ts` and `settings-header-shell.test.tsx`
 — the latter pins that a reordered chip still routes to its own handler.
 
 Two consequences worth knowing:
 
-- **The primary chip is always right-most**, and it is not always Save — on a
+- **The primary action is always right-most** (it renders quiet, like every
+  header chip), and it is not always Save — on a
   page with no save state it is whatever the primary action is (`Add workflows`,
   `Import`). Delete still precedes it.
 - `CredentialDetailLayout` takes a `ReactNode`, so the chips you write directly
@@ -304,8 +322,9 @@ stable id the chip remounts when the label flips to `Deleting...`.
 
 `variant: 'destructive'` is reserved for actions that are destructive at
 **scale** — `Delete all` passwords, `Clear all` browsing data, `Sign out all
-members`. Removing the single resource you are already looking at is confirmed
-by the modal, so it does not also need a red chip.
+members`. It renders like any header chip and turns red only on hover. Removing
+the single resource you are already looking at is confirmed by the modal, so it
+does not need the destructive variant.
 
 A list row does not carry Delete when the resource has a detail page.
 
@@ -317,7 +336,7 @@ changes" modal:
 
 - **`saveDiscardActions(config)`** (`@/components/settings/save-discard-actions`)
   — returns the canonical **Discard + Save** `SettingsAction[]`. **Save is always
-  rendered** (primary), disabled until there is something to save, so every
+  rendered** (ranked primary, so right-most; drawn quiet), disabled until there is something to save, so every
   editable surface announces its primary action in the same place and a create
   form is never a page with no visible way to commit it; **Discard appears only
   when dirty**. Spread it into a `SettingsPanel` `actions` array, beside any
