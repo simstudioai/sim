@@ -1469,7 +1469,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       requires: 'browser',
       denied: [],
       handler: (query) =>
-        deps.settings.getPreferences().browserSearchSuggestionsEnabled === false
+        deps.settings.getStoredPreferences().browserSearchSuggestionsEnabled === false
           ? []
           : getSearchSuggestions(query),
     },
@@ -2596,7 +2596,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   const featureAllowed = (feature: ChannelFeature | undefined): boolean => {
     if (!feature) return true
     if (!deps.accountDataAvailable()) return false
-    return deps.settings.isSurfaceEnabled(feature)
+    const preferences = deps.settings.getStoredPreferences()
+    return feature === 'browser' ? preferences.browserEnabled : preferences.terminalEnabled
   }
 
   const accountDataAllowed = (spec: ChannelSpec): boolean =>

@@ -346,7 +346,7 @@ describe('registerIpcHandlers', () => {
       },
       settings: {
         getPreferences: vi.fn(() => DEFAULT_DESKTOP_PREFERENCES),
-        isSurfaceEnabled: vi.fn(() => true),
+        getStoredPreferences: vi.fn(() => DEFAULT_DESKTOP_PREFERENCES),
         setPreference: vi.fn(),
         setBrowserSearchSuggestionsEnabled: vi.fn(),
         setFullFileAccess: vi.fn(),
@@ -538,7 +538,10 @@ describe('registerIpcHandlers', () => {
   })
 
   it('refuses a surface API once that surface is switched off', async () => {
-    deps.settings.isSurfaceEnabled = vi.fn((surface) => surface !== 'terminal')
+    deps.settings.getStoredPreferences = vi.fn(() => ({
+      ...DEFAULT_DESKTOP_PREFERENCES,
+      terminalEnabled: false,
+    }))
     const { invoke } = collectHandlers()
 
     await expect(invoke.get('terminal-themes:list-profiles')?.(appEvent)).resolves.toEqual([])

@@ -39,13 +39,18 @@ export function isDesktopPreferenceKey(value: unknown): value is DesktopPreferen
 }
 
 export interface DesktopSettingsService {
+  /**
+   * The renderer's view (`desktop:settings:*`): stored preferences plus what macOS reports (the
+   * login item, Accessibility trust, shortcut availability), each a synchronous call of up to
+   * several ms.
+   */
   getPreferences(): DesktopPreferences
   /**
-   * Whether the browser or terminal is switched on, from the stored switch alone. The IPC gate
-   * asks on every message those surfaces send (~140/s during a panel drag), and `getPreferences`
-   * also makes synchronous macOS calls (the login item, Accessibility trust) of several ms each.
+   * Stored preferences alone, with no macOS calls, for main-process readers: some run on hot
+   * paths, such as each browser IPC message. `launchAtLogin` is the stored choice, and the
+   * system-reported fields are absent.
    */
-  isSurfaceEnabled(surface: 'browser' | 'terminal'): boolean
+  getStoredPreferences(): DesktopPreferences
   setPreference(key: DesktopPreferenceKey, value: boolean): DesktopPreferences
   setBrowserSearchSuggestionsEnabled(enabled: boolean): DesktopPreferences
   setFullFileAccess(enabled: boolean): DesktopPreferences
@@ -169,10 +174,6 @@ function persistSetting<K extends keyof DesktopSettings>(
   throw new Error('Could not save desktop settings')
 }
 
-function surfaceEnabled(config: ConfigStore, surface: 'browser' | 'terminal'): boolean {
-  return config.get(surface === 'browser' ? 'browserEnabled' : 'terminalEnabled') ?? true
-}
-
 function readPreferences(
   config: ConfigStore,
   defaultBrowserDownloadDirectory: string
@@ -189,9 +190,9 @@ function readPreferences(
     launchAtLogin: config.get('launchAtLogin') ?? false,
     autoDownloadUpdates: config.get('autoDownloadUpdates') ?? true,
     trayEnabled: config.get('trayEnabled') ?? true,
-    browserEnabled: surfaceEnabled(config, 'browser'),
+    browserEnabled: config.get('browserEnabled') ?? true,
     browserSearchSuggestionsEnabled: config.get('browserSearchSuggestionsEnabled') ?? true,
-    terminalEnabled: surfaceEnabled(config, 'terminal'),
+    terminalEnabled: config.get('terminalEnabled') ?? true,
     fullFileAccess: config.get('fullFileAccess') === true,
     preventSleepWhileRunning: config.get('preventSleepWhileRunning') ?? true,
     quickChatShortcut: readQuickChatShortcut(config),
@@ -241,8 +242,11 @@ export function createDesktopSettingsService(
     )
   }
 
+  const readStored = (): DesktopPreferences =>
+    readPreferences(deps.config, deps.getDefaultBrowserDownloadDirectory())
+
   const read = (): DesktopPreferences => {
-    const preferences = readPreferences(deps.config, deps.getDefaultBrowserDownloadDirectory())
+    const preferences = readStored()
     const meetingShortcuts = deps.getMeetingShortcuts?.()
     const meetingSpeakerNames = deps.getMeetingSpeakerNames?.()
     return {
@@ -267,7 +271,7 @@ export function createDesktopSettingsService(
 
   return {
     getPreferences: read,
-    isSurfaceEnabled: (surface) => surfaceEnabled(deps.config, surface),
+    getStoredPreferences: readStored,
     setPreference(key, value) {
       persistSetting(deps.config, key, value)
       // Not debounced. Every branch below takes effect immediately, and
@@ -334,7 +338,7 @@ export function createDesktopSettingsService(
       return read()
     },
     setAppearancePreference(key, value) {
-      const previousBrowserTheme = key === 'browserTheme' ? read().browserTheme : undefined
+      const previousBrowserTheme = key === 'browserTheme' ? readStored().browserTheme : undefined
       persistSetting(deps.config, key, value)
       if (key === 'browserTheme') {
         deps.setBrowserTheme(value)
@@ -359,14 +363,14 @@ export function createDesktopSettingsService(
       return read()
     },
     async chooseBrowserDownloadDirectory() {
-      const current = read().browserDownloadDirectory
+      const current = readStored().browserDownloadDirectory
       const selected = await deps.chooseBrowserDownloadDirectory(current)
       if (!selected || !isAbsolute(selected)) return null
       persistSetting(deps.config, 'browserDownloadDirectory', selected)
       return read()
     },
     notify(payload) {
-      const preferences = read()
+      const preferences = readStored()
       if (!preferences.notificationsEnabled || !Notification.isSupported()) {
         return false
       }
@@ -395,7 +399,7 @@ export function createDesktopSettingsService(
       return true
     },
     applySystemPreferences() {
-      const preferences = read()
+      const preferences = readStored()
       if (!osOwnsLoginItem(platform)) applyLaunchAtLogin(preferences.launchAtLogin)
       deps.setAutoDownloadUpdates(preferences.autoDownloadUpdates)
       deps.setBrowserTheme(preferences.browserTheme)
