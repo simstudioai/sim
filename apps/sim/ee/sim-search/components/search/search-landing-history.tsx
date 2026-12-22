@@ -3,7 +3,7 @@
 import { type ReactNode, useState } from 'react'
 import { Chip, cn, toast } from '@sim/emcn'
 import { Clock } from '@sim/emcn/icons'
-import { inter } from '@/app/_styles/fonts/inter/inter'
+import { geist } from '@/app/_styles/fonts/geist/geist'
 import { SourceCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-card'
 import { useClearSearchHistory, useSearchHistory } from '@/ee/sim-search/hooks/search-history'
 
@@ -29,7 +29,7 @@ export function SearchLandingHistory({
   const queries = data?.queries.slice(0, 5) ?? []
   const selected = selection ?? (sources.length > 0 ? 'sources' : 'queries')
   return (
-    <div className={cn('relative w-full min-w-0', inter.className)}>
+    <div className={cn('relative w-full min-w-0', geist.className)}>
       {children}
       <div className='relative md:absolute md:inset-x-0 md:top-full'>
         {(sources.length > 0 || queries.length > 0) && (

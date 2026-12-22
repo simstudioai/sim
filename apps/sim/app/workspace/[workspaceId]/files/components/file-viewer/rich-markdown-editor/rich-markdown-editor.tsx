@@ -26,7 +26,7 @@ import {
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
 import { type FileTextEncoding, restoreByteOrderMark } from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
-import { inter } from '@/app/_styles/fonts/inter/inter'
+import { geist } from '@/app/_styles/fonts/geist/geist'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar/find-bar'
 import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
 import { FileSaveConflict } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-save-conflict'
@@ -138,7 +138,7 @@ function warnRichMarkdownPasteLimit(reason?: 'paste' | 'formatting') {
  */
 const EDITOR_SURFACE_CLASS = cn(
   'mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-8 py-6 selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)] dark:selection:bg-[var(--selection-dark)] dark:selection:text-white',
-  inter.variable
+  geist.variable
 )
 
 /** ProseMirror block positions do not correspond to markdown source line numbers. */
