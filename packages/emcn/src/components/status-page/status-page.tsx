@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
+import { pageHeadingClassName } from '../page-heading/page-heading'
 
 const PAGE_CONTENT_WIDTH = 'mx-auto w-full max-w-[1728px]'
 const PAGE_GUTTER = 'px-10 max-md:px-7 max-lg:px-8 max-xl:px-9'
@@ -21,15 +22,12 @@ export function StatusPageContent({
   detail,
 }: StatusPageContentProps) {
   return (
-    <div className='flex w-full max-w-[410px] flex-col items-center gap-3 text-center'>
-      <h1
-        id={titleId}
-        className='text-[40px] leading-[110%] tracking-[-0.02em] text-balance text-[var(--text-primary)]'
-      >
+    <div className='flex w-full max-w-sm flex-col items-center gap-2 text-center'>
+      <h1 id={titleId} className={pageHeadingClassName}>
         {title}
       </h1>
-      <p className='text-lg text-[var(--text-body)]'>{description}</p>
-      <div className='mt-3 flex w-full flex-wrap items-center justify-center gap-2'>{children}</div>
+      <p className='text-sm text-[var(--text-muted)]'>{description}</p>
+      <div className='mt-4 flex w-full flex-wrap items-center justify-center gap-2'>{children}</div>
       {detail}
     </div>
   )
