@@ -124,7 +124,7 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
   const error = query.error ?? file.error
   if (error || file.data === null) {
     return (
-      <p role='alert' className='p-6 text-small text-[var(--text-error)]'>
+      <p role='alert' className='p-6 text-sm text-[var(--text-error)]'>
         {error?.message ?? FILE_NOT_FOUND_MESSAGE}
       </p>
     )
@@ -136,7 +136,7 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
       {saveError && previewMode !== 'preview' && (
         <div
           role='alert'
-          className='border-b border-[var(--border)] px-5 py-2.5 text-small text-[var(--text-error)]'
+          className='border-b border-[var(--border)] px-5 py-2.5 text-sm text-[var(--text-error)]'
         >
           <span className='text-[var(--text-primary)]'>Not saved: </span>
           <span className='font-mono text-caption whitespace-pre-wrap'>{saveError}</span>

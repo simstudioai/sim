@@ -38,7 +38,7 @@ export function WorkflowVersionPreview({
           The workflow version this test ran against.
         </p>
         {error ? (
-          <p role='alert' className='p-6 text-small text-[var(--text-error)]'>
+          <p role='alert' className='p-6 text-sm text-[var(--text-error)]'>
             {error.message}
           </p>
         ) : workflowState ? (

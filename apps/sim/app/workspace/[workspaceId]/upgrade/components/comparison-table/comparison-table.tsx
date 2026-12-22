@@ -68,7 +68,7 @@ function Cell({ value }: { value: CellValue }) {
   }
   if (value === false) {
     return (
-      <span className='flex justify-center text-base text-[var(--text-muted)] select-none'>—</span>
+      <span className='flex justify-center text-sm text-[var(--text-muted)] select-none'>—</span>
     )
   }
   if (typeof value === 'object') {
@@ -80,7 +80,7 @@ function Cell({ value }: { value: CellValue }) {
     )
   }
   return (
-    <span className='block text-center text-small text-[var(--text-primary)] tabular-nums'>
+    <span className='block text-center text-sm text-[var(--text-primary)] tabular-nums'>
       {value}
     </span>
   )
@@ -120,13 +120,13 @@ export function ComparisonTable({
   }
 
   return (
-    <div className='w-full overflow-x-auto rounded-xl border border-[var(--border-1)]'>
+    <div className='w-full overflow-x-auto rounded-xl border border-[var(--border)]'>
       {/* CSS grid: 1 label col + 4 equal plan cols */}
       <div className='grid min-w-[640px] grid-cols-[1fr_repeat(4,minmax(0,1fr))]'>
         {/* ── Column headers ── */}
         {/* Top-left cell: title and billing toggle */}
         <div className='flex h-full flex-col justify-between gap-3 border-r border-[var(--border)] bg-[var(--surface-1)] px-4 py-4'>
-          <span className='text-base text-[var(--text-primary)]'>Compare plans</span>
+          <span className='text-sm text-[var(--text-primary)]'>Compare plans</span>
           <BillingPeriodToggle isAnnual={isAnnual} onChange={onIsAnnualChange} />
         </div>
 
@@ -139,8 +139,8 @@ export function ComparisonTable({
               key={col.name}
               className='flex flex-col items-center gap-1 bg-[var(--surface-2)] px-3 py-4 text-center'
             >
-              <span className='text-base text-[var(--text-primary)]'>{col.name}</span>
-              <span className='text-md text-[var(--text-primary)] tabular-nums'>{price}</span>
+              <span className='text-sm text-[var(--text-primary)]'>{col.name}</span>
+              <span className='text-sm text-[var(--text-primary)] tabular-nums'>{price}</span>
               {cta && (
                 <button
                   type='button'
@@ -166,15 +166,15 @@ export function ComparisonTable({
             <div
               className={cn(
                 'border-r border-[var(--border)] bg-[var(--surface-1)] px-4 py-2',
-                sectionIdx > 0 && 'border-t border-[var(--border-1)]'
+                sectionIdx > 0 && 'border-t border-[var(--border)]'
               )}
             >
-              <span className='text-small text-[var(--text-primary)]'>{section.title}</span>
+              <span className='text-sm text-[var(--text-primary)]'>{section.title}</span>
             </div>
             <div
               className={cn(
                 'col-span-4 bg-[var(--surface-2)]',
-                sectionIdx > 0 && 'border-t border-[var(--border-1)]'
+                sectionIdx > 0 && 'border-t border-[var(--border)]'
               )}
             />
 
@@ -185,10 +185,10 @@ export function ComparisonTable({
                 <div
                   className={cn(
                     'flex items-center border-r border-[var(--border)] bg-[var(--surface-1)] px-4 py-2.5',
-                    rowIdx < section.rows.length - 1 && 'border-b border-[var(--border-1)]'
+                    rowIdx < section.rows.length - 1 && 'border-b border-[var(--border)]'
                   )}
                 >
-                  <span className='text-small text-[var(--text-body)]'>{row.label}</span>
+                  <span className='text-sm text-[var(--text-body)]'>{row.label}</span>
                 </div>
 
                 {/* Plan cells */}
@@ -197,7 +197,7 @@ export function ComparisonTable({
                     key={PLAN_COLUMNS[colIdx].name}
                     className={cn(
                       'flex items-center justify-center bg-[var(--surface-2)] px-3 py-2.5',
-                      rowIdx < section.rows.length - 1 && 'border-b border-[var(--border-1)]'
+                      rowIdx < section.rows.length - 1 && 'border-b border-[var(--border)]'
                     )}
                   >
                     <Cell value={value} />

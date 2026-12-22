@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, Chip, toast } from '@sim/emcn'
+import { ArrowLeft, Chip, cn, pageHeadingClassName, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SIM_SITE_URL } from '@sim/utils/site'
 import { useRouter } from 'next/navigation'
@@ -223,9 +223,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
       <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'>
         <div className='mx-auto flex w-full max-w-page flex-col gap-8 pb-page-block'>
           <div className='flex flex-col items-center gap-4'>
-            <h1 className='text-center font-season text-[30px] text-balance text-[var(--text-primary)]'>
-              {header}
-            </h1>
+            <h1 className={cn(pageHeadingClassName, 'text-center')}>{header}</h1>
             {state.showUpgradePlans && (
               <BillingPeriodToggle isAnnual={state.isAnnual} onChange={state.setIsAnnual} />
             )}

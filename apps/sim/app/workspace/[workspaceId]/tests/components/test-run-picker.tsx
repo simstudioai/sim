@@ -89,7 +89,5 @@ interface RunDotProps {
 }
 
 function RunDot({ run }: RunDotProps) {
-  return (
-    <span aria-hidden className={cn('size-[6px] shrink-0 rounded-full', RUN_DOT[run.status])} />
-  )
+  return <span aria-hidden className={cn('size-2 shrink-0 rounded-full', RUN_DOT[run.status])} />
 }

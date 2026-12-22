@@ -39,7 +39,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
   return (
     <article className='grid grid-cols-1 gap-x-10 gap-y-3 border-t border-[var(--border)] pt-12 first:border-t-0 first:pt-0 @min-[760px]/changelog:grid-cols-[132px_minmax(0,1fr)]'>
       <aside className='top-8 flex h-fit flex-col gap-2 @min-[760px]/changelog:sticky'>
-        <span className='text-md text-[var(--text-primary)]'>
+        <span className='text-sm text-[var(--text-primary)]'>
           {DATE_FORMAT.format(new Date(release.publishedAt))}
         </span>
         <div>
@@ -52,7 +52,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
         <div className='flex items-start gap-3'>
           <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
             <h2 className='text-lg leading-tight text-[var(--text-primary)]'>{release.title}</h2>
-            <p className='text-small text-[var(--text-muted)]'>{release.bumpReason}</p>
+            <p className='text-sm text-[var(--text-muted)]'>{release.bumpReason}</p>
           </div>
           {canEdit &&
             (editingBody ? (
@@ -96,7 +96,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
         </div>
 
         {file.error || file.data === null ? (
-          <p role='alert' className='text-small text-[var(--text-error)]'>
+          <p role='alert' className='text-sm text-[var(--text-error)]'>
             {file.error?.message ?? 'File not found'}
           </p>
         ) : file.data ? (
@@ -122,16 +122,16 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
           <ul className='flex flex-col gap-2.5'>
             {release.changes.map((change) => (
               <li key={change.id} className='flex gap-3'>
-                <span className='mt-[9px] size-[5px] shrink-0 rounded-full bg-[var(--text-icon)]' />
+                <span className='mt-2 size-1 shrink-0 rounded-full bg-[var(--text-icon)]' />
                 {change.chatId ? (
                   <Link
                     href={`/workspace/${workspaceId}/chat/${change.chatId}`}
-                    className='min-w-0 flex-1 text-md text-[var(--text-body)] underline-offset-4 hover:underline'
+                    className='min-w-0 flex-1 text-sm text-[var(--text-body)] underline-offset-4 hover:underline'
                   >
                     {change.text}
                   </Link>
                 ) : (
-                  <span className='min-w-0 flex-1 text-md text-[var(--text-body)]'>
+                  <span className='min-w-0 flex-1 text-sm text-[var(--text-body)]'>
                     {change.text}
                   </span>
                 )}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { Chip, toast } from '@sim/emcn'
+import { toast } from '@sim/emcn'
 import { PlayOutline, ShieldCheck } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -9,6 +9,7 @@ import type { WorkflowTestRecord } from '@/lib/api/contracts/workflow-tests'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
 import {
+  ResourceLoadError,
   ResourceNoResults,
   TestsEmptyState,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
@@ -153,10 +154,11 @@ export function Tests({ workspaceId }: TestsProps) {
         onRowClick={(name) => router.push(`/workspace/${workspaceId}/tests/${name}`)}
         emptyState={
           query.error ? (
-            <div role='alert' className='flex flex-col items-center gap-3 p-6'>
-              <p className='text-small text-[var(--text-error)]'>{query.error.message}</p>
-              <Chip onClick={() => query.refetch()}>Retry</Chip>
-            </div>
+            <ResourceLoadError
+              message={query.error.message}
+              isRetrying={query.isFetching}
+              onRetry={() => void query.refetch()}
+            />
           ) : query.data?.length === 0 ? (
             <TestsEmptyState />
           ) : debouncedSearch.trim() && query.data?.length ? (

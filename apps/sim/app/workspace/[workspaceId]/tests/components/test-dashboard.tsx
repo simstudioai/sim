@@ -134,7 +134,7 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
         </div>
 
         {cases.length === 0 ? (
-          <p className='text-small text-[var(--text-muted)]'>No tests yet</p>
+          <p className='text-sm text-[var(--text-muted)]'>No tests yet</p>
         ) : (
           <Table>
             <TableHeader>
@@ -192,7 +192,7 @@ function Freshness({ run, loading }: FreshnessProps) {
     : freshnessLine(run)
   if (!line) return null
   return (
-    <p className='flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-[var(--text-muted)]'>
+    <p className='flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--text-muted)]'>
       {line.lead}
       <span>{line.text}</span>
     </p>
@@ -282,7 +282,8 @@ function WorkflowsSection({ workflows }: WorkflowsSectionProps) {
                   }
                 }}
                 className={cn(
-                  preview && 'cursor-pointer transition-colors hover:bg-[var(--surface-active)]'
+                  preview &&
+                    'cursor-pointer transition-colors hover-hover:bg-[var(--surface-hover)]'
                 )}
               >
                 <TableCell>
