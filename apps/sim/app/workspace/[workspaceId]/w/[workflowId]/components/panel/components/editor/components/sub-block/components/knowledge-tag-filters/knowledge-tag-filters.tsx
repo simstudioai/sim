@@ -219,8 +219,8 @@ export function KnowledgeTagFilters({
 
     return (
       <div className='space-y-1'>
-        <Label className='text-xs text-muted-foreground'>Tag filters</Label>
-        <div className='text-sm text-muted-foreground'>
+        <Label className='text-xs text-[var(--text-muted)]'>Tag filters</Label>
+        <div className='text-sm text-[var(--text-muted)]'>
           {appliedFilters > 0 ? `${appliedFilters} filter(s) applied` : 'No filters'}
         </div>
       </div>
@@ -326,7 +326,7 @@ export function KnowledgeTagFilters({
           disabled={isReadOnly}
           autoComplete='off'
           placeholder={placeholder}
-          className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-foreground'
+          className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
         />
         <div
           ref={(el) => {
@@ -408,7 +408,7 @@ export function KnowledgeTagFilters({
           {isBetween ? (
             <div className='flex items-center gap-2'>
               <div className='flex-1'>{renderValueInput(filter, 'tagValue')}</div>
-              <span className='shrink-0 text-xs text-muted-foreground'>to</span>
+              <span className='shrink-0 text-xs text-[var(--text-muted)]'>to</span>
               <div className='flex-1'>{renderValueInput(filter, 'valueTo')}</div>
             </div>
           ) : (

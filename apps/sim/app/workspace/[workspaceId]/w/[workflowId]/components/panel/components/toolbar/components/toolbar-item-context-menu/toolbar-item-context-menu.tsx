@@ -1,6 +1,6 @@
 'use client'
 
-import { Popover, PopoverAnchor, PopoverContent, PopoverItem } from '@sim/emcn'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@sim/emcn'
 
 interface ToolbarItemContextMenuProps {
   /**
@@ -47,36 +47,46 @@ export function ToolbarItemContextMenu({
   showViewDocumentation = false,
 }: ToolbarItemContextMenuProps) {
   return (
-    <Popover open={isOpen} onOpenChange={(open) => !open && onClose()} size='sm'>
-      <PopoverAnchor
-        style={{
-          position: 'fixed',
-          left: `${position.x}px`,
-          top: `${position.y}px`,
-          width: '1px',
-          height: '1px',
-        }}
-      />
-      <PopoverContent ref={menuRef} align='start' side='bottom' sideOffset={4}>
-        <PopoverItem
-          onClick={() => {
+    <DropdownMenu open={isOpen} onOpenChange={(open) => !open && onClose()} modal={false}>
+      <DropdownMenuTrigger asChild>
+        <div
+          style={{
+            position: 'fixed',
+            left: `${position.x}px`,
+            top: `${position.y}px`,
+            width: '1px',
+            height: '1px',
+            pointerEvents: 'none',
+          }}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        ref={menuRef}
+        align='start'
+        side='bottom'
+        sideOffset={4}
+        width='menu'
+        onCloseAutoFocus={(e) => e.preventDefault()}
+      >
+        <DropdownMenuItem
+          onSelect={() => {
             onAddToCanvas()
             onClose()
           }}
         >
           Add to canvas
-        </PopoverItem>
+        </DropdownMenuItem>
         {showViewDocumentation && onViewDocumentation && (
-          <PopoverItem
-            onClick={() => {
+          <DropdownMenuItem
+            onSelect={() => {
               onViewDocumentation()
               onClose()
             }}
           >
             View documentation
-          </PopoverItem>
+          </DropdownMenuItem>
         )}
-      </PopoverContent>
-    </Popover>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

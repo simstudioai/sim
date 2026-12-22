@@ -34,6 +34,7 @@ vi.mock('@sim/emcn', () => ({
   ExpandableContent: Passthrough,
   Input: Empty,
   Label: Passthrough,
+  Spinner: Empty,
   Tooltip: { Root: Passthrough, Trigger: Passthrough, Content: Empty },
   languages: {},
   highlight: (code: string) => code,

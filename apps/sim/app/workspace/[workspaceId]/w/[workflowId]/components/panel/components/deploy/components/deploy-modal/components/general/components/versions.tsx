@@ -239,7 +239,7 @@ export function Versions({
                 'flex h-[36px] cursor-pointer items-center px-4 transition-colors duration-100',
                 isSelected
                   ? 'bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] hover-hover:bg-[color-mix(in_srgb,var(--accent)_15%,transparent)]'
-                  : 'hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--border)]'
+                  : 'hover-hover:bg-[var(--surface-hover)]'
               )}
               onClick={() => handleRowClick(v.version)}
               onKeyDown={(e) => {
@@ -258,9 +258,9 @@ export function Versions({
                       v.isActive
                         ? 'bg-[var(--indicator-active)]'
                         : isOperationPending
-                          ? 'bg-amber-400'
+                          ? 'bg-[var(--warning)]'
                           : operationStatus === 'failed'
-                            ? 'bg-red-400'
+                            ? 'bg-[var(--text-error)]'
                             : 'bg-[var(--indicator-inactive)]'
                     )}
                     title={

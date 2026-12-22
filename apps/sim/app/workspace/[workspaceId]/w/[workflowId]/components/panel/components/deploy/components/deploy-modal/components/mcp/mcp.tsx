@@ -474,7 +474,7 @@ export function McpDeploy({
 
   if (!isDeployed) {
     return (
-      <div className='flex h-full items-center justify-center text-small text-[var(--text-muted)]'>
+      <div className='flex h-full items-center justify-center text-sm text-[var(--text-muted)]'>
         Deploy your workflow to add it as an MCP tool
       </div>
     )
@@ -505,7 +505,7 @@ export function McpDeploy({
     return (
       <>
         <div className='flex h-full flex-col items-center justify-center gap-3'>
-          <p className='text-small text-[var(--text-muted)]'>
+          <p className='text-sm text-[var(--text-muted)]'>
             {canAdmin
               ? 'Create an MCP server to use your workflows as tools'
               : 'Ask a workspace admin to create an MCP server for your workflows'}
@@ -550,7 +550,7 @@ export function McpDeploy({
       ))}
 
       <div>
-        <Label className='mb-[6.5px] block pl-0.5 text-small'>Tool name</Label>
+        <Label className='mb-[6.5px] block pl-0.5'>Tool name</Label>
         <ChipInput
           value={toolName}
           onChange={(e) => setToolName(e.target.value)}
@@ -560,8 +560,8 @@ export function McpDeploy({
         />
         <p
           className={cn(
-            'mt-[6.5px] text-xs',
-            toolNameError ? 'text-[var(--text-error)]' : 'text-[var(--text-secondary)]'
+            'mt-[6.5px] text-caption',
+            toolNameError ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
           )}
         >
           {toolNameError ?? 'Use lowercase letters, numbers, and underscores only'}
@@ -569,7 +569,7 @@ export function McpDeploy({
       </div>
 
       <div>
-        <Label className='mb-[6.5px] block pl-0.5 text-small'>Description</Label>
+        <Label className='mb-[6.5px] block pl-0.5'>Description</Label>
         <Textarea
           placeholder={
             workflowDescriptionFallback
@@ -584,9 +584,7 @@ export function McpDeploy({
 
       {inputFormat.length > 0 && (
         <div>
-          <Label className='mb-[6.5px] block pl-0.5 text-small'>
-            Parameters ({inputFormat.length})
-          </Label>
+          <Label className='mb-[6.5px] block pl-0.5'>Parameters ({inputFormat.length})</Label>
           <div className='flex flex-col gap-2'>
             {inputFormat.map((field) => (
               <div
@@ -603,7 +601,7 @@ export function McpDeploy({
                 </div>
                 <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                   <div className='flex flex-col gap-1.5'>
-                    <Label className='text-small'>Description</Label>
+                    <Label>Description</Label>
                     <ChipInput
                       value={
                         parameterDescriptions[field.name] ??
@@ -627,7 +625,7 @@ export function McpDeploy({
       )}
 
       <div>
-        <Label className='mb-[6.5px] block pl-0.5 text-small'>Servers</Label>
+        <Label className='mb-[6.5px] block pl-0.5'>Servers</Label>
         <ChipCombobox
           options={serverOptions}
           multiSelect
@@ -642,11 +640,11 @@ export function McpDeploy({
           }
         />
         {!toolName.trim() ? (
-          <p className='mt-[6.5px] text-xs text-[var(--text-secondary)]'>
+          <p className='mt-[6.5px] text-caption text-[var(--text-muted)]'>
             Enter a tool name to select servers
           </p>
         ) : toolNameError ? (
-          <p className='mt-[6.5px] text-xs text-[var(--text-secondary)]'>
+          <p className='mt-[6.5px] text-caption text-[var(--text-muted)]'>
             Fix the tool name to select servers
           </p>
         ) : null}

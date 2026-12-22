@@ -289,7 +289,7 @@ function OutputSelectMenu({
   const folderOption = (node: WorkflowOutputMenuNode): ComboboxOption => ({
     label: 'Outputs',
     value: `folder:${node.blockId}`,
-    suffixElement: <ChevronRight className='size-[12px] text-[var(--text-tertiary)]' />,
+    suffixElement: <ChevronRight className='size-[14px] text-[var(--text-icon)]' />,
     onSelect: () => setMenuPath((currentPath) => [...currentPath, node.blockId]),
     keepOpen: true,
   })

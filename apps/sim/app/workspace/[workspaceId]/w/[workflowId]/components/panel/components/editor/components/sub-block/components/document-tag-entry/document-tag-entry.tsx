@@ -211,8 +211,8 @@ export function DocumentTagEntry({
     const tagCount = tags.filter((t) => t.tagName?.trim()).length
     return (
       <div className='space-y-1'>
-        <Label className='text-xs text-muted-foreground'>Document tags</Label>
-        <div className='text-sm text-muted-foreground'>
+        <Label className='text-xs text-[var(--text-muted)]'>Document tags</Label>
+        <div className='text-sm text-[var(--text-muted)]'>
           {tagCount > 0 ? `${tagCount} tag(s) configured` : 'No tags'}
         </div>
       </div>
@@ -329,7 +329,7 @@ export function DocumentTagEntry({
           disabled={isReadOnly}
           autoComplete='off'
           placeholder={placeholder}
-          className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-foreground'
+          className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
         />
         <div
           ref={(el) => {

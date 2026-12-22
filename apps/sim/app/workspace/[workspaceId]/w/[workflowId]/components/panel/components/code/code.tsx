@@ -7,6 +7,7 @@ import { BLOCK_OPERATIONS, BLOCKS_OPERATIONS } from '@sim/realtime-protocol/cons
 import { slugify } from '@sim/utils/string'
 import { useQueryClient } from '@tanstack/react-query'
 import { CodeEditor } from '@/components/code-editor/code-editor'
+import { LoadingStatus } from '@/components/ui'
 import { DOCS_URL } from '@/lib/help-links'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { subscribeToDraftChanges } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/hooks/use-draft-workflow-state'
@@ -171,13 +172,15 @@ export function Code({ isActive, workflowName }: CodeProps) {
       {/* A failed refresh replaces the code rather than leaving a stale copy that no longer matches the draft. */}
       {error ? (
         <div
-          className='px-3 py-2 text-small text-[var(--text-tertiary)]'
+          className='px-3 py-2 text-caption text-[var(--text-error)]'
           data-testid='workflow-code-error'
         >
           Failed to load code: {error.message}
         </div>
       ) : isPending ? (
-        <div className='px-3 py-2 text-small text-[var(--text-tertiary)]'>Loading code...</div>
+        <div className='flex min-h-0 flex-1'>
+          <LoadingStatus>Loading code…</LoadingStatus>
+        </div>
       ) : (
         <div className='min-h-0 flex-1'>
           <CodeEditor value={text} fileName='workflow.ts' readOnly />

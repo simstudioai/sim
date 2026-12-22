@@ -84,8 +84,8 @@ const STYLES = {
   indent: ROW_STYLES.nested,
   value: 'min-w-0 py-0.5 text-sm text-[var(--text-body)]',
   emptyValue: 'py-0.5 text-sm text-[var(--text-muted)]',
-  matchHighlight: 'bg-yellow-200/60 dark:bg-yellow-500/40',
-  currentMatchHighlight: 'bg-orange-400',
+  matchHighlight: 'bg-[var(--highlight-search)]',
+  currentMatchHighlight: 'bg-[var(--highlight-search-active)]',
 } as const
 
 const EMPTY_MATCH_INDICES: number[] = []

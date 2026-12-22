@@ -5,12 +5,11 @@ import {
   Button,
   Chip,
   ComposerSubmitButton,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Input,
-  Popover,
-  PopoverContent,
-  PopoverItem,
-  PopoverScrollArea,
-  PopoverTrigger,
   Tooltip,
   Trash,
 } from '@sim/emcn'
@@ -252,7 +251,6 @@ export function Chat() {
 
   const [chatMessage, setChatMessage] = useState('')
   const [historyIndex, setHistoryIndex] = useState(-1)
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false)
 
   const inputRef = useRef<HTMLInputElement>(null)
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -911,9 +909,8 @@ export function Chat() {
         </div>
 
         <div className='flex shrink-0 items-center gap-2'>
-          {/* More menu with actions */}
-          <Popover size='sm' open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
-            <PopoverTrigger asChild>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
               <Button
                 aria-label='Chat actions'
                 variant='ghost'
@@ -923,38 +920,29 @@ export function Chat() {
               >
                 <MoreVertical className='size-[14px]' />
               </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              side='bottom'
-              align='end'
-              sideOffset={8}
-              maxHeight={100}
-              style={{ width: '110px', minWidth: '110px' }}
-            >
-              <PopoverScrollArea>
-                <PopoverItem
-                  onClick={() => {
-                    if (activeWorkflowId) exportChatCSV(activeWorkflowId)
-                    setMoreMenuOpen(false)
-                  }}
-                  disabled={workflowMessages.length === 0}
-                >
-                  <Download className='size-[13px]' />
-                  <span>Export</span>
-                </PopoverItem>
-                <PopoverItem
-                  onClick={() => {
-                    if (activeWorkflowId) clearChat(activeWorkflowId)
-                    setMoreMenuOpen(false)
-                  }}
-                  disabled={workflowMessages.length === 0}
-                >
-                  <Trash className='size-[13px]' />
-                  <span>Clear</span>
-                </PopoverItem>
-              </PopoverScrollArea>
-            </PopoverContent>
-          </Popover>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side='bottom' align='end' sideOffset={8} width='menu'>
+              <DropdownMenuItem
+                onSelect={() => {
+                  if (activeWorkflowId) exportChatCSV(activeWorkflowId)
+                }}
+                disabled={workflowMessages.length === 0}
+              >
+                <Download />
+                Export
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant='destructive'
+                onSelect={() => {
+                  if (activeWorkflowId) clearChat(activeWorkflowId)
+                }}
+                disabled={workflowMessages.length === 0}
+              >
+                <Trash />
+                Clear
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           {/* Close button */}
           <Button

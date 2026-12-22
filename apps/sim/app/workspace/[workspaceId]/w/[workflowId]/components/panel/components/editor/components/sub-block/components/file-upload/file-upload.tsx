@@ -967,19 +967,21 @@ export function FileUpload({
       />
 
       {showCloudStorageWarning && (
-        <div className='mb-2 text-xs text-muted-foreground'>
+        <div className='mb-2 text-xs text-[var(--text-muted)]'>
           File uploads require cloud storage. Ask an admin to set up S3 or Azure Blob.
         </div>
       )}
 
       {folderScopeUploadBlocked && !loadingFolderScope && (
-        <div className='mb-2 text-xs text-muted-foreground'>
+        <div className='mb-2 text-xs text-[var(--text-muted)]'>
           Choose one available folder to upload a new file.
         </div>
       )}
 
       {/* Error message */}
-      {uploadError && <div className='mb-2 text-sm text-red-600'>{uploadError}</div>}
+      {uploadError && (
+        <div className='mb-2 text-caption text-[var(--text-error)]'>{uploadError}</div>
+      )}
 
       {unreadableFileWarning && (
         <p className='mb-2 text-caption text-[var(--text-error)]'>{unreadableFileWarning}</p>
@@ -1003,9 +1005,9 @@ export function FileUpload({
                 <Progress
                   value={uploadProgress}
                   className='h-2 w-full'
-                  indicatorClassName='bg-foreground'
+                  indicatorClassName='bg-[var(--text-primary)]'
                 />
-                <div className='mt-1 text-center text-xs text-muted-foreground'>
+                <div className='mt-1 text-center text-xs text-[var(--text-muted)]'>
                   {uploadProgress < 100 ? 'Uploading...' : 'Upload complete!'}
                 </div>
               </div>

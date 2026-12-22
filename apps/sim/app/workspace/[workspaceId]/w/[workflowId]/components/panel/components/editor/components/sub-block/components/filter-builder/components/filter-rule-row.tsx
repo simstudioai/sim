@@ -174,7 +174,7 @@ export function FilterRuleRow({
         disabled={isReadOnly}
         autoComplete='off'
         placeholder='Enter value'
-        className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-foreground'
+        className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
       />
       <div
         ref={overlayRef}

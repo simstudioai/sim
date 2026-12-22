@@ -167,9 +167,7 @@ export function GroupedCheckboxList({
             <div className='flex flex-col gap-6'>
               {Object.entries(groupedOptions).map(([groupName, groupOptions]) => (
                 <div key={groupName}>
-                  <h3 className='mb-3 text-xs tracking-wider text-muted-foreground uppercase'>
-                    {groupName}
-                  </h3>
+                  <h3 className='mb-2 text-caption text-[var(--text-muted)]'>{groupName}</h3>
                   <div className='flex flex-col gap-3'>
                     {groupOptions.map((option) => {
                       const optionIndex = options.findIndex(

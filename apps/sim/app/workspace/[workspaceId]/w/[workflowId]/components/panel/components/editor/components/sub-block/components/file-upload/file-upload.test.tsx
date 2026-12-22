@@ -24,6 +24,7 @@ vi.mock('@sim/emcn', () => ({
     <button {...props} />
   ),
   Combobox: () => null,
+  Spinner: () => null,
 }))
 vi.mock('@sim/emcn/icons', () => emcnIconsMock)
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)

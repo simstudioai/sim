@@ -337,7 +337,7 @@ export function ChatDeploy({
         className='-mx-1 space-y-4 px-1'
       >
         {errors.general && (
-          <div className='flex items-center gap-2 rounded-md border border-[color-mix(in_srgb,var(--text-error)_20%,transparent)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] px-3 py-2 text-small text-[var(--text-error)]'>
+          <div className='flex items-center gap-2 rounded-md bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] p-2 text-sm text-[var(--text-error)]'>
             <TriangleAlert className='size-4 shrink-0' />
             <span>{errors.general}</span>
           </div>
@@ -354,7 +354,7 @@ export function ChatDeploy({
           />
 
           <div>
-            <Label htmlFor='title' className='mb-[6.5px] block pl-0.5 text-small'>
+            <Label htmlFor='title' className='mb-[6.5px] block pl-0.5'>
               Title
             </Label>
             <ChipInput
@@ -371,7 +371,7 @@ export function ChatDeploy({
           </div>
 
           <div>
-            <Label className='mb-[6.5px] block pl-0.5 text-small'>Output</Label>
+            <Label className='mb-[6.5px] block pl-0.5'>Output</Label>
             <OutputSelect
               workflowId={workflowId}
               selectedOutputs={formData.selectedOutputBlocks}
@@ -392,7 +392,7 @@ export function ChatDeploy({
 
           <div className='flex items-center justify-between gap-3'>
             <div className='min-w-0'>
-              <Label className='block pl-0.5 text-small'>Include thinking</Label>
+              <Label className='block pl-0.5'>Include thinking</Label>
             </div>
             <Switch
               checked={formData.includeThinking}
@@ -404,7 +404,7 @@ export function ChatDeploy({
 
           <div className='flex items-center justify-between gap-3'>
             <div className='min-w-0'>
-              <Label className='block pl-0.5 text-small'>Include tool calls</Label>
+              <Label className='block pl-0.5'>Include tool calls</Label>
             </div>
             <Switch
               checked={formData.includeToolCalls}
@@ -430,7 +430,7 @@ export function ChatDeploy({
             error={errors.password || errors.emails}
           />
           <div>
-            <Label htmlFor='welcomeMessage' className='mb-[6.5px] block pl-0.5 text-small'>
+            <Label htmlFor='welcomeMessage' className='mb-[6.5px] block pl-0.5'>
               Welcome message
             </Label>
             <Textarea
@@ -567,7 +567,7 @@ function IdentifierInput({
 
   return (
     <div>
-      <Label htmlFor='chat-url' className='mb-[6.5px] block pl-0.5 text-small'>
+      <Label htmlFor='chat-url' className='mb-[6.5px] block pl-0.5'>
         URL
       </Label>
       <div
@@ -616,7 +616,7 @@ function IdentifierInput({
       </div>
       {error && <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>{error}</p>}
       {isEditingExisting && value && (
-        <p className='mt-[6.5px] truncate text-xs text-[var(--text-secondary)]'>
+        <p className='mt-[6.5px] truncate text-caption text-[var(--text-muted)]'>
           Live at:{' '}
           <a
             href={fullUrl}
@@ -705,7 +705,7 @@ function AuthSelector({
   return (
     <div className='space-y-4'>
       <div>
-        <Label className='mb-[6.5px] block pl-0.5 text-small'>Access control</Label>
+        <Label className='mb-[6.5px] block pl-0.5'>Access control</Label>
         <ChipButtonGroup
           value={authType}
           onValueChange={(val) => onAuthTypeChange(val as AuthType)}
@@ -721,7 +721,7 @@ function AuthSelector({
 
       {authType === 'password' && (
         <div>
-          <Label className='mb-[6.5px] block pl-0.5 text-small'>Password</Label>
+          <Label className='mb-[6.5px] block pl-0.5'>Password</Label>
           <GeneratedPasswordInput
             value={password}
             onChange={handlePasswordChange}
@@ -740,7 +740,7 @@ function AuthSelector({
             </p>
           )}
           {hasExistingPassword && (
-            <p className='mt-[6.5px] text-xs text-[var(--text-secondary)]'>
+            <p className='mt-[6.5px] text-caption text-[var(--text-muted)]'>
               Leave empty to keep the current password
             </p>
           )}
@@ -749,7 +749,7 @@ function AuthSelector({
 
       {(authType === 'email' || authType === 'sso') && (
         <div>
-          <Label className='mb-[6.5px] block pl-0.5 text-small'>
+          <Label className='mb-[6.5px] block pl-0.5'>
             {authType === 'email' ? 'Allowed emails' : 'Allowed SSO emails'}
           </Label>
           <ChipEmailsInput

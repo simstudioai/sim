@@ -5,7 +5,6 @@ import {
   Button,
   cn,
   Code,
-  Input,
   Popover,
   PopoverContent,
   PopoverItem,
@@ -13,8 +12,6 @@ import {
   Tooltip,
 } from '@sim/emcn'
 import {
-  ArrowDown,
-  ArrowUp,
   Check,
   ChevronLeft,
   Clipboard,
@@ -25,6 +22,7 @@ import {
   X,
 } from '@sim/emcn/icons'
 import { AgentStreamThinkingChrome } from '@/components/agent-stream/agent-stream-chrome'
+import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 import {
   OutputContextMenu,
   StructuredOutput,
@@ -481,59 +479,27 @@ export const OutputPanel = React.memo(function OutputPanel({
           </div>
         </div>
 
-        {/* Search Overlay */}
         {isOutputSearchActive && (
           <div
-            className='absolute top-11 right-[8px] z-30 flex h-[34px] items-center gap-1.5 rounded-b-[4px] border border-t-0 border-[var(--border)] bg-[var(--bg)] px-1.5 shadow-xs md:top-[30px]'
+            role='presentation'
+            className='absolute inset-x-0 top-9 md:top-[22px]'
             onClick={(e) => e.stopPropagation()}
             data-toolbar-root
             data-search-active='true'
           >
-            <Input
-              ref={outputSearchInputRef}
-              type='text'
-              value={outputSearchQuery}
-              onChange={(e) => setOutputSearchQuery(e.target.value)}
-              placeholder='Search...'
-              className='mr-0.5 h-[23px] w-[94px] text-caption'
+            <FindBar
+              ariaLabel='Search in output'
+              query={outputSearchQuery}
+              onQueryChange={setOutputSearchQuery}
+              onNext={goToNextMatch}
+              onPrev={goToPreviousMatch}
+              onClose={closeOutputSearch}
+              count={matchCount}
+              currentIndex={currentMatchIndex}
+              truncated={false}
+              isLoading={false}
+              inputRef={outputSearchInputRef}
             />
-            <span
-              className={cn(
-                'w-[58px] text-xs',
-                matchCount > 0 ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
-              )}
-            >
-              {matchCount > 0 ? `${currentMatchIndex + 1}/${matchCount}` : 'No results'}
-            </span>
-            <Button
-              variant='ghost'
-              onClick={goToPreviousMatch}
-              aria-label='Previous match'
-              iconPadding='md'
-              className='-m-1.5'
-              disabled={matchCount === 0}
-            >
-              <ArrowUp className='size-[14px]' />
-            </Button>
-            <Button
-              variant='ghost'
-              onClick={goToNextMatch}
-              aria-label='Next match'
-              iconPadding='md'
-              className='-m-1.5'
-              disabled={matchCount === 0}
-            >
-              <ArrowDown className='size-[14px]' />
-            </Button>
-            <Button
-              variant='ghost'
-              onClick={closeOutputSearch}
-              aria-label='Close search'
-              iconPadding='md'
-              className='-m-1.5'
-            >
-              <X className='size-[14px]' />
-            </Button>
           </div>
         )}
 

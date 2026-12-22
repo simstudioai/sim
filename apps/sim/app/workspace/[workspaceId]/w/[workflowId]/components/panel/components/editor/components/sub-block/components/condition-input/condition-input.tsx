@@ -15,6 +15,7 @@ import { ChevronDown, ChevronsUpDown, ChevronUp, Plus, Trash } from '@sim/emcn/i
 import { createLogger } from '@sim/logger'
 import { isElseConditionTitle } from '@sim/workflow-types/workflow'
 import Editor from 'react-simple-code-editor'
+import { LoadingStatus } from '@/components/ui'
 import {
   isLikelyReferenceSegment,
   splitReferenceSegment,
@@ -526,7 +527,7 @@ export function ConditionInput({
         numbers.push(
           <div
             key={`${blockId}-${lineNumber}-${i}`}
-            className={cn('text-xs leading-[21px] text-muted-foreground', i > 0 && 'invisible')}
+            className={cn('text-xs leading-[21px] text-[var(--text-muted)]', i > 0 && 'invisible')}
           >
             {lineNumber}
           </div>
@@ -879,8 +880,8 @@ export function ConditionInput({
   // Show loading or empty state if not ready or no blocks
   if (!isReady || conditionalBlocks.length === 0) {
     return (
-      <div className='flex min-h-[150px] items-center justify-center text-muted-foreground'>
-        Loading conditions...
+      <div className='flex min-h-[150px]'>
+        <LoadingStatus>Loading conditions…</LoadingStatus>
       </div>
     )
   }
@@ -1063,7 +1064,7 @@ export function ConditionInput({
                   }}
                   placeholder='Describe when this route should be taken...'
                   disabled={disabled || isPreview}
-                  className='min-h-[100px] resize-none rounded-none border-0 px-3 py-2 text-sm [letter-spacing:inherit] text-transparent caret-foreground placeholder:text-muted-foreground/50 focus-visible:ring-0 focus-visible:ring-offset-0'
+                  className='min-h-[100px] resize-none rounded-none border-0 px-3 py-2 text-sm [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:ring-0 focus-visible:ring-offset-0'
                   rows={4}
                   style={{ height: `${getRouterHeight(block.id)}px` }}
                 />

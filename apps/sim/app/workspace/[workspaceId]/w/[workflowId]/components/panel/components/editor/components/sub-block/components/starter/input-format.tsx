@@ -351,7 +351,9 @@ function FieldFormat({
       (newValue) => updateField(field.id, 'name', newValue)
     )
 
-    const inputClassName = cn('[letter-spacing:inherit] text-transparent caret-foreground')
+    const inputClassName = cn(
+      '[letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
+    )
 
     return (
       <>
@@ -493,7 +495,9 @@ function FieldFormat({
       (newValue) => updateField(field.id, 'value', newValue)
     )
 
-    const inputClassName = cn('[letter-spacing:inherit] text-transparent caret-foreground')
+    const inputClassName = cn(
+      '[letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
+    )
 
     const tagDropdown = fieldState.showTags && (
       <TagDropdown
@@ -735,7 +739,7 @@ function FieldFormat({
                         placeholder={descriptionPlaceholder}
                         disabled={isReadOnly}
                         autoComplete='off'
-                        className='allow-scroll w-full overflow-x-auto overflow-y-hidden [letter-spacing:inherit] text-transparent caret-foreground placeholder:text-muted-foreground/50'
+                        className='allow-scroll w-full overflow-x-auto overflow-y-hidden [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]'
                       />
                       <div
                         ref={(el) => {

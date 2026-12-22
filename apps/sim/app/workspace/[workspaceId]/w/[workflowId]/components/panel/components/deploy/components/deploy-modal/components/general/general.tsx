@@ -217,7 +217,7 @@ export function GeneralDeploy({
       <div className='space-y-3'>
         <div>
           <div className='relative mb-[6.5px]'>
-            <Label className='block truncate pl-0.5 text-small'>
+            <Label className='block truncate pl-0.5'>
               {previewMode === 'selected' && selectedVersionInfo
                 ? formatVersionLabel(selectedVersionInfo.version, selectedVersionInfo.name)
                 : 'Live workflow'}
@@ -275,7 +275,7 @@ export function GeneralDeploy({
                 </Tooltip.Root>
               </>
             ) : (
-              <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
+              <div className='flex h-full items-center justify-center text-sm text-[var(--text-muted)]'>
                 Deploy your workflow to see a preview
               </div>
             )}
@@ -283,7 +283,7 @@ export function GeneralDeploy({
         </div>
 
         <div>
-          <Label className='mb-[6.5px] block pl-0.5 text-small'>Versions</Label>
+          <Label className='mb-[6.5px] block pl-0.5'>Versions</Label>
           <Versions
             workflowId={workflowId}
             versions={versions}

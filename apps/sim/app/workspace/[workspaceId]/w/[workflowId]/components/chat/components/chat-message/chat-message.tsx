@@ -74,12 +74,12 @@ export function ChatMessage({ message }: ChatMessageProps) {
           <ChatMessageAttachments
             attachments={message.attachments!}
             align='start'
-            className='mb-[4px]'
+            className='mb-1'
           />
         )}
 
         {formattedContent && !formattedContent.startsWith('Uploaded') && (
-          <div className='rounded-[4px] border border-[var(--border-1)] bg-[var(--surface-5)] px-[8px] py-[6px] transition-all duration-200'>
+          <div className='rounded-md bg-[var(--surface-5)] px-2 py-1.5'>
             <div className='font-sans text-sm leading-[1.25rem] break-words whitespace-pre-wrap text-[var(--text-primary)]'>
               <WordWrap text={formattedContent} />
             </div>
@@ -90,7 +90,7 @@ export function ChatMessage({ message }: ChatMessageProps) {
   }
 
   return (
-    <div className='w-full max-w-full overflow-hidden pl-[2px] opacity-100 transition-opacity duration-200'>
+    <div className='w-full max-w-full overflow-hidden pl-0.5 opacity-100 transition-opacity duration-200'>
       <div className='font-season text-sm leading-[1.25rem] break-words whitespace-pre-wrap text-[var(--text-primary)]'>
         <WordWrap text={formattedContent} />
         {message.isStreaming && <StreamingIndicator />}

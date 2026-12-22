@@ -187,7 +187,7 @@ export function SkillInput({
                         className='flex items-center justify-center text-[var(--text-tertiary)] transition-colors hover-hover:text-[var(--text-primary)]'
                         aria-label='Remove skill'
                       >
-                        <X className='size-[13px]' />
+                        <X className='size-[14px]' />
                       </button>
                     )}
                   </div>

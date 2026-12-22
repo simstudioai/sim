@@ -289,7 +289,7 @@ const renderLabel = (
             <Tooltip.Root>
               <Tooltip.Trigger asChild>
                 <span className='inline-flex'>
-                  <TriangleAlert className='size-3 shrink-0 cursor-pointer text-destructive' />
+                  <TriangleAlert className='size-3 shrink-0 cursor-pointer text-[var(--text-error)]' />
                 </span>
               </Tooltip.Trigger>
               <Tooltip.Content side='top'>
@@ -309,9 +309,9 @@ const renderLabel = (
                 aria-label='Copy value'
               >
                 {copyState.copied ? (
-                  <Check className='size-3 text-green-500' />
+                  <Check className='size-3 text-[var(--text-success)]' />
                 ) : (
-                  <Clipboard className='size-3 text-muted-foreground' />
+                  <Clipboard className='size-3 text-[var(--text-icon)]' />
                 )}
               </button>
             </Tooltip.Trigger>
@@ -358,7 +358,7 @@ const renderLabel = (
                   disabled={wandState.isStreaming}
                   className={cn(
                     'h-5 min-w-[80px] flex-1 text-xs',
-                    wandState.isStreaming && 'text-muted-foreground'
+                    wandState.isStreaming && 'text-[var(--text-muted)]'
                   )}
                   placeholder='Generate with AI...'
                 />

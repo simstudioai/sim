@@ -615,9 +615,8 @@ export function MessagesInput({
                         type='button'
                         disabled={isPreview || disabled}
                         className={cn(
-                          'group -my-1 -ml-1.5 flex items-center gap-1 rounded px-1.5 py-1 text-small leading-none text-[var(--text-primary)] transition-colors hover-hover:bg-[var(--surface-5)] hover-hover:text-[var(--text-secondary)]',
-                          (isPreview || disabled) &&
-                            'cursor-default hover-hover:bg-transparent hover-hover:text-[var(--text-primary)]'
+                          'group -my-1 -ml-1.5 flex items-center gap-1 rounded px-1.5 py-1 text-small leading-none text-[var(--text-primary)] transition-colors hover-hover:bg-[var(--surface-hover)]',
+                          (isPreview || disabled) && 'cursor-default hover-hover:bg-transparent'
                         )}
                         onClick={(e) => e.stopPropagation()}
                         aria-label='Select message role'

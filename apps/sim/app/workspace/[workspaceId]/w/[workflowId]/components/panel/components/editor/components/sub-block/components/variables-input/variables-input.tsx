@@ -11,7 +11,7 @@ import {
   Textarea,
   Tooltip,
 } from '@sim/emcn'
-import { ArrowLeftRight, FileText, Plus, Trash } from '@sim/emcn/icons'
+import { ArrowLeftRight, Plus, Trash } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
@@ -333,12 +333,7 @@ export function VariablesInput({
   }
 
   if (isPreview && (!assignments || assignments.length === 0)) {
-    return (
-      <div className='flex flex-col items-center justify-center rounded-md border border-border/40 bg-muted/20 py-8 text-center'>
-        <FileText className='mb-3 size-10 text-muted-foreground/40' />
-        <p className='text-sm text-foreground'>No variables set</p>
-      </div>
-    )
+    return <p className='text-sm text-[var(--text-muted)]'>No variables set</p>
   }
 
   if (!isPreview && hasNoWorkflowVariables && assignments.length === 0) {
@@ -553,7 +548,7 @@ export function VariablesInput({
                             }
                             disabled={isReadOnly}
                             className={cn(
-                              'min-h-[120px] font-mono text-sm [letter-spacing:inherit] text-transparent caret-foreground placeholder:text-muted-foreground/50',
+                              'min-h-[120px] font-mono text-sm [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]',
                               dragHighlight[assignment.id] && 'ring-2 ring-blue-500 ring-offset-2'
                             )}
                             style={{
@@ -623,7 +618,7 @@ export function VariablesInput({
                             disabled={isReadOnly}
                             autoComplete='off'
                             className={cn(
-                              'allow-scroll w-full overflow-x-auto overflow-y-hidden [letter-spacing:inherit] text-transparent caret-foreground',
+                              'allow-scroll w-full overflow-x-auto overflow-y-hidden [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]',
                               dragHighlight[assignment.id] && 'ring-2 ring-blue-500 ring-offset-2'
                             )}
                             onDrop={(e) => handleDrop(e, assignment.id)}

@@ -264,7 +264,7 @@ function InputMappingField({
             disabled={disabled}
             autoComplete='off'
             className={cn(
-              'allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-foreground'
+              'allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
             )}
             style={{ overflowX: 'auto' }}
           />

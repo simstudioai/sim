@@ -132,10 +132,10 @@ function copilotDraftKey(
 /** Shared chrome for the panel's tab buttons: a border only while active or hovered. */
 function tabButtonClass(isActive: boolean): string {
   return cn(
-    'h-[28px] rounded-md border py-[5px] text-[12.5px]',
+    'h-[28px] rounded-md border py-[5px] text-caption',
     isActive
       ? 'border-[var(--border)]'
-      : 'border-transparent hover-hover:border-[var(--border)] hover-hover:bg-[var(--surface-5)]'
+      : 'border-transparent hover-hover:border-[var(--border)] hover-hover:bg-[var(--surface-hover)]'
   )
 }
 

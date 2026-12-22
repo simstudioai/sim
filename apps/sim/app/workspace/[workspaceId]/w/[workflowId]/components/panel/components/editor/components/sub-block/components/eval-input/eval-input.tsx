@@ -190,7 +190,7 @@ export function EvalInput({
                   onChange={(e) => updateMetric(metric.id, 'name', e.target.value)}
                   placeholder='Accuracy'
                   disabled={isPreview || disabled}
-                  className='[letter-spacing:inherit] text-transparent caret-foreground placeholder:text-muted-foreground/50'
+                  className='[letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]'
                 />
                 <div
                   className={cn(
@@ -239,7 +239,7 @@ export function EvalInput({
                         placeholder='How accurate is the response?'
                         disabled={isPreview || disabled}
                         className={cn(
-                          'min-h-[80px] [letter-spacing:inherit] whitespace-pre-wrap text-transparent caret-foreground'
+                          'min-h-[80px] [letter-spacing:inherit] whitespace-pre-wrap text-transparent caret-[var(--text-primary)]'
                         )}
                         rows={3}
                       />
@@ -302,7 +302,7 @@ export function EvalInput({
                       autoComplete='off'
                       data-form-type='other'
                       name='eval-range-min'
-                      className='[letter-spacing:inherit] text-transparent caret-foreground'
+                      className='[letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
                     />
                     <div className='pointer-events-none absolute inset-0 flex items-center truncate px-2 py-1.5 font-sans text-sm'>
                       {formatDisplayText(String(metric.range?.min ?? ''), {
@@ -323,7 +323,7 @@ export function EvalInput({
                       autoComplete='off'
                       data-form-type='other'
                       name='eval-range-max'
-                      className='[letter-spacing:inherit] text-transparent caret-foreground'
+                      className='[letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
                     />
                     <div className='pointer-events-none absolute inset-0 flex items-center truncate px-2 py-1.5 font-sans text-sm'>
                       {formatDisplayText(String(metric.range?.max ?? ''), {

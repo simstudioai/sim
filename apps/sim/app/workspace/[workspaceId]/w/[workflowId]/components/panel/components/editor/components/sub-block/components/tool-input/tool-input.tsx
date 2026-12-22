@@ -1352,7 +1352,7 @@ export const ToolInput = memo(function ToolInput({
             getManagedMcpConnectorBgColor(server.managedConnectorId) ?? '#6366F1',
             ServerIcon
           ),
-          suffixElement: <ChevronRight className='size-[12px] text-[var(--text-tertiary)]' />,
+          suffixElement: <ChevronRight className='size-[14px] text-[var(--text-icon)]' />,
           onSelect: () => {
             setMcpServerDrilldown(serverId)
           },
@@ -1635,7 +1635,7 @@ export const ToolInput = memo(function ToolInput({
                 'group relative flex flex-col overflow-hidden rounded-sm border border-[var(--border-1)] transition-all duration-200 ease-in-out',
                 draggedIndex === toolIndex ? 'scale-95 opacity-40' : '',
                 dragOverIndex === toolIndex && draggedIndex !== toolIndex && draggedIndex !== null
-                  ? 'translate-y-1 border-t-2 border-t-muted-foreground/40'
+                  ? 'translate-y-1 border-t-2 border-t-[var(--text-icon)]'
                   : '',
                 selectedTools.length > 1 && !isPreview && !disabled && 'active:cursor-grabbing'
               )}
@@ -1779,7 +1779,7 @@ export const ToolInput = memo(function ToolInput({
                           className='flex items-center justify-center text-[var(--text-tertiary)] transition-colors hover-hover:text-[var(--text-primary)]'
                           aria-label='Remove tool'
                         >
-                          <X className='size-[13px]' />
+                          <X className='size-[14px]' />
                         </button>
                       </PopoverTrigger>
                       <PopoverContent
@@ -1817,7 +1817,7 @@ export const ToolInput = memo(function ToolInput({
                       className='flex items-center justify-center text-[var(--text-tertiary)] transition-colors hover-hover:text-[var(--text-primary)]'
                       aria-label='Remove tool'
                     >
-                      <X className='size-[13px]' />
+                      <X className='size-[14px]' />
                     </button>
                   )}
                 </div>
