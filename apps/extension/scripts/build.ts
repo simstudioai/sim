@@ -72,8 +72,8 @@ await build({
     {
       name: 'extension-tailwind',
       setup(builder) {
-        builder.onResolve({ filter: /SeasonSansUprightsVF\.woff2$/ }, () => ({
-          path: resolve(root, '../sim/app/_styles/fonts/season/SeasonSansUprightsVF.woff2'),
+        builder.onResolve({ filter: /\/geist\.woff2$/ }, () => ({
+          path: resolve(root, '../../packages/emcn/src/fonts/geist.woff2'),
         }))
         builder.onLoad({ filter: /shell\.css$/ }, async ({ path }) => {
           const config = await loadPostcssConfig({}, resolve(root, '../sim'))
