@@ -286,14 +286,22 @@ export function InvitationGrantControl({
   )
 }
 
+interface PendingInvitationRemoval {
+  invitationId: string
+  email: string
+  workspaceId?: string
+}
+
 /**
- * Resend and withdraw for one workspace's grant of an invitation, as row menu actions. Withdrawing
- * removes only this workspace, unlike revoking the whole invitation.
+ * Resend and withdraw for one workspace's grant of an invitation, as row actions, plus the confirm
+ * dialog Withdraw opens (render `dialog` once beside the list). Withdrawing removes only this
+ * workspace, unlike revoking the whole invitation.
  */
 export function useWorkspaceInvitationActions(organizationId: string) {
   const resendInvitation = useResendWorkspaceInvitation()
   const withdrawInvitation = useCancelWorkspaceInvitation()
-  return (invitationId: string, workspaceId: string): RowAction[] => [
+  const [pending, setPending] = useState<PendingInvitationRemoval | null>(null)
+  const actions = (invitationId: string, workspaceId: string, email: string): RowAction[] => [
     {
       label: 'Resend invite',
       onSelect: () =>
@@ -304,19 +312,52 @@ export function useWorkspaceInvitationActions(organizationId: string) {
     {
       label: 'Withdraw invite',
       destructive: true,
-      onSelect: () =>
-        withdrawInvitation
-          .mutateAsync({ invitationId, workspaceId, organizationId })
-          .catch((error) => logger.error('Failed to withdraw invitation', { error })),
+      onSelect: () => setPending({ invitationId, workspaceId, email }),
     },
   ]
+  const dialog = (
+    <ChipConfirmModal
+      open={pending !== null}
+      onOpenChange={(open) => {
+        if (!open && !withdrawInvitation.isPending) setPending(null)
+      }}
+      srTitle='Withdraw invite'
+      title='Withdraw invite'
+      text={[
+        'Withdraw the invite for ',
+        { text: pending?.email ?? 'this person', bold: true },
+        ' to this workspace? Their invitation to other workspaces stays.',
+      ]}
+      confirm={{
+        label: 'Withdraw',
+        pending: withdrawInvitation.isPending,
+        pendingLabel: 'Withdrawing...',
+        onClick: () => {
+          if (!pending?.workspaceId) return
+          withdrawInvitation
+            .mutateAsync({
+              invitationId: pending.invitationId,
+              workspaceId: pending.workspaceId,
+              organizationId,
+            })
+            .then(() => setPending(null))
+            .catch((error) => logger.error('Failed to withdraw invitation', { error }))
+        },
+      }}
+    />
+  )
+  return { actions, dialog }
 }
 
-/** Resend and revoke for an organization invitation, as row menu actions. */
+/**
+ * Resend and revoke for an organization invitation, as row actions, plus the confirm dialog Revoke
+ * opens (render `dialog` once beside the list).
+ */
 export function useOrganizationInvitationActions(organizationId: string) {
   const resendInvitation = useResendInvitation()
   const cancelInvitation = useCancelInvitation()
-  return (invitationId: string): RowAction[] => [
+  const [pending, setPending] = useState<PendingInvitationRemoval | null>(null)
+  const actions = (invitationId: string, email: string): RowAction[] => [
     {
       label: 'Resend invite',
       onSelect: () =>
@@ -327,10 +368,35 @@ export function useOrganizationInvitationActions(organizationId: string) {
     {
       label: 'Revoke invite',
       destructive: true,
-      onSelect: () =>
-        cancelInvitation
-          .mutateAsync({ invitationId, orgId: organizationId })
-          .catch((error) => logger.error('Failed to revoke invitation', { error })),
+      onSelect: () => setPending({ invitationId, email }),
     },
   ]
+  const dialog = (
+    <ChipConfirmModal
+      open={pending !== null}
+      onOpenChange={(open) => {
+        if (!open && !cancelInvitation.isPending) setPending(null)
+      }}
+      srTitle='Revoke invite'
+      title='Revoke invite'
+      text={[
+        'Revoke the invite for ',
+        { text: pending?.email ?? 'this person', bold: true },
+        '? The link in their email stops working.',
+      ]}
+      confirm={{
+        label: 'Revoke',
+        pending: cancelInvitation.isPending,
+        pendingLabel: 'Revoking...',
+        onClick: () => {
+          if (!pending) return
+          cancelInvitation
+            .mutateAsync({ invitationId: pending.invitationId, orgId: organizationId })
+            .then(() => setPending(null))
+            .catch((error) => logger.error('Failed to revoke invitation', { error }))
+        },
+      }}
+    />
+  )
+  return { actions, dialog }
 }

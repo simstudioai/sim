@@ -178,6 +178,11 @@ it('does not restore a revoked app when an earlier activity refresh settles late
   const revoke = appRow('com.example.First')?.querySelector<HTMLButtonElement>('button')
   expect(revoke).toBeTruthy()
   await act(async () => revoke?.click())
+  const confirm = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+    (button) => button.textContent === 'Revoke'
+  )
+  expect(confirm).toBeTruthy()
+  await act(async () => confirm?.click())
   expect(appRow('com.example.First')).toBeUndefined()
   expect(appRow('com.example.Second')).toBeDefined()
   await act(async () => stale.resolve(initialPermissions))

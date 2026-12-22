@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { ActivityRow, Avatar, ChipDropdown, Plus, toast } from '@sim/emcn'
+import { ActivityRow, Avatar, ChipConfirmModal, ChipDropdown, Plus, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
@@ -97,6 +97,11 @@ export function Teammates() {
   const resendInvitation = useResendWorkspaceInvitation()
   const cancelInvitation = useCancelWorkspaceInvitation()
   const removeMember = useRemoveWorkspaceMember()
+  const [pendingRemoval, setPendingRemoval] = useState<{
+    kind: 'member' | 'invite'
+    id: string
+    email: string
+  } | null>(null)
   const updatePermissions = useUpdateWorkspacePermissions()
 
   const viewer = permissions?.viewer
@@ -295,9 +300,10 @@ export function Teammates() {
                                 destructive: true,
                                 onSelect: () => {
                                   if (teammate.invitationId) {
-                                    cancelInvitation.mutate({
-                                      invitationId: teammate.invitationId,
-                                      workspaceId,
+                                    setPendingRemoval({
+                                      kind: 'invite',
+                                      id: teammate.invitationId,
+                                      email: teammate.email,
                                     })
                                   }
                                 },
@@ -313,19 +319,11 @@ export function Teammates() {
                                 tooltip: removalLockReason ?? undefined,
                                 onSelect: () => {
                                   if (teammate.userId) {
-                                    removeMember.mutate(
-                                      { userId: teammate.userId, workspaceId },
-                                      {
-                                        onError: (error) => {
-                                          toast.error("Couldn't remove teammate", {
-                                            description: getErrorMessage(
-                                              error,
-                                              'Please try again in a moment.'
-                                            ),
-                                          })
-                                        },
-                                      }
-                                    )
+                                    setPendingRemoval({
+                                      kind: 'member',
+                                      id: teammate.userId,
+                                      email: teammate.email,
+                                    })
                                   }
                                 },
                               },
@@ -340,6 +338,56 @@ export function Teammates() {
           </SettingsList>
         )}
       </SettingsPanel>
+
+      <ChipConfirmModal
+        open={pendingRemoval !== null}
+        onOpenChange={(open) => {
+          if (!open && !removeMember.isPending && !cancelInvitation.isPending) {
+            setPendingRemoval(null)
+          }
+        }}
+        srTitle={pendingRemoval?.kind === 'invite' ? 'Revoke invite' : 'Remove teammate'}
+        title={pendingRemoval?.kind === 'invite' ? 'Revoke invite' : 'Remove teammate'}
+        text={
+          pendingRemoval?.kind === 'invite'
+            ? [
+                'Revoke the invite for ',
+                { text: pendingRemoval.email, bold: true },
+                '? The link in their email stops working.',
+              ]
+            : [
+                'Remove ',
+                { text: pendingRemoval?.email ?? 'this teammate', bold: true },
+                ' from this workspace? They lose access to it.',
+              ]
+        }
+        confirm={{
+          label: pendingRemoval?.kind === 'invite' ? 'Revoke' : 'Remove',
+          pending: removeMember.isPending || cancelInvitation.isPending,
+          pendingLabel: pendingRemoval?.kind === 'invite' ? 'Revoking...' : 'Removing...',
+          onClick: () => {
+            if (!pendingRemoval) return
+            if (pendingRemoval.kind === 'invite') {
+              cancelInvitation.mutate(
+                { invitationId: pendingRemoval.id, workspaceId },
+                { onSuccess: () => setPendingRemoval(null) }
+              )
+              return
+            }
+            removeMember.mutate(
+              { userId: pendingRemoval.id, workspaceId },
+              {
+                onSuccess: () => setPendingRemoval(null),
+                onError: (error) => {
+                  toast.error("Couldn't remove teammate", {
+                    description: getErrorMessage(error, 'Please try again in a moment.'),
+                  })
+                },
+              }
+            )
+          },
+        }}
+      />
 
       {canManage && (
         <InviteModal

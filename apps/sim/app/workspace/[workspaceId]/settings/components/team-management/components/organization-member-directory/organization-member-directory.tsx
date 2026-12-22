@@ -123,7 +123,7 @@ export function OrganizationMemberDirectory({
 
   const renderInviteRow = (invitation: RosterPendingInvitation) => {
     const displayName = invitation.inviteeName ?? invitation.email
-    const managed = canManage ? invitationActions(invitation.id) : []
+    const managed = canManage ? invitationActions.actions(invitation.id, invitation.email) : []
     const actions: RowAction[] = [
       ...managed.filter((action) => action.destructive),
       ...managed.filter((action) => !action.destructive),
@@ -179,6 +179,7 @@ export function OrganizationMemberDirectory({
         </SettingsList>
       )}
       <SettingsListPagination {...pagination} fallback='Could not load more members' />
+      {invitationActions.dialog}
     </>
   )
 }

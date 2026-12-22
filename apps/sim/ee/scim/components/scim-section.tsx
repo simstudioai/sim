@@ -250,51 +250,53 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
         </div>
       </SettingsSection>
 
-      <div className='flex flex-col gap-2'>
-        <SettingsList
-          title='Tokens'
-          empty='No tokens yet.'
-          actions={
-            <>
-              <ChipSelect
-                disabled={issueCredential.isPending}
-                aria-label='Token expiry'
-                align='start'
-                value={credentialExpiry}
-                onChange={(next) => setCredentialExpiry(next as CredentialExpiry)}
-                options={[...CREDENTIAL_EXPIRY_OPTIONS]}
-              />
-              <Chip
-                onClick={handleIssue}
-                disabled={issueCredential.isPending || connection.credentials.length >= 2}
-              >
-                {issueCredential.isPending ? 'Issuing...' : 'Issue token'}
-              </Chip>
-            </>
-          }
-        >
-          {connection.credentials.map((credential) => (
-            <ActivityRow
-              key={credential.id}
-              readOnly
-              density='comfortable'
-              title={`${credential.tokenPrefix}…`}
-              detail={describeCredential(credential)}
-              actions={
+      <SettingsSection label='Tokens'>
+        <div className='flex flex-col gap-2'>
+          <SettingsList
+            title='Access tokens'
+            empty='No tokens yet.'
+            actions={
+              <>
+                <ChipSelect
+                  disabled={issueCredential.isPending}
+                  aria-label='Token expiry'
+                  align='start'
+                  value={credentialExpiry}
+                  onChange={(next) => setCredentialExpiry(next as CredentialExpiry)}
+                  options={[...CREDENTIAL_EXPIRY_OPTIONS]}
+                />
                 <Chip
-                  className={DESTRUCTIVE_HOVER_CLASS}
-                  onClick={() => setPendingRevokeId(credential.id)}
+                  onClick={handleIssue}
+                  disabled={issueCredential.isPending || connection.credentials.length >= 2}
                 >
-                  Revoke
+                  {issueCredential.isPending ? 'Issuing...' : 'Issue token'}
                 </Chip>
-              }
-            />
-          ))}
-        </SettingsList>
-        <p className='text-caption text-[var(--text-muted)]'>
-          Shown once. Keep up to two active tokens for rotation.
-        </p>
-      </div>
+              </>
+            }
+          >
+            {connection.credentials.map((credential) => (
+              <ActivityRow
+                key={credential.id}
+                readOnly
+                density='comfortable'
+                title={`${credential.tokenPrefix}…`}
+                detail={describeCredential(credential)}
+                actions={
+                  <Chip
+                    className={DESTRUCTIVE_HOVER_CLASS}
+                    onClick={() => setPendingRevokeId(credential.id)}
+                  >
+                    Revoke
+                  </Chip>
+                }
+              />
+            ))}
+          </SettingsList>
+          <p className='text-caption text-[var(--text-muted)]'>
+            Shown once. Keep up to two active tokens for rotation.
+          </p>
+        </div>
+      </SettingsSection>
 
       <SettingsSection
         label='Provisioning rules'
@@ -361,15 +363,22 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
         </SettingRow>
       </SettingsSection>
 
-      <ActivityList
-        organizationId={organizationId}
-        active={active}
-        actions={
-          <Chip onClick={handleReconcile} disabled={reconcile.isPending}>
-            {reconcile.isPending ? 'Reconciling...' : 'Reconcile now'}
-          </Chip>
-        }
-      />
+      <SettingsSection label='Activity'>
+        <div className='flex flex-col gap-2'>
+          <p className='text-caption text-[var(--text-muted)]'>
+            Requests from your identity provider, including errors.
+          </p>
+          <ActivityList
+            organizationId={organizationId}
+            active={active}
+            actions={
+              <Chip onClick={handleReconcile} disabled={reconcile.isPending}>
+                {reconcile.isPending ? 'Reconciling...' : 'Reconcile now'}
+              </Chip>
+            }
+          />
+        </div>
+      </SettingsSection>
 
       <ChipModal
         open={active && issuedSecret !== null}
