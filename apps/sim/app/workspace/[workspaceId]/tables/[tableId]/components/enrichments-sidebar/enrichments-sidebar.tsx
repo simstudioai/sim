@@ -73,12 +73,10 @@ function EnrichmentsSidebarBody({
     return (
       <div className='flex h-full flex-col'>
         <SidebarHeader title='Enrichment' onClose={onClose} />
-        <div className='flex flex-1 items-center justify-center px-6 text-center'>
-          <p className='text-sm text-[var(--text-muted)]'>
-            The enrichment "{editGroup.enrichmentId}" is no longer available. Delete this column and
-            add another enrichment.
-          </p>
-        </div>
+        <p className='px-4 pt-3 text-sm text-[var(--text-muted)]'>
+          The enrichment "{editGroup.enrichmentId}" is no longer available. Delete this column and
+          add another enrichment.
+        </p>
       </div>
     )
   }

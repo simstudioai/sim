@@ -130,9 +130,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
             onRetry={() => void invitationsQuery.refetch()}
             variant='inline'
           />
-        ) : invitationsQuery.isPending ? (
-          <SettingsEmptyState variant='inline'>Loading invitations...</SettingsEmptyState>
-        ) : invitations.length === 0 ? (
+        ) : invitationsQuery.isPending ? null : invitations.length === 0 ? (
           <SettingsEmptyState variant='inline'>No pending invitations</SettingsEmptyState>
         ) : (
           invitations.map((inv, index) => {

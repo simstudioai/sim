@@ -557,9 +557,7 @@ export function Editor() {
         </div>
 
         {!currentBlockId || !currentBlock ? (
-          <div className='flex flex-1 items-center justify-center text-small text-[var(--text-placeholder)]'>
-            Select a block to edit
-          </div>
+          <p className='px-2.5 pt-3 text-sm text-[var(--text-muted)]'>Select a block to edit</p>
         ) : isSubflow ? (
           <SubflowEditor
             currentBlock={currentBlock}
@@ -637,9 +635,9 @@ export function Editor() {
                   </>
                 )}
                 {subBlocks.length === 0 && !isWorkflowBlock ? (
-                  <div className='flex h-full items-center justify-center text-center text-small text-[var(--text-placeholder)]'>
+                  <p className='pl-0.5 text-sm text-[var(--text-muted)]'>
                     This block has no settings
-                  </div>
+                  </p>
                 ) : (
                   <div className='flex flex-col'>
                     {regularSubBlocks.map((subBlock, index) => {

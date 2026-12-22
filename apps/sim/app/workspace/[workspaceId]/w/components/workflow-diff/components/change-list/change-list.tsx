@@ -118,9 +118,7 @@ export function ChangeList({
 
   if (!summary.hasChanges) {
     return (
-      <div className='flex h-full items-center justify-center px-6 text-center text-small text-[var(--text-placeholder)]'>
-        These versions are identical
-      </div>
+      <p className='px-4 py-3 text-sm text-[var(--text-muted)]'>These versions are identical</p>
     )
   }
 

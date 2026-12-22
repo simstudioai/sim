@@ -150,11 +150,7 @@ export function Versions({
   }
 
   if (versions.length === 0) {
-    return (
-      <div className='flex h-[120px] items-center justify-center rounded-sm border border-[var(--border)] text-small text-[var(--text-placeholder)]'>
-        No deployments yet
-      </div>
-    )
+    return <p className='pl-0.5 text-sm text-[var(--text-muted)]'>No deployments yet</p>
   }
 
   return (

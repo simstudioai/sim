@@ -82,7 +82,7 @@ export function CollapsedResourceFlyout({
     return (
       <DropdownMenuItem disabled>
         <Spinner />
-        Loading...
+        Loading…
       </DropdownMenuItem>
     )
   }

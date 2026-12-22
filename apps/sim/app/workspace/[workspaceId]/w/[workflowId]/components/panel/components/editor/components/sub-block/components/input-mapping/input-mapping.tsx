@@ -131,13 +131,7 @@ export function InputMapping({
   }, [activeSearchTarget, collapsedFields, subBlockId])
 
   if (!selectedWorkflowId) {
-    return (
-      <div className='flex h-32 items-center justify-center rounded-sm border border-dashed border-[var(--border-1)] bg-[var(--surface-3)] dark:bg-[var(--code-bg)]'>
-        <p className='text-sm text-[var(--text-secondary)]'>
-          Select a workflow to configure inputs
-        </p>
-      </div>
-    )
+    return <p className='text-sm text-[var(--text-muted)]'>Select a workflow to configure inputs</p>
   }
 
   if (isLoading) {

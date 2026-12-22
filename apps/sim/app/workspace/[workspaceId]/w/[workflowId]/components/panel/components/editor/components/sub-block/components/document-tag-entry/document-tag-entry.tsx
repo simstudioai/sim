@@ -220,16 +220,7 @@ export function DocumentTagEntry({
   }
 
   if (!isLoading && tagDefinitions.length === 0 && knowledgeBaseId) {
-    return (
-      <div className='flex h-32 items-center justify-center rounded-sm border border-dashed border-[var(--border-1)] bg-[var(--surface-3)] dark:bg-[var(--code-bg)]'>
-        <div className='text-center'>
-          <p className='text-sm text-[var(--text-secondary)]'>No tags yet</p>
-          <p className='mt-1 text-xs text-[var(--text-muted)]'>
-            Add tags to the knowledge base first
-          </p>
-        </div>
-      </div>
-    )
+    return <p className='text-sm text-[var(--text-muted)]'>No tags in this knowledge base yet</p>
   }
 
   /**

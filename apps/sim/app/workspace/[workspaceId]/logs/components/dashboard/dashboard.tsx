@@ -426,14 +426,7 @@ function DashboardInner({
   }
 
   if (!isWorkflowsPending && allWorkflowList.length === 0) {
-    return (
-      <div className='mt-6 flex flex-1 items-center justify-center'>
-        <div className='text-center text-sm'>
-          <p className='text-[var(--text-primary)]'>No workflows yet</p>
-          <p className='text-[var(--text-muted)]'>Create a workflow to see its runs here</p>
-        </div>
-      </div>
-    )
+    return <p className='mt-6 text-sm text-[var(--text-muted)]'>No workflows yet</p>
   }
 
   return (

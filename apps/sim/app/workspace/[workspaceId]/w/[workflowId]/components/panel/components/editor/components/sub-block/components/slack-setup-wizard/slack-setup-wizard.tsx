@@ -262,7 +262,7 @@ function StepCreate({ manifestJson, canCopy, isLoading }: StepCreateProps) {
           {!canCopy && (
             <p role='status' className='mt-2 text-sm text-[var(--text-secondary)]'>
               {isLoading
-                ? 'Loading the webhook URL...'
+                ? 'Loading the webhook URL…'
                 : 'Failed to load the webhook URL. Reload the workflow and try again.'}
             </p>
           )}

@@ -487,9 +487,7 @@ export function Variables({ readOnly = false }: VariablesProps) {
       {/* Content */}
       <div className='flex flex-1 flex-col overflow-hidden pt-2'>
         {workflowVariables.length === 0 ? (
-          <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
-            {STRINGS.emptyState}
-          </div>
+          <p className='pl-0.5 text-sm text-[var(--text-muted)]'>{STRINGS.emptyState}</p>
         ) : (
           <div className='h-full overflow-x-hidden overflow-y-auto'>
             <div className='w-full max-w-full space-y-2 overflow-hidden'>

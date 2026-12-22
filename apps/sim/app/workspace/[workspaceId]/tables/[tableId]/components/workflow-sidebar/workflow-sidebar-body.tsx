@@ -681,7 +681,7 @@ export function WorkflowSidebarBody({
             dropdownWidth='trigger'
             maxHeight={280}
             disabled={workflowState.isLoading || blockOutputGroups.length === 0}
-            emptyMessage={workflowState.isLoading ? 'Loading workflow...' : 'No outputs found'}
+            emptyMessage={workflowState.isLoading ? 'Loading workflow…' : 'No outputs found'}
             // Combobox ignores `options` when `groups` is set (see combobox.tsx),
             // but the prop is required by the type — pass an empty array.
             options={[]}

@@ -353,7 +353,7 @@ function TimezoneBlockedColumnField({
       : value === null || value === undefined
         ? ''
         : JSON.stringify(value)
-  const displayValue = status === 'loading' ? 'Loading timezone...' : rawValue || 'No value'
+  const displayValue = status === 'loading' ? 'Loading timezone…' : rawValue || 'No value'
 
   return (
     <ChipModalField

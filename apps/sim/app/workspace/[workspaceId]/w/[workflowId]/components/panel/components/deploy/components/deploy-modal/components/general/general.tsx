@@ -262,9 +262,9 @@ export function GeneralDeploy({
                 </Tooltip.Root>
               </>
             ) : (
-              <div className='flex h-full items-center justify-center text-sm text-[var(--text-muted)]'>
+              <p className='p-3 text-sm text-[var(--text-muted)]'>
                 Deploy your workflow to see a preview
-              </div>
+              </p>
             )}
           </div>
         </div>

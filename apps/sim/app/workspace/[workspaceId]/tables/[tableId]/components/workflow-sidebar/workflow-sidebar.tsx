@@ -1,7 +1,8 @@
 'use client'
 
-import { cn, Spinner } from '@sim/emcn'
+import { cn } from '@sim/emcn'
 import dynamic from 'next/dynamic'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import type { ColumnDefinition, WorkflowGroup } from '@/lib/table'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
@@ -62,8 +63,8 @@ const WorkflowSidebarBody = dynamic(
   () => loadWorkflowSidebarBody().then((m) => m.WorkflowSidebarBody),
   {
     loading: () => (
-      <div className='flex h-full items-center justify-center'>
-        <Spinner />
+      <div className='flex h-full'>
+        <LoadingStatus>Loading workflow…</LoadingStatus>
       </div>
     ),
   }

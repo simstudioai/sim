@@ -293,7 +293,7 @@ function SingleFileSelector({
         hasMore={hasMore}
         isLoadingMore={isLoadingMore}
         onLoadMore={onLoadMore}
-        placeholder={isLoading ? 'Loading files...' : 'Select or upload file'}
+        placeholder={isLoading ? 'Loading files…' : 'Select or upload file'}
         disabled={disabled}
         editable={true}
         filterOptions={isEditing}
@@ -1026,7 +1026,7 @@ export function FileUpload({
           hasMore={pickerList.hasNextPage}
           isLoadingMore={pickerList.isFetchingNextPage}
           onLoadMore={pickerList.loadMore}
-          placeholder={loadingWorkspaceFiles ? 'Loading files...' : '+ Add More'}
+          placeholder={loadingWorkspaceFiles ? 'Loading files…' : '+ Add More'}
           disabled={disabled || loadingWorkspaceFiles}
           editable={true}
           filterOptions={true}
@@ -1070,7 +1070,7 @@ export function FileUpload({
           hasMore={pickerList.hasNextPage}
           isLoadingMore={pickerList.isFetchingNextPage}
           onLoadMore={pickerList.loadMore}
-          placeholder={loadingWorkspaceFiles ? 'Loading files...' : 'Select or upload file'}
+          placeholder={loadingWorkspaceFiles ? 'Loading files…' : 'Select or upload file'}
           disabled={disabled || loadingWorkspaceFiles}
           editable={true}
           filterOptions={true}

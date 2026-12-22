@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Badge, Button, ChipModalTabs, cn, DetailsPanel, X } from '@sim/emcn'
 import { formatDuration } from '@sim/utils/formatting'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import type { EnrichmentProviderOutcome, EnrichmentRunDetail } from '@/lib/table'
 import {
   adjustBgForContrast,
@@ -157,13 +158,11 @@ function EnrichmentDetailsContent({
       />
 
       {isLoading ? (
-        <div className='flex h-full items-center justify-center px-4 text-center'>
-          <span className='text-sm text-[var(--text-muted)]'>Loading...</span>
+        <div className='flex h-full'>
+          <LoadingStatus>Loading details…</LoadingStatus>
         </div>
       ) : !detail ? (
-        <div className='flex h-full items-center justify-center px-4 text-center'>
-          <span className='text-sm text-[var(--text-muted)]'>No details for this run</span>
-        </div>
+        <p className='mt-4 text-sm text-[var(--text-muted)]'>No details for this run</p>
       ) : activeTab === 'result' ? (
         <div className='mt-4 min-h-0 flex-1 overflow-y-auto'>
           <div className='flex flex-col gap-2.5 pb-4'>

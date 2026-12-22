@@ -234,7 +234,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
           )}
 
           {inputFormat.length > 0 && (
-            <ChipModalField type='custom' title={`Parameters (${inputFormat.length})`}>
+            <ChipModalField type='custom' title='Parameters'>
               <div className='flex flex-col gap-2'>
                 {inputFormat.map((field) => (
                   <div

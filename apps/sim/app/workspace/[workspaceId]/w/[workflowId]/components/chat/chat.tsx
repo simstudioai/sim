@@ -962,9 +962,7 @@ export function Chat() {
         {/* Messages */}
         <div className='flex-1 overflow-hidden'>
           {workflowMessages.length === 0 ? (
-            <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
-              No messages yet
-            </div>
+            <p className='py-2 pl-0.5 text-sm text-[var(--text-muted)]'>No messages yet</p>
           ) : (
             <div ref={scrollAreaRef} className='h-full overflow-x-hidden overflow-y-auto'>
               <div className='w-full max-w-full space-y-2 overflow-hidden py-2'>

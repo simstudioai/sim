@@ -474,9 +474,9 @@ export function McpDeploy({
 
   if (!isDeployed) {
     return (
-      <div className='flex h-full items-center justify-center text-sm text-[var(--text-muted)]'>
+      <p className='text-sm text-[var(--text-muted)]'>
         Deploy your workflow to add it as an MCP tool
-      </div>
+      </p>
     )
   }
 
@@ -491,17 +491,11 @@ export function McpDeploy({
   if (servers.length === 0) {
     return (
       <>
-        <div className='flex h-full flex-col items-center justify-center gap-3'>
-          <p className='text-sm text-[var(--text-muted)]'>
-            {canAdmin
-              ? 'Create an MCP server to use your workflows as tools'
-              : 'Ask a workspace admin to create an MCP server for your workflows'}
-          </p>
-          {canAdmin && (
-            <Chip variant='primary' onClick={() => setShowCreateModal(true)}>
-              Create MCP server
-            </Chip>
-          )}
+        <div className='flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]'>
+          {canAdmin
+            ? 'Create an MCP server to use your workflows as tools'
+            : 'Ask a workspace admin to create an MCP server for your workflows'}
+          {canAdmin && <Chip onClick={() => setShowCreateModal(true)}>Create MCP server</Chip>}
         </div>
         {canAdmin && (
           <CreateWorkflowMcpServerModal

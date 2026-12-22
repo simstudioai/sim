@@ -39,9 +39,7 @@ function WorkflowsListInner({
       {/* Table body - scrollable */}
       <div className='min-h-0 flex-1 overflow-x-hidden overflow-y-auto'>
         {filteredExecutions.length === 0 ? (
-          <div className='flex items-center justify-center py-8'>
-            <span className='text-sm text-[var(--text-secondary)]'>No workflows found</span>
-          </div>
+          <p className='px-6 py-2.5 text-sm text-[var(--text-muted)]'>No workflows found</p>
         ) : (
           <div>
             {filteredExecutions.map((workflow, idx) => {
