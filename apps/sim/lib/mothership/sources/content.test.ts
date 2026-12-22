@@ -29,7 +29,8 @@ describe('withoutSecrets', () => {
     ['dbPassword=hunter2', 'dbPassword=[REDACTED]'],
     ['secretKey: abc123', 'secretKey: [REDACTED]'],
     ["{ privateKey: 'xyz', next: 1 }", '{ privateKey: [REDACTED], next: 1 }'],
-    ['const accessToken = abc', 'const accessToken = [REDACTED]'],
+    ['const refreshToken = abc', 'const refreshToken = [REDACTED]'],
+    ['-https://user:hunter2@db', '-https://user:[REDACTED]@db'],
     /** Temporary AWS keys, as well as long-term ones. */
     ['key ASIAABCDEFGHIJKLMNOP here', 'key [REDACTED] here'],
   ])('takes the value out of %s', (text, expected) => {
@@ -48,6 +49,9 @@ describe('withoutSecrets', () => {
     'primaryKey: id',
     'monkey: banana',
     'sortKey=name',
+    'if (refreshToken === null) return',
+    'tokens.map(accessToken => accessToken.length)',
+    'if (API_KEY == null) return',
   ])('leaves %s as it is', (text) => {
     expect(withoutSecrets(text)).toBe(text)
   })
@@ -88,10 +92,17 @@ describe('partsOf', () => {
     expect(parts.at(-1)).toMatch(/\[The rest is too long to keep\]$/)
   })
 
-  /** The text was cut though what is left after redaction fits, so it still says so. */
-  it('says a document was cut short when redaction leaves it shorter than the cut', () => {
-    const parts = partsOf(`TOKEN=${'x'.repeat(1_100_000)}`)
-    expect(parts.join('')).toBe('TOKEN=[REDACTED]\n[The rest is too long to keep]')
+  /**
+   * Redaction left the cut text short of the limit, so the cut's last stretch is all that would
+   * have been dropped: a key the cut ran through goes with it, and the document still says it was
+   * cut short.
+   */
+  it('drops a key the cut ran through though redaction left the text short', () => {
+    const before = `TOKEN=${'x'.repeat(200_000)}\n${'a'.repeat(809_973)} `
+    const text = `${before}${token} and more ${'b'.repeat(100_000)}`
+    const kept = partsOf(text).join('')
+    expect(kept).not.toContain('github_pat_')
+    expect(kept).toMatch(/\[The rest is too long to keep\]$/)
   })
 
   /** Read only up to the cut, the first characters of a key there would be kept as text. */

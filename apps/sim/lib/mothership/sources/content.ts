@@ -18,17 +18,20 @@ const SECRETS: ReadonlyArray<[pattern: RegExp, replacement: string]> = [
   [/\b((?:proxy-)?authorization[ \t]*:[ \t]*(?:[a-z]+[ \t]+)?)\S+/gi, `$1${REDACTED}`],
   /** A variable that names its value a secret, as in a pasted `.env` file. */
   [
-    /\b(?=[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|KEY|CREDENTIALS?))([A-Z0-9_]+[ \t]*[=:][ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\S+)/g,
+    /\b(?=[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|KEY|CREDENTIALS?))([A-Z0-9_]+[ \t]*(?:=(?![=>])|:)[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\S+)/g,
     `$1${REDACTED}`,
   ],
   /** The same in a snake_case name, as in a config file: `db_password`, `aws_secret_access_key`. */
   [
-    /\b(?=[a-z0-9]*_)(?=(?:[a-z0-9]+_)*(?:password|passwd|pwd|secret|token|key|credentials?)(?![a-z0-9]))([a-z0-9_]+[ \t]*[=:][ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"',}]+)/gi,
+    /\b(?=[a-z0-9]*_)(?=(?:[a-z0-9]+_)*(?:password|passwd|pwd|secret|token|key|credentials?)(?![a-z0-9]))([a-z0-9_]+[ \t]*(?:=(?![=>])|:)[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"',}]+)/gi,
     `$1${REDACTED}`,
   ],
-  /** The same in a camelCase name, as in code or unquoted config: `dbPassword`, `secretKey`. */
+  /**
+   * The same in a camelCase name, as in code or unquoted config: `dbPassword`, `secretKey`. An
+   * assignment only, so `token === null` and `token => f(token)` read as they are.
+   */
   [
-    /\b(?=(?:[a-z][a-zA-Z0-9]*(?:Password|Passwd|Pwd|Secret|Token|Credentials?|(?:Api|Private|Access|Secret|Signing|Client)Key)|(?:api|private|access|secret|signing|client)Key)(?![a-zA-Z0-9]))([a-z][a-zA-Z0-9]*[ \t]*[=:][ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"',}]+)/g,
+    /\b(?=(?:[a-z][a-zA-Z0-9]*(?:Password|Passwd|Pwd|Secret|Token|Credentials?|(?:Api|Private|Access|Secret|Signing|Client)Key)|(?:api|private|access|secret|signing|client)Key)(?![a-zA-Z0-9]))([a-z][a-zA-Z0-9]*[ \t]*(?:=(?![=>])|:)[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"',}]+)/g,
     `$1${REDACTED}`,
   ],
   /** A quoted key, as in JSON or YAML: `"token": "…"`. */
@@ -37,14 +40,14 @@ const SECRETS: ReadonlyArray<[pattern: RegExp, replacement: string]> = [
     `$1${REDACTED}`,
   ],
   [
-    /\b((?:password|passwd|pwd|api[ _-]?key|access[ _-]?token|client[ _-]?secret)["']?[ \t]*[=:][ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"'&]+)/gi,
+    /\b((?:password|passwd|pwd|api[ _-]?key|access[ _-]?token|client[ _-]?secret)["']?[ \t]*(?:=(?![=>])|:)[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"'&]+)/gi,
     `$1${REDACTED}`,
   ],
   /**
    * The password in an address: `postgres://user:…@host`. It starts only where a run of scheme
    * characters starts, so a long run of them is scanned once, not once from each of its letters.
    */
-  [/(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)[^\s@/]+@/gi, `$1${REDACTED}@`],
+  [/(?<![a-z0-9+.-])([0-9+.-]*[a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)[^\s@/]+@/gi, `$1${REDACTED}@`],
   [/([?&](?:token|key|sig|signature|secret|code)=)[^\s&#]+/gi, `$1${REDACTED}`],
 ]
 
@@ -75,13 +78,13 @@ export function partsOf(text: string): string[] {
  * it got here says so too, though redaction may have left it short of the limit.
  */
 function splitContent(text: string, isCut: boolean): string[] {
+  /**
+   * Past the read's cut, its last stretch is dropped too, where a credential the cut ran through
+   * would be too short now for its pattern.
+   */
   const limit = PART_LENGTH * MAX_PARTS - CUT_NOTE.length
-  const whole =
-    text.length > limit
-      ? truncateAtCodePoint(text, limit, CUT_NOTE)
-      : isCut
-        ? `${text}${CUT_NOTE}`
-        : text
+  const end = isCut ? Math.min(limit, Math.max(0, text.length - CUT_MARGIN)) : limit
+  const whole = text.length > end ? truncateAtCodePoint(text, end, CUT_NOTE) : text
   const parts: string[] = []
   for (let start = 0; start < whole.length;) {
     const window = whole.slice(start, start + PART_LENGTH)
