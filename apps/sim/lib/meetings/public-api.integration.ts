@@ -289,7 +289,8 @@ describe('what each caller reads', () => {
       for (const answer of [await list({ key }), await get({ key }), await transcript({ key })])
         expect(refusal(answer)).toMatchObject({
           status: 404,
-          message: 'Organization not found',
+          message:
+            'Organization not found for this account or key. Sign in with an account that belongs to the organization, or use one of its keys.',
         })
   })
 

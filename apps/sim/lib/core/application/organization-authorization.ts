@@ -37,9 +37,17 @@ import {
   resolvePersonalKeyAccess,
 } from '@/lib/permission-groups/resolve.server'
 
+/**
+ * The caller is not a member of the organization, or it does not exist: one answer for both, so it
+ * never confirms an organization exists, while telling a caller signed in with the wrong account
+ * what to change.
+ */
 export class OrganizationMembershipNotFoundError extends OrchestrationError {
   constructor() {
-    super('not_found', 'Organization not found')
+    super(
+      'not_found',
+      'Organization not found for this account or key. Sign in with an account that belongs to the organization, or use one of its keys.'
+    )
   }
 }
 
