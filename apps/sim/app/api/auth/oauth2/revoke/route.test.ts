@@ -1,4 +1,5 @@
-import { getAllLoggedCalls, getMockLogger, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { getAllLoggedCalls, getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { rateLimiterMock } from '@sim/testing/mocks/rate-limiter.mock'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'

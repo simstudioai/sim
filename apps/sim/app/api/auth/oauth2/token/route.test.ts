@@ -1,4 +1,4 @@
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { createRouteContext, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { getAllLoggedCalls, getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { rateLimiterMock, rateLimiterMockFns } from '@sim/testing/mocks/rate-limiter.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
@@ -65,7 +65,7 @@ describe('OAuth token route', () => {
     const request = tokenRequest('grant_type=authorization_code&code=code')
     request.headers.set('authorization', `Basic ${basic}`)
 
-    const response = await POST(request)
+    const response = await POST(request, createRouteContext({}))
 
     expect(response.status).toBe(401)
     expect(response.headers.get('www-authenticate')).toContain('Basic')
@@ -149,7 +149,7 @@ describe('OAuth token route', () => {
     const request = tokenRequest('grant_type=authorization_code&code=code')
     request.headers.set('authorization', `Basic ${Buffer.from('client:secret').toString('base64')}`)
 
-    const response = await POST(request)
+    const response = await POST(request, createRouteContext({}))
 
     expect(response.status).toBe(400)
     expect(response.headers.has('www-authenticate')).toBe(false)
@@ -272,7 +272,7 @@ describe('OAuth token route', () => {
       rawBody: '{}',
     })
 
-    const response = await POST(request)
+    const response = await POST(request, createRouteContext({}))
 
     expect(response.status).toBe(429)
     expect(response.headers.get('cache-control')).toBe('no-store')
@@ -289,7 +289,7 @@ describe('OAuth token route', () => {
         ? 'grant_type=authorization_code&client_id=sim-cli&code=code'
         : 'grant_type=refresh_token&client_id=sim-cli&refresh_token=sim_ort_current'
 
-    const response = await POST(tokenRequest(body))
+    const response = await POST(tokenRequest(body), createRouteContext({}))
 
     expect(response.status).toBe(500)
     expect(response.headers.get('cache-control')).toBe('no-store')
@@ -386,7 +386,7 @@ describe('OAuth token route', () => {
       const request = tokenRequest(body)
       if (basic) request.headers.set('authorization', basicAuth)
 
-      const response = await POST(request)
+      const response = await POST(request, createRouteContext({}))
 
       expect(response.status).toBe(status)
       await expect(response.json()).resolves.toMatchObject({ error: logged.error })

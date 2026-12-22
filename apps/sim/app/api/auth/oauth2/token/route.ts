@@ -5,6 +5,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import {
   buildDelegatedOAuthRequest,
+  DELEGATED_OAUTH_ERROR_CODES,
   isValidOAuthCodeVerifier,
   logOAuthRefusal,
   missingOAuthParameterResponse,
@@ -41,24 +42,13 @@ const TOKEN_RATE_LIMIT: TokenBucketConfig = {
   refillIntervalMs: 60_000,
 }
 
-/** The OAuth error codes a delegated code exchange can answer with, as the normalizer maps them. */
-const DELEGATED_ERRORS = [
-  'invalid_client',
-  'invalid_grant',
-  'invalid_request',
-  'invalid_scope',
-  'invalid_target',
-  'unauthorized_client',
-  'unsupported_grant_type',
-] as const
-
 /** Reads the OAuth error code of a refused delegated exchange without consuming its body. */
 async function delegatedErrorCode(response: Response): Promise<OAuthRefusalError> {
   try {
     const payload = (await response.clone().json()) as { error?: unknown } | null
-    return DELEGATED_ERRORS.find((code) => code === payload?.error) ?? 'unknown'
+    return DELEGATED_OAUTH_ERROR_CODES.find((code) => code === payload?.error) ?? 'unrecognized'
   } catch {
-    return 'unknown'
+    return 'unrecognized'
   }
 }
 
@@ -154,13 +144,13 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         response,
         parsed.value.credentials.method
       )
-      if (normalized.status >= 500)
+      if (normalized.status >= 500) {
         logOAuthRefusal(logger, {
           grantType,
           error: 'server_error',
           reason: 'code_exchange_failed',
         })
-      else if (normalized.status >= 400) {
+      } else if (normalized.status >= 400) {
         logOAuthRefusal(logger, {
           grantType,
           error: await delegatedErrorCode(normalized),

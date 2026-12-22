@@ -110,7 +110,8 @@ export function isValidOAuthCodeVerifier(value: string): boolean {
   return PKCE_CODE_VERIFIER_PATTERN.test(value)
 }
 
-const DELEGATED_OAUTH_ERROR_CODES = new Set([
+/** The OAuth error codes a delegated code exchange can answer with once normalized. */
+export const DELEGATED_OAUTH_ERROR_CODES = [
   'invalid_client',
   'invalid_grant',
   'invalid_target',
@@ -118,7 +119,7 @@ const DELEGATED_OAUTH_ERROR_CODES = new Set([
   'invalid_scope',
   'unauthorized_client',
   'unsupported_grant_type',
-])
+] as const
 
 /** Normalizes Better Auth 1.6 token errors to RFC 6749 and RFC 7636 semantics. */
 export async function normalizeDelegatedOAuthTokenResponse(
@@ -157,9 +158,7 @@ export async function normalizeDelegatedOAuthTokenResponse(
     typeof delegatedDescription === 'string' &&
     DELEGATED_INVALID_GRANT_DESCRIPTIONS.has(delegatedDescription)
       ? 'invalid_grant'
-      : typeof payload?.error === 'string' && DELEGATED_OAUTH_ERROR_CODES.has(payload.error)
-        ? payload.error
-        : 'invalid_request'
+      : (DELEGATED_OAUTH_ERROR_CODES.find((code) => code === payload?.error) ?? 'invalid_request')
   const errorDescription =
     typeof payload?.error_description === 'string'
       ? truncate(payload.error_description, 512)
@@ -397,7 +396,11 @@ export function unsupportedGrantResponse(grantType: string): NextResponse {
 
 /** The OAuth error codes Sim's token and revocation endpoints answer with. */
 export type OAuthRefusalError =
-  OAuthProtocolErrorCode | 'invalid_request' | 'unsupported_grant_type' | 'server_error' | 'unknown'
+  | OAuthProtocolErrorCode
+  | 'invalid_request'
+  | 'unsupported_grant_type'
+  | 'server_error'
+  | 'unrecognized'
 
 /** Why the token or revocation endpoint refused a request, for operator logs only. */
 type OAuthEndpointRefusalReason =
