@@ -62,7 +62,8 @@ Each grep lists candidates; review every match against the expected ones named b
    `git grep -nE "text-\[1[0-8]px\]" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`.
    Display type above the scale (`text-[40px]` hero headings) is deliberate and out of
    scope.
-   Then the off-scale tokens (should be 0; settings text is `text-sm` or muted `text-caption`):
+   Then the off-scale tokens (should be 0; settings text is `text-sm`, muted `text-caption`,
+   and the 13px row/page description the shared components own):
    `git grep -nE "text-(small|base|md)\b" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`.
    Then hand-rolled shared states (each should be the shared form named in the rule):
    `git grep -nE "Loader|Skeleton|Load more|Previous|justify-between|ChipSwitch|\(\{.*length\}\)|\.\.\.'" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`
@@ -73,7 +74,15 @@ Each grep lists candidates; review every match against the expected ones named b
    label-and-control line is fine.
    And body chips with a fill (`variant='primary'` outside a dialog footer or a form's own
    submit, `variant='destructive'` anywhere in a body): they rest quiet per the rule.
-4. Confirm each page imports `SettingsPanel` and that its registry entry has an
+4. Check the page sits in the frame ("The frame" in the rule: 700px column, each section's
+   rows in one bordered card, 24px apart):
+   `git grep -nE "\-mx-2|max-w-page|w-\[[0-9]{3}px\]|grid-cols-3|rounded-(md|lg|xl) border" -- 'apps/sim/**/settings/**' 'apps/sim/ee/'`
+   — a bleed offset left from the flat layout, a page widening the column, a fixed width or
+   three-column grid that overflows ~658px of card, or a bordered box inside a card (one card
+   per section). Also read each `SettingsSection`'s children: every direct child is one row,
+   so a label, control and hint that belong together are wrapped in one `div`, and a
+   `SettingsList` never sits inside a `SettingsSection`.
+5. Confirm each page imports `SettingsPanel` and that its registry entry has an
    accurate `description` of consistent length with its peers, and no `docsLink`
    unless the page is one the rule's `docsLink` entry names.
    - Editable pages: confirm Save/Discard go through `saveDiscardActions()` and
@@ -81,11 +90,12 @@ Each grep lists candidates; review every match against the expected ones named b
      gates) — flag any hand-rolled Save button, `beforeunload`, or unsaved modal.
      `git grep -n "beforeunload" -- 'apps/sim/**/settings/**' 'apps/sim/ee/' 'apps/sim/components/settings/' ':(exclude,glob)**/*.test.*'`
      should only hit the centralized `use-settings-browser-navigation.ts`.
-5. Fix each finding with the smallest structural change that satisfies the checklist;
+6. Fix each finding with the smallest structural change that satisfies the checklist;
    do not touch handlers, state, queries, or gate returns. A size fix swaps only the
    size class: `text-[12px]` → `text-caption`; `text-small` → `text-sm` for a label,
    value or title, `text-caption` for a muted secondary line; `text-base`/`text-md` → `text-sm`.
-6. **Verify the whole sweep:** the local gate in the root `CLAUDE.md`, plus the
+   A setting's own description belongs in `SettingsRow description`, never a hand-sized line.
+7. **Verify the whole sweep:** the local gate in the root `CLAUDE.md`, plus the
    affected pages' tests. Diff each file against the base and confirm the change is
    purely structural before shipping.
 

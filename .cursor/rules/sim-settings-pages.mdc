@@ -9,7 +9,7 @@ globs: ["apps/sim/app/workspace/*/settings/**","apps/sim/app/o/*/settings/**","a
 
 Workspace and organization `settings/[section]/layout.tsx` own page chrome via
 `SettingsHeaderShell` — a fixed header bar (a left back chip + right-aligned
-action chips), a scroll region, and a centered `max-w-page` content column led
+action chips), a scroll region, and the centered **700px settings column** led
 by a **title + description from navigation metadata**. The chrome stays mounted
 across section navigation. Its routed title and description are available before
 the section body resolves. Each section renders through the **`SettingsPanel`**
@@ -24,8 +24,10 @@ shell (fed through `SettingsPanel`):
 - `<div className='flex h-full flex-col bg-[var(--bg)]'>` shell
 - the header bar — compose `PAGE_HEADER_BAR` (`@/components/page-header-bar`); never rewrite its padding
 - the scroll container (`min-h-0 flex-1 overflow-y-auto px-4 md:px-page-inline [scrollbar-gutter:stable_both-edges]`)
-- the content column (`mx-auto … max-w-page … gap-8 pb-page-block`): the platform page frame, 48px inline padding and 32px between header, search and content blocks
-- a title block, 2px apart (`gap-0.5`): `<h1 className='font-medium text-2xl tracking-[-0.02em] text-[var(--text-primary)]'>` (a detail sub-view with `back` drops to `font-medium text-lg`) + `<p className='text-[var(--text-muted)] text-sm'>`
+- the content column, `SETTINGS_COLUMN_CLASS` from `@/components/settings/settings-frame`
+  (700px, `max-w-175`, 32px under the header bar, 24px between the title block, the search and
+  each section), worn with `SETTINGS_FRAME_ATTRIBUTE` (`data-settings-frame`)
+- a title block, 8px apart (`gap-2`): `<h1 className='font-medium text-2xl tracking-[-0.02em] text-[var(--text-primary)]'>` (24/32; a detail sub-view with `back` drops to `font-medium text-lg`) + `<p className='text-small leading-5 text-[var(--text-muted)]'>` (13px)
 - the page-level search input
 
 ## Canonical page shape
@@ -115,15 +117,50 @@ Adding a new settings page:
    section during the transition, and follow `sim-react-performance.md` recovery rules; never render
    temporary default data that will be replaced after load.
 
+## The frame: a 700px column, sections in bordered cards
+
+Paper's settings design (Platform: Core "Settings / Preferences" and the design system's
+"Settings Section / 700px") is the source. Every settings plane (workspace, organization,
+account, self-host) and the settings secret detail (`CredentialDetailLayout settings`) share it:
+
+- **Column**: 700px. No page widens it; a wide table or chart scrolls horizontally inside its
+  card (`overflow-x-auto`), and a grid drops to two columns or stacks.
+- **Section**: a title (16px medium, body ink, `text-md leading-6`) 12px above a **card**: 1px
+  `--border` line, 12px corners, `--surface-2` fill. Sections stand 24px apart. No count in the
+  title, no divider under it.
+- **Card body of a `SettingsSection`**: 16px top and bottom, 20px sides; **each direct child is
+  one row, 24px from the next**. So a field group (label, control, hint) is ONE child: wrap it
+  in a `div` with its own small gap. Rows have no dividers between them.
+- **Card body of a `SettingsList`**: 8px top and bottom, 12px sides, because each `ActivityRow`
+  carries its own 8px: row text lands 20px in, level with a settings row's label, and the hover
+  fill sits 12px inside the card's edge. The `empty` line is one muted line in the card.
+- **One card per section.** Never draw a border, tinted box or second card inside a section's
+  card, and never nest a `SettingsList` inside a `SettingsSection`: make them siblings.
+- **No bleed offsets.** The old flat layout let rows bleed 8px past the column and pushed
+  headers and text 8px in (`-mx-2`, `px-2`, `pl-2`, `pl-0.5`) to match. In the card, content
+  aligns to the card's inset: never add those offsets.
+- **Flat outside the frame.** The switch is CSS (`in-data-[settings-frame]:`), so a dialog or
+  menu a settings page portals out of the column, a side panel, or any non-settings page using
+  `SettingsSection`/`SettingsList` renders them flat (a muted 14px header 8px above the rows).
+  Never re-derive the card per page: the classes live only in `settings-frame.ts`.
+- **Page-level content** sits on the column, outside any card: the search, `ChipTabs` (the
+  body's first child), a `SettingsEmptyState` / `SettingsQueryErrorState` for the whole page,
+  and `SettingsListPagination` under its list's card.
+- **Structural calls that override Paper**: no trailing chevrons on rows, one muted line for an
+  empty list (no centred illustrated state, no button), no skeletons, no counts.
+
 ## Text-scale tokens (no literal pixel sizes)
 
 Settings pages never use a literal `text-[Npx]` class — always a named token from
 the scale in `sim-styling.md` ("Type, spacing, radii, shadows"). Find stragglers with
 `rg 'text-\[1[0-8]px\]' apps/sim/app/workspace apps/sim/ee`.
 
-Settings text has two sizes: 14px (`text-sm`) for labels, values, row titles and
-body copy, and 12px (`text-caption`, muted) for descriptions, hints and errors
-under a field. Never `text-small`, `text-base` or `text-md` in a settings page.
+Settings text has these sizes: 14px (`text-sm`) for labels, values, row titles and
+body copy; 13px (`text-small leading-[18px]`, muted) for a `SettingsRow` description and the
+page description; 12px (`text-caption`, muted) for hints and errors under a field and a list
+row's detail; 16px medium (`text-md`) only for a section title, which the frame owns. Never
+`text-base` in a settings page, and never restate the section title or row description sizes
+by hand.
 Labels and values take body ink (`--text-primary`); muted ink is for secondary
 lines only. Chips in a page body rest quiet (no `variant`): `primary` is for a
 dialog footer's main action or a form's own submit, and a destructive body chip
@@ -137,7 +174,8 @@ See "Lists: one row pattern" below.
 
 A setting on one line (a `Switch`, a select, a chip or a value beside its title) is a
 **`SettingsRow`** (`…/components/settings-field`): the emcn `Label` title, an optional
-muted `description` under it, an optional `accessory` beside it (an info tooltip), and
+muted 13px `description` 4px under it, the control 24px to the right (a select is 180px,
+`w-45`, as Paper's), an optional `accessory` beside it (an info tooltip), and
 the control on the right. An on/off setting is a `Switch` here, never an On/Off `ChipSwitch`. Never hand-roll the `flex items-center justify-between` row.
 Pair `htmlFor` with the control's `id`:
 
@@ -163,8 +201,8 @@ and `ActivityRow` (`@sim/emcn`). Never hand-roll a row, an arrow, or a per-row m
   e.g. `No API keys yet`), optional `actions` (list-wide actions as quiet `Chip`s on
   the header line, e.g. `Add integration`), optional `status` (a notice in place of the
   rows, such as a `SettingsQueryErrorState`, keeping the title and actions), optional
-  `layout='columns'` for a two-up grid. Its rows' hover reaches 8px past the page column so row text lines up with
-  the page. A list header never carries a `⋯` menu.
+  `layout='columns'` for a two-up grid. On a settings page its rows sit in the section's
+  card (see "The frame"). A list header never carries a `⋯` menu.
 - **A row that opens a record** (a detail page, sheet or modal) is a selectable
   `ActivityRow` (`href`, `onOpen`, or `render` for a guarded link): the whole row is
   the target, with the hover fill and a focus ring. No trailing arrow, no `⋯`, no
@@ -222,10 +260,10 @@ records; settings lists do not use it.
 ## Other shared settings primitives (do not re-roll these)
 
 - **`SettingsSection`** (`…/components/settings-section/settings-section` — this
-  directory has no barrel) — the emcn `Section` header a `SettingsList` uses (a muted
-  14px label, quiet actions on its right), then the body 8px below it; no divider
-  (sections separate by the column's 32px block gap). Also carries `headerAccessory`
-  and `action` slots. Never re-derive the label chrome or draw a `h-px` divider.
+  directory has no barrel) — the section title (the same header a `SettingsList` uses,
+  quiet actions on its right) over the card that holds its rows (see "The frame"); flat
+  outside the frame. Also carries `headerAccessory` and `action` slots. Never re-derive the
+  title, the card, or draw a `h-px` divider.
 - **Loading**: while a page's first read is in flight its body renders nothing (the
   page header stays). A section or list waiting on its own read renders nothing either,
   not even its `SettingsSection` label or `SettingsList` title. No skeletons, no
@@ -249,8 +287,8 @@ records; settings lists do not use it.
   presentation (a control, an icon beside the value, status styling).
 - **`SettingsEmptyState`** (`…/components/settings-empty-state`) — the canonical
   status message for "no results" and loading gates: one muted 14px line on the
-  content edge, never a centered box. An empty list uses its `SettingsList`
-  `empty` line instead.
+  column's edge (outside any card), never a centered box. An empty list uses its
+  `SettingsList` `empty` line instead, which sits in the list's card.
   `variant='fill'` (default) takes the available height; `variant='inline'` is a
   30px line in flow. Never hand-roll its layout.
 - **`SettingsQueryErrorState`** (same module; `error`, `fallback`, `isRetrying`,
