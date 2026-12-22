@@ -30,7 +30,7 @@ import {
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/dropdown/dropdown.module.css'
 import { isWorkflowSearchTargetForField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
-import { selectorPickerSearch } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-list-footer'
+import { selectorPickerSearch } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/picker-search'
 
 /**
  * A choice: a plain string, or a labelled id with an optional mark. A `hidden` option leaves the
@@ -325,6 +325,7 @@ export const Dropdown = memo(function Dropdown({
           error: fetched.fetchError,
           loadMore: fetched.loadMore,
           loadAll: fetched.loadAll,
+          refetch: fetched.refetch,
         },
         listedChoices.length > 0
       )

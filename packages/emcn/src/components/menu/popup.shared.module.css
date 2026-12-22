@@ -47,12 +47,14 @@
   font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }
 
-/* A menu group's one line while its rows load: set as a header is, centered in a row's height, so
- * the panel stands exactly one row tall until its rows arrive. */
+/* What a popup shows until its rows arrive: the one spinner, centered in a row's height, so the
+ * popup stands exactly one row tall. */
 .loading {
-  composes: heading;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
   block-size: var(--size-control);
-  margin-block: 0;
 }
 
 /* A menu item is a default button: its height, inset, gap, radius, type and hover (L125, L295). */

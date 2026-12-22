@@ -392,9 +392,9 @@ export function useConnectorSettingsForm({
     )
 
   const blockedBySync = syncing && (hasChanges || accountChanged)
-  const saveBlockedReason = blockedBySync
-    ? 'Wait for the current sync to finish before saving.'
-    : undefined
+  const saveBlockedReason =
+    searchSetupError ??
+    (blockedBySync ? 'Wait for the current sync to finish before saving.' : undefined)
   const canSave =
     (hasChanges || accountChanged) &&
     (!accessDirty || (accountChanged && accessComplete)) &&
@@ -569,7 +569,7 @@ export function useConnectorSettingsForm({
     credentialsQuery,
     showGitLabPermissions,
     gitlabPermissions,
-    error: error ?? searchSetupError,
+    error,
     dirty: hasChanges || accessDirty,
     saving,
     saveBlockedReason,

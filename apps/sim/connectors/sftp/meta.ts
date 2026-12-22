@@ -75,7 +75,7 @@ export const sftpConnectorMeta: ConnectorMeta = {
       id: 'extensions',
       title: 'File Extensions',
       type: 'short-input',
-      placeholder: 'e.g. txt, md, csv (optional)',
+      placeholder: 'e.g. txt, md, csv',
       required: false,
       description:
         'Comma-separated list of file extensions to sync. Leave blank to use the built-in text formats.',

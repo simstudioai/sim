@@ -7,12 +7,14 @@ import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import { FieldFrame, fieldDescription } from '#emcn/components/field/frame'
 import { Icon } from '#emcn/components/icon/icon'
 import popup from '#emcn/components/menu/popup.shared.module.css'
+import { PopupCommand } from '#emcn/components/menu/popup-status'
 import picker from '#emcn/components/picker/picker.module.css'
 import {
   optionKeys,
   type PickerOption,
   type PickerServerSearch,
   SearchPopup,
+  typedValue,
 } from '#emcn/components/picker/search-popup'
 import { usePickerValue } from '#emcn/components/picker/use-picker-value'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
@@ -21,6 +23,7 @@ import { Tooltip } from '#emcn/components/tooltip/tooltip'
 export interface SearchableSelectProps {
   label: string
   labelHidden?: boolean
+  optional?: boolean
   /** `text` uses the compact toolbar button with a popup wider than its label. */
   presentation: 'field' | 'text'
   options: readonly PickerOption[]
@@ -50,6 +53,7 @@ export interface SearchableSelectProps {
 export function SearchableSelect({
   label,
   labelHidden,
+  optional,
   presentation,
   options,
   defaultValue,
@@ -73,7 +77,11 @@ export function SearchableSelect({
   const actions = useRef<Combobox.Root.Actions>(null)
   const valueEdges = useScrollEdges<HTMLSpanElement>('horizontal')
   const selection = usePickerValue(options, optionKeys.getValue, defaultValue)
-  const items = useMemo(() => Combobox.createItems(options, optionKeys), [options])
+  const typed = typedValue(options, search)
+  const items = useMemo(
+    () => Combobox.createItems(typed ? [...options, typed] : options, optionKeys),
+    [options, typed]
+  )
   const current = value === undefined ? selection.value : value
   const selectedOption = options.find((option) => optionKeys.getValue(option) === current)
   const text =
@@ -137,23 +145,21 @@ export function SearchableSelect({
           searchLabel={searchLabel}
           container={selection.container}
           search={search}
+          typed={typed}
+          hasOptions={options.length > 0}
           detached={presentation === 'text'}
         >
           {createLabel && (
             <>
               <Combobox.Separator className={popup.separator} />
-              <button
-                type='button'
-                className={popup.item}
-                data-type='T043'
-                onClick={() => {
+              <PopupCommand
+                icon='I074'
+                label={createLabel}
+                onSelect={() => {
                   actions.current?.close()
                   onCreate?.()
                 }}
-              >
-                <Icon name='I074' />
-                {createLabel}
-              </button>
+              />
             </>
           )}
         </SearchPopup>
@@ -169,6 +175,7 @@ export function SearchableSelect({
         label={label}
         labelRender={<Combobox.Label />}
         labelHidden={presentation === 'text' || labelHidden}
+        optional={optional}
         error={error}
         hint={hint}
       >

@@ -1,3 +1,7 @@
+/* Holds the tooltip's inline host on the row's line, level with a status that has none. */
+.status {
+  display: flex;
+}
 /* A value with more on hover keeps its place in the row and takes keyboard focus for the same reveal. */
 .explained {
   position: relative;

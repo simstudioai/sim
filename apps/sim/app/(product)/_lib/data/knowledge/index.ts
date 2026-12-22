@@ -33,6 +33,7 @@ export {
   addConnectorParser,
   chunkListParsers,
   chunkSortParams,
+  connectorsPanelParsers,
   documentListParsers,
   documentSortParams,
   knowledgeListPreferenceConfig,
@@ -48,7 +49,11 @@ export {
   useKnowledgeBase,
   useKnowledgeBaseDocuments,
 } from '@/hooks/kb/use-knowledge'
-export { KnowledgeUploadError, useKnowledgeUpload } from '@/hooks/knowledge/use-knowledge-upload'
+export {
+  type FileUploadStatus,
+  KnowledgeUploadError,
+  useKnowledgeUpload,
+} from '@/hooks/knowledge/use-knowledge-upload'
 export {
   type DocumentTagFilter,
   downloadKnowledgeBaseExport,

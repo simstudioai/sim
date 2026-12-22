@@ -30,7 +30,7 @@ export const googleSlidesConnectorMeta: ConnectorMeta = {
       canonicalParamId: 'folderId',
       mode: 'basic',
       multi: true,
-      placeholder: 'Select one or more folders (optional)',
+      placeholder: 'Select one or more folders',
       required: false,
     },
     {

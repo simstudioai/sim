@@ -164,7 +164,8 @@ export function Button({
     defaultTagName: 'button',
     render: element,
     props: {
-      type: element ? undefined : submit ? 'submit' : 'button',
+      // Named for a trigger too: left out, it would clear the trigger's own and submit a form.
+      type: href && !slot?.render ? undefined : submit ? 'submit' : 'button',
       className: styles.button,
       'data-variant': variant,
       'data-size': size,

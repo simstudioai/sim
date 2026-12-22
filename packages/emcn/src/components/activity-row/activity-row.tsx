@@ -21,8 +21,11 @@ interface ActivityRowProps {
   /** Lets the detail take more lines, for a sentence a touch screen has no tooltip to finish. */
   wrapDetail?: boolean
   disabled?: boolean
-  /** `comfortable` for a settings list, where each row is a resource rather than a line of activity. */
-  density?: 'regular' | 'comfortable'
+  /**
+   * `comfortable` for a settings list, where each row is a resource rather than a line of activity;
+   * `compact` for a dialog's list, one line a button tall with the detail at the row's end.
+   */
+  density?: 'compact' | 'regular' | 'comfortable'
 }
 
 /**
@@ -58,7 +61,8 @@ type ActivityTarget =
       render?: never
       readOnly: true
       actions?: ReactNode
-      options?: never
+      /** Its "…", where the rows around it open something and show theirs the same way. */
+      options?: ReactNode
     }
 
 type ActivityMetadata =
@@ -85,7 +89,8 @@ function RenderedRow({ render, rowDensity, children }: RenderedRowProps) {
 
 /**
  * The activity row (docs/platform-brief.md L143, L329): the mark on the title's line, the title over
- * its detail `--gap-item` apart, and trailing text, people or buttons centered against both lines.
+ * its detail `--gap-item` apart, and trailing text, people or buttons centered against both lines. In
+ * a dialog it is one line (`density='compact'`).
  * The org dropdown's overview, Email, Connect's apps and every details page's subject use it.
  */
 export function ActivityRow({

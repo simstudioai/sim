@@ -4,6 +4,7 @@ import { type ComponentProps, Fragment, type RefObject, useEffect, useRef } from
 import { Popover } from '@base-ui/react/popover'
 import { Icon, type IconName } from '@sim/emcn/icon'
 import popup from '@sim/emcn/menu/popup.shared.module.css'
+import { PopupLoading } from '@sim/emcn/menu/popup-status'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { registry } from '@sim/emcn/registry'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
@@ -22,6 +23,8 @@ interface ComposerSuggestionsProps {
   empty: string
   id: string
   items: readonly SuggestionItem[]
+  /** Whether rows are still being read, so none yet is not an empty list. */
+  loading?: boolean
   active: number
   onHighlight: (index: number) => void
   onSelect: (index: number) => void
@@ -45,6 +48,7 @@ export function ComposerSuggestions({
   empty,
   id,
   items,
+  loading,
   active,
   onHighlight,
   onSelect,
@@ -118,11 +122,14 @@ export function ComposerSuggestions({
                   </div>
                 </Fragment>
               ))}
-              {!items.length && (
-                <div role='status' className={styles.empty}>
-                  {empty}
-                </div>
-              )}
+              {!items.length &&
+                (loading ? (
+                  <PopupLoading />
+                ) : (
+                  <div role='status' className={styles.empty}>
+                    {empty}
+                  </div>
+                ))}
             </div>
           </Popover.Popup>
         </Popover.Positioner>

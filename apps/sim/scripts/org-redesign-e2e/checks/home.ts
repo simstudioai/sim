@@ -561,7 +561,7 @@ export async function homeChecks() {
       await page.goto(homeUrl)
       await composer(page).click()
       await composer(page).pressSequentially('@op')
-      const loading = page.getByText('Loading…', { exact: true })
+      const loading = page.getByRole('status').filter({ hasText: /^Loading$/ })
       await expect(loading).toBeVisible()
       const field = composerField(page)
       await expect(field).toBeFocused()

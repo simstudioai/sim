@@ -52,7 +52,7 @@ export function useConnectorAccessField({
     )
   const adminSupported = Boolean(connectorConfig.mirrorsSourceAcls)
   const modes: { mode: ConnectorAccessMode; label: string; allowed: boolean }[] = [
-    { mode: 'workspace', label: 'Workspace', allowed: allowWorkspace },
+    { mode: 'workspace', label: 'Shared with the workspace', allowed: allowWorkspace },
     { mode: 'members', label: 'Member accounts', allowed: membersSupported && allowMembers },
     {
       mode: 'admin',

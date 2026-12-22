@@ -6,8 +6,26 @@
   min-block-size: 0;
   min-inline-size: 0;
 }
+/* A bar's text and its labelled switch take a quiet button's height, inset and gap, so they stand
+ * among the buttons beside them. */
+.summary,
+.option {
+  display: flex;
+  align-items: center;
+  block-size: var(--size-control);
+  gap: var(--gap-icon);
+  padding-inline: var(--padding-control);
+  white-space: nowrap;
+}
+.summary {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.option > label {
+  cursor: pointer;
+}
 .paging {
   display: flex;
   justify-content: flex-end;
-  padding-block: var(--gap-form) var(--padding-page-block);
+  padding-block: var(--gap-icon) var(--padding-page-block);
 }

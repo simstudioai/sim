@@ -6,10 +6,9 @@ import { Icon } from '@sim/emcn/icon'
 import { SearchField } from '@sim/emcn/search-field'
 import { SidePanel, SidePanelNote } from '@sim/emcn/side-panel'
 import { InlineNotice } from '@sim/emcn/status'
-import { PageOverflow } from '@sim/emcn-platform/page-column'
+import { RecordRows } from '@/app/(product)/_components/workspace/record-rows/record-rows'
 import { enrichmentMark } from '@/app/(product)/_components/workspace/tables/column-types/enrichment-marks'
 import { EnrichmentConfig } from '@/app/(product)/_components/workspace/tables/enrichments-panel/enrichment-config'
-import styles from '@/app/(product)/_components/workspace/tables/enrichments-panel/enrichments-panel.module.css'
 import { TABLE_PANEL_WIDTH_KEYS } from '@/app/(product)/_components/workspace/tables/table-route/panel-width'
 import {
   ALL_ENRICHMENTS,
@@ -117,20 +116,18 @@ export function EnrichmentsPanel({
       {enrichments.length === 0 ? (
         <SidePanelNote>{query.trim() ? 'No matching enrichments' : 'No enrichments'}</SidePanelNote>
       ) : (
-        <PageOverflow>
-          <ul className={styles.catalog} aria-label='Enrichments'>
-            {enrichments.map((enrichment) => (
-              <ActivityRow
-                key={enrichment.id}
-                leading={<EnrichmentMark id={enrichment.id} />}
-                title={enrichment.name}
-                detail={enrichment.description}
-                wrapDetail
-                onOpen={() => setSelected(enrichment)}
-              />
-            ))}
-          </ul>
-        </PageOverflow>
+        <RecordRows label='Enrichments' empty='No enrichments available'>
+          {enrichments.map((enrichment) => (
+            <ActivityRow
+              key={enrichment.id}
+              leading={<EnrichmentMark id={enrichment.id} />}
+              title={enrichment.name}
+              detail={enrichment.description}
+              wrapDetail
+              onOpen={() => setSelected(enrichment)}
+            />
+          ))}
+        </RecordRows>
       )}
     </SidePanel>
   )

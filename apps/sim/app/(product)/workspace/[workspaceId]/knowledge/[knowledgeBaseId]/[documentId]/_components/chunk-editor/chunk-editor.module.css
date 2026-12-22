@@ -1,17 +1,10 @@
-/* The chunk reads as a page: a centered reading measure that scrolls, over a fixed status line. */
-.editor {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-block-size: 0;
-  min-inline-size: 0;
-}
+/* The chunk fills the page from edge to edge of its text column, as an open file does, and only it
+ * scrolls. */
 .scroller {
   flex: 1;
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable both-edges;
   cursor: text;
 }
 .page,
@@ -19,10 +12,8 @@
   box-sizing: border-box;
   display: block;
   inline-size: 100%;
-  max-inline-size: var(--size-reading);
   min-block-size: 100%;
-  margin-inline: auto;
-  padding: var(--gap-section) calc(var(--size-control) + var(--gap-item));
+  padding: var(--gap-icon) 0 var(--padding-page-block);
   color: var(--color-text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -40,34 +31,16 @@
 .input::placeholder {
   color: var(--color-text-muted);
 }
+/* Neighboring tokens alternate between the chart series' blues and violets. */
 .token[data-tint="0"] {
-  background: var(--color-accent-hover);
+  background: var(--color-plot-1-soft);
 }
 .token[data-tint="1"] {
-  background: var(--color-success-soft);
+  background: var(--color-plot-3-soft);
 }
 .token[data-tint="2"] {
-  background: var(--color-warning-soft);
+  background: var(--color-plot-2-soft);
 }
 .token[data-tint="3"] {
-  background: var(--color-destructive-hover);
-}
-.footer {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gap-icon) var(--gap-form);
-  min-block-size: calc(var(--size-control) + var(--gap-icon) + var(--gap-item));
-  border-block-start: var(--stroke-border) solid var(--color-subtle);
-}
-.tokenizer {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-form);
-}
-.secondary {
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
+  background: var(--color-plot-4-soft);
 }

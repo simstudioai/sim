@@ -33,7 +33,7 @@ const EMPTY_SCOPES: readonly string[] = []
 /**
  * The page the provider sends the viewer back to, which the return context written before the
  * redirect tells what to do with the new account: a workflow selects it in the block that asked, a
- * knowledge base reopens New connector (or the connector a reconnect restores), and Integrations
+ * knowledge base reopens Add connector (or the connector a reconnect restores), and Integrations
  * shows it. A reauthorize returns to a knowledge connector or, otherwise, to Integrations.
  */
 type OAuthConnectReturn =
@@ -41,7 +41,7 @@ type OAuthConnectReturn =
   | {
       origin: 'kb-connectors'
       knowledgeBaseId: string
-      /** A new connector's source: New connector reopens with it after the round trip. */
+      /** A new connector's source: Add connector reopens with it after the round trip. */
       connectorType?: string
       /** An existing connector, which a reconnect returns to. */
       connectorId?: string

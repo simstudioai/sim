@@ -16,7 +16,7 @@ export const onedriveConnectorMeta: ConnectorMeta = {
       id: 'folderPath',
       title: 'Folder Path',
       type: 'short-input',
-      placeholder: 'e.g. Documents/Reports (optional, default: root)',
+      placeholder: 'e.g. Documents/Reports (default: root)',
       required: false,
     },
     {

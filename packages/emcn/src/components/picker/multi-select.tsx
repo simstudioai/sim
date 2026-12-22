@@ -13,6 +13,7 @@ import {
   type PickerOption,
   type PickerServerSearch,
   SearchPopup,
+  typedValue,
 } from '#emcn/components/picker/search-popup'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
@@ -20,6 +21,7 @@ import { Tooltip } from '#emcn/components/tooltip/tooltip'
 export interface MultiSelectProps {
   label: string
   labelHidden?: boolean
+  optional?: boolean
   presentation: 'field' | 'text'
   options: readonly PickerOption[]
   value: readonly string[]
@@ -41,6 +43,7 @@ export interface MultiSelectProps {
 export function MultiSelect({
   label,
   labelHidden,
+  optional,
   presentation,
   options,
   value,
@@ -59,7 +62,11 @@ export function MultiSelect({
   const id = useId()
   const { trigger, container } = usePopoverContainer()
   const valueEdges = useScrollEdges<HTMLSpanElement>('horizontal')
-  const items = useMemo(() => Combobox.createItems(options, optionKeys), [options])
+  const typed = typedValue(options, search)
+  const items = useMemo(
+    () => Combobox.createItems(typed ? [...options, typed] : options, optionKeys),
+    [options, typed]
+  )
   const [only] = value
   const onlyOption = options.find((option) => optionKeys.getValue(option) === only)
   const summary =
@@ -126,6 +133,8 @@ export function MultiSelect({
           searchLabel={searchLabel}
           container={container}
           search={search}
+          typed={typed}
+          hasOptions={options.length > 0}
           detached={presentation === 'text'}
         />
       )}
@@ -140,6 +149,7 @@ export function MultiSelect({
         label={label}
         labelRender={<Combobox.Label />}
         labelHidden={presentation === 'text' || labelHidden}
+        optional={optional}
         error={error}
         hint={hint}
       >

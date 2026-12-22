@@ -76,25 +76,6 @@ export function Preformatted({ children }: ChildrenProps) {
   )
 }
 
-interface ResourceListProps extends ChildrenProps {
-  /** The list's accessible name, where no heading names it. */
-  label?: string
-}
-
-/**
- * The list element `ActivityRow` rows sit in. It bleeds through `PageOverflow`, so a row's hover
- * fill reaches past the column while its text keeps the column's edge.
- */
-export function ResourceList({ label, children }: ResourceListProps) {
-  return (
-    <PageOverflow>
-      <ul className={styles.list} aria-label={label}>
-        {children}
-      </ul>
-    </PageOverflow>
-  )
-}
-
 interface DetailHeaderContent {
   title: string
   description?: string

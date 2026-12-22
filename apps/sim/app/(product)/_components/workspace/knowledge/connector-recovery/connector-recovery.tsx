@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { InlineNotice } from '@sim/emcn/status'
 import { OAuthConnectModal } from '@/app/(product)/_components/oauth-connect-modal/oauth-connect-modal'
-import styles from '@/app/(product)/_components/workspace/knowledge/connector-recovery/connector-recovery.module.css'
 import {
   CONNECTOR_META_REGISTRY,
   type ConnectorData,
@@ -30,21 +30,18 @@ interface NoticeProps {
 /** A condition that needs someone's attention, with the one action that resolves it. */
 function Notice({ title, detail, action }: NoticeProps) {
   return (
-    <div className={styles.notice} role='status'>
-      <span className={styles.copy}>
-        <span data-type='T043'>{title}</span>
-        {detail && (
-          <span className={styles.detail} data-type='T052'>
-            {detail}
-          </span>
-        )}
-      </span>
-      {action && (
-        <Button variant='outline' size='sm' disabled={action.disabled} onClick={action.onClick}>
-          {action.label}
-        </Button>
-      )}
-    </div>
+    <InlineNotice
+      intent='warning'
+      title={detail ? title : undefined}
+      message={detail ?? title}
+      action={
+        action && (
+          <Button variant='outline' size='sm' disabled={action.disabled} onClick={action.onClick}>
+            {action.label}
+          </Button>
+        )
+      }
+    />
   )
 }
 
@@ -99,8 +96,8 @@ interface ConnectorRecoveryProps {
   connector: ConnectorData
   isSearchIndex: boolean
   canEdit: boolean
-  /** Opens the connector's settings, where an account or credential is replaced. */
-  onOpenSettings: () => void
+  /** Opens the connector's settings, where an account is replaced; absent once they are open. */
+  onOpenSettings?: () => void
 }
 
 /**
@@ -170,7 +167,7 @@ export function ConnectorRecovery({
           }
           action={
             canEdit && needsSettings
-              ? { label: 'Settings', onClick: onOpenSettings }
+              ? onOpenSettings && { label: 'Settings', onClick: onOpenSettings }
               : canReconnect
                 ? {
                     label: 'Reconnect',

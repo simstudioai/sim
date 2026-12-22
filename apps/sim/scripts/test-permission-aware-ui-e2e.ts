@@ -152,9 +152,9 @@ async function capture(page: Page, name: string) {
   if (screenshotDir) await page.screenshot({ path: join(screenshotDir, `${name}.png`) })
 }
 
-/** The connector picker, the knowledge base's New connector dialog. */
+/** The connector picker, the knowledge base's Add connector dialog. */
 function sourcePicker(page: Page) {
-  return page.getByRole('dialog', { name: 'Add source' })
+  return page.getByRole('dialog', { name: 'Add connector' })
 }
 
 /** A source in the picker: set up in place, or, with `requestable`, one the group withholds. */
@@ -193,18 +193,23 @@ async function run() {
           .first()
           .click()
       )
-      const newConnector = page.getByRole('button', { name: 'New connector' })
+      const connectors = page.getByRole('button', { name: 'Connectors', exact: true })
+      /** Add connector sits in the drawer the Connectors button opens. */
+      const addConnector = async () => {
+        await connectors.click()
+        await page.getByRole('button', { name: 'Add connector' }).click()
+      }
 
       await check(`${viewer}: knowledge base uploads`, async () => {
         await visit(page, `/knowledge/${knowledgeBaseId}`)
         await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
-        await expect(newConnector).toBeVisible()
+        await expect(connectors).toBeVisible()
         await expect(page.getByRole('button', { name: 'New documents' })).toHaveCount(offered)
         await capture(page, `${viewer}-knowledge-base`)
       })
 
       await check(`${viewer}: connector choices`, async () => {
-        await newConnector.click()
+        await addConnector()
         await expect(source(page, 'Notion')).toBeVisible()
         await expect(source(page, 'Discord')).toHaveCount(offered)
         await capture(page, `${viewer}-connectors`)
@@ -231,7 +236,9 @@ async function run() {
       await check(`${viewer}: a link to one connector`, async () => {
         await visit(page, `/knowledge/${knowledgeBaseId}?addConnector=discord`)
         await expect(
-          page.getByRole('dialog', { name: viewer === 'open' ? 'Configure Discord' : 'Add source' })
+          page.getByRole('dialog', {
+            name: viewer === 'open' ? 'Configure Discord' : 'Add connector',
+          })
         ).toBeVisible({ timeout: 180_000 })
       })
 
@@ -241,7 +248,7 @@ async function run() {
         await page.getByRole('button', { name: 'New base' }).click()
         const dialog = page.getByRole('dialog', { name: 'New knowledge base' })
         await expect(dialog.getByText('Chunking strategy')).toBeVisible()
-        await expect(dialog.getByText('Upload documents')).toHaveCount(offered)
+        await expect(dialog.getByText('Documents', { exact: true })).toHaveCount(offered)
       })
 
       await check(`${viewer}: model providers on BYOK`, async () => {
@@ -350,7 +357,7 @@ async function run() {
         await check('restricted: an approval while the list is open', async () => {
           await restrict({})
           await openBase()
-          await newConnector.click()
+          await addConnector()
           const listed = sourcePicker(page)
             .getByRole('list', { name: 'Sources' })
             .getByRole('button')
@@ -372,7 +379,7 @@ async function run() {
         await check('restricted: connectors to request when none are allowed', async () => {
           await restrict({ allowedKnowledgeConnectors: [] })
           await openBase()
-          await newConnector.click()
+          await addConnector()
           await expect(source(page, 'Gong', 'Request access')).toBeVisible()
         })
 
@@ -382,7 +389,7 @@ async function run() {
           await page.route(discovery, (route) => route.abort())
           await visit(page, `/knowledge/${knowledgeBaseId}`)
           await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
-          await newConnector.click()
+          await addConnector()
           const retry = sourcePicker(page).getByRole('button', { name: 'Retry' })
           await expect(retry).toBeVisible()
           await page.unroute(discovery)
@@ -401,7 +408,7 @@ async function run() {
             values (${organizationId}, false)
             on conflict (organization_id) do update set allow_requests = false`
           await openBase()
-          await newConnector.click()
+          await addConnector()
           await expect(source(page, 'Discord', 'Requested')).toBeVisible()
           await expect(
             sourcePicker(page).getByRole('button').filter({ hasText: 'Request access' })
@@ -415,15 +422,17 @@ async function run() {
           const { entries } = await openBase()
           assert(entries.length > 0)
           assert(entries.every(({ state }: { state: string }) => state === 'unavailable'))
+          await connectors.click()
+          await expect(page.getByText('No connectors yet')).toBeVisible()
           /** The button is also absent until the answer renders, so give a wrong one time to show. */
           await page.waitForTimeout(3_000)
-          await expect(newConnector).toHaveCount(0)
+          await expect(page.getByRole('button', { name: 'Add connector' })).toHaveCount(0)
         })
 
         await check('restricted: an unavailable connector is not listed', async () => {
           await restrict({ deniedAccessRequests })
           await openBase()
-          await newConnector.click()
+          await addConnector()
           await expect(source(page, 'Notion')).toBeVisible()
           await sourcePicker(page).getByLabel('Search sources').fill('discord')
           await expect(sourcePicker(page).getByText('No matching sources')).toBeVisible()

@@ -102,6 +102,7 @@ export function MessageComposer({
           empty={refs.trigger.prefix === '/' ? 'No skills or MCP servers' : 'No matching resources'}
           grouped={refs.trigger.prefix === '@'}
           items={refs.rows}
+          loading={refs.loading}
           active={refs.active}
           onHighlight={refs.highlight}
           onSelect={refs.selectRow}

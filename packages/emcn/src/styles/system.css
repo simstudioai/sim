@@ -123,6 +123,13 @@
   --color-plot-3: #9b69f1;
   --color-plot-4: #b691f5;
 
+  /* Color — plot, soft: each series as a fill behind text, where runs of it are told apart, such as the
+   * tokenizer's tokens. Derived, so a series and its fill keep one hue in either theme. */
+  --color-plot-1-soft: color-mix(in srgb, var(--color-plot-1) 30%, var(--color-background));
+  --color-plot-2-soft: color-mix(in srgb, var(--color-plot-2) 30%, var(--color-background));
+  --color-plot-3-soft: color-mix(in srgb, var(--color-plot-3) 30%, var(--color-background));
+  --color-plot-4-soft: color-mix(in srgb, var(--color-plot-4) 30%, var(--color-background));
+
   /* Radius. */
   --radius-control: 0.375rem; /* buttons, rows, inputs and menu items; organization and app logos, and any small mark: a checkbox, a code chip (L145) */
   --radius-field: 1.25rem; /* the user input and the switch (L145) */

@@ -22,6 +22,8 @@ function granted(reason: string, entries: readonly string[]): ReasonedAllowlist 
 const CODE_FIRST_VARIANTS: ReasonedAllowlist = {
   'ActivityRow.density=comfortable':
     "Settings' roomier row; a frozen EMCN variant its design owner keeps without a Paper key",
+  'ActivityRow.density=compact':
+    "A dialog's one-line list row; the design owner's decision of 2026-12-22, Paper has no key",
   'ActivityRow.density=regular':
     'The default row density; a frozen EMCN variant its design owner keeps without a Paper key',
   'Avatar.size=inline':
@@ -74,8 +76,8 @@ const UNEXPORTED_VARIANT_OWNERS: ReasonedAllowlist = {
 const LOADING_COPY_OWNERS: ReasonedAllowlist = {
   '../../packages/emcn/src/components/scroll-area/load-more-footer.tsx':
     "The design owner's LoadMoreFooter (b5a30e9744) names a paged list's pending next page",
-  '../../packages/emcn/src/components/menu/menu.tsx':
-    "The design owner's direction (SIM-1580): a menu group whose rows load once it opens, such as Change calendar, shows one muted Loading… line until they arrive",
+  '../../packages/emcn/src/components/menu/popup-status.tsx':
+    "A menu's and a picker's one loading state (SIM-1976) is a spinner; the word is visually hidden, for a screen reader",
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/document-view/document-view.tsx`]:
     "The document editor's save status reports a write, not a pending read",
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/chat-tab/chat-tab.tsx`]:
@@ -104,7 +106,6 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
       `${PRODUCT_ROUTES}_components/workspace/files/share-modal/share-modal.tsx#Allowed emails`,
       `${PRODUCT_ROUTES}_components/workspace/files/share-modal/share-modal.tsx#Password`,
       `${PRODUCT_ROUTES}_components/connector-setup-fields/connector-setup-fields.tsx#{members ? 'Account for browsing' : form.canConnectOAuth ? 'Account' : (form.savedCredentialConfig?.label ?? 'Service account')}`,
-      `${PRODUCT_ROUTES}_components/workspace/knowledge/add-documents-modal/add-documents-modal.tsx#Documents`,
       `${PRODUCT_ROUTES}_components/connector-settings-fields/connector-settings-fields.tsx#{form.isSearchIndex ? form.requiresServiceAccount ? 'Service account' : 'Account' : 'Indexing account'}`,
       `${PRODUCT_ROUTES}_components/sync-frequency-field/sync-frequency-field.tsx#Sync frequency`,
       `${PRODUCT_ROUTES}_components/connector-selector-field/connector-selector-field.tsx#{label}`,
@@ -119,7 +120,6 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
       `${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.tsx#Chunking strategy`,
       `${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.tsx#Custom separators`,
       `${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.tsx#Overlap (tokens)`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.tsx#Upload documents`,
       `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-info-modal.tsx#Access`,
       `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-tab.tsx#Endpoint`,
       `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-tab.tsx#Status endpoint`,

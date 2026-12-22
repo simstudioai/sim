@@ -45,7 +45,7 @@ export const s3ConnectorMeta: ConnectorMeta = {
       id: 'endpoint',
       title: 'Custom Endpoint',
       type: 'short-input',
-      placeholder: 'https://accountid.r2.cloudflarestorage.com (optional — leave empty for AWS S3)',
+      placeholder: 'https://accountid.r2.cloudflarestorage.com (leave empty for AWS S3)',
       required: false,
       description:
         'S3-compatible endpoint for Cloudflare R2, MinIO, etc. Leave empty for AWS S3. Uses path-style addressing. Plain http:// is only allowed for localhost.',
@@ -55,7 +55,7 @@ export const s3ConnectorMeta: ConnectorMeta = {
       id: 'prefix',
       title: 'Prefix',
       type: 'short-input',
-      placeholder: 'e.g. docs/ (optional)',
+      placeholder: 'e.g. docs/',
       required: false,
       description: 'Only sync objects whose key starts with this prefix',
     },
@@ -63,7 +63,7 @@ export const s3ConnectorMeta: ConnectorMeta = {
       id: 'extensions',
       title: 'File Extensions',
       type: 'short-input',
-      placeholder: 'e.g. txt, md, csv (optional)',
+      placeholder: 'e.g. txt, md, csv',
       required: false,
       description:
         'Comma-separated list of file extensions to sync. Leave blank to use the built-in text formats.',

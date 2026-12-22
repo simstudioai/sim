@@ -130,14 +130,10 @@ export function TextAreaField({
 }
 
 interface SelectFieldProps<Value extends string = string> extends FieldProps {
-  options: ReadonlyArray<{
-    value: Value
-    label: string
-    disabled?: boolean
-    disabledReason?: string
-  }>
+  options: ComponentProps<typeof Select<Value>>['options']
   disabledReason?: string
-  value?: Value
+  /** Controlled selection, where `null` holds nothing and shows the placeholder. */
+  value?: Value | null
   onValueChange?: (value: Value) => void
   /** Shown in secondary ink until something is chosen, such as "Select Notion account". */
   placeholder?: string

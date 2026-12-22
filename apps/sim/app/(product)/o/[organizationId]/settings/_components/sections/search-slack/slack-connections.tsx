@@ -88,7 +88,7 @@ export function SlackConnections({ connections, renderSetup }: SlackConnectionsP
                         {
                           id: 'toggle',
                           label: bot.enabled ? 'Disable' : 'Enable',
-                          icon: bot.enabled ? ('eye-off' as const) : ('eye' as const),
+                          icon: bot.enabled ? ('disable' as const) : ('enable' as const),
                           disabled: busy || (!bot.enabled && bot.needsValidation),
                           onSelect: () => connections.toggle(bot),
                         },

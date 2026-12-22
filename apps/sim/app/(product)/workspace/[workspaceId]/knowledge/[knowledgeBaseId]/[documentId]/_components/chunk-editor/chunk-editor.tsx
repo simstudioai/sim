@@ -2,9 +2,7 @@
 
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
-import { Switch } from '@sim/emcn/switch'
 import { toast } from '@/lib/toast/sink'
-import { useNotificationTrayClearance } from '@/app/(product)/_components/notification-tray/tray-clearance'
 import {
   type ChunkData,
   type DocumentData,
@@ -14,6 +12,7 @@ import {
   useUpdateChunk,
 } from '@/app/(product)/_lib/data/knowledge'
 import type * as Tokens from '@/app/(product)/_lib/data/knowledge/tokens'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 import styles from '@/app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/chunk-editor/chunk-editor.module.css'
 
@@ -46,12 +45,16 @@ interface ChunkEditorProps {
   onSaveStatusChange: (status: ChunkSaveStatus) => void
   /** Filled with this editor's save, for the page's Save button and Cmd+S. */
   saveRef: RefObject<(() => Promise<void>) | null>
+  /** Shows the content token by token, each colored in turn, in place of the text to edit. */
+  tokenizer: boolean
+  /** Told how many tokens the content holds, or which one the pointer is on, for the page's bar. */
+  onTokenSummaryChange: (summary: string | null) => void
   onCreated?: (chunkId: string) => void
 }
 
 /**
  * A chunk's content, edited in place. Edits save themselves 1.5 seconds after typing stops; a new
- * chunk is created on demand. The token count is exact, and Tokenizer colors each token in turn.
+ * chunk is created on demand. The token count is exact.
  * Returning to the tab re-reads the chunk, so an untouched draft takes someone else's change.
  */
 export function ChunkEditor({
@@ -64,14 +67,14 @@ export function ChunkEditor({
   onDirtyChange,
   onSaveStatusChange,
   saveRef,
+  tokenizer,
+  onTokenSummaryChange,
   onCreated,
 }: ChunkEditorProps) {
   const textarea = useRef<HTMLTextAreaElement>(null)
   const scroller = useRef<HTMLDivElement | null>(null)
-  /** The footer sits on the window's bottom edge, so the notification tray rises above its count. */
-  const footer = useRef<HTMLDivElement | null>(null)
-  useNotificationTrayClearance(footer)
   const scrollEdges = useScrollEdges<HTMLDivElement>('vertical', { viewport: scroller })
+  /** Where the reader is, kept for the view that replaces this one as the tokenizer turns. */
   const preservedScroll = useRef(0)
   const updateChunk = useUpdateChunk()
   const createChunk = useCreateChunk()
@@ -80,7 +83,6 @@ export function ChunkEditor({
   const initial = chunk?.content ?? ''
   const [content, setContent] = useState(creating ? '' : initial)
   const [savedContent, setSavedContent] = useState(initial)
-  const [tokenizer, setTokenizer] = useState(false)
   const [hoveredToken, setHoveredToken] = useState<number | null>(null)
   /** The tokenizer's encoding tables are megabytes, so they load once there is text to count. */
   const [tokenLib, setTokenLib] = useState<typeof Tokens | null>(null)
@@ -206,74 +208,61 @@ export function ChunkEditor({
   const tokenCount = content
     ? tokenLib && (tokenizer ? tokens.length : tokenLib.getAccurateTokenCount(content))
     : 0
+  const tokenSummary =
+    tokenCount === null
+      ? null
+      : tokenizer && hoveredToken !== null
+        ? `Token ${(hoveredToken + 1).toLocaleString(LOCALE)} of ${tokenCount.toLocaleString(LOCALE)}`
+        : maxChunkSize === undefined
+          ? plural(tokenCount, 'token')
+          : `${tokenCount.toLocaleString(LOCALE)} of ${maxChunkSize.toLocaleString(LOCALE)} tokens`
+  useEffect(() => {
+    onTokenSummaryChange(tokenSummary)
+  }, [tokenSummary, onTokenSummaryChange])
 
   return (
-    <div className={styles.editor}>
-      <div ref={scrollEdges} className={styles.scroller}>
-        {tokenizer ? (
-          <div className={styles.page} data-type='T043'>
-            {tokens.map((token, index) => (
-              <span
-                key={index}
-                className={styles.token}
-                data-tint={index % TOKEN_TINTS}
-                onMouseEnter={() => setHoveredToken(index)}
-                onMouseLeave={() => setHoveredToken(null)}
-              >
-                {token}
-              </span>
-            ))}
-          </div>
-        ) : (
-          <textarea
-            ref={textarea}
-            className={styles.input}
-            data-type='T043'
-            aria-label='Chunk content'
-            value={content}
-            onChange={(event) => setContent(event.target.value)}
-            placeholder={
-              creating
-                ? 'Enter the content for this chunk…'
-                : canEdit
-                  ? 'Enter chunk content…'
-                  : connectorDocument
-                    ? 'This chunk is synced from a connector and cannot be edited'
-                    : 'Read-only view'
-            }
-            readOnly={!canEdit}
-            spellCheck={false}
-          />
-        )}
-      </div>
-      <div ref={footer} className={styles.footer}>
-        <span className={styles.tokenizer}>
-          <span className={styles.secondary} data-type='T052' aria-hidden='true'>
-            Tokenizer
-          </span>
-          <Switch
-            label='Tokenizer'
-            checked={tokenizer}
-            onCheckedChange={(next) => {
-              preservedScroll.current = scroller.current?.scrollTop ?? 0
-              setTokenizer(next)
-            }}
-          />
-          {tokenizer && hoveredToken !== null && (
-            <span className={styles.secondary} data-type='T052'>
-              Token #{hoveredToken + 1}
+    <div
+      ref={scrollEdges}
+      className={styles.scroller}
+      onScroll={(event) => {
+        preservedScroll.current = event.currentTarget.scrollTop
+      }}
+    >
+      {tokenizer ? (
+        <div className={styles.page} data-type='T043'>
+          {tokens.map((token, index) => (
+            <span
+              key={index}
+              className={styles.token}
+              data-tint={index % TOKEN_TINTS}
+              onMouseEnter={() => setHoveredToken(index)}
+              onMouseLeave={() => setHoveredToken(null)}
+            >
+              {token}
             </span>
-          )}
-        </span>
-        <span className={styles.secondary} data-type='T052'>
-          {tokenCount !== null && (
-            <>
-              {tokenCount.toLocaleString(LOCALE)}
-              {maxChunkSize !== undefined && `/${maxChunkSize.toLocaleString(LOCALE)}`} tokens
-            </>
-          )}
-        </span>
-      </div>
+          ))}
+        </div>
+      ) : (
+        <textarea
+          ref={textarea}
+          className={styles.input}
+          data-type='T043'
+          aria-label='Chunk content'
+          value={content}
+          onChange={(event) => setContent(event.target.value)}
+          placeholder={
+            creating
+              ? 'Enter the content for this chunk…'
+              : canEdit
+                ? 'Enter chunk content…'
+                : connectorDocument
+                  ? 'This chunk is synced from a connector and cannot be edited'
+                  : 'Read-only view'
+          }
+          readOnly={!canEdit}
+          spellCheck={false}
+        />
+      )}
     </div>
   )
 }

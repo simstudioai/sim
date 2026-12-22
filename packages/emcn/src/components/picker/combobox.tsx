@@ -30,6 +30,7 @@ export function Combobox({
   variant = 'field',
   label,
   labelHidden,
+  optional,
   options,
   value,
   onValueChange,
@@ -54,6 +55,7 @@ export function Combobox({
       <MultiSelect
         label={label}
         labelHidden={labelHidden}
+        optional={optional}
         presentation={variant}
         options={options}
         value={value}
@@ -74,6 +76,7 @@ export function Combobox({
     <SearchableSelect
       label={label}
       labelHidden={labelHidden}
+      optional={optional}
       presentation={variant}
       options={options}
       defaultValue={defaultValue}

@@ -1,17 +1,16 @@
 'use client'
 
-import { Checkbox } from '@sim/emcn/checkbox'
+import { Combobox } from '@sim/emcn/combobox'
 import { SelectField } from '@sim/emcn/field'
-import { DetailsField } from '@sim/emcn/field/details-field'
 import { FailureNotice } from '@sim/emcn/status'
 import {
   ConnectorAccessField,
   ContentCredentialField,
   type CredentialPickerAction,
+  credentialActionOptions,
 } from '@/app/(product)/_components/connector-access-field/connector-access-field'
 import { ConnectorApiKeyField } from '@/app/(product)/_components/connector-api-key-field/connector-api-key-field'
 import { ConnectorFields } from '@/app/(product)/_components/connector-fields/connector-fields'
-import styles from '@/app/(product)/_components/connector-setup-fields/connector-setup-fields.module.css'
 import { GitHubConnectionField } from '@/app/(product)/_components/github-connection-field/github-connection-field'
 import {
   GitLabPermissionUploads,
@@ -108,7 +107,6 @@ export function ConnectorSetupFields({ form }: ConnectorSetupProps) {
         form.isFieldVisible(field) && !form.hiddenCapFieldIds.has(field.id) && isFieldVisible(field)
       }
       onFieldChange={form.config.handleFieldChange}
-      onToggleCanonicalMode={form.config.toggleCanonicalMode}
       disabled={disabled}
     />
   )
@@ -197,7 +195,7 @@ export function ConnectorSetupFields({ form }: ConnectorSetupProps) {
                       ? 'Account'
                       : (form.savedCredentialConfig?.label ?? 'Service account')
                 }
-                value={form.credentialId ?? undefined}
+                value={form.credentialId}
                 placeholder={
                   form.canConnectOAuth
                     ? `Select ${meta.name} account`
@@ -216,10 +214,7 @@ export function ConnectorSetupFields({ form }: ConnectorSetupProps) {
                   if (action) action.onSelect()
                   else form.setSelectedCredentialId(value)
                 }}
-                options={[
-                  ...options,
-                  ...accountActions.map(({ value, label }) => ({ value, label })),
-                ]}
+                options={[...options, ...credentialActionOptions(accountActions, options.length)]}
               />
             )
           ) : null}
@@ -251,26 +246,22 @@ export function ConnectorSetupFields({ form }: ConnectorSetupProps) {
           {form.isSearchIndex && contentCredentialField}
           {form.hasOptionalSetupFields && fields(form.isOptionalSetupField)}
           {tagDefinitions.length > 0 && (
-            <DetailsField label='Metadata tags'>
-              <div className={styles.tags}>
-                {tagDefinitions.map((tag) => (
-                  <Checkbox
-                    key={tag.id}
-                    label={tag.displayName}
-                    disabled={disabled}
-                    checked={!form.disabledTagIds.has(tag.id)}
-                    onCheckedChange={(checked) =>
-                      form.setDisabledTagIds((previous) => {
-                        const next = new Set(previous)
-                        if (checked) next.delete(tag.id)
-                        else next.add(tag.id)
-                        return next
-                      })
-                    }
-                  />
-                ))}
-              </div>
-            </DetailsField>
+            <Combobox
+              multiple
+              label='Metadata tags'
+              searchLabel='Search tags'
+              placeholder='No tags'
+              disabled={disabled}
+              options={tagDefinitions.map((tag) => ({ value: tag.id, label: tag.displayName }))}
+              value={tagDefinitions.flatMap((tag) =>
+                form.disabledTagIds.has(tag.id) ? [] : tag.id
+              )}
+              onValueChange={(enabled) =>
+                form.setDisabledTagIds(
+                  new Set(tagDefinitions.flatMap((tag) => (enabled.includes(tag.id) ? [] : tag.id)))
+                )
+              }
+            />
           )}
           {syncFrequency}
         </>

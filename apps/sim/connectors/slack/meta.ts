@@ -110,7 +110,7 @@ export const slackConnectorMeta: ConnectorMeta = {
       title: 'Earliest Message Date',
       type: 'short-input',
       required: false,
-      placeholder: 'YYYY-MM-DD (optional)',
+      placeholder: 'YYYY-MM-DD',
       description:
         'Index threads whose root message was posted on or after this UTC date, including their replies. Blank includes all available history, subject to Max Messages and Slack retention.',
     },

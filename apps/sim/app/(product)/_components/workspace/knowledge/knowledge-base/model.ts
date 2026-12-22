@@ -1,4 +1,6 @@
+import type { IconName } from '@sim/emcn/icon'
 import { workspacePath } from '@/lib/navigation/paths'
+import { formatCalendarDate, LOCALE } from '@/app/(product)/_lib/shared/time'
 
 type HrefFor = (path: string) => string
 
@@ -29,29 +31,25 @@ export function documentHref(
 
 /** Thousands read as `1.2k`. */
 export function formatTokens(count: number) {
-  return count > 1000 ? `${(count / 1000).toFixed(1)}k` : count.toLocaleString()
+  return count > 1000 ? `${(count / 1000).toFixed(1)}k` : count.toLocaleString(LOCALE)
 }
 
-/** A chunk's token count: `1.2K` from a thousand, `1.2M` from a million. */
-export function formatTokenCount(count: number) {
-  if (count < 1000) return count.toString()
-  if (count < 1_000_000) return `${(count / 1000).toFixed(1)}K`
-  return `${(count / 1_000_000).toFixed(1)}M`
+/** Each tag type's glyph, as a table's column types have theirs. */
+const TAG_TYPE_GLYPHS: Record<string, IconName> = {
+  text: 'type-text',
+  number: 'type-number',
+  date: 'calendar',
+  boolean: 'type-boolean',
 }
 
-/** A connector's brand mark: the design system names its providers with underscores. */
-export function connectorMark(connectorType: string) {
-  return connectorType.replaceAll('-', '_')
+export function tagTypeGlyph(fieldType: string): IconName {
+  return TAG_TYPE_GLYPHS[fieldType] ?? 'type-text'
 }
 
-export const CONNECTOR_STATUS: Record<
-  string,
-  { label: string; intent: 'neutral' | 'info' | 'success' | 'warning' | 'danger' }
-> = {
-  active: { label: 'Active', intent: 'success' },
-  pending: { label: 'Queued', intent: 'info' },
-  syncing: { label: 'Syncing', intent: 'warning' },
-  error: { label: 'Error', intent: 'danger' },
-  paused: { label: 'Paused', intent: 'neutral' },
-  disabled: { label: 'Disabled', intent: 'warning' },
+/** A stored tag value as its type reads: True or False, a calendar date, or the text as it is. */
+export function formatTagValue(value: string, fieldType: string) {
+  if (fieldType === 'boolean') return value === 'true' ? 'True' : 'False'
+  if (fieldType === 'date' && !Number.isNaN(new Date(value).getTime()))
+    return formatCalendarDate(value.slice(0, 10), 'full')
+  return value
 }

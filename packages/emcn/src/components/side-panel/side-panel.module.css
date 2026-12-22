@@ -98,14 +98,15 @@
   margin: 0;
   color: var(--color-text-muted);
 }
-/* A phone (`--breakpoint-lg`): the panel lies over its container's end as the sidebar's drawer does. */
+/* A phone (`--breakpoint-lg`): the panel lies over its whole container, since what a strip beside it
+ * would show is too narrow to read. */
 @media (width < 48rem) {
-  .panel {
+  .panel[data-width] {
     position: absolute;
-    inset-block: 0;
-    inset-inline-end: 0;
+    inset: 0;
     z-index: var(--layer-overlay);
-    max-inline-size: 100%;
+    min-inline-size: 100%;
+    border-inline-start: 0;
   }
   .edge {
     display: none;

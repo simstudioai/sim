@@ -2,6 +2,7 @@
   "ActivityRow": {
     "density": {
       "comfortable": [],
+      "compact": [],
       "regular": []
     }
   },

@@ -19,21 +19,21 @@ Each knowledge base has **17 tag slots**, shared by its documents and connectors
 | Date | 2 | Valid dates in `YYYY-MM-DD` format. |
 | Boolean | 3 | `true` or `false`. |
 
-The type picker shows usage, such as **Text (0/7)**, and only offers types with available slots. A connector's metadata tags use the same pool; choose the metadata you need during [connector setup](/knowledgebase/connectors).
+The type picker only offers types with available slots. A connector's metadata tags use the same pool; choose the metadata you need during [connector setup](/knowledgebase/connectors).
 
 ## Define and manage tags
 
 You need workspace write access to create or delete definitions.
 
-1. Click the knowledge base name in the header and choose **Tags**.
-2. Choose **Add tag**.
-3. Enter a **Tag name**, choose a **Type**, and select **Create tag**. Press Enter to submit or Escape to cancel.
+1. Open the knowledge base and choose **Edit tags**.
+2. Choose **New tag**.
+3. Enter a **Name**, choose a **Type**, and select **Create tag**. Press Enter to submit or Escape to cancel.
 
 Names can be up to 100 characters and must be unique within the base, ignoring case. The Tags modal shows each definition's document count. Click a definition to view the documents with assigned values.
 
 The modal supports creating and deleting definitions. To rename a definition without clearing its values, use [Update knowledge tag](/api-reference/knowledge-bases/updateKnowledgeTag) in the API.
 
-Deleting a definition clears its values from every document and chunk that uses the slot. The confirmation dialog shows the affected documents. Review this consequence before selecting the trash icon and confirming with **Delete tag**.
+Deleting a definition clears its values from every document and chunk that uses the slot. The confirmation dialog shows the affected documents. Review this consequence before choosing **Delete tag** in the tag's **…** menu and confirming with **Delete**.
 
 ## Set document values
 
@@ -78,7 +78,7 @@ Tag-only retrieval does not generate a query embedding. Adding tags to a query n
 
 Connectors can define and populate tags from source metadata. Notion can set **Labels** and **Last Modified**; GitHub can set **Repository** and **File Path**. You can use these definitions in the same filters as manual tags.
 
-Metadata checkboxes are available during connector setup. Uncheck fields you do not need before connecting. Compatible existing definitions can be reused; new definitions consume available slots. Existing definitions retain their slots until deleted. The connector's Settings tab does not offer a metadata-tag editor, and changing source configuration does not automatically free tag slots.
+**Metadata tags** are chosen during connector setup. Clear the ones you do not need before connecting. Compatible existing definitions can be reused; new definitions consume available slots. Existing definitions retain their slots until deleted. The connector's Settings tab does not offer a metadata-tag editor, and changing source configuration does not automatically free tag slots.
 
 ## Related docs
 

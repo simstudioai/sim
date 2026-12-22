@@ -37,7 +37,6 @@ export interface UseConnectorConfigFieldsResult {
     value: ConfigFieldValue,
     selectedOptions?: SourceSelectionLabel[]
   ) => void
-  toggleCanonicalMode: (canonicalId: string) => void
   resolveSourceConfig: () => Record<string, unknown>
 }
 
@@ -225,30 +224,6 @@ export function useConnectorConfigFields({
     [dependentFieldIds, fieldsById]
   )
 
-  const toggleCanonicalMode = useCallback(
-    (canonicalId: string) => {
-      const group = canonicalGroups.get(canonicalId) ?? []
-      const currentMode = canonicalModes[canonicalId] ?? 'basic'
-      const nextMode = currentMode === 'basic' ? 'advanced' : 'basic'
-      const currentField = group.find((field) => field.mode === currentMode)
-      const nextField = group.find((field) => field.mode === nextMode)
-      if (currentField && nextField && group.some((field) => field.preserveValueOnModeChange)) {
-        setFieldValues((prev) => ({
-          ...prev,
-          [nextField.id]: coerceForField(nextField, prev[currentField.id]),
-        }))
-      } else {
-        setSelectionLabels((prev) => {
-          const next = { ...prev }
-          delete next[canonicalId]
-          return next
-        })
-      }
-      setCanonicalModes((prev) => ({ ...prev, [canonicalId]: nextMode }))
-    },
-    [canonicalGroups, canonicalModes]
-  )
-
   const resolveSourceConfig = useCallback((): Record<string, unknown> => {
     const resolved: Record<string, unknown> = {}
     const processed = new Set<string>()
@@ -292,7 +267,6 @@ export function useConnectorConfigFields({
     isFieldVisible,
     isFieldPopulated,
     handleFieldChange,
-    toggleCanonicalMode,
     resolveSourceConfig,
   }
 }

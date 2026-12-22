@@ -105,6 +105,21 @@
   max-inline-size: 45%;
   overflow-wrap: anywhere;
 }
+/* One line, a button tall: the title, then its detail in the same type at the row's end. The detail
+ * takes at most the share `.meta` does, so the title is what a narrow row keeps. */
+.row[data-density="compact"] {
+  flex-wrap: nowrap;
+  block-size: var(--size-control);
+  padding-block: 0;
+}
+.row[data-density="compact"] .copy {
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  gap: var(--gap-form);
+}
+.row[data-density="compact"] :is(.detail, .meta) {
+  font: inherit;
+  white-space: nowrap;
+}
 .actions {
   composes: row from "../button/button-row.shared.module.css";
   flex: none;

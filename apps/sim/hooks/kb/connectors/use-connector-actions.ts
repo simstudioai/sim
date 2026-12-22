@@ -112,7 +112,7 @@ export function useConnectorActions({
         },
         {
           id: 'delete',
-          text: 'Remove connection',
+          text: 'Remove',
           disabled: actionsDisabled,
           onSelect: () => {
             if (actionsDisabled) return

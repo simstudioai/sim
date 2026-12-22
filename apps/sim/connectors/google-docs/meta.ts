@@ -25,7 +25,7 @@ export const googleDocsConnectorMeta: ConnectorMeta = {
       canonicalParamId: 'folderId',
       mode: 'basic',
       multi: true,
-      placeholder: 'Select one or more folders (optional)',
+      placeholder: 'Select one or more folders',
       required: false,
     },
     {

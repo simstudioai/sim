@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
-import { Button } from '@sim/emcn/button'
+import { useCompactViewport } from '@sim/emcn/layout/use-compact-viewport'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { SearchField } from '@sim/emcn/search-field'
@@ -17,16 +17,22 @@ import {
   usePageCommands,
 } from '@/app/(product)/_components/command-menu/page-commands'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
+import { FilterChips } from '@/app/(product)/_components/workspace/filter-chips/filter-chips'
 import { AddConnectorModal } from '@/app/(product)/_components/workspace/knowledge/add-connector-modal/add-connector-modal'
 import { AddDocumentsModal } from '@/app/(product)/_components/workspace/knowledge/add-documents-modal/add-documents-modal'
 import { BaseTagsModal } from '@/app/(product)/_components/workspace/knowledge/base-tags-modal/base-tags-modal'
-import { ConnectorModal } from '@/app/(product)/_components/workspace/knowledge/connector-modal/connector-modal'
-import { ConnectorsRail } from '@/app/(product)/_components/workspace/knowledge/connectors-rail/connectors-rail'
+import { ConnectorsPanel } from '@/app/(product)/_components/workspace/knowledge/connectors-panel/connectors-panel'
 import {
   DocumentStatus,
   DocumentTags,
   UploadedDate,
 } from '@/app/(product)/_components/workspace/knowledge/document-cells/document-cells'
+import {
+  activeTagFilters,
+  DocumentFilter,
+  documentFilterChips,
+  type TagFilterEntry,
+} from '@/app/(product)/_components/workspace/knowledge/document-filter/document-filter'
 import { DocumentTagsModal } from '@/app/(product)/_components/workspace/knowledge/document-tags-modal/document-tags-modal'
 import styles from '@/app/(product)/_components/workspace/knowledge/knowledge-base/knowledge-base.module.css'
 import {
@@ -34,11 +40,6 @@ import {
   formatTokens,
   knowledgeListHref,
 } from '@/app/(product)/_components/workspace/knowledge/knowledge-base/model'
-import {
-  activeTagFilters,
-  TagFilter,
-  type TagFilterEntry,
-} from '@/app/(product)/_components/workspace/knowledge/tag-filter/tag-filter'
 import { recordTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
   type ResourceColumn,
@@ -47,18 +48,20 @@ import {
 } from '@/app/(product)/_components/workspace/resource-table/resource-table'
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
 import {
+  RecordButton,
   useEmbeddedWorkspacePage,
   WorkspaceEmpty,
   WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
+import { useScrollMemory } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
 import { useFolderMap, useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 import {
   addConnectorParser,
+  connectorsPanelParsers,
   type DocumentData,
   documentListParsers,
   documentSortParams,
-  downloadKnowledgeBaseExport,
   formatFileSize,
   getDocumentIndexingStatus,
   hasProcessingDocuments,
@@ -87,6 +90,7 @@ import {
   useOAuthReturnForKBConnectors,
 } from '@/app/(product)/_lib/data/knowledge/connectors'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 const DOCUMENTS_PER_PAGE = 50
@@ -97,7 +101,7 @@ const CONNECTOR_SYNC_POLL_MS = 5000
 const NO_CONNECTORS: ConnectorData[] = []
 
 /**
- * Beside the connectors rail the list is narrow, so Uploaded gives way first and Tags last: the
+ * Beside the connectors panel the list is narrow, so Uploaded gives way first and Tags last: the
  * document page keeps the full timestamp, while tags are what the list filters by.
  */
 const COLUMNS: readonly ResourceColumn[] = [
@@ -118,12 +122,6 @@ const SORTS = [
   { column: 'enabled', heading: 'Status', desc: 'Enabled first', asc: 'Disabled first' },
 ] as const
 
-const STATUS_OPTIONS = [
-  { value: 'all', label: 'All statuses' },
-  { value: 'enabled', label: 'Enabled' },
-  { value: 'disabled', label: 'Disabled' },
-] as const
-
 /**
  * One processing run, not one document: a retried document starts a new run with a new start time,
  * so a later stall is reported again without the set being pruned.
@@ -132,27 +130,23 @@ function processKey(document: Pick<DocumentData, 'id' | 'processingStartedAt'>) 
   return `${document.id}:${document.processingStartedAt ?? ''}`
 }
 
-function documents(count: number) {
-  return `${count.toLocaleString(LOCALE)} document${count === 1 ? '' : 's'}`
-}
-
 interface KnowledgeBaseProps {
   workspaceId: string
   knowledgeBaseId: string
 }
 
 /**
- * A knowledge base: its documents in the Logs list's anatomy, with search, filters, sort, paging and
- * bulk actions, beside a rail of the connectors that sync into it. The base's crumb carries its own
- * commands; a document opens its chunks once it has finished indexing.
+ * A knowledge base: its trail with the commands on the base itself, its control bar, then its
+ * documents with search, filters, sort, paging and bulk actions, and the connectors that sync into
+ * it docked beside them as a side panel. A document opens its chunks once it has finished indexing.
  */
 export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBaseProps) {
   const router = useRouter()
   const hrefFor = usePlatformHref()
   const embedded = useEmbeddedWorkspacePage()
+  const compactViewport = useCompactViewport('navigation')
   const access = useResourceListAccess(workspaceId, 'hideKnowledgeBaseTab')
   const canEdit = access.canEdit
-  const canExport = access.isCapabilityAllowed('knowledge.export')
   const canUploadDocuments = access.isCapabilityAllowed('knowledge.upload')
   const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
     scope: { kind: 'workspace', workspaceId },
@@ -166,12 +160,17 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   )
   const sort = useUrlSort(documentSortParams, knowledgeUrlOptions)
   const [addConnector, setAddConnector] = useQueryState('addConnector', addConnectorParser)
+  const [connectorsPanel, setConnectorsPanel] = useQueryStates(
+    connectorsPanelParsers,
+    knowledgeUrlOptions
+  )
   const setSearch = useDebouncedSearchSetter((value, options) =>
     setFilters({ q: value, page: null }, options)
   )
   const query = useDebounce(q, SEARCH_DEBOUNCE_MS).trim()
   const highlight = q.trim()
   const [tagEntries, setTagEntries] = useState<TagFilterEntry[]>([])
+  const [filterOpen, setFilterOpen] = useState(false)
   const tagFilters = activeTagFilters(tagEntries)
 
   const base = useKnowledgeBase(knowledgeBaseId)
@@ -225,7 +224,6 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   const [taggingId, setTaggingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [bulkDeleting, setBulkDeleting] = useState(false)
-  const [openConnectorId, setOpenConnectorId] = useState<string | null>(null)
   const [allMode, setAllMode] = useState(false)
 
   /** Stable while the page's rows are, as the selection compares it by identity. */
@@ -411,7 +409,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
     actions.push({
       id: 'toggle',
       label: toggleLabel,
-      icon: enables ? 'eye' : 'eye-off',
+      icon: enables ? 'enable' : 'disable',
       disabled: !canEdit || (!multiple && busy),
       onSelect: () => {
         if (!multiple) toggleEnabled(document)
@@ -476,14 +474,14 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
     bulkActions.push({
       id: 'enable',
       label: 'Enable',
-      icon: 'eye',
+      icon: 'enable',
       onSelect: () => void runBulk('enable'),
     })
   if (enabledCount > 0)
     bulkActions.push({
       id: 'disable',
       label: 'Disable',
-      icon: 'eye-off',
+      icon: 'disable',
       onSelect: () => void runBulk('disable'),
     })
   bulkActions.push({
@@ -509,7 +507,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
     if (canAddConnector)
       pageCommands.push({
         id: 'knowledge-base-new-connector',
-        label: 'New connector',
+        label: 'Add connector',
         run: () => void setAddConnector('', { history: 'replace', scroll: false }),
       })
     pageCommands.push(
@@ -525,22 +523,25 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   }
   usePageCommands(pageCommands)
 
-  const baseActions: MenuAction[] = []
-  if (canEdit) {
-    baseActions.push(
-      { id: 'rename', label: 'Rename', icon: 'I036', onSelect: () => setRenamingBase(true) },
-      { id: 'tags', label: 'Edit tags', icon: 'tag', onSelect: () => setTagsOpen(true) }
-    )
+  const baseActions = canEdit && knowledgeBase && (
+    <>
+      <RecordButton label='Rename' icon='I036' onClick={() => setRenamingBase(true)} />
+      <RecordButton label='Edit tags' icon='tag' onClick={() => setTagsOpen(true)} />
+      {canDeleteBase && (
+        <RecordButton
+          label='Delete'
+          icon='trash'
+          destructive
+          onClick={() => setDeletingBase(true)}
+        />
+      )}
+    </>
+  )
+
+  function changeSort(run: () => void) {
+    run()
+    void setFilters({ page: null })
   }
-  if (canDeleteBase)
-    baseActions.push({
-      id: 'delete',
-      label: 'Delete',
-      icon: 'trash',
-      destructive: true,
-      separatorBefore: true,
-      onSelect: () => setDeletingBase(true),
-    })
 
   const sortActions: MenuAction[] = SORTS.flatMap((group) =>
     (group.column === 'filename' ? (['asc', 'desc'] as const) : (['desc', 'asc'] as const)).map(
@@ -550,10 +551,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         icon: direction === 'asc' ? 'I023' : 'I102',
         headingBefore: index === 0 ? group.heading : undefined,
         checked: sort.sort === group.column && sort.dir === direction,
-        onSelect: () => {
-          sort.onSort(group.column, direction)
-          void setFilters({ page: null })
-        },
+        onSelect: () => changeSort(() => sort.onSort(group.column, direction)),
       })
     )
   )
@@ -574,6 +572,34 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
     />
   )
 
+  function changeFilter(change: { status?: typeof enabled; entries?: TagFilterEntry[] }) {
+    resetSelection()
+    if (change.entries) setTagEntries(change.entries)
+    void setFilters({ page: null, ...(change.status && { enabled: change.status }) })
+  }
+
+  const chips = documentFilterChips({ status: enabled, entries: tagEntries }, changeFilter, () =>
+    setFilterOpen(true)
+  )
+  const sorted = sort.activeSort && SORTS.find((group) => group.column === sort.sort)
+  if (sorted)
+    chips.push({
+      id: 'sort',
+      icon: sort.dir === 'asc' ? 'I023' : 'I102',
+      label: `${sorted.heading}: ${sorted[sort.dir]}`,
+      onClick: () =>
+        changeSort(() => sort.onSort(sorted.column, sort.dir === 'asc' ? 'desc' : 'asc')),
+      onRemove: () => changeSort(sort.onClear),
+    })
+
+  /** Open from the start beside the connectors a base has, unless it would lie over its documents. */
+  const panelDefault = connectors.length > 0 && !embedded && !compactViewport
+  const panelOpen =
+    Boolean(connectorsPanel.connector) || (connectorsPanel.connectors ?? panelDefault)
+  function setPanelOpen(open: boolean) {
+    void setConnectorsPanel({ connector: null, connectors: open === panelDefault ? null : open })
+  }
+
   const controls = (
     <ControlBar
       search={
@@ -585,31 +611,15 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
           onValueChange={setSearch}
         />
       }
+      leading={<FilterChips chips={chips} />}
     >
-      {tagDefinitions.length > 0 && (
-        <TagFilter
-          definitions={tagDefinitions}
-          entries={tagEntries}
-          onChange={(entries) => {
-            setTagEntries(entries)
-            resetSelection()
-            void setFilters({ page: null })
-          }}
-        />
-      )}
-      <Menu
-        label='Status'
-        icon='filter'
-        triggerSize='default'
-        options={STATUS_OPTIONS}
-        value={enabled}
-        onValueChange={(value) => {
-          resetSelection()
-          void setFilters({
-            enabled: value === 'enabled' || value === 'disabled' ? value : null,
-            page: null,
-          })
-        }}
+      <DocumentFilter
+        definitions={tagDefinitions}
+        status={enabled}
+        entries={tagEntries}
+        onChange={changeFilter}
+        open={filterOpen}
+        onOpenChange={setFilterOpen}
       />
       <Menu
         label='Sort documents'
@@ -618,36 +628,19 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         triggerText='Sort'
         actions={sortActions}
       />
-      {baseActions.length > 0 && (
-        <Menu
-          label='Knowledge base options'
-          icon='I108'
-          triggerSize='default'
-          actions={baseActions}
-        />
-      )}
-      {canExport && (
-        <Button iconLeft='I049' onClick={() => downloadKnowledgeBaseExport(knowledgeBaseId)}>
-          Export
-        </Button>
-      )}
-      {canAddConnector && canEdit && (
-        <Button
-          iconLeft='I074'
-          onClick={() => void setAddConnector('', { history: 'replace', scroll: false })}
-        >
-          New connector
-        </Button>
-      )}
+      <RecordButton
+        label='Connectors'
+        icon='I070'
+        selected={panelOpen}
+        onClick={() => setPanelOpen(!panelOpen)}
+      />
       {canUploadDocuments && canEdit && (
-        <Button iconLeft='I117' onClick={() => setUploading(true)}>
-          New documents
-        </Button>
+        <RecordButton label='New documents' icon='I117' onClick={() => setUploading(true)} />
       )}
     </ControlBar>
   )
 
-  /** The documents and their connectors arrive together, so the rail never narrows a drawn table. */
+  /** The documents and their connectors arrive together, so the panel never narrows a drawn table. */
   const read: WorkspaceRead =
     record.read.status === 'ready' && connectorsQuery.isPending
       ? { status: 'pending' }
@@ -661,7 +654,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
     />
   ) : null
 
-  const documentsColumn = useRef<HTMLDivElement>(null)
+  const documentsColumn = useScrollMemory<HTMLDivElement>({ ready: read.status === 'ready' })
   const deletingDocument = rowsData.find((document) => document.id === deletingId)
 
   if (record.missing && !embedded) notFound()
@@ -675,71 +668,95 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
 
   return (
     <>
-      <WorkspaceRecordPage trail={trail} controls={controls} read={read} layout='fill'>
-        <div className={styles.frame}>
-          <div className={styles.split}>
-            <div ref={documentsColumn} className={styles.documents}>
-              {documentsRead ?? (
-                <ResourceTable
-                  bounded
-                  label='Documents'
-                  columns={COLUMNS}
-                  rows={rows}
-                  rowActions={rowActions}
-                  backgroundActions={
-                    canUploadDocuments
-                      ? [
-                          {
-                            id: 'new-documents',
-                            label: 'New documents',
-                            disabled: !canEdit,
-                            onSelect: () => setUploading(true),
-                          },
-                        ]
-                      : []
-                  }
-                  selection={canEdit ? selection : undefined}
-                  bulkActions={bulkActions}
-                  bulkCount={allSelected ? total : undefined}
-                  find={{ query: highlight, activeId: null }}
-                  pending={list.isLoading}
-                  empty={
-                    total === 0 && !query && !filtersActive
-                      ? 'No documents yet'
-                      : 'No matching documents'
-                  }
-                />
-              )}
-              {!list.error && pageCount > 1 && (
-                <div className={styles.paging}>
-                  <Pagination
-                    label='Document pages'
-                    page={Math.min(page, pageCount)}
-                    pageCount={pageCount}
-                    onPageChange={(next) => {
-                      resetSelection()
-                      documentsColumn.current
-                        ?.querySelector('[data-scroll-axis="vertical"]')
-                        ?.scrollTo({ top: 0 })
-                      void setFilters({ page: next })
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-            {knowledgeBase && (
-              <ConnectorsRail
-                workspaceId={workspaceId}
-                knowledgeBaseId={knowledgeBaseId}
-                isSearchIndex={Boolean(knowledgeBase.isSearchIndex)}
-                connectors={connectors}
-                error={connectorsQuery.error}
+      <WorkspaceRecordPage
+        trail={trail}
+        actions={baseActions}
+        controls={controls}
+        read={read}
+        layout='canvas'
+      >
+        <div className={styles.workspace} data-embedded={embedded || undefined}>
+          <div
+            ref={documentsColumn}
+            className={styles.documents}
+            data-panel={panelOpen || undefined}
+          >
+            {connectorsQuery.error && (
+              <FailureNotice
+                message='Could not load connectors'
                 onRetry={() => void connectorsQuery.refetch()}
-                canEdit={canEdit}
-                onOpen={setOpenConnectorId}
               />
             )}
+            {documentsRead ?? (
+              <ResourceTable
+                bounded
+                label='Documents'
+                columns={COLUMNS}
+                rows={rows}
+                rowActions={rowActions}
+                backgroundActions={
+                  canUploadDocuments
+                    ? [
+                        {
+                          id: 'new-documents',
+                          label: 'New documents',
+                          disabled: !canEdit,
+                          onSelect: () => setUploading(true),
+                        },
+                      ]
+                    : []
+                }
+                selection={canEdit ? selection : undefined}
+                bulkActions={bulkActions}
+                bulkCount={allSelected ? total : undefined}
+                find={{ query: highlight, activeId: null }}
+                pending={list.isLoading}
+                empty={
+                  total === 0 && !query && !filtersActive
+                    ? 'No documents yet'
+                    : 'No matching documents'
+                }
+              />
+            )}
+            {!list.error && pageCount > 1 && (
+              <div className={styles.paging}>
+                <Pagination
+                  label='Document pages'
+                  page={Math.min(page, pageCount)}
+                  pageCount={pageCount}
+                  onPageChange={(next) => {
+                    resetSelection()
+                    documentsColumn.current
+                      ?.querySelector('[data-scroll-axis="vertical"]')
+                      ?.scrollTo({ top: 0 })
+                    void setFilters({ page: next })
+                  }}
+                />
+              </div>
+            )}
           </div>
+          {panelOpen && knowledgeBase && (
+            <ConnectorsPanel
+              workspaceId={workspaceId}
+              knowledgeBaseId={knowledgeBaseId}
+              isSearchIndex={Boolean(knowledgeBase.isSearchIndex)}
+              connectors={connectorsQuery.data}
+              openId={connectorsPanel.connector}
+              onOpen={(connector) =>
+                void setConnectorsPanel({
+                  connector,
+                  connectors: panelDefault ? null : true,
+                })
+              }
+              canEdit={canEdit}
+              onAdd={
+                canAddConnector && canEdit
+                  ? () => void setAddConnector('', { history: 'replace', scroll: false })
+                  : undefined
+              }
+              onClose={() => setPanelOpen(false)}
+            />
+          )}
         </div>
       </WorkspaceRecordPage>
 
@@ -792,11 +809,9 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
       <AlertDialog
         target={deletingBase && knowledgeBase}
         onClose={() => setDeletingBase(false)}
-        title='Delete knowledge base'
-        description={(target) =>
-          `Delete ${target.name}? It and its ${documents(total)} are removed. You can restore it from Recently deleted in Settings.`
-        }
-        confirmLabel='Delete knowledge base'
+        title={(target) => `Delete ${target.name}`}
+        description='It moves to Recently deleted with its documents'
+        confirmLabel='Delete'
         pendingLabel='Deleting…'
         onConfirm={async () => {
           await deleteBase.mutateAsync({ knowledgeBaseId })
@@ -807,13 +822,13 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
       <AlertDialog
         target={deletingDocument}
         onClose={() => setDeletingId(null)}
-        title='Delete document'
+        title={(target) => `Delete ${target.filename}`}
         description={(target) =>
           target.connectorId
-            ? `Delete ${target.filename}? It is synced from a connector, so deleting it excludes it from future syncs. To hide it from search for now, disable it instead.`
-            : `Delete ${target.filename}? The document is deleted permanently. This can't be undone.`
+            ? 'Its connector skips it in future syncs. To only hide it from search, disable it instead'
+            : 'This cannot be undone'
         }
-        confirmLabel='Delete document'
+        confirmLabel='Delete'
         pendingLabel='Deleting…'
         onConfirm={async (target) => {
           await deleteDocument.mutateAsync({ knowledgeBaseId, documentId: target.id })
@@ -823,13 +838,13 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
       <AlertDialog
         target={bulkDeleting && selectedCount > 0 ? selectedCount : null}
         onClose={() => setBulkDeleting(false)}
-        title={(count) => (count === 1 ? 'Delete document' : 'Delete documents')}
-        description={(count) =>
+        title={(count) => `Delete ${plural(count, 'document')}`}
+        description={
           allSelected || selected.some((document) => document.connectorId)
-            ? `Delete ${documents(count)}? Synced documents are excluded from future syncs. Other documents can't be recovered.`
-            : `Delete ${documents(count)}? The selected ${count === 1 ? 'document is' : 'documents are'} deleted permanently. This can't be undone.`
+            ? 'Connectors skip the documents they synced from now on. This cannot be undone'
+            : 'This cannot be undone'
         }
-        confirmLabel={`Delete ${documents(selectedCount)}`}
+        confirmLabel='Delete'
         pendingLabel='Deleting…'
         onConfirm={() => runBulk('delete')}
       />
@@ -849,16 +864,6 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
             void setAddConnector(type, { history: 'replace', scroll: false })
           }
           onClose={() => void setAddConnector(null, { history: 'replace', scroll: false })}
-        />
-      )}
-      {openConnectorId && knowledgeBase && (
-        <ConnectorModal
-          workspaceId={workspaceId}
-          knowledgeBaseId={knowledgeBaseId}
-          isSearchIndex={Boolean(knowledgeBase.isSearchIndex)}
-          connectorId={openConnectorId}
-          canEdit={canEdit}
-          onClose={() => setOpenConnectorId(null)}
         />
       )}
     </>

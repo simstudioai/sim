@@ -27,16 +27,3 @@
 .pickerRow[data-search-match] {
   box-shadow: 0 0 0 var(--spacing-stroke-focus) var(--status-warning);
 }
-
-.listFooter {
-  display: flex;
-  justify-content: center;
-  padding-block: var(--spacing-4);
-}
-
-.listNote {
-  margin: 0;
-  padding-block: var(--spacing-8);
-  color: var(--ui-secondary);
-  text-align: center;
-}

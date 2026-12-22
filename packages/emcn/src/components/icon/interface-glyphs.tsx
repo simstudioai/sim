@@ -568,6 +568,22 @@ export const interfaceGlyphs = {
       </>
     ),
   },
+  /** On, as the workflow editor marks a block that runs; `disable` strikes it through. */
+  enable: {
+    label: 'Enable',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => <circle cx='12' cy='12' r='9' />,
+  },
+  disable: {
+    label: 'Disable',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <>
+        <circle cx='12' cy='12' r='9' />
+        <path d='M5.64 5.64 18.36 18.36' />
+      </>
+    ),
+  },
   /** Holding a recording or a sync, beside `play` and stop (`I035`). */
   pause: {
     label: 'Pause',

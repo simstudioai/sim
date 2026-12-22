@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Select as BaseSelect } from '@base-ui/react/select'
 import { FieldFrame, type FieldFrameProps } from '#emcn/components/field/frame'
 import type { ControlProps } from '#emcn/components/field/inputs'
@@ -17,7 +17,8 @@ import { registry } from '#emcn/styles/registry'
 const optionValue = (option: { value: string }) => option.value
 
 interface SelectProps<Value extends string = string> extends ControlProps {
-  value?: Value
+  /** Controlled selection, where `null` holds nothing and shows the placeholder. */
+  value?: Value | null
   /** Shown in secondary ink while nothing is selected. */
   placeholder?: string
   onValueChange?: (value: Value) => void
@@ -73,7 +74,7 @@ export function Select<Value extends string = string>({
     <BaseSelect.Root
       items={options}
       name={name}
-      value={value ?? (unchosen ? null : selection.value)}
+      value={value === undefined ? (unchosen ? null : selection.value) : value}
       onValueChange={(value) => {
         setPicked(true)
         selection.setValue(value)
@@ -114,10 +115,10 @@ export function Select<Value extends string = string>({
               data-elevation='menu'
             >
               <BaseSelect.List ref={scrollRef} className={popup.list}>
-                {options.map(({ value, label: text, leading, disabled, disabledReason }) => {
+                {options.map((option) => {
+                  const { value, label: text, leading, disabled, disabledReason } = option
                   const item = (
                     <BaseSelect.Item
-                      key={value}
                       value={value}
                       disabled={disabled}
                       className={popup.item}
@@ -132,12 +133,17 @@ export function Select<Value extends string = string>({
                       </BaseSelect.ItemIndicator>
                     </BaseSelect.Item>
                   )
-                  return disabled && disabledReason ? (
-                    <Tooltip key={value} label={disabledReason}>
-                      {item}
-                    </Tooltip>
-                  ) : (
-                    item
+                  return (
+                    <Fragment key={value}>
+                      {option.separatorBefore && (
+                        <BaseSelect.Separator className={popup.separator} />
+                      )}
+                      {disabled && disabledReason ? (
+                        <Tooltip label={disabledReason}>{item}</Tooltip>
+                      ) : (
+                        item
+                      )}
+                    </Fragment>
                   )
                 })}
               </BaseSelect.List>

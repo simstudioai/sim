@@ -116,7 +116,7 @@ export const workdayConnectorMeta: ConnectorMeta = {
       type: 'short-input',
       required: false,
       multi: true,
-      placeholder: 'e.g. All Employees (optional)',
+      placeholder: 'e.g. All Employees',
       description:
         'Comma-separated audience names to sync, resolved against the audiences your tenant returns. A Workday ID is accepted in place of a name. Leave blank to sync every audience.',
     },

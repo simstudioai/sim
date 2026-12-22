@@ -92,14 +92,9 @@ function browseRows(
       if (status === 'failed')
         return {
           ...row,
-          children: [
-            {
-              id: 'retry',
-              label: 'Try again',
-              headingBefore: 'Resources could not load',
-              onSelect: () => openWorkspace?.(workspace.id),
-            },
-          ],
+          children: [],
+          error: 'Could not load resources',
+          onRetry: () => openWorkspace?.(workspace.id),
         }
       const [first, ...rest] = resourceRows(resources.get(workspace.id) ?? [], select)
       return {

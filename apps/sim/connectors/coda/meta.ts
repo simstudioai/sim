@@ -30,10 +30,9 @@ export const codaConnectorMeta: ConnectorMeta = {
       mode: 'basic',
       multi: true,
       required: false,
-      preserveValueOnModeChange: true,
       placeholder: 'All accessible, previously opened documents',
       descriptionInAdminMode:
-        'The picker shows documents the token owner can access and has opened. Switch to document IDs for other Enterprise organization documents.',
+        'The picker shows documents the token owner can access and has opened. Enter a document ID for any other Enterprise organization document.',
     },
     {
       id: 'docIds',
@@ -43,7 +42,6 @@ export const codaConnectorMeta: ConnectorMeta = {
       mode: 'advanced',
       multi: true,
       required: false,
-      preserveValueOnModeChange: true,
       placeholder: 'Leave empty to discover documents',
       description: 'Explicit IDs also include accessible documents the token owner has not opened.',
       descriptionInAdminMode:
@@ -55,7 +53,7 @@ export const codaConnectorMeta: ConnectorMeta = {
       type: 'short-input',
       showInAdminModeOnly: true,
       required: false,
-      placeholder: 'org-… (optional)',
+      placeholder: 'org-…',
       description:
         'Requires a Coda Enterprise organization administrator. Enables organization-wide page indexing and directory permissions. Leave empty for token-accessible pages and tables with direct email shares.',
     },

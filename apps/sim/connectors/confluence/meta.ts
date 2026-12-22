@@ -88,7 +88,6 @@ export const confluenceConnectorMeta: ConnectorMeta = {
       multi: true,
       allowSelectAll: true,
       selectAllValue: ALL_SOURCE_ITEMS,
-      preserveValueOnModeChange: true,
       dependsOn: ['domain'],
       placeholder: 'Select one or more spaces',
       required: true,

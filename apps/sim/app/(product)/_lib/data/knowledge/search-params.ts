@@ -1,4 +1,10 @@
-import { parseAsArrayOf, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs/server'
+import {
+  parseAsArrayOf,
+  parseAsBoolean,
+  parseAsInteger,
+  parseAsString,
+  parseAsStringLiteral,
+} from 'nuqs/server'
 import { createSortParams } from '@/lib/url-state'
 import type { ResourceListPreferenceConfig } from '@/stores/resource-list-preferences'
 
@@ -70,7 +76,16 @@ export const documentListParsers = {
   page: parseAsInteger.withDefault(1),
 } as const
 
-/** `addConnector` opens New connector, its value the source, and survives an OAuth round trip. */
+/**
+ * The connectors panel: whether it is open, and the connector opened in it. Nullable on purpose: a
+ * URL that says neither leaves the panel to whether the base has connectors.
+ */
+export const connectorsPanelParsers = {
+  connectors: parseAsBoolean,
+  connector: parseAsString,
+} as const
+
+/** `addConnector` opens Add connector, its value the source, and survives an OAuth round trip. */
 export const addConnectorParser = parseAsString
 
 const CHUNK_SORT_COLUMNS = ['index', 'tokens', 'status'] as const

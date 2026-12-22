@@ -4,8 +4,8 @@ import type { ReactNode } from 'react'
 import { Button } from '@sim/emcn/button'
 import { SelectField } from '@sim/emcn/field'
 import { DetailsField } from '@sim/emcn/field/details-field'
+import { Icon } from '@sim/emcn/icon'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import { ToggleGroup } from '@sim/emcn/toggle-group'
 import styles from '@/app/(product)/_components/connector-access-field/connector-access-field.module.css'
 import {
   type ConnectorAccessMode,
@@ -23,6 +23,19 @@ export interface CredentialPickerAction {
   value: string
   label: string
   onSelect: () => void
+}
+
+/** A picker's flows as its last section, each led by the plus every add has. */
+export function credentialActionOptions(
+  actions: readonly CredentialPickerAction[],
+  accountCount: number
+) {
+  return actions.map(({ value, label }, index) => ({
+    value,
+    label,
+    leading: <Icon name='I074' />,
+    separatorBefore: index === 0 && accountCount > 0,
+  }))
 }
 
 interface ContentCredentialFieldProps {
@@ -54,7 +67,7 @@ export function ContentCredentialField({
       options={[
         { value: CONNECTED_MEMBERS, label: 'Connected members' },
         ...options,
-        ...actions.map(({ value, label }) => ({ value, label })),
+        ...credentialActionOptions(actions, options.length + 1),
       ]}
       disabled={disabled}
     />
@@ -120,7 +133,7 @@ export function ConnectorAccessField({
   const slackSetupHref = surfaceHref(surface, '/settings/search-slack')
   const slackSetup = !field.showSlackSetup ? null : field.accountsQuery.isError ? (
     <FailureNotice
-      message='Could not check Slack setup.'
+      message='Could not check Slack setup'
       retrying={field.accountsQuery.isFetching}
       onRetry={() => void field.accountsQuery.refetch()}
     />
@@ -137,56 +150,33 @@ export function ConnectorAccessField({
   if (setupNoticeOnly) return slackSetup
   if (field.hidden) return null
   if (field.singleMode)
-    return canAdmin && footer ? <div className={styles.footer}>{footer}</div> : null
+    return canAdmin && footer ? <div className={styles.field}>{footer}</div> : null
   const label = allowWorkspace ? 'Connection method' : 'Sync using'
-  const notice =
-    canAdmin && availabilityReady && !field.currentMode?.allowed
-      ? `This connection method is not available in this ${scope.kind}.`
-      : accessMode === 'workspace'
-        ? 'Everyone in this workspace can search these documents.'
-        : undefined
   return (
-    <DetailsField label={label}>
-      <div className={styles.field}>
-        {locked ? (
-          <SelectField
-            label={label}
-            value={accessMode}
-            options={field.visibleModes.map(({ mode, label: text }) => ({
-              value: mode,
-              label: text,
-            }))}
-            disabled
-            disabledReason='Add a new connection to change the sync method'
-          />
-        ) : field.showModeSelector ? (
-          <ToggleGroup
-            label={label}
-            value={accessMode}
-            holdOnReselect
-            options={field.visibleModes.map((entry) => ({
-              value: entry.mode,
-              label: entry.label,
-              disabled: disabled || !entry.allowed,
-            }))}
-            onSelect={(mode) => {
-              const selection = field.modes.find((entry) => entry.mode === mode && entry.allowed)
-              if (!disabled && selection) onChange(selection.mode)
-            }}
-          />
-        ) : (
-          <span data-type='T043'>
-            {field.modes.find((entry) => entry.mode === accessMode)?.label}
-          </span>
-        )}
-        {notice && (
-          <span className={styles.hint} data-type='T052'>
-            {notice}
-          </span>
-        )}
-        {slackSetup}
-        {canAdmin && footer}
-      </div>
-    </DetailsField>
+    <div className={styles.field}>
+      {locked || field.showModeSelector ? (
+        <SelectField
+          label={label}
+          value={accessMode}
+          onValueChange={onChange}
+          options={field.visibleModes.map((entry) => ({
+            value: entry.mode,
+            label: entry.label,
+            disabled: !entry.allowed,
+          }))}
+          disabled={locked || disabled}
+          disabledReason={locked ? 'Add a new connector to change the sync method' : undefined}
+          error={
+            canAdmin && availabilityReady && !field.currentMode?.allowed
+              ? `Not available in this ${scope.kind}`
+              : undefined
+          }
+        />
+      ) : (
+        <DetailsField label={label}>{field.currentMode?.label}</DetailsField>
+      )}
+      {slackSetup}
+      {canAdmin && footer}
+    </div>
   )
 }

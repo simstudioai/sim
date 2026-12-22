@@ -35,7 +35,7 @@ export const googleFormsConnectorMeta: ConnectorMeta = {
       canonicalParamId: 'folderId',
       mode: 'basic',
       multi: true,
-      placeholder: 'Select one or more folders (optional)',
+      placeholder: 'Select one or more folders',
       required: false,
       description: 'Only sync forms inside these Drive folders. Leave blank to sync all forms.',
     },

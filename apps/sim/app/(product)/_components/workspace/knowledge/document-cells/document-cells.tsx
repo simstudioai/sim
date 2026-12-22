@@ -4,6 +4,7 @@ import { OverflowText } from '@sim/emcn/overflow-text'
 import { StatusText } from '@sim/emcn/status'
 import { Tooltip } from '@sim/emcn/tooltip'
 import styles from '@/app/(product)/_components/workspace/knowledge/document-cells/document-cells.module.css'
+import { formatTagValue } from '@/app/(product)/_components/workspace/knowledge/knowledge-base/model'
 import { useViewerTimeZone } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
 import {
   ALL_TAG_SLOTS,
@@ -19,6 +20,13 @@ import {
   LOCALE,
 } from '@/app/(product)/_lib/shared/time'
 
+/** Whether a document or chunk is searchable: two settled states, told apart by icon, not color. */
+export function EnabledStatus({ enabled }: { enabled: boolean }) {
+  return (
+    <StatusText icon={enabled ? 'enable' : 'disable'} label={enabled ? 'Enabled' : 'Disabled'} />
+  )
+}
+
 /** Where a document's indexing stands, and whether a finished one is searchable. */
 export function DocumentStatus({
   document,
@@ -30,29 +38,27 @@ export function DocumentStatus({
 }) {
   switch (getDocumentIndexingStatus(document)) {
     case 'pending':
-      return <StatusText label='Pending' />
+      return <StatusText icon='I046' label='Pending' />
     case 'processing':
-      return <StatusText label='Processing' intent='info' />
+      return <StatusText icon='I014' label='Processing' intent='info' />
     case 'skipped':
-      return <StatusText label='Skipped' />
+      return <StatusText icon='I134' label='Skipped' />
     case 'failed':
       return document.processingError ? (
-        <Tooltip label={document.processingError}>
-          <span className={styles.explained}>
-            <StatusText label='Failed' intent='danger' />
-          </span>
-        </Tooltip>
+        <span className={styles.status}>
+          <Tooltip label={document.processingError}>
+            <span className={styles.explained}>
+              <StatusText icon='warning-circle' label='Failed' intent='danger' />
+            </span>
+          </Tooltip>
+        </span>
       ) : (
-        <StatusText label='Failed' intent='danger' />
+        <StatusText icon='warning-circle' label='Failed' intent='danger' />
       )
     case 'completed':
-      return document.enabled ? (
-        <StatusText label='Enabled' intent='success' />
-      ) : (
-        <StatusText label='Disabled' />
-      )
+      return <EnabledStatus enabled={document.enabled} />
     default:
-      return <StatusText label='Unknown' />
+      return <StatusText icon='I047' label='Unknown' />
   }
 }
 
@@ -86,15 +92,10 @@ function documentTagValues(
     if (raw === null || raw === undefined) continue
     const definition = definitions.get(slot)
     const type = definition?.fieldType || getFieldTypeForSlot(slot) || 'text'
-    let value: string
-    if (type === 'date') {
-      const time = new Date(String(raw)).getTime()
-      value = Number.isNaN(time)
-        ? String(raw)
-        : formatCalendarDate(String(raw).slice(0, 10), 'full')
-    } else if (type === 'boolean') value = raw ? 'Yes' : 'No'
-    else if (type === 'number' && typeof raw === 'number') value = raw.toLocaleString(LOCALE)
-    else value = String(raw)
+    const value =
+      type === 'number' && typeof raw === 'number'
+        ? raw.toLocaleString(LOCALE)
+        : formatTagValue(String(raw), type)
     if (value) values.push({ slot, name: definition?.displayName || slot, value })
   }
   return values

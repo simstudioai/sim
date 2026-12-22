@@ -13,7 +13,8 @@ interface FilterPanelProps {
   applied: number
   open: boolean
   onOpenChange: (open: boolean) => void
-  onAdd: () => void
+  /** Adds an empty rule; absent where the one rule shown is all the filter has. */
+  onAdd?: () => void
   /** Clears every rule; shown while any applies. */
   onClear: () => void
   /** The rules, each a `FilterPanelRule`; with none applied, one empty rule to start from. */
@@ -49,9 +50,11 @@ export function FilterPanel({
         <div className={styles.panel}>
           <ol className={styles.rules}>{children}</ol>
           <div className={styles.footer}>
-            <Button iconLeft='I074' onClick={onAdd}>
-              Add filter
-            </Button>
+            {onAdd && (
+              <Button iconLeft='I074' onClick={onAdd}>
+                Add filter
+              </Button>
+            )}
             {applied > 0 && (
               <Button iconLeft='I105' onClick={onClear}>
                 Clear all

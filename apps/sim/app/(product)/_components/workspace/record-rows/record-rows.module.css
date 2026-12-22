@@ -1,0 +1,20 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). PageOverflow reaches the rows past the
+ * text edge of the panel or dialog that holds them, so their hover surface frames them; they stand
+ * `--gap-item` apart as a list's rows. */
+.rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  gap: var(--gap-item);
+  list-style: none;
+}
+.rows[data-bounded] {
+  max-block-size: var(--size-popover);
+  overflow-y: auto;
+}
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}

@@ -42,7 +42,7 @@ export const clickupConnectorMeta: ConnectorMeta = {
       canonicalParamId: 'spaceId',
       mode: 'basic',
       dependsOn: ['workspaceSelector'],
-      placeholder: 'Select a space (optional)',
+      placeholder: 'Select a space',
       required: false,
     },
     {

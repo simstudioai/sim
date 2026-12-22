@@ -2,6 +2,7 @@
 
 import { createContext, type ReactNode, useContext, useEffect, useEffectEvent } from 'react'
 import { Button } from '#emcn/components/button/button'
+import { Icon, type IconName } from '#emcn/components/icon/icon'
 import styles from '#emcn/components/status/status.module.css'
 
 type StatusIntent = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
@@ -32,16 +33,19 @@ export function StatusTag({ label, intent = 'neutral', live, leading }: StatusTa
 interface StatusTextProps {
   label: string
   intent?: StatusIntent
+  /** Leads the label in its ink. In one column, every state has one or none does. */
+  icon?: IconName
 }
 
 /**
- * A state inside a table cell, list row or grid, as text in its semantic ink with no badge or glyph,
- * as Paper's run rows show a run's status. A settled state reads in secondary ink, and the text takes
- * its surrounding type role.
+ * A state inside a table cell, list row or grid, as text in its semantic ink with no badge, as
+ * Paper's run rows show a run's status, after its `icon` where it has one. A settled state reads in
+ * secondary ink, and the text takes its surrounding type role.
  */
-export function StatusText({ label, intent = 'neutral' }: StatusTextProps) {
+export function StatusText({ label, intent = 'neutral', icon }: StatusTextProps) {
   return (
-    <span className={styles.text} data-intent={intent}>
+    <span className={styles.text} data-intent={intent} data-icon={icon && ''}>
+      {icon && <Icon name={icon} />}
       {label}
     </span>
   )
@@ -151,7 +155,7 @@ export function FailureNotice({
       message={message}
       action={
         onRetry && (
-          <Button size='sm' disabled={retrying} onClick={onRetry}>
+          <Button size='sm' iconLeft='I055' disabled={retrying} onClick={onRetry}>
             {retrying ? 'Retrying…' : 'Retry'}
           </Button>
         )

@@ -1,15 +1,18 @@
 'use client'
 
 import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
-import { DataTable } from '@sim/emcn/data-display'
 import { Dialog } from '@sim/emcn/dialog'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { SelectField, TextField } from '@sim/emcn/field'
-import { ListField } from '@sim/emcn/field/list-field'
+import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
-import styles from '@/app/(product)/_components/workspace/knowledge/base-tags-modal/base-tags-modal.module.css'
+import {
+  formatTagValue,
+  tagTypeGlyph,
+} from '@/app/(product)/_components/workspace/knowledge/knowledge-base/model'
+import { RecordRows } from '@/app/(product)/_components/workspace/record-rows/record-rows'
 import {
   FIELD_TYPE_LABELS,
   KNOWLEDGE_TAG_DISPLAY_NAME_MAX_LENGTH,
@@ -22,7 +25,7 @@ import {
   useTagDefinitionsQuery,
   useTagUsageQuery,
 } from '@/app/(product)/_lib/data/knowledge'
-import { LOCALE } from '@/app/(product)/_lib/shared/time'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 
 type FieldType = (typeof SUPPORTED_FIELD_TYPES)[number]
 
@@ -30,40 +33,30 @@ type View = { kind: 'list' } | { kind: 'create' } | { kind: 'documents'; tagId: 
 
 const LIST: View = { kind: 'list' }
 
-const TAG_COLUMNS = [
-  { key: 'name', label: 'Name', kind: 'text', primary: true },
-  { key: 'type', label: 'Type', kind: 'text' },
-  { key: 'documents', label: 'Documents', kind: 'number' },
-] as const
-
-function documentCount(count: number) {
-  return `${count.toLocaleString(LOCALE)} document${count === 1 ? '' : 's'}`
+interface TaggedDocumentsProps {
+  fieldType: string
+  usage: TagUsageData
 }
 
-/** The documents a tag is on, as a bounded list naming each value; the rest are counted. */
-function UsageList({ label, usage }: { label: string; usage: TagUsageData }) {
+/** The documents a tag is on, each with its value; past the ones the server names, a count. */
+function TaggedDocuments({ fieldType, usage }: TaggedDocumentsProps) {
   const hidden = usage.documentCount - usage.documents.length
   return (
-    <>
-      <ListField
-        label={label}
-        groups={[
-          {
-            id: 'documents',
-            items: usage.documents.map((document) => ({
-              id: document.id,
-              label: document.name,
-              description: document.tagValue || undefined,
-            })),
-          },
-        ]}
-      />
+    <RecordRows label='Documents' empty='No documents' bounded>
+      {usage.documents.map((document) => (
+        <ActivityRow
+          key={document.id}
+          density='compact'
+          readOnly
+          leading={<Icon name='I075' />}
+          title={document.name}
+          detail={document.tagValue ? formatTagValue(document.tagValue, fieldType) : undefined}
+        />
+      ))}
       {hidden > 0 && (
-        <p className={styles.note} data-type='T052'>
-          and {documentCount(hidden)} more
-        </p>
+        <ActivityRow density='compact' readOnly title={`And ${plural(hidden, 'more document')}`} />
       )}
-    </>
+    </RecordRows>
   )
 }
 
@@ -112,11 +105,9 @@ export function BaseTagsModal({
       onRetry={() => void usage.refetch()}
     />
   )
-  const slots = (type: FieldType) => ({
-    used: tags.filter((tag) => tag.fieldType === type).length,
-    max: TAG_SLOT_CONFIG[type].maxSlots,
-  })
-  const available = SUPPORTED_FIELD_TYPES.filter((type) => slots(type).used < slots(type).max)
+  const available = SUPPORTED_FIELD_TYPES.filter(
+    (type) => tags.filter((tag) => tag.fieldType === type).length < TAG_SLOT_CONFIG[type].maxSlots
+  )
   const trimmed = name.trim()
   const conflict =
     trimmed.length > 0 &&
@@ -174,7 +165,7 @@ export function BaseTagsModal({
             onChange={setName}
             maxLength={KNOWLEDGE_TAG_DISPLAY_NAME_MAX_LENGTH}
             required
-            error={conflict ? 'A tag with this name already exists.' : undefined}
+            error={conflict ? 'A tag with this name already exists' : undefined}
           />
           <SelectField
             label='Type'
@@ -184,15 +175,17 @@ export function BaseTagsModal({
               if (type) setFieldType(type)
             }}
             options={SUPPORTED_FIELD_TYPES.map((type) => {
-              const { used, max } = slots(type)
+              const full = !available.includes(type)
               return {
                 value: type,
-                label: `${FIELD_TYPE_LABELS[type] ?? type} (${used}/${max})`,
-                disabled: used >= max,
-                disabledReason: used >= max ? 'Every slot of this type is in use' : undefined,
+                label: FIELD_TYPE_LABELS[type] ?? type,
+                disabled: full,
+                disabledReason: full
+                  ? `A base holds ${plural(TAG_SLOT_CONFIG[type].maxSlots, `${type} tag`)}`
+                  : undefined,
               }
             })}
-            error={typeFull ? 'No slots are left for this type. Choose another.' : undefined}
+            error={typeFull ? 'This base holds no more tags of this type' : undefined}
           />
         </Dialog>
       ) : view.kind === 'documents' && viewed ? (
@@ -201,18 +194,16 @@ export function BaseTagsModal({
           onOpenChange={(next) => {
             if (!next) close()
           }}
-          title={`Documents using “${viewed.displayName}”`}
+          title={viewed.displayName}
           description={
             viewedUsage &&
-            (viewedUsage.documentCount === 0
-              ? 'No document uses this tag. Deleting it frees its slot.'
-              : `${documentCount(viewedUsage.documentCount)} ${viewedUsage.documentCount === 1 ? 'uses' : 'use'} this tag.`)
+            `Used by ${viewedUsage.documentCount === 0 ? 'no documents' : plural(viewedUsage.documentCount, 'document')}`
           }
           onBack={() => setView(LIST)}
         >
           {usageFailure}
           {viewedUsage && viewedUsage.documentCount > 0 && (
-            <UsageList label='Documents' usage={viewedUsage} />
+            <TaggedDocuments fieldType={viewed.fieldType} usage={viewedUsage} />
           )}
         </Dialog>
       ) : (
@@ -223,16 +214,12 @@ export function BaseTagsModal({
           }}
           title='Tags'
           cancelLabel='Close'
-          footerStartAction={
-            canEdit
-              ? {
-                  label: 'New tag',
-                  variant: 'default',
-                  disabled: available.length === 0,
-                  onClick: startCreate,
-                }
-              : undefined
-          }
+          confirmLabel={canEdit ? 'New tag' : undefined}
+          confirmDisabled={available.length === 0}
+          onConfirm={() => {
+            startCreate()
+            return false
+          }}
         >
           {definitions.error && !definitions.data ? (
             <FailureNotice
@@ -240,77 +227,71 @@ export function BaseTagsModal({
               retrying={definitions.isFetching}
               onRetry={() => void definitions.refetch()}
             />
-          ) : definitions.status === 'success' && tags.length === 0 ? (
-            <EmptyState
-              title='No tags yet'
-              description={canEdit ? 'Create a tag to organize and filter documents.' : undefined}
-            />
           ) : (
-            <>
-              {usageFailure}
-              <DataTable
-                title='Tags'
-                titleHidden
-                columns={TAG_COLUMNS}
-                rows={tags.map((tag) => ({
-                  id: tag.id,
-                  values: {
-                    name: tag.displayName,
-                    type: FIELD_TYPE_LABELS[tag.fieldType] ?? tag.fieldType,
-                    documents: usageFor(tag)?.documentCount ?? null,
-                  },
-                  onOpen: () => showDocuments(tag),
-                  action: (
-                    <Menu
-                      label='Tag actions'
-                      icon='I108'
-                      align='end'
-                      actions={[
-                        {
-                          id: 'documents',
-                          label: 'View documents',
-                          icon: 'I075' as const,
-                          onSelect: () => showDocuments(tag),
-                        },
-                        ...(canEdit
-                          ? [
-                              {
-                                id: 'delete',
-                                label: 'Delete tag',
-                                icon: 'trash' as const,
-                                destructive: true,
-                                separatorBefore: true,
-                                onSelect: () => {
-                                  void usage.refetch()
-                                  setDeleting(tag)
+            definitions.status === 'success' && (
+              <>
+                {usageFailure}
+                <RecordRows label='Tags' empty='No tags yet' bounded>
+                  {tags.map((tag) => {
+                    const count = usageFor(tag)?.documentCount
+                    return (
+                      <ActivityRow
+                        key={tag.id}
+                        density='compact'
+                        leading={
+                          <Icon
+                            name={tagTypeGlyph(tag.fieldType)}
+                            label={FIELD_TYPE_LABELS[tag.fieldType] ?? tag.fieldType}
+                          />
+                        }
+                        title={tag.displayName}
+                        detail={count === undefined ? undefined : plural(count, 'document')}
+                        onOpen={() => showDocuments(tag)}
+                        options={
+                          canEdit ? (
+                            <Menu
+                              label='Tag actions'
+                              icon='I108'
+                              actions={[
+                                {
+                                  id: 'delete',
+                                  label: 'Delete tag',
+                                  icon: 'trash',
+                                  destructive: true,
+                                  onSelect: () => {
+                                    void usage.refetch()
+                                    setDeleting(tag)
+                                  },
                                 },
-                              },
-                            ]
-                          : []),
-                      ]}
-                    />
-                  ),
-                }))}
-              />
-            </>
+                              ]}
+                            />
+                          ) : undefined
+                        }
+                      />
+                    )
+                  })}
+                </RecordRows>
+              </>
+            )
           )}
         </Dialog>
       )}
       <AlertDialog
         target={deleting}
         onClose={() => setDeleting(null)}
-        title='Delete tag'
-        description={(tag) => {
-          const count = deletingUsage?.documentCount ?? 0
-          return `Delete the ${tag.displayName} tag?${count > 0 ? ` It is removed from ${documentCount(count)}.` : ''} This can't be undone.`
-        }}
-        confirmLabel='Delete tag'
+        title={(tag) => `Delete ${tag.displayName}`}
+        description={
+          deletingUsage?.documentCount
+            ? `Its value is removed from ${plural(deletingUsage.documentCount, 'document')}. This cannot be undone`
+            : 'This cannot be undone'
+        }
+        confirmLabel='Delete'
         pendingLabel='Deleting…'
         onConfirm={(tag) => deleteTag.mutateAsync({ knowledgeBaseId, tagDefinitionId: tag.id })}
       >
         {usageFailure}
-        {deletingUsage && deletingUsage.documentCount > 0 && (
-          <UsageList label='Affected documents' usage={deletingUsage} />
+        {deleting && deletingUsage && deletingUsage.documentCount > 0 && (
+          <TaggedDocuments fieldType={deleting.fieldType} usage={deletingUsage} />
         )}
       </AlertDialog>
     </>

@@ -1,11 +1,11 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Dialog } from '@sim/emcn/dialog'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
-import { ResourceList } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SearchField } from '@sim/emcn/search-field'
+import { RecordRows } from '@/app/(product)/_components/workspace/record-rows/record-rows'
 import { GENERIC_SECRETS_SOURCE_TYPE } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/generic-secrets'
 
 interface AddSourceModalProps {
@@ -36,6 +36,9 @@ export function AddSourceModal({
   onSelect,
   descriptions,
 }: AddSourceModalProps) {
+  const [search, setSearch] = useState('')
+  const term = search.trim().toLowerCase()
+  const matching = sources.filter((source) => source.name.toLowerCase().includes(term))
   return (
     <Dialog
       open
@@ -46,9 +49,19 @@ export function AddSourceModal({
       cancelLabel='Close'
       submitOnEnter={false}
     >
+      <SearchField
+        label='Search sources'
+        placeholder='Search sources'
+        value={search}
+        onValueChange={setSearch}
+      />
       {feedback}
-      <ResourceList>
-        {sources.map(({ type, name, access, availabilityStatus }) => {
+      <RecordRows
+        label='Sources'
+        empty={term ? 'No matching sources' : 'No sources available'}
+        bounded
+      >
+        {matching.map(({ type, name, access, availabilityStatus }) => {
           const available = access.admin || access.members
           const sourceReady = ready && !availabilityStatus
           const description =
@@ -62,7 +75,7 @@ export function AddSourceModal({
           return pending || !sourceReady || !available ? (
             <ActivityRow
               readOnly
-              density='comfortable'
+              density='compact'
               key={type}
               leading={mark(type)}
               title={name}
@@ -71,7 +84,7 @@ export function AddSourceModal({
           ) : (
             <ActivityRow
               key={type}
-              density='comfortable'
+              density='compact'
               leading={mark(type)}
               title={name}
               detail={description}
@@ -79,8 +92,7 @@ export function AddSourceModal({
             />
           )
         })}
-        {sources.length === 0 && <EmptyState title='No matching sources' />}
-      </ResourceList>
+      </RecordRows>
     </Dialog>
   )
 }

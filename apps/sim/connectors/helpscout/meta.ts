@@ -27,7 +27,6 @@ export const helpScoutConnectorMeta: ConnectorMeta = {
       mode: 'basic',
       placeholder: 'All inboxes',
       required: false,
-      preserveValueOnModeChange: true,
       description: 'Inbox to sync conversations from; leave empty to sync every inbox',
     },
     {
@@ -38,7 +37,6 @@ export const helpScoutConnectorMeta: ConnectorMeta = {
       mode: 'advanced',
       placeholder: 'e.g. 123456 (default: all inboxes)',
       required: false,
-      preserveValueOnModeChange: true,
       description: 'Help Scout inbox ID',
     },
     {

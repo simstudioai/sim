@@ -1,10 +1,14 @@
 'use client'
 
-import { Button } from '@sim/emcn/button'
-import { Menu } from '@sim/emcn/menu'
-import { OverflowText } from '@sim/emcn/overflow-text'
-import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import styles from '@/app/(product)/_components/workspace/knowledge/connector-documents/connector-documents.module.css'
+import { useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
+import { Icon } from '@sim/emcn/icon'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
+import { LoadMoreFooter } from '@sim/emcn/scroll-area/load-more-footer'
+import { SidePanelSection } from '@sim/emcn/side-panel'
+import { FailureNotice, StatusText } from '@sim/emcn/status'
+import { PageOverflow } from '@sim/emcn-platform/page-column'
+import { RecordRows } from '@/app/(product)/_components/workspace/record-rows/record-rows'
 import { getDocumentIndexingStatus, useUpdateDocument } from '@/app/(product)/_lib/data/knowledge'
 import {
   type ConnectorDocumentFilter,
@@ -21,62 +25,47 @@ const FILTER_LABELS: Record<ConnectorDocumentFilter, string> = {
   skipped: 'Skipped',
 }
 const EMPTY: Record<ConnectorDocumentFilter, string> = {
-  active: 'No documents yet.',
-  excluded: 'No excluded documents.',
-  failed: 'No failed documents.',
-  skipped: 'No skipped documents.',
+  active: 'No documents yet',
+  excluded: 'No excluded documents',
+  failed: 'No failed documents',
+  skipped: 'No skipped documents',
 }
 
-interface DocumentFilterProps {
-  knowledgeBaseId: string
-  connectorId: string
-  filter: ConnectorDocumentFilter
-  onFilterChange: (filter: ConnectorDocumentFilter) => void
-}
-
-/** Which of a connector's documents to list, each choice counting its documents. */
-export function ConnectorDocumentFilterMenu({
-  knowledgeBaseId,
-  connectorId,
-  filter,
-  onFilterChange,
-}: DocumentFilterProps) {
-  const query = useConnectorDocuments(knowledgeBaseId, connectorId, { filter })
-  const counts = query.data?.pages[0]?.counts
-  const loading = query.isLoading || query.isPlaceholderData
-  return (
-    <Menu
-      label='Document status'
-      icon='filter'
-      value={filter}
-      onValueChange={(value) => {
-        const next = FILTERS.find((item) => item === value)
-        if (next) onFilterChange(next)
-      }}
-      options={FILTERS.map((value) => ({
-        value,
-        label:
-          loading || !counts ? FILTER_LABELS[value] : `${FILTER_LABELS[value]} (${counts[value]})`,
-      }))}
-    />
-  )
+/** Where a document that is not simply indexed stands, and why. */
+function documentState(
+  document: Parameters<typeof getDocumentIndexingStatus>[0] & { processingError: string | null }
+) {
+  const reason = document.processingError
+  switch (getDocumentIndexingStatus(document)) {
+    case 'failed':
+      return { label: 'Failed', intent: 'danger', reason } as const
+    case 'skipped':
+      return { label: 'Skipped', intent: 'neutral', reason } as const
+    case 'pending':
+      return { label: 'Pending', intent: 'neutral', reason: null } as const
+    case 'processing':
+      return { label: 'Processing', intent: 'info', reason: null } as const
+    default:
+      return null
+  }
 }
 
 interface ConnectorDocumentsProps {
   knowledgeBaseId: string
   connectorId: string
-  filter: ConnectorDocumentFilter
+  canEdit: boolean
 }
 
 /**
  * The documents a connector synced, by status: each opens its source, a failed one can be indexed
- * again, and any can be excluded from future syncs or restored. The list pages as it is asked to.
+ * again, and any can be excluded from future syncs or restored. The list pages as it scrolls.
  */
 export function ConnectorDocuments({
   knowledgeBaseId,
   connectorId,
-  filter,
+  canEdit,
 }: ConnectorDocumentsProps) {
+  const [filter, setFilter] = useState<ConnectorDocumentFilter>('active')
   const query = useConnectorDocuments(knowledgeBaseId, connectorId, { filter })
   const exclude = useExcludeConnectorDocument()
   const restore = useRestoreConnectorDocument()
@@ -91,8 +80,8 @@ export function ConnectorDocuments({
         : !document.userExcluded &&
           (filter === 'active' || getDocumentIndexingStatus(document) === filter)
   )
-  const total = query.data?.pages[0]?.counts[filter] ?? 0
-  const more = Boolean(query.hasNextPage && documents.length < total)
+  const counts = loading ? undefined : query.data?.pages[0]?.counts
+  const total = counts?.[filter] ?? 0
 
   function resetErrors() {
     exclude.reset()
@@ -100,114 +89,132 @@ export function ConnectorDocuments({
     retry.reset()
   }
 
+  function rowActions(document: (typeof documents)[number]): MenuAction[] {
+    const input = { knowledgeBaseId, connectorId, documentIds: [document.id] }
+    const actions: MenuAction[] = []
+    if (!document.userExcluded && getDocumentIndexingStatus(document) === 'failed')
+      actions.push({
+        id: 'retry',
+        label: 'Retry',
+        icon: 'I055',
+        disabled: busy,
+        onSelect: () => {
+          resetErrors()
+          retry.mutate({
+            knowledgeBaseId,
+            documentId: document.id,
+            updates: { retryProcessing: true },
+          })
+        },
+      })
+    actions.push(
+      document.userExcluded
+        ? {
+            id: 'restore',
+            label: 'Restore',
+            icon: 'I053',
+            disabled: busy,
+            onSelect: () => {
+              resetErrors()
+              restore.mutate(input)
+            },
+          }
+        : {
+            id: 'exclude',
+            label: 'Exclude',
+            icon: 'I134',
+            disabled: busy,
+            onSelect: () => {
+              resetErrors()
+              exclude.mutate(input)
+            },
+          }
+    )
+    return actions
+  }
+
   if (query.isError && !query.isFetchNextPageError)
     return (
       <FailureNotice
-        message='Could not load documents.'
+        message='Could not load documents'
         retrying={query.isFetching}
         onRetry={() => void query.refetch()}
       />
     )
-  if (loading) return null
 
   return (
-    <div className={styles.documents}>
-      {total === 0 ? (
-        <p className={styles.empty} data-type='T043'>
-          {EMPTY[filter]}
-        </p>
-      ) : (
-        <ul className={styles.list} aria-label={`${FILTER_LABELS[filter]} documents`}>
+    <SidePanelSection>
+      <PageOverflow>
+        <Menu
+          label='Document status'
+          icon='filter'
+          triggerSize='default'
+          value={filter}
+          onValueChange={(value) => {
+            const next = FILTERS.find((item) => item === value)
+            if (next) setFilter(next)
+          }}
+          options={FILTERS.map((value) => ({
+            value,
+            label: counts ? `${FILTER_LABELS[value]} (${counts[value]})` : FILTER_LABELS[value],
+          }))}
+        />
+      </PageOverflow>
+      {!loading && (
+        <RecordRows label={`${FILTER_LABELS[filter]} documents`} empty={EMPTY[filter]}>
           {documents.map((document) => {
-            const status = getDocumentIndexingStatus(document)
-            const detail =
-              status === 'failed'
-                ? 'Indexing failed'
-                : status === 'skipped'
-                  ? document.processingError
-                    ? `Skipped · ${document.processingError}`
-                    : 'Skipped'
-                  : document.processingStatus === 'pending'
-                    ? 'Waiting to index'
-                    : document.processingStatus === 'processing'
-                      ? 'Indexing'
-                      : undefined
-            return (
-              <li key={document.id} className={styles.row}>
-                <span className={styles.copy}>
-                  <span className={styles.name} data-type='T043'>
-                    <OverflowText text={document.filename}>{document.filename}</OverflowText>
-                  </span>
-                  {detail && (
-                    <span className={styles.detail} data-type='T052'>
-                      {detail}
-                    </span>
-                  )}
-                </span>
-                <span className={styles.actions}>
-                  {document.sourceUrl && (
-                    <Button
-                      label='Open'
-                      aria-label={`Open ${document.filename}`}
-                      iconLeft='I030'
-                      href={document.sourceUrl}
-                    />
-                  )}
-                  {status === 'failed' && !document.userExcluded && (
-                    <Button
-                      iconLeft='I055'
-                      size='sm'
-                      disabled={busy}
-                      onClick={() => {
-                        resetErrors()
-                        retry.mutate({
-                          knowledgeBaseId,
-                          documentId: document.id,
-                          updates: { retryProcessing: true },
-                        })
-                      }}
-                    >
-                      Retry indexing
-                    </Button>
-                  )}
-                  <Button
-                    iconLeft={document.userExcluded ? 'I055' : 'eye-off'}
-                    size='sm'
-                    disabled={busy}
-                    onClick={() => {
-                      resetErrors()
-                      const input = { knowledgeBaseId, connectorId, documentIds: [document.id] }
-                      if (document.userExcluded) restore.mutate(input)
-                      else exclude.mutate(input)
-                    }}
-                  >
-                    {document.userExcluded ? 'Restore' : 'Exclude'}
-                  </Button>
-                </span>
-              </li>
+            const state = documentState(document)
+            const detail = state
+              ? [state.label, state.reason].filter(Boolean).join(' · ')
+              : undefined
+            const detailContent = state && (
+              <>
+                <StatusText label={state.label} intent={state.intent} />
+                {state.reason && ` · ${state.reason}`}
+              </>
+            )
+            const options = canEdit && (
+              <Menu
+                label={`Options for ${document.filename}`}
+                icon='I108'
+                actions={rowActions(document)}
+              />
+            )
+            return document.sourceUrl ? (
+              <ActivityRow
+                key={document.id}
+                leading={<Icon name='I075' />}
+                title={document.filename}
+                detail={detail}
+                detailContent={detailContent}
+                href={document.sourceUrl}
+                options={options || undefined}
+              />
+            ) : (
+              <ActivityRow
+                key={document.id}
+                leading={<Icon name='I075' />}
+                title={document.filename}
+                detail={detail}
+                detailContent={detailContent}
+                readOnly
+                options={options || undefined}
+              />
             )
           })}
-        </ul>
+        </RecordRows>
       )}
-      {query.isFetchNextPageError ? (
-        <FailureNotice
-          message='Could not load more documents.'
-          retrying={query.isFetchingNextPage}
-          onRetry={() => void query.fetchNextPage()}
+      {!loading && (
+        <LoadMoreFooter
+          state={{
+            hasMore: query.hasNextPage && documents.length < total,
+            loading: query.isFetchingNextPage,
+            error: query.isFetchNextPageError ? 'Could not load more documents' : undefined,
+            onLoadMore: () => void query.fetchNextPage(),
+          }}
         />
-      ) : more ? (
-        <span className={styles.more}>
-          <Button
-            iconLeft='I102'
-            size='sm'
-            disabled={query.isFetchingNextPage}
-            onClick={() => void query.fetchNextPage()}
-          >
-            {query.isFetchingNextPage ? 'Loading…' : 'Load more documents'}
-          </Button>
-        </span>
-      ) : null}
-      {failure && <InlineNotice intent='danger' message={failure.message} />}
-    </div>
+      )}
+      {failure && <FailureNotice message={failure.message} />}
+    </SidePanelSection>
   )
 }

@@ -1,13 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import { DataTable } from '@sim/emcn/data-display'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { Dialog } from '@sim/emcn/dialog'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { SelectField, TextField } from '@sim/emcn/field'
+import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
 import { DatePicker } from '@sim/emcn/picker/date-picker'
-import { FailureNotice, InlineNotice } from '@sim/emcn/status'
+import { FailureNotice } from '@sim/emcn/status'
+import {
+  formatTagValue,
+  tagTypeGlyph,
+} from '@/app/(product)/_components/workspace/knowledge/knowledge-base/model'
+import { RecordRows } from '@/app/(product)/_components/workspace/record-rows/record-rows'
 import {
   ALL_TAG_SLOTS,
   type DocumentData,
@@ -21,7 +26,6 @@ import {
   useTagDefinitionsQuery,
   useUpdateDocumentTags,
 } from '@/app/(product)/_lib/data/knowledge'
-import { formatCalendarDate } from '@/app/(product)/_lib/shared/time'
 
 interface DocumentTag {
   slot: string
@@ -39,11 +43,6 @@ interface TagDraft {
 type View = { kind: 'list' } | { kind: 'create' } | { kind: 'edit'; slot: string }
 
 const LIST: View = { kind: 'list' }
-const TAG_COLUMNS = [
-  { key: 'name', label: 'Name', kind: 'text', primary: true },
-  { key: 'type', label: 'Type', kind: 'text' },
-  { key: 'value', label: 'Value', kind: 'text' },
-] as const
 const NEW_TAG = '__new__'
 const EMPTY_DRAFT: TagDraft = { displayName: '', fieldType: 'text', value: '' }
 const NUMBER = /^-?\d*\.?\d*$/
@@ -67,13 +66,6 @@ function buildTags(document: DocumentData, definitions: readonly TagDefinitionDa
   return tags
 }
 
-function displayValue(value: string, fieldType: string) {
-  if (fieldType === 'boolean') return value === 'true' ? 'True' : 'False'
-  if (fieldType === 'date' && !Number.isNaN(new Date(value).getTime()))
-    return formatCalendarDate(value.slice(0, 10), 'full')
-  return value
-}
-
 interface ValueFieldProps {
   draft: TagDraft
   onChange: (value: string) => void
@@ -84,7 +76,8 @@ function ValueField({ draft, onChange }: ValueFieldProps) {
     return (
       <SelectField
         label='Value'
-        value={draft.value || undefined}
+        value={draft.value || null}
+        placeholder='Select a value'
         onValueChange={onChange}
         options={[
           { value: 'true', label: 'True' },
@@ -104,7 +97,7 @@ function ValueField({ draft, onChange }: ValueFieldProps) {
     return (
       <TextField
         label='Value'
-        placeholder='Enter number'
+        placeholder='Enter a number'
         inputMode='decimal'
         value={draft.value}
         onChange={(value) => {
@@ -116,7 +109,7 @@ function ValueField({ draft, onChange }: ValueFieldProps) {
   return (
     <TextField
       label='Value'
-      placeholder='Enter tag value'
+      placeholder='Enter a value'
       value={draft.value}
       onChange={onChange}
       required
@@ -286,7 +279,7 @@ export function DocumentTagsModal({
           if (!next) close()
         }}
         title={creating ? 'Add tag' : 'Edit tag'}
-        confirmLabel={creating ? 'Apply tag' : 'Save'}
+        confirmLabel={creating ? 'Add tag' : 'Save'}
         confirmDisabled={!canSave}
         onBack={() => {
           setDraft(EMPTY_DRAFT)
@@ -311,9 +304,19 @@ export function DocumentTagsModal({
             options={[
               ...available.map((definition) => ({
                 value: definition.displayName,
-                label: `${definition.displayName} (${FIELD_TYPE_LABELS[definition.fieldType] ?? definition.fieldType})`,
+                label: definition.displayName,
+                leading: <Icon name={tagTypeGlyph(definition.fieldType)} />,
               })),
-              ...(textSlotsFull ? [] : [{ value: NEW_TAG, label: 'New tag' }]),
+              ...(textSlotsFull
+                ? []
+                : [
+                    {
+                      value: NEW_TAG,
+                      label: 'New tag',
+                      leading: <Icon name='I074' />,
+                      separatorBefore: true,
+                    },
+                  ]),
             ]}
           />
         )}
@@ -325,16 +328,16 @@ export function DocumentTagsModal({
             onChange={(displayName) => setDraft({ ...draft, displayName })}
             maxLength={KNOWLEDGE_TAG_DISPLAY_NAME_MAX_LENGTH}
             required
-            error={conflict ? 'A tag with this name already exists.' : undefined}
+            error={
+              conflict
+                ? 'This document already has this tag'
+                : blockedNewDefinition
+                  ? 'This base holds no more text tags. Choose one it has.'
+                  : undefined
+            }
           />
         )}
         <ValueField draft={draft} onChange={(value) => setDraft({ ...draft, value })} />
-        {blockedNewDefinition && (
-          <InlineNotice
-            intent='warning'
-            message='Every text tag slot is in use. Choose an existing tag instead.'
-          />
-        )}
       </Dialog>
     )
   }
@@ -347,11 +350,11 @@ export function DocumentTagsModal({
       }}
       title='Document tags'
       cancelLabel='Close'
-      footerStartAction={{
-        label: 'Add tag',
-        variant: 'default',
-        disabled: !canAdd || !document || baseFailed,
-        onClick: startCreate,
+      confirmLabel='Add tag'
+      confirmDisabled={!canAdd || !document || !(baseDefinitions.data && documentDefinitions.data)}
+      onConfirm={() => {
+        startCreate()
+        return false
       }}
     >
       {baseFailed && (
@@ -367,44 +370,42 @@ export function DocumentTagsModal({
           retrying={documentDefinitions.isFetching}
           onRetry={() => void documentDefinitions.refetch()}
         />
-      ) : document && documentDefinitions.status === 'success' && tags.length === 0 ? (
-        <EmptyState
-          title='No tags on this document'
-          description='Add a tag to organize and filter documents.'
-        />
       ) : (
-        <DataTable
-          title='Tags'
-          titleHidden
-          columns={TAG_COLUMNS}
-          rows={tags.map((tag) => ({
-            id: tag.slot,
-            values: {
-              name: tag.displayName,
-              type: FIELD_TYPE_LABELS[tag.fieldType] ?? tag.fieldType,
-              value: displayValue(tag.value, tag.fieldType),
-            },
-            onOpen: () => startEdit(tag),
-            action: (
-              <Menu
-                label='Tag actions'
-                icon='I108'
-                align='end'
-                actions={[
-                  { id: 'edit', label: 'Edit', onSelect: () => startEdit(tag) },
-                  {
-                    id: 'remove',
-                    label: 'Remove tag',
-                    icon: 'I105',
-                    destructive: true,
-                    separatorBefore: true,
-                    onSelect: () => void remove(tag),
-                  },
-                ]}
+        document &&
+        documentDefinitions.status === 'success' && (
+          <RecordRows label='Tags' empty='No tags yet' bounded>
+            {tags.map((tag) => (
+              <ActivityRow
+                key={tag.slot}
+                density='compact'
+                leading={
+                  <Icon
+                    name={tagTypeGlyph(tag.fieldType)}
+                    label={FIELD_TYPE_LABELS[tag.fieldType] ?? tag.fieldType}
+                  />
+                }
+                title={tag.displayName}
+                detail={formatTagValue(tag.value, tag.fieldType)}
+                onOpen={() => startEdit(tag)}
+                options={
+                  <Menu
+                    label='Tag actions'
+                    icon='I108'
+                    actions={[
+                      {
+                        id: 'remove',
+                        label: 'Remove tag',
+                        icon: 'I105',
+                        destructive: true,
+                        onSelect: () => void remove(tag),
+                      },
+                    ]}
+                  />
+                }
               />
-            ),
-          }))}
-        />
+            ))}
+          </RecordRows>
+        )
       )}
     </Dialog>
   )

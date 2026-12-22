@@ -171,7 +171,7 @@ Selectors are paired with a manual fallback input using the **canonical pair** p
 `selector` field (basic mode) and a `short-input` field (advanced mode) linked by
 `canonicalParamId`.
 
-The user sees a toggle button (ArrowLeftRight) to switch between the selector dropdown and manual text input. On submit, the modal resolves each canonical pair to the active mode's value, keyed by `canonicalParamId`.
+The user sees one field: the selector's dropdown, whose search also takes a typed value (**Use “…”**), or lists the manual field's own `options`. On submit, the modal resolves each canonical pair to the active mode's value, keyed by `canonicalParamId`.
 
 ### Rules
 

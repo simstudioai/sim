@@ -23,6 +23,7 @@ import type { IconName } from '#emcn/components/icon/icon'
 import { Icon } from '#emcn/components/icon/icon'
 import styles from '#emcn/components/menu/menu.module.css'
 import popup from '#emcn/components/menu/popup.shared.module.css'
+import { PopupFailure, PopupLoading } from '#emcn/components/menu/popup-status'
 import { usePopoverContainer } from '#emcn/components/menu/use-popover-container'
 import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
@@ -48,19 +49,39 @@ export type MenuAction = {
   | {
       children: readonly [MenuAction, ...MenuAction[]]
       loading?: never
+      error?: never
       onOpen?: never
+      onRetry?: never
       onSelect?: never
     }
   /**
    * A group whose rows load once it is asked for, such as an account's calendars or a workspace's
-   * resources: it opens on one muted Loading… line, set as the menu's other quiet lines are, and
-   * holds no rows until they arrive. `onOpen` asks for them as the group itself opens.
+   * resources: it opens on a spinner and holds no rows until they arrive. `onOpen` asks for them as
+   * the group itself opens.
    */
-  | { children: readonly []; loading: true; onOpen?: () => void; onSelect?: never }
+  | {
+      children: readonly []
+      loading: true
+      error?: never
+      onOpen?: () => void
+      onRetry?: never
+      onSelect?: never
+    }
+  /** The same group when its rows did not arrive: why, over a Retry row that keeps the menu open. */
+  | {
+      children: readonly []
+      error: string
+      loading?: never
+      onOpen?: never
+      onRetry: () => void
+      onSelect?: never
+    }
   | {
       children?: never
       loading?: never
+      error?: never
       onOpen?: never
+      onRetry?: never
       onSelect?: () => void
       /** A row that navigates, such as a collapsed breadcrumb, as a link rather than a command. */
       href?: string
@@ -202,9 +223,22 @@ function actionRows(actions: readonly MenuAction[]): ReactNode {
       {action.children ? (
         <MenuSubmenu label={action.label} icon={action.icon} onOpen={action.onOpen}>
           {action.loading ? (
-            <div className={popup.loading} role='presentation'>
-              Loading…
-            </div>
+            <PopupLoading />
+          ) : action.error !== undefined ? (
+            <PopupFailure
+              message={action.error}
+              retry={
+                <BaseMenu.Item
+                  className={styles.menuItem}
+                  closeOnClick={false}
+                  label='Retry'
+                  onClick={action.onRetry}
+                >
+                  <Icon name='I055' />
+                  <span className={popup.label}>Retry</span>
+                </BaseMenu.Item>
+              }
+            />
           ) : (
             actionRows(action.children)
           )}

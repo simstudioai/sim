@@ -94,7 +94,7 @@ export const googleDriveConnectorMeta: ConnectorMeta = {
       canonicalParamId: 'folderId',
       mode: 'basic',
       multi: true,
-      placeholder: 'Select one or more folders (optional)',
+      placeholder: 'Select one or more folders',
       description: 'Includes files in each selected folder and its accessible subfolders.',
       required: false,
     },

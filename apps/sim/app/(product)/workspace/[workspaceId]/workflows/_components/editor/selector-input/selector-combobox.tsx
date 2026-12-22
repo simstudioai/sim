@@ -21,8 +21,8 @@ import {
   ItemCard,
   ItemList,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/item-card/item-card'
+import { selectorPickerSearch } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/picker-search'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-input.module.css'
-import { selectorPickerSearch } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-list-footer'
 import { ShortInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/short-input/short-input'
 
 /** A run-time reference resolves later, so it is never looked up or matched against the list. */
@@ -170,6 +170,7 @@ export function SelectorCombobox({
       error: list.error instanceof Error ? list.error.message : null,
       loadMore: list.loadMore,
       loadAll: () => void list.loadAll(),
+      refetch: () => void list.refetch(),
     },
     pickerOptions.length > 0
   )

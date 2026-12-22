@@ -3,20 +3,17 @@
 import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Dialog } from '@sim/emcn/dialog'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
-import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
-import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { useRouter } from 'next/navigation'
 import {
   ConnectorSetupDialogs,
   ConnectorSetupFields,
 } from '@/app/(product)/_components/connector-setup-fields/connector-setup-fields'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
-import styles from '@/app/(product)/_components/workspace/knowledge/add-connector-modal/add-connector-modal.module.css'
-import { connectorMark } from '@/app/(product)/_components/workspace/knowledge/knowledge-base/model'
+import { connectorMark } from '@/app/(product)/_components/workspace/knowledge/connectors-panel/model'
+import { RecordRows } from '@/app/(product)/_components/workspace/record-rows/record-rows'
 import {
   useAddConnectorForm,
   useWorkspaceConnectorScope,
@@ -32,7 +29,7 @@ interface AddConnectorModalProps {
 }
 
 /**
- * New connector: choose a source from every connector the registry offers, then set how it connects,
+ * Add connector: choose a source from every connector the registry offers, then set how it connects,
  * which account it uses, what it syncs and how often. Connecting a new account goes through the
  * provider and returns here with the draft as it was.
  */
@@ -53,7 +50,6 @@ export function AddConnectorModal({
     onConnectorTypeChange,
     onClose,
   })
-  const sourceList = useScrollEdges<HTMLUListElement>('vertical')
   const router = useRouter()
   /** A source the viewer's group withholds, whose access they are asking for. */
   const [requesting, setRequesting] = useState<{ type: string; label: string } | null>(null)
@@ -69,13 +65,14 @@ export function AddConnectorModal({
           onClose={() => setRequesting(null)}
         />
       )
+    const sourceCount = form.availableEntries.length + form.requestableEntries.length
     return (
       <Dialog
         open
         onOpenChange={(open) => {
           if (!open) form.close()
         }}
-        title='Add source'
+        title='Add connector'
       >
         <SearchField
           label='Search sources'
@@ -83,38 +80,37 @@ export function AddConnectorModal({
           value={form.searchTerm}
           onValueChange={form.setSearchTerm}
         />
-        {form.availableEntries.length + form.requestableEntries.length > 0 ? (
-          <PageOverflow>
-            <ul ref={sourceList} className={styles.sources} aria-label='Sources'>
-              {form.availableEntries.map(([type, source]) => (
-                <ActivityRow
-                  key={type}
-                  leading={<Icon providerId={connectorMark(type)} />}
-                  title={source.name}
-                  detail={source.description}
-                  onOpen={() => form.selectType(type)}
-                />
-              ))}
-              {form.requestableEntries.map(({ type, meta: source, pendingRequestId }) => (
-                <ActivityRow
-                  key={type}
-                  leading={<Icon providerId={connectorMark(type)} />}
-                  title={source.name}
-                  detail={source.description}
-                  textMetadata={pendingRequestId ? 'Requested' : 'Request access'}
-                  onOpen={() => setRequesting({ type, label: source.name })}
-                />
-              ))}
-            </ul>
-          </PageOverflow>
-        ) : form.connectorAccess.hasFailed || form.connectorAccess.discovery.isLoading ? null : (
-          <EmptyState
-            title={form.searchTerm.trim() ? 'No matching sources' : 'No sources available'}
-          />
+        {(sourceCount > 0 ||
+          !(form.connectorAccess.hasFailed || form.connectorAccess.discovery.isLoading)) && (
+          <RecordRows
+            label='Sources'
+            empty={form.searchTerm.trim() ? 'No matching sources' : 'No sources available'}
+            bounded
+          >
+            {form.availableEntries.map(([type, source]) => (
+              <ActivityRow
+                key={type}
+                density='compact'
+                leading={<Icon providerId={connectorMark(type)} />}
+                title={source.name}
+                onOpen={() => form.selectType(type)}
+              />
+            ))}
+            {form.requestableEntries.map(({ type, meta: source, pendingRequestId }) => (
+              <ActivityRow
+                key={type}
+                density='compact'
+                leading={<Icon providerId={connectorMark(type)} />}
+                title={source.name}
+                detail={pendingRequestId ? 'Requested' : 'Request access'}
+                onOpen={() => setRequesting({ type, label: source.name })}
+              />
+            ))}
+          </RecordRows>
         )}
         {form.connectorAccess.hasFailed && (
           <FailureNotice
-            message='Could not load the sources you can request.'
+            message='Could not load the sources you can request'
             retrying={form.connectorAccess.discovery.isFetching}
             onRetry={() => void form.connectorAccess.discovery.refetch()}
           />
@@ -139,7 +135,7 @@ export function AddConnectorModal({
               ? 'Adding…'
               : form.isMembersMode
                 ? 'Create & invite'
-                : 'Add source'
+                : 'Add connector'
         }
         confirmDisabled={!form.canSubmit}
         pending={form.creating}

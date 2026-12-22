@@ -107,7 +107,6 @@ export function useConnectorSelector({
   }, [field.dependsOn, sourceConfig, configFields, canonicalModes])
 
   const isEnabled = !disabled && !!credentialId && depsResolved
-  const missingDependencyMessage = `Select ${getDependencyLabel(field, configFields)} first`
   const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS)
   const {
     data: options = [],
@@ -158,7 +157,7 @@ export function useConnectorSelector({
    * loaded. Most implementations treat partial text as a record id, so this remains
    * gated to selectors that explicitly support unknown-id resolution.
    */
-  const resolvesUnknownIds = getSelectorManifestEntry(field.selectorKey).resolvesUnknownIds
+  const { resolvesUnknownIds, supportsSearch } = getSelectorManifestEntry(field.selectorKey)
   const { data: searchedOption } = useSelectorOptionDetail(field.selectorKey, {
     context,
     scope,
@@ -168,7 +167,7 @@ export function useConnectorSelector({
   })
 
   const emptyMessage = getEmptyMessage(field.title.toLowerCase(), {
-    error,
+    searching: debouncedSearch.length > 0,
     truncated,
   })
 
@@ -250,15 +249,11 @@ export function useConnectorSelector({
     )
   }
 
-  const placeholder = !credentialId
-    ? 'Connect an account first'
-    : !depsResolved
-      ? missingDependencyMessage
-      : field.placeholder || `Select ${field.title.toLowerCase()}`
   return {
     allSelected,
     bulkError: bulkError && isEqual(bulkError.context, context) ? bulkError.message : null,
     comboboxOptions,
+    dependencyTitle: getDependencyTitle(field, configFields),
     depsResolved,
     emptyMessage,
     error,
@@ -276,11 +271,11 @@ export function useConnectorSelector({
     loadAll,
     loadMore,
     options,
-    placeholder,
     refetch,
     searchTerm,
     selectAll,
     singleValue,
+    supportsSearch,
     truncated,
   }
 }
@@ -294,13 +289,12 @@ interface SelectorOptionView {
 function getEmptyMessage(
   noun: string,
   state: {
-    error: Error | null
+    searching: boolean
     truncated: boolean
   }
 ): string {
-  if (state.error) return 'Failed to load options. Try again.'
   if (state.truncated) return 'Too many to list. Try a more exact term.'
-  return `No ${noun} found`
+  return state.searching ? `No matching ${noun}` : `No ${noun} yet`
 }
 
 function resolveDepValue(
@@ -331,11 +325,12 @@ function resolveDepValue(
   return activeField ? readDep(sourceConfig[activeField.id]) : readDep(sourceConfig[depFieldId])
 }
 
-function getDependencyLabel(
+/** The title of the first setting this one is read through, such as its site or workspace. */
+function getDependencyTitle(
   field: ConnectorConfigField,
   configFields: ConnectorConfigField[]
-): string {
+): string | undefined {
   const deps = getDependsOnFields(field.dependsOn)
   const depField = deps.length > 0 ? configFields.find((f) => f.id === deps[0]) : undefined
-  return depField?.title?.toLowerCase() ?? 'dependency'
+  return depField?.title
 }

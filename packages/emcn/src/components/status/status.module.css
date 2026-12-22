@@ -28,6 +28,16 @@
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
+.text[data-icon] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  vertical-align: top;
+}
+/* A state's color takes its icon with it; a settled one keeps the icons' own ink. */
+.text[data-icon]:not([data-intent="neutral"]) > svg {
+  color: inherit;
+}
 .text[data-intent="info"] {
   color: var(--color-accent);
 }

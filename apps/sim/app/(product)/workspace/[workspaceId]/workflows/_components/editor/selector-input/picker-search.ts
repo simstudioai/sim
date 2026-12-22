@@ -1,9 +1,5 @@
-'use client'
-
-import { Button } from '@sim/emcn/button'
 import type { PickerServerSearch } from '@sim/emcn/picker/search-popup'
 import type { SelectorSearch } from '@/app/(product)/_lib/data/workflow-editor/selectors'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-input.module.css'
 
 /** A provider-backed list's progress, as `useSelectorOptions` and `useFetchedOptions` report it. */
 interface SelectorListState {
@@ -15,31 +11,7 @@ interface SelectorListState {
   error: string | null
   loadMore: () => void
   loadAll: () => void
-}
-
-interface SelectorListFooterProps {
-  /** Searches every page when a search narrows a list that has not loaded them all. */
-  onSearchAll?: () => void
-  searchingAll: boolean
-  /** The provider capped the list, so what it shows is partial. */
-  partial: boolean
-}
-
-function SelectorListFooter({ onSearchAll, searchingAll, partial }: SelectorListFooterProps) {
-  if (onSearchAll)
-    return (
-      <div className={styles.listFooter}>
-        <Button size='sm' disabled={searchingAll} onClick={onSearchAll}>
-          {searchingAll ? 'Searching options…' : 'Search all options'}
-        </Button>
-      </div>
-    )
-  if (!partial) return null
-  return (
-    <p className={styles.listNote} data-type='T052'>
-      Showing partial results
-    </p>
-  )
+  refetch: () => void
 }
 
 /**
@@ -63,6 +35,7 @@ export function selectorPickerSearch(
     loading: list.isLoading || list.isFetchingMore || list.isLoadingAll,
     error: list.error ?? undefined,
     onLoadMore: list.loadMore,
+    onRetry: list.refetch,
     emptyMessage:
       list.truncated && searching
         ? 'No matches in partial results'
@@ -73,12 +46,14 @@ export function selectorPickerSearch(
             : searching
               ? 'No matching options'
               : 'No options available',
-    footer: (
-      <SelectorListFooter
-        onSearchAll={searchAll ? list.loadAll : undefined}
-        searchingAll={list.isLoadingAll}
-        partial={list.truncated && hasOptions}
-      />
-    ),
+    command: searchAll
+      ? {
+          label: 'Search all options',
+          icon: 'I089',
+          disabled: list.isLoadingAll,
+          onSelect: list.loadAll,
+        }
+      : undefined,
+    note: !searchAll && list.truncated && hasOptions ? 'Showing partial results' : undefined,
   }
 }

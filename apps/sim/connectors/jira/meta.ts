@@ -32,7 +32,6 @@ export const jiraConnectorMeta: ConnectorMeta = {
       multi: true,
       allowSelectAll: true,
       selectAllValue: ALL_SOURCE_ITEMS,
-      preserveValueOnModeChange: true,
       dependsOn: ['domain'],
       placeholder: 'Select one or more projects',
       required: true,

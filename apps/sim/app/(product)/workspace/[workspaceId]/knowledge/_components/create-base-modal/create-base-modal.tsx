@@ -1,27 +1,20 @@
 'use client'
 
 import { useState } from 'react'
-import { AttachmentGrid } from '@sim/emcn/attachments'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
-import { FileField } from '@sim/emcn/field/file-field'
 import { getErrorMessage } from '@sim/utils/errors'
-import { generateId } from '@sim/utils/id'
 import { toast } from '@/lib/toast/sink'
+import { DocumentFilesField } from '@/app/(product)/_components/workspace/knowledge/document-files-field/document-files-field'
 import {
-  ACCEPT_ATTRIBUTE,
-  assertMultiFileUploadAdmission,
-  formatFileSize,
   KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH,
   KnowledgeUploadError,
   MAX_CHUNKING_SEPARATOR_LENGTH,
   MAX_CHUNKING_SEPARATORS,
-  MultiFileUploadAdmissionError,
   useCreateKnowledgeBase,
   useDeleteKnowledgeBase,
   useKnowledgeUpload,
-  validateKnowledgeBaseFile,
 } from '@/app/(product)/_lib/data/knowledge'
 import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 import styles from '@/app/(product)/workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.module.css'
@@ -61,7 +54,7 @@ const EMPTY_DRAFT: Draft = {
   separators: '',
 }
 
-type Errors = Partial<Record<keyof Draft | 'files', string>>
+type Errors = Partial<Record<keyof Draft, string>>
 
 /** The comma-separated separator field, as the list the API receives. */
 function parseSeparators(value: string) {
@@ -129,7 +122,7 @@ export function CreateBaseModal({
   const canUploadDocuments =
     useWorkspaceCapabilities(workspaceId).isCapabilityAllowed('knowledge.upload')
   const [draft, setDraft] = useState(EMPTY_DRAFT)
-  const [files, setFiles] = useState<{ id: string; file: File }[]>([])
+  const [files, setFiles] = useState<File[]>([])
   const [errors, setErrors] = useState<Errors>({})
   const [attempted, setAttempted] = useState(false)
   const [shownOpen, setShownOpen] = useState(open)
@@ -146,29 +139,7 @@ export function CreateBaseModal({
   const update = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     const next = { ...draft, [key]: value }
     setDraft(next)
-    if (attempted) setErrors((current) => ({ ...validate(next), files: current.files }))
-  }
-
-  const addFiles = (chosen: File[]) => {
-    if (!chosen.length) return
-    try {
-      assertMultiFileUploadAdmission(chosen, { existingFiles: files.map((entry) => entry.file) })
-      const rejected = chosen.map(validateKnowledgeBaseFile).find(Boolean)
-      if (rejected) {
-        setErrors((current) => ({ ...current, files: rejected }))
-        return
-      }
-      setErrors((current) => ({ ...current, files: undefined }))
-      setFiles((current) => [...current, ...chosen.map((file) => ({ id: generateId(), file }))])
-    } catch (error) {
-      setErrors((current) => ({
-        ...current,
-        files:
-          error instanceof MultiFileUploadAdmissionError
-            ? error.message
-            : 'Failed to process files. Try again.',
-      }))
-    }
+    if (attempted) setErrors(validate(next))
   }
 
   const progress = upload.uploadProgress
@@ -195,7 +166,7 @@ export function CreateBaseModal({
       onConfirm={async () => {
         setAttempted(true)
         const found = validate(draft)
-        setErrors((current) => ({ ...found, files: current.files }))
+        setErrors(found)
         if (Object.keys(found).length) return false
         const strategyOptions =
           draft.strategy === 'regex' && draft.regexPattern
@@ -221,11 +192,7 @@ export function CreateBaseModal({
         })
         if (!files.length) return
         try {
-          await upload.uploadFiles(
-            files.map((entry) => entry.file),
-            base.id,
-            { recipe: 'default' }
-          )
+          await upload.uploadFiles(files, base.id, { recipe: 'default' })
         } catch (error) {
           if (!(error instanceof KnowledgeUploadError && error.code === 'PARTIAL_UPLOAD_FAILURE')) {
             /** Nothing to keep: clear the way for this form to be submitted again. */
@@ -328,39 +295,14 @@ export function CreateBaseModal({
         />
       )}
       {canUploadDocuments && (
-        <>
-          <FileField
-            label='Upload documents'
-            optional
-            multiple
-            accept={ACCEPT_ATTRIBUTE}
-            prompt='Choose files or drag them here'
-            hint='PDF, DOC, DOCX, TXT, CSV, XLS, XLSX, MD, PPT, PPTX, HTML, JSONL (max 20 files, 100MB each, 500MB total)'
-            error={errors.files}
-            disabled={upload.isUploading}
-            onFilesChange={addFiles}
-          />
-          {files.length > 0 && (
-            <AttachmentGrid
-              label='Selected files'
-              layout='list'
-              attachments={files.map((entry, index) => ({
-                id: entry.id,
-                name: entry.file.name,
-                description:
-                  upload.uploadProgress.fileStatuses?.[index]?.status === 'failed'
-                    ? 'Failed'
-                    : formatFileSize(entry.file.size),
-                kind: 'pdf' as const,
-              }))}
-              onRemove={
-                upload.isUploading
-                  ? undefined
-                  : (id) => setFiles((current) => current.filter((entry) => entry.id !== id))
-              }
-            />
-          )}
-        </>
+        <DocumentFilesField
+          label='Documents'
+          optional
+          files={files}
+          onFilesChange={setFiles}
+          statusOf={(file) => progress.fileStatuses?.[files.indexOf(file)]}
+          uploading={upload.isUploading}
+        />
       )}
     </Dialog>
   )

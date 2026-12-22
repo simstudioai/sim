@@ -370,12 +370,13 @@ export interface ConnectorConfigField {
   /** Field IDs this field depends on — clears when deps change */
   dependsOn?: string[] | { all?: string[]; any?: string[] }
 
-  /** Display mode for canonical pair fields ('basic' for selector, 'advanced' for manual input) */
+  /**
+   * Which half of a canonical pair this is: 'basic' for the selector, 'advanced' for the text form.
+   * Both hold the same provider identifiers and are drawn as one picker that also takes typed text.
+   */
   mode?: 'basic' | 'advanced'
   /** Links selector + manual input fields that resolve to the same config key */
   canonicalParamId?: string
-  /** Both modes use the same provider identifiers, so switching carries the current selection. */
-  preserveValueOnModeChange?: boolean
 
   /**
    * When true, the field accepts multiple values.

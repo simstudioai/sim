@@ -7,6 +7,7 @@ import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import {
   ConnectorAccessField,
   ContentCredentialField,
+  credentialActionOptions,
 } from '@/app/(product)/_components/connector-access-field/connector-access-field'
 import { ConnectorFields } from '@/app/(product)/_components/connector-fields/connector-fields'
 import styles from '@/app/(product)/_components/connector-settings-fields/connector-settings-fields.module.css'
@@ -28,6 +29,8 @@ const ADD_SERVICE_ACCOUNT = '__service_account__'
 
 interface ConnectorSettingsFieldsProps {
   form: ConnectorSettingsForm
+  /** Shows the settings to a viewer who cannot change them. */
+  disabled?: boolean
 }
 
 /**
@@ -36,9 +39,9 @@ interface ConnectorSettingsFieldsProps {
  * which account it syncs as (applied on their own), what it syncs and how often. Stored
  * credentials are never shown.
  */
-export function ConnectorSettingsFields({ form }: ConnectorSettingsFieldsProps) {
+export function ConnectorSettingsFields({ form, disabled }: ConnectorSettingsFieldsProps) {
   const meta = form.connectorConfig
-  const busy = form.saving
+  const busy = disabled || form.saving
   const fields = (isFieldVisible: (field: ConnectorConfigField) => boolean) =>
     meta && (
       <ConnectorFields
@@ -57,7 +60,6 @@ export function ConnectorSettingsFields({ form }: ConnectorSettingsFieldsProps) 
           isFieldVisible(field)
         }
         onFieldChange={form.config.handleFieldChange}
-        onToggleCanonicalMode={form.config.toggleCanonicalMode}
         disabled={busy}
       />
     )
@@ -74,8 +76,7 @@ export function ConnectorSettingsFields({ form }: ConnectorSettingsFieldsProps) 
   )
   const applyButton = (label: string, pendingLabel: string) => (
     <Button
-      variant='primary'
-      size='sm'
+      variant='outline'
       disabled={!form.accessComplete || busy}
       onClick={() => void form.applyAccess()}
     >
@@ -96,7 +97,7 @@ export function ConnectorSettingsFields({ form }: ConnectorSettingsFieldsProps) 
           form.isContentCredentialChange ? 'Change indexing account' : 'Apply connection method',
           'Switching…'
         )}
-        <Button size='sm' disabled={busy} onClick={form.resetAccess}>
+        <Button disabled={busy} onClick={form.resetAccess}>
           {form.accessSetupHint ? 'Edit settings' : 'Discard'}
         </Button>
       </span>
@@ -159,8 +160,7 @@ export function ConnectorSettingsFields({ form }: ConnectorSettingsFieldsProps) 
           {form.accessDirty && (
             <span className={styles.buttons}>
               <Button
-                variant='primary'
-                size='sm'
+                variant='outline'
                 onClick={() => void form.applyAccess()}
                 disabled={
                   !form.accessComplete || !form.contentCredentialId || busy || !form.canAdmin
@@ -168,7 +168,7 @@ export function ConnectorSettingsFields({ form }: ConnectorSettingsFieldsProps) 
               >
                 {form.switchingAccess ? 'Updating…' : 'Change connection'}
               </Button>
-              <Button size='sm' onClick={form.resetAccess} disabled={busy}>
+              <Button onClick={form.resetAccess} disabled={busy}>
                 Cancel
               </Button>
             </span>
@@ -211,7 +211,7 @@ export function ConnectorSettingsFields({ form }: ConnectorSettingsFieldsProps) 
                 : 'Account'
               : 'Indexing account'
           }
-          value={form.workspaceCredentialId ?? form.storedCredentialId ?? undefined}
+          value={form.workspaceCredentialId ?? form.storedCredentialId ?? null}
           placeholder='Select the account to sync as'
           onValueChange={(value) => {
             if (value === ADD_SERVICE_ACCOUNT) form.setAddingServiceAccount(true)
@@ -219,9 +219,18 @@ export function ConnectorSettingsFields({ form }: ConnectorSettingsFieldsProps) 
           }}
           options={[
             ...form.credentialOptions,
-            ...(form.serviceAccount
-              ? [{ value: ADD_SERVICE_ACCOUNT, label: form.serviceAccount.label }]
-              : []),
+            ...credentialActionOptions(
+              form.serviceAccount
+                ? [
+                    {
+                      value: ADD_SERVICE_ACCOUNT,
+                      label: form.serviceAccount.label,
+                      onSelect: () => form.setAddingServiceAccount(true),
+                    },
+                  ]
+                : [],
+              form.credentialOptions.length
+            ),
           ]}
           disabled={busy || form.credentialsQuery.isLoading}
           hint={
@@ -241,7 +250,7 @@ export function ConnectorSettingsFields({ form }: ConnectorSettingsFieldsProps) 
         ) && (
           <SelectField
             label='Account for browsing'
-            value={form.browseCredentialId ?? undefined}
+            value={form.browseCredentialId ?? null}
             placeholder={`Select your ${meta.name} account`}
             onValueChange={form.setBrowseCredentialId}
             options={form.rawCredentials.map((credential) => ({
@@ -264,7 +273,7 @@ export function ConnectorSettingsFields({ form }: ConnectorSettingsFieldsProps) 
       )}
       {syncFrequency}
       {form.saveBlockedReason && <InlineNotice intent='warning' message={form.saveBlockedReason} />}
-      {form.error && <InlineNotice intent='danger' message={form.error} />}
+      {form.error && <FailureNotice message={form.error} />}
       {form.addingServiceAccount && form.serviceAccount && (
         <ServiceAccountModal
           open

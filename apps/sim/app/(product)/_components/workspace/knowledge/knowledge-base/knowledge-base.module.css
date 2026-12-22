@@ -1,46 +1,32 @@
-/* Registry tokens (packages/emcn/src/styles/system.css). */
-/* The documents and the connectors rail share DetailSplit's frame: each scrolls beside the other. */
-.frame {
-  display: flex;
-  flex: 1;
-  min-block-size: 0;
-  container: knowledge-base / inline-size;
-}
-.split {
+/* Registry tokens (packages/emcn/src/styles/system.css). The documents fill the pane below the
+ * controls on the page's text edge, and the connectors dock beside them as a side panel, which they
+ * narrow for. */
+.workspace {
+  position: relative;
   display: flex;
   flex: 1;
   min-block-size: 0;
   min-inline-size: 0;
-  gap: var(--gap-section);
 }
+/* The text edge is the page's gutter, or its centered column in a wider window; beside the panel
+ * the end keeps the gutter alone. */
 .documents {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-block-size: 0;
   min-inline-size: 0;
-  margin-inline-start: calc(-1 * var(--padding-control));
-  padding-inline: var(--padding-control);
+  padding-inline: max(var(--padding-page-inline), calc((100% - var(--size-page)) / 2));
+}
+.documents[data-panel] {
+  padding-inline-end: var(--padding-page-inline);
+}
+/* A chat panel tab insets its content as its controls are. */
+.workspace[data-embedded] > .documents {
+  padding-inline: calc(var(--padding-control) + var(--padding-control));
 }
 .paging {
   display: flex;
   justify-content: flex-end;
   padding-block: var(--gap-icon) var(--padding-page-block);
-}
-/* Narrow: the base stacks and scrolls as one, its connectors first. Their buttons' surfaces reach the
- * scroller's edge and the documents keep their inset, so both sit on the page's text edge. */
-@container knowledge-base (width < 48rem) {
-  .split {
-    flex-direction: column;
-    gap: var(--gap-section);
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    margin-inline: calc(-1 * var(--padding-control));
-    padding-block-end: var(--padding-page-block);
-  }
-  .documents {
-    flex: none;
-    margin-inline: 0;
-  }
 }

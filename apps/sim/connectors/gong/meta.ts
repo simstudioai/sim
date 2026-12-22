@@ -42,7 +42,7 @@ export const gongConnectorMeta: ConnectorMeta = {
       title: 'Workspace ID',
       type: 'short-input',
       required: false,
-      placeholder: 'Optional — limit to a single Gong workspace',
+      placeholder: 'Limit to a single Gong workspace',
     },
     {
       id: 'primaryUserIds',
@@ -50,7 +50,7 @@ export const gongConnectorMeta: ConnectorMeta = {
       type: 'short-input',
       required: false,
       mode: 'advanced',
-      placeholder: 'Optional — comma-separated Gong user IDs (call hosts)',
+      placeholder: 'Comma-separated Gong user IDs (call hosts)',
       description:
         'Only sync calls hosted by these users. Find IDs in Gong under Company Settings → Users, or via the API.',
     },

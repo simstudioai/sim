@@ -16,7 +16,7 @@ Creating a connection requires workspace write access. For supported providers, 
 
 | Method | Access |
 | --- | --- |
-| **Workspace** | Everyone with access to the workspace can search the synced documents. The connection does not mirror each person's source permissions. |
+| **Shared with the workspace** | Everyone with access to the workspace can search the synced documents. The connection does not mirror each person's source permissions. |
 | **Member accounts** | Members sync through their connected accounts; source access determines which documents they can read. |
 | **Admin or service account** / **Service account** | An administrative credential syncs content and supported source permissions. |
 
@@ -24,7 +24,7 @@ The available methods depend on the provider and deployment configuration. A wor
 
 ## Create a connection
 
-Open a knowledge base, choose **New connector**, and select the service.
+Open a knowledge base, open **Connectors**, choose **Add connector**, and select the service.
 
 <Steps>
 <Step>
@@ -97,35 +97,33 @@ With a permission-aware method, permissions are still checked every hour when th
 
 ### Select metadata tags
 
-If the connector exposes **Metadata tags**, uncheck fields you do not need. Setup enables them by default. For example, Notion can populate Labels and Last Modified; GitHub can populate Repository and File Path.
+If the connector exposes **Metadata tags**, open the list and clear the ones you do not need. Setup selects them all by default. For example, Notion can populate Labels and Last Modified; GitHub can populate Repository and File Path.
 
-Tags share the base's [17-slot capacity](/knowledgebase/tags). Compatible existing tag definitions are reused; new ones use slots. When capacity is exhausted, some metadata can be omitted, or setup can fail if none of the selected tags can be mapped. Uncheck optional fields or review existing definitions before retrying.
+Tags share the base's [17-slot capacity](/knowledgebase/tags). Compatible existing tag definitions are reused; new ones use slots. When capacity is exhausted, some metadata can be omitted, or setup can fail if none of the selected tags can be mapped. Clear optional tags or review existing definitions before retrying.
 
 Choose tags before connecting: the Settings tab does not offer a metadata-tag editor, and changing source configuration does not free slots used by existing tag definitions.
 
 </Step>
 <Step>
 
-### Connect and verify
+### Add and verify
 
-Choose **Connect and sync** to save the connection and queue its first sync. Documents appear as they are fetched and processed; each becomes searchable once it is indexed, and only to people with access to it.
+Choose **Add connector** to save the connection and queue its first sync. Documents appear as they are fetched and processed; each becomes searchable once it is indexed, and only to people with access to it.
 
-Open **Connected sources** to check the connection's status and sync history. If the first sync could not be queued, read the error, fix the cause, and choose **Sync now**.
+Select it under **Connectors** to check its status, and open **History** for its sync runs. If the first sync could not be queued, read the error, fix the cause, and choose **Sync now**.
 
 </Step>
 </Steps>
 
 ## Manage a connection
 
-**Connected sources** shows the connected service, status, document count, and available last/next sync details. Open **Connection actions** for:
+**Connectors** lists each connected service with its status. Select one for its document count and last and next sync, its **Settings**, **Documents**, and **History** tabs, and these actions in its **…** menu:
 
 | Action | Effect |
 | --- | --- |
 | **Sync now** | Queue a manual sync. Unavailable while queued or syncing; resume paused or disabled connections first. |
-| **Settings** | Edit source configuration or sync frequency and open the Documents tab. |
 | **Pause syncing** / **Resume syncing** | Stop scheduled syncing, or resume a paused or disabled connection. Unavailable while a sync is running. |
-| **Sync history** / **Hide history** | Show or hide recent sync runs. |
-| **Remove connection** | Stop syncing and remove the connection. Whether its documents are deleted depends on the connection method; see below. |
+| **Remove** | Stop syncing and remove the connection. Whether its documents are deleted depends on the connection method; see below. |
 
 After a sync completes with no failed documents, wait **one minute** before choosing **Sync now** again. The wait doesn't apply after a partial or failed sync, or while the connection shows an error.
 
@@ -135,11 +133,11 @@ In Workspace mode, removing a connection keeps its synced documents in the knowl
 
 History shows the latest **10 runs**, with time, state, document-change counts, and error or notice details. Counts show documents added, updated, deleted, failed, or skipped; **No changes** means the run changed nothing.
 
-**In progress...** means the sync is running. **Continuing** means a large sync stopped partway and picks up in the next run; it is not a failure. For **Partial**, **Failed**, or **Interrupted**, read the notice or error on that entry. **Member accounts** connections also show member sync progress and accounts that need reconnecting.
+**Syncing** means the sync is running. **Continuing** means a large sync stopped partway and picks up in the next run; it is not a failure. For **Partial**, **Failed**, or **Interrupted**, read the notice or error on that entry. **Member accounts** connections also show member sync progress and accounts that need reconnecting.
 
 ## Exclude documents
 
-1. Open **Settings** for the connection and select **Documents**.
+1. Open the connector and select **Documents**.
 2. Use the document-status picker to inspect **Included**, **Excluded**, **Failed**, or **Skipped** documents.
 3. Select **Exclude** on a document to remove it from search and skip it on later syncs, even if the source changes.
 
@@ -167,14 +165,14 @@ If a sync can't confirm it saw everything in the source, for example because it 
 
 | Status | Meaning |
 | --- | --- |
-| **Active** | Available for its schedule or manual sync. |
+| **Synced** or **Not synced yet** | When it last synced. Available for its schedule or manual sync. |
 | **Queued** | A sync is queued. |
 | **Syncing** | A sync is in progress. |
 | **Paused** | Syncing is stopped; resume before starting another sync. |
-| **Error** | The last sync failed. Read the error; Sim retries on schedule and waits longer after each failure. |
-| **Disabled** | Syncing stopped and needs your action, for example after repeated failures. |
+| **Sync failed** | The last sync failed. Read the error; Sim retries on schedule and waits longer after each failure. |
+| **Sync stopped** | Syncing stopped and needs your action, for example after repeated failures. |
 
-One failed document doesn't stop the rest of the sync. Temporary failures can be retried; unsupported or invalid content needs a change at the source or in the connection's settings. Failed documents appear under **Failed** in the **Documents** tab; a sync that failed as a whole appears in **Sync history**.
+One failed document doesn't stop the rest of the sync. Temporary failures can be retried; unsupported or invalid content needs a change at the source or in the connection's settings. Failed documents appear under **Failed** in the **Documents** tab; a sync that failed as a whole appears in **History**.
 
 After **10 consecutive failed syncs**, the connection is disabled. Fix the source or credential issue, reconnect a revoked OAuth grant if needed, and choose **Resume syncing**. Resuming alone does not fix a revoked credential.
 

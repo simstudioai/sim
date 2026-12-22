@@ -20,3 +20,14 @@
 .viewport[data-axis="vertical"] {
   overflow-x: hidden;
 }
+
+/* The end of a paged list: a row tall, its spinner or its failure centered under the rows. */
+.loadStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--size-control);
+  gap: var(--gap-icon);
+  color: var(--color-text-muted);
+}

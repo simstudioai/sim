@@ -1,26 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { Button } from '@sim/emcn/button'
 import { Dialog } from '@sim/emcn/dialog'
-import { FileField } from '@sim/emcn/field/file-field'
-import { OverflowText } from '@sim/emcn/overflow-text'
-import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
-import { Spinner, StatusText } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
-import styles from '@/app/(product)/_components/workspace/knowledge/add-documents-modal/add-documents-modal.module.css'
-import {
-  ACCEPT_ATTRIBUTE,
-  assertMultiFileUploadAdmission,
-  formatFileSize,
-  MultiFileUploadAdmissionError,
-  useKnowledgeUpload,
-  validateKnowledgeBaseFile,
-} from '@/app/(product)/_lib/data/knowledge'
-
-const SUPPORTED =
-  'PDF, DOC, DOCX, TXT, CSV, XLS, XLSX, MD, PPTX, HTML, JSON, JSONL and YAML. Up to 20 files, 100 MB each and 500 MB in all.'
+import { DocumentFilesField } from '@/app/(product)/_components/workspace/knowledge/document-files-field/document-files-field'
+import { useKnowledgeUpload } from '@/app/(product)/_lib/data/knowledge'
 
 /** The files a partly failed upload could not send; the rest arrived and leave the list. */
 function failedFiles(details: unknown): File[] {
@@ -50,11 +35,9 @@ export function AddDocumentsModal({
   workspaceId,
   knowledgeBaseId,
 }: AddDocumentsModalProps) {
-  const filesEdges = useScrollEdges<HTMLUListElement>()
   const [files, setFiles] = useState<File[]>([])
   const [failed, setFailed] = useState<ReadonlySet<File>>(() => new Set())
   const [batch, setBatch] = useState<readonly File[]>([])
-  const [fileError, setFileError] = useState<string>()
   const upload = useKnowledgeUpload({ workspaceId })
   const [wasOpen, setWasOpen] = useState(open)
   if (wasOpen !== open) {
@@ -62,39 +45,8 @@ export function AddDocumentsModal({
     if (open) {
       setFiles([])
       setFailed(new Set())
-      setFileError(undefined)
       upload.clearError()
     }
-  }
-
-  function add(chosen: File[]) {
-    if (chosen.length === 0) return
-    try {
-      assertMultiFileUploadAdmission(chosen, { existingFiles: files })
-    } catch (error) {
-      setFileError(
-        error instanceof MultiFileUploadAdmissionError
-          ? error.message
-          : 'These files could not be added. Try again.'
-      )
-      return
-    }
-    const problems = chosen.map((file) => validateKnowledgeBaseFile(file)).filter(Boolean)
-    if (problems[0]) {
-      setFileError(problems[0])
-      return
-    }
-    setFileError(undefined)
-    setFiles((current) => [...current, ...chosen])
-  }
-
-  function remove(file: File) {
-    setFiles((current) => current.filter((entry) => entry !== file))
-    setFailed((current) => {
-      const next = new Set(current)
-      next.delete(file)
-      return next
-    })
   }
 
   async function send(targets: File[]) {
@@ -134,68 +86,24 @@ export function AddDocumentsModal({
         onOpenChange(next)
       }}
       title='New documents'
+      description='Add PDF, Office, text, HTML, JSON or YAML files up to 100 MB each'
       confirmLabel={label}
       confirmDisabled={files.length === 0}
       pending={upload.isUploading}
       onConfirm={() => send(files)}
     >
-      <FileField
-        label='Documents'
-        accept={ACCEPT_ATTRIBUTE}
-        multiple
-        prompt='Choose files or drag them here'
-        hint={SUPPORTED}
-        error={fileError}
-        disabled={upload.isUploading}
-        onFilesChange={add}
+      <DocumentFilesField
+        label='Files'
+        files={files}
+        onFilesChange={setFiles}
+        statusOf={(file) => {
+          const index = batch.indexOf(file)
+          if (index >= 0) return progress.fileStatuses?.[index]
+          return failed.has(file) ? { status: 'failed' } : undefined
+        }}
+        uploading={upload.isUploading}
+        onRetry={(file) => void send([file]).catch(() => {})}
       />
-      {files.length > 0 && (
-        <ul ref={filesEdges} className={styles.files} aria-label='Selected files'>
-          {files.map((file) => {
-            const index = batch.indexOf(file)
-            const status = index >= 0 ? progress.fileStatuses?.[index] : undefined
-            const sending = status?.status === 'uploading' || status?.status === 'pending'
-            const isFailed = status?.status === 'failed' || (failed.has(file) && !sending)
-            return (
-              <li key={`${file.name}-${file.size}-${file.lastModified}`} className={styles.file}>
-                <span className={styles.name} data-type='T043'>
-                  <OverflowText text={file.name}>{file.name}</OverflowText>
-                </span>
-                <span className={styles.detail} data-type='T043'>
-                  {sending && status?.progress !== undefined
-                    ? `${Math.round(status.progress)}%`
-                    : formatFileSize(file.size, { includeBytes: true })}
-                </span>
-                {isFailed && <StatusText label='Failed' intent='danger' />}
-                <span className={styles.actions}>
-                  {sending ? (
-                    <Spinner />
-                  ) : (
-                    <>
-                      {isFailed && (
-                        <Button
-                          label='Retry'
-                          aria-label={`Retry ${file.name}`}
-                          iconLeft='I055'
-                          disabled={upload.isUploading}
-                          onClick={() => void send([file]).catch(() => {})}
-                        />
-                      )}
-                      <Button
-                        label='Remove'
-                        aria-label={`Remove ${file.name}`}
-                        iconLeft='I105'
-                        disabled={upload.isUploading}
-                        onClick={() => remove(file)}
-                      />
-                    </>
-                  )}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
     </Dialog>
   )
 }

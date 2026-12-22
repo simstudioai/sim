@@ -60,7 +60,7 @@ async function offered(canEdit: boolean) {
 
 it('offers New tag and Delete tag only to an editor', async () => {
   const reader = await offered(false)
-  expect(reader).toContain('View documents')
+  expect(reader.some((label) => label?.startsWith('Region'))).toBe(true)
   expect(reader).not.toContain('New tag')
   expect(reader).not.toContain('Delete tag')
 })

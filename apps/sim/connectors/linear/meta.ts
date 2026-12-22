@@ -28,7 +28,7 @@ export const linearConnectorMeta: ConnectorMeta = {
       canonicalParamId: 'teamId',
       mode: 'basic',
       multi: true,
-      placeholder: 'Select one or more teams (optional)',
+      placeholder: 'Select one or more teams',
       required: false,
     },
     {
@@ -50,7 +50,7 @@ export const linearConnectorMeta: ConnectorMeta = {
       mode: 'basic',
       multi: true,
       dependsOn: ['teamSelector'],
-      placeholder: 'Select one or more projects (optional)',
+      placeholder: 'Select one or more projects',
       required: false,
     },
     {

@@ -1,23 +1,37 @@
 'use client'
 
-import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  type MouseEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { SearchField } from '@sim/emcn/search-field'
-import { FailureNotice, StatusText } from '@sim/emcn/status'
+import { FailureNotice } from '@sim/emcn/status'
+import { Switch } from '@sim/emcn/switch'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
 import { notFound, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { toast } from '@/lib/toast/sink'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
+import {
+  type FilterChip,
+  FilterChips,
+} from '@/app/(product)/_components/workspace/filter-chips/filter-chips'
+import { EnabledStatus } from '@/app/(product)/_components/workspace/knowledge/document-cells/document-cells'
 import { DocumentTagsModal } from '@/app/(product)/_components/workspace/knowledge/document-tags-modal/document-tags-modal'
 import {
   documentHref,
-  formatTokenCount,
+  formatTokens,
   knowledgeBaseHref,
   knowledgeListHref,
 } from '@/app/(product)/_components/workspace/knowledge/knowledge-base/model'
@@ -28,7 +42,10 @@ import {
   ResourceTable,
 } from '@/app/(product)/_components/workspace/resource-table/resource-table'
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
-import { WorkspaceRecordPage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import {
+  RecordButton,
+  WorkspaceRecordPage,
+} from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import { useFolderMap, useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 import {
   type ChunkData,
@@ -52,6 +69,7 @@ import {
   useUrlSort,
 } from '@/app/(product)/_lib/data/knowledge'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 import { openInNewTabAction } from '@/app/(product)/_lib/shared/row-links'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 import {
@@ -65,16 +83,15 @@ import styles from '@/app/(product)/workspace/[workspaceId]/knowledge/[knowledge
 const SEARCH_DEBOUNCE_MS = 200
 const PAGE_SIZE = 50
 const NO_IDS: readonly string[] = []
-const PREVIEW_LENGTH = 150
+const PREVIEW_LENGTH = 300
 const CONTEXT_BEFORE = 30
 /** How long a failed create says so before its button reads Create chunk again. */
 const CREATE_FAILURE_DWELL_MS = 2000
-/** After a page change, how often the list is checked for the chunk to open, and how many times. */
 
-const STATUS_OPTIONS = [
-  { value: 'all', label: 'All statuses' },
-  { value: 'enabled', label: 'Enabled' },
-  { value: 'disabled', label: 'Disabled' },
+/** The list's one filter; no choice lists every chunk. */
+const STATUSES = [
+  { value: 'enabled', label: 'Enabled', icon: 'enable' },
+  { value: 'disabled', label: 'Disabled', icon: 'disable' },
 ] as const
 
 const SORTS = [
@@ -93,23 +110,20 @@ const CHUNK_COLUMNS: readonly ResourceColumn[] = [
 ]
 
 /**
- * The chunk's first 150 characters, or 150 around the first search term it contains, so a match
- * deep in a long chunk is still in view.
+ * The chunk as one line, its own line breaks closed up: its first characters, or those around the
+ * first search term it contains, so a match deep in a long chunk is still in view.
  */
 function preview(content: string, query: string) {
-  if (content.length <= PREVIEW_LENGTH) return content
+  const line = content.replace(/\s+/g, ' ').trim()
+  if (line.length <= PREVIEW_LENGTH) return line
   for (const term of query.trim().toLowerCase().split(/\s+/).filter(Boolean)) {
-    const at = content.toLowerCase().indexOf(term)
+    const at = line.toLowerCase().indexOf(term)
     if (at === -1) continue
     const start = Math.max(0, at - CONTEXT_BEFORE)
-    const end = Math.min(content.length, start + PREVIEW_LENGTH)
-    return `${start > 0 ? '…' : ''}${content.slice(start, end)}${end < content.length ? '…' : ''}`
+    const end = Math.min(line.length, start + PREVIEW_LENGTH)
+    return `${start > 0 ? '…' : ''}${line.slice(start, end)}${end < line.length ? '…' : ''}`
   }
-  return `${content.slice(0, PREVIEW_LENGTH - 1).trimEnd()}…`
-}
-
-function chunks(count: number) {
-  return `${count.toLocaleString(LOCALE)} chunk${count === 1 ? '' : 's'}`
+  return `${line.slice(0, PREVIEW_LENGTH - 1).trimEnd()}…`
 }
 
 interface DocumentViewProps {
@@ -184,6 +198,10 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
   const [dirty, setDirty] = useState(false)
   const [saveStatus, setSaveStatus] = useState<ChunkSaveStatus>('idle')
   const [createStatus, setCreateStatus] = useState<ChunkSaveStatus>('idle')
+  /** Colors each token of the open chunk, and stays on as the reader moves between chunks. */
+  const [tokenizer, setTokenizer] = useState(false)
+  const [tokenSummary, setTokenSummary] = useState<string | null>(null)
+  const tokenizerId = useId()
   /** Held as an object: a bare function in state would be called as an updater. */
   const [pendingAction, setPendingAction] = useState<{ run: () => void } | null>(null)
   const [renaming, setRenaming] = useState(false)
@@ -197,7 +215,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
   const connectorDocument = Boolean(document?.connectorId)
   const editable = canEdit && !connectorDocument
   const completed = document?.processingStatus === 'completed'
-  const status = document ? getDocumentIndexingStatus(document) : undefined
+  const indexing = document ? getDocumentIndexingStatus(document) : undefined
   const nothingToIndex =
     completed && document.mimeType.startsWith('image/') && document.chunkCount === 0
   const chunkError = completed
@@ -383,7 +401,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
         : enables
           ? 'Enable'
           : 'Disable',
-      icon: enables ? 'eye' : 'eye-off',
+      icon: enables ? 'enable' : 'disable',
       disabled: !editable,
       onSelect: () => {
         if (!multiple) toggleEnabled(target)
@@ -406,10 +424,11 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
     return actions
   }
 
-  const newChunkDisabled = document?.processingStatus === 'failed' || !canEdit || connectorDocument
+  const canCreateChunk = editable && document?.processingStatus !== 'failed'
   function startNewChunk() {
     guard(() => {
       setCreating(true)
+      setTokenizer(false)
       setOpenChunk(null)
       setDirty(false)
       setCreateStatus('idle')
@@ -424,32 +443,53 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
     return creating ? 'Create chunk' : 'Save'
   })()
 
-  const sortActions: MenuAction[] = [
-    {
-      id: 'default',
-      label: 'Document order',
-      checked: sort.activeSort === null,
-      onSelect: () => {
+  function changeStatus(next: (typeof STATUSES)[number]['value'] | null) {
+    selection.clear()
+    void setParams({ enabled: next, page: null })
+  }
+
+  const sortActions: MenuAction[] = SORTS.flatMap((group) =>
+    (group.column === 'index' ? (['asc', 'desc'] as const) : (['desc', 'asc'] as const)).map(
+      (direction, index): MenuAction => ({
+        id: `${group.column}-${direction}`,
+        label: group[direction],
+        icon: direction === 'asc' ? 'I023' : 'I102',
+        headingBefore: index === 0 ? group.heading : undefined,
+        checked: sort.sort === group.column && sort.dir === direction,
+        onSelect: () => {
+          sort.onSort(group.column, direction)
+          void goToPage(1)
+        },
+      })
+    )
+  )
+
+  const chips: FilterChip[] = []
+  const status = STATUSES.find((choice) => choice.value === enabled)
+  if (status)
+    chips.push({
+      id: 'status',
+      icon: status.icon,
+      label: status.label,
+      onClick: () => changeStatus(status.value === 'enabled' ? 'disabled' : 'enabled'),
+      onRemove: () => changeStatus(null),
+    })
+  const direction = sort.activeSort?.direction
+  const sorted = direction && SORTS.find((group) => group.column === sort.sort)
+  if (sorted)
+    chips.push({
+      id: 'sort',
+      icon: direction === 'asc' ? 'I023' : 'I102',
+      label: `${sorted.heading}: ${sorted[direction]}`,
+      onClick: () => {
+        sort.onSort(sorted.column, direction === 'asc' ? 'desc' : 'asc')
+        void goToPage(1)
+      },
+      onRemove: () => {
         sort.onClear()
         void goToPage(1)
       },
-    },
-    ...SORTS.flatMap((group) =>
-      (group.column === 'index' ? (['asc', 'desc'] as const) : (['desc', 'asc'] as const)).map(
-        (direction, index): MenuAction => ({
-          id: `${group.column}-${direction}`,
-          label: group[direction],
-          icon: direction === 'asc' ? 'I023' : 'I102',
-          headingBefore: index === 0 ? group.heading : undefined,
-          checked: sort.sort === group.column && sort.dir === direction,
-          onSelect: () => {
-            sort.onSort(group.column, direction)
-            void goToPage(1)
-          },
-        })
-      )
-    ),
-  ]
+    })
 
   const name = document?.filename
   const baseTrail = recordTrail({
@@ -513,10 +553,24 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
     })
   }
 
-  const controls = (
+  /** The commands on the document itself, which step aside while one of its chunks is open. */
+  const documentActions = canEdit && !editing && (
+    <>
+      <RecordButton label='Rename' icon='I036' onClick={() => setRenaming(true)} />
+      <RecordButton label='Edit tags' icon='tag' onClick={() => setTagging(true)} />
+      <RecordButton
+        label='Delete'
+        icon='trash'
+        destructive
+        onClick={() => setDeletingDocument(true)}
+      />
+    </>
+  )
+
+  const listControls = (
     <ControlBar
       search={
-        completed && !editing ? (
+        !document || completed ? (
           <SearchField
             label='Search chunks'
             placeholder='Search chunks'
@@ -526,86 +580,85 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
           />
         ) : undefined
       }
+      leading={<FilterChips chips={chips} />}
     >
-      {editing ? (
-        <>
-          {!creating && (
-            <>
-              <Button
-                label='Previous chunk'
-                iconLeft='I023'
-                disabled={!canPrevious}
-                onClick={() => guard(() => void navigate('previous').catch(reportArrivalFailure))}
-              />
-              <Button
-                label='Next chunk'
-                iconLeft='I102'
-                disabled={!canNext}
-                onClick={() => guard(() => void navigate('next').catch(reportArrivalFailure))}
-              />
-            </>
-          )}
-          {(creating || editable) && (
+      <Menu
+        label='Filter chunks'
+        icon='filter'
+        triggerSize='default'
+        triggerText='Filter'
+        actions={STATUSES.map((choice, index): MenuAction => {
+          const checked = choice.value === enabled
+          return {
+            id: choice.value,
+            label: choice.label,
+            icon: choice.icon,
+            headingBefore: index === 0 ? 'Status' : undefined,
+            checked,
+            onSelect: () => changeStatus(checked ? null : choice.value),
+          }
+        })}
+      />
+      <Menu
+        label='Sort chunks'
+        icon='I050'
+        triggerSize='default'
+        triggerText='Sort'
+        actions={sortActions}
+      />
+      {canCreateChunk && <RecordButton label='New chunk' icon='I074' onClick={startNewChunk} />}
+    </ControlBar>
+  )
+
+  const chunkControls = (
+    <ControlBar
+      start={
+        !creating && (
+          <>
             <Button
-              iconLeft='I072'
-              disabled={!dirty || (creating ? createStatus : saveStatus) === 'saving'}
-              onClick={() => void save().catch(() => {})}
+              iconLeft='I140'
+              aria-label='Previous chunk'
+              disabled={!canPrevious}
+              onClick={() => guard(() => void navigate('previous').catch(reportArrivalFailure))}
             >
-              {editorSaveLabel}
+              Previous
             </Button>
-          )}
-        </>
-      ) : (
-        <>
-          <Menu
-            label='Status'
-            icon='filter'
-            triggerSize='default'
-            options={STATUS_OPTIONS}
-            value={enabled}
-            onValueChange={(value) => {
-              selection.clear()
-              void setParams({
-                enabled: value === 'enabled' || value === 'disabled' ? value : null,
-                page: null,
-              })
-            }}
-          />
-          <Menu
-            label='Sort chunks'
-            icon='I050'
-            triggerSize='default'
-            triggerText='Sort'
-            actions={sortActions}
-          />
-          {canEdit && (
-            <Menu
-              label='Document options'
-              icon='I108'
-              triggerSize='default'
-              actions={[
-                {
-                  id: 'rename',
-                  label: 'Rename',
-                  icon: 'I036',
-                  onSelect: () => setRenaming(true),
-                },
-                { id: 'tags', label: 'Tags', icon: 'tag', onSelect: () => setTagging(true) },
-                {
-                  id: 'delete',
-                  label: 'Delete',
-                  icon: 'trash',
-                  destructive: true,
-                  separatorBefore: true,
-                  onSelect: () => setDeletingDocument(true),
-                },
-              ]}
-            />
-          )}
-          <Button iconLeft='I074' disabled={newChunkDisabled} onClick={startNewChunk}>
-            New chunk
-          </Button>
-        </>
+            <Button
+              iconRight='I032'
+              aria-label='Next chunk'
+              disabled={!canNext}
+              onClick={() => guard(() => void navigate('next').catch(reportArrivalFailure))}
+            >
+              Next
+            </Button>
+          </>
+        )
+      }
+    >
+      {tokenSummary && (
+        <span className={styles.summary} data-type='T043'>
+          {tokenSummary}
+        </span>
+      )}
+      <span className={styles.option}>
+        <label htmlFor={tokenizerId} data-type='T043'>
+          Tokenizer
+        </label>
+        <Switch
+          id={tokenizerId}
+          label='Tokenizer'
+          checked={tokenizer}
+          onCheckedChange={setTokenizer}
+        />
+      </span>
+      {(creating || editable) && (
+        <Button
+          iconLeft='I072'
+          disabled={!dirty || (creating ? createStatus : saveStatus) === 'saving'}
+          onClick={() => void save().catch(() => {})}
+        >
+          {editorSaveLabel}
+        </Button>
       )}
     </ControlBar>
   )
@@ -614,13 +667,13 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
   const processing =
     !document || completed
       ? undefined
-      : status === 'pending'
+      : indexing === 'pending'
         ? 'Document processing pending…'
-        : status === 'processing'
+        : indexing === 'processing'
           ? 'Document processing in progress…'
-          : status === 'failed'
+          : indexing === 'failed'
             ? 'Document processing failed'
-            : status === 'skipped'
+            : indexing === 'skipped'
               ? `Document skipped${document.processingError ? `: ${document.processingError}` : ''}`
               : 'Document not ready'
   const chunkById = new Map(rows.map((item) => [item.id, item]))
@@ -632,12 +685,8 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
         onOpen: () => setOpenChunk(item.id),
         cells: {
           index: String(item.chunkIndex),
-          tokens: formatTokenCount(item.tokenCount),
-          status: item.enabled ? (
-            <StatusText label='Enabled' intent='success' />
-          ) : (
-            <StatusText label='Disabled' />
-          ),
+          tokens: formatTokens(item.tokenCount),
+          status: <EnabledStatus enabled={item.enabled} />,
         },
       }))
     : []
@@ -656,6 +705,8 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
         onDirtyChange={setDirty}
         onSaveStatusChange={() => {}}
         saveRef={saveRef}
+        tokenizer={tokenizer}
+        onTokenSummaryChange={setTokenSummary}
         onCreated={(chunkId) => void created(chunkId).catch(reportArrivalFailure)}
       />
     )
@@ -672,6 +723,8 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
         onDirtyChange={setDirty}
         onSaveStatusChange={setSaveStatus}
         saveRef={saveRef}
+        tokenizer={tokenizer}
+        onTokenSummaryChange={setTokenSummary}
       />
     ) : null
   else
@@ -697,20 +750,18 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
               const target = chunkById.get(row.id)
               return target ? rowActions(target) : []
             }}
-            backgroundActions={[
-              {
-                id: 'new',
-                label: 'New chunk',
-                disabled: newChunkDisabled,
-                onSelect: startNewChunk,
-              },
-            ]}
+            backgroundActions={
+              canCreateChunk
+                ? [{ id: 'new', label: 'New chunk', icon: 'I074', onSelect: startNewChunk }]
+                : []
+            }
             bulkActions={[
               ...(disabledCount > 0
                 ? [
                     {
                       id: 'enable',
                       label: 'Enable',
+                      icon: 'enable' as const,
                       onSelect: () =>
                         void runBulk(
                           'enable',
@@ -724,6 +775,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
                     {
                       id: 'disable',
                       label: 'Disable',
+                      icon: 'disable' as const,
                       onSelect: () =>
                         void runBulk(
                           'disable',
@@ -735,6 +787,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
               {
                 id: 'delete',
                 label: 'Delete',
+                icon: 'trash',
                 destructive: true,
                 onSelect: () => setBulkDeleting(true),
               },
@@ -774,7 +827,8 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
     <>
       <WorkspaceRecordPage
         trail={<div onClickCapture={trailGuard}>{trail}</div>}
-        controls={controls}
+        actions={documentActions}
+        controls={editing ? chunkControls : listControls}
         read={record.read}
         layout='fill'
       >
@@ -816,13 +870,13 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
       <AlertDialog
         target={deletingDocument && document}
         onClose={() => setDeletingDocument(false)}
-        title='Delete document'
+        title={(target) => `Delete ${target.filename}`}
         description={(target) =>
           target.connectorId
-            ? `Delete ${target.filename}? It is synced from a connector, so deleting it excludes it from future syncs. To hide it from search for now, disable it instead.`
-            : `Delete ${target.filename}? The document and its ${chunks(target.chunkCount)} are deleted permanently. This can't be undone.`
+            ? 'Its connector skips it in future syncs. To only hide it from search, disable it instead'
+            : `This also deletes its ${plural(target.chunkCount, 'chunk')} and cannot be undone`
         }
-        confirmLabel='Delete document'
+        confirmLabel='Delete'
         pendingLabel='Deleting…'
         onConfirm={async () => {
           await deleteDocument.mutateAsync({ knowledgeBaseId, documentId })
@@ -832,8 +886,8 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
       <AlertDialog
         target={deletingChunk}
         onClose={() => setDeletingChunk(null)}
-        title='Delete chunk'
-        description="Delete this chunk? This can't be undone."
+        title={(target) => `Delete chunk #${target.chunkIndex}`}
+        description='This cannot be undone'
         confirmLabel='Delete'
         pendingLabel='Deleting…'
         onConfirm={async (target) => {
@@ -844,9 +898,9 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
       <AlertDialog
         target={bulkDeleting && selectedChunks.length > 0 ? selectedChunks.length : null}
         onClose={() => setBulkDeleting(false)}
-        title={(count) => (count === 1 ? 'Delete chunk' : 'Delete chunks')}
-        description={(count) => `Delete ${chunks(count)}? This can't be undone.`}
-        confirmLabel={`Delete ${chunks(selectedChunks.length)}`}
+        title={(count) => `Delete ${plural(count, 'chunk')}`}
+        description='This cannot be undone'
+        confirmLabel='Delete'
         pendingLabel='Deleting…'
         onConfirm={() => runBulk('delete', selectedChunks)}
       />

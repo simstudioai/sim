@@ -36,8 +36,9 @@ type FileFieldProps = FileChoice & {
 
 /**
  * Choose or drop a file, or several with `multiple`. The caller owns reading and uploading them.
- * An `image` tile shows the upload glyph or the chosen image, as Paper's LogoUpload does, and keeps
- * its words for assistive technology, so they never wrap inside the square.
+ * An empty field leads with the upload glyph. An `image` tile shows it or the chosen image, as
+ * Paper's LogoUpload does, and keeps its words for assistive technology, so they never wrap inside
+ * the square.
  */
 export function FileField({
   label,
@@ -68,7 +69,7 @@ export function FileField({
         {selection?.previewSrc ? (
           <img className={styles.filePreview} alt='' src={selection.previewSrc} />
         ) : (
-          kind === 'image' && <Icon name='I117' />
+          (kind === 'image' || !selection) && <Icon name='I117' />
         )}
         <span
           id={`${id}-selection`}

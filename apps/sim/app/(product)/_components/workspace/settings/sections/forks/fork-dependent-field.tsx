@@ -1,7 +1,6 @@
 'use client'
 
 import type { Dispatch, SetStateAction } from 'react'
-import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { Input, TextArea } from '@sim/emcn/field/inputs'
 import { ToggleGroup } from '@sim/emcn/toggle-group'
@@ -106,15 +105,18 @@ function DependentFieldSelector({
         },
         hasMore: list.hasMore,
         loading: enabled && (list.isLoading || list.isFetchingMore || detail.isLoading),
-        error: list.error ? 'Could not load options.' : undefined,
+        error: list.error ? 'Could not load options' : undefined,
         onLoadMore: () => list.loadMore(),
         onRetry: () => list.refetch(),
         emptyMessage: `No ${noun} found`,
-        footer: list.hasMore ? (
-          <Button size='sm' disabled={list.isLoadingAll} onClick={() => void list.loadAll()}>
-            {list.isLoadingAll ? 'Loading all…' : 'Load all'}
-          </Button>
-        ) : undefined,
+        command: list.hasMore
+          ? {
+              label: 'Load all',
+              icon: 'I102',
+              disabled: list.isLoadingAll,
+              onSelect: () => void list.loadAll(),
+            }
+          : undefined,
       }}
     />
   )

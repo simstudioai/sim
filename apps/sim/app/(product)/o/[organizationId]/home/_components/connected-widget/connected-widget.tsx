@@ -114,7 +114,7 @@ function connectOption(
 }
 
 /**
- * Change calendar: one muted line while the list loads, then each account's calendars with the one
+ * Change calendar: a spinner while the list loads, then each account's calendars with the one
  * Home reads checked, under the account's name when there are several.
  */
 function changeCalendarAction({ state, choose, retry }: HomeCalendarChoice): MenuAction {
@@ -122,17 +122,7 @@ function changeCalendarAction({ state, choose, retry }: HomeCalendarChoice): Men
   if (state.status === 'loading' || (state.status === 'error' && state.retrying))
     return { ...group, loading: true, children: [] }
   if (state.status === 'error')
-    return {
-      ...group,
-      children: [
-        {
-          id: 'retry',
-          label: 'Try again',
-          headingBefore: 'Your calendars could not load',
-          onSelect: retry,
-        },
-      ],
-    }
+    return { ...group, children: [], error: 'Could not load calendars', onRetry: retry }
   const several = new Set(state.items.map((calendar) => calendar.accountId)).size > 1
   const [first, ...rest] = state.items.map(
     (calendar, index): MenuAction => ({

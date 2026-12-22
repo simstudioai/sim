@@ -95,7 +95,7 @@ export const googleCalendarConnectorMeta: ConnectorMeta = {
       setupGroup: 'options',
       title: 'Search Query',
       type: 'short-input',
-      placeholder: 'e.g. standup, sprint review (optional)',
+      placeholder: 'e.g. standup, sprint review',
       required: false,
       description:
         'Free-text search. Google matches it against the event summary, description, location, and the organizer and attendee names and email addresses.',

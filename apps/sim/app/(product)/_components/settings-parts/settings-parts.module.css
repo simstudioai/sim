@@ -75,13 +75,6 @@
   overflow-wrap: anywhere;
 }
 
-.list {
-  display: grid;
-  gap: var(--gap-item);
-  min-inline-size: 0;
-  padding-block: var(--gap-item);
-}
-
 .rows {
   display: grid;
   gap: var(--gap-item);

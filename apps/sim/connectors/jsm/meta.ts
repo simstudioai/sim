@@ -127,7 +127,7 @@ export const jsmConnectorMeta: ConnectorMeta = {
       title: 'Search Filter',
       type: 'short-input',
       required: false,
-      placeholder: 'e.g. password reset (optional)',
+      placeholder: 'e.g. password reset',
     },
     {
       id: 'maxRequests',

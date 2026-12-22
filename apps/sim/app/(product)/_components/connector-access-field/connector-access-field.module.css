@@ -1,13 +1,5 @@
 .field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  gap: var(--gap-icon);
-}
-.hint {
-  color: var(--color-text-muted);
-}
-.footer {
-  display: grid;
-  gap: var(--gap-icon);
+  gap: var(--gap-form);
 }
