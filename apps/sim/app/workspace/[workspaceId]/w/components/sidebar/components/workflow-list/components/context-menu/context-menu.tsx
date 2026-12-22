@@ -219,7 +219,8 @@ export function ContextMenu({
         align='start'
         side='bottom'
         sideOffset={4}
-        className='max-h-[var(--radix-dropdown-menu-content-available-height,400px)] w-60'
+        width='menu'
+        className='max-h-[var(--radix-dropdown-menu-content-available-height,400px)]'
         inert={!isOpen}
         onFocusOutside={(e) => {
           const target = e.target
@@ -410,6 +411,7 @@ export function ContextMenu({
         )}
         {showDelete && onDelete && (
           <DropdownMenuItem
+            variant='destructive'
             disabled={disableDelete}
             onSelect={() => {
               onDelete()

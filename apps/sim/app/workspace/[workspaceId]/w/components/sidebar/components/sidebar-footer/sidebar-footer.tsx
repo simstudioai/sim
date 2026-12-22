@@ -206,7 +206,7 @@ export function SidebarFooter({
           </button>
         </DropdownMenuTrigger>
       </SidebarTooltip>
-      <DropdownMenuContent align='start' side='top' sideOffset={4} className='w-60'>
+      <DropdownMenuContent align='start' side='top' sideOffset={4} width='menu'>
         {[
           {
             label: 'Settings',
@@ -286,7 +286,7 @@ export function SidebarFooter({
         align={isCollapsed ? 'start' : 'end'}
         side='top'
         sideOffset={4}
-        className='w-60'
+        width='menu'
       >
         {updateAvailable && (
           <>

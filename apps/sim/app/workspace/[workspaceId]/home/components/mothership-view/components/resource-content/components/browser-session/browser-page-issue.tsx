@@ -176,7 +176,7 @@ export function BrowserPageIssueView({ issue, onReload, focusRecovery }: Browser
           {copy.code}
         </p>
         <div>
-          <Chip leftIcon={RefreshCw} onClick={onReload}>
+          <Chip size='sm' leftIcon={RefreshCw} onClick={onReload}>
             Reload
           </Chip>
         </div>

@@ -1157,7 +1157,7 @@ export function Chat() {
                     }
                     active={!!(chatMessage.trim() || chatFiles.length > 0)}
                   >
-                    <ArrowUp className='size-3.5 text-white dark:text-black' />
+                    <ArrowUp className='size-3.5 text-[var(--text-inverse)]' />
                   </ComposerActionButton>
                 )}
               </div>

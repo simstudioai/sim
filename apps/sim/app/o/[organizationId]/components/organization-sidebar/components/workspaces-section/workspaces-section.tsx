@@ -55,7 +55,6 @@ export function WorkspacesSection({
                 <Button
                   variant='quiet'
                   size='icon'
-                  className='size-6'
                   aria-label='New workspace'
                   disabled={!canCreate || isCreating}
                   onClick={openCreate}
