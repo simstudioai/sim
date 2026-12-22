@@ -367,6 +367,11 @@ describe('migration safety audit', () => {
     ],
     ['a type rename', 'ALTER TYPE "job_kind" RENAME TO "job_kinds";', 'old name still exists'],
     [
+      'a column rename without COLUMN',
+      '-- migration-safe: no release reads it\nALTER TABLE "jobs" RENAME "kind" TO "type";',
+      'old name still exists',
+    ],
+    [
       'an index drop in a DO block',
       'DO $$ BEGIN\n  DROP INDEX "jobs_old_idx";\nEND $$;',
       'DROP INDEX IF EXISTS',
@@ -450,6 +455,7 @@ describe('migration safety audit', () => {
       'ALTER TYPE "job_kind" ADD VALUE IF NOT EXISTS \'b\'',
       'ALTER TABLE "jobs" ADD COLUMN IF NOT EXISTS "note" text',
       'CREATE INDEX IF NOT EXISTS "jobs_kind_idx" ON "jobs" USING btree ("kind")',
+      'ALTER TABLE "jobs" ADD COLUMN IF NOT EXISTS "rename" text',
       'CREATE SEQUENCE IF NOT EXISTS "jobs_seq"',
       'CREATE OR REPLACE FUNCTION "noop"() RETURNS void AS $fn$ BEGIN CREATE TABLE t (); END $fn$ LANGUAGE plpgsql',
       'DROP TRIGGER IF EXISTS "jobs_touch" ON "jobs"',

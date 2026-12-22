@@ -477,7 +477,10 @@ const REPLAY_RULES: ReplayRule[] = [
     fix: 'Write CREATE MATERIALIZED VIEW IF NOT EXISTS.',
   },
   {
-    pattern: /\b(RENAME)\b/gi,
+    pattern: new RegExp(
+      String.raw`(?<![\w"$])(RENAME) (?:TO|COLUMN|CONSTRAINT|ATTRIBUTE|VALUE|${IDENTIFIER} TO)\b`,
+      'gi'
+    ),
     fix: 'Rename only in a DO block that first checks the old name still exists (pg_constraint, to_regclass, to_regtype, ...).',
   },
   {
