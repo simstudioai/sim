@@ -38,20 +38,18 @@ export function OrganizationSecuritySettings({
   organizationId,
 }: OrganizationSecuritySettingsProps) {
   const { hosted, features } = useDeploymentShape()
-
-  return (
+  const sections = (
     <div className='flex flex-col gap-8'>
       {hosted || features.sessionPolicies ? (
-        <SettingsSection label='Session policies'>
-          <SessionPolicySettings key={organizationId} organizationId={organizationId} />
-        </SettingsSection>
-      ) : (
-        <SettingsPanel />
-      )}
+        <SessionPolicySettings key={organizationId} organizationId={organizationId} />
+      ) : null}
       <OrganizationTwoFactorSection organizationId={organizationId} />
       <OrganizationNetworkSection organizationId={organizationId} />
     </div>
   )
+
+  /** Session policies own the page header (their Save and Sign-out actions live in it). */
+  return hosted || features.sessionPolicies ? sections : <SettingsPanel>{sections}</SettingsPanel>
 }
 
 function membersPhrase(count: number): string {
@@ -92,8 +90,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
   const [showEnableConfirm, setShowEnableConfirm] = useState(false)
 
   if (!data) {
-    if (!error) return null
-    return (
+    return error ? (
       <SettingsSection label='Two-factor authentication'>
         <SettingsQueryErrorState
           error={error}
@@ -103,7 +100,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
           variant='inline'
         />
       </SettingsSection>
-    )
+    ) : null
   }
 
   const save = async (requireTwoFactor: boolean) => {

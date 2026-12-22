@@ -11,8 +11,12 @@ import {
   MIN_SESSION_LIFETIME_HOURS,
 } from '@/lib/api/contracts/organization'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type SessionPolicyResponse,
   useOrganizationSessionPolicy,
@@ -159,7 +163,11 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
   if (billingEnabled && !initialData.isEnterprise) {
     return (
       <SettingsPanel>
-        <SettingsEmptyState>Session policies require an Enterprise plan.</SettingsEmptyState>
+        <SettingsSection label='Session policies'>
+          <SettingsEmptyState variant='inline'>
+            Session policies require an Enterprise plan.
+          </SettingsEmptyState>
+        </SettingsSection>
       </SettingsPanel>
     )
   }
@@ -167,22 +175,24 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
   return (
     <>
       <SettingsPanel actions={actions}>
-        <div className='flex flex-col gap-8'>
-          <HourField
-            id='max-session-hours'
-            title='Max session lifetime (hours)'
-            hint='Leave empty to sign members out after 30 days without activity.'
-            value={maxSessionHours}
-            onChange={setMaxSessionHours}
-          />
-          <HourField
-            id='idle-timeout-hours'
-            title='Idle timeout (hours)'
-            hint={`Minimum ${MIN_IDLE_TIMEOUT_HOURS} hours.`}
-            value={idleTimeoutHours}
-            onChange={setIdleTimeoutHours}
-          />
-        </div>
+        <SettingsSection label='Session policies'>
+          <div className='flex flex-col gap-8'>
+            <HourField
+              id='max-session-hours'
+              title='Max session lifetime (hours)'
+              hint='Leave empty to sign members out after 30 days without activity.'
+              value={maxSessionHours}
+              onChange={setMaxSessionHours}
+            />
+            <HourField
+              id='idle-timeout-hours'
+              title='Idle timeout (hours)'
+              hint={`Minimum ${MIN_IDLE_TIMEOUT_HOURS} hours.`}
+              value={idleTimeoutHours}
+              onChange={setIdleTimeoutHours}
+            />
+          </div>
+        </SettingsSection>
       </SettingsPanel>
       <ChipConfirmModal
         open={showRevokeConfirm}
@@ -203,7 +213,8 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
 }
 
 export function SessionPolicySettings({ organizationId }: SessionPolicySettingsProps) {
-  const { data, error, isLoading } = useOrganizationSessionPolicy(organizationId)
+  const { data, error, isLoading, isFetching, refetch } =
+    useOrganizationSessionPolicy(organizationId)
 
   if (isLoading) {
     return (
@@ -233,9 +244,15 @@ export function SessionPolicySettings({ organizationId }: SessionPolicySettingsP
   if (!data) {
     return (
       <SettingsPanel>
-        <SettingsEmptyState>
-          {getErrorMessage(error, 'Failed to load session policy')}
-        </SettingsEmptyState>
+        <SettingsSection label='Session policies'>
+          <SettingsQueryErrorState
+            error={error}
+            fallback='Failed to load session policy'
+            isRetrying={isFetching}
+            onRetry={() => void refetch()}
+            variant='inline'
+          />
+        </SettingsSection>
       </SettingsPanel>
     )
   }
