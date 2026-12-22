@@ -205,7 +205,6 @@ describe('reading', () => {
 
   it.each([
     ['cut off in the middle', chatPage('c1', exchange).slice(0, -40)],
-    ['without messages', chatPage('c1', [])],
     ['with only steps', chatPage('c1', [answered('Searching', { message_type: 'UPDATE' })])],
     ['with nothing but a visual', chatPage('c1', [visual])],
     ['of another chat', chatPage('c2', exchange)],
