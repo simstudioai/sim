@@ -100,7 +100,7 @@ Precedence is per provider: a workspace OpenAI key doesn't override the organiza
 
 1. Open **Settings → BYOK**.
 2. Choose **Workspace**, or **Organization** if you are an organization **Admin**.
-3. Select **Add Key** for the provider, enter the key, and save.
+3. Select **Add key** for the provider, enter the key, and save.
 
 You can store several keys per provider in each scope; requests rotate across them. Keys are encrypted at rest and shown masked.
 
@@ -230,11 +230,11 @@ Organization owners and **Admins** manage organization billing and limits; works
 
 If a Pro account has 7,000 billable credits after weekly refresh and applied credits, it pays $25 for the subscription plus $5 for the 1,000-credit overage. Going past the allowance needs on-demand usage or a higher limit.
 
-On team plans, overage is measured against the pooled allowance and the organization gets one bill, including external collaborators' work in its workspaces. A person's usage also counts toward their member cap. Enterprise billing follows the agreement.
+On team plans, overage is measured against the pooled allowance and the organization gets one bill, including external collaborators' work in its workspaces. A person's usage outside budgeted workspaces also counts toward their member cap. Enterprise billing follows the agreement.
 
 ### Threshold billing
 
-Sim bills overage during the period each time unbilled overage reaches $100 (20,000 credits), instead of in one large bill at the end.
+Sim bills overage during the period each time unbilled overage reaches $100 (20,000 credits) by default, instead of in one large bill at the end.
 
 | Point in period | Total overage | New settlement |
 | --- | --- | --- |
@@ -250,7 +250,7 @@ Team plans share their tier's limits: Pro for Teams has Pro limits, Max for Team
 
 ### Workspaces
 
-Free accounts have one personal workspace, Pro up to three, and Max up to ten. Organization workspaces are unlimited.
+Free accounts have one personal workspace, Pro up to three, and Max up to ten. Organization owners and **Admins** can create unlimited organization workspaces.
 
 Joining an organization as an internal member moves your personal workspaces into it. See [Joining an organization](/platform/permissions#joining-an-organization).
 

@@ -87,7 +87,7 @@ curl -X POST 'https://www.sim.ai/api/v2/workflows/WORKFLOW_ID/runs/RUN_ID/resume
   -d '{"contextId":"CONTEXT_ID","input":{"approved":true,"comments":"Ready to send"}}'
 ```
 
-Put the form values inside `input`; other top-level fields are rejected.
+Put the form values inside `input`; fields other than `contextId` and `input` are rejected.
 
 ### Synchronous resumption
 

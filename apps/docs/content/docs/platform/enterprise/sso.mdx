@@ -15,7 +15,7 @@ SSO handles sign-in. It can add people to the organization on first sign-in, but
 
 - On Sim Cloud, use an Enterprise organization and an organization owner or **Admin** account.
 - On self-hosted deployments, enable the [SSO flags](#self-hosted-setup) and create an organization.
-- [Verify the email domain](/platform/enterprise/verified-domains) before saving its provider.
+- [Verify the email domain](/platform/enterprise/verified-domains) before saving its provider. Removing a verified domain stops new SSO sign-ins through its providers until it's verified again; existing sessions continue.
 - Choose a **Provider ID** before configuring the identity provider. It must be unique across all Sim organizations, appears in callback URLs, and can't be changed after saving. Use an organization-specific ID such as `acme-okta`.
 
 ## Configure a provider
@@ -58,7 +58,7 @@ Copy **Callback URL** for OIDC or **ACS URL (Reply URL)** for SAML, then registe
 | OIDC | `https://<your-sim-domain>/api/auth/sso/callback/{provider-id}` |
 | SAML | `https://<your-sim-domain>/api/auth/sso/saml2/callback/{provider-id}` |
 
-Sim Cloud uses `www.sim.ai`; self-hosted deployments use their public domain. For SAML, also register Sim's **SP Entity ID** as the provider's audience (Entity ID). A **Callback URL override** replaces the ACS URL Sim shows.
+Sim Cloud uses `www.sim.ai`; self-hosted deployments use their public domain. For SAML, also register Sim's **SP entity ID** as the provider's audience (Entity ID). A **Callback URL override** replaces the ACS URL Sim shows.
 
 ## Provider guides
 
@@ -129,7 +129,7 @@ See [Microsoft app registration](https://learn.microsoft.com/en-us/entra/identit
 
 1. Open **Enterprise applications → New application → Create your own application**. Choose **Integrate any other application you don't find in the gallery**.
 2. Open **Single sign-on** and select **SAML**.
-3. In **Basic SAML Configuration**, set **Identifier (Entity ID)** to Sim's **SP Entity ID**, and **Reply URL (Assertion Consumer Service URL)** to Sim's **ACS URL (Reply URL)**.
+3. In **Basic SAML Configuration**, set **Identifier (Entity ID)** to Sim's **SP entity ID**, and **Reply URL (Assertion Consumer Service URL)** to Sim's **ACS URL (Reply URL)**.
 4. Under **Attributes & Claims**, retain the standard schema claim URIs for email, name, and name identifier, or configure matching **Attribute mapping** in Sim.
 5. Under **SAML Certificates**, download **Certificate (Base64)** for Sim's required certificate field. You can also download **Federation Metadata XML** for **IdP metadata XML** under Advanced options; it does not replace the certificate.
 6. From the application's **Set up** panel, copy **Login URL** and **Microsoft Entra Identifier**.
@@ -145,7 +145,7 @@ See [Microsoft app registration](https://learn.microsoft.com/en-us/entra/identit
 | **Identity provider certificate** | Contents of Certificate (Base64) |
 
 <Callout type="warn">
-  The Entity ID registered in Entra must match Sim's **SP Entity ID** exactly, or sign-in fails.
+  The Entity ID registered in Entra must match Sim's **SP entity ID** exactly, or sign-in fails.
 </Callout>
 
 See [Microsoft SAML setup](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/add-application-portal-setup-sso).
@@ -177,7 +177,7 @@ See [Google OpenID Connect](https://developers.google.com/identity/openid-connec
 
 1. Open **AD FS Management → Relying Party Trusts → Add Relying Party Trust**.
 2. Choose **Claims aware**, then **Enter data about the relying party manually**.
-3. Set **Relying party identifier** to Sim's **SP Entity ID**. Sim Cloud normally shows `https://www.sim.ai`; copy the value from your own deployment.
+3. Set **Relying party identifier** to Sim's **SP entity ID**. Sim Cloud normally shows `https://www.sim.ai`; copy the value from your own deployment.
 4. Add a **SAML Assertion Consumer Service** endpoint with HTTP POST binding:
    ```
    https://<your-sim-domain>/api/auth/sso/saml2/callback/acme-adfs
@@ -213,7 +213,7 @@ If multiple providers serve the domain, ordinary sign-in uses the one marked **P
   Test SAML from Sim's **Sign in with SSO**. Sim rejects unsolicited SAML assertions, so a test started from the identity provider's app portal fails even when configured correctly.
 </Callout>
 
-An OIDC dashboard tile can use the provider's **Initiate login URL**, which starts sign-in without asking for an email.
+An OIDC dashboard tile can use the provider's **Initiate login URL**, which starts sign-in without asking for an email when the domain is verified and the launch includes the provider's issuer.
 
 ## Membership and account linking
 
@@ -221,7 +221,7 @@ Under **First sign-in → On first SSO sign-in**, choose:
 
 | Mode | Organization membership |
 | --- | --- |
-| **Automatic** | Adds a new account as a **Member** without an invitation. Fixed-seat plans need a free seat. Identity provider role claims don't set the organization role. |
+| **Automatic** | Adds a new account as a **Member** without an invitation. A Team plan adds a billed seat for each new member; fixed-seat plans need a free seat. Identity provider role claims don't set the organization role. |
 | **Invite only** | Signs the account in without adding membership. |
 
 Neither mode gives workspace access; an administrator grants it, or [SCIM](/platform/enterprise/scim) group mappings do. Pending invitations and external workspace access take precedence over automatic membership.

@@ -85,7 +85,7 @@ When you run the draft with **Run** in the workflow builder, Agent blocks stream
 
 ## Chat deployment toggles
 
-**Include thinking** and **Include tool calls** in **Deploy → Chat** do not change answer-text cadence. Sim's chat page sends the protocol header; a custom client must send it itself.
+**Include thinking** and **Include tool calls** in **Deploy → Chat** do not change answer-text cadence. Sim's chat page sends the protocol header; a custom client must send it itself. Redeploy after changing the workflow's models or tools.
 
 Public chat reduces its own tool-call metadata to names and lifecycle status in both streamed fields and the terminal envelope. Do not use a workflow's arbitrary output fields as a way to expose private tool arguments or results.
 

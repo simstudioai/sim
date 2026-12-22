@@ -59,7 +59,7 @@ the configured Debian repositories.
 
 ### Code
 
-JavaScript is the default. Shell appears only when a remote sandbox provider is configured, and the **Sandbox** selector also needs sandbox access (see [Sandboxes](#sandboxes)). Reference an earlier output directly, with no quotes around the tag, and read an environment variable with `{{VAR}}`:
+JavaScript is the default. Shell appears only when a remote sandbox provider is ready, and the **Sandbox** selector also needs sandbox access (see [Sandboxes](#sandboxes)). Reference an earlier output directly, with no quotes around the tag, and read an environment variable with `{{VAR}}`:
 
 <Tabs items={['JavaScript', 'Python', 'Shell']}>
   <Tab value="JavaScript">
@@ -220,7 +220,7 @@ pandoc
 graphviz
 ```
 
-Then choose the sandbox under the block's advanced **Sandbox** field. JavaScript without imports or file paths runs inside Sim and ignores the selection; all other code gets the sandbox's dependencies, system packages, and managed CLI tools, or only the Function base when none is selected. If the selected sandbox is deleted, the block clears the selection.
+Then choose the sandbox under the block's advanced **Sandbox** field. JavaScript without imports or file paths runs inside Sim and ignores the selection; all other code gets the sandbox's dependencies, system packages, and managed CLI tools, or only the Function base when none is selected. If a successful lookup confirms the selected sandbox was deleted, the block clears the selection; a failed lookup leaves it unchanged.
 
 Two sandboxes with the same language, dependency list, system packages, and managed
 CLI tools share one build, so duplicating a set costs nothing. Editing any part of

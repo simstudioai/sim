@@ -111,7 +111,7 @@ For example, staging can exclude a scratch experiment while production excludes 
 | **Sync** (default) | Starts checked and can sync after deployment. |
 | **Don't sync** | Starts unchecked until a workspace **Admin** selects it. |
 
-The setting applies to every workspace in the lineage, and new forks inherit it. It affects only workflows created, duplicated, or imported later; workflows that arrive through a fork or sync are always checked.
+The setting applies to every workspace in the lineage, and new forks inherit it. Any workspace **Admin** in the lineage can change it. It affects only workflows created, duplicated, or imported later; workflows that arrive through a fork or sync are always checked.
 
 ## Resource behavior
 
@@ -165,7 +165,7 @@ If restored deployments don't all go live, run rollback again to finish them. Pe
 
 ### Disconnect
 
-Disconnect permanently deletes the link between the workspaces, with its mappings and sync history. Both workspaces and their data stay, but the child leaves the source's Project. A link can't be reconnected; fork again to create a new child.
+Disconnect permanently deletes the link between the workspaces, with its mappings and sync history. Both workspaces and their data stay, but the child and its forks move to a new Project. A link can't be reconnected; fork again to create a new child.
 
 ## Troubleshoot sync
 

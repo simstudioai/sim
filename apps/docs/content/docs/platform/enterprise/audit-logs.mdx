@@ -137,7 +137,7 @@ A download is recorded when Sim allows it, before the file is sent, so an entry 
 
 Authentication failures and password-reset requests use an anonymous actor and record the target account separately. Impersonation and administrative session revocations identify the operator and target organization. Table-row mutations record summaries and counts without copying row contents. A workflow or workspace written from source by the CLI (`workflow.created`, `workflow.updated` or `workspace.updated`) records `metadata.client` as `cli` and, when the source directory is in a git repository and `git` can read them, `metadata.gitSha` (the commit checked out) and `metadata.repo` (the `origin` remote URL, with any credentials removed). Either may be absent, for example `repo` in a repository with no `origin`.
 
-Most audit writes are best effort: an outage can lose an entry after the action succeeds. Some operations, such as deployment activation, always record their entry before they finish.
+Most audit writes are best effort: an outage can lose an entry after the action succeeds. Some operations, such as deployment activation, always record their entry before they finish. The feed is not a complete record of every tool call or operation.
 
 Entries can't be edited or deleted in Sim, but they aren't cryptographically sealed, so database administrators can alter them. Use a drain to keep your own archive.
 

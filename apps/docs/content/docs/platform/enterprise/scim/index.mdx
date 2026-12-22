@@ -44,7 +44,7 @@ Permission groups govern workspaces, not people, so a directory group can't be m
 | Send SCIM `DELETE` | Removes organization membership, ends sessions and OAuth grants, deletes personal API keys, and reassigns owned resources. The Sim account survives. |
 | Add or remove group membership | Applies or withdraws the group's mapped access. |
 
-Deactivation also ends the person's sessions (browsers sign out within 60 seconds) and stops their active Chat runs, which don't resume on reactivation. It doesn't withdraw grants, but group or mapping changes still apply while someone is suspended. A deactivated member keeps their seat until removed from the organization.
+Deactivation also ends the person's sessions (browsers sign out within 60 seconds), stops their personal API keys, and stops their active Chat runs, which don't resume on reactivation. It doesn't withdraw grants, but group or mapping changes still apply while someone is suspended. A deactivated member keeps their seat until removed from the organization.
 
 The directory can't suspend or remove the organization owner. Transfer ownership in Sim first.
 
@@ -52,7 +52,7 @@ The directory can't suspend or remove the organization owner. Transfer ownership
 
 Sim links an account already in your organization or in no organization, using its verified-domain email. An account in another organization causes a conflict: a Sim account can belong to only one organization, so remove it there before provisioning here.
 
-New members follow the organization's seat policy. A fixed-seat plan rejects a join when full; add seats and let the provider retry.
+New members follow the organization's seat policy. A Team plan adds a billed seat for each new member. A fixed-seat plan rejects a join when full; add seats and let the provider retry.
 
 ## Enable provisioning
 
@@ -173,7 +173,7 @@ Scheduled reconciliation calls `GET /api/cron/scim-reconcile` with `CRON_SECRET`
 
 Turning the connection off stops synchronization but doesn't undo suspensions or access changes. To restore a deactivated account without the directory, remove it from the organization and invite it again.
 
-While the connection is off, **Lock managed membership** and **Disable just-in-time provisioning** no longer apply, so manual changes and the SSO provider's first-sign-in setting take over again.
+While the connection is off, **Lock managed membership** and **Disable just-in-time provisioning** no longer apply, so manual changes and the SSO provider's first-sign-in setting take over again. Disabling synchronization is not an offboarding action.
 
 ## Deployment and upgrades
 

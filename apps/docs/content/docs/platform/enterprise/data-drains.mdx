@@ -35,7 +35,7 @@ For SIEM setup, see [Send logs to a SIEM](/platform/enterprise/siem).
 
 ## Sources and row format
 
-Each drain exports one source. Rows are NDJSON, one JSON object per line, each with an `id`. Destinations such as Sentinel convert them to their own format.
+Rows are NDJSON, one JSON object per line, each with an `id`. Destinations such as Sentinel convert them to their own format.
 
 | UI source | Wire value | Records |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ An audit event is delivered as:
 ]
 ```
 
-`TimeGenerated` is the **drain run start**. `EventTime` is when the event happened: `createdAt` for audit logs and Chats, and `startedAt` for workflow logs, job logs, and Chat runs. Correlate on `EventTime`. If your stream doesn't declare `EventTime`, Azure drops it; the source timestamps are still under `Data`. Sim doesn't create Sentinel analytics rules or map to ASIM schemas.
+`TimeGenerated` is the **drain run start**. `EventTime` is when the event happened: `createdAt` for audit logs and Chats, and `startedAt` for workflow logs, job logs, and Chat runs. Correlate on `EventTime`. If your stream doesn't declare `EventTime`, Azure drops it; the source timestamps are still under `Data`. To keep it, add `EventTime` to the table and the stream declaration. Sim doesn't create Sentinel analytics rules or map to ASIM schemas.
 
 For audit events, query and deduplicate by source and record ID:
 
@@ -262,7 +262,7 @@ The webhook `Idempotency-Key` covers retries within one run only; a later run se
 ## Pair with data retention
 
 <Callout type="warn">
-Retention doesn't wait for a drain: if delivery fails or falls behind, cleanup can delete records before they are exported. Watch **Recent runs** and failure emails.
+Retention doesn't wait for a drain: if delivery fails or falls behind, cleanup can delete records before they are exported. Set a cadence shorter than the retention window. Watch **Recent runs** and failure emails.
 </Callout>
 
 | Source | Retention category |

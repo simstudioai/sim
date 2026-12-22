@@ -28,7 +28,7 @@ Later blocks read the answer as `<agent.content>`, or, with a **Response Format*
 | Answer from your documents | Add the [Knowledge](/integrations/knowledge) tool and select the knowledge base to search. |
 | Read a file | Use the Agent block's **Files** input with a model that supports the file type. |
 | Remember earlier runs | Configure [memory](/workflows/blocks/agent#memory) and a conversation ID. |
-| Return fields for later blocks | Set **Response Format** to a JSON schema, then reference its fields, such as `<agent.tier>`. |
+| Return fields for later blocks | Set **Response Format** to a JSON schema, then reference its fields, such as `<agent.tier>`. Fields are available only when the model's output parses as JSON; provider support varies. |
 
 Tools and skills need a model that supports tool calling.
 
