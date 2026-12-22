@@ -8,8 +8,10 @@ import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 
 /**
  * Who a failure is attributable to, which decides how loudly the server logs it. The user
- * sees every failure in full in the run log and trace spans regardless; this only governs
- * server log severity.
+ * sees every failure in full in the run log and trace spans regardless. When Sim set no status of
+ * its own, it is also the fallback status a failed synchronous run answers the legacy execute API
+ * with (422 for `user`, 424 for `third_party_client`), so attributing a failure is a public API
+ * decision too.
  *
  * - `user`: the workflow author's input, configuration, or code. Expected, logged at info.
  * - `third_party_client`: an external service rejected the request (4xx), usually because of
