@@ -10,6 +10,7 @@ import {
   gleanDocumentsSchema,
   isGoneProblem,
   isLastingProblem,
+  isUnindexedProblem,
   readGleanArtifact,
   readGleanArtifactHistory,
   readGleanArtifactVersionText,
@@ -146,8 +147,8 @@ const titleKey = (title: string) => title.trim().replace(/\s+/g, ' ').toLowerCas
 const isDefined = <T>(value: T | undefined): value is T => value !== undefined
 
 /** Whether Glean holds no transcript for a recording that ended long enough ago to have one. */
-const isEmpty = ({ updatedAt }: Recording, problemType: string) =>
-  problemType === 'NO_INDEXED_CONTENT' && Date.now() - updatedAt.getTime() > INDEXED_WITHIN_MS
+const isNeverIndexed = ({ updatedAt }: Recording, problemType: string) =>
+  isUnindexedProblem(problemType) && Date.now() - updatedAt.getTime() > INDEXED_WITHIN_MS
 
 /** Only a tool failure after its own retries is local. Transport and sign-in failures still stop discovery. */
 async function lookup<T>(
@@ -400,8 +401,9 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
   /**
    * Which parts each transcript has. One that could not be opened is `gone` when Glean no longer has
    * it, `empty` when Glean has had long enough to index it and holds no transcript, `refused` when
-   * asking again would not help, and `failed` otherwise. The transcript's text goes no further than
-   * this function.
+   * asking again would not help, and `failed` otherwise. An empty one counts as neither opened nor
+   * unopened, though it still keeps a listing from passing for complete: what it would have named is
+   * not known. The transcript's text goes no further than this function.
    */
   const readTranscripts = async (
     listed: Recording[],
@@ -440,7 +442,7 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
           const code = documentProblemForLog(problemType)
           problems.set(code, (problems.get(code) ?? 0) + 1)
           if (isGoneProblem(problemType)) gone.push(recording)
-          else if (isEmpty(recording, problemType)) empty.push(recording)
+          else if (isNeverIndexed(recording, problemType)) empty.push(recording)
           else (isLastingProblem(problemType) ? refused : failed).push(recording)
           continue
         }

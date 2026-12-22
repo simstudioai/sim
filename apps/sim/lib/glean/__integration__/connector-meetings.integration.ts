@@ -23,6 +23,7 @@ import {
   toolText,
 } from '@/lib/glean/__integration__/fake-glean.test-helpers'
 import type { GleanDiscoverResult } from '@/lib/glean/types'
+import { ago, HOUR_MS } from '@/lib/meetings/fixtures.test-helpers'
 
 useFakeGlean()
 
@@ -566,7 +567,7 @@ describe('meetings', () => {
     }
 
     // Glean may still be indexing one that ended this morning.
-    const endedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    const endedAt = ago(HOUR_MS).toISOString()
     glean.transcripts = [
       ...glean.transcripts,
       { ...recording('h', '23', []), created: endedAt, updated: endedAt },
@@ -718,7 +719,6 @@ describe('meetings', () => {
   })
 
   describe('a long history', () => {
-    const HOUR_MS = 60 * 60 * 1000
     const start = Date.parse('2026-01-01T09:00:00Z')
     const at = (ms: number) => new Date(ms).toISOString()
     const idOf = (sort: 'a' | 'b' | 'c', index: number) => sort + String(index).padStart(31, '0')

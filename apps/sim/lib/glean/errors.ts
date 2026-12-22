@@ -16,7 +16,7 @@ export class GleanUnreadableError extends Error {
   }
 }
 
-/** Glean says the item does not exist, or no longer does. */
+/** Glean says the item does not exist, or no longer does, or it holds nothing to bring. */
 export class GleanGoneError extends Error {
   constructor() {
     super('Glean no longer has this item')
