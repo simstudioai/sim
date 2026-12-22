@@ -870,9 +870,10 @@ export function GroupDetail({
                   <div className='flex items-center gap-2'>
                     <Label htmlFor='allow-search-api'>Search API</Label>
                     <Info label='About Search API'>
-                      Everyone in the organization can use Search and the Assistant with their own
-                      API keys, even where API keys are withheld. Without this, a General API key
-                      can still reach Search through chat or a workflow.
+                      Lets everyone in the organization use Search and the Assistant with their own
+                      API keys, even where API keys are restricted. Search still needs Knowledge
+                      Base, and the Assistant needs Chat. When off, a General API key can still
+                      reach Search through Chat or a workflow.
                     </Info>
                   </div>
                   <Switch
@@ -902,8 +903,8 @@ export function GroupDetail({
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={() => setShowDeleteConfirm(false)}
-        srTitle='Delete Permission Group'
-        title='Delete Permission Group'
+        srTitle='Delete permission group'
+        title='Delete permission group'
         text={[
           'Delete ',
           { text: viewingGroup.name, bold: true },
