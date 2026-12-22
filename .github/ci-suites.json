@@ -75,6 +75,10 @@
     {
       "group": "visual-tour",
       "task": "ci:e2e-visual-tour"
+    },
+    {
+      "group": "visual-tour-stress",
+      "task": "ci:e2e-visual-tour"
     }
   ],
   "production": [

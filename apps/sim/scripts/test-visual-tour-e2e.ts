@@ -47,6 +47,13 @@ import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
  *   bun --no-env-file scripts/test-visual-tour-e2e.ts
  *
  * VISUAL_TOUR_E2E_BUDGET_MS (default 8 minutes) bounds the tour; pages past it are skipped.
+ *
+ * VISUAL_TOUR_E2E_SUITE=stress runs the stress tour instead: the core pages at 320 to 2560 px, at
+ * 200% zoom and in forced colors; seeded long lists and awkward names (an 80-character word, emoji,
+ * Arabic and Hebrew, HTML-like text, an empty name), an empty organization, a huge answer and a
+ * 40-turn chat; a read-only workspace member and a plain organization member; every dialog, a toast
+ * stack, menus, a long searchable dropdown, a date picker, a tooltip, a failed and a slow list load,
+ * and keyboard focus in the settings card frame. Captures are named with the variant after the width.
  */
 const logger = createLogger('VisualTourE2E')
 const expect = browserExpect.configure({ timeout: 30_000 })
@@ -73,6 +80,8 @@ const artifactDirectory = `${reportPath}.artifacts`
 const budgetMs = Number(process.env.VISUAL_TOUR_E2E_BUDGET_MS ?? 8 * 60_000)
 assert(Number.isFinite(budgetMs) && budgetMs > 0, 'VISUAL_TOUR_E2E_BUDGET_MS must be positive')
 const deadline = Date.now() + budgetMs
+const suite = process.env.VISUAL_TOUR_E2E_SUITE ?? 'pages'
+assert(suite === 'pages' || suite === 'stress', 'VISUAL_TOUR_E2E_SUITE must be pages or stress')
 
 const sql = postgres(databaseUrl.toString(), { max: 4 })
 const ownerId = generateId()
@@ -135,6 +144,60 @@ const LONG_ANSWER = [
   ),
 ].join('\n')
 
+/** One 80-character word, no spaces: it can only wrap by breaking. */
+const ONE_WORD = 'Antidisestablishmentarianism'.repeat(3).slice(0, 80)
+/** Names that stress wrapping, emoji, right-to-left text and escaping. */
+const AWKWARD_NAMES = [
+  ONE_WORD,
+  '🚀 Launch crew 🎉🧪',
+  'فريق العمليات والفوترة',
+  'צוות התפעול והחיובים',
+  '<b>x</b>',
+]
+
+const readerId = generateId()
+const memberId = generateId()
+const namelessId = generateId()
+const emptyOwnerId = generateId()
+const emptyOrganizationId = generateId()
+const crowdIds = Array.from({ length: 120 }, () => generateId())
+const stressWorkflowIds = Array.from({ length: 60 }, () => generateId())
+const hugeChatId = generateId()
+const longChatId = generateId()
+const stressTokens = {
+  reader: generateShortId(),
+  member: generateShortId(),
+  nameless: generateShortId(),
+  emptyOwner: generateShortId(),
+}
+type StressPerson = keyof typeof stressTokens
+
+/** About 4,000 characters of prose, a 300-row table and one 200-character line of code. */
+const HUGE_ANSWER = [
+  '## Account review',
+  '',
+  ...Array.from(
+    { length: 16 },
+    (_, index) =>
+      `Finding ${index + 1}. Renewal risk concentrates in accounts whose usage fell for two months in a row, so each owner confirms the next step, the date and the decision maker before Friday's review.`
+  ),
+  '',
+  '| # | Account | Region | ARR | Owner | Status |',
+  '| --- | --- | --- | --- | --- | --- |',
+  ...Array.from(
+    { length: 300 },
+    (_, index) =>
+      `| ${index + 1} | ACCT-${String(index + 1).padStart(4, '0')} | ${['North America', 'Europe', 'Asia Pacific'][index % 3]} | $${(index + 1) * 1250} | ${['Priya Raman', 'Jordan Lee', 'Sam Okafor'][index % 3]} | ${index % 7 === 0 ? 'At risk' : 'On track'} |`
+  ),
+  '',
+  '```ts',
+  `export const accounts = [${Array.from({ length: 60 }, (_, index) => `'a${index}'`).join(', ')}]`.slice(
+    0,
+    200
+  ),
+  '```',
+].join('\n')
+
 type Theme = 'light' | 'dark'
 type ShotStatus = 'captured' | 'skipped' | 'failed'
 
@@ -152,6 +215,8 @@ interface ShotResult extends PageEvents {
   optional: boolean
   theme: Theme
   width: number
+  /** The lane's variant beyond theme and width, such as `zoom200` or `forced-colors`. */
+  variant?: string
   path: string
   finalPath?: string
   status: ShotStatus
@@ -178,6 +243,27 @@ interface Step {
   ready?: (page: Page) => Promise<void>
   /** Puts the page into the state under review. */
   act?: (page: Page) => Promise<void>
+  /** Runs before navigation, to route the page's requests (a failing or a slow list load). */
+  setup?: (page: Page) => Promise<unknown>
+  /** The capture is of the loading state, so the step does not wait for it to finish. */
+  loading?: boolean
+  /** 5xx responses the step causes on purpose, by path. */
+  expectedServerErrors?: RegExp
+  /** Captures wherever the signed-in person lands, a redirect or the not-found page included. */
+  landAnywhere?: boolean
+}
+
+/** One browser context: a theme, a viewport and the media it emulates, signed in or out. */
+interface Lane {
+  theme: Theme
+  width: number
+  cookie: string | null
+  variant?: string
+  height?: number
+  deviceScaleFactor?: number
+  /** Defaults to a width under 768. */
+  mobile?: boolean
+  forcedColors?: 'active' | 'none'
 }
 
 class SkipError extends Error {}
@@ -466,16 +552,23 @@ function sessionCookie(value: string) {
   ]
 }
 
-async function newContext(theme: Theme, width: number, cookie: string | null) {
+function isMobile(lane: Lane) {
+  return lane.mobile ?? lane.width < 768
+}
+
+async function newContext(lane: Lane) {
   assert(browser, 'The browser must be launched first')
-  const mobile = width < 768
+  const { theme, width, cookie } = lane
+  const mobile = isMobile(lane)
   const context = await browser.newContext({
     baseURL: baseUrl.origin,
-    viewport: { width, height: mobile ? 844 : 900 },
+    viewport: { width, height: lane.height ?? (mobile ? 844 : 900) },
+    deviceScaleFactor: lane.deviceScaleFactor,
     isMobile: mobile,
     hasTouch: mobile,
     colorScheme: theme,
     reducedMotion: 'reduce',
+    forcedColors: lane.forcedColors,
     storageState: {
       cookies: cookie ? sessionCookie(cookie) : [],
       origins: [{ origin: baseUrl.origin, localStorage: [{ name: 'sim-theme', value: 'system' }] }],
@@ -530,8 +623,9 @@ async function routeSearch(context: BrowserContext) {
   })
 }
 
-async function shoot(page: Page, holder: StepObserver, theme: Theme, width: number, step: Step) {
-  const name = `${step.area}-${step.page}-${theme}-${width}`
+async function shoot(page: Page, holder: StepObserver, lane: Lane, step: Step) {
+  const { theme, width, variant } = lane
+  const name = `${step.area}-${step.page}-${theme}-${width}${variant ? `-${variant}` : ''}`
   const started = performance.now()
   holder.events = emptyEvents()
   holder.inflight.clear()
@@ -543,6 +637,7 @@ async function shoot(page: Page, holder: StepObserver, theme: Theme, width: numb
     optional: Boolean(step.optional),
     theme,
     width,
+    variant,
     path: step.path,
     status: 'captured',
     durationMs: 0,
@@ -550,6 +645,7 @@ async function shoot(page: Page, holder: StepObserver, theme: Theme, width: numb
   }
   try {
     if (Date.now() > deadline) throw new SkipError('time budget reached')
+    if (step.setup) await step.setup(page)
     const response = await page.goto(step.path, { waitUntil: 'domcontentloaded', timeout: 90_000 })
     const status = response?.status() ?? 0
     const finalPath = new URL(page.url()).pathname
@@ -559,39 +655,50 @@ async function shoot(page: Page, holder: StepObserver, theme: Theme, width: numb
     }
     if (step.notFound) {
       await expect(page.getByText('Page not found', { exact: true }).first()).toBeVisible()
+    } else if (step.landAnywhere) {
+      if (status === 404) {
+        await expect(page.getByText('Page not found', { exact: true }).first()).toBeVisible()
+      }
     } else if (status === 404) {
       if (step.optional) throw new SkipError('not offered here: 404')
       throw new BreakageError(`${step.path} answered 404`)
     } else {
       assertOffered(step, finalPath)
     }
-    if (!step.signedOut && !step.notFound) await appShellReady(page, width < 768)
+    const notFound = step.notFound || (step.landAnywhere && status === 404)
+    if (!step.signedOut && !notFound) await appShellReady(page, isMobile(lane))
     if (step.ready) {
       await step.ready(page).catch((error: unknown) => {
         assertOffered(step, new URL(page.url()).pathname)
         throw error
       })
     }
-    const busy = await waitForNoBusyIndicators(page, 30_000)
-    if (busy.length) throw new Error(`The page never finished loading: ${busy.join(', ')}`)
-    await waitForQuietNetwork(holder)
+    if (!step.loading) {
+      const busy = await waitForNoBusyIndicators(page, 30_000)
+      if (busy.length) throw new Error(`The page never finished loading: ${busy.join(', ')}`)
+      await waitForQuietNetwork(holder)
+    }
     await waitForStableDom(page)
     // A section the server turns away redirects on the client, after the first response.
     result.finalPath = new URL(page.url()).pathname
-    if (!step.notFound) assertOffered(step, result.finalPath)
+    if (!notFound && !step.landAnywhere) assertOffered(step, result.finalPath)
     if (step.act) await step.act(page)
-    await settle(page, holder)
+    if (step.loading) await paintSettled(page)
+    else await settle(page, holder)
     await freezeAnimatedPlaceholders(page)
     await paintSettled(page)
     if ((await page.getByText(ERROR_BOUNDARY_TEXT).count()) > 0) {
       throw new BreakageError('An error boundary rendered')
     }
     const { events } = holder
-    if (events.serverErrors.length) {
-      throw new BreakageError(`Server errors: ${events.serverErrors.join(', ')}`)
+    const serverErrors = events.serverErrors.filter(
+      (error) => !step.expectedServerErrors?.test(error)
+    )
+    if (serverErrors.length) {
+      throw new BreakageError(`Server errors: ${serverErrors.join(', ')}`)
     }
     const breaking = [
-      ...(step.notFound ? [] : events.pageErrors.filter((e) => !HANDLED_PAGE_ERROR.test(e))),
+      ...(notFound ? [] : events.pageErrors.filter((e) => !HANDLED_PAGE_ERROR.test(e))),
       ...events.consoleErrors.filter((e) => BREAKING_CONSOLE_ERROR.test(e)),
     ]
     if (breaking.length) throw new BreakageError(`Page errors: ${breaking.join(' | ')}`)
@@ -620,6 +727,7 @@ async function shoot(page: Page, holder: StepObserver, theme: Theme, width: numb
       logger.error(`Failed ${name}`, { reason: result.reason })
     }
   } finally {
+    if (step.setup) await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})
     Object.assign(result, holder.events, {
       durationMs: Math.round(performance.now() - started),
     })
@@ -634,17 +742,17 @@ function assertOffered(step: Step, finalPath: string) {
   throw new SkipError(`not offered here: redirected to ${finalPath}${reason}`)
 }
 
-async function runSteps(theme: Theme, width: number, cookie: string | null, steps: Step[]) {
-  const context = await newContext(theme, width, cookie)
+async function runSteps(lane: Lane, steps: Step[]) {
+  const context = await newContext(lane)
   try {
     const page = await context.newPage()
     const holder = observe(page)
     for (const step of steps) {
-      await shoot(page, holder, theme, width, step)
+      await shoot(page, holder, lane, step)
       const last = results[results.length - 1]
       if (last?.status === 'failed' && !last.breakage && NAVIGATION_RACE.test(last.reason ?? '')) {
         results.pop()
-        await shoot(page, holder, theme, width, step)
+        await shoot(page, holder, lane, step)
       }
     }
   } finally {
@@ -773,13 +881,173 @@ async function seedDatabase(): Promise<string> {
             ${tx.json({ id: messageId, role, content, timestamp: new Date().toISOString() })}, ${seq})`
       }
     }
+    if (suite === 'stress') await seedStress(tx)
   })
-  return encodeURIComponent(`${sessionToken}.${await makeSignature(sessionToken, authSecret)}`)
+  return signedCookie(sessionToken)
+}
+
+async function signedCookie(token: string) {
+  return encodeURIComponent(`${token}.${await makeSignature(token, authSecret)}`)
+}
+
+/**
+ * The stress fixture: 250 logs over 60 more workflows, 150 tables and 120 more teammates, with
+ * awkward names among each; a huge answer and a 40-turn chat; a read-only workspace member, a plain
+ * organization member and a person with no name, each signed in; and an organization with nothing
+ * in it but its owner.
+ */
+async function seedStress(tx: postgres.TransactionSql) {
+  const now = new Date()
+  const person = (id: string, name: string, email: string) => ({
+    id,
+    name,
+    email,
+    normalized_email: email,
+    email_verified: true,
+    created_at: now,
+    updated_at: now,
+  })
+  const people = [
+    ...crowdIds.map((id, index) =>
+      person(
+        id,
+        AWKWARD_NAMES[index] ?? `Teammate ${String(index + 1).padStart(3, '0')}`,
+        `crowd-${index + 1}@${fixtureDomain}`
+      )
+    ),
+    person(readerId, 'Riley Reader', `riley.reader@${fixtureDomain}`),
+    person(memberId, 'Morgan Member', `morgan.member@${fixtureDomain}`),
+    person(namelessId, '', `nameless@${fixtureDomain}`),
+    person(emptyOwnerId, 'Emery Empty', `emery@empty-${fixtureDomain}`),
+  ]
+  await tx`insert into "user" ${tx(people)}`
+  await tx`insert into organization (id, name, slug, created_at)
+    values (${emptyOrganizationId}, 'Empty Co', ${`empty-${organizationSlug}`}, now())`
+  const members: [string, string, string][] = [
+    ...crowdIds.map((id): [string, string, string] => [id, organizationId, 'member']),
+    [readerId, organizationId, 'member'],
+    [memberId, organizationId, 'member'],
+    [namelessId, organizationId, 'member'],
+    [emptyOwnerId, emptyOrganizationId, 'owner'],
+  ]
+  await tx`insert into member ${tx(
+    members.map(([user_id, organization_id, role]) => ({
+      id: generateId(),
+      user_id,
+      organization_id,
+      role,
+    }))
+  )}`
+  const grants: [string, string][] = [
+    ...crowdIds.map((id, index): [string, string] => [id, index % 3 === 0 ? 'read' : 'write']),
+    [readerId, 'read'],
+    [memberId, 'write'],
+    [namelessId, 'write'],
+  ]
+  await tx`insert into permissions ${tx(
+    grants.map(([user_id, permission_type]) => ({
+      id: generateId(),
+      user_id,
+      entity_type: 'workspace',
+      entity_id: workspaceId,
+      permission_type,
+    }))
+  )}`
+  const sessionUsers: Record<StressPerson, string> = {
+    reader: readerId,
+    member: memberId,
+    nameless: namelessId,
+    emptyOwner: emptyOwnerId,
+  }
+  await tx`insert into session ${tx(
+    (Object.keys(stressTokens) as StressPerson[]).map((who) => ({
+      id: generateId(),
+      token: stressTokens[who],
+      user_id: sessionUsers[who],
+      expires_at: new Date(now.getTime() + 86_400_000),
+      created_at: now,
+      updated_at: now,
+    }))
+  )}`
+
+  await tx`insert into workflow ${tx(
+    stressWorkflowIds.map((id, index) => ({
+      id,
+      user_id: ownerId,
+      workspace_id: workspaceId,
+      name: AWKWARD_NAMES[index] ?? `Pipeline ${String(index + 1).padStart(2, '0')}`,
+      last_synced: now,
+      created_at: now,
+      updated_at: now,
+    }))
+  )}`
+  const outcomes = [
+    ['completed', 'info', 'manual'],
+    ['failed', 'error', 'api'],
+    ['completed', 'info', 'schedule'],
+    ['running', 'info', 'webhook'],
+    ['completed', 'info', 'chat'],
+  ] as const
+  await tx`insert into workflow_execution_logs ${tx(
+    Array.from({ length: 250 }, (_, index) => {
+      const [status, level, trigger] = outcomes[index % outcomes.length]
+      const started = new Date(now.getTime() - (index + 5) * 17 * 60_000)
+      const durationMs = status === 'running' ? null : (index % 9) * 1_300
+      return {
+        id: generateId(),
+        workflow_id: stressWorkflowIds[index % stressWorkflowIds.length],
+        workspace_id: workspaceId,
+        execution_id: generateId(),
+        state_snapshot_id: snapshotId,
+        level,
+        status,
+        trigger,
+        started_at: started,
+        ended_at: durationMs === null ? null : new Date(started.getTime() + durationMs),
+        total_duration_ms: durationMs,
+        execution_data: tx.json({ finalOutput: {}, workflowInput: {}, traceSpans: [] }),
+      }
+    })
+  )}`
+  await tx`insert into user_table_definitions ${tx(
+    Array.from({ length: 150 }, (_, index) => ({
+      id: generateId(),
+      workspace_id: workspaceId,
+      name: AWKWARD_NAMES[index] ?? `Ledger ${String(index + 1).padStart(3, '0')}`,
+      schema: tx.json({ columns: [{ id: 'col_name', name: 'Name', type: 'string' }] }),
+      created_by: ownerId,
+    }))
+  )}`
+
+  await tx`insert into copilot_chats (id, user_id, workspace_id, type, title)
+    values (${hugeChatId}, ${ownerId}, ${workspaceId}, 'mothership', 'Account review'),
+           (${longChatId}, ${ownerId}, ${workspaceId}, 'mothership', ${ONE_WORD})`
+  const turns: [string, 'user' | 'assistant', string][] = [
+    [hugeChatId, 'user', 'Review every account and flag the renewal risks.'],
+    [hugeChatId, 'assistant', HUGE_ANSWER],
+    ...Array.from({ length: 40 }, (_, index): [string, 'user' | 'assistant', string][] => [
+      [longChatId, 'user', `Question ${index + 1}: what changed since the last update?`],
+      [longChatId, 'assistant', `Answer ${index + 1}. Two owners confirmed their dates.`],
+    ]).flat(),
+  ]
+  await tx`insert into copilot_messages ${tx(
+    turns.map(([chat_id, role, content], index) => {
+      const messageId = generateId()
+      return {
+        id: generateId(),
+        chat_id,
+        message_id: messageId,
+        role,
+        seq: chat_id === hugeChatId ? index + 1 : index - 1,
+        content: tx.json({ id: messageId, role, content, timestamp: now.toISOString() }),
+      }
+    })
+  )}`
 }
 
 /** Data the app stores encrypted or builds itself goes through its own routes. */
 async function seedThroughApp(cookie: string): Promise<string | undefined> {
-  const context = await newContext('light', 1440, cookie)
+  const context = await newContext({ theme: 'light', width: 1440, cookie })
   const api = await playwrightRequest.newContext({
     baseURL: baseUrl.origin,
     extraHTTPHeaders: { 'x-api-key': personalKey, 'x-forwarded-for': '127.0.0.1' },
@@ -922,10 +1190,12 @@ async function seedThroughApp(cookie: string): Promise<string | undefined> {
     }
 
     // Every settings section the signed-in owner can open, as their sidebars link them.
-    for (const [path, prefix, into] of [
-      [`${ws}/settings/general`, `${ws}/settings/`, discovered.workspaceSettings],
-      [`${org}/settings`, `${org}/settings/`, discovered.organizationSettings],
-    ] as const) {
+    for (const [path, prefix, into] of suite === 'stress'
+      ? []
+      : ([
+          [`${ws}/settings/general`, `${ws}/settings/`, discovered.workspaceSettings],
+          [`${org}/settings`, `${org}/settings/`, discovered.organizationSettings],
+        ] as const)) {
       try {
         await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 90_000 })
         await appShellReady(page, false)
@@ -1264,8 +1534,484 @@ function buildSteps(editorWorkflowId: string | undefined, personPath: string | u
   }
 }
 
+/** Scrolls the page's tallest scrolling region `fraction` of the way down, to show its fades. */
+async function scrollLongestList(page: Page, fraction = 0.5) {
+  const scrolled = await page.evaluate((share) => {
+    const scrollers = [...document.querySelectorAll<HTMLElement>('*')].filter((element) => {
+      const { overflowY } = getComputedStyle(element)
+      return (
+        (overflowY === 'auto' || overflowY === 'scroll') &&
+        element.scrollHeight > element.clientHeight + 40
+      )
+    })
+    const longest = scrollers.sort((a, b) => b.scrollHeight - a.scrollHeight)[0]
+    if (!longest) return false
+    longest.scrollTop = (longest.scrollHeight - longest.clientHeight) * share
+    return true
+  }, fraction)
+  assert(scrolled, 'The page has no list long enough to scroll')
+}
+
+/** Matches app requests whose path passes `test`. */
+function appPath(test: RegExp) {
+  return (url: URL) => url.origin === baseUrl.origin && test.test(url.pathname)
+}
+
+/** Answers matching requests with a 500, so the page shows its load error. */
+function failing(path: RegExp, method = 'GET') {
+  return (page: Page) =>
+    page.route(appPath(path), (route) =>
+      route.request().method() === method
+        ? route.fulfill({ status: 500, json: { error: 'Visual tour forced failure' } })
+        : route.fallback()
+    )
+}
+
+/** Holds matching requests unanswered, so the page stays on its loading state. */
+function stalled(path: RegExp) {
+  return (page: Page) => page.route(appPath(path), () => new Promise<void>(() => {}))
+}
+
+async function rightClickFirstRow(page: Page) {
+  await page.getByRole('row').nth(1).click({ button: 'right' })
+  await expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
+}
+
+async function chooseMenuItem(page: Page, name: string) {
+  await page.getByRole('menuitem', { name, exact: true }).filter({ visible: true }).click()
+}
+
+async function openLogsFilter(page: Page, label: string) {
+  await page.getByRole('button', { name: 'Filter', exact: true }).click()
+  await page.getByRole('combobox').filter({ hasText: label }).first().click()
+  await expect(page.getByRole('listbox').filter({ visible: true }).first()).toBeVisible()
+}
+
+interface LaneRun {
+  lane: Lane
+  steps: Step[]
+}
+
+/**
+ * The stress tour as queues: each runs its lanes in order, and the queues run at once, three per
+ * theme. `cookies` signs in the owner and each seeded person.
+ */
+function buildStressQueues(
+  editorWorkflowId: string | undefined,
+  cookies: Record<'owner' | StressPerson, string>
+): LaneRun[][] {
+  const homeReady = async (page: Page) => {
+    await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible()
+  }
+  const logsReady = shows('Pipeline 06')
+  /** The tables list virtualizes its rows, so this waits for rows rather than one name. */
+  const tablesReady = async (page: Page) => {
+    await expect.poll(() => page.getByRole('row').count(), { timeout: 60_000 }).toBeGreaterThan(5)
+  }
+  const core: Step[] = [
+    { area: 'width', page: 'home', path: `${ws}/home`, ready: homeReady },
+    { area: 'width', page: 'chat', path: `${ws}/chat/${workspaceChatId}`, ready: chatReady },
+    { area: 'width', page: 'settings-general', path: `${ws}/settings/general` },
+    { area: 'width', page: 'logs', path: `${ws}/logs`, ready: logsReady },
+    { area: 'width', page: 'org-home', path: `${org}/home`, ready: composerReady },
+    {
+      area: 'width',
+      page: 'command-palette',
+      path: `${ws}/home`,
+      ready: homeReady,
+      act: openCommandPalette,
+    },
+  ]
+  const settingsMenu: Step = {
+    area: 'media',
+    page: 'menu-theme',
+    path: `${ws}/settings/general`,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Theme', exact: true }).click()
+      await expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
+    },
+  }
+  const media: Step[] = [
+    { area: 'media', page: 'home', path: `${ws}/home`, ready: homeReady },
+    { area: 'media', page: 'settings-general', path: `${ws}/settings/general` },
+  ]
+
+  const listStep = (page: string, path: string, ready: Step['ready'], scrolled = false): Step => ({
+    area: 'data',
+    page: scrolled ? `${page}-scrolled` : page,
+    path,
+    ready,
+    act: scrolled ? (shown) => scrollLongestList(shown) : undefined,
+  })
+  const data: Step[] = [
+    listStep('logs-250', `${ws}/logs`, logsReady),
+    listStep('logs-250', `${ws}/logs`, logsReady, true),
+    listStep('tables-150', `${ws}/tables`, tablesReady),
+    listStep('tables-150', `${ws}/tables`, tablesReady, true),
+    listStep('teammates-120', `${ws}/settings/teammates`, shows('Jordan Lee')),
+    listStep('teammates-120', `${ws}/settings/teammates`, shows('Jordan Lee'), true),
+    {
+      ...listStep('org-members-120', `${org}/settings/members`, shows('Jordan Lee')),
+      optional: true,
+    },
+    { ...listStep('org-people', `${org}/people`, undefined), optional: true },
+    {
+      area: 'data',
+      page: 'workflow-html-name',
+      path: `${ws}/w/${stressWorkflowIds[4]}`,
+      ready: shows('<b>x</b>'),
+    },
+    {
+      area: 'data',
+      page: 'workflow-one-word-name',
+      path: `${ws}/w/${stressWorkflowIds[0]}`,
+      ready: shows(ONE_WORD),
+    },
+    {
+      area: 'data',
+      page: 'chat-huge-answer',
+      path: `${ws}/chat/${hugeChatId}`,
+      ready: shows('ACCT-0300'),
+    },
+    {
+      area: 'data',
+      page: 'chat-huge-answer-table',
+      path: `${ws}/chat/${hugeChatId}`,
+      ready: shows('ACCT-0300'),
+      act: async (page) => {
+        await page.getByText('ACCT-0150', { exact: true }).first().scrollIntoViewIfNeeded()
+      },
+    },
+    {
+      area: 'data',
+      page: 'chat-40-turns',
+      path: `${ws}/chat/${longChatId}`,
+      ready: shows('Answer 40.'),
+    },
+  ]
+  const nameless: Step[] = [
+    { area: 'data', page: 'nameless-home', path: `${ws}/home`, ready: homeReady },
+    { area: 'data', page: 'nameless-settings', path: `${ws}/settings/general` },
+  ]
+  const emptyOrg = `/o/${emptyOrganizationId}`
+  const empty: Step[] = ['home', 'people', 'integrations', 'settings'].map((section) => ({
+    area: 'empty-org',
+    page: section,
+    path: `${emptyOrg}/${section}`,
+    landAnywhere: true,
+  }))
+
+  const reader: Step[] = [
+    { area: 'read-only', page: 'home', path: `${ws}/home`, ready: composerReady },
+    { area: 'read-only', page: 'settings-general', path: `${ws}/settings/general` },
+    {
+      area: 'read-only',
+      page: 'settings-teammates',
+      path: `${ws}/settings/teammates`,
+      landAnywhere: true,
+    },
+    {
+      area: 'read-only',
+      page: 'workflow',
+      path: `${ws}/w/${editorWorkflowId ?? workflowIds[0]}`,
+      ready: async (page) => {
+        await expect(
+          page.getByRole('complementary', { name: 'Workflow panel', exact: true })
+        ).toBeVisible({ timeout: 90_000 })
+      },
+    },
+    { area: 'read-only', page: 'tables', path: `${ws}/tables`, ready: tablesReady },
+  ]
+  const member: Step[] = [
+    { area: 'org-member', page: 'home', path: `${org}/home`, ready: composerReady },
+    ...['settings', 'settings/members', 'people', 'integrations'].map((section) => ({
+      area: 'org-member',
+      page: section.replace('/', '-'),
+      path: `${org}/${section}`,
+      landAnywhere: true,
+    })),
+    { area: 'org-member', page: 'workspace-settings', path: `${ws}/settings/general` },
+  ]
+
+  const states: Step[] = [
+    {
+      area: 'state',
+      page: 'dialog-create-api-key',
+      path: `${ws}/settings/apikeys`,
+      ready: shows(workspaceKeyName),
+      act: openCreateApiKey,
+    },
+    {
+      area: 'state',
+      page: 'dialog-invite-teammate',
+      path: `${ws}/settings/teammates`,
+      ready: shows('Jordan Lee'),
+      act: async (page) => {
+        await page.getByRole('button', { name: 'Invite', exact: true }).click()
+        await expect(page.getByRole('dialog', { name: /^Invite teammates/ })).toBeVisible()
+        await page.getByPlaceholder('Enter emails').fill(`new.teammate@${fixtureDomain}`)
+      },
+    },
+    {
+      area: 'state',
+      page: 'dialog-delete-table',
+      path: `${ws}/tables`,
+      ready: tablesReady,
+      act: async (page) => {
+        await rightClickFirstRow(page)
+        await chooseMenuItem(page, 'Delete')
+        await expect(page.getByRole('dialog')).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'rename-table-inline',
+      path: `${ws}/tables`,
+      ready: tablesReady,
+      act: async (page) => {
+        await rightClickFirstRow(page)
+        await chooseMenuItem(page, 'Rename')
+        await expect(page.locator('input[maxlength="100"]:focus')).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'dialog-edit-knowledge-base',
+      path: `${ws}/knowledge`,
+      ready: shows('Product handbook'),
+      act: async (page) => {
+        await rightClickFirstRow(page)
+        await chooseMenuItem(page, 'Edit')
+        await expect(page.getByRole('dialog', { name: 'Edit knowledge base' })).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'dialog-create-knowledge-base',
+      path: `${ws}/knowledge`,
+      ready: shows('Product handbook'),
+      act: async (page) => {
+        await page.getByRole('button', { name: 'New base', exact: true }).click()
+        await expect(page.getByRole('dialog', { name: 'Create knowledge base' })).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'menu-workflow-section',
+      path: `${ws}/home`,
+      ready: homeReady,
+      act: async (page) => {
+        await page.getByRole('button', { name: 'More actions', exact: true }).first().click()
+        await expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'context-menu-table',
+      path: `${ws}/tables`,
+      ready: tablesReady,
+      act: rightClickFirstRow,
+    },
+    {
+      area: 'state',
+      page: 'toast-stack',
+      path: `${ws}/tables`,
+      ready: tablesReady,
+      setup: failing(/^\/api\/folders$/, 'POST'),
+      expectedServerErrors: /\/api\/folders$/,
+      act: async (page) => {
+        const toasts = page.getByRole('list', { name: 'Notifications' }).getByRole('listitem')
+        for (let count = 1; count <= 3; count++) {
+          await page.getByRole('button', { name: 'New folder', exact: true }).click()
+          await expect(toasts).toHaveCount(count)
+        }
+      },
+    },
+    {
+      area: 'state',
+      page: 'dropdown-60-workflows',
+      path: `${ws}/logs`,
+      ready: logsReady,
+      act: (page) => openLogsFilter(page, 'Workflow'),
+    },
+    {
+      area: 'state',
+      page: 'dropdown-60-workflows-search',
+      path: `${ws}/logs`,
+      ready: logsReady,
+      act: async (page) => {
+        await openLogsFilter(page, 'Workflow')
+        await page.getByPlaceholder('Search workflows…').fill('Pipeline 1')
+      },
+    },
+    {
+      area: 'state',
+      page: 'date-picker',
+      path: `${ws}/logs`,
+      ready: logsReady,
+      act: async (page) => {
+        await openLogsFilter(page, 'Time')
+        await page.getByRole('option', { name: 'Custom range' }).click()
+        await expect(page.getByRole('button', { name: 'Previous month' })).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'tooltip',
+      path: `${ws}/home`,
+      ready: homeReady,
+      act: async (page) => {
+        await page.getByRole('button', { name: 'Search', exact: true }).first().hover()
+        await expect(page.getByRole('tooltip')).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'error-tables-list',
+      path: `${ws}/tables`,
+      setup: failing(/^\/api\/table$/),
+      expectedServerErrors: /\/api\/table$/,
+    },
+    {
+      area: 'state',
+      page: 'error-file',
+      path: `${ws}/files/visual-tour-missing-file`,
+      setup: failing(/^\/api\/workspaces\/[^/]+\/files\/.+/),
+      expectedServerErrors: /\/api\/workspaces\/[^/]+\/files\//,
+      ready: async (page) => {
+        await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible({
+          timeout: 60_000,
+        })
+      },
+    },
+    {
+      area: 'state',
+      page: 'slow-chat',
+      path: `${ws}/chat/${hugeChatId}`,
+      setup: stalled(new RegExp(`^/api/mothership/chats/${hugeChatId}`)),
+      loading: true,
+      ready: async (page) => {
+        await expect
+          .poll(async () => (await busyIndicators(page)).length, {
+            message: 'the stalled chat never showed a loading state',
+          })
+          .toBeGreaterThan(0)
+      },
+    },
+    {
+      area: 'state',
+      page: 'slow-tables-list',
+      path: `${ws}/tables`,
+      setup: stalled(/^\/api\/table$/),
+      loading: true,
+      ready: () => sleep(1_500),
+    },
+    {
+      area: 'state',
+      page: 'command-palette-no-results',
+      path: `${ws}/home`,
+      ready: homeReady,
+      act: async (page) => {
+        await openCommandPalette(page)
+        await page.getByRole('combobox', { name: 'Search anything' }).fill('zzqx no match')
+        await expect(page.getByText('No results found', { exact: true })).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'command-palette-ask-mode',
+      path: `${ws}/home`,
+      ready: homeReady,
+      act: async (page) => {
+        await openCommandPalette(page)
+        await page.keyboard.press('Tab')
+        await expect(page.getByPlaceholder('Ask Sim anything…')).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'command-palette-org-search-mode',
+      path: `${org}/home`,
+      ready: composerReady,
+      act: async (page) => {
+        await openCommandPalette(page)
+        await page.keyboard.press('Tab')
+        await expect(page.getByPlaceholder(/^Search your company/)).toBeVisible()
+      },
+    },
+  ]
+  const keyboard: Step[] = [
+    {
+      area: 'keyboard',
+      page: 'focus-switch',
+      path: `${ws}/settings/general`,
+      act: (page) => tabTo(page, page.getByRole('switch', { name: 'Show canvas controls' })),
+    },
+    {
+      area: 'keyboard',
+      page: 'focus-button',
+      path: `${ws}/settings/general`,
+      act: (page) => tabTo(page, page.getByRole('button', { name: 'Edit name', exact: true })),
+    },
+    {
+      area: 'keyboard',
+      page: 'focus-row',
+      path: `${ws}/settings/custom-tools`,
+      ready: shows('Look up customer'),
+      act: (page) =>
+        tabTo(
+          page,
+          page.getByRole('listitem').filter({ hasText: 'Look up customer' }).getByRole('button')
+        ),
+    },
+  ]
+
+  const WIDE_HEIGHT: Record<number, number> = { 1920: 1080, 2560: 1440 }
+  return (['light', 'dark'] as const).flatMap((theme): LaneRun[][] => {
+    const owner = cookies.owner
+    return [
+      [320, 768, 1024, 1920, 2560].map((width) => ({
+        lane: { theme, width, height: WIDE_HEIGHT[width], cookie: owner },
+        steps: core,
+      })),
+      [
+        {
+          lane: {
+            theme,
+            width: 720,
+            height: 450,
+            deviceScaleFactor: 2,
+            mobile: false,
+            cookie: owner,
+            variant: 'zoom200',
+          },
+          steps: media.map((step) => ({ ...step, area: 'zoom' })),
+        },
+        {
+          lane: {
+            theme,
+            width: 1440,
+            cookie: owner,
+            forcedColors: 'active',
+            variant: 'forced-colors',
+          },
+          steps: [...media, settingsMenu],
+        },
+        { lane: { theme, width: 1440, cookie: owner }, steps: [...data, ...keyboard] },
+        { lane: { theme, width: 1440, cookie: cookies.nameless }, steps: nameless },
+        { lane: { theme, width: 1440, cookie: cookies.emptyOwner }, steps: empty },
+      ],
+      [
+        { lane: { theme, width: 1440, cookie: cookies.reader }, steps: reader },
+        { lane: { theme, width: 1440, cookie: cookies.member }, steps: member },
+        { lane: { theme, width: 1440, cookie: owner }, steps: states },
+      ],
+    ]
+  })
+}
+
 async function discoverPersonPath(cookie: string): Promise<string | undefined> {
-  const context = await newContext('light', 1440, cookie)
+  const context = await newContext({ theme: 'light', width: 1440, cookie })
   try {
     const page = await context.newPage()
     const response = await page.goto(`${org}/people`, { waitUntil: 'domcontentloaded' })
@@ -1285,25 +2031,45 @@ async function discoverPersonPath(cookie: string): Promise<string | undefined> {
   }
 }
 
-let fatal: string | undefined
-try {
-  await mkdir(artifactDirectory, { recursive: true })
-  const cookie = await seedDatabase()
-  browser = await chromium.launch()
-  const editorWorkflowId = await seedThroughApp(cookie)
+/** The page tour: every surface, in light and dark, at desktop and phone widths. */
+async function runPagesTour(cookie: string, editorWorkflowId: string | undefined) {
   const personPath = await discoverPersonPath(cookie)
   const steps = buildSteps(editorWorkflowId, personPath)
   // Each theme runs two lanes at once, so the tour fits its budget.
   await Promise.all(
     (['light', 'dark'] as const).flatMap((theme) => [
       (async () => {
-        await runSteps(theme, 1440, cookie, steps.pages)
-        await runSteps(theme, 390, cookie, steps.mobile)
-        await runSteps(theme, 1440, null, steps.signedOut)
+        await runSteps({ theme, width: 1440, cookie }, steps.pages)
+        await runSteps({ theme, width: 390, cookie }, steps.mobile)
+        await runSteps({ theme, width: 1440, cookie: null }, steps.signedOut)
       })(),
-      runSteps(theme, 1440, cookie, steps.settings),
+      runSteps({ theme, width: 1440, cookie }, steps.settings),
     ])
   )
+}
+
+let fatal: string | undefined
+try {
+  await mkdir(artifactDirectory, { recursive: true })
+  const cookie = await seedDatabase()
+  browser = await chromium.launch()
+  const editorWorkflowId = await seedThroughApp(cookie)
+  if (suite === 'stress') {
+    const cookies = {
+      owner: cookie,
+      reader: await signedCookie(stressTokens.reader),
+      member: await signedCookie(stressTokens.member),
+      nameless: await signedCookie(stressTokens.nameless),
+      emptyOwner: await signedCookie(stressTokens.emptyOwner),
+    }
+    await Promise.all(
+      buildStressQueues(editorWorkflowId, cookies).map(async (queue) => {
+        for (const { lane, steps } of queue) await runSteps(lane, steps)
+      })
+    )
+  } else {
+    await runPagesTour(cookie, editorWorkflowId)
+  }
 } catch (error) {
   fatal = getErrorMessage(error)
   logger.error('Visual tour crashed', { error: fatal })
@@ -1316,8 +2082,16 @@ try {
         sql.begin(async (tx) => {
           await tx`delete from workspace where id = ${workspaceId}`
           await tx`delete from project where id = ${workspaceId}`
-          await tx`delete from organization where id = ${organizationId}`
-          await tx`delete from "user" where id in ${tx([ownerId, ...teammateIds])}`
+          await tx`delete from organization where id in ${tx([organizationId, emptyOrganizationId])}`
+          await tx`delete from "user" where id in ${tx([
+            ownerId,
+            ...teammateIds,
+            ...crowdIds,
+            readerId,
+            memberId,
+            namelessId,
+            emptyOwnerId,
+          ])}`
         }),
     ],
     ['database connection', () => sql.end({ timeout: 5 })],

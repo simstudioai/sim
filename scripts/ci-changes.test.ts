@@ -334,6 +334,7 @@ describe('CI task attribution through real Turborepo', () => {
       'public-routes',
       'sign-in-lockout',
       'visual-tour',
+      'visual-tour-stress',
       'workflow-code-ui',
     ])
     expect(plan.flags).toMatchObject({
@@ -464,7 +465,6 @@ describe('CI task attribution through real Turborepo', () => {
     ['test-public-routes-e2e.ts', 'public-routes'],
     ['test-sign-in-lockout-e2e.ts', 'sign-in-lockout'],
     ['test-sso-oidc-e2e.ts', 'sso-oidc'],
-    ['test-visual-tour-e2e.ts', 'visual-tour'],
   ])('runs the affected acceptance boundary for %s', (file, group) => {
     const plan = classifyFiles([`apps/sim/scripts/${file}`])
     expect(plan.fallback).toBeUndefined()
@@ -475,6 +475,19 @@ describe('CI task attribution through real Turborepo', () => {
       test: false,
       build: false,
       integration: false,
+      e2e_build: true,
+    })
+  })
+  it('selects both visual tour groups for a visual tour harness change', () => {
+    const plan = classifyFiles(['apps/sim/scripts/test-visual-tour-e2e.ts'])
+    expect(plan.fallback).toBeUndefined()
+    expect(groups(plan)).toEqual(['visual-tour', 'visual-tour-stress'])
+    expect(plan.flags).toMatchObject({
+      http: true,
+      production: false,
+      integration: false,
+      test: false,
+      build: false,
       e2e_build: true,
     })
   })
@@ -531,6 +544,7 @@ describe('CI task attribution through real Turborepo', () => {
       'sign-in-lockout',
       'sso-oidc',
       'visual-tour',
+      'visual-tour-stress',
       'workflow-code-ui',
       'workflow-stop-after',
     ])
