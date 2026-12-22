@@ -1144,7 +1144,7 @@ function ChipModalFileControl({
         className='max-w-full text-caption text-[var(--text-primary)]'
       />
       {description ? (
-        <span className='text-xs text-[var(--text-tertiary)]'>{description}</span>
+        <span className='text-caption text-[var(--text-muted)]'>{description}</span>
       ) : null}
     </button>
   )
