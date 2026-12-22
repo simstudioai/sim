@@ -29,6 +29,7 @@ import { closeRedisConnection } from '@/lib/core/config/redis'
 import { chatPubSub } from '@/lib/mothership/chat-status'
 import { jobOccurrenceId } from '@/lib/mothership/jobs/occurrence'
 import { reconcileJobRuns } from '@/lib/mothership/jobs/reconcile'
+import { getLocalChatStreamLease } from '@/lib/mothership/request/session/abort'
 
 /** The requests the stand-in worker received, which each piece's worker records. */
 interface WorkerRequests {
@@ -167,6 +168,18 @@ export async function reconcileUntilSettled(executionId: string) {
       .where(eq(jobExecutionLogs.executionId, executionId))
     return row?.status === 'complete' || row?.status === 'error'
   }, 'the occurrence to settle')
+}
+
+/**
+ * Waits for the turn streaming to `streamId` to let go of its chat. Its controller releases the
+ * chat only in teardown, after the occurrence settles, so the next occurrence dispatched into the
+ * same chat waits for this or finds it busy.
+ */
+export async function waitForChatRelease(chatId: string, streamId: string) {
+  await waitFor(
+    async () => !getLocalChatStreamLease(chatId, streamId),
+    'the turn to release its chat'
+  )
 }
 
 /** Registers the fixture user, workspace, and per-test reset against the piece's worker. */

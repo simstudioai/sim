@@ -28,8 +28,8 @@ import {
 } from '@/lib/workflows/executor/execution-job-ids'
 import { normalizePausePoints } from '@/lib/workflows/executor/execution-state'
 import { runFailureMessage } from '@/lib/workflows/executor/failure-message'
-import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { namePausePoints, pauseBaseBlockId } from '@/lib/workflows/executor/pause-block-names'
+import { computeQueuePositions, mapPausePoints } from '@/lib/workflows/executor/pause-point-view'
 import { getAutomaticResumeWaitingMetadata } from '@/lib/workflows/executor/paused-execution-metadata'
 import {
   readableJobError,
@@ -781,7 +781,7 @@ export async function readPausedRunPoints(input: {
     .from(resumeQueue)
     .where(and(eq(resumeQueue.parentExecutionId, executionId), eq(resumeQueue.status, 'pending')))
     .orderBy(resumeQueue.queuedAt)
-  const queuePositions = PauseResumeManager.computeQueuePositions(
+  const queuePositions = computeQueuePositions(
     pendingResumes.map((entry) => ({
       contextId: entry.contextId,
       status: entry.status,
@@ -789,7 +789,7 @@ export async function readPausedRunPoints(input: {
     }))
   )
 
-  const mapped = PauseResumeManager.mapPausePoints(row.pausePoints, queuePositions)
+  const mapped = mapPausePoints(row.pausePoints, queuePositions)
   const points = await namePausePoints(
     workflowId,
     executionId,

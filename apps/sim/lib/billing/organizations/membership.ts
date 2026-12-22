@@ -45,7 +45,10 @@ import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { createUserStatsIfMissing, syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { assertNoUnresolvedEnterpriseIssuance } from '@/lib/billing/enterprise-outbox'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
+import {
+  acquireUserBillingIdentityLock,
+  userBillingIdentityLockKey,
+} from '@/lib/billing/organizations/identity-lock'
 import {
   clearOrgMemberUnlimitedOverrideTx,
   getOrgMemberUsageLimit,
@@ -116,6 +119,8 @@ const ORG_MEMBERSHIP_LOCK_TIMEOUT_MS = 5_000
 
 const organizationMutationKey = (organizationId: string) =>
   `organization-mutation:${organizationId}`
+
+const orgMembershipKey = (userId: string, organizationId: string) => `${userId}:${organizationId}`
 
 /**
  * How a transaction holds `organization-mutation:<org>`.
@@ -194,7 +199,11 @@ export async function acquireOrgMembershipLock(
   organizationId: string
 ): Promise<void> {
   await setLockTimeout(tx, ORG_MEMBERSHIP_LOCK_TIMEOUT_MS)
-  await acquireAdvisoryXactLock(tx, 'organization_membership', `${userId}:${organizationId}`)
+  await acquireAdvisoryXactLock(
+    tx,
+    'organization_membership',
+    orgMembershipKey(userId, organizationId)
+  )
 }
 
 /**
@@ -207,6 +216,9 @@ export async function acquireOrgMembershipLock(
  * creation wins, a later transfer sees the new source-owned credential and
  * blocks. If transfer wins, credential creation re-reads access after the
  * transfer and refuses the insert.
+ *
+ * Every lock is taken in one statement, each waiting at most 5s, so a batch that projects many
+ * people under the organization lock holds it for as few round trips as possible.
  */
 export async function acquireOrganizationUserMutationLocks(
   tx: DbTransaction,
@@ -217,13 +229,19 @@ export async function acquireOrganizationUserMutationLocks(
   }
 ): Promise<void> {
   const organizationIds = [...new Set(params.organizationIds)].sort()
-  for (const organizationId of organizationIds) {
-    await acquireOrganizationMutationLock(tx, organizationId, params.organizationLock)
-  }
-  await acquireUserBillingIdentityLock(tx, params.userId)
-  for (const organizationId of organizationIds) {
-    await acquireOrgMembershipLock(tx, params.userId, organizationId)
-  }
+  const sharedOrganizationLock = params.organizationLock === 'shared'
+  await setLockTimeout(tx, ORG_MEMBERSHIP_LOCK_TIMEOUT_MS)
+  await acquireAdvisoryXactLocks(tx, 'organization_user_mutation', [
+    ...organizationIds.map((organizationId) => ({
+      key: organizationMutationKey(organizationId),
+      shared: sharedOrganizationLock,
+    })),
+    { key: userBillingIdentityLockKey(params.userId), shared: false },
+    ...organizationIds.map((organizationId) => ({
+      key: orgMembershipKey(params.userId, organizationId),
+      shared: false,
+    })),
+  ])
 }
 
 export type BillingBlockReason = 'payment_failed' | 'dispute'

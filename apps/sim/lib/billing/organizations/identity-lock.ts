@@ -13,5 +13,8 @@ export async function acquireUserBillingIdentityLock(
   userId: string
 ): Promise<void> {
   await setLockTimeout(tx, USER_BILLING_IDENTITY_LOCK_TIMEOUT_MS)
-  await acquireAdvisoryXactLock(tx, 'user_billing_identity', `user-billing-identity:${userId}`)
+  await acquireAdvisoryXactLock(tx, 'user_billing_identity', userBillingIdentityLockKey(userId))
 }
+
+/** The advisory lock key {@link acquireUserBillingIdentityLock} takes, for callers taking it in a set. */
+export const userBillingIdentityLockKey = (userId: string) => `user-billing-identity:${userId}`
