@@ -278,7 +278,7 @@ export async function loadPolicyReview({
     row.status !== 'pending'
       ? 'This request has already been resolved.'
       : !enabled
-        ? 'Access requests are turned off for this organization.'
+        ? 'Access requests are paused for this organization.'
         : !membership || membership.membershipId !== row.membershipId
           ? 'The requester’s membership changed. Ask them to send a new request.'
           : policy.state === 'unavailable'
@@ -286,7 +286,7 @@ export async function loadPolicyReview({
             : target.kind !== 'usage_limit' && policy.group?.permissionGroupId !== row.groupId
               ? 'The governing permission group changed. Ask the requester to send a new request.'
               : target.kind === 'usage_limit' && !limit
-                ? 'The requester no longer has a member credit cap.'
+                ? 'The requester no longer has a member credit limit.'
                 : (grantPlan?.problem ??
                   (personalGrantFull ? PERSONAL_ACCESS_GRANT_CAP_MESSAGE : null))
   const fingerprint = fingerprintOf(

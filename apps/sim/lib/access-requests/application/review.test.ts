@@ -335,7 +335,7 @@ describe('permission request review', () => {
         principal,
         input: { ...input, decision: { action: 'apply', expectedFingerprint: before.fingerprint } },
       })
-    ).rejects.toThrow('turned off')
+    ).rejects.toThrow('paused')
     queueDecided([stored({ status: 'declined', decisionReason: 'Use the existing provider.' })])
     const result = await resolveAccessRequest.execute({
       principal,

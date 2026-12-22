@@ -200,7 +200,7 @@ export function AccessRequestReview({
                       <ChipModalField type='custom' title='Applies in'>
                         <p className='text-sm break-words text-[var(--text-body)]'>
                           {data.grantPlaces.appliesEverywhere
-                            ? 'Every workspace whose permission group lets people request this, and outside workspaces.'
+                            ? 'Every workspace where this can be requested, and outside workspaces.'
                             : grantPlaces.isError
                               ? 'Could not load the workspace.'
                               : !grantPlaces.data
@@ -253,9 +253,7 @@ export function AccessRequestReview({
                   )}
                   {pending && alreadyAvailable && (
                     <ChipModalField type='custom' title='Current access'>
-                      <p className='text-sm text-[var(--text-body)]'>
-                        This access is already available.
-                      </p>
+                      <p className='text-sm text-[var(--text-body)]'>Already available.</p>
                     </ChipModalField>
                   )}
                   {!grants && data.changes.length > 0 && (
@@ -297,7 +295,7 @@ export function AccessRequestReview({
                       value={newLimit}
                       onChange={setNewLimit}
                       required
-                      hint='Enter a whole number above the current limit.'
+                      hint='Whole number above the current limit.'
                     />
                   )}
                 </>
@@ -341,7 +339,7 @@ export function AccessRequestReview({
                       value={newLimit}
                       onChange={setNewLimit}
                       required
-                      hint='Enter a whole number of credits above the current budget.'
+                      hint='Whole number above the current budget.'
                     />
                   )}
                 </>

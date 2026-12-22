@@ -574,7 +574,7 @@ async function holdWorkspaceRow() {
   }
 }
 
-const SATISFIED_REASON = 'They were given this access or more another way.'
+const SATISFIED_REASON = 'This access, or more, was granted another way.'
 
 describe('workspace invitations that need approval, against PostgreSQL', () => {
   beforeEach(async () => {
@@ -1439,7 +1439,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     const result = await invite('wsAdmin', ['target'])
 
     expect(result.failed).toEqual([
-      { email: emailOf('target'), error: 'Access requests are turned off for this organization' },
+      { email: emailOf('target'), error: 'Access requests are paused for this organization' },
     ])
     expect(await requestsFor('target')).toHaveLength(0)
   })

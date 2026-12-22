@@ -420,7 +420,7 @@ export function SearchSourceSetup({
                   )
                 })}
                 {visibleTypes.length === 0 && (
-                  <SettingsEmptyState variant='inline'>No matching sources.</SettingsEmptyState>
+                  <SettingsEmptyState variant='inline'>No matching sources</SettingsEmptyState>
                 )}
               </div>
             </ChipModalField>

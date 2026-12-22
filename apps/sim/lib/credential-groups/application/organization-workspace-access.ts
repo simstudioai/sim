@@ -49,7 +49,10 @@ export async function requireOrganizationAccountsWorkspaceAccess(
   credentialType?: OrganizationCredentialType
 ): Promise<OrganizationAccountAccessPolicy> {
   if (context.organizationId !== context.workspaceOrganizationId) {
-    throw new OrchestrationError('forbidden', 'Connected accounts belong to another organization')
+    throw new OrchestrationError(
+      'forbidden',
+      'This credential group belongs to another organization'
+    )
   }
   if (
     !(await isScopedCredentialGroupsAvailable({

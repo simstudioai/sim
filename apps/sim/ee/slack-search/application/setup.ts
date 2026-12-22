@@ -107,7 +107,7 @@ async function prepareInstallationAttempt(
         .limit(1)
     : []
   if (input.installationId && !installation)
-    throw new OrchestrationError('not_found', 'Slack Search installation not found')
+    throw new OrchestrationError('not_found', 'Slack connection not found')
   const [savedApp] = installation?.slackAppId
     ? await db
         .select()

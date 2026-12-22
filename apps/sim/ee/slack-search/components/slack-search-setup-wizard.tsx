@@ -267,7 +267,7 @@ export function SlackSearchSetupWizard({
             />
             <ChipModalField
               type='input'
-              title='Client Secret'
+              title='Client secret'
               value={clientSecret}
               onChange={setClientSecret}
               inputType='password'
@@ -280,7 +280,7 @@ export function SlackSearchSetupWizard({
             />
             <ChipModalField
               type='input'
-              title='Signing Secret'
+              title='Signing secret'
               value={signingSecret}
               onChange={setSigningSecret}
               inputType='password'

@@ -75,7 +75,7 @@ export async function sendSlackSearchOnboarding(
 ) {
   const { job, turnId, leaseId, email, reason, signal } = input
   const context = await authorizeSlackSearchInstallation(principal, job)
-  if (!context) throw new OrchestrationError('forbidden', 'Slack Search is disabled')
+  if (!context) throw new OrchestrationError('forbidden', 'Sim Search in Slack is disabled')
   const sender = await getSlackSearchSender(
     context.secret.botToken,
     job.message.userId,
@@ -116,7 +116,7 @@ export async function sendSlackSearchOnboarding(
   const url = slackSearchOnboardingUrl(token)
   await requireSlackSearchTurnLease(turnId, leaseId)
   if (!(await authorizeSlackSearchInstallation(principal, job)))
-    throw new OrchestrationError('forbidden', 'Slack Search is disabled')
+    throw new OrchestrationError('forbidden', 'Sim Search in Slack is disabled')
   const message = {
     channel: job.message.channelId,
     text,
@@ -162,7 +162,7 @@ export async function sendSlackSearchOnboarding(
   if (reason === 'sources') {
     await requireSlackSearchTurnLease(turnId, leaseId)
     if (!(await authorizeSlackSearchInstallation(principal, job)))
-      throw new OrchestrationError('forbidden', 'Slack Search is disabled')
+      throw new OrchestrationError('forbidden', 'Sim Search in Slack is disabled')
     signal.throwIfAborted()
     const reply = await postSlackMessage(
       context.secret.botToken,
@@ -231,7 +231,7 @@ async function resolveOnboarding(principal: Principal, token: string) {
   if (!context)
     throw new OrchestrationError(
       'forbidden',
-      'Slack Search is disabled. Ask your administrator to reconnect it.'
+      'Sim Search in Slack is disabled. Ask an organization admin to reconnect it.'
     )
   const sender = await runWithOutboundOrganization(context.installation.organizationId, () =>
     getSlackSearchSender(

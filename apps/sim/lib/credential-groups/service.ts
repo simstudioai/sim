@@ -319,7 +319,7 @@ export async function ensureWorkspaceAccountsGroup(
           throw new OrchestrationError(
             'validation',
             scope.kind === 'organization'
-              ? `Refresh ${preparedOption.label} in Sources > More > Update sign-in settings, or Connected accounts > Integration actions > Re-apply app configuration when Search is disabled`
+              ? `Refresh ${preparedOption.label} in Sources > More > Update sign-in settings, or Credential Groups > Integration actions > Re-apply app configuration when Search is disabled`
               : `Update ${preparedOption.label} in Connected accounts before connecting this source`
           )
         }
@@ -417,14 +417,14 @@ export async function addOrganizationAccountProvider(
   if (matching.length > 1)
     throw new OrchestrationError(
       'conflict',
-      `Connected accounts contains duplicate ${option.label} settings`
+      `Credential Groups contains duplicate ${option.label} settings`
     )
   if (matching[0]) {
     const current = matching[0]
     if (current.status !== 'active')
       throw new OrchestrationError(
         'validation',
-        `Enable ${option.label} in Connected accounts first`
+        `Enable ${option.label} in Credential Groups first`
       )
     return { groupId: group.id, changed: group.created }
   }
