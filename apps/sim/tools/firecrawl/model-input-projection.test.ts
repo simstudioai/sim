@@ -54,9 +54,9 @@ describe('firecrawl_scrape model-input projection', () => {
     const secret = 'prompt-token-secret'
     const prompt = `Use token ${secret} to extract`
     const registry = registryWith('TOKEN', secret)
-    registry.recordResolvedAtInputPath('TOKEN', secret, ['formats', 1, 'prompt'])
+    registry.recordResolvedAtInputPath('TOKEN', secret, ['formats', '1', 'prompt'])
     registry.recordResolvedInputProjection(
-      ['formats', 1, 'prompt'],
+      ['formats', '1', 'prompt'],
       prompt,
       'Use token {{TOKEN}} to extract'
     )

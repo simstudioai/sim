@@ -378,8 +378,11 @@ class McpService {
       return null
     }
 
-    if (!isMcpDomainAllowed(server.url || undefined)) {
-      return null
+    /** Every caller fails without a config, so the allowlist refusal is raised as what it is. */
+    try {
+      validateMcpDomain(server.url || undefined)
+    } catch (error) {
+      throw new McpServerUrlRefusedError({ cause: error })
     }
 
     return {

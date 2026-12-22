@@ -120,7 +120,7 @@ vi.mock('@/lib/mcp/storage', () => ({
 }))
 
 import { MAX_MCP_LAST_ERROR_LENGTH } from '@/lib/mcp/constants'
-import { McpSsrfError } from '@/lib/mcp/domain-check'
+import { McpDomainNotAllowedError, McpSsrfError } from '@/lib/mcp/domain-check'
 import { mcpService } from '@/lib/mcp/service'
 import {
   McpMissingEnvVarsError,
@@ -376,6 +376,16 @@ describe('McpService.discoverTools per-server caching', () => {
     [
       'a stored URL the egress policy refuses',
       () => mockValidateSsrf.mockRejectedValue(new McpSsrfError('resolves to a private address')),
+      McpServerUrlRefusedError,
+    ],
+    [
+      'a stored URL the domain allowlist no longer admits',
+      () => {
+        mockIsDomainAllowed.mockReturnValue(false)
+        mockValidateDomain.mockImplementation(() => {
+          throw new McpDomainNotAllowedError('removed.example.com')
+        })
+      },
       McpServerUrlRefusedError,
     ],
   ])(
