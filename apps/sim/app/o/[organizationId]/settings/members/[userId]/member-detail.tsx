@@ -384,10 +384,11 @@ interface PersonalGrantsProps {
 function PersonalGrants({ organizationId, userId, accessHref }: PersonalGrantsProps) {
   const router = useRouter()
   const grants = useAccessGrants(organizationId, userId)
+  if (grants.isPending) return null
   return (
     <SettingsList
       title='Personal grants'
-      empty={grants.data ? 'No personal grants' : undefined}
+      empty={grants.data ? 'No personal grants yet' : undefined}
       actions={<ChipLink href={accessHref}>Check access</ChipLink>}
       status={
         grants.isError ? (

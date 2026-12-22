@@ -200,7 +200,7 @@ function OverviewTab({
 }) {
   const breakdownQuery = useMothershipUserBreakdown(environment, start, end)
   const requestsQuery = useMothershipRequests(environment, start, end)
-  const { data: breakdown, isLoading: breakdownLoading } = breakdownQuery
+  const { data: breakdown } = breakdownQuery
   const { data: requests } = requestsQuery
 
   if (breakdownQuery.isError && !breakdown)
@@ -216,12 +216,8 @@ function OverviewTab({
   return (
     <>
       <div className='grid grid-cols-4 gap-3'>
-        <StatCard
-          label='Total requests'
-          value={breakdown?.total_requests}
-          loading={breakdownLoading}
-        />
-        <StatCard label='Unique users' value={breakdown?.total_users} loading={breakdownLoading} />
+        <StatCard label='Total requests' value={breakdown?.total_requests} />
+        <StatCard label='Unique users' value={breakdown?.total_users} />
         <StatCard
           label='Total cost'
           value={
@@ -234,7 +230,6 @@ function OverviewTab({
                 )
               : undefined
           }
-          loading={breakdownLoading}
         />
         <StatCard
           label='Avg cost per request'
@@ -248,12 +243,11 @@ function OverviewTab({
                 )
               : undefined
           }
-          loading={breakdownLoading}
         />
       </div>
 
-      <SettingsSection label='User breakdown'>
-        {breakdown?.users && (
+      {breakdown?.users && (
+        <SettingsSection label='User breakdown'>
           <div className='-mx-2'>
             <Table variant='list'>
               <TableHeader>
@@ -295,93 +289,95 @@ function OverviewTab({
               </TableBody>
             </Table>
           </div>
-        )}
-      </SettingsSection>
+        </SettingsSection>
+      )}
 
-      <SettingsSection label='Recent requests'>
-        {requestsQuery.isError && !requests && (
-          <SettingsQueryErrorState
-            error={requestsQuery.error}
-            fallback='Failed to load recent requests'
-            isRetrying={requestsQuery.isFetching}
-            onRetry={() => void requestsQuery.refetch()}
-            variant='inline'
-          />
-        )}
-        {requests?.requests && (
-          <div className='-mx-2 max-h-80 overflow-auto'>
-            <Table variant='list'>
-              <TableHeader>
-                <TableRow>
-                  <TableHead scope='col' className='whitespace-nowrap'>
-                    Request ID
-                  </TableHead>
-                  <TableHead scope='col'>Model</TableHead>
-                  <TableHead scope='col' className='text-right'>
-                    Duration
-                  </TableHead>
-                  <TableHead scope='col' className='text-right'>
-                    Cost
-                  </TableHead>
-                  <TableHead scope='col' className='text-right'>
-                    Tools
-                  </TableHead>
-                  <TableHead scope='col' className='text-right'>
-                    Status
-                  </TableHead>
-                  <TableHead scope='col' className='text-right'>
-                    Time
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {requests.requests
-                  .slice(0, 100)
-                  .map(
-                    (r: {
-                      request_id: string
-                      model: string
-                      duration_ms: number
-                      billed_total_cost: number
-                      tool_call_count: number
-                      error: boolean
-                      aborted: boolean
-                      created_at: string
-                    }) => (
-                      <TableRow key={r.request_id}>
-                        <TableCell className='font-mono text-[var(--text-primary)]'>
-                          {r.request_id ?? '—'}
-                        </TableCell>
-                        <TableCell>{(r.model ?? '').replace('claude-', '')}</TableCell>
-                        <TableCell className='text-right tabular-nums'>
-                          {r.duration_ms ? `${(r.duration_ms / 1000).toFixed(1)}s` : '—'}
-                        </TableCell>
-                        <TableCell className='text-right tabular-nums'>
-                          {formatCost(r.billed_total_cost ?? 0)}
-                        </TableCell>
-                        <TableCell className='text-right tabular-nums'>
-                          {r.tool_call_count ?? 0}
-                        </TableCell>
-                        <TableCell className='text-right'>
-                          {r.error ? (
-                            <Badge variant='red'>Error</Badge>
-                          ) : r.aborted ? (
-                            <Badge variant='amber'>Abort</Badge>
-                          ) : (
-                            <Badge variant='green'>OK</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className='text-right whitespace-nowrap'>
-                          {formatDate(r.created_at)}
-                        </TableCell>
-                      </TableRow>
-                    )
-                  )}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </SettingsSection>
+      {(requests || requestsQuery.isError) && (
+        <SettingsSection label='Recent requests'>
+          {requestsQuery.isError && !requests && (
+            <SettingsQueryErrorState
+              error={requestsQuery.error}
+              fallback='Failed to load recent requests'
+              isRetrying={requestsQuery.isFetching}
+              onRetry={() => void requestsQuery.refetch()}
+              variant='inline'
+            />
+          )}
+          {requests?.requests && (
+            <div className='-mx-2 max-h-80 overflow-auto'>
+              <Table variant='list'>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope='col' className='whitespace-nowrap'>
+                      Request ID
+                    </TableHead>
+                    <TableHead scope='col'>Model</TableHead>
+                    <TableHead scope='col' className='text-right'>
+                      Duration
+                    </TableHead>
+                    <TableHead scope='col' className='text-right'>
+                      Cost
+                    </TableHead>
+                    <TableHead scope='col' className='text-right'>
+                      Tools
+                    </TableHead>
+                    <TableHead scope='col' className='text-right'>
+                      Status
+                    </TableHead>
+                    <TableHead scope='col' className='text-right'>
+                      Time
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {requests.requests
+                    .slice(0, 100)
+                    .map(
+                      (r: {
+                        request_id: string
+                        model: string
+                        duration_ms: number
+                        billed_total_cost: number
+                        tool_call_count: number
+                        error: boolean
+                        aborted: boolean
+                        created_at: string
+                      }) => (
+                        <TableRow key={r.request_id}>
+                          <TableCell className='font-mono text-[var(--text-primary)]'>
+                            {r.request_id ?? '—'}
+                          </TableCell>
+                          <TableCell>{(r.model ?? '').replace('claude-', '')}</TableCell>
+                          <TableCell className='text-right tabular-nums'>
+                            {r.duration_ms ? `${(r.duration_ms / 1000).toFixed(1)}s` : '—'}
+                          </TableCell>
+                          <TableCell className='text-right tabular-nums'>
+                            {formatCost(r.billed_total_cost ?? 0)}
+                          </TableCell>
+                          <TableCell className='text-right tabular-nums'>
+                            {r.tool_call_count ?? 0}
+                          </TableCell>
+                          <TableCell className='text-right'>
+                            {r.error ? (
+                              <Badge variant='red'>Error</Badge>
+                            ) : r.aborted ? (
+                              <Badge variant='amber'>Abort</Badge>
+                            ) : (
+                              <Badge variant='green'>OK</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className='text-right whitespace-nowrap'>
+                            {formatDate(r.created_at)}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    )}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </SettingsSection>
+      )}
     </>
   )
 }
@@ -554,15 +550,13 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
   )
 }
 
-function StatCard({
-  label,
-  value,
-  loading,
-}: {
+interface StatCardProps {
   label: string
+  /** Absent while loading or when there is nothing to count: shows "—". */
   value?: string | number
-  loading?: boolean
-}) {
+}
+
+function StatCard({ label, value }: StatCardProps) {
   return (
     <div className='flex flex-col gap-0.5 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5'>
       <p className='text-caption leading-[18px] text-[var(--text-muted)]'>{label}</p>
