@@ -1,8 +1,8 @@
-import { Home, Integration, Link, Mic, Search, Users } from '@sim/emcn/icons'
+import { Home, Integration, Link, Mic, Users } from '@sim/emcn/icons'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SidebarNavItemData } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 
-type OrganizationNavRoute = 'home' | 'search' | 'meetings' | 'people' | 'integrations' | 'simLinks'
+type OrganizationNavRoute = 'home' | 'meetings' | 'people' | 'integrations' | 'simLinks'
 
 interface OrganizationNavEntry {
   id: string
@@ -17,7 +17,6 @@ interface OrganizationNavEntry {
  */
 const ORGANIZATION_NAV_ENTRIES: readonly OrganizationNavEntry[] = [
   { id: 'home', label: 'Home', icon: Home, route: 'home' },
-  { id: 'search', label: 'Search', icon: Search, route: 'search' },
   { id: 'meetings', label: 'Meetings', icon: Mic, route: 'meetings' },
   { id: 'people', label: 'People', icon: Users, route: 'people' },
   { id: 'integrations', label: 'Connections', icon: Integration, route: 'integrations' },
@@ -26,7 +25,8 @@ const ORGANIZATION_NAV_ENTRIES: readonly OrganizationNavEntry[] = [
 
 interface OrganizationNavAvailability {
   searchAvailable: boolean
-  mothershipAvailable: boolean
+  /** Home holds Agent, Assistant and Search, so it shows when any one is open to the viewer. */
+  homeAvailable: boolean
   simLinksEnabled?: boolean
   peopleEnabled?: boolean
   meetingsEnabled?: boolean
@@ -36,7 +36,7 @@ export function buildOrganizationNavItems(
   organizationId: string,
   {
     searchAvailable,
-    mothershipAvailable,
+    homeAvailable,
     simLinksEnabled = false,
     peopleEnabled = false,
     meetingsEnabled = false,
@@ -44,8 +44,7 @@ export function buildOrganizationNavItems(
 ): SidebarNavItemData[] {
   const routes = organizationRoutes(organizationId)
   const available: Record<OrganizationNavRoute, boolean> = {
-    home: mothershipAvailable,
-    search: searchAvailable,
+    home: homeAvailable,
     meetings: meetingsEnabled,
     people: peopleEnabled,
     integrations: searchAvailable,

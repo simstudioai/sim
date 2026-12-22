@@ -18,6 +18,7 @@ import {
 import { useOrganizationChats } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { buildOrganizationNavItems } from '@/app/o/[organizationId]/components/organization-sidebar/navigation'
 import { OrganizationSearchResults } from '@/app/o/[organizationId]/components/organization-sidebar/organization-search-results'
+import { canUseOrganizationHome } from '@/app/o/[organizationId]/home/home-redirect'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { OrganizationSettingsSidebar } from '@/app/o/[organizationId]/settings/organization-settings-sidebar'
 import { useSidebarChrome } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
@@ -113,10 +114,9 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   const isSearchOpen = useSearchModalStore((state) => state.isOpen)
   const openSearch = useSearchModalStore((state) => state.open)
   const canSearchChats = mothershipAvailable && (canBuild || searchAccess.memberScoped)
-  const canUseHome = mothershipAvailable && canBuild
   const navItems = buildOrganizationNavItems(organization.id, {
     searchAvailable: searchAccess.memberScoped,
-    mothershipAvailable: canUseHome,
+    homeAvailable: canUseOrganizationHome({ mothershipAvailable, canBuild, searchAccess }),
     simLinksEnabled,
     peopleEnabled,
     meetingsEnabled,

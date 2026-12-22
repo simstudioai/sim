@@ -133,7 +133,7 @@ export function useOrganizationChatActions({
         const routes = organizationRoutes(organizationId)
         router.push(
           current.href.startsWith(`${routes.search}/`)
-            ? `${routes.search}?mode=assistant`
+            ? `${routes.home}?mode=assistant`
             : routes.home
         )
       }
