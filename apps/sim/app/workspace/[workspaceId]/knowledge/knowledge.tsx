@@ -167,14 +167,14 @@ function connectorCell(connectorTypes?: string[]): ResourceCell {
 
   return {
     content: (
-      <div className='flex items-center gap-1'>
+      <div className='flex items-center gap-2'>
         {visibleEntries.map(({ type, def }) => {
           const Icon = def.icon
           return (
             <Tooltip.Root key={type}>
               <Tooltip.Trigger asChild>
-                <span className='flex size-5 shrink-0 items-center justify-center rounded-md bg-[var(--surface-4)]'>
-                  <BrandIcon icon={Icon} className='size-[13px]' />
+                <span className='flex shrink-0'>
+                  <BrandIcon icon={Icon} className='size-[16px]' />
                 </span>
               </Tooltip.Trigger>
               <Tooltip.Content>{def.name}</Tooltip.Content>
@@ -184,7 +184,7 @@ function connectorCell(connectorTypes?: string[]): ResourceCell {
         {hiddenEntries.length > 0 && (
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
-              <span className='flex size-5 shrink-0 items-center justify-center rounded-md bg-[var(--surface-4)] text-micro font-medium text-[var(--text-muted)]'>
+              <span className='shrink-0 text-caption text-[var(--text-muted)]'>
                 +{hiddenEntries.length}
               </span>
             </Tooltip.Trigger>
@@ -1343,7 +1343,7 @@ function KnowledgeContent() {
               <Button
                 variant='ghost'
                 onClick={() => setConnectorFilter([])}
-                className='-mr-1 h-auto px-1 py-0.5 text-xs text-[var(--text-muted)] hover-hover:text-[var(--text-secondary)]'
+                className='-mr-1 h-auto px-1 py-0.5 text-caption text-[var(--text-muted)] hover-hover:text-[var(--text-secondary)]'
               >
                 Clear
               </Button>
@@ -1364,7 +1364,7 @@ function KnowledgeContent() {
               <Button
                 variant='ghost'
                 onClick={() => setContentFilter([])}
-                className='-mr-1 h-auto px-1 py-0.5 text-xs text-[var(--text-muted)] hover-hover:text-[var(--text-secondary)]'
+                className='-mr-1 h-auto px-1 py-0.5 text-caption text-[var(--text-muted)] hover-hover:text-[var(--text-secondary)]'
               >
                 Clear
               </Button>
@@ -1386,7 +1386,7 @@ function KnowledgeContent() {
                 <Button
                   variant='ghost'
                   onClick={() => setOwnerFilter([])}
-                  className='-mr-1 h-auto px-1 py-0.5 text-xs text-[var(--text-muted)] hover-hover:text-[var(--text-secondary)]'
+                  className='-mr-1 h-auto px-1 py-0.5 text-caption text-[var(--text-muted)] hover-hover:text-[var(--text-secondary)]'
                 >
                   Clear
                 </Button>

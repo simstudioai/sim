@@ -388,7 +388,7 @@ export function DocumentTagsModal({
                 <div
                   role='button'
                   tabIndex={0}
-                  className='flex cursor-pointer items-center gap-2 rounded-sm border p-2 hover-hover:bg-[var(--surface-2)]'
+                  className='flex cursor-pointer items-center gap-2 rounded-sm border p-2 hover-hover:bg-[var(--surface-hover)]'
                   onClick={() => startEditingTag(index)}
                   onKeyDown={(event) => {
                     if (event.target !== event.currentTarget) return
@@ -398,10 +398,8 @@ export function DocumentTagsModal({
                   <span className='min-w-0 truncate text-caption text-[var(--text-primary)]'>
                     {tag.displayName}
                   </span>
-                  <span className='rounded-[3px] bg-[var(--surface-3)] px-1.5 py-0.5 text-micro text-[var(--text-muted)]'>
-                    {FIELD_TYPE_LABELS[tag.fieldType] || tag.fieldType}
-                  </span>
-                  <div className='mb-[-1.5px] h-[14px] w-[1.25px] shrink-0 rounded-full bg-[var(--border-1)]' />
+                  <Badge>{FIELD_TYPE_LABELS[tag.fieldType] || tag.fieldType}</Badge>
+                  <div className='mb-[-1.5px] h-[14px] w-[1.25px] shrink-0 rounded-full bg-[var(--border)]' />
                   <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-muted)]'>
                     {formatValueForDisplay(tag.value, tag.fieldType)}
                   </span>

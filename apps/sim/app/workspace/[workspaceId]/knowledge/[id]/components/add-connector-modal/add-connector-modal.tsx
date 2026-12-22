@@ -1071,7 +1071,7 @@ export function AddConnectorModal({
                                   <label
                                     key={tagDef.id}
                                     htmlFor={`${metadataId}-${tagDef.id}`}
-                                    className='flex cursor-pointer items-center gap-2 text-small'
+                                    className='flex cursor-pointer items-center gap-2 text-sm'
                                   >
                                     <Checkbox
                                       id={`${metadataId}-${tagDef.id}`}

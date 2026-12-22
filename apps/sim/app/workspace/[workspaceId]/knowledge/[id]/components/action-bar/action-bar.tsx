@@ -56,8 +56,8 @@ export function ActionBar({
           className
         )}
       >
-        <div className='flex items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
-          <span className='px-1 text-small text-[var(--text-secondary)]'>
+        <div className='flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
+          <span className='px-1 text-sm text-[var(--text-muted)]'>
             {isAllSelected ? totalCount : selectedCount} selected
             {showSelectAllOption && (
               <>
@@ -85,12 +85,12 @@ export function ActionBar({
             )}
           </span>
 
-          <div className='flex shrink-0 items-center gap-[5px]'>
+          <div className='flex shrink-0 items-center gap-1'>
             {showEnableButton && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
                   <BulkActionButton aria-label='Enable' onClick={onEnable} disabled={isLoading}>
-                    <Circle className='size-[12px]' />
+                    <Circle className='size-[16px]' />
                   </BulkActionButton>
                 </Tooltip.Trigger>
                 <Tooltip.Content side='top'>Enable</Tooltip.Content>
@@ -101,7 +101,7 @@ export function ActionBar({
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
                   <BulkActionButton aria-label='Disable' onClick={onDisable} disabled={isLoading}>
-                    <Ban className='size-[12px]' />
+                    <Ban className='size-[16px]' />
                   </BulkActionButton>
                 </Tooltip.Trigger>
                 <Tooltip.Content side='top'>Disable</Tooltip.Content>
@@ -112,7 +112,7 @@ export function ActionBar({
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
                   <BulkActionButton aria-label='Delete' onClick={onDelete} disabled={isLoading}>
-                    <Trash className='size-[12px]' />
+                    <Trash className='size-[16px]' />
                   </BulkActionButton>
                 </Tooltip.Trigger>
                 <Tooltip.Content side='top'>Delete</Tooltip.Content>

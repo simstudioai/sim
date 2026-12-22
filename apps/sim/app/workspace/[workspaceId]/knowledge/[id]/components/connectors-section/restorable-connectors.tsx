@@ -24,7 +24,7 @@ export function RestorableConnectors({
   if (connectors.length === 0) return null
   return (
     <div className='mt-4 first:mt-0'>
-      <p className='px-2 pb-2 text-small text-[var(--text-muted)]'>Disconnected</p>
+      <p className='px-2 pb-2 text-sm text-[var(--text-muted)]'>Disconnected</p>
       <div className='divide-y divide-[var(--border)] px-2'>
         {connectors.map((connector) => (
           <RestorableConnectorRow

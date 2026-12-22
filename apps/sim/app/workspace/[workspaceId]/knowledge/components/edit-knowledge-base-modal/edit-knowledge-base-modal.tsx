@@ -136,25 +136,25 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
         {chunkingConfig && (
           <ChipModalField type='custom' title='Chunking'>
             <div className='grid grid-cols-3 gap-2'>
-              <div className='rounded-sm border border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2'>
-                <p className='text-xs leading-tight text-[var(--text-tertiary)]'>Max size</p>
+              <div className='rounded-sm border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2'>
+                <p className='text-caption leading-tight text-[var(--text-muted)]'>Max size</p>
                 <p className='text-sm text-[var(--text-primary)]'>
                   {chunkingConfig.maxSize.toLocaleString()}
-                  <span className='ml-0.5 text-xs text-[var(--text-tertiary)]'>tokens</span>
+                  <span className='ml-0.5 text-caption text-[var(--text-muted)]'>tokens</span>
                 </p>
               </div>
-              <div className='rounded-sm border border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2'>
-                <p className='text-xs leading-tight text-[var(--text-tertiary)]'>Min size</p>
+              <div className='rounded-sm border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2'>
+                <p className='text-caption leading-tight text-[var(--text-muted)]'>Min size</p>
                 <p className='text-sm text-[var(--text-primary)]'>
                   {chunkingConfig.minSize.toLocaleString()}
-                  <span className='ml-0.5 text-xs text-[var(--text-tertiary)]'>chars</span>
+                  <span className='ml-0.5 text-caption text-[var(--text-muted)]'>chars</span>
                 </p>
               </div>
-              <div className='rounded-sm border border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2'>
-                <p className='text-xs leading-tight text-[var(--text-tertiary)]'>Overlap</p>
+              <div className='rounded-sm border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2'>
+                <p className='text-caption leading-tight text-[var(--text-muted)]'>Overlap</p>
                 <p className='text-sm text-[var(--text-primary)]'>
                   {chunkingConfig.overlap.toLocaleString()}
-                  <span className='ml-0.5 text-xs text-[var(--text-tertiary)]'>tokens</span>
+                  <span className='ml-0.5 text-caption text-[var(--text-muted)]'>tokens</span>
                 </p>
               </div>
             </div>

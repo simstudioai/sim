@@ -23,17 +23,7 @@ import {
   Tooltip,
   useFloatingTooltip,
 } from '@sim/emcn'
-import {
-  CircleAlert,
-  Database,
-  DatabaseX,
-  Download,
-  Pencil,
-  Plus,
-  TagIcon,
-  Trash,
-  X,
-} from '@sim/emcn/icons'
+import { CircleAlert, Database, Download, Pencil, Plus, TagIcon, Trash, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -215,7 +205,7 @@ function DocumentTagsCell({ tags }: { tags: TagValue[] }) {
       <FloatingTooltip state={state} className='max-w-[240px]'>
         <div className='flex flex-col gap-0.5'>
           {tags.map((tag) => (
-            <div key={tag.slot} className='truncate text-xs'>
+            <div key={tag.slot} className='truncate text-caption'>
               <span className='opacity-70'>{tag.displayName}:</span> {tag.value}
             </div>
           ))}
@@ -1248,7 +1238,6 @@ export function KnowledgeBase({
   if (error && !knowledgeBase) {
     return (
       <ResourceNotFound
-        icon={DatabaseX}
         title='Knowledge base not found'
         description='This knowledge base may have been deleted or moved'
       />
@@ -1727,7 +1716,7 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
   if (tagDefinitions.length === 0) return null
 
   return (
-    <div className='mt-3 border-t border-[var(--border-1)] pt-3'>
+    <div className='mt-3 border-t border-[var(--border)] pt-3'>
       <div className='flex items-center justify-between'>
         <span className={FILTER_SECTION_LABEL_CLASS}>Filter by tags</span>
         {activeCount > 0 && <Chip onClick={() => onChange([])}>Clear all</Chip>}

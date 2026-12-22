@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Badge, ChipCombobox, ChipConfirmModal, chipContentLabelClass, cn } from '@sim/emcn'
+import { Badge, Chip, ChipCombobox, ChipConfirmModal, chipContentLabelClass, cn } from '@sim/emcn'
 import {
   ChevronDown,
   ChevronUp,
@@ -776,16 +776,16 @@ export function Document({
           />
         </ResourceFilterSection>
         {enabledFilter.length > 0 && (
-          <button
-            type='button'
+          <Chip
+            fullWidth
+            className='justify-center'
             onClick={() => {
               setEnabledFilter([])
               setSelectedChunks(new Set())
             }}
-            className='flex h-[32px] w-full items-center justify-center rounded-md text-caption text-[var(--text-secondary)] transition-colors hover-hover:bg-[var(--surface-active)]'
           >
             Clear all filters
-          </button>
+          </Chip>
         )}
       </ResourceFilterPanel>
     ),
@@ -1185,7 +1185,6 @@ export function Document({
   if (documentError && !documentData) {
     return (
       <ResourceNotFound
-        icon={FileX}
         title='Document not found'
         description='This document may have been deleted or moved'
       />
