@@ -22,12 +22,18 @@ function issueNode(value: unknown, teamId?: string): SourceNode | null {
   const team = toStringOrNull(issue.teamId) ?? teamId
   const version = toStringOrNull(issue.updatedAt)
   if (!id || !team || !version) return null
+  const key = toStringOrNull(issue.identifier)
+  const url = toStringOrNull(issue.url)
+  const workspace =
+    url && URL.canParse(url) ? new URL(url).pathname.split('/')[1]?.toLowerCase() : undefined
   return {
     tenant: GLOBAL_TENANT,
     type: 'issue',
     externalId: id,
     parent: teamRef(team),
-    name: [toStringOrNull(issue.identifier), toStringOrNull(issue.title)].filter(Boolean).join(' '),
+    name: [key, toStringOrNull(issue.title)].filter(Boolean).join(' '),
+    /** The key a link names it by, which repeats across workspaces, so with its workspace. */
+    ...(key && workspace && { meta: { key, workspace } }),
     version,
     document: true,
   }

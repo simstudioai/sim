@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { assistantSourceItem } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { subjectTokenTenant } from '@/lib/knowledge/access/tokens'
 import { type DocumentLink, parseDocumentLinks } from '@/lib/knowledge/live/links'
@@ -258,10 +258,39 @@ async function recheck(account: SourceAccountRow, target: Target, tenants: strin
       tenant,
     }
     for (const type of [target.type, ...(target.otherTypes ?? [])]) {
-      const row = await findActiveItem(scope, { type, externalId: target.externalId })
+      const row =
+        (await findActiveItem(scope, { type, externalId: target.externalId })) ??
+        (target.workspace ? await findByKey(scope, type, target) : undefined)
       if (row?.deliveredParts && (await isSeenBy(account.id, row))) await makeItemReadAgain(row.id)
     }
   }
+}
+
+/**
+ * The item a link's key names in its workspace, where items are kept by another id, as a Linear
+ * issue is by its permanent one.
+ */
+async function findByKey(
+  scope: { organizationId: string; provider: string; tenant: string },
+  type: string,
+  { externalId: key, workspace }: Target
+) {
+  const [row] = await db
+    .select()
+    .from(assistantSourceItem)
+    .where(
+      and(
+        eq(assistantSourceItem.organizationId, scope.organizationId),
+        eq(assistantSourceItem.provider, scope.provider),
+        eq(assistantSourceItem.tenant, scope.tenant),
+        eq(assistantSourceItem.type, type),
+        eq(assistantSourceItem.status, 'active'),
+        sql`${assistantSourceItem.meta} ->> 'key' = ${key}`,
+        sql`${assistantSourceItem.meta} ->> 'workspace' = ${workspace ?? ''}`
+      )
+    )
+    .limit(1)
+  return row
 }
 
 /** Null when the document is not in a place a listing found. */

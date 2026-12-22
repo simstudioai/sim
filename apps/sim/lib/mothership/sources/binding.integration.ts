@@ -819,6 +819,21 @@ describe('refreshing one document', () => {
     expect(linear.readsBy.slice(reads)).toEqual([theirs])
   })
 
+  it('has the copy of a Linear issue its link names by key looked at again once it is gone', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(mine)
+    await refresh()
+    expect(Object.keys(memory.readableBy(mine.token))).toEqual([issue.id])
+    linear.issues = linear.issues.filter(({ id }) => id !== issue.id)
+    expect(await ask(ada, `https://linear.app/acme/issue/${issue.identifier}/price`)).toEqual({
+      status: 'not_available',
+    })
+    await refresh()
+    expect(memory.readableBy(mine.token)).toEqual({})
+  })
+
   it('refreshes a Linear issue only in the workspace its link names', async () => {
     const mine = await bind(ada, 'linear')
     linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
