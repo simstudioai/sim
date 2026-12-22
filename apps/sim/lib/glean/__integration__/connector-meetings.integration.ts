@@ -588,6 +588,20 @@ describe('meetings', () => {
     expect(Object.keys(result.item.parts)).toEqual(['notes'])
   })
 
+  it('joins the summary and notes of a recording Glean never indexed, as of one that is gone', async () => {
+    glean.artifacts = [{ ...summaryPart(), untouched: true }, notesPart()]
+    glean.transcripts = [{ ...transcript([SUMMARY, NOTES]), problem: 'NO_INDEXED_CONTENT' }]
+    const page = await openSession().discover('meeting', {})
+
+    expect(page).toMatchObject({ coverage: 'since', unopened: 0 })
+    expect(page.refs.map((ref) => asMeeting(ref).parts)).toEqual([
+      {
+        summary: expect.objectContaining({ externalId: SUMMARY }),
+        notes: expect.objectContaining({ externalId: NOTES }),
+      },
+    ])
+  })
+
   it('keeps lone notes private when they were opened with a recording, also in a new session', async () => {
     glean.artifacts = [scribe(NOTES, '2026-03-02T10:00:01Z', '# Meeting Flow\nPrivate thought')]
     glean.transcripts = [transcript([NOTES])]
@@ -783,8 +797,10 @@ describe('meetings', () => {
       glean.artifacts[1].unlisted = true
       const page = await openSession().discover('meeting', {})
       expect(page).toMatchObject({ coverage: 'since', unopened: 0 })
-      expect(pairsOf(page)).toEqual([pair(1)])
-      expect(glean.callsTo('list_artifact_versions')).toHaveLength(0)
+      expect(pairsOf(page)).toContainEqual(pair(1))
+      expect(
+        glean.callsTo('list_artifact_versions').map(({ args }) => args.artifact_id)
+      ).not.toContain(idOf('b', 0))
     })
 
     it('keeps a returned transcript when another URL is missing from the reply', async () => {

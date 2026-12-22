@@ -800,13 +800,12 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       const { opened: transcripts, ...unread } = await step('read_document', () =>
         readTranscripts(batch, 'discovery')
       )
-      const unreadSoFar = (why: keyof typeof unread) =>
-        new Set([...(at?.[why] ?? []), ...unread[why].map(({ link }) => link)])
-      const [gone, refused, failed] = [
-        unreadSoFar('gone'),
-        unreadSoFar('refused'),
-        unreadSoFar('failed'),
-      ]
+      const linksOf = (recordings: Recording[]) => recordings.map(({ link }) => link)
+      const unreadSoFar = (why: 'gone' | 'refused' | 'failed') =>
+        new Set([...(at?.[why] ?? []), ...linksOf(unread[why])])
+      // One Glean never indexed will not tell its parts either, so they are told as a gone one's are.
+      const gone = new Set([...unreadSoFar('gone'), ...linksOf(unread.empty)])
+      const [refused, failed] = [unreadSoFar('refused'), unreadSoFar('failed')]
 
       const before = new Set(at?.partIds)
       const parts = found.filter(({ id }) => !before.has(id))
