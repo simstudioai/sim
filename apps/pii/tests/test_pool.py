@@ -154,16 +154,19 @@ class OneWorkerTest(PoolTest):
         await self.pool.submit(self.job(), "sleep", 0, "after")
         self.assertNotIn("sleep:cancelled", self.ran())
 
-    async def test_the_pool_is_not_serving_while_its_only_worker_is_replaced(self) -> None:
-        self.assertTrue(self.pool.serving)
+    async def test_the_pool_keeps_serving_while_its_only_worker_is_replaced(self) -> None:
         os.environ["FAKE_INIT_SECONDS"] = "1"
         self.addCleanup(os.environ.pop, "FAKE_INIT_SECONDS")
         with self.assertRaises(WorkerCrashed):
             await self.pool.submit(self.job(), "crash")
         await asyncio.sleep(0.2)
-        self.assertFalse(self.pool.serving)
-        await self.workers_ready()
         self.assertTrue(self.pool.serving)
+        self.assertEqual(await self.pool.submit(self.job(), "sleep", 0, "waited"), "waited")
+
+    async def test_a_worker_that_exits_while_idle_stops_serving_at_once(self) -> None:
+        os.kill(await self.pool.submit(self.job(), "pid"), signal.SIGKILL)
+        await asyncio.sleep(0.3)
+        self.assertFalse(self.pool.serving)
 
     async def test_a_lone_worker_is_never_replaced(self) -> None:
         pids = {await self.pool.submit(self.job(), "pid") for _ in range(10)}
@@ -211,8 +214,32 @@ class StuckWorkerTest(PoolTest):
 class RecyclingTest(PoolTest):
     units_per_worker = 2
 
+    async def test_workers_recycle_one_at_a_time(self) -> None:
+        os.environ["FAKE_INIT_SECONDS"] = "1"
+        self.addCleanup(os.environ.pop, "FAKE_INIT_SECONDS")
+        most_replacing = 0
+
+        async def watch() -> None:
+            nonlocal most_replacing
+            while True:
+                most_replacing = max(most_replacing, self.pool._replacing)
+                await asyncio.sleep(0.02)
+
+        watcher = asyncio.create_task(watch())
+        pids = []
+        for _ in range(8):
+            pids += await asyncio.gather(*(self.pool.submit(self.job(), "pid") for _ in range(3)))
+            await asyncio.sleep(0.5)
+        await self.workers_ready()
+        watcher.cancel()
+        self.assertGreater(len(set(pids)), self.size)
+        self.assertEqual(most_replacing, 1)
+
     async def test_a_worker_is_replaced_after_its_share_of_units(self) -> None:
-        pids = [await self.pool.submit(self.job(), "pid") for _ in range(10)]
+        pids = []
+        for _ in range(10):
+            pids.append(await self.pool.submit(self.job(), "pid"))
+            await self.workers_ready()
         # Each worker runs between 1 and 3 units, so 10 units need at least 4 workers.
         self.assertGreaterEqual(len(set(pids)), 4)
 

@@ -11,8 +11,8 @@ it is never starved. Within a priority, requests take turns one unit at a time, 
 a request with many units cannot hold back the others. This is the pre-fork worker
 model (as in gunicorn): the pool starts its workers, supervises them and replaces
 them. A worker that dies fails only the unit it was running. A worker that has run
-its share of units is replaced after its current one, at a randomized count, so
-the workers do not all reload their models at once.
+its share of units, a randomized count, is replaced after a unit, one worker at a
+time, so the workers do not all reload their models at once.
 """
 
 import asyncio
@@ -152,8 +152,9 @@ class _Worker:
 class WorkerPool:
     """`size` worker processes, each running `module_name`'s functions one at a time.
 
-    Each worker is replaced after a random count of units between half and one and
-    a half times `units_per_worker`. A pool of one worker never replaces it: while
+    Each worker is replaced after at least a random count of units between half and
+    one and a half times `units_per_worker`: a worker that falls due while another is
+    being replaced keeps serving until that replacement has loaded. A pool of one worker never replaces it: while
     its replacement loaded the models, nothing could run. A worker that takes longer
     than `start_timeout` to start or `unit_timeout` to run one unit is stuck, and is
     killed and replaced. When replacements keep failing to start, the pool calls
@@ -184,6 +185,7 @@ class WorkerPool:
         self._workers: set[_Worker] = set()
         # Loaded and not being replaced: running a unit or idle.
         self._in_service: set[_Worker] = set()
+        self._replacing = 0
         self._interactive_streak = 0
         self._queues: dict[Priority, dict[Job, None]] = {priority: {} for priority in Priority}
         self._tasks: set[asyncio.Task] = set()
@@ -268,21 +270,21 @@ class WorkerPool:
             worker.process.kill()
             if not unit.future.done():
                 unit.future.set_exception(WorkerCrashed("A PII worker stopped responding"))
-            self._track(self._replace(worker))
+            self._replace(worker)
             return
         except _NotSent:
             logger.error("pii worker exited while idle; requeueing fn=%s", unit.fn)
             if not unit.future.done() and not unit.job.cancelled:
                 unit.job.pending.appendleft(unit)
                 self._queues[unit.job.priority].setdefault(unit.job, None)
-            self._track(self._replace(worker))
+            self._replace(worker)
             self._dispatch()
             return
         except (EOFError, OSError) as error:
             logger.error("pii worker exited mid-unit fn=%s error=%r", unit.fn, error)
             if not unit.future.done():
                 unit.future.set_exception(WorkerCrashed("A PII worker exited while masking"))
-            self._track(self._replace(worker))
+            self._replace(worker)
             return
         except Exception as error:
             # The unit could not be pickled, so nothing reached the worker.
@@ -293,39 +295,56 @@ class WorkerPool:
             else:
                 unit.future.set_exception(value)
         worker.units_left -= 1
-        if worker.units_left > 0:
+        # Recycle one worker at a time: one due while another is being replaced keeps
+        # serving, and is recycled after a later unit.
+        if worker.units_left > 0 or self._replacing:
             self._idle.append(worker)
             self._dispatch()
         else:
-            self._track(self._replace(worker))
+            self._replace(worker)
 
     @property
     def serving(self) -> bool:
-        """Whether any worker can run units now, or will as soon as it finishes one."""
-        return bool(self._in_service)
+        """Whether a worker can run units, or will once a replacement in progress has
+        loaded. False when every worker has exited unnoticed, while idle, so nothing is
+        recovering; a replacement that keeps failing ends the process instead."""
+        return bool(self._replacing) or any(
+            worker.process.is_alive() for worker in self._in_service
+        )
 
-    async def _replace(self, worker: _Worker) -> None:
+    def _replace(self, worker: _Worker) -> None:
+        """Take the worker out of service and start its replacement. Counted at once, so
+        a worker that falls due in the same instant sees a replacement in progress."""
         self._in_service.discard(worker)
-        await self._blocking(worker.stop)
-        self._workers.discard(worker)
-        while not self._closed:
-            try:
-                replacement = await self._spawn()
-            except Exception:
-                self._failed_starts += 1
-                logger.exception("pii worker failed to start (%d in a row)", self._failed_starts)
-                if self._failed_starts >= MAX_FAILED_STARTS:
-                    self._unrecoverable()
+        self._replacing += 1
+        self._track(self._respawn(worker))
+
+    async def _respawn(self, worker: _Worker) -> None:
+        try:
+            await self._blocking(worker.stop)
+            self._workers.discard(worker)
+            while not self._closed:
+                try:
+                    replacement = await self._spawn()
+                except Exception:
+                    self._failed_starts += 1
+                    logger.exception(
+                        "pii worker failed to start (%d in a row)", self._failed_starts
+                    )
+                    if self._failed_starts >= MAX_FAILED_STARTS:
+                        self._unrecoverable()
+                        return
+                    await asyncio.sleep(RESPAWN_RETRY_SECONDS)
+                    continue
+                self._failed_starts = 0
+                if self._closed:
+                    await self._blocking(replacement.stop)
                     return
-                await asyncio.sleep(RESPAWN_RETRY_SECONDS)
-                continue
-            self._failed_starts = 0
-            if self._closed:
-                await self._blocking(replacement.stop)
+                self._idle.append(replacement)
+                self._dispatch()
                 return
-            self._idle.append(replacement)
-            self._dispatch()
-            return
+        finally:
+            self._replacing -= 1
 
     async def _spawn(self) -> _Worker:
         units = (
