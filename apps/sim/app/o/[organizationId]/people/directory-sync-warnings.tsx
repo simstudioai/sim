@@ -128,7 +128,7 @@ export function DirectorySyncWarnings({
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         {query.isPending ? (
-          <ChipModalDescription>Loading sync warnings...</ChipModalDescription>
+          <ChipModalDescription>Loading sync warnings…</ChipModalDescription>
         ) : query.isError ? (
           <ChipModalError>{query.error.message}</ChipModalError>
         ) : total === 0 ? (

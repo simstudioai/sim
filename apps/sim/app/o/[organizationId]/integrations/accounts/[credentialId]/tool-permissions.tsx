@@ -131,7 +131,7 @@ export function AccountToolPermissionsContent({
               icon={Search}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder='Search tools'
+              placeholder='Search tools…'
               aria-label='Search tools'
             />
           )}

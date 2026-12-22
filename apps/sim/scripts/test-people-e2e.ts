@@ -718,7 +718,7 @@ async function run() {
         await page.getByText(/Maya Chen · VP Engineering/).click()
         await expect(focused('Maya Chen')).toBeVisible()
         await peopleView(page).getByRole('button', { name: 'Directory' }).click()
-        const directorySearch = page.getByRole('textbox', { name: 'Search people...', exact: true })
+        const directorySearch = page.getByRole('textbox', { name: 'Search people…', exact: true })
         await directorySearch.focus()
         await directorySearch.press('ControlOrMeta+v')
         await expect(directorySearch).toHaveValue(boundedPaste)

@@ -133,7 +133,7 @@ export function ProvisioningSource({
     <>
       <ChipModalDescription>
         {connection.isLoading
-          ? 'Checking your provisioning connection...'
+          ? 'Checking your provisioning connection…'
           : connection.isError
             ? 'Failed to load your provisioning connection.'
             : !active

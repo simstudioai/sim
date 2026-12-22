@@ -244,7 +244,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         {query.isPending ? (
-          <ChipModalDescription>Loading directory connection...</ChipModalDescription>
+          <ChipModalDescription>Loading directory connection…</ChipModalDescription>
         ) : query.isError && !status ? (
           <>
             <ChipModalError>{query.error.message}</ChipModalError>

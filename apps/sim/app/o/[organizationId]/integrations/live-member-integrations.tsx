@@ -128,14 +128,14 @@ export function LiveMemberIntegrations({
               ) : (
                 <SettingsEmptyState variant='inline'>
                   {secrets.isPending
-                    ? 'Loading connection...'
+                    ? 'Loading connection…'
                     : 'This integration is no longer available.'}
                 </SettingsEmptyState>
               )
             ) : (
               <SettingsEmptyState variant='inline'>
                 {policies.isPending
-                  ? 'Loading connection...'
+                  ? 'Loading connection…'
                   : 'This integration is no longer available.'}
               </SettingsEmptyState>
             )}
@@ -161,11 +161,12 @@ export function LiveMemberIntegrations({
           value: navigationSearch,
           onChange: onSearchChange,
           onClearAll: () => onSearchChange(''),
-          placeholder: 'Search connections',
+          placeholder: 'Search connections…',
         }}
       />
-      <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'>
-        <div className='mx-auto flex w-full max-w-page flex-col gap-8 pb-page-block'>
+      {/* The Resource tables' cell inset, so the list's text lines up with the search band. */}
+      <div className='min-h-0 flex-1 overflow-y-auto px-3 pb-[env(safe-area-inset-bottom)] md:px-6'>
+        <div className='flex w-full max-w-page flex-col gap-8 pt-4 pb-page-block'>
           {intro}
           {errors}
           <SettingsList

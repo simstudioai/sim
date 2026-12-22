@@ -159,6 +159,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
   const setCurrentPerson = useCallback((element: HTMLElement | null) => {
     currentPerson.current = element
   }, [])
+  const atOwnPosition = !focus && page === 1
   return (
     <>
       <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2'>
@@ -167,7 +168,13 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
           <div className='min-w-0'>
             <FindPerson organizationId={organizationId} onSelect={focusPerson} />
           </div>
-          <Chip onClick={(event) => focusPerson('', event)} disabled={!focus && page === 1}>
+          <Chip
+            active={atOwnPosition}
+            aria-pressed={atOwnPosition}
+            onClick={(event) => {
+              if (!atOwnPosition) focusPerson('', event)
+            }}
+          >
             My position
           </Chip>
         </div>

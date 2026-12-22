@@ -165,7 +165,7 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
                   isLoadingMore={departments.isFetchingNextPage}
                   isLoading={departmentWaiting || departments.isPending}
                   error={departments.error?.message}
-                  searchPlaceholder='Search departments...'
+                  searchPlaceholder='Search departments…'
                   emptyMessage='No departments found'
                   className='w-full'
                 />

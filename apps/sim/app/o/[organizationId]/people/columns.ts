@@ -10,6 +10,6 @@ export const PEOPLE_COLUMNS = [
   { id: 'manager', header: 'Manager', widthMultiplier: 1.2 },
 ] as const satisfies readonly ResourceColumn[]
 
-export const PEOPLE_SEARCH_PLACEHOLDER = 'Search people...'
+export const PEOPLE_SEARCH_PLACEHOLDER = 'Search people…'
 
 export const IMPORT_PEOPLE_ACTION = { text: 'Import', icon: Upload } as const

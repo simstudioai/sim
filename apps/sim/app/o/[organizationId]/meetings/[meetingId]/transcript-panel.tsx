@@ -213,7 +213,7 @@ export function TranscriptPanel({
               icon={Search}
               value={search}
               className='min-w-0 flex-1'
-              placeholder='Search transcript...'
+              placeholder='Search transcript…'
               aria-label='Search transcript'
               onChange={(event) => setSearch(event.target.value)}
               onKeyDown={(event) => {
