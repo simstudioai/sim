@@ -110,7 +110,7 @@ const SORTS = [
 ] as const
 const COLUMNS: readonly ResourceColumn[] = [
   { id: 'created', label: 'Created', dropOrder: 1 },
-  { id: 'updated', label: 'Last updated' },
+  { id: 'updated', label: 'Last updated', dropOrder: 3 },
 ]
 const LOCATION_COLUMN: ResourceColumn = { id: 'location', label: 'Location', dropOrder: 2 }
 

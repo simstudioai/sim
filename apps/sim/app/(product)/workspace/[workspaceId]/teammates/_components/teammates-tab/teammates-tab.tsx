@@ -317,7 +317,7 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
         columns={[
           { key: 'person', label: 'Name', kind: 'text', primary: true, width: 'regular' },
           { key: 'email', label: 'Email', kind: 'text', dropOrder: 1 },
-          { key: 'role', label: 'Access', kind: 'status', width: 'compact' },
+          { key: 'role', label: 'Access', kind: 'status' },
         ]}
         selection={
           canManage

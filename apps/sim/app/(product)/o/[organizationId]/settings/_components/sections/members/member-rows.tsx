@@ -37,7 +37,6 @@ export function memberColumns(scope: 'organization' | 'workspace'): TableProps['
       key: 'role',
       label: scope === 'workspace' ? 'Access' : 'Role',
       kind: 'status',
-      width: 'compact',
     },
   ]
 }

@@ -165,7 +165,7 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
         columns={[
           { key: 'person', label: 'Name', kind: 'text', primary: true, width: 'regular' },
           { key: 'email', label: 'Email', kind: 'text', dropOrder: 1 },
-          { key: 'role', label: 'Role', kind: 'status', width: 'compact' },
+          { key: 'role', label: 'Role', kind: 'status' },
         ]}
         selection={
           editable

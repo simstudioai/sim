@@ -294,13 +294,17 @@
   min-inline-size: 0;
   max-inline-size: 100%;
 }
+/* One track that narrows with the cell, so a long detail truncates rather than widen the label. */
 .labelBody {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
   gap: var(--gap-item);
 }
 .compactDetail {
   display: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--color-text-muted);
 }
 /* Once the table drops a column, a label's detail keeps that column's value readable. */

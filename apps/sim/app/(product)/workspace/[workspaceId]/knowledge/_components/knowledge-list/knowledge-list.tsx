@@ -105,7 +105,7 @@ const COLUMNS: readonly ResourceColumn[] = [
   { id: 'connectors', label: 'Connectors', dropOrder: 4 },
   { id: 'created', label: 'Created', dropOrder: 1 },
   { id: 'owner', label: 'Owner', dropOrder: 2 },
-  { id: 'updated', label: 'Last updated' },
+  { id: 'updated', label: 'Last updated', dropOrder: 7 },
 ]
 const SEARCH_COLUMNS: readonly ResourceColumn[] = [
   ...COLUMNS,

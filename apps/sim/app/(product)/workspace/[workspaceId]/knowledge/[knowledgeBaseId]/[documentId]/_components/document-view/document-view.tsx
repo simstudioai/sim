@@ -88,7 +88,7 @@ const SORT_FIELD = { index: 'chunkIndex', tokens: 'tokenCount', status: 'enabled
 const CHUNK_COLUMNS: readonly ResourceColumn[] = [
   { id: 'index', label: 'Index', numeric: true, dropOrder: 1 },
   { id: 'tokens', label: 'Tokens', numeric: true, dropOrder: 2 },
-  { id: 'status', label: 'Status' },
+  { id: 'status', label: 'Status', status: true },
 ]
 
 /**

@@ -103,6 +103,7 @@ type TableColumn = {
   /**
    * Hold a text column at a compact (`--width-md`) or regular (`--size-menu`) width. A number or
    * status column keeps `--width-sm`, and every other text column shares the room those leave.
+   * When no later column shares it, the first column gives up its width and takes the rest.
    */
   width?: 'compact' | 'regular'
   /** Offer this column to `onSortChange`. The caller owns the order of `rows`. */
@@ -736,7 +737,15 @@ export function DataTable({
     fields,
     (selection ? SELECTION_WIDTH : 0) + (actionColumn ? ACTION_WIDTH : 0)
   )
-  const shown = dropped.length > 0 ? fields.filter((field) => !dropped.includes(field.key)) : fields
+  const visible =
+    dropped.length > 0 ? fields.filter((field) => !dropped.includes(field.key)) : fields
+  const [lead, ...rest] = visible
+  // Once no later column shares the room, the first takes what the others leave, so a table of
+  // held widths never runs past its edge.
+  const shown =
+    lead?.width && rest.every((field) => field.fixedWidth)
+      ? [{ ...lead, width: undefined }, ...rest]
+      : visible
   const selectedIds = new Set(selection?.selectedIds)
   const selectable = rows.filter((row) => !row.selectionDisabled)
   const selectedCount = selectable.filter((row) => selectedIds.has(row.id)).length

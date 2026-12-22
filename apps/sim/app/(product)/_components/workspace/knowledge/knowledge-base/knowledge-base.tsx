@@ -106,7 +106,7 @@ const COLUMNS: readonly ResourceColumn[] = [
   { id: 'tokens', label: 'Tokens', numeric: true, dropOrder: 2 },
   { id: 'chunks', label: 'Chunks', numeric: true, dropOrder: 3 },
   { id: 'uploaded', label: 'Uploaded', dropOrder: 1 },
-  { id: 'status', label: 'Status' },
+  { id: 'status', label: 'Status', status: true },
   { id: 'tags', label: 'Tags', dropOrder: 5 },
 ]
 
