@@ -764,7 +764,7 @@ export async function searchGitLab(
         error.httpStatus
       )
     }
-    if (error instanceof NativeSearchError)
+    if (error instanceof NativeSearchError && !(error instanceof NativeRefusal))
       throw new NativeSearchError(
         error.status,
         `GitLab ${kind} search: ${error.message}`,
@@ -946,7 +946,7 @@ async function readGitLabDiffs(
         query: { per_page: String(GITLAB_DIFF_PAGE_SIZE), page },
       })
       if (!Array.isArray(response))
-        throw new NativeSearchError('unavailable', 'returned an invalid diff response')
+        throw new NativeRefusal('invalid_response', 'returned an invalid diff response')
       rows = array(response)
     } catch (error) {
       if (

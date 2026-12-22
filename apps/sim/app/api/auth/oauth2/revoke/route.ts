@@ -2,7 +2,7 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
-  logOAuthRefusal,
+  describeOAuthRefusal,
   oauthErrorResponse,
   oauthProtocolErrorResponse,
   oauthRevocationSuccessResponse,
@@ -45,18 +45,21 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     }
     const parsed = await parseOAuthFormRequest(request)
     if (!parsed.success) {
-      logOAuthRefusal(logger, { error: parsed.error, reason: parsed.reason })
-      return parsed.response
+      return describeOAuthRefusal(parsed.response, { error: parsed.error, reason: parsed.reason })
     }
 
     if (!parsed.value.credentials) {
-      logOAuthRefusal(logger, { error: 'invalid_client', reason: 'missing_client_auth' })
-      return oauthErrorResponse('invalid_client', 'Client authentication is required.')
+      return describeOAuthRefusal(
+        oauthErrorResponse('invalid_client', 'Client authentication is required.'),
+        { error: 'invalid_client', reason: 'missing_client_auth' }
+      )
     }
     const token = parsed.value.form.get('token')
     if (!token) {
-      logOAuthRefusal(logger, { error: 'invalid_request', reason: 'missing_token' })
-      return oauthErrorResponse('invalid_request', 'Token is required.')
+      return describeOAuthRefusal(oauthErrorResponse('invalid_request', 'Token is required.'), {
+        error: 'invalid_request',
+        reason: 'missing_token',
+      })
     }
 
     const result = await revokeOAuthToken({
@@ -65,11 +68,13 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       request,
     })
     if (!result.success) {
-      logOAuthRefusal(logger, { error: result.error, reason: result.reason })
-      return oauthProtocolErrorResponse(
-        result.error,
-        result.description,
-        parsed.value.credentials.method
+      return describeOAuthRefusal(
+        oauthProtocolErrorResponse(
+          result.error,
+          result.description,
+          parsed.value.credentials.method
+        ),
+        { error: result.error, reason: result.reason }
       )
     }
     return oauthRevocationSuccessResponse()

@@ -1,5 +1,5 @@
 import { createRouteContext, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
-import { getAllLoggedCalls, getMockLogger } from '@sim/testing/mocks/logger.mock'
+import { getAllLoggedCalls } from '@sim/testing/mocks/logger.mock'
 import { rateLimiterMock, rateLimiterMockFns } from '@sim/testing/mocks/rate-limiter.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
@@ -25,6 +25,7 @@ vi.mock('@/lib/auth/oauth-token-family', () => ({
 }))
 
 import { bindOAuthIssuedResource, getOAuthIssuedResource } from '@/lib/auth/oauth-resource'
+import { readResponseError } from '@/lib/core/utils/response-error'
 import { POST } from '@/app/api/auth/oauth2/token/route'
 
 urlsMockFns.mockGetBaseUrl.mockReturnValue('https://sim.example')
@@ -316,7 +317,11 @@ describe('OAuth token route', () => {
           reason: 'token_reused',
         }),
       status: 400,
-      logged: { grantType: 'refresh_token', error: 'invalid_grant', reason: 'token_reused' },
+      summary: {
+        errorCode: 'invalid_grant',
+        errorReason: 'token_reused',
+        errorDetail: 'refresh_token',
+      },
     },
     {
       refusal: 'a wrong client secret',
@@ -330,7 +335,11 @@ describe('OAuth token route', () => {
           reason: 'bad_secret',
         }),
       status: 401,
-      logged: { grantType: 'authorization_code', error: 'invalid_client', reason: 'bad_secret' },
+      summary: {
+        errorCode: 'invalid_client',
+        errorReason: 'bad_secret',
+        errorDetail: 'authorization_code',
+      },
     },
     {
       refusal: 'a code exchange Better Auth refuses',
@@ -343,10 +352,10 @@ describe('OAuth token route', () => {
           )
         ),
       status: 400,
-      logged: {
-        grantType: 'authorization_code',
-        error: 'invalid_grant',
-        reason: 'code_exchange_refused',
+      summary: {
+        errorCode: 'invalid_grant',
+        errorReason: 'code_exchange_refused',
+        errorDetail: 'authorization_code',
       },
     },
     {
@@ -357,31 +366,31 @@ describe('OAuth token route', () => {
           Response.json({ error: 'internal', error_description: LEAK }, { status: 502 })
         ),
       status: 502,
-      logged: {
-        grantType: 'authorization_code',
-        error: 'server_error',
-        reason: 'code_exchange_failed',
+      summary: {
+        errorCode: 'server_error',
+        errorReason: 'code_exchange_failed',
+        errorDetail: 'authorization_code',
       },
     },
     {
       refusal: 'an unsupported grant type',
       body: `grant_type=${LEAK}&client_id=sim-cli`,
       status: 400,
-      logged: {
-        grantType: 'unsupported',
-        error: 'unsupported_grant_type',
-        reason: 'unsupported_grant',
+      summary: {
+        errorCode: 'unsupported_grant_type',
+        errorReason: 'unsupported_grant',
+        errorDetail: 'unsupported',
       },
     },
     {
       refusal: 'a repeated parameter',
       body: `grant_type=refresh_token&refresh_token=sim_ort_${LEAK}&refresh_token=sim_ort_${LEAK}`,
       status: 400,
-      logged: { grantType: null, error: 'invalid_request', reason: 'duplicate_parameter' },
+      summary: { errorCode: 'invalid_request', errorReason: 'duplicate_parameter' },
     },
   ])(
-    'logs why it refused $refusal once, without the credentials or the client-facing body',
-    async ({ body, basic, arrange, status, logged }) => {
+    'records why it refused $refusal, without the credentials or the client-facing body',
+    async ({ body, basic, arrange, status, summary }) => {
       arrange?.()
       const request = tokenRequest(body)
       if (basic) request.headers.set('authorization', basicAuth)
@@ -389,10 +398,8 @@ describe('OAuth token route', () => {
       const response = await POST(request, createRouteContext({}))
 
       expect(response.status).toBe(status)
-      await expect(response.json()).resolves.toMatchObject({ error: logged.error })
-      const { warn } = getMockLogger('OAuthTokenEndpoint')
-      expect(warn).toHaveBeenCalledTimes(1)
-      expect(warn).toHaveBeenCalledWith('OAuth request refused', logged)
+      await expect(response.json()).resolves.toMatchObject({ error: summary.errorCode })
+      expect(readResponseError(response)).toEqual(summary)
       expect(JSON.stringify(getAllLoggedCalls())).not.toContain(LEAK)
     }
   )

@@ -1,4 +1,3 @@
-import type { Logger } from '@sim/logger'
 import { truncate } from '@sim/utils/string'
 import { NextRequest, NextResponse } from 'next/server'
 import type {
@@ -6,6 +5,7 @@ import type {
   OAuthProtocolErrorCode,
   OAuthRefusalReason,
 } from '@/lib/auth/oauth-token-family'
+import { describeResponseError } from '@/lib/core/utils/response-error'
 
 export interface ParsedOAuthForm {
   form: URLSearchParams
@@ -417,27 +417,29 @@ type OAuthEndpointRefusalReason =
   | 'code_exchange_failed'
 
 /**
- * Records why an OAuth endpoint refused a request. Only static codes are logged, never the request
- * body, a token, a secret, or a description that may echo client input. A grant type other than
- * the two Sim serves is logged as `unsupported`.
+ * Attaches why an OAuth endpoint refused a request to the response it returns, so the route
+ * handler's one closing log line carries it. Only static codes, never the request body, a token, a
+ * secret, or a description that may echo client input. A grant type other than the two Sim serves
+ * is recorded as `unsupported`.
  */
-export function logOAuthRefusal(
-  logger: Logger,
+export function describeOAuthRefusal<R extends Response>(
+  response: R,
   refusal: {
     error: OAuthRefusalError
     reason: OAuthEndpointRefusalReason
     grantType?: string | null
   }
-): void {
+): R {
   const { error, reason, grantType } = refusal
-  logger.warn('OAuth request refused', {
-    ...(grantType !== undefined && {
-      grantType:
-        grantType === null || grantType === 'authorization_code' || grantType === 'refresh_token'
+  describeResponseError(response, {
+    errorCode: error,
+    errorReason: reason,
+    ...(grantType && {
+      errorDetail:
+        grantType === 'authorization_code' || grantType === 'refresh_token'
           ? grantType
           : 'unsupported',
     }),
-    error,
-    reason,
   })
+  return response
 }
