@@ -111,8 +111,8 @@ export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTa
             <tbody>
               {found.length === 0 && (
                 <tr>
-                  <td colSpan={2} className='px-3 py-6 text-center text-[var(--text-muted)]'>
-                    No links match.
+                  <td colSpan={2} className='px-3 py-2 text-sm text-[var(--text-muted)]'>
+                    No links match
                   </td>
                 </tr>
               )}

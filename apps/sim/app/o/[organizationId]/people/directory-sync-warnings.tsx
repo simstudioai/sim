@@ -12,6 +12,7 @@ import {
 } from '@sim/emcn'
 import { SquareArrowUpRight } from '@sim/emcn/icons'
 import { SIM_DOCS_URL } from '@sim/utils/site'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import type { PeopleSyncIssuePreview, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { countLabel } from '@/lib/core/utils/count-label'
 import {
@@ -128,7 +129,7 @@ export function DirectorySyncWarnings({
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         {query.isPending ? (
-          <ChipModalDescription>Loading sync warnings…</ChipModalDescription>
+          <LoadingStatus>Loading sync warnings…</LoadingStatus>
         ) : query.isError ? (
           <ChipModalError>{query.error.message}</ChipModalError>
         ) : total === 0 ? (

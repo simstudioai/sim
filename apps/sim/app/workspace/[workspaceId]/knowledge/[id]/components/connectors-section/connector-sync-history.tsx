@@ -128,8 +128,7 @@ interface SyncHistoryProps {
 }
 
 function SyncHistory({ logs, isLoading }: SyncHistoryProps) {
-  if (isLoading)
-    return <SettingsEmptyState variant='inline'>Loading sync history...</SettingsEmptyState>
+  if (isLoading) return null
   if (logs.length === 0)
     return <SettingsEmptyState variant='inline'>No sync history yet</SettingsEmptyState>
 
@@ -183,8 +182,7 @@ interface MemberSyncHistoryProps {
 
 /** Several partial member runs can form one drain; they are not failed syncs. */
 function MemberSyncHistory({ logs, members, isLoading }: MemberSyncHistoryProps) {
-  if (isLoading)
-    return <SettingsEmptyState variant='inline'>Loading sync history...</SettingsEmptyState>
+  if (isLoading) return null
 
   const now = Date.now()
   const accountWarnings = [

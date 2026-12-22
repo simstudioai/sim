@@ -29,22 +29,20 @@ export const UnsupportedPreview = memo(function UnsupportedPreview({
   const ext = getFileExtension(name)
 
   return (
-    <div className='flex flex-1 flex-col items-center justify-center gap-2'>
-      <p className='text-sm text-[var(--text-primary)]'>
+    <div className='flex min-h-0 flex-1 flex-col gap-0.5 px-4 py-2 text-sm'>
+      <p className='text-[var(--text-primary)]'>
         Preview not available{reason ? '' : ext ? ` for .${ext} files` : ' for this file'}
       </p>
-      <p className='text-sm text-[var(--text-muted)]'>
-        {reason ?? 'Download this file to view it'}
-      </p>
+      <p className='text-[var(--text-muted)]'>{reason ?? 'Download this file to view it'}</p>
     </div>
   )
 })
 
 export function PreviewError({ label, error }: { label: string; error: string }) {
   return (
-    <div className='flex flex-1 flex-col items-center justify-center gap-2'>
-      <p className='text-sm text-[var(--text-primary)]'>Failed to preview {label}</p>
-      <p className='text-sm text-[var(--text-muted)]'>{error}</p>
+    <div className='flex min-h-0 flex-1 flex-col gap-0.5 px-4 py-2 text-sm'>
+      <p className='text-[var(--text-primary)]'>Failed to preview {label}</p>
+      <p className='text-[var(--text-muted)]'>{error}</p>
     </div>
   )
 }
@@ -71,11 +69,7 @@ interface PreviewEmptyProps {
 
 /** Shown in place of a preview with nothing to show, such as a sheet with no values. */
 export function PreviewEmpty({ message = 'No data to display' }: PreviewEmptyProps) {
-  return (
-    <div className='flex min-h-0 flex-1 items-center justify-center p-6'>
-      <p className='text-sm text-[var(--text-muted)]'>{message}</p>
-    </div>
-  )
+  return <p className='min-h-0 flex-1 px-4 py-2 text-sm text-[var(--text-muted)]'>{message}</p>
 }
 
 /** Shown in place of a preview whose file holds no bytes. */

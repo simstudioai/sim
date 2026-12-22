@@ -13,7 +13,6 @@ import {
   FolderPlus,
   Pencil,
   Plus,
-  Spinner,
   toast,
   Trash,
   Upload,
@@ -29,6 +28,7 @@ import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { getDocumentIcon } from '@/components/icons/document-icons'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { useLimitUpgradeToast } from '@/lib/billing/client'
 import { captureEvent } from '@/lib/posthog/client'
 import {
@@ -2157,9 +2157,7 @@ function FilesContent() {
     return (
       <Resource>
         <Resource.Header icon={FILES_HEADER.rootIcon} breadcrumbs={loadingBreadcrumbs} />
-        <div className='flex flex-1 items-center justify-center bg-[var(--bg)]'>
-          <Spinner />
-        </div>
+        <LoadingStatus>Loading file…</LoadingStatus>
       </Resource>
     )
   }

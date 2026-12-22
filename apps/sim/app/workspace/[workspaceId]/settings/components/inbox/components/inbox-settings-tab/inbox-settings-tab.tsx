@@ -152,26 +152,26 @@ export function InboxSettingsTab() {
           </SettingsSection>
         )}
 
-        <div className='flex flex-col gap-1.5'>
-          <SettingsList
-            title='Allowed senders'
-            empty={sendersLoading ? undefined : 'No allowed senders yet'}
-            actions={
-              <Chip
-                leftIcon={Plus}
-                onClick={() => {
-                  setNewSenderEmail('')
-                  setNewSenderLabel('')
-                  setAddSenderError(null)
-                  setIsAddSenderOpen(true)
-                }}
-              >
-                Add sender
-              </Chip>
-            }
-          >
-            {!sendersLoading &&
-              sendersData?.workspaceMembers.map((member) => (
+        {!sendersLoading && (
+          <div className='flex flex-col gap-1.5'>
+            <SettingsList
+              title='Allowed senders'
+              empty='No allowed senders yet'
+              actions={
+                <Chip
+                  leftIcon={Plus}
+                  onClick={() => {
+                    setNewSenderEmail('')
+                    setNewSenderLabel('')
+                    setAddSenderError(null)
+                    setIsAddSenderOpen(true)
+                  }}
+                >
+                  Add sender
+                </Chip>
+              }
+            >
+              {sendersData?.workspaceMembers.map((member) => (
                 <ActivityRow
                   key={member.email}
                   readOnly
@@ -180,8 +180,7 @@ export function InboxSettingsTab() {
                   textMetadata={<Badge>member</Badge>}
                 />
               ))}
-            {!sendersLoading &&
-              sendersData?.senders.map((sender) => (
+              {sendersData?.senders.map((sender) => (
                 <ActivityRow
                   key={sender.id}
                   readOnly
@@ -198,16 +197,17 @@ export function InboxSettingsTab() {
                   }
                 />
               ))}
-          </SettingsList>
-          <p className='text-caption text-[var(--text-muted)]'>
-            Only emails from these addresses can create tasks.
-          </p>
-          {removeSenderError && (
-            <p className='text-caption leading-tight text-[var(--text-error)]'>
-              {removeSenderError}
+            </SettingsList>
+            <p className='text-caption text-[var(--text-muted)]'>
+              Only emails from these addresses can create tasks.
             </p>
-          )}
-        </div>
+            {removeSenderError && (
+              <p className='text-caption leading-tight text-[var(--text-error)]'>
+                {removeSenderError}
+              </p>
+            )}
+          </div>
+        )}
 
         <SettingsSection label='Secrets'>
           <div className='flex flex-col gap-4'>

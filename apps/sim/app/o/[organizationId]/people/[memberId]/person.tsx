@@ -220,7 +220,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
             <PersonRows
               organizationId={organizationId}
               originQuery={originQuery}
-              title={data.totalReports ? `Direct reports (${data.totalReports})` : 'Direct reports'}
+              title='Direct reports'
               people={data.reports}
               empty='No one reports to this person'
             />

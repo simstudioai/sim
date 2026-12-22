@@ -842,13 +842,10 @@ export function AddConnectorModal({
                       onRetry={() => void connectorAccess.discovery.refetch()}
                     />
                   ) : (
+                    !connectorAccess.discovery.isLoading &&
                     availableEntries.length + requestableEntries.length === 0 && (
                       <SettingsEmptyState variant='inline'>
-                        {connectorAccess.discovery.isLoading
-                          ? 'Loading...'
-                          : term
-                            ? 'No sources found'
-                            : 'No sources available'}
+                        {term ? 'No sources found' : 'No sources available'}
                       </SettingsEmptyState>
                     )
                   )}

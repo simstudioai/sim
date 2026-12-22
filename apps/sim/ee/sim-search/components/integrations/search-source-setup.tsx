@@ -319,11 +319,13 @@ export function SearchSourceSetup({
             {null}
           </ChipModalField>
         ) : managedSource ? (
-          <ChipModalField type='custom' title='Source'>
-            <SettingsEmptyState variant='inline'>
-              {index.isPending ? 'Loading source' : 'This source is no longer available.'}
-            </SettingsEmptyState>
-          </ChipModalField>
+          index.isPending ? null : (
+            <ChipModalField type='custom' title='Source'>
+              <SettingsEmptyState variant='inline'>
+                This source is no longer available
+              </SettingsEmptyState>
+            </ChipModalField>
+          )
         ) : selectedType ? (
           <ChipModalField type='custom' title='Source setup'>
             {!selectedAvailable ? (

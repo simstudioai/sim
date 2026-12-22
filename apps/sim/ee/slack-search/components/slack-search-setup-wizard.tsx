@@ -12,6 +12,7 @@ import {
 } from '@sim/emcn'
 import { SlackIcon } from '@/components/icons'
 import { SlackAppManifest } from '@/components/integrations/slack-app-manifest'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { isDesktopApp } from '@/lib/desktop'
 import {
   useConnectCustomSlackSearch,
@@ -129,9 +130,7 @@ export function SlackSearchSetupWizard({
           {prepare.error ? (
             <ChipModalError>{prepare.error.message}</ChipModalError>
           ) : (
-            <p role='status' className='px-2 text-sm text-[var(--text-muted)]'>
-              Loading Slack setup...
-            </p>
+            <LoadingStatus>Loading Slack setup…</LoadingStatus>
           )}
         </ChipModalBody>
         <ChipModalFooter

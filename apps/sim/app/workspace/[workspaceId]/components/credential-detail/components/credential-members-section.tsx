@@ -95,49 +95,48 @@ export function CredentialMembersSection({
     }
   }
 
+  if (membersLoading) return null
+
   return (
-    <DetailSection title={`Members (${activeMembers.length})`}>
-      {membersLoading ? null : (
-        <div className='flex flex-col gap-2'>
-          {activeMembers.map((member) => {
-            const lockReason = credentialRoleLockReason(member.roleSource)
-            const roleLocked =
-              member.role === 'admin' &&
-              member.roleSource !== 'workspace-admin' &&
-              explicitAdminCount <= 1
-            const actionDisabled = roleLocked || lockReason !== null
-            const action: MemberRowAction | null =
-              member.userId === viewerId
+    <DetailSection title='Members'>
+      <div className='flex flex-col gap-2'>
+        {activeMembers.map((member) => {
+          const lockReason = credentialRoleLockReason(member.roleSource)
+          const roleLocked =
+            member.role === 'admin' &&
+            member.roleSource !== 'workspace-admin' &&
+            explicitAdminCount <= 1
+          const actionDisabled = roleLocked || lockReason !== null
+          const action: MemberRowAction | null =
+            member.userId === viewerId
+              ? {
+                  label: 'Leave',
+                  disabled: actionDisabled,
+                  disabledReason:
+                    lockReason ?? (roleLocked ? 'Make someone else an admin before leaving' : null),
+                  onSelect: () => setIsLeaveConfirmOpen(true),
+                }
+              : isAdmin
                 ? {
-                    label: 'Leave',
+                    label: 'Remove',
                     disabled: actionDisabled,
-                    disabledReason:
-                      lockReason ??
-                      (roleLocked ? 'Make someone else an admin before leaving' : null),
-                    onSelect: () => setIsLeaveConfirmOpen(true),
+                    onSelect: () => handleRemoveMember(member.userId),
                   }
-                : isAdmin
-                  ? {
-                      label: 'Remove',
-                      disabled: actionDisabled,
-                      onSelect: () => handleRemoveMember(member.userId),
-                    }
-                  : null
-            return (
-              <MemberRow
-                key={member.id}
-                member={{ ...member, userImage: member.userImage ?? null }}
-                roleOptions={MEMBER_ROLE_OPTIONS}
-                lockReason={lockReason}
-                showActions={showActions}
-                action={action}
-                roleDisabled={!isAdmin || actionDisabled}
-                onRoleChange={(role) => handleChangeMemberRole(member.userId, role)}
-              />
-            )
-          })}
-        </div>
-      )}
+                : null
+          return (
+            <MemberRow
+              key={member.id}
+              member={{ ...member, userImage: member.userImage ?? null }}
+              roleOptions={MEMBER_ROLE_OPTIONS}
+              lockReason={lockReason}
+              showActions={showActions}
+              action={action}
+              roleDisabled={!isAdmin || actionDisabled}
+              onRoleChange={(role) => handleChangeMemberRole(member.userId, role)}
+            />
+          )
+        })}
+      </div>
 
       <ChipConfirmModal
         open={isLeaveConfirmOpen}
@@ -152,7 +151,7 @@ export function CredentialMembersSection({
           label: 'Leave',
           onClick: handleConfirmLeave,
           pending: leaveCredential.isPending,
-          pendingLabel: 'Leaving...',
+          pendingLabel: 'Leaving…',
         }}
       />
     </DetailSection>

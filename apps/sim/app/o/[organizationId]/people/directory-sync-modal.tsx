@@ -11,6 +11,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import type { PeopleSyncConfig, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { countLabel } from '@/lib/core/utils/count-label'
@@ -244,7 +245,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         {query.isPending ? (
-          <ChipModalDescription>Loading directory connection…</ChipModalDescription>
+          <LoadingStatus>Loading directory connection…</LoadingStatus>
         ) : query.isError && !status ? (
           <>
             <ChipModalError>{query.error.message}</ChipModalError>

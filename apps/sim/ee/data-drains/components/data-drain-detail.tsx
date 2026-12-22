@@ -211,17 +211,19 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
             </div>
           </SettingsSection>
 
-          <SettingsSection label='Recent runs'>
-            {runsLoading ? null : runs && runs.length > 0 ? (
-              <div className='flex flex-col gap-2'>
-                {runs.map((run) => (
-                  <RunRow key={run.id} run={run} />
-                ))}
-              </div>
-            ) : (
-              <SettingsEmptyState variant='inline'>No runs yet</SettingsEmptyState>
-            )}
-          </SettingsSection>
+          {!runsLoading && (
+            <SettingsSection label='Recent runs'>
+              {runs && runs.length > 0 ? (
+                <div className='flex flex-col gap-2'>
+                  {runs.map((run) => (
+                    <RunRow key={run.id} run={run} />
+                  ))}
+                </div>
+              ) : (
+                <SettingsEmptyState variant='inline'>No runs yet</SettingsEmptyState>
+              )}
+            </SettingsSection>
+          )}
         </div>
       </SettingsPanel>
 

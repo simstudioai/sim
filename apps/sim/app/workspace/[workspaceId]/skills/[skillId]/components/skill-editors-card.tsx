@@ -28,7 +28,7 @@ interface SkillEditorsCardProps {
  */
 export function SkillEditorsCard({ editors, canEdit }: SkillEditorsCardProps) {
   return (
-    <DetailSection title={`Skill editors (${editors.editors.length})`}>
+    <DetailSection title='Skill editors'>
       {editors.editorsError ? (
         <span className='text-caption text-[var(--text-muted)]'>
           Failed to load editors. You may no longer have access to this skill.

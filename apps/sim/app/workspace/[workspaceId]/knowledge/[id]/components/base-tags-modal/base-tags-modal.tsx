@@ -261,9 +261,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
           >
             <div className='flex flex-col gap-2'>
               {kbTagDefinitions.length === 0 && !isCreatingTag && (
-                <div className='rounded-md border p-4 text-center'>
-                  <p className='text-caption text-[var(--text-muted)]'>No tags yet</p>
-                </div>
+                <p className='text-sm text-[var(--text-muted)]'>No tags yet</p>
               )}
 
               {kbTagDefinitions.map((tag) => {

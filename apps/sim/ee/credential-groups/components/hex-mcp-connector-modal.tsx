@@ -12,6 +12,7 @@ import {
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { HexIcon } from '@/components/icons'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import {
   useAddOrganizationAccountMcpProvider,
   useConfigureOrganizationHex,
@@ -81,11 +82,7 @@ export function HexMcpConnectorModal({
         {title}
       </ChipModalHeader>
       <ChipModalBody>
-        {configured && setup.isPending && (
-          <p role='status' className='px-2 text-caption text-[var(--text-muted)]'>
-            Loading Hex configuration...
-          </p>
-        )}
+        {configured && setup.isPending && <LoadingStatus>Loading Hex configuration…</LoadingStatus>}
         {fieldAvailable && (
           <ChipModalField
             type='input'

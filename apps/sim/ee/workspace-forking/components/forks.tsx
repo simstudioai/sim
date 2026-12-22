@@ -17,7 +17,10 @@ import {
   forkViewParam,
   forkViewUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -301,11 +304,12 @@ export function Forks() {
           ]}
         >
           {lineage.isError ? (
-            <div className='flex h-full flex-col items-center justify-center gap-2'>
-              <p className='text-sm leading-tight text-[var(--text-muted)]'>
-                {getErrorMessage(lineage.error, 'Failed to load forks')}
-              </p>
-            </div>
+            <SettingsQueryErrorState
+              error={lineage.error}
+              fallback='Failed to load forks'
+              isRetrying={lineage.isFetching}
+              onRetry={() => void lineage.refetch()}
+            />
           ) : lineage.isLoading ? null : (
             <div className='flex flex-col gap-8'>
               {parentVisible && parent !== null && (

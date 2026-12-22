@@ -12,6 +12,7 @@ import {
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { DatabricksIcon } from '@/components/icons'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import {
   useAddOrganizationAccountMcpProvider,
@@ -94,9 +95,7 @@ export function DatabricksMcpConnectorModal({
       </ChipModalHeader>
       <ChipModalBody>
         {existingServer && setup.isPending && (
-          <p role='status' className='px-2 text-caption text-[var(--text-muted)]'>
-            Loading Databricks configuration...
-          </p>
+          <LoadingStatus>Loading Databricks configuration…</LoadingStatus>
         )}
         {fieldsAvailable && (
           <>

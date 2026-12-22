@@ -61,9 +61,7 @@ export function ConnectorsSection({
 
   return (
     <div className={cn('mt-4', className)}>
-      {isLoading ? (
-        <SettingsEmptyState variant='inline'>Loading connections...</SettingsEmptyState>
-      ) : connectors.length === 0 ? (
+      {isLoading ? null : connectors.length === 0 ? (
         restorableConnectors.length === 0 && (
           <SettingsEmptyState variant='inline'>No connected sources yet</SettingsEmptyState>
         )

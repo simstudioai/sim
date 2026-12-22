@@ -19,6 +19,7 @@ import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { getDocumentIcon } from '@/components/icons/document-icons'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
 import type { ChunkData } from '@/lib/knowledge/types'
 import { formatTokenCount } from '@/lib/tokenization'
@@ -1204,9 +1205,7 @@ export function Document({
       return (
         <Resource>
           <Resource.Header icon={FileText} breadcrumbs={loadingBreadcrumbs} />
-          <div className='flex flex-1 items-center justify-center'>
-            <span className='text-sm text-[var(--text-muted)]'>Loading chunk...</span>
-          </div>
+          <LoadingStatus>Loading chunk…</LoadingStatus>
         </Resource>
       )
     }
