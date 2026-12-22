@@ -97,7 +97,7 @@ export function ModelSelector({
                   <DropdownMenuItem key={option.value} onSelect={() => setModel(option.value)}>
                     <DropdownMenuItemLabel label={option.label} />
                     {modelSelection.model === option.value && (
-                      <Check className='ml-auto! size-[16px]!' />
+                      <Check className='ml-auto! size-4!' />
                     )}
                   </DropdownMenuItem>
                 ))}

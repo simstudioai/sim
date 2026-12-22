@@ -209,7 +209,7 @@ export const SkillsMenuDropdown = React.memo(
           sideOffset={8}
           avoidCollisions
           collisionPadding={8}
-          className='flex max-w-[min(300px,calc(100vw-32px))] flex-col overflow-hidden'
+          className='flex w-60 max-w-[calc(100vw-32px)] flex-col overflow-hidden'
           onCloseAutoFocus={handleCloseAutoFocus}
           onOpenAutoFocus={handleOpenAutoFocus}
         >
@@ -239,7 +239,7 @@ export const SkillsMenuDropdown = React.memo(
                     {target.kind === 'skill' ? <AgentSkillsIcon /> : <McpServerIcon />}
                     <span>{target.item.name}</span>
                     {target.kind === 'skill' && target.item.workspaceName && (
-                      <span className='ml-auto text-xs text-[var(--text-muted)]'>
+                      <span className='ml-auto text-caption leading-[18px] text-[var(--text-muted)]'>
                         {target.item.workspaceName}
                       </span>
                     )}
@@ -247,7 +247,7 @@ export const SkillsMenuDropdown = React.memo(
                 )
               })
             ) : (
-              <div className='flex h-[28px] items-center justify-center px-2 text-caption text-[var(--text-muted)]'>
+              <div className='flex h-6 items-center justify-center px-2 text-caption leading-[18px] text-[var(--text-muted)]'>
                 {isLoading ? 'Loading skills' : 'No skills or MCP servers'}
               </div>
             )}

@@ -30,7 +30,7 @@ export function FastModeToggle({
           onClick={() => onChange(!enabled)}
           leftAdornment={
             <Zap
-              className='size-[14px] text-[var(--text-icon)]'
+              className='size-4 text-[var(--text-icon)]'
               fill={enabled ? 'currentColor' : 'none'}
             />
           }

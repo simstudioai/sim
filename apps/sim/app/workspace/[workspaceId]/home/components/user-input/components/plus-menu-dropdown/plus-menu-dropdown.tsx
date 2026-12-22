@@ -54,7 +54,7 @@ import { useCopilotTerminalStore } from '@/stores/copilot-terminal/store'
  * autocomplete. ~10 rows is enough to show several families at once.
  */
 const MENTION_MAX_HEIGHT_CLASS = 'max-h-[min(280px,var(--radix-popper-available-height,280px))]'
-const RESOURCE_MENU_WIDTH_CLASS = 'w-[360px] min-w-0 max-w-[min(360px,calc(100vw-16px))]'
+const RESOURCE_MENU_WIDTH_CLASS = 'w-60 min-w-0 max-w-[calc(100vw-16px)]'
 
 type MentionCandidate =
   | ResourceMentionCandidate
@@ -535,7 +535,7 @@ export const PlusMenuDropdown = React.memo(
                         {typeof workspaceName === 'string' && (
                           <OverflowText
                             label={workspaceName}
-                            className='ml-auto max-w-[35%] shrink-0 text-xs text-[var(--text-muted)]'
+                            className='ml-auto max-w-[35%] shrink-0 text-caption leading-[18px] text-[var(--text-muted)]'
                           />
                         )}
                       </button>
@@ -543,7 +543,7 @@ export const PlusMenuDropdown = React.memo(
                   )
                 })
               ) : (
-                <div className='flex h-[28px] items-center justify-center px-2 text-caption text-[var(--text-muted)]'>
+                <div className='flex h-6 items-center justify-center px-2 text-caption leading-[18px] text-[var(--text-muted)]'>
                   No results
                 </div>
               ))}

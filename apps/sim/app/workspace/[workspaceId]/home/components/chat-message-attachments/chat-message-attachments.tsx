@@ -5,7 +5,7 @@ import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/t
 function FileAttachmentPill(props: { mediaType: string; filename: string }) {
   const Icon = getDocumentIcon(props.mediaType, props.filename)
   return (
-    <ChipTag variant='mono' leftIcon={Icon} className='max-w-[140px]'>
+    <ChipTag variant='mono' leftIcon={Icon} className='max-w-60'>
       <OverflowText label={props.filename} />
     </ChipTag>
   )
@@ -23,7 +23,7 @@ export function ChatMessageAttachments(props: {
   return (
     <div
       className={cn(
-        'flex flex-wrap gap-[6px]',
+        'flex flex-wrap gap-0.5',
         align === 'end' ? 'justify-end' : 'justify-start',
         className
       )}
@@ -43,7 +43,7 @@ export function ChatMessageAttachments(props: {
               className='relative size-[56px] overflow-hidden rounded-lg bg-[var(--surface-5)]'
             >
               <div className='absolute inset-0 flex items-center justify-center text-[var(--text-icon)]'>
-                <Icon className='size-[18px]' />
+                <Icon className='size-4' />
               </div>
               <video
                 src={att.previewUrl}
