@@ -1,10 +1,13 @@
 import { Children, type ReactNode, useId } from 'react'
-import { cn } from '@sim/emcn'
 import {
   SETTINGS_LIST_BODY_CLASS,
   SETTINGS_SECTION_CLASS,
 } from '@/components/settings/settings-frame'
 import { SettingsSectionHeader } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+
+const LIST_CLASS = 'm-0 flex min-w-0 flex-col gap-0.5 p-0'
+const COLUMNS_CLASS =
+  'm-0 grid min-w-0 grid-cols-1 gap-x-4 gap-y-0.5 p-0 @min-[40rem]/section:grid-cols-2'
 
 interface SettingsListProps {
   title: string
@@ -48,18 +51,9 @@ export function SettingsList({
   const body =
     status ??
     (hasRows ? (
-      <ul
-        className={cn(
-          'm-0 min-w-0 p-0',
-          layout === 'columns'
-            ? 'grid grid-cols-1 gap-x-4 gap-y-0.5 @min-[40rem]/section:grid-cols-2'
-            : 'flex flex-col gap-0.5'
-        )}
-      >
-        {children}
-      </ul>
+      <ul className={layout === 'columns' ? COLUMNS_CLASS : LIST_CLASS}>{children}</ul>
     ) : empty != null ? (
-      <p className='m-0 flex h-[30px] items-center pl-2 text-[var(--text-muted)] text-sm in-data-[settings-frame]:h-10 in-data-[settings-frame]:px-2'>
+      <p className='m-0 flex h-[30px] items-center pl-2 text-sm text-[var(--text-muted)] in-data-[settings-frame]:h-10 in-data-[settings-frame]:px-2'>
         {empty}
       </p>
     ) : null)
