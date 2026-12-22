@@ -98,9 +98,12 @@ function snippetOf({ role, text }: MatchedMessage, terms: string[]): ChatSearchM
   }
   matches.sort(([a, aEnd], [b, bEnd]) => a - b || bEnd - aEnd)
 
+  const matchStart = matches[0][0]
+  const contextStart = Math.max(0, matchStart - SNIPPET_CONTEXT_CHARS)
+  const wordStart = contextStart && visible.indexOf(' ', contextStart - 1) + 1
   const { content, startOffset, endOffset } = passageWindow(
     visible,
-    Math.max(0, matches[0][0] - SNIPPET_CONTEXT_CHARS),
+    wordStart > 0 && wordStart <= matchStart ? wordStart : contextStart,
     SNIPPET_MAX_CHARS
   )
   const leading = startOffset > 0 ? '…' : ''

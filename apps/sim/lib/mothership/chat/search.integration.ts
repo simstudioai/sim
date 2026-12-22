@@ -214,7 +214,7 @@ describe('organization chat search', () => {
     await say(id, `${'before '.repeat(100)}escalation ${'after '.repeat(100)}`)
 
     const snippet = (await search('escalation')).chats[0]?.snippet
-    expect(snippet?.text).toMatch(/^….*escalation.*…$/)
+    expect(snippet?.text).toMatch(/^…before .*escalation.*…$/)
     expect(snippet?.highlights.map(([from, to]) => snippet.text.slice(from, to))).toEqual([
       'escalation',
     ])

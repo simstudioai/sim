@@ -496,7 +496,7 @@ try {
 
       await page.goto(`${baseUrl.origin}${root}/home`)
       await sidebar.getByRole('button', { name: 'Search', exact: true }).click()
-      const palette = page.getByRole('combobox', { name: 'Search anything' })
+      const palette = page.getByPlaceholder('Search anything...')
       await palette.fill('approval')
       await expect(page.getByRole('option', { name: /Launch readiness/ })).toHaveAttribute(
         'aria-selected',
