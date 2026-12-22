@@ -8,7 +8,6 @@ import {
   auditLog,
   organization,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   user,
@@ -152,7 +151,7 @@ describe('chat-delegated file version history', () => {
       userId,
       workspaceId: fixture.workspaceId,
       chatId: generateId(),
-      secretAuthority: runSecretAuthority({ userId }),
+      secretAuthority: runSecretAuthority({ userId, userIsActing: true }),
     }
     const transport =
       layers.observer === false
@@ -363,7 +362,7 @@ describe('chat-delegated file version history', () => {
     expect((await versionRows(fixture.fileId)).map((row) => row.version)).toEqual([1, 2, 3])
   })
 
-  it('refuses a member whose permission group withholds the Files module', async () => {
+  it('refuses a member when the workspace permission group withholds the Files module', async () => {
     const fixture = await seedVersionedFile()
     const groupId = generateId()
     await db.insert(permissionGroup).values({
@@ -378,12 +377,6 @@ describe('chat-delegated file version history', () => {
       permissionGroupId: groupId,
       workspaceId: fixture.workspaceId,
       organizationId: fixture.organizationId,
-    })
-    await db.insert(permissionGroupMember).values({
-      id: generateId(),
-      permissionGroupId: groupId,
-      organizationId: fixture.organizationId,
-      userId: fixture.bobId,
     })
 
     const response = await chatTransport(

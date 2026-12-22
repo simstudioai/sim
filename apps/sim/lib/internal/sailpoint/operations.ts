@@ -16,6 +16,7 @@ import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { parseRawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -28,6 +29,7 @@ export interface SailPointOperationContext {
   signal?: AbortSignal
   userId?: string
   workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 type InputRecord = SailPointInput & Record<string, unknown>
@@ -314,7 +316,7 @@ async function executeLoad(
         userFile,
         context.requestId,
         logger,
-        { maxBytes: MAX_SAILPOINT_CSV_BYTES, signal: context.signal }
+        { reader: context.fileReader, maxBytes: MAX_SAILPOINT_CSV_BYTES, signal: context.signal }
       )
       fileBuffer = downloaded.buffer
       fileName = userFile.name || fileName

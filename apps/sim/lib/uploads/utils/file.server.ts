@@ -1,4 +1,3 @@
-import type { Principal } from '@sim/auth/principal'
 import { createLogger, type Logger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { recordContentUse, recordStorageKeyUse } from '@/lib/content-use/record'
@@ -34,6 +33,7 @@ import {
   type RawFileInput,
   resolveTrustedFileContext,
 } from '@/lib/uploads/utils/file'
+import { embeddedFileReader, type FileReader } from '@/lib/workspace-files/file-reader'
 import { isSimPageSource } from '@/lib/workspace-files/page-compile'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { renderSimPageDocumentWithContributors } from '@/lib/workspace-files/page-document.server'
@@ -470,7 +470,8 @@ export async function downloadServableFileFromStorage(
     maxBytes: number
     signal?: AbortSignal
     ownerKey?: string
-    filePrincipal?: Principal
+    /** Who these bytes are for: a file the source embeds is read as them, and left out otherwise. */
+    reader: FileReader
     /** False for a caller that only copies the bytes, or records their use itself once it succeeds. */
     recordUse?: boolean
   }
@@ -492,21 +493,29 @@ export function recordServableFileUse(
 }
 
 /**
- * The workspace whose compiled artifacts and embedded files a stored file renders against: its
- * owner for a workspace file, which may have moved since its key was written, and the run's
- * workspace for an execution file.
+ * The workspace whose compiled artifacts and embedded files a stored file renders against, and who
+ * reads those files. The workspace is a workspace file's owner, which may have moved since its key
+ * was written, and the run's workspace for an execution file.
  */
-async function resolveRenderWorkspaceId(key: string): Promise<string | undefined> {
-  return key.startsWith('workspace/')
-    ? (await resolveStoredFileOwner(key)).workspaceId
-    : (extractWorkspaceIdFromExecutionKey(key) ?? undefined)
+async function resolveRenderScope(
+  key: string,
+  reader: FileReader
+): Promise<{ workspaceId: string | undefined; reader: FileReader }> {
+  if (key.startsWith('workspace/')) {
+    const { context, workspaceId } = await resolveStoredFileOwner(key)
+    return { workspaceId, reader: embeddedFileReader(context, reader) }
+  }
+  return {
+    workspaceId: extractWorkspaceIdFromExecutionKey(key) ?? undefined,
+    reader: embeddedFileReader('execution', reader),
+  }
 }
 
 async function resolveServableFile(
   userFile: UserFile,
   requestId: string,
   logger: Logger,
-  options: { maxBytes: number; signal?: AbortSignal; ownerKey?: string; filePrincipal?: Principal }
+  options: { maxBytes: number; signal?: AbortSignal; ownerKey?: string; reader: FileReader }
 ): Promise<ServableFile> {
   const buffer = await downloadFileFromStorage(userFile, requestId, logger, {
     maxBytes: options.maxBytes,
@@ -521,8 +530,10 @@ async function resolveServableFile(
   if (userFile.name.toLowerCase().endsWith('.html') || userFile.type === SIM_PAGE_CONTENT_TYPE) {
     const text = buffer.toString('utf8')
     if (isSimPageSource(text)) {
-      const workspaceId = await resolveRenderWorkspaceId(userFile.key)
-      const page = await renderSimPageDocumentWithContributors(text, { workspaceId })
+      const page = await renderSimPageDocumentWithContributors(
+        text,
+        await resolveRenderScope(userFile.key, options.reader)
+      )
       const rendered = Buffer.from(page.html, 'utf8')
       // Rendering inlines referenced assets, so a source well under the ceiling can
       // resolve to a document well over it.
@@ -544,7 +555,7 @@ async function resolveServableFile(
     return { buffer, contentType: userFile.type || getMimeTypeFromExtension(ext) }
   }
 
-  const workspaceId = await resolveRenderWorkspaceId(userFile.key)
+  const { workspaceId, reader } = await resolveRenderScope(userFile.key, options.reader)
 
   const { resolveServableDocBytes } = await import('@/lib/uploads/documents/compile')
   const resolved = await resolveServableDocBytes({
@@ -552,7 +563,7 @@ async function resolveServableFile(
     fileName: userFile.name,
     sourceMime: userFile.type,
     workspaceId,
-    filePrincipal: options.filePrincipal,
+    reader,
     ownerKey: options.ownerKey,
     signal: options.signal,
   })
@@ -588,7 +599,7 @@ export async function downloadServableFilesWithinBudget(
   userFiles: readonly UserFile[],
   requestId: string,
   logger: Logger,
-  options: { totalMaxBytes: number; label: string; signal?: AbortSignal }
+  options: { totalMaxBytes: number; label: string; signal?: AbortSignal; reader: FileReader }
 ): Promise<ServableFile[]> {
   const resolved: ServableFile[] = []
   let spent = 0
@@ -599,6 +610,7 @@ export async function downloadServableFilesWithinBudget(
     try {
       servable = await downloadServableFileFromStorage(userFile, requestId, logger, {
         maxBytes: options.totalMaxBytes - spent,
+        reader: options.reader,
         signal: options.signal,
       })
     } catch (error) {

@@ -1,4 +1,5 @@
 import { createServer } from 'http'
+import { flushAuditRollups } from '@sim/audit'
 import { reportSecretSealing } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import type { Server as SocketIOServer } from 'socket.io'
@@ -138,6 +139,9 @@ async function main() {
       logger.error('Error draining socket connections on shutdown:', error)
     }
 
+    /** Started now, with the drained edits in it, and awaited last: a slow database holds up nothing else. */
+    void flushAuditRollups()
+
     try {
       await roomManager.shutdown()
       logger.info('RoomManager shutdown complete')
@@ -156,6 +160,9 @@ async function main() {
     } catch (error) {
       logger.error('Error during FileDocStore shutdown:', error)
     }
+
+    /** Waits for the entries above and any edit saved since, up to the forced exit. */
+    await flushAuditRollups()
 
     clearTimeout(shutdownTimer)
     logger.info('Socket.IO server closed')

@@ -95,10 +95,26 @@ describe('listWorkflowRuns cost projection', () => {
     expect(result.data[0].costTotal).toBeNull()
   })
 
-  it('withholds nothing from a workspace API key, and never resolves a group', async () => {
+  it("blanks a workspace API key's total when its workspace's group hides cost", async () => {
+    permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      hideCostInfo: true,
+    })
+
+    const result = await listWorkflowRuns.execute({ principal: workspaceKeyPrincipal, input })
+
+    expect(result.data[0].costTotal).toBeNull()
+    expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
+      null,
+      WORKSPACE_ID,
+      'organization-1',
+      { grants: false }
+    )
+  })
+
+  it('keeps a workspace API key total when no group hides cost', async () => {
     const result = await listWorkflowRuns.execute({ principal: workspaceKeyPrincipal, input })
 
     expect(result.data[0].costTotal).toBe('0.75')
-    expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).not.toHaveBeenCalled()
   })
 })

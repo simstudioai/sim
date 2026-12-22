@@ -1,5 +1,6 @@
 /** Access grants against real Postgres: resolution, the request outcome, and housekeeping (SIM-1719). */
 
+import { AuditAction, recordAudit } from '@sim/audit'
 import type {
   DelegatedPrincipal,
   OAuthAccessTokenPrincipal,
@@ -30,6 +31,10 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControlEnabled: true }))
+vi.mock('@sim/audit', async (original) => ({
+  ...(await original<typeof import('@sim/audit')>()),
+  recordAudit: vi.fn(),
+}))
 
 import {
   addAccessGrantMembers,
@@ -46,6 +51,11 @@ import {
   PERSONAL_ACCESS_GRANT_CAP_MESSAGE,
   removeWorkspaceFromAccessGrants,
 } from '@/lib/access-grants/repository'
+import { createAccessRequest } from '@/lib/access-requests/application/requests'
+import {
+  previewAccessRequest,
+  resolveAccessRequest,
+} from '@/lib/access-requests/application/review'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import {
   capabilityGovernedPrincipalSubject,
@@ -58,6 +68,10 @@ import {
 } from '@/lib/mothership/auth/application-delegation'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
+  assertPermissionsAllowed,
+  validatePublicApiAllowed,
+} from '@/lib/permission-groups/permission-check'
+import {
   getUserPermissionConfig,
   getUserPermissionConfigForOrganization,
   resolvePersonalKeyAccess,
@@ -65,15 +79,6 @@ import {
 } from '@/lib/permission-groups/resolve.server'
 import { TABLE_DELEGATION_AUDIENCE } from '@/lib/table/application/authorization'
 import { listTablesUseCase } from '@/lib/table/application/tables'
-import {
-  assertPermissionsAllowed,
-  validatePublicApiAllowed,
-} from '@/ee/access-control/utils/permission-check'
-import { createAccessRequest } from '@/ee/access-requests/lib/application/requests'
-import {
-  previewAccessRequest,
-  resolveAccessRequest,
-} from '@/ee/access-requests/lib/application/review'
 import type { ExecutionContext } from '@/executor/types'
 import { executeTool } from '@/tools'
 
@@ -494,6 +499,69 @@ describe('access grants', () => {
       memberCount: 1,
       items: [expect.objectContaining({ key: 'feature:hideTablesTab' })],
     })
+  })
+
+  it('shows each prerequisite a grant turns on, and records only what approval added', async () => {
+    const original = await readDefaultConfig()
+    await db
+      .update(permissionGroup)
+      .set({ config: { ...DEFAULT_CONFIG, deniedAccessRequests: [] } })
+      .where(eq(permissionGroup.id, defaultGroupId))
+    const approve = async (configKey: 'hideKnowledgeBaseTab' | 'disableKnowledgeBaseCreation') => {
+      const { request } = await createAccessRequest.execute({
+        principal: session(granteeId),
+        input: {
+          scope: { kind: 'workspace', workspaceId },
+          target: { kind: 'feature', configKey },
+          reason: 'Need knowledge bases',
+        },
+      })
+      const preview = await previewAccessRequest.execute({
+        principal: admin,
+        input: { organizationId, requestId: request.id, outcome: 'grant' },
+      })
+      const { decision } = await resolveAccessRequest.execute({
+        principal: admin,
+        input: {
+          organizationId,
+          requestId: request.id,
+          decision: { action: 'apply', expectedFingerprint: preview.fingerprint, outcome: 'grant' },
+        },
+      })
+      return { preview, decision }
+    }
+    try {
+      await approve('hideKnowledgeBaseTab')
+      vi.mocked(recordAudit).mockClear()
+      const { preview, decision } = await approve('disableKnowledgeBaseCreation')
+
+      expect(preview).toMatchObject({
+        grantItems: [
+          { key: 'feature:disableKnowledgeBaseCreation', includedForKey: null },
+          {
+            key: 'feature:hideKnowledgeBaseTab',
+            includedForKey: 'feature:disableKnowledgeBaseCreation',
+          },
+        ],
+      })
+      expect(decision?.grant).toMatchObject({
+        change: 'items_added',
+        items: ['feature:disableKnowledgeBaseCreation'],
+      })
+      const updated = vi
+        .mocked(recordAudit)
+        .mock.calls.map(([params]) => params)
+        .find((params) => params.action === AuditAction.ACCESS_GRANT_UPDATED)
+      expect(updated).toMatchObject({
+        resourceId: decision?.grant?.id,
+        metadata: { items: ['feature:disableKnowledgeBaseCreation'] },
+      })
+    } finally {
+      await db
+        .update(permissionGroup)
+        .set({ config: original })
+        .where(eq(permissionGroup.id, defaultGroupId))
+    }
   })
 
   it('reuses the requester’s personal grant for their later approvals at the same place', async () => {
@@ -956,7 +1024,7 @@ describe('access grants', () => {
 
   it('updates and deletes a grant, which then stops applying', async () => {
     const created = await grant({ items: ['feature:hideTablesTab'] })
-    const updated = await updateAccessGrant.execute({
+    const { grant: updated } = await updateAccessGrant.execute({
       principal: admin,
       input: {
         organizationId,

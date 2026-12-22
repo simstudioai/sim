@@ -27,7 +27,7 @@ vi.mock('@/lib/people/feature-flag', async (importOriginal) => ({
 
 const { listMembers } = vi.hoisted(() => ({ listMembers: vi.fn() }))
 vi.mock('@/lib/internal/slack/search-client', () => ({ listSlackSearchMembers: listMembers }))
-vi.mock('@/lib/knowledge/application/slack-search/repository', () => ({
+vi.mock('@/lib/slack-search/application/repository', () => ({
   loadSlackSearchCredential: async () => ({ botToken: 'xoxb-fixture' }),
 }))
 

@@ -720,6 +720,11 @@ export interface PostHogEventMap {
     created_account: boolean
   }
 
+  org_member_seat_class_changed: {
+    organization_id: string
+    new_seat_class: string
+  }
+
   org_member_role_changed: {
     organization_id: string
     new_role: string

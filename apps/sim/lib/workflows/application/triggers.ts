@@ -1,10 +1,9 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
-import { capabilityGovernedPrincipalUserId } from '@/lib/core/application'
+import { workspaceCapabilitySubject } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import {
   type ActiveWorkflowApplicationContext,
@@ -149,8 +148,8 @@ function nextScheduledRun(
 
 /**
  * Whether the acting principal's group withholds webhook triggers in the
- * workspace. Keyed to the governed subject, so a workspace key, which no group
- * governs, is not judged against its creator's group. The one statement of the
+ * workspace. A workspace key is held to the workspace's group, never its
+ * creator's grants. The one statement of the
  * rule for every path that makes a Generic Webhook trigger live
  * ({@link isGenericWebhookRow}): resuming one here, publishing one through a
  * deploy or a version activation.
@@ -159,10 +158,10 @@ export async function isWebhookTriggerWithheld(
   principal: Principal,
   workspace: { workspaceId: string; workspaceOrganizationId?: string | null }
 ): Promise<boolean> {
-  const governedUserId = capabilityGovernedPrincipalUserId(principal)
-  if (!governedUserId) return false
-  return isWorkspaceCapabilityWithheld(governedUserId, workspace.workspaceId, 'triggers.webhook', {
-    grants: principalHoldsGrants(principal, governedUserId),
+  const subject = workspaceCapabilitySubject(principal)
+  if (!subject) return false
+  return isWorkspaceCapabilityWithheld(subject.userId, workspace.workspaceId, 'triggers.webhook', {
+    grants: subject.grants,
     organizationId: workspace.workspaceOrganizationId,
   })
 }

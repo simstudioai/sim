@@ -14,6 +14,7 @@ import {
 } from '@/lib/uploads/utils/file'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { safeUrlPathSegment } from '@/tools/url-path'
 import type { WordPressUploadMediaResponse } from '@/tools/wordpress/types'
@@ -40,6 +41,7 @@ interface WordPressMediaPayload {
 export interface WordPressOperationContext {
   userId: string
   workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -83,6 +85,7 @@ export async function uploadWordPressMedia(
   let resolvedContentType: string
   try {
     const servable = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
     })
     fileBuffer = servable.buffer

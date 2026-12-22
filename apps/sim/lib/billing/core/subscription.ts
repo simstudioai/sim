@@ -10,6 +10,7 @@ import {
   getHighestPrioritySubscription,
 } from '@/lib/billing/core/plan'
 import { formatCredits } from '@/lib/billing/credits/conversion'
+import { memberUsesSeat } from '@/lib/billing/organizations/seat-usage'
 import {
   isEnterprise as isPlanEnterprise,
   isMaxTier,
@@ -229,7 +230,7 @@ export type OrganizationCoverageResult =
 
 /**
  * Check whether an organization already covers this user with an entitled
- * paid subscription (the user is a member of the org, any role).
+ * paid subscription (the user is a member of the org, any role, and not Search-only).
  *
  * Used to block redundant personal checkouts: a member of a paid org has
  * their usage pooled to the org (personal Pro subscriptions are paused on
@@ -249,6 +250,7 @@ export async function getOrganizationCoverageForMember(
       .where(
         and(
           eq(member.userId, userId),
+          memberUsesSeat,
           inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES),
           sqlIsPaid(subscription.plan)
         )

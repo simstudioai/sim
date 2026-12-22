@@ -2,6 +2,7 @@
 
 import type { ComponentProps } from 'react'
 import { Avatar, ChipTag } from '@sim/emcn'
+import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import type {
   OrganizationRoster,
   RosterMember,
@@ -42,8 +43,8 @@ function describeWorkspaces(member: RosterMember, hasTeamWorkspaces: boolean) {
 
 interface OrganizationMemberDirectoryProps {
   canManage: boolean
-  /** Where a person's page opens; their actions live there. */
-  memberHref: (userId: string) => string
+  /** Where a person's page opens, for an admin; their actions live there. Without it rows are read-only. */
+  memberHref?: (userId: string) => string
   organizationId: string
   roster: OrganizationRoster | null | undefined
   /** The roster's paging: people arrive a page at a time. */
@@ -58,9 +59,10 @@ interface OrganizationMemberDirectoryProps {
 }
 
 /**
- * The organization's people for its admins, one row per person, then every pending invitation. A
- * person's row opens their page, where their workspaces, access and removal are managed. The
- * search filters on the server, and the current rows stay until a new search answers.
+ * The organization's people, one row per person, then every pending invitation. For an admin a
+ * person's row opens their page, where their workspaces, access and removal are managed; for
+ * everyone else the rows are read-only and list no workspaces, which the roster only gives admins.
+ * The search filters on the server, and the current rows stay until a new search answers.
  */
 export function OrganizationMemberDirectory({
   canManage,
@@ -81,33 +83,40 @@ export function OrganizationMemberDirectory({
 
   const renderMemberRow = (member: RosterMember) => {
     const displayName = member.name || member.email
+    const row = {
+      iconVariant: 'custom' as const,
+      icon: <Avatar size='xs' name={displayName} src={member.image} aria-hidden />,
+      title: displayName,
+      description: member.email,
+      badge: (
+        <span className='flex items-center gap-2'>
+          {member.suspendedAt && <ChipTag variant='gray'>Deactivated</ChipTag>}
+          {isSearchOnlySeat(member.seatClass) && <ChipTag variant='gray'>Search-only</ChipTag>}
+          {canManage && !isSearchOnlySeat(member.seatClass) && (
+            <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
+              {describeWorkspaces(member, hasTeamWorkspaces)}
+            </span>
+          )}
+        </span>
+      ),
+      trailing: (
+        <OrganizationRoleControl
+          organizationId={organizationId}
+          member={member}
+          canManage={canManage}
+          isSelf={member.userId === currentUserId}
+        />
+      ),
+    }
+    if (!memberHref) return <SettingsResourceRow key={member.memberId} {...row} />
     return (
       <SettingsResourceRow
         key={member.memberId}
-        iconVariant='custom'
-        icon={<Avatar size='xs' name={displayName} src={member.image} aria-hidden />}
-        title={displayName}
-        description={member.email}
+        {...row}
         href={memberHref(member.userId)}
         prefetch={false}
         clickLabel={`Open ${displayName}`}
         navigable
-        badge={
-          <span className='flex items-center gap-2'>
-            {member.suspendedAt && <ChipTag variant='gray'>Deactivated</ChipTag>}
-            <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-              {describeWorkspaces(member, hasTeamWorkspaces)}
-            </span>
-          </span>
-        }
-        trailing={
-          <OrganizationRoleControl
-            organizationId={organizationId}
-            member={member}
-            canManage={canManage}
-            isSelf={member.userId === currentUserId}
-          />
-        }
       />
     )
   }
@@ -130,7 +139,9 @@ export function OrganizationMemberDirectory({
           <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
             {invitation.workspaces.length > 0
               ? `Invite pending · ${describeGrants(invitation.workspaces)}`
-              : 'Invite pending'}
+              : isSearchOnlySeat(invitation.seatClass)
+                ? 'Invite pending · Search-only'
+                : 'Invite pending'}
           </span>
         }
         trailing={

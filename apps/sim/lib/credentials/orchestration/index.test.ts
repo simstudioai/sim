@@ -16,6 +16,7 @@ import {
 } from '@sim/testing/mocks/credentials-environment.mock'
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
+import { slackSearchInstallationMock } from '@sim/testing/mocks/slack-search-installation.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
@@ -45,9 +46,7 @@ vi.mock('@/lib/credential-groups/slack-managed-users', () => ({
   verifySlackCustomBotAppIdentity: vi.fn(),
   SlackManagedUsersError: class extends Error {},
 }))
-vi.mock('@/lib/knowledge/application/slack-search/repository', () => ({
-  findSlackSearchInstallation: vi.fn().mockResolvedValue(null),
-}))
+vi.mock('@/lib/credentials/slack-search-installation', () => slackSearchInstallationMock)
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 vi.mock('@/lib/credentials/service-account-secret', () => ({
   verifyAndBuildServiceAccountSecret: mockVerifyAndBuildServiceAccountSecret,

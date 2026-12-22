@@ -162,8 +162,7 @@ const GROUP_DOCUMENTATION: Record<string, GroupDocumentation> = {
     ],
   },
   'permission-groups': {
-    description:
-      'Manage organization permission groups, their configuration, and member assignments.',
+    description: 'Manage organization permission groups, their configuration, and workspaces.',
     notes: [
       'Use the linked API request schema for the supported `--config` keys. Supplied arrays replace their entire lists; omitted settings remain unchanged on update.',
     ],
@@ -349,7 +348,6 @@ const GROUP_SECTIONS: Record<string, readonly CommandSection[]> = {
   ],
   'permission-groups': [
     { title: 'Group configuration', prefixes: ['list', 'get', 'create', 'update'] },
-    { title: 'Member assignments', prefixes: ['members'] },
     { title: 'Delete groups', prefixes: ['delete'] },
   ],
   skills: [

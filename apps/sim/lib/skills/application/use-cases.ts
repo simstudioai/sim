@@ -284,7 +284,9 @@ export const listOrganizationSkillsUseCase = defineAuthorizedOrganizationUseCase
     )
     const workspaceIds = workspaces.map(({ id }) => id)
     const [configs, skills] = await Promise.all([
-      resolveUserPermissionConfigsForWorkspaces(userId, context.organizationId, workspaceIds),
+      resolveUserPermissionConfigsForWorkspaces(userId, context.organizationId, workspaceIds, {
+        grants: context.grants,
+      }),
       listSkillNamesInWorkspaces(workspaceIds),
     ])
     // permission-group-enforced: skills.use — per workspace, as the workspace skill list applies it

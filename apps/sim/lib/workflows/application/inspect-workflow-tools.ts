@@ -15,7 +15,17 @@ import {
 import { resolveMcpToolBinding } from '@/lib/mcp/tool-binding'
 import { buildIntegrationToolSchemas } from '@/lib/mothership/chat/payload'
 import { projectIntegrationCatalog } from '@/lib/mothership/integrations/application/catalog'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { OPERATION_SUBBLOCK_ID } from '@/lib/permission-groups/operation-access'
+import {
+  assertPermissionsAllowed,
+  CustomToolsNotAllowedError,
+  IntegrationNotAllowedError,
+  McpToolsNotAllowedError,
+  SkillsNotAllowedError,
+  ToolNotAllowedError,
+  validateBlockType,
+} from '@/lib/permission-groups/permission-check'
 import { getSkillUseCase } from '@/lib/skills/application/use-cases'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { workflowOperations } from '@/lib/workflows/application/operations'
@@ -28,15 +38,6 @@ import { resolveBlockToolId } from '@/lib/workflows/tool-input/identity'
 import { resolveAgentToolUsageControl } from '@/lib/workflows/tool-input/usage-control'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
 import { getBlock } from '@/blocks/registry'
-import {
-  assertPermissionsAllowed,
-  CustomToolsNotAllowedError,
-  IntegrationNotAllowedError,
-  McpToolsNotAllowedError,
-  SkillsNotAllowedError,
-  ToolNotAllowedError,
-  validateBlockType,
-} from '@/ee/access-control/utils/permission-check'
 import { AGENT } from '@/executor/constants'
 import { createEnvVarPattern, createReferencePattern } from '@/executor/utils/reference-validation'
 import { assignProviderToolIdentities } from '@/providers/tool-identity'
@@ -54,9 +55,10 @@ type InspectionPrincipal = PrincipalForOperation<typeof workflowOperations.inspe
 interface InspectionContext {
   principal: InspectionPrincipal
   workspaceId: string
-  /** The principal's own person, so their access grants count. */
+  /** The principal's person. */
   userId: string
-  grants: true
+  /** Whether that person's access grants count: only when they are the one acting. */
+  grants: boolean
   signal?: AbortSignal
 }
 
@@ -226,7 +228,7 @@ async function inspectBinding(
   }
   if (typeof tool.type !== 'string')
     return [{ ...entry, status: 'unavailable', reason: 'Tool type is missing.' }]
-  await validateBlockType(context.userId, context.workspaceId, tool.type, undefined, true)
+  await validateBlockType(context.userId, context.workspaceId, tool.type, undefined, context.grants)
   if (isCustomBlockType(tool.type))
     return [
       {
@@ -422,11 +424,12 @@ export const inspectWorkflowTools = defineAuthorizedWorkflowUseCase({
         'Tool inspection supports Agent and Sim Chat blocks'
       )
     const inputs = extractBlockParams(block)
+    const userId = requirePrincipalSubjectUserId(principal)
     const inspectionContext: InspectionContext = {
       principal,
       workspaceId: context.workspaceId,
-      userId: requirePrincipalSubjectUserId(principal),
-      grants: true,
+      userId,
+      grants: principalHoldsGrants(principal, userId),
       signal: input.signal,
     }
     const selected = await inspectSelections(
@@ -459,7 +462,7 @@ export const inspectWorkflowTools = defineAuthorizedWorkflowUseCase({
           ? []
           : await buildIntegrationToolSchemas(
               inspectionContext.userId,
-              { schemaSurface: 'copilot' },
+              { schemaSurface: 'copilot', grants: inspectionContext.grants },
               context.workspaceId
             )
       const catalog = projectIntegrationCatalog(schemas, {

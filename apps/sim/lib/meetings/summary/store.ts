@@ -3,6 +3,7 @@ import {
   meeting,
   meetingNote,
   meetingSegment,
+  meetingSpeaker,
   meetingSummary,
   outboxEvent,
   user,
@@ -16,6 +17,8 @@ import { loadMeetingReader, type MeetingReader, transcriptUnavailable } from '@/
 import { selectAttendees } from '@/lib/meetings/attendees'
 import { reconcileMeetingDoc } from '@/lib/meetings/documents/live'
 import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
+import { namesLine, speakerNameColumn } from '@/lib/meetings/lines'
+import { deleteSpeakerTurns } from '@/lib/meetings/speaker-turns'
 import type { SummaryRequest } from '@/lib/meetings/summary/event'
 import type { SummaryLine } from '@/lib/meetings/summary/prompt'
 import type { WrittenSummary } from '@/lib/meetings/summary/write'
@@ -88,11 +91,13 @@ async function loadLines(meetingId: string): Promise<SummaryLine[]> {
         kind: meetingSegment.kind,
         track: meetingSegment.track,
         speakerLabel: meetingSegment.speakerLabel,
+        speakerName: speakerNameColumn,
         text: meetingSegment.text,
         startMs: meetingSegment.startMs,
         endMs: meetingSegment.endMs,
       })
       .from(meetingSegment)
+      .leftJoin(meetingSpeaker, namesLine)
       .where(and(eq(meetingSegment.meetingId, meetingId), gt(meetingSegment.seq, afterSeq)))
       .orderBy(asc(meetingSegment.seq))
       .limit(LINE_PAGE_SIZE)
@@ -240,6 +245,8 @@ export async function saveSummary(
         updatedAt: now,
       })
       .where(eq(meeting.id, source.id))
+    // Its voices are named for good: only lines that come later would be named again.
+    await deleteSpeakerTurns(tx, [source.id])
     return 'saved'
   })
   if (liveDocEvent) {
@@ -251,10 +258,17 @@ export async function saveSummary(
 
 /** Gives up on a summary, so that the owner can retry it. */
 export async function failSummary(request: SummaryRequest, reason: SummaryFailure): Promise<void> {
-  await db
-    .update(meeting)
-    .set({ status: 'failed', statusReason: reason, updatedAt: new Date() })
-    .where(awaitingSummary(request))
+  await db.transaction(async (tx) => {
+    const failed = await tx
+      .update(meeting)
+      .set({ status: 'failed', statusReason: reason, updatedAt: new Date() })
+      .where(awaitingSummary(request))
+      .returning({ id: meeting.id })
+    await deleteSpeakerTurns(
+      tx,
+      failed.map(({ id }) => id)
+    )
+  })
 }
 
 /**
@@ -289,6 +303,10 @@ export async function failAbandonedSummaries(): Promise<number> {
       )
     )
     .returning({ id: meeting.id })
+  await deleteSpeakerTurns(
+    db,
+    failed.map(({ id }) => id)
+  )
   for (const { id } of failed) logger.error('Gave up on a meeting summary', { meetingId: id })
   return failed.length
 }

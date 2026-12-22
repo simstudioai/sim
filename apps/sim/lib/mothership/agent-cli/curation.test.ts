@@ -34,7 +34,7 @@ const { permissionConfig, denied } = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 vi.mock('@/lib/integrations/tool-projection', () => ({
   resolveDeniedBlockOperations: vi.fn(() => denied.current),
@@ -304,7 +304,7 @@ describe('curateBlockDetail', () => {
           id: 'model',
           type: 'combobox',
           defaultValue: 'sim-auto',
-          options: [{ id: 'sim-auto' }, { id: 'claude-sonnet-5-5' }, { id: 'gpt-6.2-sol' }],
+          options: [{ id: 'sim-auto' }, { id: 'claude-sonnet-5-6' }, { id: 'gpt-6.2-sol' }],
         },
       ],
     })
@@ -324,14 +324,14 @@ describe('curateBlockDetail', () => {
 
     it('drops to the declared default for a group that denies Auto', async () => {
       permissionConfig.current = { deniedModels: ['sim-auto'] }
-      expect(await defaultFor()).toBe('claude-sonnet-5-5')
+      expect(await defaultFor()).toBe('claude-sonnet-5-6')
     })
 
     it("publishes the deployment's DEFAULT_MODEL where the built-in default would start", async () => {
       setEnv({ DEFAULT_MODEL: 'bedrock/anthropic.claude-sonnet-5-5' })
       try {
         const selfHosted = agentWithAutoDefault()
-        selfHosted.inputSchema[0].defaultValue = 'claude-sonnet-5-5'
+        selfHosted.inputSchema[0].defaultValue = 'claude-sonnet-5-6'
         const result = await curateBlockDetail(ok(JSON.stringify(selfHosted)), viewer)
         expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toBe(
           'bedrock/anthropic.claude-sonnet-5-5'

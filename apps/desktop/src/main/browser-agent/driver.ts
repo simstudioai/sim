@@ -39,6 +39,7 @@ import type { BrowserWindow, MenuItemConstructorOptions, WebContents, WebFrameMa
 import { Menu } from 'electron'
 import * as cdp from '@/main/browser-agent/cdp'
 import { steppedZoomFactor, zoomPercentOf } from '@/main/browser-agent/context-menu'
+import { AgentCursor } from '@/main/browser-agent/cursor'
 import { ToolError } from '@/main/browser-agent/errors'
 import {
   discardStagedUploads,
@@ -304,6 +305,16 @@ export interface DriverCallbacks {
 }
 
 let driverCallbacks: DriverCallbacks | null = null
+const agentCursor = new AgentCursor({
+  visiblePage: () => {
+    const scopeId = session.getActiveBrowserScopeId()
+    const window = panelWindow()
+    if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
+      return null
+    const view = session.withBrowserScope(scopeId, () => session.activeTab()?.view)
+    return view?.getVisible() ? { window, view } : null
+  },
+})
 /** The app origin and authenticated session file transfers use; absent in headless tests. */
 let driverAppSession: session.BrowserAppSession | undefined
 let driverLocalFiles: LocalFileSource | undefined
@@ -654,13 +665,16 @@ function instrumentTab(contents: WebContents): void {
 
   const callbacks: cdp.CdpCallbacks = {
     onDialog: inScope((dialog: cdp.PageDialog) => {
-      recordNotice(
+      // Any tab of the chat can raise one, so it is struck of that tab's passwords here.
+      const notice = agentSecrets.redact(
         !dialog.handled
           ? `The page showed a ${dialog.type} dialog ("${dialog.message}") which could not be answered and may still be blocking the page.`
           : dialog.accepted
             ? `The page showed a ${dialog.type} dialog ("${dialog.message}") which was accepted as requested.`
-            : `The page showed a ${dialog.type} dialog ("${dialog.message}") which was dismissed. If the task needs it accepted, repeat the same action with dialog: {"accept": true}.`
+            : `The page showed a ${dialog.type} dialog ("${dialog.message}") which was dismissed. If the task needs it accepted, repeat the same action with dialog: {"accept": true}.`,
+        contents
       )
+      recordNotice(notice)
     }),
     dialogResponse: () =>
       session.withBrowserScope(scopeId, () => {
@@ -710,7 +724,7 @@ function instrumentTab(contents: WebContents): void {
         kind: 'load-error',
         code: errorCode,
         description: errorDescription,
-        url: agentSecrets.redact(validatedURL || contents.getURL()),
+        url: agentSecrets.redact(validatedURL || contents.getURL(), contents),
       })
     })
   )
@@ -841,14 +855,6 @@ export function initDriver(
         contents
       )
     },
-    // Any tab of a chat whose agent has run a browser tool: it can switch to that tab, adopt it
-    // when its own tab closes, or reach a popup it opened. A chat that never asked the agent for
-    // the browser keeps a plain browser.
-    agentDrives: (contents) => {
-      const scopeId = session.browserScopeIdForContents(contents)
-      if (!scopeId) return false
-      return (driverScopeStates.get(resolveDriverScopeId(scopeId))?.toolInvocationEpoch ?? 0) > 0
-    },
     openPasswordSettings: () => {
       const scopeId = session.getActiveBrowserScopeId()
       const window = panelWindow()
@@ -874,9 +880,16 @@ export function initDriver(
       if (scopeId) callbacks.onFillAvailability(available, scopeId)
     },
   })
+  cdp.observeAgentInput({
+    pointer: (contents, x, y, press) => agentCursor.show(contents, x, y, press),
+    typing: (contents) => agentCursor.typing(contents),
+  })
   session.initSession(
     {
-      onPanelGeometryChanged: () => fillCoordinator()?.followPanel(),
+      onPanelGeometryChanged: () => {
+        fillCoordinator()?.followPanel()
+        agentCursor.hide()
+      },
       onSessionClosed: () => {
         driverCallbacks?.onSessionStatus(false, session.getBrowserScopeId())
       },
@@ -1469,6 +1482,7 @@ async function execInPage<Args extends unknown[], Result>(
  */
 function sanitizeBrowserResult(
   value: unknown,
+  source: WebContents | undefined,
   seen = new WeakSet<object>(),
   depth = 0,
   fieldName = ''
@@ -1477,7 +1491,7 @@ function sanitizeBrowserResult(
     const screenshot = fieldName === 'dataUrl' && value.startsWith('data:image/')
     // Redacted before this cut, so it never leaves part of a password behind; a page read that
     // cut a value earlier loses it whole. Pixels are beyond text redaction.
-    const text = screenshot ? value : agentSecrets.redact(value)
+    const text = screenshot ? value : agentSecrets.redact(value, source)
     const maxLength =
       fieldName === 'title'
         ? 500
@@ -1520,14 +1534,14 @@ function sanitizeBrowserResult(
   if (Array.isArray(value)) {
     const result = value
       .slice(0, 2000)
-      .map((entry) => sanitizeBrowserResult(entry, seen, depth + 1, fieldName))
+      .map((entry) => sanitizeBrowserResult(entry, source, seen, depth + 1, fieldName))
     seen.delete(value)
     return result
   }
   const result: Record<string, unknown> = Object.create(null)
   for (const [key, entry] of Object.entries(value).slice(0, 2000)) {
-    const safeKey = String(sanitizeBrowserResult(key, undefined, 0, 'title'))
-    result[safeKey] = sanitizeBrowserResult(entry, seen, depth + 1, safeKey)
+    const safeKey = String(sanitizeBrowserResult(key, source, undefined, 0, 'title'))
+    result[safeKey] = sanitizeBrowserResult(entry, source, seen, depth + 1, safeKey)
   }
   seen.delete(value)
   return result
@@ -2493,7 +2507,7 @@ async function readWholePageText(
   const frames = await visibleFrameTargets(contents, notAfter)
   const maxCombinedChars = 30_000
   // Each read is redacted before it is cut, so a cut never leaves part of a password behind.
-  const topText = agentSecrets.redact(top.text)
+  const topText = agentSecrets.redact(top.text, contents)
   const sections: string[] = [topText.slice(0, 20_000)]
   let used = sections[0].length
   let framesRead = 0
@@ -2511,7 +2525,7 @@ async function readWholePageText(
         continue
       }
       const label = agentSecrets
-        .redact(String(result.title || frame.name || frame.url))
+        .redact(String(result.title || frame.name || frame.url), contents)
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 120)
@@ -2521,7 +2535,7 @@ async function readWholePageText(
         truncated = true
         break
       }
-      const fullFrameText = agentSecrets.redact(result.text)
+      const fullFrameText = agentSecrets.redact(result.text, contents)
       const frameText = fullFrameText.slice(0, Math.min(5_000, remaining))
       sections.push(`${header}${frameText}`)
       used += header.length + frameText.length
@@ -2758,7 +2772,7 @@ async function captureSnapshot(
       // used to consume the eight-frame budget ahead of Gmail's visible OGS UI.
       if (!outline) continue
       const label = agentSecrets
-        .redact(String(frameSnapshot.title || frame.origin || frame.url))
+        .redact(String(frameSnapshot.title || frame.origin || frame.url), contents)
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 120)
@@ -5514,6 +5528,14 @@ export async function executeTool(
     }
   }
   const state = driverScopeState(resolvedScopeId)
+  /**
+   * The tab the agent drives: passwords the user entered there are struck from the result too.
+   * None once the scope is disposed, which must not be touched again.
+   */
+  const agentTab = () =>
+    state.disposed
+      ? undefined
+      : session.withBrowserScope(resolvedScopeId, () => session.automationTab())?.view.webContents
   if (state.toolAdmissions.size >= BROWSER_TOOL_ADMISSION_LIMITS.perScope) {
     return {
       ok: false,
@@ -5762,7 +5784,7 @@ export async function executeTool(
     try {
       return {
         ok: true,
-        result: sanitizeBrowserResult(await Promise.race([settled, queueWaitTimeout])),
+        result: sanitizeBrowserResult(await Promise.race([settled, queueWaitTimeout]), agentTab()),
       }
     } catch (error) {
       // The watchdog cannot cancel an in-flight renderer promise. Invalidate its
@@ -5771,7 +5793,9 @@ export async function executeTool(
       if (tool === 'browser_snapshot' || tool === 'browser_open_url' || tool === 'browser_find') {
         invalidateSnapshot(state)
       }
-      const message = String(sanitizeBrowserResult(getErrorMessage(error), undefined, 0, 'error'))
+      const message = String(
+        sanitizeBrowserResult(getErrorMessage(error), agentTab(), undefined, 0, 'error')
+      )
       logger.warn('Browser tool failed', {
         tool,
         toolCallId,

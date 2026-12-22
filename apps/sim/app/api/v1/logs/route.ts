@@ -58,14 +58,11 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     )
     if (accessError) return accessError
 
+    const governedUserId = capabilityGovernedUserId(rateLimit)
     /** `logs.trace_spans` and `logs.cost` are projections, not gates — see {@link resolveLogFieldProjection}. */
-    const projection = await resolveLogFieldProjection(
-      capabilityGovernedUserId(rateLimit),
-      params.workspaceId,
-      {
-        grants: true,
-      }
-    )
+    const projection = await resolveLogFieldProjection(governedUserId, params.workspaceId, {
+      grants: governedUserId !== null,
+    })
 
     /**
      * Project the value, then refuse the query that selects on it. `minCost` and

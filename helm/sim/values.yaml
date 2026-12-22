@@ -325,10 +325,8 @@ app:
   # when externalSecrets.enabled=true. Override any key by setting `app.envDefaults.KEY` in
   # your values file. Move a key into `app.env` above only if it must be treated as secret.
   #
-  # To REMOVE a key rather than change it, override it with `null` — Helm deletes a default
-  # key when it is overridden with null (e.g. `FREE_TABLES_LIMIT: null`). Setting it to ""
-  # does NOT remove it: every key under `app.env` ships as a "" placeholder, so the templates
-  # must read "" as "unspecified". See "Removing an inherited env key" in README.md.
+  # To REMOVE a key rather than change it, override it with `null`; "" does NOT remove it.
+  # See "Removing an inherited env key" in README.md.
   envDefaults:
     # Application URL when app.env sets none and the ingress is off (see app.env.NEXT_PUBLIC_APP_URL).
     # Realtime uses this value too unless realtime.envDefaults sets its own.
@@ -1531,7 +1529,7 @@ copilot:
   server:
     # Image configuration
     # REQUIRED when copilot.enabled=true: the copilot (Mothership) image is versioned
-    # separately from this chart. Pin the `main-<commit>` tag from the Mothership release
+    # separately from this chart. Pin the release's `vX.Y.Z` tag from the Mothership release
     # notes, or its digest. Each server start applies pending database migrations before
     # serving. The Docker Hub repository is private: log in with the
     # Sim-issued registry token (username `simstudioai`) via global.imagePullSecrets.
@@ -1603,7 +1601,7 @@ copilot:
       SIM_ENDPOINT: ""
       REDIS_URL: ""
       OPENAI_API_KEY: ""
-      ANTHROPIC_API_KEY_1: ""
+      ANTHROPIC_API_KEY: ""
       # Optional: only for stored customer API keys; keep it stable with database backups.
       AGENT_API_DB_ENCRYPTION_KEY: ""
 
@@ -1847,7 +1845,7 @@ externalSecrets:
       REDIS_URL: ""
       # Optional provider credentials (Bedrock needs none: it uses the pod's AWS identity)
       OPENAI_API_KEY: ""
-      ANTHROPIC_API_KEY_1: ""
+      ANTHROPIC_API_KEY: ""
       # Optional: only for stored customer API keys
       AGENT_API_DB_ENCRYPTION_KEY: ""
 

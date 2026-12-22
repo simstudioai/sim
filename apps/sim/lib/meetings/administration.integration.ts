@@ -42,6 +42,7 @@ vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   return { ...original, isFeatureEnabled, isFeatureKnownEnabled }
 })
 
+import { discoverAccessRequests } from '@/lib/access-requests/application/requests'
 import { updateAdminOrganizationDataRetention } from '@/lib/admin/organizations/settings'
 import {
   appendMeetingLines,
@@ -77,7 +78,6 @@ import { POST as speechRoute } from '@/app/api/organizations/[id]/meetings/[meet
 import { POST as stopRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/stop/route'
 import { GET as readRecordingPolicy } from '@/app/api/organizations/[id]/meetings/recording-policy/route'
 import { GET as listRoute, POST as startRoute } from '@/app/api/organizations/[id]/meetings/route'
-import { discoverAccessRequests } from '@/ee/access-requests/lib/application/requests'
 
 const platformAdmin: AdminPrincipal = {
   kind: 'admin',
@@ -416,7 +416,8 @@ describe('meeting settings', () => {
     await patch({ consentReminder: false })
     expect(await call(readRecordingPolicy, recorder)).toEqual({
       status: 200,
-      body: { policy: { consentReminder: false } },
+      // This deployment stores files locally, which ElevenLabs cannot read, so no audio is kept.
+      body: { policy: { consentReminder: false, keepsAudio: false } },
     })
   })
 
@@ -429,9 +430,12 @@ describe('meeting settings', () => {
 
   it('change one at a time, the other keeping its value or default', async () => {
     expect((await patch({ consentReminder: false })).body).toEqual({
-      settings: { transcriptSharing: true, consentReminder: false },
+      settings: { transcriptSharing: true, consentReminder: false, transcriptRefinement: true },
     })
     expect((await stored()).meetingSettings).toEqual({ consentReminder: false })
+    expect((await patch({ transcriptRefinement: false })).body).toEqual({
+      settings: { transcriptSharing: true, consentReminder: false, transcriptRefinement: false },
+    })
     expect((await patch({})).status).toBe(400)
   })
 

@@ -730,9 +730,8 @@ export async function deleteAccessGrantMember(
 }
 
 /**
- * Takes a departing member off every grant of the organization they leave, beside the permission
- * group memberships the same removal deletes. Grants already apply only to current members; this
- * keeps a rejoining member from silently regaining them.
+ * Takes a departing member off every grant of the organization they leave. Grants already apply
+ * only to current members; this keeps a rejoining member from silently regaining them.
  */
 export async function removeOrganizationMemberFromAccessGrants(
   tx: DbOrTx,

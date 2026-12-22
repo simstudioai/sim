@@ -311,6 +311,7 @@ describe('performFullDeploy workspace event emission', () => {
     const params = {
       workflowId: 'workflow-1',
       userId: 'user-1',
+      auditActor: { actorId: 'user-1' },
       requestId: 'request-1',
       admitDraft: admitAnyGraph,
     }
@@ -350,6 +351,7 @@ describe('performFullDeploy workspace event emission', () => {
     const params = {
       workflowId: 'workflow-1',
       userId: 'user-1',
+      auditActor: { actorId: 'user-1' },
       idempotencyKey: 'copilot:execution-1:tool-call:call-1',
     }
     await performFullDeploy({
@@ -426,6 +428,7 @@ describe('performFullDeploy workspace event emission', () => {
     const result = await performFullDeploy({
       admitDraft: admitAnyGraph,
       workflowId: 'workflow-1',
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
       requestId: 'request-1',
     })
@@ -499,6 +502,7 @@ describe('performFullDeploy workspace event emission', () => {
     const result = await performFullDeploy({
       admitDraft: admitAnyGraph,
       workflowId: 'workflow-1',
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
       requestId: 'request-2',
     })
@@ -559,6 +563,7 @@ describe('performFullDeploy workspace event emission', () => {
     const result = await performFullDeploy({
       admitDraft,
       workflowId: 'workflow-1',
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
     })
 
@@ -579,6 +584,7 @@ describe('performFullDeploy workspace event emission', () => {
     const result = await performFullDeploy({
       admitDraft,
       workflowId: 'workflow-1',
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
     })
 
@@ -600,6 +606,7 @@ describe('performFullDeploy workspace event emission', () => {
     const result = await performFullDeploy({
       admitDraft: admitAnyGraph,
       workflowId: 'workflow-1',
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
     })
 
@@ -655,6 +662,7 @@ describe('performFullDeploy workspace event emission', () => {
     const result = await performFullDeploy({
       admitDraft: admitAnyGraph,
       workflowId: 'workflow-1',
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
       requestId: 'request-conflict',
     })
@@ -730,6 +738,7 @@ describe('performActivateVersion workspace event emission', () => {
       admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
       name: 'Release 2',
       description: 'Ready for production',
@@ -759,6 +768,7 @@ describe('performActivateVersion workspace event emission', () => {
       admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
       name: 'Release 2',
     })
@@ -803,6 +813,7 @@ describe('performActivateVersion workspace event emission', () => {
       admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
       name: 'Release 2',
     })
@@ -866,6 +877,7 @@ describe('performActivateVersion workspace event emission', () => {
       admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
       requestId: 'request-activate',
     })
@@ -912,6 +924,7 @@ describe('performActivateVersion workspace event emission', () => {
     const result = await performActivateVersion({
       workflowId: 'workflow-1',
       version: 2,
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
       admitVersion,
     })
@@ -936,6 +949,7 @@ describe('performActivateVersion workspace event emission', () => {
     const result = await performActivateVersion({
       workflowId: 'workflow-1',
       version: 2,
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
       admitVersion,
     })
@@ -958,6 +972,7 @@ describe('performActivateVersion workspace event emission', () => {
       admitVersion: admitAnyGraph,
       workflowId: 'workflow-1',
       version: 2,
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
     })
 
@@ -977,9 +992,18 @@ describe('mutation lock on the orchestration entry points', () => {
   it.each([
     [
       'performFullDeploy',
-      () => performFullDeploy({ admitDraft: admitAnyGraph, workflowId: 'wf-1', userId: 'user-1' }),
+      () =>
+        performFullDeploy({
+          admitDraft: admitAnyGraph,
+          workflowId: 'wf-1',
+          auditActor: { actorId: 'user-1' },
+          userId: 'user-1',
+        }),
     ],
-    ['performFullUndeploy', () => performFullUndeploy({ workflowId: 'wf-1', userId: 'user-1' })],
+    [
+      'performFullUndeploy',
+      () => performFullUndeploy({ workflowId: 'wf-1', userId: 'user-1', auditActor: null }),
+    ],
     [
       'performActivateVersion',
       () =>
@@ -987,6 +1011,7 @@ describe('mutation lock on the orchestration entry points', () => {
           admitVersion: admitAnyGraph,
           workflowId: 'wf-1',
           version: 2,
+          auditActor: { actorId: 'user-1' },
           userId: 'user-1',
         }),
     ],

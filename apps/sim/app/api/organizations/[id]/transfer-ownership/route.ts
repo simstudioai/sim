@@ -2,6 +2,7 @@ import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { member, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { and, eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { transferOwnershipContract } from '@/lib/api/contracts/organization'
@@ -62,6 +63,7 @@ export const POST = withRouteHandler(
         .select({
           id: member.id,
           role: member.role,
+          seatClass: member.seatClass,
           email: user.email,
           name: user.name,
         })
@@ -74,6 +76,12 @@ export const POST = withRouteHandler(
         return NextResponse.json(
           { error: 'Target user is not a member of this organization' },
           { status: 400 }
+        )
+      }
+      if (isSearchOnlySeat(targetMember.seatClass)) {
+        return NextResponse.json(
+          { error: 'Give this Search-only member Platform access before making them the owner' },
+          { status: 409 }
         )
       }
 

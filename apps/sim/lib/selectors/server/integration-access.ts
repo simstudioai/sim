@@ -7,11 +7,11 @@ import {
 } from '@/lib/integrations/principal-scope.server'
 import { isBlockTypeAccessControlExempt } from '@/lib/permission-groups/block-access'
 import { resolveAccessControlBlockType } from '@/lib/permission-groups/integration-allowlist'
+import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import type {
   SelectorCredentialPolicy,
   ServerSelectorAttachment,
 } from '@/lib/selectors/server/types'
-import { IntegrationNotAllowedError } from '@/ee/access-control/utils/permission-check'
 
 const logger = createLogger('SelectorIntegrationAccess')
 

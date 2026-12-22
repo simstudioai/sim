@@ -415,6 +415,15 @@ Sim hands a Function block its code, parameters, and resolved references in one 
 
 Prefer a narrow reference over a whole large value: use `<api.data.id>` instead of `<api.data>`. If a JavaScript function without imports does reference a whole large value, Sim rewrites it to a lazy server-side read automatically.
 
+This covers Loop and Parallel `results` over 8 MiB: the reference loads every iteration, up to 32 MiB in total. Assign it once at the top level of your code, then use it like any array:
+
+```javascript
+const pages = <processpages.results>;
+return pages.map(([page]) => page.result.length);
+```
+
+Each large reference you write loads the value again with `await`, so do not repeat it in a loop or place it inside a callback that is not `async`. Data with many small values can fill the sandbox's 128 MB of memory before it reaches 32 MiB.
+
 Files are metadata-first: reading `<file.name>` or `<file.url>` does not load the file's contents. Read content on demand with the `sim.files` helpers (JavaScript without imports only):
 
 ```javascript
@@ -424,7 +433,7 @@ const chunk = await sim.files.readTextChunk(file, { offset: 0, length: 1024 * 10
 const bytes = await sim.files.readBase64Chunk(file, { offset: 0, length: 1024 * 1024 });
 ```
 
-`sim.files` reads a file of up to 64 MiB and returns at most 10 MiB per call, so read larger files in chunks. `sim.values.read(ref)` and `sim.values.readArray(ref)` read large value and array references. Chunk `offset` and `length` are byte-based, so for exact Unicode parsing prefer smaller structured references. For large generated data in a remote Function block, write files under `/tmp/sim/outputs` and pass them to a compatible File or Table action.
+`sim.files` reads a file of up to 64 MiB and returns at most 10 MiB per call, so read larger files in chunks. `sim.values.read(ref)` and `sim.values.readArray(ref)` read large value and array references, and `sim.values.readNested(value)` returns a value with every reference inside it loaded. Chunk `offset` and `length` are byte-based, so for exact Unicode parsing prefer smaller structured references. For large generated data in a remote Function block, write files under `/tmp/sim/outputs` and pass them to a compatible File or Table action.
 
 The lazy `sim.files` and `sim.values` helpers are available only in JavaScript functions without imports. JavaScript with imports, Python, and Shell do not support them. See [Large data](/workflows/large-data) for every size limit.
 

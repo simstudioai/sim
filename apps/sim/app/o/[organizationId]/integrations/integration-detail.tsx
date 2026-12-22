@@ -7,7 +7,7 @@ import {
   credentialGroupGrantSpansSites,
   findCredentialGroupProviderFromProviderId,
 } from '@/lib/credential-groups/providers'
-import { liveSearchSavedMemberProvider } from '@/lib/sim-search/live/source-catalog'
+import { liveSearchSavedMemberProvider } from '@/lib/knowledge/live/source-catalog'
 import { AccountConnectionActions } from '@/app/o/[organizationId]/integrations/account-connection-actions'
 import { AccountToolPermissionsContent } from '@/app/o/[organizationId]/integrations/accounts/[credentialId]/tool-permissions'
 import {

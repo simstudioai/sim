@@ -19,7 +19,7 @@ const hoisted = vi.hoisted(() => ({
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
-vi.mock('@/ee/scim/lib/managed-membership', () => ({
+vi.mock('@/lib/scim/managed-membership', () => ({
   assertMembershipNotScimManaged: hoisted.scim,
 }))
 vi.mock('@/lib/organizations/members/lifecycle', () => ({ changeMemberRoleTx: hoisted.change }))
@@ -75,12 +75,11 @@ describe('organization role update', () => {
       await expect(updateOrganizationMember.execute({ principal, input })).resolves.toEqual({
         member: expect.objectContaining({ id: 'member-id', userId: 'target-user', role: 'admin' }),
         previousRole: 'member',
-        changed: true,
+        seatClassChanged: false,
       })
       expect(mocks.lock).toHaveBeenCalledBefore(mocks.scim)
       expect(mocks.scim).toHaveBeenCalledBefore(mocks.change)
       expect(mocks.change).toHaveBeenCalledWith(expect.anything(), {
-        actorUserId: 'actor',
         organizationId: 'org',
         userId: 'target-user',
         role: 'admin',

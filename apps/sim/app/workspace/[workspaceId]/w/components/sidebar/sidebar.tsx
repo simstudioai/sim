@@ -19,6 +19,8 @@ import {
   rowActionsGroupClass,
   scrollFadeAttributes,
   scrollFadeClass,
+  Spinner,
+  toast,
   Tooltip,
   Upload,
   useScrollEdges,
@@ -31,7 +33,6 @@ import {
   Integration,
   MoreHorizontal,
   PanelLeft,
-  Pin,
   Plus,
   Rss,
   Search,
@@ -42,6 +43,7 @@ import {
 } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams, usePathname, useRouter } from 'next/navigation'
+import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import type { DesktopChatActivity } from '@/lib/api/contracts/desktop-executor'
 import { useSession } from '@/lib/auth/client'
 import { canViewWorkspaceBillingSettings } from '@/lib/billing/workspace-permissions'
@@ -56,6 +58,8 @@ import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { captureEvent } from '@/lib/posthog/client'
 import { LOGO_ACCEPT_ATTRIBUTE } from '@/lib/uploads/client/logo-file'
+import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
+import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import { useSidebarChrome } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
 import { CONNECT_MODE } from '@/app/workspace/[workspaceId]/integrations/connect-route'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
@@ -124,7 +128,6 @@ import {
   isSidebarBackgroundClick,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
 import { useImportWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
-import { useWorkspaceAccessRequestFeatures } from '@/ee/access-requests/components/permission-access-boundary'
 import { useWorkspaceCredentials } from '@/hooks/queries/credentials'
 import { useDesktopActivity, watchesDesktopActivity } from '@/hooks/queries/desktop-activity'
 import { useFolderMap, useFolders } from '@/hooks/queries/folders'
@@ -188,8 +191,10 @@ const SEARCH_MODAL_DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
   minute: '2-digit',
 })
 
-const DESKTOP_ACTIVITY_COLOR_CLASS: Record<DesktopChatActivity['state'], string> = {
-  running: 'bg-[#EAB308]',
+const DESKTOP_ACTIVITY_COLOR_CLASS: Record<
+  Exclude<DesktopChatActivity['state'], 'running'>,
+  string
+> = {
   needs_input: 'bg-[var(--warning)]',
   blocked: 'bg-[var(--text-error)]',
 }
@@ -200,7 +205,7 @@ function desktopActivityLabel({ state, deviceName }: DesktopChatActivity): strin
   return `Running on ${deviceName}`
 }
 
-interface DesktopActivityDotProps {
+interface DesktopActivityIndicatorProps {
   activity: DesktopChatActivity
 }
 
@@ -209,7 +214,14 @@ interface DesktopActivityDotProps {
  * indicator slot is pointer-inert and gives way to the row's actions on hover, so the label is
  * read out here and shown in the row's own tooltip.
  */
-function DesktopActivityDot({ activity }: DesktopActivityDotProps) {
+function DesktopActivityIndicator({ activity }: DesktopActivityIndicatorProps) {
+  if (activity.state === 'running') {
+    return (
+      <span role='img' aria-label={desktopActivityLabel(activity)}>
+        <Spinner />
+      </span>
+    )
+  }
   return (
     <span
       role='img'
@@ -250,13 +262,6 @@ const SidebarChatItem = memo(function SidebarChatItem({
   onMoreClick: (e: React.MouseEvent<HTMLButtonElement>, chatId: string) => void
 }) {
   const dragGhostRef = useRef<HTMLElement | null>(null)
-
-  /**
-   * The trailing slot fits one glyph, and the dot wins over the pin: it reports
-   * transient state (a run in progress, or an unread reply elsewhere), while pinning
-   * is persistent and already conveyed by the row sorting to the top of the list.
-   */
-  const showStatusDot = Boolean(desktopActivity) || isActive || (!isCurrentRoute && isUnread)
 
   function handleDragStart(e: React.DragEvent) {
     e.dataTransfer.effectAllowed = 'copyMove'
@@ -307,16 +312,10 @@ const SidebarChatItem = memo(function SidebarChatItem({
             open={isMenuOpen}
             indicator={
               desktopActivity ? (
-                <DesktopActivityDot activity={desktopActivity} />
-              ) : showStatusDot ? (
-                <span
-                  aria-hidden='true'
-                  className='size-[6px] rounded-full'
-                  style={{ backgroundColor: isActive ? '#EAB308' : 'var(--brand-accent)' }}
-                />
-              ) : isPinned ? (
-                <Pin aria-hidden='true' className='size-[12px] text-[var(--text-icon)]' />
-              ) : undefined
+                <DesktopActivityIndicator activity={desktopActivity} />
+              ) : (
+                chatStatusIndicator({ isActive, isUnread: isUnread && !isCurrentRoute, isPinned })
+              )
             }
           >
             <SidebarRowAction
@@ -374,6 +373,7 @@ export const SIDEBAR_SCROLL_EVENT = 'sidebar-scroll-to-item'
 const DRAG_EXEMPT_CLASS = '[-webkit-app-region:no-drag]'
 
 interface SidebarProps {
+  /** The viewer's organization root, `null` when they belong to no organization. */
   organizationHref: string | null
   /** Whether the user has a desktop registered to run their turns, so chats show desktop activity. */
   desktopExecutorRegistered: boolean
@@ -883,15 +883,9 @@ export const Sidebar = memo(function Sidebar({
       onNavigate: () => handleOpenSettings(id),
     }))
 
-  /**
-   * Admins of this workspace's organization browse all of its workspaces from the switcher, when
-   * that organization's surface is rolled out (`organizationSearch`, the check the organization
-   * entry path uses).
-   */
+  /** Admins of this workspace's organization browse all of its workspaces from the switcher. */
   const organizationWorkspacesHref =
-    hostContext.hostOrganizationId &&
-    hostContext.viewer.isHostOrganizationAdmin &&
-    hostContext.features?.organizationSearch
+    hostContext.hostOrganizationId && hostContext.viewer.isHostOrganizationAdmin
       ? organizationRoutes(hostContext.hostOrganizationId).settingsSection('workspaces')
       : null
 
@@ -904,10 +898,14 @@ export const Sidebar = memo(function Sidebar({
     })
   }
 
-  const { data: fetchedChats = EMPTY_CHATS, isLoading: chatsLoading } = useMothershipChats(
-    workspaceId,
-    { enabled: chatEnabled && !permissionConfig.hideCopilot }
-  )
+  const {
+    data: fetchedChats = EMPTY_CHATS,
+    isLoading: chatsLoading,
+    isLoadingError: chatsFailed,
+    refetch: refetchChats,
+  } = useMothershipChats(workspaceId, {
+    enabled: chatEnabled && !permissionConfig.hideCopilot,
+  })
 
   const desktopActivityWatched = watchesDesktopActivity(desktopExecutorRegistered)
   useMothershipChatEvents(
@@ -976,7 +974,10 @@ export const Sidebar = memo(function Sidebar({
     }
 
     if (chatIdsToDelete.length === 1) {
-      deleteChatMutation.mutate(chatIdsToDelete[0], { onSuccess: onDeleteSuccess })
+      deleteChatMutation.mutate(chatIdsToDelete[0], {
+        onSuccess: onDeleteSuccess,
+        onError: (error) => toast.error(error.message),
+      })
     } else {
       deleteChatsMutation.mutate(chatIdsToDelete, {
         onSuccess: onDeleteSuccess,
@@ -989,6 +990,7 @@ export const Sidebar = memo(function Sidebar({
           ) {
             router.push(`/workspace/${workspaceId}/home`)
           }
+          toast.error(error.message)
         },
       })
     }
@@ -1551,7 +1553,12 @@ export const Sidebar = memo(function Sidebar({
                               isEditing={!!chatFlyoutRename.editingId}
                             >
                               {chatsLoading ? null : chats.length === 0 ? (
-                                <DropdownMenuItem disabled>No chats yet</DropdownMenuItem>
+                                <SectionPlaceholder
+                                  noun='chats'
+                                  failed={chatsFailed}
+                                  onRetry={refetchChats}
+                                  inMenu
+                                />
                               ) : (
                                 chats.map((chat) => (
                                   <CollapsedChatFlyoutItem
@@ -1581,9 +1588,11 @@ export const Sidebar = memo(function Sidebar({
                             {!chatsLoading && (
                               <>
                                 {chats.length === 0 ? (
-                                  <div className='flex h-[30px] items-center px-2 text-small text-[var(--text-muted)]'>
-                                    No chats yet
-                                  </div>
+                                  <SectionPlaceholder
+                                    noun='chats'
+                                    failed={chatsFailed}
+                                    onRetry={refetchChats}
+                                  />
                                 ) : null}
                                 {/* `selectChatOnly` populates `selectedChats` on every click, so
                                     a single entry just means "last clicked" — already conveyed by

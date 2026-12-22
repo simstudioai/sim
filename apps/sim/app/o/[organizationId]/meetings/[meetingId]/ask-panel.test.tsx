@@ -41,9 +41,11 @@ const MEETING: Meeting = {
   notes: null,
   calendarEvent: null,
   attendees: [],
+  speakers: [],
   transcriptUnavailable: null,
   outOfUsage: false,
   transcriptFullAtMs: null,
+  transcriptRevision: 0,
   recorder: null,
 }
 const QUESTION = 'Who owns the launch?'
@@ -52,7 +54,6 @@ const IDLE = {
   messages: [],
   messageQueue: [],
   isSending: false,
-  isReconnecting: false,
   error: null,
   sendMessage: noop,
 }

@@ -130,7 +130,7 @@ Fetch and parse a file from a URL with optional custom headers.
 
 ### File Write
 
-Create a new workspace file, either from text content or from an existing file. If a file with the same name already exists, a numeric suffix is added (e.g., "data (1).csv") unless overwrite is enabled.
+Create a new workspace file from text, from base64-encoded bytes, or from an existing file. If a file with the same name already exists, a numeric suffix is added (e.g., "data (1).csv") unless overwrite is enabled.
 
 <ReferenceDetails>
 
@@ -140,7 +140,8 @@ Create a new workspace file, either from text content or from an existing file. 
 | --------- | ---- | -------- | ----------- |
 | `fileName` | string | No | File name \(e.g., "data.csv"\). Required when writing text; optional when storing a file, which keeps its own name unless this overrides it. If the name already exists, a numeric suffix is added automatically unless overwrite is enabled. |
 | `folderPath` | string | No | Folder to create the file in. Omit for the workspace root. Canonical folder path, percent-encoded, e.g. "/Reports/Q3%20Results". The workspace root is "/". |
-| `content` | string | No | The text content to write to the file. Provide exactly one of content or fileInput. |
+| `content` | string | No | The content to write to the file: text, or base64 when encoding is "base64". Provide exactly one of content or fileInput. |
+| `encoding` | string | No | How content is encoded: "utf-8" \(default\) for text, or "base64" for the bytes of a binary file such as a .docx or .png built by an earlier block. Base64 must use the standard alphabet with padding and no whitespace or data: prefix. |
 | `fileInput` | file | No | An existing file to store in the workspace, such as one produced by an earlier tool. Use this for anything that is not text — PDFs, images, audio, archives. Provide exactly one of content or fileInput. |
 | `contentType` | string | No | MIME type for new files \(e.g., "text/plain"\). Auto-detected from the file extension, or taken from the stored file, if omitted. |
 | `overwrite` | boolean | No | Replace the contents of an existing file at the exact target path \(folder and name\) instead of creating a suffixed copy. Creates the file when that path does not exist yet. |

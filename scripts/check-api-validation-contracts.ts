@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -7,6 +8,9 @@ const API_DIR = path.join(ROOT, 'apps/sim/app/api')
 const CONTRACTS_DIR = path.join(ROOT, 'apps/sim/lib/api/contracts')
 const QUERY_HOOKS_DIR = path.join(ROOT, 'apps/sim/hooks/queries')
 const SELECTOR_HOOKS_DIR = path.join(ROOT, 'apps/sim/hooks/selectors')
+/** Each enterprise feature keeps its client hooks in `ee/<feature>/hooks`, held to the same rules. */
+const ENTERPRISE_DIR = path.join(ROOT, 'apps/sim/ee')
+const ENTERPRISE_HOOKS_PATH = /^apps\/sim\/ee\/[^/]+\/hooks\//
 
 /**
  * `totalRoutes` is reported, never gated.
@@ -653,7 +657,9 @@ function findUntypedResponseFindings(
 function isClientHookFile(filePath: string): boolean {
   const normalized = filePath.replace(/\\/g, '/')
   return (
-    normalized.startsWith(`${QUERY_HOOKS_DIR}/`) || normalized.startsWith(`${SELECTOR_HOOKS_DIR}/`)
+    normalized.startsWith(`${QUERY_HOOKS_DIR}/`) ||
+    normalized.startsWith(`${SELECTOR_HOOKS_DIR}/`) ||
+    ENTERPRISE_HOOKS_PATH.test(path.relative(ROOT, filePath).replace(/\\/g, '/'))
   )
 }
 
@@ -1249,10 +1255,15 @@ function boundaryPolicyFailures(metrics: BoundaryPolicyMetric[]): string[] {
 }
 
 async function auditQueryHooks(): Promise<QueryHookAudit[]> {
-  const queryHookFiles = await walk(
-    QUERY_HOOKS_DIR,
-    (fileName) => /\.(ts|tsx)$/.test(fileName) && !/\.test\.(ts|tsx)$/.test(fileName)
-  )
+  const isHookSource = (fileName: string) =>
+    /\.(ts|tsx)$/.test(fileName) && !/\.test\.(ts|tsx)$/.test(fileName)
+  const enterpriseHookDirs = (await readdir(ENTERPRISE_DIR, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(ENTERPRISE_DIR, entry.name, 'hooks'))
+  const queryHookFiles = await walk(QUERY_HOOKS_DIR, isHookSource)
+  for (const dir of enterpriseHookDirs) {
+    if (existsSync(dir)) await walk(dir, isHookSource, queryHookFiles)
+  }
   const audits: QueryHookAudit[] = []
 
   for (const filePath of queryHookFiles) {

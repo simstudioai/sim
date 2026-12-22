@@ -18,8 +18,9 @@ import { BlockType } from '@/executor/constants'
 const CONTAINER_BLOCK_TYPES: ReadonlySet<string> = new Set([BlockType.LOOP, BlockType.PARALLEL])
 
 /**
- * The first block type in `blocks` that the user's permission group withholds,
- * or `null` when every one of them is permitted.
+ * The first block type in `blocks` that the workspace's permission group withholds,
+ * or `null` when every one of them is permitted. `userId` is the person writing, whose grants
+ * count when `grants` says so, or `null` for a writer with no person, such as an API key.
  *
  * `allowedIntegrations` is checked when a block is added through the editing
  * operations, but a whole-graph write does not go through that path: the caller
@@ -37,7 +38,7 @@ const CONTAINER_BLOCK_TYPES: ReadonlySet<string> = new Set([BlockType.LOOP, Bloc
  * save fail for a reason no permission group set.
  */
 export async function findWithheldBlockType(params: {
-  userId: string
+  userId: string | null
   grants: boolean
   workspaceId: string
   blocks: Iterable<{ type?: string }>
@@ -82,15 +83,17 @@ export function withheldBlockTypeMessage(blockType: string): string {
  * never grew one — `PUT /api/v2/workflows/{id}/state` and the Copilot
  * materialize-import — were exactly the doors nobody remembered to add it to.
  *
- * `subjectUserId` is `null` only when the write is not a member's authoring
- * action: an executor run persisting its own graph, a workspace fork copying
- * rows, or workspace creation seeding a starter workflow. A member's group must
- * not govern those, because the writer is the platform rather than the member.
+ * `workspaceId` is `null` when the write is not an authoring action: an
+ * executor run persisting its own graph, a workspace fork copying rows, or
+ * workspace creation seeding a starter workflow. No group governs those, because
+ * the writer is the platform. `subjectUserId` is `null` for an authoring writer
+ * with no person, such as a workspace API key, held to the workspace's group
+ * alone.
  */
 export interface WorkflowPersistGovernance {
-  /** Canonical workspace whose permission groups govern the write, or `null` when it has none. */
+  /** Canonical workspace whose permission group governs the write, or `null` when none does. */
   workspaceId: string | null
-  /** The human this write is performed as, or `null` when it is performed as no human. */
+  /** The human this write is performed as, or `null` when no human acts. */
   subjectUserId: string | null
   /** Whether that human is the person acting, so their access grants count. */
   subjectHoldsGrants: boolean
@@ -101,9 +104,8 @@ export interface WorkflowPersistGovernance {
  * group withholds.
  *
  * Lives on the shared persistence primitive rather than at each door so a new
- * caller inherits the check instead of having to remember it. A `null` subject
- * or workspace no-ops: there is no group to resolve, and inventing one would
- * either fail open against a bystander's grants or block the executor.
+ * caller inherits the check instead of having to remember it. A `null` workspace
+ * no-ops: the platform is writing, and no group governs it.
  *
  * Throws {@link OrchestrationError} rather than returning a union, matching the
  * rest of the persistence layer: `statusForOrchestrationError` renders
@@ -116,7 +118,7 @@ export async function assertNoWithheldBlockType(
   blocks: Iterable<{ type?: string }>
 ): Promise<void> {
   const { workspaceId, subjectUserId } = governance
-  if (!workspaceId || !subjectUserId) return
+  if (!workspaceId) return
 
   const withheldBlockType = await findWithheldBlockType({
     userId: subjectUserId,
@@ -140,7 +142,7 @@ export async function isCustomToolLibraryWithheld(
   governance: WorkflowPersistGovernance
 ): Promise<boolean> {
   const { workspaceId, subjectUserId } = governance
-  if (!workspaceId || !subjectUserId) return false
+  if (!workspaceId) return false
   return isWorkspaceCapabilityWithheld(subjectUserId, workspaceId, 'custom_tools.use', {
     grants: governance.subjectHoldsGrants,
   })

@@ -7,6 +7,7 @@ import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { parseRawFileInput, type RawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('AgiloftFileInput')
@@ -24,6 +25,7 @@ export async function resolveAgiloftAttachmentFile(
   context: {
     userId?: string
     workspaceId: string | undefined
+    fileReader: FileReader
     requestId: string
     signal?: AbortSignal
   }
@@ -63,6 +65,7 @@ export async function resolveAgiloftAttachmentFile(
   context.signal?.throwIfAborted()
   try {
     const servable = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       signal: context.signal,
     })

@@ -1,7 +1,9 @@
+import { UNATTRIBUTED_TURN_ACTOR_NAME } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { member, user } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import {
+  createDelegatedPrincipal,
   createPersonalApiKeyPrincipal,
   createSessionPrincipal,
 } from '@sim/testing/factories/principal.factory'
@@ -56,7 +58,7 @@ vi.mock('@/lib/invitations/workspace-invitations', () => ({
     }
   },
 }))
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import {
@@ -144,6 +146,35 @@ beforeEach(() => {
 afterEach(resetDbChainMock)
 
 describe('invitation batch application boundary', () => {
+  it.each([
+    [
+      'the person whose Chat turn sent it',
+      true,
+      { id: 'admin-user', name: 'Current Admin', email: 'admin@example.com' },
+    ],
+    [
+      'no one for a stand-in turn',
+      false,
+      { id: null, name: UNATTRIBUTED_TURN_ACTOR_NAME, email: null },
+    ],
+  ])('has the invitation’s entries name %s', async (_label, userIsActing, auditActor) => {
+    await sendWorkspaceInvitationBatch.execute({
+      principal: createDelegatedPrincipal({
+        subjectUserId: 'admin-user',
+        workspaceId: 'workspace',
+        audience: 'sim:settings',
+        userIsActing,
+      }),
+      input: { workspaceIds: ['workspace'], emails: ['person@example.com'] },
+    })
+    expect(mocks.workspaceContext).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        inviterId: 'admin-user',
+        auditActor: expect.objectContaining(auditActor),
+      })
+    )
+  })
+
   it('allows empty workspace grants only for an explicitly scoped internal org invitation', () => {
     expect(batchWorkspaceInvitationBodySchema.safeParse(orgInput).success).toBe(true)
     expect(

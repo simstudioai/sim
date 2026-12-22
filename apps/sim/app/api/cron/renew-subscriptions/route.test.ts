@@ -147,7 +147,10 @@ describe('Teams subscription renewal route (fire-and-forget)', () => {
       })
     })
 
-    it('recreates an expired Teams subscription with its {{VAR}} chat ID resolved', async () => {
+    it.each([
+      ['triggerChatId', { triggerChatId: '{{TEAMS_CHAT}}' }],
+      ['the chatId of an older deployment', { chatId: '{{TEAMS_CHAT}}' }],
+    ])('recreates an expired Teams subscription with %s resolved', async (_label, chat) => {
       const bodies: string[] = []
       vi.stubGlobal(
         'fetch',
@@ -170,7 +173,7 @@ describe('Teams subscription renewal route (fire-and-forget)', () => {
               subscriptionExpiration: new Date(Date.now() + 60_000).toISOString(),
               credentialId: 'credential-1',
               externalSubscriptionId: 'subscription-1',
-              chatId: '{{TEAMS_CHAT}}',
+              ...chat,
             },
           },
         },

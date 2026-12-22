@@ -9,6 +9,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('ServiceNowOperations')
@@ -18,6 +19,7 @@ export interface ServiceNowOperationContext {
   signal?: AbortSignal
   userId: string
   workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 async function deniedBody(response: Response): Promise<Record<string, unknown>> {
@@ -47,6 +49,7 @@ export async function executeServiceNowUploadAttachment(
   let resolvedContentType: string
   try {
     const downloaded = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       signal: context.signal,
     })

@@ -176,6 +176,7 @@ import {
   v2ClearOrganizationWorkspaceBudgetContract,
   v2GetOrganizationDefaultMemberUsageLimitContract,
   v2GetOrganizationMemberUsageLimitContract,
+  v2GetOrganizationSearchRequestsContract,
   v2GetOrganizationUsageBreakdownContract,
   v2GetOrganizationUsageSummaryContract,
   v2GetOrganizationWorkspaceBudgetContract,
@@ -213,14 +214,10 @@ import {
   v2UpdateOrganizationMemberContract,
 } from '@/lib/api/contracts/v2/organizations'
 import {
-  v2AddPermissionGroupMemberContract,
-  v2BulkAddPermissionGroupMembersContract,
   v2CreatePermissionGroupContract,
   v2DeletePermissionGroupContract,
   v2GetPermissionGroupContract,
-  v2ListPermissionGroupMembersContract,
   v2ListPermissionGroupsContract,
-  v2RemovePermissionGroupMemberContract,
   v2UpdatePermissionGroupContract,
 } from '@/lib/api/contracts/v2/permission-groups'
 import {
@@ -486,17 +483,6 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.POST
       ),
   },
-  addPermissionGroupMember: {
-    contract: v2AddPermissionGroupMemberContract,
-    summary: 'Add permission group member',
-    description:
-      'Assign an organization member to a permission group. An existing assignment or membership in another group targeting the same workspace returns a conflict. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
-    workspaceKeyUnsupported: true,
-    handler: () =>
-      import('@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/route').then(
-        (route) => route.POST
-      ),
-  },
   addTableColumn: {
     contract: v2AddTableColumnContract,
     summary: 'Add column',
@@ -556,17 +542,6 @@ export const V2_MCP_OPERATIONS = {
       'Apply a workspace source directory: create and update what it declares, in dependency order (custom tools, skills, tables, knowledge bases and files before the workflows that use them). Send the files of every managed kind, `kinds` (the kind folders the directory holds), the binary-file manifest (path, SHA-256 and size), and the `base` from Get Workspace Source. Binary bytes are staged first and the apply names them by hash: `sim workspaces source apply` stages them itself, and other clients find the ones the server lacks (Find Missing Workspace Source Blobs) and upload them with Stage Workspace Source Blobs, a binary upload MCP clients cannot send. A directory without binary files needs no staging; a write whose bytes are not staged refuses the whole apply with `E_BLOB_MISSING` before anything is written, and a dry run lists those paths in `needBlobs`. Requires workspace write access.\n\nThe whole plan is checked and authorized before anything is written: any error returns `400` with `details.code` `SOURCE_REJECTED` and `details.diagnostics` (each with a file, line and column), and nothing is written. A resource changed on the server since the directory was read returns `409` (`SOURCE_STALE`); another apply still writing the workspace `409` (`SOURCE_BUSY`: nothing was written, apply again once it finished; a dry run never waits on one); a schema-locked table `423`; a directory over a size limit `413` (at most 500 resources per kind, 100 workflows and 1000 changes per apply). A caller already sending as many apply body bytes as one request may carry gets `429` with `Retry-After`; a body not fully received by its read deadline gets `408` (`BAD_REQUEST`) and should be retried. A resource, table column or option the directory no longer declares is deleted only with `options.allowDelete`; without it, deleting one the base records is refused, and a server resource the base never recorded is kept with a warning. Each change is written by the operation that owns it and audited by it; workflow, skill, secret and deployment changes follow use cases a workspace API key cannot call, so a workspace API key gets `E_APPLY_FORBIDDEN` for those kinds (narrow the apply with `options.only`). Writes commit one by one: a write that fails mid-apply answers `200` with `failed` and the changes written before it, and applying the same directory again continues. The response carries the files re-printed from what was saved and the next `base`. `dry=true` plans, checks and authorizes without writing and answers `200` with the findings in `diagnostics`.\n\nOAuth scope: `api:write`.',
     handler: () =>
       import('@/app/api/v2/workspaces/[workspaceId]/source/route').then((route) => route.POST),
-  },
-  bulkAddPermissionGroupMembers: {
-    contract: v2BulkAddPermissionGroupMembersContract,
-    summary: 'Bulk add permission group members',
-    description:
-      'Assign up to 1000 selected organization members, or the entire organization roster, atomically. Existing assignments are skipped and users outside the organization are ignored. Any overlapping membership conflict rejects the entire batch. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
-    workspaceKeyUnsupported: true,
-    handler: () =>
-      import('@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/bulk/route').then(
-        (route) => route.POST
-      ),
   },
   bulkDeleteFiles: {
     contract: v2BulkDeleteFilesContract,
@@ -934,7 +909,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2CreateOrganizationInvitationContract,
     summary: 'Create organization invitation',
     description:
-      'Email an invitation to join the organization as a member or Admin. Requires organization Admin access and invitations enabled; an eligible plan and available seat are required when billing is enabled. It grants no workspace-specific permissions. Existing organization membership or an unexpired pending invitation for the email returns `409`. Use Resend organization invitation to send a pending invitation again. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Email an invitation to join the organization as a member or Admin. Requires organization Admin access and invitations enabled; an eligible plan is required when billing is enabled, and an available seat unless the invitee joins Search-only. It grants no workspace-specific permissions. Existing organization membership or an unexpired pending invitation for the email returns `409`. Use Resend organization invitation to send a pending invitation again. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/invitations/route').then(
@@ -967,7 +942,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2CreatePermissionGroupContract,
     summary: 'Create permission group',
     description:
-      'Create a permission group. A non-default group requires workspaces and initially governs everyone in them. Creating a default group demotes the previous default to an inactive group until it is assigned workspaces. Overlapping all-member scopes conflict. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Create a permission group. A non-default group requires a workspaceIds list, which may be empty, and governs everyone in the workspaces it names. Creating a default group demotes the previous default to an inactive group until it is assigned workspaces. A workspace another non-default group already lists returns a conflict. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/permission-groups/route').then(
@@ -1270,7 +1245,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2DeletePermissionGroupContract,
     summary: 'Delete permission group',
     description:
-      'Permanently delete a permission group and its membership assignments. Members then inherit any other applicable restrictions. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      "Permanently delete a permission group. A non-default group's workspaces then fall back to the organization default group; deleting the default group leaves every workspace no other group lists unrestricted. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/route').then(
@@ -1731,11 +1706,22 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.GET
       ),
   },
+  getOrganizationSearchRequests: {
+    contract: v2GetOrganizationSearchRequestsContract,
+    summary: 'Get organization Search requests',
+    description:
+      'Count Sim Search requests by member, type, surface, or outcome, with the model cost of Assistant answers, which is already charged as credits. Every search, Assistant answer, document read, directory lookup and Sim Link a person or workflow asked for counts once; searches the Assistant runs to write an answer are part of that answer. Failed and cancelled requests are included; API calls rejected before the search starts, such as rate-limited ones, are not. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/usage/search-requests/route').then(
+        (route) => route.GET
+      ),
+  },
   getOrganizationUsageBreakdown: {
     contract: v2GetOrganizationUsageBreakdownContract,
     summary: 'Get organization usage breakdown',
     description:
-      'Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. `other` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns `413`; narrow the window or workspace. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      'Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. `other` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns `413`; narrow the window or workspace. Usage more than about three hours old can be served from a cache for up to 11 days, so later corrections and deletions can take that long to appear. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/usage/breakdown/route').then(
@@ -1746,7 +1732,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2GetOrganizationUsageSummaryContract,
     summary: 'Get organization usage summary',
     description:
-      'Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      'Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. Usage more than about three hours old can be served from a cache for up to 11 days, so later corrections and deletions can take that long to appear. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/usage/summary/route').then(
@@ -2466,17 +2452,6 @@ export const V2_MCP_OPERATIONS = {
       "List a workspace's runs waiting on human input, with workspace read access. Each run lists the human pause points it still waits at, exactly as Get workflow run shows them; resume one with Resume workflow run. Request each point's reviewer content with `includeOutput`. Organization permission groups can hide pause fields. A page ends early, with a cursor, once it holds 100 pause points.\n\nOAuth scope: `api:read`.",
     handler: () => import('@/app/api/v2/workflows/runs/paused/route').then((route) => route.GET),
   },
-  listPermissionGroupMembers: {
-    contract: v2ListPermissionGroupMembersContract,
-    summary: 'List permission group members',
-    description:
-      'List explicit membership assignments in a permission group with cursor pagination. An empty inherit group applies to everyone in its workspaces. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
-    workspaceKeyUnsupported: true,
-    handler: () =>
-      import('@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/route').then(
-        (route) => route.GET
-      ),
-  },
   listPermissionGroups: {
     contract: v2ListPermissionGroupsContract,
     summary: 'List permission groups',
@@ -2777,7 +2752,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2PreviewOrganizationAccessRequestContract,
     summary: 'Preview organization access request',
     description:
-      "Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. A permission request is applied one of two ways, chosen with `outcome`: `grant` gives only the requester the item through their personal access grant and changes no group; `policy` changes the entire governing group, not only the requester. The fingerprint covers the choice. `outcome` defaults to `policy`. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; `workspaceBudget` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+      "Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. A permission request is applied one of two ways, chosen with `outcome`: `grant` gives only the requester the item and each prerequisite it needs, listed in `grantItems`, through their personal access grant and changes no group; `policy` changes the entire governing group, not only the requester. The fingerprint covers the choice. `outcome` defaults to `policy`. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; `workspaceBudget` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/access-requests/[requestId]/preview/route').then(
@@ -2965,17 +2940,6 @@ export const V2_MCP_OPERATIONS = {
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/members/[userId]/route').then(
-        (route) => route.DELETE
-      ),
-  },
-  removePermissionGroupMember: {
-    contract: v2RemovePermissionGroupMemberContract,
-    summary: 'Remove permission group member',
-    description:
-      'Remove a member by user identifier. Removing the last member from an inherit group makes it govern everyone in its workspaces; a conflicting all-member group prevents the removal. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
-    workspaceKeyUnsupported: true,
-    handler: () =>
-      import('@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/[userId]/route').then(
         (route) => route.DELETE
       ),
   },
@@ -3482,7 +3446,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2UpdateOrganizationMemberContract,
     summary: 'Update organization member',
     description:
-      'Change a member’s organization role. Requires organization Admin access. The owner’s role and memberships managed by an identity provider cannot be changed here. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Change a member’s organization role, seat class, or both together. Requires organization Admin access. The owner, and the role of a member managed by an identity provider, cannot be changed here. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/members/[userId]/route').then(
@@ -3515,7 +3479,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2UpdatePermissionGroupContract,
     summary: 'Update permission group',
     description:
-      'Update a permission group. Omitted fields remain unchanged; config keys are patched and supplied arrays replace their lists. Promoting a group to default demotes the previous default; demoting without workspaceIds leaves it inactive. Overlapping member or all-member scopes conflict. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Update a permission group. Omitted fields remain unchanged; config keys are patched and supplied arrays replace their lists. Promoting a group to default demotes the previous default; demoting without workspaceIds leaves it inactive. A workspace another non-default group already lists returns a conflict. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/route').then(

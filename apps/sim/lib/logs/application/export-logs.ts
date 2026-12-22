@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { workflowExecutionLogs } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
@@ -45,6 +46,17 @@ export const exportLogsUseCase = defineAuthorizedWorkspaceUseCase({
         viewerUserId: principal.userId,
         projection,
       }),
+    }
+  },
+  /** Recorded before the first row streams. Search text can quote run content, so only its use is. */
+  projectAudit({ input, context }) {
+    const { workspaceId, search, ...filters } = input
+    return {
+      action: AuditAction.WORKFLOW_RUN_LOGS_EXPORTED,
+      resourceType: AuditResourceType.WORKSPACE,
+      resourceId: context.workspaceId,
+      description: 'Exported workflow run logs',
+      metadata: { format: 'csv', filters, searched: Boolean(search) },
     }
   },
 })

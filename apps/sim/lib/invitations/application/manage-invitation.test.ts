@@ -1,5 +1,6 @@
 import { member, user } from '@sim/db/schema'
 import { queueTableRows, resetDbChainMock } from '@sim/testing'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { billingCoreMock, billingCoreMockFns } from '@sim/testing/mocks/billing-core.mock'
 import {
@@ -21,7 +22,10 @@ import {
 import { permissionGroupsResolveMock } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
-import { workspaceContextMock } from '@sim/testing/mocks/workspace-context.mock'
+import {
+  workspaceContextMock,
+  workspaceContextMockFns,
+} from '@sim/testing/mocks/workspace-context.mock'
 import {
   workspacesPolicyMock,
   workspacesPolicyMockFns,
@@ -37,7 +41,7 @@ vi.mock('@/lib/billing/core/organization', () => billingOrganizationMock)
 vi.mock('@/lib/billing/core/billing', () => billingCoreMock)
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@/lib/workspaces/policy', () => workspacesPolicyMock)
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 vi.mock('@sim/audit', () => auditMock)
 
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
@@ -48,6 +52,7 @@ import {
   resendInvitation,
   resendWorkspaceInvitation,
 } from '@/lib/invitations/application/manage-invitation'
+import { revokeInvitation } from '@/lib/invitations/application/mutations'
 
 const mocks = {
   orgAdmin: billingOrganizationMockFns.mockIsOrganizationOwnerOrAdmin,
@@ -223,6 +228,36 @@ describe('invitation management application authority', () => {
       cancelInvitation.execute({ principal, input: { ...input, workspaceId: 'workspace' } })
     ).rejects.toMatchObject({ code: 'forbidden' })
     expect(mocks.revoke).not.toHaveBeenCalled()
+  })
+})
+
+it('records a refused revocation once, for the organization its workspace is in now', async () => {
+  mocks.get.mockResolvedValue({
+    ...invitation,
+    kind: 'workspace',
+    grants: [{ workspaceId: 'workspace', permission: 'read' }],
+  })
+  queueTableRows(member, [{ role: 'member' }])
+  workspaceContextMockFns.mockLoadWorkspaceApplicationContext.mockResolvedValue({
+    workspaceId: 'workspace',
+    workspaceOrganizationId: 'moved-org',
+    allowPersonalApiKeys: true,
+    billedAccountUserId: 'owner',
+  })
+  mocks.workspaceRole.mockResolvedValue('write')
+
+  await expect(
+    revokeInvitation.execute({
+      principal: createSessionPrincipal({ userId: 'actor' }),
+      input: { invitationId: input.invitationId },
+    })
+  ).rejects.toMatchObject({ code: 'forbidden' })
+
+  await vi.waitFor(() => expect(auditMockFns.mockRecordAccessDenied).toHaveBeenCalled())
+  expect(auditMockFns.mockRecordAccessDenied).toHaveBeenCalledOnce()
+  expect(auditMockFns.mockRecordAccessDenied.mock.calls[0][0].params).toMatchObject({
+    workspaceId: 'workspace',
+    metadata: { operation: 'invitations.revoke', reason: 'INSUFFICIENT_WORKSPACE_ROLE' },
   })
 })
 

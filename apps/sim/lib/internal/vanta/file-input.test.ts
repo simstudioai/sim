@@ -48,7 +48,12 @@ describe('resolveVantaUploadFile', () => {
     await expect(
       resolveVantaUploadFile(
         { ...baseInput, file },
-        { requestId: 'request-1', userId: 'user-1', workspaceId: 'workspace-1' }
+        {
+          requestId: 'request-1',
+          userId: 'user-1',
+          workspaceId: 'workspace-1',
+          fileReader: () => null,
+        }
       )
     ).rejects.toMatchObject({
       status: 404,
@@ -64,7 +69,12 @@ describe('resolveVantaUploadFile', () => {
     await expect(
       resolveVantaUploadFile(
         { ...baseInput, file },
-        { requestId: 'request-1', userId: 'user-1', workspaceId: 'workspace-1' }
+        {
+          requestId: 'request-1',
+          userId: 'user-1',
+          workspaceId: 'workspace-1',
+          fileReader: () => null,
+        }
       )
     ).rejects.toMatchObject({
       status: 400,
@@ -81,7 +91,12 @@ describe('resolveVantaUploadFile', () => {
     await expect(
       resolveVantaUploadFile(
         { ...baseInput, file },
-        { requestId: 'request-1', userId: 'user-1', workspaceId: 'workspace-1' }
+        {
+          requestId: 'request-1',
+          userId: 'user-1',
+          workspaceId: 'workspace-1',
+          fileReader: () => null,
+        }
       )
     ).rejects.toMatchObject({
       status: 400,

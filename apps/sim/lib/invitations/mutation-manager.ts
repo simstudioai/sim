@@ -71,6 +71,7 @@ export async function resendInvitationRecord(input: {
     role: inv.role,
     kind: inv.kind,
     membershipIntent: inv.membershipIntent,
+    seatClass: inv.seatClass,
     status: inv.status,
     createdAt: inv.createdAt,
     expiresAt: resend.nextExpiresAt,

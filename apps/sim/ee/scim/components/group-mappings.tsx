@@ -4,25 +4,21 @@ import { useState } from 'react'
 import { Chip, ChipConfirmModal, ChipSelect, ChipTag, toast } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
+import { PERMISSION_OPTIONS } from '@/components/permissions'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type {
   ScimGroupMappingBody,
   ScimGroupMappingView,
 } from '@/lib/api/contracts/organization-scim'
-import type {
-  PermissionGroup,
-  PermissionGroupWorkspaceRef,
-} from '@/lib/api/contracts/permission-groups'
+import type { PermissionGroupWorkspaceRef } from '@/lib/api/contracts/permission-groups'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
-import { usePermissionGroups } from '@/ee/access-control/hooks/permission-groups'
 import {
   type MappingTargetKind,
-  PERMISSION_OPTIONS,
   TARGET_KIND_OPTIONS,
   type WorkspacePermission,
 } from '@/ee/scim/components/options'
@@ -32,13 +28,8 @@ import {
   useUpsertScimGroupMapping,
 } from '@/ee/scim/hooks/scim'
 
-function describeMapping(
-  mapping: ScimGroupMappingView,
-  permissionGroupNames: Map<string, string>
-): string {
+function describeMapping(mapping: ScimGroupMappingView): string {
   switch (mapping.targetKind) {
-    case 'permission_group':
-      return permissionGroupNames.get(mapping.permissionGroupId ?? '') ?? 'Permission group'
     case 'workspace': {
       const name = mapping.workspaceName ?? 'Workspace'
       const level = PERMISSION_OPTIONS.find((o) => o.value === mapping.permissionType)?.label
@@ -52,31 +43,26 @@ function describeMapping(
 interface AddMappingProps {
   organizationId: string
   groupId: string
-  permissionGroups: PermissionGroup[]
 }
 
-function AddMapping({ organizationId, groupId, permissionGroups }: AddMappingProps) {
+function AddMapping({ organizationId, groupId }: AddMappingProps) {
   const upsertMapping = useUpsertScimGroupMapping()
-  const [targetKind, setTargetKind] = useState<MappingTargetKind>('permission_group')
-  const [targetId, setTargetId] = useState('')
+  const [targetKind, setTargetKind] = useState<MappingTargetKind>('workspace')
   const [workspace, setWorkspace] = useState<PermissionGroupWorkspaceRef | null>(null)
   const [permission, setPermission] = useState<WorkspacePermission>('read')
   const discardMapping = () => {
-    setTargetKind('permission_group')
-    setTargetId('')
+    setTargetKind('workspace')
     setWorkspace(null)
     setPermission('read')
   }
   useSettingsUnsavedGuard({
-    isDirty: targetKind !== 'permission_group' || Boolean(targetId) || permission !== 'read',
+    isDirty: targetKind !== 'workspace' || workspace !== null || permission !== 'read',
     navigationBlocked: upsertMapping.isPending,
     onDiscard: discardMapping,
   })
 
   function buildBody(): ScimGroupMappingBody | null {
     switch (targetKind) {
-      case 'permission_group':
-        return targetId ? { groupId, targetKind, permissionGroupId: targetId } : null
       case 'workspace':
         return workspace
           ? { groupId, targetKind, workspaceId: workspace.id, permissionType: permission }
@@ -87,27 +73,15 @@ function AddMapping({ organizationId, groupId, permissionGroups }: AddMappingPro
   }
 
   const body = buildBody()
-  const selectedPermissionGroup =
-    targetKind === 'permission_group'
-      ? permissionGroups.find((group) => group.id === targetId)
-      : undefined
-  const changesAllMembersPolicy =
-    selectedPermissionGroup?.membershipMode === 'inherit' &&
-    selectedPermissionGroup.memberCount === 0 &&
-    selectedPermissionGroup.workspaces.length > 0
 
   async function handleAdd() {
     if (!body || upsertMapping.isPending) return
     try {
       const result = await upsertMapping.mutateAsync({ organizationId, body })
       discardMapping()
-      if ((result.mapping.unassignedMemberCount ?? 0) > 0) {
-        toast.info('Mapping saved. Some permission-group memberships need attention below.')
-      } else {
-        toast.success(
-          `Mapping saved. Checked ${result.reconciledUsers} member${result.reconciledUsers === 1 ? '' : 's'}.`
-        )
-      }
+      toast.success(
+        `Mapping saved. Checked ${result.reconciledUsers} member${result.reconciledUsers === 1 ? '' : 's'}.`
+      )
     } catch (error) {
       toast.error(getErrorMessage(error, 'Failed to add mapping'))
     }
@@ -127,18 +101,6 @@ function AddMapping({ organizationId, groupId, permissionGroups }: AddMappingPro
           }}
           options={[...TARGET_KIND_OPTIONS]}
         />
-        {targetKind === 'permission_group' && (
-          <ChipSelect
-            disabled={upsertMapping.isPending}
-            aria-label='Permission group'
-            align='start'
-            searchable
-            placeholder='Choose a group'
-            value={targetId}
-            onChange={setTargetId}
-            options={permissionGroups.map((group) => ({ value: group.id, label: group.name }))}
-          />
-        )}
         {targetKind === 'workspace' && (
           <>
             <WorkspacePicker
@@ -163,11 +125,6 @@ function AddMapping({ organizationId, groupId, permissionGroups }: AddMappingPro
           {upsertMapping.isPending ? 'Adding...' : 'Add mapping'}
         </Chip>
       </div>
-      {changesAllMembersPolicy && (
-        <p className='text-caption text-[var(--text-muted)]'>
-          This group will apply only to mapped members. This cannot be undone.
-        </p>
-      )}
     </div>
   )
 }
@@ -175,18 +132,9 @@ function AddMapping({ organizationId, groupId, permissionGroups }: AddMappingPro
 interface GroupMappingsProps {
   organizationId: string
   active: boolean
-  autoMapByName: boolean
-  onReconcile: () => Promise<void>
-  reconciling: boolean
 }
 
-export function GroupMappings({
-  organizationId,
-  active,
-  autoMapByName,
-  onReconcile,
-  reconciling,
-}: GroupMappingsProps) {
+export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
   const {
     data: groups,
     isLoading,
@@ -195,22 +143,11 @@ export function GroupMappings({
     isFetching,
     refetch,
   } = useScimGroupMappings(organizationId, active)
-  const { data: permissionGroupList } = usePermissionGroups(organizationId, active)
-  /** The default group governs by having no members, so it cannot be a membership target. */
-  const permissionGroups = (permissionGroupList?.groups ?? []).filter((group) => !group.isDefault)
   const deleteMapping = useDeleteScimGroupMapping()
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null)
   const pendingRemove = groups
     ?.flatMap((group) => group.mappings)
     .find((mapping) => mapping.id === pendingRemoveId)
-
-  const permissionGroupNames = new Map(permissionGroups.map((group) => [group.id, group.name]))
-  const automaticMatchRemains =
-    pendingRemove?.targetKind === 'permission_group' &&
-    autoMapByName &&
-    (pendingRemove.source === 'automatic' ||
-      permissionGroupNames.get(pendingRemove.permissionGroupId ?? '') ===
-        pendingRemove.groupDisplayName)
 
   async function handleRemove() {
     if (!pendingRemove || deleteMapping.isPending) return
@@ -248,64 +185,33 @@ export function GroupMappings({
   return (
     <>
       <div className='flex flex-col gap-5'>
-        {groups.map((group) => {
-          const unassignedMappings = group.mappings.filter(
-            (mapping) => (mapping.unassignedMemberCount ?? 0) > 0
-          )
-          return (
-            <div key={group.id} className='flex flex-col gap-3'>
-              <SettingsResourceRow
-                title={group.displayName}
-                description={`${group.memberCount} member${group.memberCount === 1 ? '' : 's'}`}
-              />
-              <div className='flex flex-col gap-3'>
-                {group.mappings.length > 0 && (
-                  <div className='flex flex-wrap gap-1.5'>
-                    {group.mappings.map((mapping) => (
-                      <ChipTag
-                        key={mapping.id}
-                        variant='gray'
-                        rightIcon={X}
-                        rightIconLabel={`Remove ${describeMapping(mapping, permissionGroupNames)} mapping`}
-                        rightIconDisabled={deleteMapping.isPending}
-                        onRightIconClick={() => setPendingRemoveId(mapping.id)}
-                      >
-                        {describeMapping(mapping, permissionGroupNames)}
-                        {mapping.source === 'automatic' ? ' · Automatic' : ''}
-                      </ChipTag>
-                    ))}
-                  </div>
-                )}
-                {unassignedMappings.length > 0 && (
-                  <div className='flex flex-col gap-2'>
-                    {unassignedMappings.map((mapping) => (
-                      <p key={mapping.id} className='text-caption text-[var(--text-error)]'>
-                        {describeMapping(mapping, permissionGroupNames)}:{' '}
-                        {mapping.unassignedMemberCount} directory
-                        {mapping.unassignedMemberCount === 1 ? ' member is' : ' members are'} not
-                        assigned.
-                      </p>
-                    ))}
-                    <p className='text-caption text-[var(--text-muted)]'>
-                      A member can belong to only one permission group per workspace. Review
-                      overlapping memberships in Permission groups, then reconcile.
-                    </p>
-                    <div>
-                      <Chip onClick={onReconcile} disabled={reconciling}>
-                        {reconciling ? 'Reconciling...' : 'Reconcile now'}
-                      </Chip>
-                    </div>
-                  </div>
-                )}
-                <AddMapping
-                  organizationId={organizationId}
-                  groupId={group.id}
-                  permissionGroups={permissionGroups}
-                />
-              </div>
+        {groups.map((group) => (
+          <div key={group.id} className='flex flex-col gap-3'>
+            <SettingsResourceRow
+              title={group.displayName}
+              description={`${group.memberCount} member${group.memberCount === 1 ? '' : 's'}`}
+            />
+            <div className='flex flex-col gap-3'>
+              {group.mappings.length > 0 && (
+                <div className='flex flex-wrap gap-1.5'>
+                  {group.mappings.map((mapping) => (
+                    <ChipTag
+                      key={mapping.id}
+                      variant='gray'
+                      rightIcon={X}
+                      rightIconLabel={`Remove ${describeMapping(mapping)} mapping`}
+                      rightIconDisabled={deleteMapping.isPending}
+                      onRightIconClick={() => setPendingRemoveId(mapping.id)}
+                    >
+                      {describeMapping(mapping)}
+                    </ChipTag>
+                  ))}
+                </div>
+              )}
+              <AddMapping organizationId={organizationId} groupId={group.id} />
             </div>
-          )
-        })}
+          </div>
+        ))}
       </div>
       <ChipConfirmModal
         open={active && pendingRemove !== undefined}
@@ -314,16 +220,10 @@ export function GroupMappings({
         text={[
           'Remove the mapping to ',
           {
-            text: pendingRemove ? describeMapping(pendingRemove, permissionGroupNames) : '',
+            text: pendingRemove ? describeMapping(pendingRemove) : '',
             bold: true,
           },
-          '? ',
-          pendingRemove?.targetKind === 'permission_group'
-            ? 'Members may keep access through another permission group.'
-            : 'Members lose this access unless they also have it another way.',
-          ...(automaticMatchRemains
-            ? [' Turn off Match permission groups by name first, or it will come back.']
-            : []),
+          '? Members lose this access unless they also have it another way.',
         ]}
         confirm={{
           label: 'Remove',

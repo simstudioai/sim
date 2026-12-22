@@ -11,7 +11,7 @@ import { prefetchResourceFolders } from '@/app/workspace/[workspaceId]/lib/prefe
 import {
   FORK_AVAILABILITY_STALE_TIME,
   forkAvailabilityKeys,
-} from '@/ee/workspace-forking/hooks/use-forking-available'
+} from '@/hooks/queries/fork-availability'
 import {
   mapChat,
   MOTHERSHIP_CHAT_LIST_STALE_TIME,
@@ -126,7 +126,7 @@ export async function prefetchWorkspaceForkAvailability(
     queryKey: forkAvailabilityKeys.detail(workspaceId),
     queryFn: async () => {
       const { getWorkspaceForkAvailability } =
-        await import('@/ee/workspace-forking/application/discovery')
+        await import('@/lib/workspace-forking/application/availability')
       return getWorkspaceForkAvailability.execute({ principal, input: { workspaceId } })
     },
     staleTime: FORK_AVAILABILITY_STALE_TIME,

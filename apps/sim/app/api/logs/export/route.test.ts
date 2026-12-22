@@ -1,4 +1,5 @@
 import { workflowExecutionLogs } from '@sim/db/schema'
+import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing/mocks/database.mock'
 import {
@@ -20,6 +21,7 @@ const { mockExpandFolderIdsWithDescendants, mockMapWithConcurrency } = vi.hoiste
   mockMapWithConcurrency: vi.fn(),
 }))
 
+vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
 
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
@@ -123,6 +125,21 @@ describe('GET /api/logs/export', () => {
     clock?.mockRestore()
   })
 
+  it('audits the filters used but not the search text, which can quote run content', async () => {
+    const request = createMockRequest({
+      url: 'http://localhost:3000/api/logs/export?workspaceId=workspace-1&level=error&search=patient-name',
+    })
+    await (await GET(request)).text()
+
+    expect(auditMockFns.mockRecordAudit).toHaveBeenCalledOnce()
+    const [entry] = auditMockFns.mockRecordAudit.mock.calls[0]
+    expect(entry).toMatchObject({
+      action: 'workflow.run_logs_exported',
+      metadata: { filters: { level: 'error' }, searched: true },
+    })
+    expect(JSON.stringify(entry.metadata)).not.toContain('patient-name')
+  })
+
   it('refuses a caller with no access to the workspace instead of streaming an empty CSV', async () => {
     mockResolvePermission.mockResolvedValue(null)
 
@@ -130,7 +147,7 @@ describe('GET /api/logs/export', () => {
 
     expect(response.status).toBe(403)
     expect(response.headers.get('content-type')).not.toContain('text/csv')
-    expect(dbChainMockFns.where).not.toHaveBeenCalled()
+    expect(dbChainMockFns.from).not.toHaveBeenCalledWith(workflowExecutionLogs)
     expect(mockMaterializeExecutionDataForDisplay).not.toHaveBeenCalled()
   })
 

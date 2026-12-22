@@ -6,7 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 
-import { findWithheldBlockType } from '@/lib/workflows/persistence/block-access-guard'
+import {
+  assertNoWithheldBlockType,
+  findWithheldBlockType,
+} from '@/lib/workflows/persistence/block-access-guard'
 
 const mockGetUserPermissionConfig = permissionGroupsResolveMockFns.mockGetUserPermissionConfig
 
@@ -54,5 +57,33 @@ describe('findWithheldBlockType', () => {
         blocks: [{ type: 'loop' }, { type: 'parallel' }, { type: 'slack' }],
       })
     ).resolves.toBeNull()
+  })
+})
+
+describe('assertNoWithheldBlockType', () => {
+  beforeEach(() => {
+    mockGetUserPermissionConfig.mockResolvedValue({ allowedIntegrations: ['slack'] })
+  })
+
+  it("refuses a keyless writer the workspace's group withholds, with no one's grants", async () => {
+    await expect(
+      assertNoWithheldBlockType(
+        { workspaceId: 'workspace-1', subjectUserId: null, subjectHoldsGrants: false },
+        [{ type: 'gmail' }]
+      )
+    ).rejects.toMatchObject({ code: 'forbidden' })
+    expect(mockGetUserPermissionConfig).toHaveBeenCalledWith(null, 'workspace-1', {
+      grants: false,
+    })
+  })
+
+  it('does not judge a platform write, which names no workspace', async () => {
+    await expect(
+      assertNoWithheldBlockType(
+        { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false },
+        [{ type: 'gmail' }]
+      )
+    ).resolves.toBeUndefined()
+    expect(mockGetUserPermissionConfig).not.toHaveBeenCalled()
   })
 })

@@ -304,31 +304,6 @@ export type AddOrganizationDomainResponse = {
   }
 }
 
-/** `POST /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members` */
-export type AddPermissionGroupMemberParams = {
-  organizationId: string
-  groupId: string
-}
-
-export type AddPermissionGroupMemberQuery = Record<string, never>
-
-export type AddPermissionGroupMemberBody = {
-  userId: string
-}
-
-type AddPermissionGroupMemberResponseRef0 = {
-  id: string
-  permissionGroupId: string
-  organizationId: string
-  userId: string
-  assignedBy: string
-  assignedAt: string
-}
-
-export type AddPermissionGroupMemberResponse = {
-  data: AddPermissionGroupMemberResponseRef0
-}
-
 /** `POST /api/v2/tables/[tableId]/columns` */
 export type AddTableColumnParams = {
   tableId: string
@@ -1938,28 +1913,6 @@ export type AskOrganizationAssistantResponse = {
     chatId?: string
     conversationUrl?: string
   }
-}
-
-/** `POST /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/bulk` */
-export type BulkAddPermissionGroupMembersParams = {
-  organizationId: string
-  groupId: string
-}
-
-export type BulkAddPermissionGroupMembersQuery = Record<string, never>
-
-export type BulkAddPermissionGroupMembersBody = {
-  userIds?: Array<string>
-  addAllOrganizationMembers?: boolean
-}
-
-type BulkAddPermissionGroupMembersResponseRef0 = {
-  added: number
-  skipped: number
-}
-
-export type BulkAddPermissionGroupMembersResponse = {
-  data: BulkAddPermissionGroupMembersResponseRef0
 }
 
 /** `POST /api/v2/files/bulk-delete` */
@@ -4351,6 +4304,7 @@ export type CreateOrganizationInvitationQuery = Record<string, never>
 export type CreateOrganizationInvitationBody = {
   email: string
   role?: 'member' | 'admin'
+  seatClass?: 'platform' | 'search'
 }
 
 type CreateOrganizationInvitationResponseRef0 = {
@@ -4358,6 +4312,7 @@ type CreateOrganizationInvitationResponseRef0 = {
   organizationId: string
   email: string
   role: 'member' | 'admin'
+  seatClass: 'platform' | 'search'
   kind: 'organization' | 'workspace'
   membershipIntent: 'internal' | 'external'
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired'
@@ -4644,7 +4599,6 @@ type CreatePermissionGroupResponseRef0 = {
     disableBrowserSavedLogins: boolean
   }
   isDefault: boolean
-  membershipMode: string
   workspaceIds: Array<string>
   createdBy: string
   createdAt: string
@@ -8017,14 +7971,19 @@ export type GetAuditLogQuery = {
 type GetAuditLogResponseRef0 = {
   id: string
   workspaceId: string | null
+  actorId: string | null
   actorName: string | null
   actorEmail: string | null
   action: string
+  outcome: 'success' | 'failure' | 'denied'
   resourceType: string
   resourceId: string | null
   resourceName: string | null
   description: string | null
   metadata: unknown
+  ipAddress: string | null
+  userAgent: string | null
+  surface: string | null
   createdAt: string
 }
 
@@ -9139,6 +9098,7 @@ type GetOrganizationInvitationResponseRef0 = {
   organizationId: string
   email: string
   role: 'member' | 'admin'
+  seatClass: 'platform' | 'search'
   kind: 'organization' | 'workspace'
   membershipIntent: 'internal' | 'external'
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired'
@@ -9170,6 +9130,41 @@ type GetOrganizationMemberUsageLimitResponseRef0 = {
 
 export type GetOrganizationMemberUsageLimitResponse = {
   data: GetOrganizationMemberUsageLimitResponseRef0
+}
+
+/** `GET /api/v2/organizations/[organizationId]/usage/search-requests` */
+export type GetOrganizationSearchRequestsParams = {
+  organizationId: string
+}
+
+export type GetOrganizationSearchRequestsQuery = {
+  preset?: 'current-period' | 'previous-period' | '7d' | '30d' | 'custom'
+  startDate?: string
+  endDate?: string
+  timezone?: string
+  groupBy?: 'member' | 'type' | 'surface' | 'outcome'
+  limit?: number
+}
+
+type GetOrganizationSearchRequestsResponseRef0 = {
+  groupBy: 'member' | 'type' | 'surface' | 'outcome'
+  window: {
+    start: string
+    end: string
+  }
+  rows: Array<{
+    id: string | null
+    label: string
+    requests: number
+    succeeded: number
+    pending: number
+    cost: string
+  }>
+  truncated: boolean
+}
+
+export type GetOrganizationSearchRequestsResponse = {
+  data: GetOrganizationSearchRequestsResponseRef0
 }
 
 /** `GET /api/v2/organizations/[organizationId]/usage/breakdown` */
@@ -9407,7 +9402,6 @@ type GetPermissionGroupResponseRef0 = {
     disableBrowserSavedLogins: boolean
   }
   isDefault: boolean
-  membershipMode: string
   workspaceIds: Array<string>
   createdBy: string
   createdAt: string
@@ -9603,7 +9597,7 @@ type GetRetiredWorkspaceReportResponseRef0 = {
   name: string
   memberUserId: string | null
   retiredAt: string
-  deletesAt: string
+  deletesAt: string | null
   deletedAt: string | null
   counts: {
     workflow: {
@@ -10743,6 +10737,7 @@ export type GetSsoProviderResponse = {
     oidcConfig: string | null
     samlConfig: string | null
     jitProvisioningEnabled: boolean
+    jitSeatClass: 'platform' | 'search'
     domainVerified: boolean
     isPrimary: boolean
   }
@@ -12619,14 +12614,19 @@ export type ListAuditLogsQuery = {
 type ListAuditLogsResponseRef0 = {
   id: string
   workspaceId: string | null
+  actorId: string | null
   actorName: string | null
   actorEmail: string | null
   action: string
+  outcome: 'success' | 'failure' | 'denied'
   resourceType: string
   resourceId: string | null
   resourceName: string | null
   description: string | null
   metadata: unknown
+  ipAddress: string | null
+  userAgent: string | null
+  surface: string | null
   createdAt: string
 }
 
@@ -14051,6 +14051,7 @@ type ListOrganizationInvitationsResponseRef0 = {
   organizationId: string
   email: string
   role: 'member' | 'admin'
+  seatClass: 'platform' | 'search'
   kind: 'organization' | 'workspace'
   membershipIntent: 'internal' | 'external'
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired'
@@ -14107,6 +14108,7 @@ type ListOrganizationMembersResponseRef0 = {
   name: string
   email: string
   role: 'owner' | 'admin' | 'member'
+  seatClass: 'platform' | 'search'
   joinedAt: string
 }
 
@@ -14364,33 +14366,6 @@ export type ListPausedRunsResponse = {
   nextCursor: string | null
 }
 
-/** `GET /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members` */
-export type ListPermissionGroupMembersParams = {
-  organizationId: string
-  groupId: string
-}
-
-export type ListPermissionGroupMembersQuery = {
-  sortBy?: 'assignedAt' | 'userId'
-  sortOrder?: 'asc' | 'desc'
-  limit?: number
-  cursor?: string
-}
-
-type ListPermissionGroupMembersResponseRef0 = {
-  id: string
-  userId: string
-  assignedAt: string
-  userName: string | null
-  userEmail: string | null
-  userImage: string | null
-}
-
-export type ListPermissionGroupMembersResponse = {
-  data: Array<ListPermissionGroupMembersResponseRef0>
-  nextCursor: string | null
-}
-
 /** `GET /api/v2/organizations/[organizationId]/permission-groups` */
 export type ListPermissionGroupsParams = {
   organizationId: string
@@ -14492,7 +14467,6 @@ type ListPermissionGroupsResponseRef0 = {
     disableBrowserSavedLogins: boolean
   }
   isDefault: boolean
-  membershipMode: string
   workspaceIds: Array<string>
   createdBy: string
   createdAt: string
@@ -15100,6 +15074,7 @@ export type ListSsoProvidersResponse = {
     oidcConfig: string | null
     samlConfig: string | null
     jitProvisioningEnabled: boolean
+    jitSeatClass: 'platform' | 'search'
     domainVerified: boolean
     isPrimary: boolean
   }>
@@ -17185,11 +17160,17 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
     id: string
     name: string
     change?: 'created' | 'items_added'
+    items?: Array<string>
   } | null
   grantPlaces: {
     appliesEverywhere: boolean
     workspaceIds: Array<string>
   } | null
+  grantItems: Array<{
+    key: string
+    label: string
+    includedForKey: string | null
+  }> | null
   alreadyAvailable: boolean
 }
 
@@ -18824,6 +18805,7 @@ type ReadMeetingTranscriptResponseRef0 = {
   kind: 'speech' | 'gap'
   source: 'owner_microphone' | 'others'
   speakerLabel: string | null
+  speakerName: string | null
   text: string
   startMs: number
   endMs: number
@@ -19093,24 +19075,6 @@ type RemoveOrganizationMemberResponseRef0 = {
 
 export type RemoveOrganizationMemberResponse = {
   data: RemoveOrganizationMemberResponseRef0
-}
-
-/** `DELETE /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/[userId]` */
-export type RemovePermissionGroupMemberParams = {
-  organizationId: string
-  groupId: string
-  userId: string
-}
-
-export type RemovePermissionGroupMemberQuery = Record<string, never>
-
-type RemovePermissionGroupMemberResponseRef0 = {
-  userId: string
-  deleted: true
-}
-
-export type RemovePermissionGroupMemberResponse = {
-  data: RemovePermissionGroupMemberResponseRef0
 }
 
 /** `DELETE /api/v2/workspaces/[workspaceId]/members/[userId]` */
@@ -19519,6 +19483,7 @@ type ResendOrganizationInvitationResponseRef0 = {
   organizationId: string
   email: string
   role: 'member' | 'admin'
+  seatClass: 'platform' | 'search'
   kind: 'organization' | 'workspace'
   membershipIntent: 'internal' | 'external'
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired'
@@ -20379,6 +20344,7 @@ export type SaveSsoProviderBody =
       issuer: string
       domain: string
       jitProvisioningEnabled?: boolean
+      jitSeatClass?: 'platform' | 'search'
       mapping?: {
         id?: string
         email?: string
@@ -20401,6 +20367,7 @@ export type SaveSsoProviderBody =
       issuer: string
       domain: string
       jitProvisioningEnabled?: boolean
+      jitSeatClass?: 'platform' | 'search'
       mapping?: {
         id?: string
         email?: string
@@ -21719,7 +21686,8 @@ export type UpdateOrganizationMemberParams = {
 export type UpdateOrganizationMemberQuery = Record<string, never>
 
 export type UpdateOrganizationMemberBody = {
-  role: 'member' | 'admin'
+  role?: 'member' | 'admin'
+  seatClass?: 'platform' | 'search'
 }
 
 type UpdateOrganizationMemberResponseRef0 = {
@@ -21727,6 +21695,7 @@ type UpdateOrganizationMemberResponseRef0 = {
   name: string
   email: string
   role: 'owner' | 'admin' | 'member'
+  seatClass: 'platform' | 'search'
   joinedAt: string
 }
 
@@ -21998,7 +21967,6 @@ type UpdatePermissionGroupResponseRef0 = {
     disableBrowserSavedLogins: boolean
   }
   isDefault: boolean
-  membershipMode: string
   workspaceIds: Array<string>
   createdBy: string
   createdAt: string
@@ -23337,21 +23305,6 @@ export const V2_OPERATIONS = {
       },
     },
   },
-  addPermissionGroupMember: {
-    method: 'POST',
-    path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members',
-    pathParams: ['organizationId', 'groupId'] as const,
-    pathParamDocs: {
-      organizationId: 'Organization that owns the permission groups.',
-      groupId: 'Permission group identifier.',
-    },
-    responseMode: 'json',
-    summary: 'Add permission group member',
-    workspaceKeyUnsupported: true,
-    body: {
-      userId: { kind: 'string', required: true, describe: 'Existing organization member to add.' },
-    },
-  },
   addTableColumn: {
     method: 'POST',
     path: '/api/v2/tables/[tableId]/columns',
@@ -23635,30 +23588,6 @@ export const V2_OPERATIONS = {
         default: false,
         describe:
           'Show the conversation in the caller’s Assistant chat list. Off, it is stored only so its `chatId` can continue it. On a follow-up, true adds it to the list, and false never removes it.',
-      },
-    },
-  },
-  bulkAddPermissionGroupMembers: {
-    method: 'POST',
-    path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/bulk',
-    pathParams: ['organizationId', 'groupId'] as const,
-    pathParamDocs: {
-      organizationId: 'Organization that owns the permission groups.',
-      groupId: 'Permission group identifier.',
-    },
-    responseMode: 'json',
-    summary: 'Bulk add permission group members',
-    workspaceKeyUnsupported: true,
-    body: {
-      userIds: {
-        kind: 'array',
-        describe:
-          'Organization member identifiers. Existing group members are skipped; users outside the organization are ignored.',
-      },
-      addAllOrganizationMembers: {
-        kind: 'boolean',
-        describe:
-          'Add every current organization member; either all are added or none are. Cannot be combined with userIds.',
       },
     },
   },
@@ -24779,6 +24708,13 @@ export const V2_OPERATIONS = {
         describe:
           'Organization role to offer. Defaults to member; grants no workspace-specific permissions.',
       },
+      seatClass: {
+        kind: 'enum',
+        values: ['platform', 'search'] as const,
+        default: 'platform',
+        describe:
+          'What the invitee joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Admins must be `platform`.',
+      },
     },
   },
   createOrganizationWebhook: {
@@ -24855,12 +24791,12 @@ export const V2_OPERATIONS = {
       isDefault: {
         kind: 'boolean',
         describe:
-          'Whether the group is the organization default. Only one group can be the default.',
+          'Whether the group is the organization default, which governs every workspace no other group lists. Making a group the default turns the previous default into an ordinary group with no workspaces.',
       },
       workspaceIds: {
         kind: 'array',
         describe:
-          'Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group. With an empty list the group restricts no one and only gives its members `allowSearchApi`.',
+          'Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group. With an empty list the group restricts no one.',
       },
     },
   },
@@ -26981,6 +26917,50 @@ export const V2_OPERATIONS = {
     summary: 'Get organization member credit limit',
     workspaceKeyUnsupported: true,
   },
+  getOrganizationSearchRequests: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/usage/search-requests',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Get organization Search requests',
+    workspaceKeyUnsupported: true,
+    query: {
+      preset: {
+        kind: 'enum',
+        values: ['current-period', 'previous-period', '7d', '30d', 'custom'] as const,
+        default: '30d',
+        describe:
+          'Reporting window. Custom requires startDate and endDate and is capped at 92 days; other presets reject those bounds. Resolved billing windows are capped at 366 days.',
+      },
+      startDate: {
+        kind: 'string',
+        describe: 'First calendar date included, in the selected timezone. Requires preset=custom.',
+      },
+      endDate: {
+        kind: 'string',
+        describe: 'Last calendar date included, in the selected timezone. Requires preset=custom.',
+      },
+      timezone: {
+        kind: 'string',
+        default: 'UTC',
+        describe: 'IANA timezone for calendar boundaries; defaults to UTC.',
+      },
+      groupBy: {
+        kind: 'enum',
+        values: ['member', 'type', 'surface', 'outcome'] as const,
+        default: 'member',
+        describe: 'What to count requests by: the person, request type, surface, or outcome.',
+      },
+      limit: {
+        kind: 'integer',
+        default: 50,
+        maximum: 100,
+        describe:
+          'Maximum groups to return, those with the most requests first. Must be a whole number from 1 to 100. Defaults to 50.',
+      },
+    },
+  },
   getOrganizationUsageBreakdown: {
     method: 'GET',
     path: '/api/v2/organizations/[organizationId]/usage/breakdown',
@@ -27994,7 +27974,8 @@ export const V2_OPERATIONS = {
       },
       includeDeparted: {
         kind: 'boolean',
-        describe: 'Include actions by users who have left the organization.',
+        describe:
+          'Include actions by people who are not current members of the organization, such as former members, external workspace members, and Sim staff.',
       },
       limit: {
         kind: 'integer',
@@ -29649,44 +29630,6 @@ export const V2_OPERATIONS = {
         values: ['asc', 'desc'] as const,
         default: 'desc',
         describe: 'Sort direction.',
-      },
-    },
-  },
-  listPermissionGroupMembers: {
-    method: 'GET',
-    path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members',
-    pathParams: ['organizationId', 'groupId'] as const,
-    pathParamDocs: {
-      organizationId: 'Organization that owns the permission groups.',
-      groupId: 'Permission group identifier.',
-    },
-    responseMode: 'json',
-    summary: 'List permission group members',
-    workspaceKeyUnsupported: true,
-    query: {
-      sortBy: {
-        kind: 'enum',
-        values: ['assignedAt', 'userId'] as const,
-        default: 'assignedAt',
-        describe: 'Field used to sort the result.',
-      },
-      sortOrder: {
-        kind: 'enum',
-        values: ['asc', 'desc'] as const,
-        default: 'asc',
-        describe: 'Sort direction.',
-      },
-      limit: {
-        kind: 'integer',
-        default: 50,
-        maximum: 100,
-        describe:
-          'Maximum group members to return per page. Must be a whole number from 1 to 100. Defaults to 50.',
-      },
-      cursor: {
-        kind: 'string',
-        describe:
-          'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
       },
     },
   },
@@ -31763,19 +31706,6 @@ export const V2_OPERATIONS = {
     summary: 'Remove organization member',
     workspaceKeyUnsupported: true,
   },
-  removePermissionGroupMember: {
-    method: 'DELETE',
-    path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/[userId]',
-    pathParams: ['organizationId', 'groupId', 'userId'] as const,
-    pathParamDocs: {
-      organizationId: 'Organization that owns the permission groups.',
-      groupId: 'Permission group identifier.',
-      userId: 'User identifier of the member to remove.',
-    },
-    responseMode: 'json',
-    summary: 'Remove permission group member',
-    workspaceKeyUnsupported: true,
-  },
   removeWorkspaceMember: {
     method: 'DELETE',
     path: '/api/v2/workspaces/[workspaceId]/members/[userId]',
@@ -32001,7 +31931,7 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['grant', 'policy'] as const,
         describe:
-          'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply.',
+          'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply.',
       },
       endsAt: {
         kind: 'string',
@@ -32052,7 +31982,7 @@ export const V2_OPERATIONS = {
             kind: 'enum',
             values: ['grant', 'policy'] as const,
             describe:
-              'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.',
+              'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.',
           },
           endsAt: {
             kind: 'string',
@@ -32427,6 +32357,12 @@ export const V2_OPERATIONS = {
         describe:
           'Allow SSO sign-in to provision organization membership, subject to eligibility and available seats.',
       },
+      jitSeatClass: {
+        kind: 'enum',
+        values: ['platform', 'search'] as const,
+        describe:
+          'What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.',
+      },
       mapping: {
         kind: 'object',
         default: { id: 'sub', email: 'email', name: 'name', image: 'picture' },
@@ -32550,6 +32486,12 @@ export const V2_OPERATIONS = {
             describe:
               'Allow SSO sign-in to provision organization membership, subject to eligibility and available seats.',
           },
+          jitSeatClass: {
+            kind: 'enum',
+            values: ['platform', 'search'] as const,
+            describe:
+              'What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.',
+          },
           mapping: {
             kind: 'object',
             default: { id: 'sub', email: 'email', name: 'name', image: 'picture' },
@@ -32619,6 +32561,12 @@ export const V2_OPERATIONS = {
             default: true,
             describe:
               'Allow SSO sign-in to provision organization membership, subject to eligibility and available seats.',
+          },
+          jitSeatClass: {
+            kind: 'enum',
+            values: ['platform', 'search'] as const,
+            describe:
+              'What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`.',
           },
           mapping: {
             kind: 'object',
@@ -33616,9 +33564,14 @@ export const V2_OPERATIONS = {
     body: {
       role: {
         kind: 'enum',
-        required: true,
         values: ['member', 'admin'] as const,
         describe: 'New organization role. Ownership transfers use a separate operation.',
+      },
+      seatClass: {
+        kind: 'enum',
+        values: ['platform', 'search'] as const,
+        describe:
+          "New seat class. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Switching to `search` ends the member's workspace access and hands what they own there to the organization owner; switching to `platform` returns `409` when no seat is available. Admins must be `platform`.",
       },
     },
   },
@@ -33700,12 +33653,12 @@ export const V2_OPERATIONS = {
       isDefault: {
         kind: 'boolean',
         describe:
-          'Whether the group is the organization default. Only one group can be the default.',
+          'Whether the group is the organization default, which governs every workspace no other group lists. Making a group the default turns the previous default into an ordinary group with no workspaces.',
       },
       workspaceIds: {
         kind: 'array',
         describe:
-          'Workspace identifiers for a non-default group. Required on creation. With an empty list the group restricts no one.',
+          'Replaces every workspace the non-default group lists: send each one to keep. A workspace another non-default group lists is refused with a 409 naming that group. With an empty list the group restricts no one.',
       },
     },
   },

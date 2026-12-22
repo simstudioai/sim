@@ -9,7 +9,7 @@ import type {
   NativeSearchQuery,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { nativeDateBounds } from '@/lib/sim-search/live/dates'
+import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
 
 const logger = createLogger('KnowledgeSearchDiagnostics', { logLevel: 'INFO' })
 const PROGRESS_INTERVAL_MS = 5000
@@ -348,6 +348,7 @@ const ERROR_CODES = new Set([
   'ROUTE_BLOCKED',
   'UNSUPPORTED_TRANSPORT',
   'GATEWAY_UNAVAILABLE',
+  'GATEWAY_CERTIFICATE_INVALID',
 ])
 
 interface ProviderMetadata {

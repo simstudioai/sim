@@ -148,6 +148,7 @@ import {
   VfsPathError,
 } from '@/lib/vfs/path'
 import type { FileBrowserSize, FileBrowserType } from '@/lib/workspace-files/browser'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { lockFileDirectories } from '@/lib/workspace-files/locks'
 import {
   OWNED_FILE_CONTEXTS,
@@ -3005,7 +3006,7 @@ export async function getWorkspaceFileVersionsByKey(
  */
 export async function fetchServableWorkspaceFileBuffer(
   fileRecord: WorkspaceFileRecord,
-  options: { maxBytes: number; signal?: AbortSignal; requestId?: string }
+  options: { maxBytes: number; signal?: AbortSignal; requestId?: string; reader: FileReader }
 ): Promise<ServableFile> {
   const { downloadServableFileFromStorage } = await import('@/lib/uploads/utils/file.server')
 

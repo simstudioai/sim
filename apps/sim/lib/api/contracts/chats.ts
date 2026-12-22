@@ -156,6 +156,23 @@ const deployedChatConfigSchema = z.object({
 })
 export type DeployedChatConfig = z.output<typeof deployedChatConfigSchema>
 
+/**
+ * A deployed chat's 401 body for a signed-in visitor on the allow-list whose email is unverified:
+ * the address, and how this deployment can verify it.
+ */
+export const chatVerifiedEmailRequiredSchema = z.object({
+  error: z.literal('auth_required_verified_email'),
+  code: z.string(),
+  emailVerification: z.object({
+    email: z.string(),
+    route: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('code') }),
+      z.object({ kind: z.literal('sign_in'), providers: z.string() }),
+    ]),
+  }),
+})
+export type ChatVerifiedEmailRequired = z.output<typeof chatVerifiedEmailRequiredSchema>
+
 export const deployedChatAuthBodySchema = z.object({
   password: z.string().max(MAX_CHAT_PASSWORD_CHARS, 'Password is too long').optional(),
   email: z.string().email('Invalid email format').optional().or(z.literal('')),

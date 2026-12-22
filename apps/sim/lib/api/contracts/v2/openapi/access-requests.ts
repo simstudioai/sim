@@ -1,3 +1,4 @@
+import { accessRequestOperations } from '@/lib/access-requests/application/operations'
 import {
   v2CancelOrganizationAccessRequestContract,
   v2CancelWorkspaceAccessRequestContract,
@@ -20,7 +21,6 @@ import {
   WORKSPACE_API_KEY_DENIED,
 } from '@/lib/api/contracts/v2/openapi/shared'
 import { defineOpenApiRoute } from '@/lib/api/openapi/types'
-import { accessRequestOperations } from '@/ee/access-requests/lib/application/operations'
 
 const requestExample = {
   id: 'request-123',
@@ -463,7 +463,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.preview,
       operationId: 'previewOrganizationAccessRequest',
       summary: 'Preview organization access request',
-      description: `Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review \`canApply\`, \`changes\`, \`impact\`, and \`fingerprint\` before resolving. A permission request is applied one of two ways, chosen with \`outcome\`: \`grant\` gives only the requester the item through their personal access grant and changes no group; \`policy\` changes the entire governing group, not only the requester. The fingerprint covers the choice. \`outcome\` defaults to \`policy\`. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; \`workspaceBudget\` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review \`canApply\`, \`changes\`, \`impact\`, and \`fingerprint\` before resolving. A permission request is applied one of two ways, chosen with \`outcome\`: \`grant\` gives only the requester the item and each prerequisite it needs, listed in \`grantItems\`, through their personal access grant and changes no group; \`policy\` changes the entire governing group, not only the requester. The fingerprint covers the choice. \`outcome\` defaults to \`policy\`. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; \`workspaceBudget\` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -512,6 +512,7 @@ export const accessRequestOpenApiRoutes = [
               outcome: 'policy',
               grant: null,
               grantPlaces: null,
+              grantItems: null,
               alreadyAvailable: false,
             },
           },

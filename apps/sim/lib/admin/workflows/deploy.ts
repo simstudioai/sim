@@ -33,6 +33,7 @@ export const deployAdminWorkflow = defineAdminUseCase(
       userId: await requireWorkflowOwner(workflowId),
       requestId: generateRequestId(),
       actorId: ADMIN_API_ACTOR_ID,
+      auditActor: { actorId: ADMIN_API_ACTOR_ID },
       admitDraft: admitAnyGraph,
     })
 
@@ -67,7 +68,7 @@ export const undeployAdminWorkflow = defineAdminUseCase(
       workflowId,
       userId: await requireWorkflowOwner(workflowId),
       requestId: generateRequestId(),
-      actorId: ADMIN_API_ACTOR_ID,
+      auditActor: { actorId: ADMIN_API_ACTOR_ID },
     })
     if (!result.success) {
       throw new AdminOperationFailedError(result.error || 'Failed to undeploy workflow')
@@ -86,6 +87,7 @@ export const activateAdminWorkflowVersion = defineAdminUseCase(
       userId: await requireWorkflowOwner(workflowId),
       requestId: generateRequestId(),
       actorId: ADMIN_API_ACTOR_ID,
+      auditActor: { actorId: ADMIN_API_ACTOR_ID },
       admitVersion: admitAnyGraph,
     })
 

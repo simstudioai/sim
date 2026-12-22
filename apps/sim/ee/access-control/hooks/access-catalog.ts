@@ -1,13 +1,14 @@
 'use client'
 
 import { useMemo } from 'react'
+import { createAccessRequestCatalog } from '@/lib/access-requests/targets'
 import type { ShareAuthType } from '@/lib/api/contracts/public-shares'
 import { isAccessControlAllowlistRow } from '@/lib/permission-groups/block-access'
 import { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import { getAllBlocks } from '@/blocks'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
+import { getBlockDisplay } from '@/blocks/display'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
-import { createAccessRequestCatalog } from '@/ee/access-requests/lib/targets'
 import { useBlacklistedProviders } from '@/hooks/queries/allowed-providers'
 import { getStaticProviderModels, PROVIDER_DEFINITIONS } from '@/providers/models'
 import { getAllProviderIds } from '@/providers/utils'
@@ -85,8 +86,17 @@ export function useAccessItemCatalog() {
    * registry projection's effective flag off the clone (the single source of
    * truth — never re-derive visibility here). Revealed viewers see preview
    * blocks (with their " (Preview)" suffix) and can toggle them explicitly.
+   *
+   * A block its own config hides from the toolbar (a live integration such as
+   * Instagram) is not gated for the viewer, so the admin still sees its row.
    */
-  const visibleBlocks = useMemo(() => allBlocks.filter((b) => !b.hideFromToolbar), [allBlocks])
+  const visibleBlocks = useMemo(
+    () =>
+      allBlocks.filter(
+        (b) => !b.hideFromToolbar || getBlockDisplay(b.type)?.hideFromToolbar === true
+      ),
+    [allBlocks]
+  )
 
   const allProviderIds = useMemo(() => {
     if (!blacklistedProviders.isSuccess) return []

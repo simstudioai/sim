@@ -2,7 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import {
   requirePrincipalSubjectUserId,
   resolvePrincipalAttribution,
-  toPrincipalActor,
+  resolvePrincipalAuditAttribution,
 } from '@sim/auth/principal'
 import {
   ChatIdentifierInUseError,
@@ -15,13 +15,13 @@ import {
 } from '@/lib/chat-deployments/queries'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { validateChatDeployAuth } from '@/lib/permission-groups/permission-check'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { withDeployAdmission } from '@/lib/workflows/application/deployments'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { resolvePrincipalWorkflowContext } from '@/lib/workflows/application/principal-scope'
 import { performChatDeploy } from '@/lib/workflows/orchestration'
 import { formatInternalOutputSelector } from '@/lib/workflows/streaming/output-selector'
-import { validateChatDeployAuth } from '@/ee/access-control/utils/permission-check'
 
 type ChatAuthType = 'public' | 'password' | 'email' | 'sso'
 type ChatOutputConfig = { workflowId?: string; blockId: string; path: string }
@@ -159,7 +159,7 @@ export const deployWorkflowChat = defineAuthorizedWorkflowUseCase({
         workflowId: context.workflowId,
         userId: attribution.attributedUserId,
         actorId: attribution.attributedUserId,
-        actor: toPrincipalActor(principal),
+        auditActor: resolvePrincipalAuditAttribution(principal),
         identifier,
         title,
         description,

@@ -142,7 +142,7 @@ NetworkPolicy is enforced by your CNI plugin; where it is not, the policies are 
 
 Leave `sandbox.kubernetes.images.*` empty to use the images your Sim version names. `global.imageRegistry` applies to them as to the app images, and the chart passes it to the app as `SANDBOX_K8S_IMAGE_REGISTRY`, which pulls the release's images from `<registry>/simstudioai/<image>:<tag>` instead of `ghcr.io`. Set a `tag` or `digest` to pin an image; its own `registry` and `repository` then apply.
 
-The agent, Function, and Pi images are public on GHCR. The exact tags your version runs are in `apps/sim/lib/execution/remote-sandbox/kubernetes/images.generated.json` at its release tag (`v0.9.73` is the first release that has them) and in the `images.yaml` packaged in each published chart. For an air-gapped install, mirror them under the same path, as in [Air-gapped installs](/platform/self-hosting/kubernetes#air-gapped-installs), and again on every upgrade.
+The agent, Function, and Pi images are public on GHCR. The exact tags your version runs are in `apps/sim/lib/execution/remote-sandbox/kubernetes/images.generated.json` at its release tag and in the `images.yaml` packaged in each published chart. For an air-gapped install, mirror them under the same path, as in [Air-gapped installs](/platform/self-hosting/kubernetes#air-gapped-installs), and again on every upgrade.
 
 Each image is signed with Sigstore keyless signing and carries a build-provenance attestation (and an SBOM per architecture) from a `staging` or `main` run of the `sandbox` workflow. Verify one before you mirror or run it:
 
@@ -171,7 +171,7 @@ A kind with no image fails closed with a configuration error. The Chat code-tool
 
 ## Capacity and cost
 
-Each sandbox gets the limits in `sandbox.kubernetes.resources` (1 CPU, 2 GiB memory, and 4 GiB ephemeral storage by default), and requests at half of each. The same values are the sandbox namespace's LimitRange maximum.
+Each sandbox gets the limits in `sandbox.kubernetes.resources` (1 CPU, 2 GiB memory, and 4 GiB ephemeral storage by default), and requests at half of each. The same values are the sandbox namespace's LimitRange maximum, so with the LimitRange on (`limitRange.enabled`, the default) the chart refuses a `resources.memory` below 320Mi, the agent init container's limit.
 
 The ResourceQuota caps concurrent sandboxes at `quota.pods` (20 by default) and their total limits at `quota.cpu`, `quota.memory`, and `quota.ephemeralStorage`, counting each sandbox's limits plus its RuntimeClass `overhead` (VM runtimes have one). Left empty, each total is `quota.pods` × (the matching `resources` value + overhead). The chart knows the overhead only for a RuntimeClass it creates (`runtimeClass.overhead.podFixed`); for one your platform provides, check `kubectl get runtimeclass <name> -o jsonpath='{.overhead.podFixed}'` and, if it shows one, set the three totals explicitly, or the quota admits fewer sandboxes than `quota.pods`. The chart refuses an explicit quota below that floor. Session sandboxes hold their share until they expire, and a sandbox started past the quota fails at once with "Sandbox limit reached". Size the quota and the sandbox nodes together: nodes that cannot fit the quota leave sandboxes pending until their start times out.
 

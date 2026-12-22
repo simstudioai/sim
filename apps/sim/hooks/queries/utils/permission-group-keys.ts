@@ -1,4 +1,3 @@
-export const PERMISSION_GROUP_MEMBERS_STALE_TIME = 30 * 1000
 export const PERMISSION_GROUPS_STALE_TIME = 60 * 1000
 
 export const permissionGroupKeys = {
@@ -6,13 +5,6 @@ export const permissionGroupKeys = {
   lists: () => [...permissionGroupKeys.all, 'list'] as const,
   list: (organizationId?: string) =>
     [...permissionGroupKeys.lists(), organizationId ?? ''] as const,
-  details: () => [...permissionGroupKeys.all, 'detail'] as const,
-  detail: (organizationId?: string, id?: string) =>
-    [...permissionGroupKeys.details(), organizationId ?? '', id ?? ''] as const,
-  members: (organizationId?: string, id?: string) =>
-    [...permissionGroupKeys.detail(organizationId, id), 'members'] as const,
-  memberList: (organizationId: string, id: string, search: string) =>
-    [...permissionGroupKeys.members(organizationId, id), search] as const,
   userConfigs: () => [...permissionGroupKeys.all, 'userConfig'] as const,
   userConfig: (workspaceId?: string) =>
     [...permissionGroupKeys.userConfigs(), workspaceId ?? ''] as const,

@@ -3,10 +3,6 @@ import type { CliContract, ColumnSpec, CommandVariantSpec } from './types'
 const ORGANIZATION_FLAG = {
   organizationId: { name: 'organization', describe: 'Organization identifier' },
 } as const
-const PERMISSION_GROUP_MEMBER_FLAGS = {
-  ...ORGANIZATION_FLAG,
-  groupId: { name: 'group', describe: 'Permission group identifier' },
-} as const
 
 const ACCESS_GRANT_FLAGS = {
   ...ORGANIZATION_FLAG,
@@ -1494,6 +1490,10 @@ blocks you add from it.`,
     command: 'organizations usage breakdown',
     pathFlags: ORGANIZATION_FLAG,
   },
+  getOrganizationSearchRequests: {
+    command: 'organizations usage search-requests',
+    pathFlags: ORGANIZATION_FLAG,
+  },
   listOrganizationUsageEvents: {
     command: 'organizations usage events',
     pathFlags: ORGANIZATION_FLAG,
@@ -1842,43 +1842,7 @@ blocks you add from it.`,
   deletePermissionGroup: {
     command: 'permission-groups delete',
     pathFlags: ORGANIZATION_FLAG,
-    confirm: 'This permanently deletes the permission group and its member assignments.',
-  },
-  listPermissionGroupMembers: {
-    command: 'permission-groups members list',
-    pathFlags: PERMISSION_GROUP_MEMBER_FLAGS,
-    columns: [
-      { header: 'user', path: 'userId' },
-      { header: 'name', path: 'userName' },
-      { header: 'email', path: 'userEmail' },
-    ],
-  },
-  addPermissionGroupMember: {
-    command: 'permission-groups members add',
-    pathFlags: PERMISSION_GROUP_MEMBER_FLAGS,
-    flags: { userId: { name: 'user' } },
-  },
-  removePermissionGroupMember: {
-    command: 'permission-groups members remove',
-    pathFlags: PERMISSION_GROUP_MEMBER_FLAGS,
-    confirm:
-      'This removes the member assignment and changes which permission groups apply to the user.',
-  },
-  bulkAddPermissionGroupMembers: {
-    command: 'permission-groups members batch-add',
-    pathFlags: PERMISSION_GROUP_MEMBER_FLAGS,
-    flags: {
-      userIds: {
-        name: 'user',
-        list: true,
-        describe: 'User IDs to add; cannot be combined with --all-members',
-      },
-      addAllOrganizationMembers: {
-        name: 'all-members',
-        boolean: true,
-        describe: 'Add every current organization member; cannot be combined with --user',
-      },
-    },
+    confirm: 'This permanently deletes the permission group.',
   },
   listCustomTools: {
     columns: [

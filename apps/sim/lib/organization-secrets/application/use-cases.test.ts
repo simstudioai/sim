@@ -75,7 +75,7 @@ describe('Generic Secrets authorization', () => {
       queueTableRows(member, [{ role }])
       await saveOrganizationSecrets.execute({ principal, input: { ...input, remove: [] } })
       expect(mocks.save).toHaveBeenCalledWith(
-        { organizationId: 'org', userId: 'actor', role },
+        { organizationId: 'org', userId: 'actor', role, grants: true },
         { id: 'source', mode: 'organization' },
         { upsert: { TOKEN: 'new-secret' }, remove: [] }
       )
@@ -196,7 +196,7 @@ describe('Generic Secrets authorization', () => {
       input: { organizationId: 'org', names: ['TOKEN', 'TOKEN'] },
     })
     expect(mocks.mount).toHaveBeenCalledWith(
-      { organizationId: 'org', userId: 'actor', role: 'member' },
+      { organizationId: 'org', userId: 'actor', role: 'member', grants: true },
       ['TOKEN']
     )
     queueTableRows(member, [])

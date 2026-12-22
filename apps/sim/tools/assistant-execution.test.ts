@@ -37,7 +37,7 @@ vi.mock('@/lib/internal/tool-operations/registry.server', () => ({
   getInternalToolOperationHandler: vi.fn(async () => operation),
 }))
 vi.mock('@/lib/internal/function/execute', () => ({ executeFunctionTool: vi.fn() }))
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 import { executeTool } from '@/tools'
 import { getToolMetadata as getToolMetadataExport } from '@/tools/metadata'

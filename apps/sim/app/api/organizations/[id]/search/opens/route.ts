@@ -8,7 +8,7 @@ import {
 import {
   recordSearchOpen,
   searchActivityOperations,
-} from '@/lib/knowledge/application/search-activity'
+} from '@/ee/sim-search/application/search-activity'
 
 export const POST = defineInternalJsonRoute({
   contract: recordSearchOpenContract,

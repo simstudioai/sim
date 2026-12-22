@@ -78,6 +78,7 @@ const SYSTEM_MANAGED_FIELDS = new Set([
   'secretToken',
   'historyId',
   'partialRecord',
+  'handledEmails',
   'lastCheckedTimestamp',
   'lastSeenGuids',
   'etag',
@@ -98,6 +99,10 @@ const SYSTEM_MANAGED_FIELDS = new Set([
   // returned once when the webhook is created.
   'externalWebhookCursor',
   'macSecret',
+  // Issued by createSubscription and kept out of webhook reads, so an editor's draft never carries
+  // them back: RevenueCat's authorization header secret and every Grain hook id.
+  'authHeaderSecret',
+  'externalIds',
 ])
 
 /**

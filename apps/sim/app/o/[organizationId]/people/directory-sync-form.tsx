@@ -19,9 +19,9 @@ import {
 import { flattenFieldErrors } from '@/lib/api/contracts/primitives'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { useScimConnection } from '@/ee/scim/hooks/scim'
-import { serializeSsoSettings } from '@/ee/sso/search-params'
+import { serializeSsoSettings } from '@/app/o/[organizationId]/settings/components/sso/search-params'
 import type { usePeopleSyncActions } from '@/hooks/queries/people-sync'
+import { useScimConnection } from '@/hooks/queries/scim'
 
 interface DirectorySyncFormProps {
   organizationId: string
@@ -102,6 +102,7 @@ export function DirectorySyncForm({
             <ChipModalField
               type='input'
               title='API token'
+              placeholder='Paste your token without SSWS'
               error={fieldErrors.token}
               inputType='password'
               value={secret}

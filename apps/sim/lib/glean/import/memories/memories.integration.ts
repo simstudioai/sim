@@ -46,6 +46,7 @@ vi.mock('@/lib/glean/import/dispatch', () => ({ dispatchRun: async () => {} }))
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import {
   addPerson,
+  expireWaits,
   FakeGlean,
   importOf,
   itemsOf,
@@ -175,15 +176,13 @@ const topic = (name: string, text: string): GleanMemoryItem => ({
   ownedByCaller: true,
   updatedAt: new Date(),
   entryId: 'entry',
+  name,
   text,
 })
 
 async function work(runId: string) {
   for (let slice = 0; slice < 10; slice++) {
-    await db
-      .update(sourceImportRun)
-      .set({ progress: sql`${sourceImportRun.progress} - 'resumeAt'` })
-      .where(eq(sourceImportRun.id, runId))
+    await expireWaits(runId)
     if ((await workOnRun(runId)).next === 'nothing') break
   }
   return runRow(runId)
@@ -311,6 +310,21 @@ describe('saving', () => {
       'An engineer': ['inference', 'Learned by Glean.'],
       Brief: ['inference', 'Saved by Cursor through Glean.'],
     })
+  })
+
+  it('sends the whole name of a memory, and no title for one without a name', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    const longName = 'n'.repeat(250)
+    glean.items = [
+      { ...topic(longName, 'Tea'), title: longName.slice(0, 200) },
+      { ...topic('Text', 'At 8'), title: 'At 8', name: null },
+    ]
+    await run(person)
+    const titles = memory.requests.flatMap((request) =>
+      request.action === 'save' ? [[request.document.content, request.document.title]] : []
+    )
+    expect(Object.fromEntries(titles)).toEqual({ Tea: longName, 'At 8': undefined })
+    expect(await item(person, 'Text')).toMatchObject({ status: 'imported', title: 'At 8' })
   })
 
   it.each([

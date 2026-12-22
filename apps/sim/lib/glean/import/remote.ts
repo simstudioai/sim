@@ -255,21 +255,31 @@ async function settle(
 type RemoteAttempt = 'settled' | 'waiting' | 'unfinished'
 
 /** An error over one item leaves the others their turn. What was sent is in the item's notes. */
-async function attempt(itemId: string, work: () => Promise<RemoteAttempt>): Promise<RemoteAttempt> {
+async function attempt(
+  { runId }: GleanRunLease,
+  { id: itemId, kind }: ItemRow,
+  work: () => Promise<RemoteAttempt>
+): Promise<RemoteAttempt> {
   try {
     return await work()
   } catch (error) {
     if (error instanceof GleanRunStoppedError) throw error
     /** Not its message, which may hold what was to be written. */
     const { name, code } = describeError(error)
-    logger.error('Glean item could not be dealt with in its store', { itemId, name, code })
+    logger.error('Glean item could not be dealt with in its store', {
+      runId,
+      kind,
+      itemId,
+      name,
+      code,
+    })
     return 'unfinished'
   }
 }
 
 /** Saves one item to the store. */
 export const saveRemotely = (...args: Parameters<typeof save>) =>
-  attempt(args[2].id, () => save(...args))
+  attempt(args[0], args[2], () => save(...args))
 
 async function save(
   held: GleanRunLease,
@@ -377,7 +387,7 @@ export async function readTakeOuts(
 
 /** Takes one item out of the store, or leaves it for the next run to try. */
 export const removeRemotely = (...args: Parameters<typeof remove>) =>
-  attempt(args[3].id, () => remove(...args))
+  attempt(args[0], args[3], () => remove(...args))
 
 async function remove(
   held: GleanRunLease,

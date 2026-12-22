@@ -628,7 +628,10 @@ const ModalContent = React.forwardRef<
               !bare &&
                 'overflow-hidden rounded-xl bg-[var(--bg)] ring-[length:var(--border-width)] ring-foreground/10',
               ANIMATION_CLASSES,
-              'duration-200 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
+              // Times only the open/close animation. `duration-200` would also set a transition
+              // duration, turning the readiness `visibility` flip into a transition that keeps the
+              // dialog hidden when deferred focus runs, so focus would fall to <body>.
+              'animation-duration-200 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
               !nativeSurfaceReady && 'data-[state=open]:[animation-play-state:paused]',
               MODAL_SIZES[size],
               className

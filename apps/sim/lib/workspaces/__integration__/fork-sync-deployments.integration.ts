@@ -265,6 +265,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
     const sourceDeploy = await performFullDeploy({
       admitDraft: admitAnyGraph,
       workflowId: sourceWorkflowId,
+      auditActor: { actorId: userId },
       userId,
     })
     expect(sourceDeploy.success).toBe(true)
@@ -283,7 +284,14 @@ describe('authorized fork and sync against PostgreSQL', () => {
       target: second,
     })
     expect(
-      (await performFullDeploy({ admitDraft: admitAnyGraph, workflowId: targetId, userId })).success
+      (
+        await performFullDeploy({
+          admitDraft: admitAnyGraph,
+          workflowId: targetId,
+          auditActor: { actorId: userId },
+          userId,
+        })
+      ).success
     ).toBe(true)
     await finishDeployments(pending)
     const pendingOperationId = pending.deploymentOperationIds?.[0]
@@ -348,7 +356,14 @@ describe('authorized fork and sync against PostgreSQL', () => {
     })
 
     expect(
-      (await performFullDeploy({ admitDraft: admitAnyGraph, workflowId: targetId, userId })).success
+      (
+        await performFullDeploy({
+          admitDraft: admitAnyGraph,
+          workflowId: targetId,
+          auditActor: { actorId: userId },
+          userId,
+        })
+      ).success
     ).toBe(true)
     await db
       .delete(workflowDeploymentOperation)
@@ -369,6 +384,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
           admitVersion: admitAnyGraph,
           workflowId: sourceWorkflowId,
           version: first.version,
+          auditActor: { actorId: userId },
           userId,
         })
       ).success
@@ -388,6 +404,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
     const replacement = await performFullDeploy({
       admitDraft: admitAnyGraph,
       workflowId: sourceWorkflowId,
+      auditActor: { actorId: userId },
       userId,
     })
     expect(replacement.success).toBe(true)
@@ -414,6 +431,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
     const latest = await performFullDeploy({
       admitDraft: admitAnyGraph,
       workflowId: sourceWorkflowId,
+      auditActor: { actorId: userId },
       userId,
     })
     expect(latest.success).toBe(true)

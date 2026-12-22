@@ -93,9 +93,9 @@ export const getPublicLog = defineAuthorizedWorkspaceUseCase({
   authorizationOptions: logDelegationAuthorization<PublicLogContext>(),
   execute: async ({ principal, input, context }): Promise<GetPublicLogResult> => {
     /**
-     * Attribution and the projection subject in one value; a workspace API key
-     * represents no user and therefore reads the run whole. See
-     * `list-public-logs.ts` for why the key's creator is never substituted.
+     * The person the run is materialized for; a workspace API key represents no
+     * user, never the key's creator. The projection below holds the key to its
+     * workspace's group.
      */
     const viewerUserId = resolvePrincipalSubjectUserId(principal)
 
@@ -117,23 +117,23 @@ export const getPublicLog = defineAuthorizedWorkspaceUseCase({
     if (!log || log.workflowId !== context.workflowId) {
       throw new OrchestrationError('not_found', 'Log not found')
     }
-    const folderIndex = await loadActiveFolderPathIndex(
-      context.workspaceId,
-      'workflow',
-      undefined,
-      {
+    /**
+     * The ledger is the itemization of the very total `costTotal` reports, so a
+     * group withholding spend has to lose both — blanking the total alone would
+     * leave the caller able to sum the lines.
+     */
+    const [folderIndex, executionData, costLedger] = await Promise.all([
+      loadActiveFolderPathIndex(context.workspaceId, 'workflow', undefined, {
         maxRows: MAX_FOLDERS_PER_WORKSPACE,
-      }
-    )
-    const executionData = await materializeExecutionDataForDisplay(
-      log.executionData as Record<string, unknown> | null,
-      {
+      }),
+      materializeExecutionDataForDisplay(log.executionData as Record<string, unknown> | null, {
         workspaceId: context.workspaceId,
         workflowId: log.workflowId,
         executionId: log.executionId,
         userId: viewerUserId,
-      }
-    )
+      }),
+      projection.hideCostInfo ? null : buildCostLedger(log.executionId),
+    ])
     /**
      * No assertion on `executedByEmail`. The owner-email version of this field
      * could reasonably insist a non-null user id resolve to an email, because
@@ -142,12 +142,6 @@ export const getPublicLog = defineAuthorizedWorkspaceUseCase({
      * before resolving one legitimately has none — so null is an answer here,
      * not a missing join.
      */
-    /**
-     * The ledger is the itemization of the very total `costTotal` reports, so a
-     * group withholding spend has to lose both — blanking the total alone would
-     * leave the caller able to sum the lines.
-     */
-    const costLedger = projection.hideCostInfo ? null : await buildCostLedger(log.executionId)
     return {
       log: {
         ...log,

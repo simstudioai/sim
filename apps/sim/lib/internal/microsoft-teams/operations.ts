@@ -32,6 +32,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { UserFile } from '@/executor/types'
 import { conversationMember } from '@/tools/microsoft_teams/utils'
@@ -52,6 +53,7 @@ export interface MicrosoftTeamsOperationContext {
   signal?: AbortSignal
   userId?: string
   workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 interface TeamsAttachmentRef {
@@ -216,6 +218,7 @@ async function uploadFilesForMessage(
     try {
       const remainingBudget = MAX_BUFFERED_TRANSFER_BYTES - totalBytes
       const downloaded = await downloadServableFileFromStorage(file, requestId, logger, {
+        reader: context.fileReader,
         maxBytes: remainingBudget,
         signal: context.signal,
       })

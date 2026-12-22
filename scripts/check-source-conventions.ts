@@ -9,8 +9,9 @@
  *   import whose every binding the barrel then exports (`export { X }`, or renamed with
  *   `export const Y = X`). A path that leaves the folder (`../x`,
  *   `./../x`), a side-effect import, and an import the barrel keeps for itself are all flagged.
- *   A verbatim Mothership contract copy in `lib/mothership/generated/` is exempt: its imports mirror
- *   the worker source it is synced from, so it cannot use the app's aliases.
+ *   A Mothership contract copy in `lib/mothership/generated/` is exempt: its imports mirror the
+ *   worker source it is synced from, except the imports `contracts:sync` rewrites to Sim's own
+ *   contract sources, so it cannot use the app's aliases.
  * - `text-size-literal` (`.claude/rules/sim-styling.md` "Tailwind" 3): an `apps/sim` string or
  *   template literal sets type size with `text-[Npx]` where the documented text scale has a token
  *   for that size (`text-[13px]` → `text-small`). The literal also drops the token's line-height.
@@ -596,7 +597,10 @@ const CONTRACT_COPY_DIR = 'apps/sim/lib/mothership/generated/'
 const CONTRACT_COPY_HEADER =
   '// GENERATED — do not edit. Source of truth: mothership worker packages/contracts/'
 
-/** A file `contracts:sync` copies byte for byte from the Mothership worker. */
+/**
+ * A file `contracts:sync` copies from the Mothership worker, byte for byte except the imports it
+ * rewrites to Sim's own contract sources.
+ */
 function isContractCopy(file: string, source: string): boolean {
   return file.startsWith(CONTRACT_COPY_DIR) && source.startsWith(CONTRACT_COPY_HEADER)
 }

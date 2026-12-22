@@ -243,6 +243,25 @@ describe('a person’s import, from start to report', () => {
     ])
   })
 
+  it('shows and changes nothing of a kind the person no longer has', async () => {
+    glean.items = [document('a')]
+    await preview()
+    const { items } = await list('section=artifact')
+    expect(items).toHaveLength(1)
+    wiring.kinds = [importWith(artifactFileWriter, { isAvailable: async () => false })]
+
+    expect(await list('section=artifact')).toEqual({ items: [], nextCursor: null })
+    const changes = [
+      { sections: [{ section: 'artifact', mode: 'only_selected' }] },
+      { items: [{ id: items[0].id, selected: false }] },
+    ]
+    for (const body of changes) {
+      const refused = await call(person.userId, selectionRoute.PATCH, { method: 'PATCH', body })
+      expect(refused.status).toBe(404)
+    }
+    expect(Object.values(await itemsOf(person))).toMatchObject([{ selected: true }])
+  })
+
   it('cannot start until Glean is connected and the import is turned on', async () => {
     const asked = { action: 'preview' }
     glean.status = 'not_signed_in'
@@ -561,7 +580,12 @@ describe('the report', () => {
         .set({ status: 'failed', selected: true, goneAt: null, ...values })
         .where(eq(sourceImportItem.id, b))
     await fail({})
-    expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 1 })
+    expect(await section('artifact')).toMatchObject({
+      failed: 1,
+      retryable: 1,
+      retryableLeftOut: 1,
+      retryableInPart: 0,
+    })
     await fail({ reason: 'too_large' })
     expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 0 })
     await fail({ reason: null, selected: false })

@@ -2,15 +2,16 @@ name: checks
 
 on:
   workflow_call:
-    inputs:
-      base:
-        description: Optional comparison commit for a scoped manual check
-        type: string
-        required: false
+  # A manual run picks the suites the merge queue would for the branch's changes. On staging or main
+  # themselves, and whenever the comparison commit cannot be resolved, it runs everything.
   workflow_dispatch:
     inputs:
+      full:
+        description: Run every check, whatever changed
+        type: boolean
+        default: false
       base:
-        description: Compare to this full commit SHA (empty runs all checks)
+        description: Compare to this full commit SHA (empty compares with staging)
         type: string
         required: false
 
@@ -76,10 +77,13 @@ jobs:
         if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with: *checkout-planner-paths
+      # Outside pull requests the cache rarely hits (a merge group's ref is new each time), and
+      # saving it held every job that needs this one back 2-4 s; downloading Bun takes under 1 s.
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
+          no-cache: ${{ github.event_name != 'pull_request' }}
       - name: Install only the pinned task planner
         continue-on-error: true
         run: bun install --global "turbo@$(jq -r .devDependencies.turbo package.json)"
@@ -87,22 +91,55 @@ jobs:
       # queue entry's commit, and with HEADGREEN grouping only the group head's run must pass, so it
       # has to cover every queued pull request not yet merged. The tip is always an ancestor of the
       # queued commit; queue entries ahead of this one are the history fetched to reach it. If it
-      # cannot be resolved, no base is passed and the planner runs the full suite.
+      # cannot be resolved, no base is passed and the planner runs the full suite. A release into
+      # main always runs the full suite, so every production deploy is gated on its exact tree.
       - name: Resolve the merge group's target branch tip
         id: queue_base
-        if: github.event_name == 'merge_group'
+        if: github.event_name == 'merge_group' && github.event.merge_group.base_ref != 'refs/heads/main'
         continue-on-error: true
         env:
           BASE_REF: ${{ github.event.merge_group.base_ref }}
         run: |
           .github/scripts/git-fetch.sh 30 --quiet --depth=64 origin "+$BASE_REF:refs/remotes/origin/queue-base" "$GITHUB_SHA"
           echo "sha=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
+      # GitHub names the merge base and how many commits the branch adds to it: fetching one more
+      # than that always reaches it, however far staging has moved on.
+      - name: Resolve what a manual run compares with
+        id: manual_base
+        if: >-
+          github.event_name == 'workflow_dispatch' && !inputs.full &&
+          (inputs.base != '' || (github.ref != 'refs/heads/staging' && github.ref != 'refs/heads/main'))
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.base || 'staging' }}
+        run: |
+          comparison=$(gh api "repos/$GITHUB_REPOSITORY/compare/$TARGET...$GITHUB_SHA?per_page=1" \
+            --jq '[.merge_base_commit.sha, .ahead_by] | @tsv')
+          read -r base ahead <<< "$comparison"
+          .github/scripts/git-fetch.sh 30 --quiet --depth="$((ahead + 1))" origin "$GITHUB_SHA"
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
       - name: Attribute changes to CI tasks
         id: classify
         env:
-          BASE: ${{ github.event.pull_request.base.sha || steps.queue_base.outputs.sha || inputs.base }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.queue_base.outputs.sha || steps.manual_base.outputs.sha }}
           CI_PLAN_PATH: ${{ runner.temp }}/ci-plan.json
         run: bash .github/scripts/ci-changes.sh "$BASE" >> "$GITHUB_OUTPUT"
+      - name: Say what this manual run covers
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        env:
+          REQUESTED: ${{ inputs.full }}
+        run: |
+          jq -r --arg requested "$REQUESTED" '
+            if $requested == "true" then "**Full run**, as requested."
+            elif .fallback then "**Full run**: \(.fallback)"
+            else "**Scoped run**: \(.files | length) files changed since `\(.base)`.",
+              "",
+              "Selected: \([.flags | to_entries[] | select(.value) | .key] | join(", ") | if . == "" then "only the checks every run includes" else . end)",
+              "",
+              "E2E groups: \([.http[].group, (.production[] | .name)] | join("; ") | if . == "" then "none" else . end)"
+            end' "$RUNNER_TEMP/ci-plan.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Defer slow suites to the merge queue
         id: defer
         env:
@@ -228,15 +265,17 @@ jobs:
           # A test that hangs on a lock leaves only its timeout behind; these name the waiter, the
           # lock, and the blocking statement in the Postgres log. Service containers take no -c flags,
           # and ALTER SYSTEM runs outside a transaction, so each setting is its own statement.
+          # auto_explain adds the plan of any statement over 20 s, without ANALYZE so the rest stay cheap.
           # max_connections: up to eight workers each hold their own pools (about 40 connections).
-          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const setting of ["log_lock_waits = on", "deadlock_timeout = 1000", "log_min_duration_statement = 20000", "max_connections = 500"]) await sql.unsafe(`ALTER SYSTEM SET ${setting}`); await sql.end()'
-          # max_connections takes effect only on restart.
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const setting of ["log_lock_waits = on", "deadlock_timeout = 1000", "log_min_duration_statement = 20000", "session_preload_libraries = auto_explain", "auto_explain.log_min_duration = 20000", "auto_explain.log_analyze = off", "max_connections = 500"]) await sql.unsafe(`ALTER SYSTEM SET ${setting}`); await sql.end()'
+          # max_connections takes effect only on restart; every session after it preloads auto_explain.
           docker restart "$POSTGRES_CONTAINER"
           for _ in $(seq 1 60); do
             docker exec "$POSTGRES_CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d sim_test && break
             sleep 1
           done
-          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); const [{ max_connections }] = await sql`SHOW max_connections`; await sql.end(); if (Number(max_connections) !== 500) throw new Error(`max_connections is ${max_connections} after the restart`)'
+          # pg_settings lists auto_explain's threshold, in ms, only once a session has loaded the module.
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); const [{ max_connections }] = await sql`SHOW max_connections`; const [explain] = await sql`SELECT setting, unit FROM pg_settings WHERE name = ${"auto_explain.log_min_duration"}`; await sql.end(); if (Number(max_connections) !== 500) throw new Error(`max_connections is ${max_connections} after the restart`); if (explain?.setting !== "20000" || explain.unit !== "ms") throw new Error("auto_explain is not loaded in new sessions")'
           # No suite survives a database crash; see the script for what this does and does not change.
           bun scripts/tune-ci-postgres.ts
           bun run db:${{ matrix.provision }}
@@ -370,25 +409,15 @@ jobs:
         working-directory: packages/db
         run: bun run db:migrate
 
-      # WebKit is the only browser whose system packages the runner image lacks, and the Ubuntu
-      # mirror has stalled mid-download long enough to fail all three install attempts. Keeping
-      # apt's downloads in a cached folder means a stall only matters when the packages change.
-      # Saved from staging pushes only: a merge-queue ref's cache is visible to no later run.
-      - name: Keep apt downloads in a cacheable folder
-        if: matrix.group == 'markdown-viewer-webkit'
-        run: |
-          mkdir -p "$HOME/apt-archives/partial"
-          printf 'Dir::Cache::Archives "%s/";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME/apt-archives" |
-            sudo tee /etc/apt/apt.conf.d/99-keep-archives > /dev/null
+      - name: Find the browser this group drives
+        id: browser
+        run: echo "engine=$(bash .github/scripts/http-e2e.sh "${{ matrix.group }}" --browser-engine)" >> "$GITHUB_OUTPUT"
 
-      - name: Restore apt downloads
-        id: apt-cache
-        if: matrix.group == 'markdown-viewer-webkit'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+      - name: Install the browser's system packages
+        if: steps.browser.outputs.engine != ''
+        uses: ./.github/actions/apt-snapshot
         with:
-          path: ~/apt-archives/*.deb
-          key: apt-playwright-markdown-viewer-${{ hashFiles('bun.lock') }}
-          restore-keys: apt-playwright-markdown-viewer-
+          set: ${{ steps.browser.outputs.engine }}
 
       # Installed here, inside the build wait below, instead of beside app startup in the suite step,
       # where it held the browser groups 16-140 s (about 30 s typical) after their app was ready.
@@ -444,13 +473,6 @@ jobs:
         timeout-minutes: 11
         working-directory: apps/sim
         run: bash ../../.github/scripts/http-e2e.sh "${{ matrix.group }}"
-
-      - name: Save apt downloads
-        if: always() && matrix.group == 'markdown-viewer-webkit' && github.ref == 'refs/heads/staging' && github.event_name == 'push' && steps.apt-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
-        with:
-          path: ~/apt-archives/*.deb
-          key: apt-playwright-markdown-viewer-${{ hashFiles('bun.lock') }}
 
       - name: Upload acceptance timing and coverage reports
         if: always()
@@ -538,6 +560,13 @@ jobs:
       - name: Provision the database through migrations
         working-directory: packages/db
         run: bun run db:migrate
+
+      # WebKit runs from a container on Blacksmith.
+      - name: Install the browser's system packages
+        if: matrix.browser == 'chromium' || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith')
+        uses: ./.github/actions/apt-snapshot
+        with:
+          set: ${{ matrix.browser }}
 
       - *download-e2e-build
       - *extract-e2e-build
@@ -689,9 +718,7 @@ jobs:
       # Linux run does not use.
       - name: Install Electron with its libraries and bundle the shell while the build runs
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq xvfb libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 \
-            libxtst6 libatk-bridge2.0-0t64 libxkbcommon0 > /dev/null
+          bash .github/scripts/install-electron-libraries.sh
           cd apps/desktop
           bunx --no-install install-electron
           bun run scripts/build.ts
@@ -1146,10 +1173,21 @@ jobs:
           folder=$(bun scripts/vitest-cache-folder.ts .vitest-cache)
           echo "folder=$folder" >> "$GITHUB_OUTPUT"
 
-      # cloud-review-tools.test.ts runs the real helper on the runner, which shells
-      # out to rg. Blacksmith's image ships it, GitHub's doesn't.
+      # executor/handlers/pi/cloud/review/tools.test.ts runs the real helper, which shells out to rg.
+      # Blacksmith's image ships it, GitHub's doesn't. Shard 0 runs no app tests.
       - name: Install ripgrep
-        run: command -v rg || (sudo apt-get update && sudo apt-get install -y ripgrep)
+        if: matrix.shard != 0
+        env:
+          RIPGREP_VERSION: 14.1.0
+          RIPGREP_SHA256: f84757b07f425fe5cf11d87df6644691c644a5cd2348a2c670894272999d3ba7
+        run: |
+          if command -v rg; then exit 0; fi
+          release="ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl"
+          archive="$RUNNER_TEMP/ripgrep.tar.gz"
+          curl -fsSL -o "$archive" \
+            "https://github.com/BurntSushi/ripgrep/releases/download/${RIPGREP_VERSION}/${release}.tar.gz"
+          echo "${RIPGREP_SHA256}  ${archive}" | sha256sum -c -
+          sudo tar -xzf "$archive" -C /usr/local/bin --strip-components=1 "$release/rg"
 
       - name: Verify shell placeholder compilation in Bash
         if: matrix.shard == 0 && needs.changes.outputs.test_app == 'true'

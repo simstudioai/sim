@@ -198,13 +198,14 @@ import {
 } from './send-handoff'
 import {
   acceptedMessageIds,
+  holdsPlace,
   needsResendCheck,
   requeuedFields,
+  type RequeueReason,
   type ResendVerdict,
   resendVerdict,
   sendPayload,
   sendRetry,
-  type WithdrawalReason,
   withoutRequeueFields,
 } from './send-queue-policy'
 import {
@@ -254,7 +255,7 @@ type ActiveStreamRecoveryReason =
  */
 interface WithdrawnSendResult {
   userMessageId: string
-  reason: WithdrawalReason
+  reason: RequeueReason
   /** Whether the server may hold `userMessageId`; see `admissionUnknown` in `startSendMessage`. */
   admissionUnknown: boolean
 }
@@ -305,8 +306,10 @@ interface WithdrawnSend extends SendPayload {
 export interface UseChatReturn {
   messages: ChatMessage[]
   isChatHistoryPending: boolean
+  /** Present while the chat's first read has failed, so its transcript is unknown rather than empty. */
+  retryChatHistory?: () => void
   isSending: boolean
-  isReconnecting: boolean
+  /** Why a send, stop, reconnect or later history read failed. */
   error: string | null
   resolvedChatId: string | undefined
   /** Existing chat id, or the short-lived provisional scope before first send. */
@@ -792,7 +795,6 @@ export function useChat(
     setCompletedTurn(turn)
   }, [])
   const [isSending, setIsSending] = useState(false)
-  const [isReconnecting, setIsReconnecting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [resolvedChatId, setResolvedChatId] = useState<string | undefined>(initialChatId)
   const onChatIdResolvedRef = useRef(options?.onChatIdResolved)
@@ -1140,19 +1142,11 @@ export function useChat(
   const setTransportIdle = useCallback(() => {
     sendingRef.current = false
     setIsSending(false)
-    setIsReconnecting(false)
   }, [])
 
   const setTransportStreaming = useCallback(() => {
     sendingRef.current = true
     setIsSending(true)
-    setIsReconnecting(false)
-  }, [])
-
-  const setTransportReconnecting = useCallback(() => {
-    sendingRef.current = true
-    setIsSending(true)
-    setIsReconnecting(true)
   }, [])
 
   const cancelActiveStreamRecovery = useCallback(() => {
@@ -1201,6 +1195,71 @@ export function useChat(
       return selection
     },
     []
+  )
+
+  /**
+   * Records the turn this view attached to, so a refresh of the transcript cannot drop its live
+   * reply, as a turn sent from here is recorded when it is sent.
+   */
+  const attachActiveTurn = useCallback(
+    (history: MothershipChatHistory | undefined, streamId: string) => {
+      const owner = history?.messages.find(
+        (message) => message.role === 'user' && message.id === streamId
+      )
+      activeTurnRef.current = owner
+        ? {
+            userMessageId: streamId,
+            assistantMessageId: getLiveAssistantMessageId(streamId),
+            optimisticUserMessage: toDisplayMessage(owner),
+            optimisticAssistantMessage: {
+              id: getLiveAssistantMessageId(streamId),
+              streamId,
+              role: 'assistant',
+              content: '',
+              contentBlocks: [],
+            },
+            pendingChatKey: pendingChatKeyRef.current,
+            desktopScopeId: desktopScopeIdRef.current,
+          }
+        : null
+    },
+    []
+  )
+
+  /** The live turn as it stands, kept on screen until the server's transcript holds it. */
+  const snapshotLiveTurn = useCallback(
+    (chatId: string, streamId: string): CompletedTurn | null => {
+      const cached = queryClient.getQueryData<MothershipChatHistory>(
+        mothershipChatKeys.detail(chatId)
+      )?.messages
+      const userMessage =
+        pendingUserMsgRef.current?.id === streamId
+          ? pendingUserMsgRef.current
+          : cached?.find((message) => message.role === 'user' && message.id === streamId)
+      if (!userMessage) return null
+      if (!streamingContentRef.current && streamingBlocksRef.current.length === 0) {
+        /** Nothing has streamed since the turn was re-attached, so the reply on screen is the read one. */
+        const shown = cached?.find(
+          (message) =>
+            message.role === 'assistant' &&
+            message.streamId === streamId &&
+            Boolean(message.content || message.contentBlocks?.length)
+        )
+        return shown ? { chatId, userMessage, assistantMessage: shown } : null
+      }
+      return {
+        chatId,
+        userMessage,
+        assistantMessage: buildAssistantSnapshotMessage({
+          id: getLiveAssistantMessageId(streamId),
+          streamId,
+          content: streamingContentRef.current,
+          contentBlocks: streamingBlocksRef.current,
+          ...(streamRequestIdRef.current ? { requestId: streamRequestIdRef.current } : {}),
+        }),
+      }
+    },
+    [queryClient]
   )
 
   const clearActiveTurn = useCallback(() => {
@@ -1433,7 +1492,8 @@ export function useChat(
   const {
     data: chatHistory,
     isPending: isChatHistoryPending,
-    error: chatHistoryError,
+    isLoadingError: isChatHistoryLoadError,
+    refetch: refetchChatHistory,
   } = useMothershipChatHistory(resolvedChatId)
   useMothershipChatOlderMessages(resolvedChatId, chatHistory)
   const requestModeRef = useRef<ChatRequestMode>(
@@ -1467,8 +1527,10 @@ export function useChat(
         content: liveContent,
         contentBlocks: liveBlocks,
       }
+      const hasLiveOutput = Boolean(liveContent) || liveBlocks.length > 0
       if (assistant?.id === pendingTurn.assistantMessageId) {
-        source[ownerIndex + 1] = { ...assistant, ...liveAssistant }
+        /** A turn just attached to has replayed nothing yet; the reply already read stands in. */
+        if (hasLiveOutput) source[ownerIndex + 1] = { ...assistant, ...liveAssistant }
       } else if (assistant?.role !== 'assistant') {
         source.splice(ownerIndex + 1, 0, liveAssistant)
       }
@@ -2325,7 +2387,8 @@ export function useChat(
       cancelActiveStreamReader()
       abortControllerRef.current = abortController
       streamIdRef.current = activeStreamId
-      setTransportReconnecting()
+      attachActiveTurn(chatHistory, activeStreamId)
+      setTransportStreaming()
 
       // Load-time reconnects always rebuild the live turn from the Redis
       // replay buffer (seq 0): the buffer is the source of truth for an
@@ -2381,7 +2444,7 @@ export function useChat(
     recoverPendingClientWorkflowTools,
     seedPreviewSessions,
     setTransportIdle,
-    setTransportReconnecting,
+    setTransportStreaming,
     updateCompletedTurn,
   ])
 
@@ -2798,7 +2861,7 @@ export function useChat(
       let streamStatus = opts.initialBatch?.status ?? 'unknown'
       let suppressedSeedWorkflowToolStartIds = getReplayCompletedWorkflowToolCallIds(seedEvents)
 
-      setTransportReconnecting()
+      setTransportStreaming()
       setError(null)
 
       try {
@@ -2905,7 +2968,7 @@ export function useChat(
             return { error: false, aborted: true }
           }
 
-          setTransportReconnecting()
+          setTransportStreaming()
 
           latestCursor = lastCursorRef.current || latestCursor
 
@@ -2944,22 +3007,12 @@ export function useChat(
           return { error: false, aborted: true }
         }
         throw err
-      } finally {
-        if (streamGenRef.current === expectedGen) {
-          if (sendingRef.current) {
-            setIsReconnecting(false)
-          } else {
-            setTransportIdle()
-          }
-        }
       }
     },
     [
       applyReconnectReplaySelection,
       fetchStreamBatch,
       seedStreamBatchPreviewSessions,
-      setTransportIdle,
-      setTransportReconnecting,
       setTransportStreaming,
     ]
   )
@@ -3091,7 +3144,7 @@ export function useChat(
 
           if (isStaleReconnect()) return true
 
-          setTransportReconnecting()
+          setTransportStreaming()
           try {
             await sleepWithAbort(delayMs, abortControllerRef.current?.signal)
           } catch (err) {
@@ -3100,11 +3153,6 @@ export function useChat(
             }
           }
           if (isStaleReconnect()) {
-            if (!sendingRef.current) {
-              setTransportIdle()
-            } else {
-              setIsReconnecting(false)
-            }
             return true
           }
         }
@@ -3120,19 +3168,9 @@ export function useChat(
             ...(shouldContinue ? { shouldContinue } : {}),
           })
           if (streamGenRef.current !== gen) {
-            if (!sendingRef.current) {
-              setTransportIdle()
-            } else {
-              setIsReconnecting(false)
-            }
             return true
           }
           if (abortControllerRef.current?.signal.aborted) {
-            if (!sendingRef.current) {
-              setTransportIdle()
-            } else {
-              setIsReconnecting(false)
-            }
             return true
           }
           if (!sendingRef.current) {
@@ -3141,11 +3179,6 @@ export function useChat(
           }
         } catch (err) {
           if (err instanceof Error && err.name === 'AbortError') {
-            if (!sendingRef.current) {
-              setTransportIdle()
-            } else {
-              setIsReconnecting(false)
-            }
             return true
           }
           if (isStreamGoneError(err)) {
@@ -3193,7 +3226,6 @@ export function useChat(
          * server turn is still running, the visibility/online recovery path
          * re-attaches on the next pageshow/visible/online event.
          */
-        setIsReconnecting(false)
         setError(RECONNECT_TAIL_ERROR)
         /**
          * The tab may stay visible (no pageshow/visible/online event will ever
@@ -3211,7 +3243,7 @@ export function useChat(
       }
       return false
     },
-    [resumeOrFinalize, setTransportIdle, setTransportReconnecting]
+    [resumeOrFinalize, setTransportIdle, setTransportStreaming]
   )
   retryReconnectRef.current = retryReconnect
 
@@ -3290,8 +3322,15 @@ export function useChat(
         const previousStreamId = streamIdRef.current ?? activeTurnRef.current?.userMessageId
         const afterCursor = previousStreamId === streamId ? lastCursorRef.current || '0' : '0'
         streamGenRef.current = recoveryGen
-        setTransportReconnecting()
+        setTransportStreaming()
         streamIdRef.current = streamId
+        if (previousStreamId !== streamId) {
+          resetStreamingBuffers()
+          attachActiveTurn(
+            queryClient.getQueryData<MothershipChatHistory>(mothershipChatKeys.detail(chatId)),
+            streamId
+          )
+        }
 
         const replacedController = abortControllerRef.current
         if (replacedController && !replacedController.signal.aborted) {
@@ -3376,7 +3415,7 @@ export function useChat(
         }
       }
     },
-    [getActiveStreamIdForChat, queryClient, resumeOrFinalize, setTransportReconnecting]
+    [getActiveStreamIdForChat, queryClient, resumeOrFinalize, setTransportStreaming]
   )
   recoverActiveStreamRef.current = recoverActiveStreamFromRedis
 
@@ -3495,7 +3534,7 @@ export function useChat(
   const notifyTurnEnded = useCallback(
     (options: { error: boolean; skipQueueDispatch?: boolean }) => {
       const queue = useMothershipQueueStore.getState().queues[chatKeyRef.current]
-      const hasQueuedFollowUp = !options.error && (queue?.length ?? 0) > 0
+      const hasQueuedFollowUp = !options.error && (queue?.some(holdsPlace) ?? false)
       if (!options.error) {
         const cid = chatIdRef.current
         if (cid && onStreamEndRef.current) {
@@ -3511,17 +3550,26 @@ export function useChat(
   )
 
   const createQueuedMessage = useCallback(
-    (payload: SendPayload, resumeUserMessageId?: string): QueuedMothershipMessage => {
+    (
+      payload: SendPayload,
+      resumeUserMessageId?: string,
+      /** The chat the message belongs to, when it is not the one on screen. */
+      ownChatId?: string
+    ): QueuedMothershipMessage => {
       const id = generateId()
-      const handoffChatId = selectedChatIdRef.current ?? chatIdRef.current
+      const shownChatId = selectedChatIdRef.current ?? chatIdRef.current
+      const elsewhere = ownChatId !== undefined && ownChatId !== shownChatId
+      const handoffChatId = elsewhere ? ownChatId : shownChatId
       const cachedActiveStreamId = handoffChatId
         ? queryClient.getQueryData<MothershipChatHistory>(mothershipChatKeys.detail(handoffChatId))
             ?.activeStreamId
         : undefined
       const supersededStreamId =
-        streamIdRef.current ||
-        activeTurnRef.current?.userMessageId ||
-        locallyTerminalStreamIdRef.current ||
+        (elsewhere
+          ? null
+          : streamIdRef.current ||
+            activeTurnRef.current?.userMessageId ||
+            locallyTerminalStreamIdRef.current) ||
         cachedActiveStreamId ||
         null
 
@@ -3577,7 +3625,7 @@ export function useChat(
         }
       }
       const queue = useMothershipQueueStore.getState().queues[chatKeyRef.current]
-      const hasQueuedFollowUp = !isError && (queue?.length ?? 0) > 0
+      const hasQueuedFollowUp = !isError && (queue?.some(holdsPlace) ?? false)
       const completedChatId = options?.targetChatId ?? chatIdRef.current
       if (!isError && !hasQueuedFollowUp && completedChatId) {
         void getDesktopBridge()?.settings?.notify({
@@ -3602,34 +3650,10 @@ export function useChat(
       if (options?.streamTerminal !== false) {
         locallyTerminalStreamIdRef.current = terminalStreamId
       }
-      let completed: CompletedTurn | null = null
-      if (
-        terminalStreamId &&
-        completedChatId &&
-        (streamingContentRef.current || streamingBlocksRef.current.length > 0)
-      ) {
-        const userMessage =
-          pendingUserMsgRef.current?.id === terminalStreamId
-            ? pendingUserMsgRef.current
-            : queryClient
-                .getQueryData<MothershipChatHistory>(mothershipChatKeys.detail(completedChatId))
-                ?.messages.find(
-                  (message) => message.role === 'user' && message.id === terminalStreamId
-                )
-        if (userMessage) {
-          completed = {
-            chatId: completedChatId,
-            userMessage,
-            assistantMessage: buildAssistantSnapshotMessage({
-              id: getLiveAssistantMessageId(terminalStreamId),
-              streamId: terminalStreamId,
-              content: streamingContentRef.current,
-              contentBlocks: streamingBlocksRef.current,
-              ...(streamRequestIdRef.current ? { requestId: streamRequestIdRef.current } : {}),
-            }),
-          }
-        }
-      }
+      const completed =
+        terminalStreamId && completedChatId
+          ? snapshotLiveTurn(completedChatId, terminalStreamId)
+          : null
       updateCompletedTurn(completed)
       clearActiveTurn()
       setTransportIdle()
@@ -3888,6 +3912,17 @@ export function useChat(
         )
       }
 
+      /**
+       * A refused message is not in its chat's transcript, so it goes back to the queue for the
+       * user to send again. A server error can come after the message got in, so its resend is
+       * checked against the transcript.
+       */
+      const refusedSend = (status: number): WithdrawnSendResult => ({
+        userMessageId,
+        reason: 'failed',
+        admissionUnknown: status >= 500,
+      })
+
       let gen: number | undefined
       let streamTargetChatId: string | undefined
       let admission: PendingChatAdmission | undefined
@@ -4079,13 +4114,24 @@ export function useChat(
            in its own chat rather than read as a turn this view no longer shows. */
         if (streamGenRef.current !== gen && response.status !== 409) {
           await response.body?.cancel()
-          return consumedByTranscript
+          if (response.ok || !requestChatId) return consumedByTranscript
+          rollbackOptimisticSend()
+          return refusedSend(response.status)
         }
         if (admittedChatId && !requestChatId) {
           adoptNewChatEffort(admittedChatId, true)
           requestChatId = admittedChatId
           streamTargetChatId = admittedChatId
           adoptResolvedChatId(admittedChatId, { replaceHomeHistory: true, invalidateList: true })
+          /**
+           * The chat's own transcript takes the message over before anything streams into it. The
+           * read fills in what only the server knows, such as the chat's mode.
+           */
+          applyOptimisticSend()
+          void queryClient.prefetchQuery({
+            ...mothershipChatHistoryQueryOptions(admittedChatId),
+            staleTime: 0,
+          })
         }
 
         // Capture for propagation on side-channel calls + non-React
@@ -4224,6 +4270,7 @@ export function useChat(
             }
             return consumedByTranscript
           }
+          if (requestChatId) rollbackOptimisticSend()
           /** An explicit rejection never admitted a run, so there is nothing to reconnect. */
           setError(
             typeof errorData.error === 'string'
@@ -4232,9 +4279,12 @@ export function useChat(
           )
           finalize({
             error: true,
+            /** The turn may be running after a server error, so this view stays free to attach to it. */
+            streamTerminal: response.status < 500,
             ...(streamTargetChatId ? { targetChatId: streamTargetChatId } : {}),
           })
-          return consumedByTranscript
+          /** A new chat has no queue to return to, so it keeps showing the message. */
+          return requestChatId ? refusedSend(response.status) : consumedByTranscript
         }
 
         if (queuedSendHandoff) {
@@ -4498,7 +4548,9 @@ export function useChat(
       // queued while the previous turn streamed must go out first, so a fresh
       // send lands behind them instead of jumping the line in the drain gap
       // after a turn ends.
-      const queuedAheadCount = (queueStore.queues[activeChatKey] ?? EMPTY_MESSAGE_QUEUE).length
+      const queuedAheadCount = (queueStore.queues[activeChatKey] ?? EMPTY_MESSAGE_QUEUE).filter(
+        holdsPlace
+      ).length
       if (
         shouldQueueOutgoingMessage(
           Boolean(sendingRef.current || hasPendingChatAdmission()),
@@ -4534,7 +4586,7 @@ export function useChat(
          exception is a held send adopted from a dead mount of this surface in that
          window, which can be older; it lands behind this one. */
       useMothershipQueueStore.getState().insertAt(requeueKey, requeueIndex, {
-        ...createQueuedMessage(payload, result.userMessageId),
+        ...createQueuedMessage(payload, result.userMessageId, chatless ? undefined : requeueKey),
         ...requeuedFields(result.reason, 0, chatless ? heldSendSurface : undefined),
         admissionUnknown: result.admissionUnknown,
       })
@@ -4844,6 +4896,21 @@ export function useChat(
       // settlement. Native cancellation above is deliberately fire-and-forget,
       // so a slow shell cannot delay the server-side abort below.
       const stoppedGeneration = ++streamGenRef.current
+      const stoppedTurn = activeChatId && sid ? snapshotLiveTurn(activeChatId, sid) : null
+      if (stoppedTurn) {
+        updateCompletedTurn({
+          ...stoppedTurn,
+          assistantMessage: markMessageStopped(stoppedTurn.assistantMessage),
+        })
+      }
+      /** The turn is still running after all, so its live reply takes over from the stopped copy. */
+      const releaseStoppedTurn = () => {
+        if (stoppedTurn && completedTurnRef.current?.userMessage.id === sid) {
+          updateCompletedTurn(null)
+        }
+        /** The next read must re-attach even when it matches the one taken during the stop. */
+        appliedChatHistoryKeyRef.current = undefined
+      }
       clearActiveTurn()
       streamReaderRef.current?.cancel().catch(() => {})
       streamReaderRef.current = null
@@ -4893,6 +4960,7 @@ export function useChat(
         if (sid && locallyTerminalStreamIdRef.current === sid) {
           locallyTerminalStreamIdRef.current = undefined
         }
+        releaseStoppedTurn()
         if (pendingStopPromiseRef.current === stopOperation) {
           pendingStopPromiseRef.current = null
           pendingStopModeRef.current = null
@@ -5013,6 +5081,7 @@ export function useChat(
       } catch (err) {
         if (sid && !abortSucceeded && locallyTerminalStreamIdRef.current === sid) {
           locallyTerminalStreamIdRef.current = undefined
+          releaseStoppedTurn()
         }
         if (activeChatId) {
           invalidateChatQueries()
@@ -5260,7 +5329,7 @@ export function useChat(
 
         const queueState = useMothershipQueueStore.getState()
         const activeChatKey = chatKeyRef.current
-        const msg = queueState.queues[activeChatKey]?.[0]
+        const msg = queueState.queues[activeChatKey]?.find(holdsPlace)
         if (!msg || msg.hold) continue
         /** An automatic retry waits out its delay; the drain effect wakes it. */
         if (msg.retry && msg.retry.notBefore > Date.now()) continue
@@ -5311,7 +5380,9 @@ export function useChat(
       const queueState = useMothershipQueueStore.getState()
       const chatKey = chatKeyRef.current
       const queue = queueState.queues[chatKey]
-      const msg = id === undefined ? queue?.[0] : queue?.find((queued) => queued.id === id)
+      /** With no id, the next message that would go out: a refused one waits for the user. */
+      const msg =
+        id === undefined ? queue?.find(holdsPlace) : queue?.find((queued) => queued.id === id)
       if (!msg || queueState.editing[chatKey] === msg.id) return
       if (queuedMessageDispatchIds.has(msg.id)) return
       if (chatPlanRequired) {
@@ -5475,12 +5546,14 @@ export function useChat(
   // `notifyTurnEnded`. Idempotent — the dispatch loop dedupes.
   const chatHistoryReady = chatHistory !== undefined
   const remoteActiveStreamId = chatHistory?.activeStreamId ?? null
-  const queueHeadHeld = messageQueue[0]?.hold !== undefined
-  const queueHeadNotBefore = messageQueue[0]?.retry?.notBefore
+  const queueHead = messageQueue.find(holdsPlace)
+  const hasQueueHead = queueHead !== undefined
+  const queueHeadHeld = queueHead?.hold !== undefined
+  const queueHeadNotBefore = queueHead?.retry?.notBefore
   const [sendRetryWakeup, setSendRetryWakeup] = useState(0)
   useEffect(() => {
     if (!scopeKey) return
-    if (messageQueue.length === 0 || queueHeadHeld || chatPlanRequired) return
+    if (!hasQueueHead || queueHeadHeld || chatPlanRequired) return
     if (queueHeadNotBefore !== undefined && queueHeadNotBefore > Date.now()) {
       const timer = setTimeout(
         () => setSendRetryWakeup((wakeups) => wakeups + 1),
@@ -5498,6 +5571,7 @@ export function useChat(
     organizationId,
     scopeKey,
     messageQueue.length,
+    hasQueueHead,
     queueHeadHeld,
     chatPlanRequired,
     queueHeadNotBefore,
@@ -5561,13 +5635,22 @@ export function useChat(
     clearActiveTurn,
   ])
 
+  const retryChatHistory = useCallback(() => {
+    void refetchChatHistory()
+  }, [refetchChatHistory])
+
   return {
     messages,
     isChatHistoryPending,
+    retryChatHistory: isChatHistoryLoadError ? retryChatHistory : undefined,
     isSending,
-    isReconnecting,
     error:
-      error ?? (chatHistoryError ? 'Failed to load chat history. Refresh to try again.' : null),
+      error ??
+      /* A failed first read with nothing on screen shows the Retry screen instead; a failed
+         background refresh keeps the transcript that is already showing, so it says nothing. */
+      (isChatHistoryLoadError && messages.length > 0
+        ? 'Failed to load chat history. Refresh to try again.'
+        : null),
     resolvedChatId,
     desktopScopeId,
     sendMessage,

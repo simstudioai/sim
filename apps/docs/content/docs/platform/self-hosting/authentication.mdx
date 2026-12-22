@@ -37,6 +37,8 @@ EMAIL_VERIFICATION_ENABLED=true
 
 Verification is enforced only when a mail provider is configured; without one, no mail is sent (see [Email](#email)). Test delivery before requiring verification: a configured provider that cannot deliver still prevents new accounts from completing verification.
 
+Chats and shared files with **SSO** access admit a signed-in visitor only when their email is verified. With verification off, a password account's email is verified the first time its owner signs in with Google, GitHub, or an SSO provider on that email's verified domain. Set up verification or at least one of those sign-in methods. Microsoft sign-in alone does not count as a way to verify, because Microsoft confirms an address only for some accounts. Where nothing can verify an address, these chats and files check only that it is on their allow-list, and Sim logs a warning each time one opens this way.
+
 ## Social login
 
 These providers sign members in to Sim itself. Integration account connections use separate callback paths.
@@ -73,7 +75,7 @@ Google and Microsoft share their client credentials with integrations. Register 
 
 In the `closed` modes, existing accounts can still sign in, including to accept workspace invitations. No mode affects accounts created by SSO on first sign-in or by SCIM provisioning. An unrecognized value closes self-serve registration (sign-in keeps working) and logs an error until you correct it.
 
-`REGISTRATION_MODE` replaces three variables. They still work and log a deprecation warning; set alongside `REGISTRATION_MODE`, the more restrictive setting wins:
+These deprecated variables still work and log a warning. Set alongside `REGISTRATION_MODE`, the more restrictive setting wins:
 
 | Deprecated variable | Equivalent |
 | --- | --- |
@@ -81,8 +83,6 @@ In the `closed` modes, existing accounts can still sign in, including to accept 
 | `DISABLE_EMAIL_SIGNUP=true` | `no-email-signup` |
 | `EMAIL_PASSWORD_SIGNUP_ENABLED=false` (or `NEXT_PUBLIC_EMAIL_PASSWORD_SIGNUP_ENABLED=false`) | `no-email` |
 | `DISABLE_REGISTRATION=true` with `EMAIL_PASSWORD_SIGNUP_ENABLED=false` | `closed-no-email` |
-
-`NEXT_PUBLIC_EMAIL_PASSWORD_SIGNUP_ENABLED=false` does more than hide the email form in the browser: it turns off email/password and email OTP sign-in on the server for every account, existing ones included. Set `REGISTRATION_MODE` explicitly to choose the behavior you want.
 
 The other sign-in controls:
 
@@ -142,7 +142,7 @@ Use your proxy addresses or CIDRs. Better Auth reads `X-Forwarded-For` from righ
 Sim sends workspace invitations, email verification, password resets, and notifications through a mail provider, from a sender address that provider is authorized to send as.
 
 <Callout type="warn">
-  Without a mail provider, Sim skips delivery and reports success. It logs only the warning `Email not sent: no email service configured`, with no recipient, subject, or body. Invitations and password resets do not arrive and cannot be recovered. Email verification is enforced only when a provider is configured.
+  Without a mail provider, Sim skips delivery and reports success. It logs only the warning `Email not sent: no email service configured`, with no recipient, subject, or body. Invitations and password resets do not arrive and cannot be recovered.
 </Callout>
 
 ### Provider selection
@@ -159,7 +159,6 @@ The first provider handles normal traffic. Later providers are tried only after 
 | --- | --- |
 | `FROM_EMAIL_ADDRESS` | Sender, such as `Sim <noreply@example.com>`. |
 | `EMAIL_DOMAIN` | When the sender is unset, use `noreply@EMAIL_DOMAIN`. |
-| `EMAIL_VERIFICATION_ENABLED` | Set `true` to require signup verification when a mail provider is configured. |
 
 ### Configure a provider [#providers]
 
@@ -243,42 +242,18 @@ FROM_EMAIL_ADDRESS="Sim <noreply@yourdomain.com>"
   `FROM_EMAIL_ADDRESS` must match `GMAIL_SENDER` or a registered alias. Gmail can rewrite an unrecognized sender even when delivery succeeds.
 </Callout>
 
-Paid Workspace accounts currently allow up to 2,000 messages per user over a rolling 24-hour period, with lower trial and separate recipient limits. Check [Google's sending limits](https://knowledge.workspace.google.com/admin/gmail/gmail-sending-limits-in-google-workspace) before choosing this path for your volume. SMTP relay has separate limits.
-
-For a single-line JSON secret:
-
-```bash
-jq -c . service-account-key.json
-```
+Check [Google's sending limits](https://knowledge.workspace.google.com/admin/gmail/gmail-sending-limits-in-google-workspace) against your volume.
 
 </Tab>
 </Tabs>
 
 ### Apply configuration
 
-For Compose, save provider settings in `.env` beside the Compose file, then run `npx sim-setup restart` (or `docker compose up -d`).
+On Compose, run `npx sim-setup add email` to choose a provider and write its credentials to `.env` (add `FROM_EMAIL_ADDRESS` yourself), or edit `.env` directly, then run `npx sim-setup restart`.
 
 For a source checkout, save them in `apps/sim/.env` and restart the app.
 
-#### Kubernetes
-
-Add the credentials through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores). With External Secrets, for example:
-
-```yaml
-app:
-  envDefaults:
-    FROM_EMAIL_ADDRESS: "Sim <noreply@yourdomain.com>"
-externalSecrets:
-  remoteRefs:
-    app:
-      RESEND_API_KEY: "sim/app/resend-api-key"
-```
-
-Restart the app pods once the credentials have synchronized:
-
-```bash
-kubectl rollout restart deployment/sim-app -n simstudio
-```
+On Kubernetes, add the credentials through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) and restart the app pods.
 
 ### Verify delivery [#verifying]
 
@@ -311,11 +286,11 @@ Sim also acts as an OAuth 2.0 authorization server, using authorization code wit
 
 Access tokens are opaque and last one hour. Refresh tokens rotate on use, and each login has a fixed thirty-day lifetime that refresh does not extend. Validation checks current grants: revoking access under **Settings → General → Authorized apps** stops the app on its next request. Scheduled token cleanup runs independently of sign-in activity.
 
-`DISABLE_AUTH=true` disables OAuth sign-in and discovery because these require a real member session. Older servers without OAuth support return `404` from `/.well-known/oauth-authorization-server`; the CLI can fall back to pairing-code login.
+`DISABLE_AUTH=true` disables OAuth sign-in and discovery because these require a real member session.
 
 ### Client registration [#registering-an-app]
 
-MCP clients can use the public registration endpoint at `/api/auth/oauth2/register`. It accepts reviewed callback formats, requires PKCE, and accepts at most 10 redirect URIs in a JSON body capped at 32 KiB. Its per-IP bucket holds 20 registration tokens and refills 20 each minute. Registration grants no resource access by itself. Members must consent, and each MCP grant is narrowed to the API or Search resource it addresses.
+MCP clients can use the public registration endpoint at `/api/auth/oauth2/register`. It accepts reviewed callback formats and requires PKCE. Registration is rate-limited per IP and grants no access by itself. Members must consent, and each MCP grant is narrowed to the API or Search resource it addresses.
 
 The available scopes are `offline_access`, `api:read`, `api:write`, and `search:read`. API and Search resource scope families remain distinct. Public registration permits HTTPS callbacks, loopback HTTP callbacks, and the explicitly supported Cursor native callback; it does not accept arbitrary custom URI schemes.
 
@@ -335,11 +310,9 @@ Add `OAUTH_CLIENT_PUBLIC=true` for a native or CLI app that cannot keep a secret
 
 Operator-registered redirect URIs must use HTTPS or HTTP on a loopback address. They match exactly, except that loopback callbacks may use any port.
 
-### Authorization and upgrades
+### Authorization [#authorization-and-upgrades]
 
 Organization admins can restrict **OAuth App Access** under **Credentials & Access** in [permission groups](/platform/enterprise/access-control). Workspace requests use the group governing that workspace; authorization, issuance, refresh, and account-level billing/audit reads use the organization's default group. **CLI Access** also applies to the Sim CLI. Members can still inspect and revoke existing grants when OAuth app access is restricted.
-
-Apply database migrations before a new app version. When upgrading from a version without the OAuth token-family lifecycle, drain older app instances before accepting OAuth traffic so all instances enforce the same refresh and revocation rules.
 
 ## Disable authentication [#disabling-authentication-entirely]
 

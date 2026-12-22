@@ -222,6 +222,21 @@ interface WorkflowExecutionDelegationContext {
     kind: 'legacy_execution_user'
     userId: string
   }
+  /**
+   * The person the run's own group gates decide about, `null` for an actorless run, and whether
+   * their access grants count, as the run resolved them. Bound from the run's trusted in-process
+   * context, or from the signed delegation token the executor minted for one hop; never from a
+   * stored payload. Without it (a token minted before the claim, or a binding outside a run's tool
+   * loop) the run is decided about its actor, counting grants only when the principal that
+   * started the run is that person, and refused when it has no actor: never left ungated.
+   */
+  governedSubject?: ExecutorGovernedSubject
+}
+
+/** {@link WorkflowExecutionDelegationContext.governedSubject}. */
+export interface ExecutorGovernedSubject {
+  userId: string | null
+  holdsGrants: boolean
 }
 
 export type WorkflowExecutionAuthority =
@@ -816,6 +831,8 @@ export type PrincipalActor =
       serviceId: ResourceDelegatedPrincipal['serviceId']
       subjectUserId: string
       delegationId: string
+      /** The chat a Copilot delegation acted in. */
+      chatId?: string
     }
   | {
       kind: 'organization_delegated'
@@ -823,6 +840,8 @@ export type PrincipalActor =
       subjectUserId: string
       organizationId: string
       delegationId: string
+      /** The chat a Copilot delegation acted in. */
+      chatId?: string
     }
   | { kind: 'session'; userId: string }
   | Omit<SlackInstallationPrincipal, 'receivedAt' | 'credentialVersion'>
@@ -846,6 +865,9 @@ export type PrincipalActor =
       /** The workflow, and the run of it, an executor delegation acted for. */
       workflowId?: string
       executionId?: string
+      /** The chat, and the execution of its turn, a Copilot delegation acted for. */
+      chatId?: string
+      chatExecutionId?: string
     }
   | {
       kind: 'credential_group_enrollment'
@@ -976,6 +998,7 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
       }
     case 'delegated': {
       const execution = principal.serviceId === 'executor' ? principal.delegationContext : undefined
+      const chat = principal.serviceId === 'copilot' ? principal.resourceScope : undefined
       return {
         kind: principal.kind,
         serviceId: principal.serviceId,
@@ -983,6 +1006,8 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
         delegationId: principal.delegationId,
         ...(execution ? { workflowId: execution.workflowId } : {}),
         ...(execution?.executionId ? { executionId: execution.executionId } : {}),
+        ...(chat?.chatId ? { chatId: chat.chatId } : {}),
+        ...(chat?.executionId ? { chatExecutionId: chat.executionId } : {}),
       }
     }
     case 'resource_delegated':
@@ -991,6 +1016,7 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
         serviceId: principal.serviceId,
         subjectUserId: principal.subjectUserId,
         delegationId: principal.delegationId,
+        ...(principal.invocation.kind === 'chat' ? { chatId: principal.invocation.chatId } : {}),
       }
     case 'organization_delegated':
       return {
@@ -999,6 +1025,7 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
         subjectUserId: principal.subjectUserId,
         organizationId: principal.organizationId,
         delegationId: principal.delegationId,
+        ...(principal.serviceId === 'copilot' ? { chatId: principal.resourceScope.chatId } : {}),
       }
     case 'credential_group_enrollment':
       return {
@@ -1048,8 +1075,40 @@ export function describePrincipalAuth(principal: Principal): PrincipalAuthDescri
   }
 }
 
+/** What an audit entry calls a Chat turn that answered someone Sim could not identify. */
+export const UNATTRIBUTED_TURN_ACTOR_NAME = 'Unattributed chat turn'
+
+/**
+ * Whether a principal's subject only stands in for whoever a Chat turn answered, on the turn itself
+ * or on a run or tool call it started. A run that decided its subject is the person acting outranks
+ * the principal that started it, which a carrier may have restored without `userIsActing`.
+ */
+export function hasStandInSubject(principal: Principal): boolean {
+  if (
+    principal.kind !== 'delegated' &&
+    principal.kind !== 'resource_delegated' &&
+    principal.kind !== 'organization_delegated'
+  ) {
+    return false
+  }
+  if (principal.serviceId === 'copilot') return !principal.userIsActing
+  if (principal.serviceId !== 'executor' || !principal.delegationContext) return false
+  const { principal: startedBy, governedSubject } = principal.delegationContext
+  const isDecided =
+    governedSubject !== undefined && governedSubject.userId === principal.subjectUserId
+  if (isDecided && governedSubject.holdsGrants) return false
+  return startedBy ? hasStandInSubject(startedBy) : isDecided
+}
+
+/**
+ * Who a principal's work is recorded under. `actorId` is null when no identified person did it,
+ * including when the principal's subject is a stand-in.
+ */
 export function resolvePrincipalAuditAttribution(principal: Principal): PrincipalAuditAttribution {
   const actor = toPrincipalActor(principal)
+  if (hasStandInSubject(principal)) {
+    return { actor, actorId: null, actorName: UNATTRIBUTED_TURN_ACTOR_NAME }
+  }
 
   switch (actor.kind) {
     case 'session':

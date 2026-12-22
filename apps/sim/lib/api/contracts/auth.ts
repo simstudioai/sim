@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { organizationIdSchema } from '@/lib/api/contracts/primitives'
+import { memberSeatClassSchema, organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { ssoRegistrationInputSchema } from '@/lib/auth/sso/registration-input'
 
@@ -54,6 +54,8 @@ const ssoProviderListEntrySchema = z.object({
   userId: z.string(),
   organizationId: z.string().nullable(),
   jitProvisioningEnabled: z.boolean(),
+  /** Optional while older instances serve the API. */
+  jitSeatClass: memberSeatClassSchema.optional(),
   /** The domain as sign-in compares it: trimmed, lower-cased, a leading `*.` dropped. Providers sharing it share a primary. */
   domainKey: z.string(),
   /** Whether this provider's domain is verified, so it can sign people in. */

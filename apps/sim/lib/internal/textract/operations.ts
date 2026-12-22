@@ -31,6 +31,7 @@ import {
   normalizeIdentityDocuments,
 } from '@/lib/internal/textract/normalizers'
 import { pollTextractJob } from '@/lib/internal/textract/poll-job'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 
 type TextractParseInput = ContractBody<typeof textractParseContract>
 type TextractAnalyzeExpenseInput = ContractBody<typeof textractAnalyzeExpenseContract>
@@ -40,6 +41,7 @@ export interface TextractOperationContext {
   headers: Headers
   userId: string
   workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -116,7 +118,7 @@ export async function executeTextractParse(
   input: TextractParseInput,
   context: TextractOperationContext
 ): Promise<Response> {
-  const { headers, userId, workspaceId, requestId, signal } = context
+  const { headers, userId, workspaceId, fileReader, requestId, signal } = context
   try {
     const provenanceError = validateModelInputProvenance(input, headers)
     if (provenanceError) return provenanceError
@@ -223,6 +225,7 @@ export async function executeTextractParse(
       { file: input.file, filePath: input.filePath },
       userId,
       workspaceId,
+      fileReader,
       requestId,
       parseLogger,
       signal
@@ -277,7 +280,7 @@ export async function executeTextractAnalyzeExpense(
   input: TextractAnalyzeExpenseInput,
   context: TextractOperationContext
 ): Promise<Response> {
-  const { headers, userId, workspaceId, requestId, signal } = context
+  const { headers, userId, workspaceId, fileReader, requestId, signal } = context
   try {
     const provenanceError = validateModelInputProvenance(input, headers)
     if (provenanceError) return provenanceError
@@ -357,6 +360,7 @@ export async function executeTextractAnalyzeExpense(
       { file: input.file, filePath: input.filePath },
       userId,
       workspaceId,
+      fileReader,
       requestId,
       expenseLogger,
       signal
@@ -401,7 +405,7 @@ export async function executeTextractAnalyzeId(
   input: TextractAnalyzeIdInput,
   context: TextractOperationContext
 ): Promise<Response> {
-  const { headers, userId, workspaceId, requestId, signal } = context
+  const { headers, userId, workspaceId, fileReader, requestId, signal } = context
   try {
     const provenanceError = validateModelInputProvenance(input, headers)
     if (provenanceError) return provenanceError
@@ -417,6 +421,7 @@ export async function executeTextractAnalyzeId(
       { file: input.file, filePath: input.filePath },
       userId,
       workspaceId,
+      fileReader,
       requestId,
       identityLogger,
       signal
@@ -430,6 +435,7 @@ export async function executeTextractAnalyzeId(
         { file: input.fileBack, filePath: input.filePathBack },
         userId,
         workspaceId,
+        fileReader,
         requestId,
         identityLogger,
         signal

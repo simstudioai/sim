@@ -256,22 +256,24 @@ export async function readLogDetail({
 
     // Cost is sourced exclusively from the usage_log ledger (itemized breakdown)
     // and its cost_total projection (run total). The cost jsonb is never read.
-    const costLedger = hideCostInfo ? null : await buildCostLedger(log.executionId)
+    //
+    // Trace spans / heavy execution data may live in object storage; the pointer is
+    // resolved here (no-op for inline / pre-externalization rows).
+    const [costLedger, materialized] = await Promise.all([
+      hideCostInfo ? null : buildCostLedger(log.executionId),
+      materializeExecutionDataForDisplay(
+        log.executionData as Record<string, unknown> | null,
+        {
+          workspaceId,
+          workflowId: log.workflowId,
+          executionId: log.executionId,
+          userId: viewerUserId,
+        },
+        { omitTraceSpanContent: outlineTraceSpans }
+      ),
+    ])
     signal?.throwIfAborted()
     const totalDollars = costLedger?.total ?? (log.costTotal != null ? Number(log.costTotal) : null)
-
-    // Trace spans / heavy execution data may live in object storage; resolve the
-    // pointer here (no-op for inline / pre-externalization rows).
-    const materialized = await materializeExecutionDataForDisplay(
-      log.executionData as Record<string, unknown> | null,
-      {
-        workspaceId,
-        workflowId: log.workflowId,
-        executionId: log.executionId,
-        userId: viewerUserId,
-      },
-      { omitTraceSpanContent: outlineTraceSpans }
-    )
     const withheldPayloads = hideTraceSpans ? withheldExecutionData(materialized) : materialized
     const executionData = hideCostInfo ? withheldSpendData(withheldPayloads) : withheldPayloads
     signal?.throwIfAborted()

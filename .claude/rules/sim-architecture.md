@@ -49,3 +49,15 @@ feature/
 ├── feature.tsx          # Main component
 └── page.tsx             # Next.js page entry
 ```
+
+## Enterprise features (`ee/`)
+
+Code under `apps/sim/ee/` is under the Sim Enterprise License (`apps/sim/ee/LICENSE`), not Apache 2.0. A feature folder groups its code by role (`api/`, `application/`, `components/`, `hooks/`, `internal/` for in-process tool surfaces, `lib/`), as `ee/workspace-forking` does. Next.js `page.tsx`, `layout.tsx`, and `route.ts` files stay under `app/` where routing needs them and import from `@/ee/...`.
+
+Code a free feature runs stays Apache. New code follows this boundary: `ee/` may import core freely; core imports `@/ee/...` only from a surface the enterprise feature gates (its route, page, tool, contract, or a call made only when the organization has the feature). A helper both sides use lives in core, next to the domain it serves, and `ee/` imports it from there.
+
+A module free users also load never imports `ee/` statically, even to render or call it conditionally: importing runs that code. It reaches the feature through code in core, or loads the `ee/` part with `import()` or `next/dynamic` behind the gate, as the settings sections, the outbox handlers, the Slack webhook dispatch, SCIM's loads in `lib/people`, and the Mothership settings tool's enterprise sections do. A module only an enterprise feature reaches (its route, page, task, or tool) may import `ee/` statically.
+
+`check:ee-imports` lists every file outside `ee/` that imports it in `scripts/check-ee-imports.baseline.json`, and fails any import the list does not cover. Moving shared code out of `ee/` shrinks the list; a new gated surface is added with `bun run scripts/check-ee-imports.ts --update`, so its review happens in the PR diff.
+
+Sim Search lives in `apps/sim/ee/sim-search` and Slack search in `apps/sim/ee/slack-search`: organization Search, its Assistant, Search MCP, experts, and approvals. Put new organization-only Search code there, not in `lib/` or `hooks/queries`: React Query hooks go in the feature's `hooks/`, and the in-process tool handler in `ee/sim-search/internal/` (audits scan both as they do `hooks/queries` and `lib/internal`). Core keeps what free features run: live search over a person's own connected accounts (`lib/knowledge/live`), the Slack app configuration, installation lookup, and revocation that the credential-group registry and the shared Slack webhook run for every app (`lib/slack-search`), connectors and the helpers they share with Search (`lib/knowledge/connectors`), ordinary knowledge-base search (`lib/knowledge/search`), the organization tool catalog the block and executor read (`lib/internal/organization-search/catalog.ts`), and route contracts (`lib/api/contracts`, Search's included).

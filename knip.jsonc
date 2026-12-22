@@ -106,8 +106,15 @@
       ]
     },
     "apps/extension": {
-      // Chrome loads the manifest entrypoints; Bun runs packaging and browser verification scripts.
-      "entry": ["src/background.ts", "src/sidepanel.tsx", "scripts/*.ts"]
+      // Chrome loads the manifest entrypoints and the Meet content script the background registers;
+      // Bun runs packaging and browser verification scripts.
+      "entry": [
+        "src/background.ts",
+        "src/sidepanel.tsx",
+        "src/meet/content.ts",
+        "new-tab/new-tab.js",
+        "scripts/*.ts"
+      ]
     },
     "apps/desktop": {
       "includeEntryExports": false,
@@ -128,8 +135,16 @@
         // The native permission test launches this Electron fixture by filename.
         "native/computer-use/tests/electron-fixture/*.cjs"
       ],
-      // ensure-pty-prebuilds.ts assembles these package names for universal builds.
-      "ignoreDependencies": ["@lydell/node-pty-darwin-arm64", "@lydell/node-pty-darwin-x64"]
+      // ensure-pty-prebuilds.ts assembles these package names for universal builds. build.ts runs
+      // the renderer CSS through apps/sim's PostCSS config and stylesheet, which load the Tailwind
+      // plugins below by name, so knip sees no import of them.
+      "ignoreDependencies": [
+        "@lydell/node-pty-darwin-arm64",
+        "@lydell/node-pty-darwin-x64",
+        "@tailwindcss/postcss",
+        "@tailwindcss/typography",
+        "tw-animate-css"
+      ]
     },
     "apps/docs": {
       "includeEntryExports": false,

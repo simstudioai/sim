@@ -16,8 +16,7 @@ import { matchPeopleColumns, peopleImportEmails, planPeopleImport } from '@/lib/
 import { readProviderProfiles, verifyDirectoryPreview } from '@/lib/people/provider-import'
 import * as repository from '@/lib/people/repository'
 import type { MemberProfileFields } from '@/lib/people/validation'
-import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
-import { readProvisionedProfiles } from '@/ee/scim/lib/repository/people-profiles'
+import { isScimEntitledForOrganization } from '@/lib/scim/entitlement'
 
 interface OrganizationInput {
   organizationId: string
@@ -35,7 +34,7 @@ async function authorizeDirectory<I extends OrganizationInput>({
 }: OrganizationUseCaseContext<I>): Promise<void> {
   await Promise.all([
     requirePeopleEnabled(input.organizationId),
-    requireOrganizationMemberDirectory(input.organizationId, context.userId, context.role),
+    requireOrganizationMemberDirectory(context),
   ])
 }
 
@@ -265,8 +264,12 @@ export const importPeople = defineAuthorizedOrganizationUseCase({
           )
         }
         if (input.apply) await repository.lockProfiles(tx, input.organizationId)
+        /** Only an organization entitled to directory provisioning reads it, so load it then. */
         const imported =
-          sourceRows ?? (await readProvisionedProfiles(tx, input.organizationId, input.apply))
+          sourceRows ??
+          (await (
+            await import('@/ee/scim/lib/repository/people-profiles')
+          ).readProvisionedProfiles(tx, input.organizationId, input.apply))
         const previewDigest =
           directory && imported.sourceId !== null
             ? verifyDirectoryPreview(input, imported.sourceId, imported.rows)

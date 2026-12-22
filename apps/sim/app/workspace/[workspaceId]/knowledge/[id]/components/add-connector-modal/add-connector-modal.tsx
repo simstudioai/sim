@@ -18,11 +18,17 @@ import {
 } from '@sim/emcn'
 import { ArrowLeft, ChevronDown, ChevronRight, Plus, Search } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
+import { RequestAccessAction } from '@/components/access-requests/request-access-action'
+import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
 import { getIntegrationsForCredentialProvider } from '@/lib/integrations/credential-display'
 import { initialConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
+import { getSearchConnectionLabels } from '@/lib/knowledge/connectors/connection-labels'
+import { getConnectorAccessAvailability } from '@/lib/knowledge/connectors/search-connectors'
+import { SIM_SEARCH_SYNC_INTERVAL_MINUTES } from '@/lib/knowledge/connectors/search-sync-interval'
+import { liveSearchSourceMeta } from '@/lib/knowledge/connectors/source-settings'
 import {
   getCanonicalScopesForProvider,
   getProviderIdFromServiceId,
@@ -30,10 +36,6 @@ import {
   type OAuthProvider,
 } from '@/lib/oauth'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
-import { getSearchConnectionLabels } from '@/lib/sim-search/connection-labels'
-import { getConnectorAccessAvailability } from '@/lib/sim-search/connectors'
-import { SIM_SEARCH_SYNC_INTERVAL_MINUTES } from '@/lib/sim-search/constants'
-import { liveSearchSourceMeta } from '@/lib/sim-search/live/source-settings'
 import { isAbortError } from '@/lib/uploads/utils/file'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import {
@@ -78,8 +80,6 @@ import {
 import { useGitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
-import { RequestAccessAction } from '@/ee/access-requests/components/request-access-action'
-import { useKnowledgeConnectorAccess } from '@/ee/access-requests/components/use-knowledge-connector-access'
 import { type CreateConnectorParams, useCreateConnector } from '@/hooks/queries/kb/connectors'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useSourceAccounts } from '@/hooks/queries/source-accounts'

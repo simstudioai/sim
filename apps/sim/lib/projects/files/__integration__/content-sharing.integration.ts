@@ -290,7 +290,6 @@ describe('Public file shares against PostgreSQL and private storage', () => {
         createdBy: f.ownerId,
         name: 'No public sharing',
         isDefault: true,
-        membershipMode: 'inherit',
         config: { disablePublicFileSharing: true },
       })
       await expect(
@@ -337,7 +336,6 @@ describe('Public file shares against PostgreSQL and private storage', () => {
           organizationId: f.organizationId,
           createdBy: f.ownerId,
           name: 'Restricted sharing',
-          membershipMode: 'inherit',
           config: { disablePublicFileSharing: true },
         })
         await db.insert(permissionGroupWorkspace).values({

@@ -166,6 +166,7 @@ const GENERIC_WEBHOOK_EXECUTOR = {
       webhookId: 'webhook-1',
       provider: 'generic',
     },
+    governedSubject: { userId: 'billing-owner-1', holdsGrants: false },
   },
 }
 

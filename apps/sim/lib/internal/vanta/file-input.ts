@@ -10,6 +10,7 @@ import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('VantaFileInput')
@@ -43,6 +44,7 @@ export async function resolveVantaUploadFile(
     signal?: AbortSignal
     userId: string
     workspaceId: string | undefined
+    fileReader: FileReader
   }
 ): Promise<VantaResolvedUploadFile> {
   context.signal?.throwIfAborted()
@@ -66,6 +68,7 @@ export async function resolveVantaUploadFile(
 
     try {
       const resolved = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+        reader: context.fileReader,
         maxBytes: VANTA_MAX_TRANSFER_BYTES,
         signal: context.signal,
       })

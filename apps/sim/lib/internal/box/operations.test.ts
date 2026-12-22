@@ -60,7 +60,12 @@ describe('executeBoxUploadFile', () => {
     )
     const response = await executeBoxUploadFile(
       { accessToken: 'token', parentFolderId: '0', file: rawFile },
-      { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
+      {
+        userId: 'user-1',
+        workspaceId: 'workspace-1',
+        fileReader: () => null,
+        requestId: 'request-1',
+      }
     )
 
     expect(response.status).toBe(404)

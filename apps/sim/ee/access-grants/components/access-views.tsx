@@ -14,6 +14,7 @@ import {
   TableRow,
 } from '@sim/emcn'
 import { ArrowLeft, Search, Users } from '@sim/emcn/icons'
+import { describeEnd } from '@/lib/access-grants/end-date'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-list'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
@@ -30,7 +31,6 @@ import { useOrganizationWorkspace } from '@/ee/access-control/hooks/permission-g
 import { GrantRows } from '@/ee/access-grants/components/grant-rows'
 import { MemberPicker } from '@/ee/access-grants/components/member-picker'
 import { formatPeople, formatPlaces } from '@/ee/access-grants/lib/counts'
-import { describeEnd } from '@/ee/access-grants/lib/end-date'
 import { describeGrantItem } from '@/ee/access-grants/lib/items'
 import { describeSetting } from '@/ee/access-grants/lib/settings'
 import {
@@ -40,8 +40,7 @@ import {
 } from '@/hooks/queries/access-grants'
 
 const RESOLUTION_LABELS = {
-  'explicit-member': 'Added directly',
-  'all-members': 'Everyone in its workspaces',
+  workspace: 'Workspace group',
   default: 'Organization default',
 } as const
 
@@ -54,8 +53,8 @@ const STATE_LABELS = {
 const OUTCOME_LABELS = {
   lifted: 'Given',
   already_allowed: 'Already allowed',
-  unavailable: 'Unavailable in their group',
-  parent_unavailable: 'Unavailable in their group',
+  unavailable: 'Unavailable in this group',
+  parent_unavailable: 'Unavailable in this group',
   unknown_item: 'No longer offered',
   deployment_restricted: 'Not offered here',
 } as const

@@ -224,6 +224,7 @@ function promoteParams() {
     direction: 'push' as const,
     userId: 'user-1',
     userHoldsGrants: true,
+    auditActor: { actorId: 'user-1' },
     otherWorkspaceName: 'Parent',
   }
 }

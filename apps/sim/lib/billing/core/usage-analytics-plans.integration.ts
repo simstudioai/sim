@@ -18,8 +18,6 @@ import { buildUsageAnalyticsScope } from '@/lib/billing/core/usage-analytics'
 import {
   readUsageBreakdown,
   readUsageBreakdownOverTime,
-  readUsageTimeSeries,
-  readUsageTotals,
 } from '@/lib/billing/core/usage-analytics-queries'
 
 const COVERING_INDEX = 'usage_log_workspace_created_at_cost_idx'
@@ -143,8 +141,6 @@ describe('Workspaces drill-down plans in PostgreSQL', () => {
   })
 
   const reads: [string, (scope: SQL[]) => Promise<unknown>][] = [
-    ['total', (scope) => readUsageTotals(scope)],
-    ['time series', (scope) => readUsageTimeSeries(scope, 'day', 'America/Los_Angeles')],
     [
       'source series',
       (scope) => readUsageBreakdownOverTime(scope, 'source', 'America/Los_Angeles', 'hour'),

@@ -3,6 +3,11 @@ import { accessGrantMember, user } from '@sim/db/schema'
 import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { MAX_LISTED_ACCESS_GRANT_MEMBERS } from '@/lib/access-grants/constants'
 import type { AccessGrantDirectoryGroupRef } from '@/lib/access-grants/repository'
+import {
+  type AccessRequestCatalog,
+  getAccessItemState,
+  type PermissionGroupAccessState,
+} from '@/lib/access-requests/targets'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   type AccessGrantItemOutcome,
@@ -24,13 +29,8 @@ import {
   mergeEnvAllowlist,
   resolveDefaultGroup,
   type ResolvedPermissionGroup,
-  resolveWorkspaceGroups,
+  resolveWorkspaceGroup,
 } from '@/lib/permission-groups/resolve.server'
-import {
-  type AccessRequestCatalog,
-  getAccessItemState,
-  type PermissionGroupAccessState,
-} from '@/ee/access-requests/lib/targets'
 
 /** A grant that changed part of a setting for the person. */
 interface EffectiveAccessGrantSource {
@@ -166,7 +166,7 @@ function settingsOf(
 
 export interface AccessItemHolders {
   item: string
-  /** The groups that decide the item at the place, and whether each allows it. */
+  /** The group that decides the item at the place, if any, and whether it allows it. */
   groups: {
     permissionGroupId: string
     groupName: string
@@ -193,7 +193,7 @@ export interface AccessItemHolders {
 }
 
 /**
- * Who has an item at a place, and why: the state each group that decides it there gives it, and
+ * Who has an item at a place, and why: the state the group governing the place gives it, and
  * every live grant holding it that applies there, with its people. Outside a workspace only the
  * default group and grants that apply everywhere count. `grants` comes from the caller, which
  * reads the organization's grants once.
@@ -221,11 +221,10 @@ export async function readAccessItemHolders(
 ): Promise<AccessItemHolders> {
   const item = parseAccessItemKey(itemKey)
   if (!item) return { item: itemKey, groups: [], grants: [], personalGrantsTruncated }
-  const groups = workspaceId
-    ? await resolveWorkspaceGroups(organizationId, workspaceId, executor)
-    : [await resolveDefaultGroup(organizationId, executor)].filter(
-        (group): group is ResolvedPermissionGroup => group !== null
-      )
+  const governing = workspaceId
+    ? await resolveWorkspaceGroup(organizationId, workspaceId, executor)
+    : await resolveDefaultGroup(organizationId, executor)
+  const groups = governing ? [governing] : []
   const applying = grantsHoldingItem.filter(
     (grant) =>
       (!grant.endsAt || grant.endsAt > now) &&

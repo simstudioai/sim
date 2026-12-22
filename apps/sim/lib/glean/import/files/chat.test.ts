@@ -18,7 +18,9 @@ function fileOf(messages: GleanChatMessage[], values: Partial<GleanChatItem> = {
     versionKey: '1',
     title: 'Boats',
     ownedByCaller: true,
+    startMissing: false,
     endUnsure: false,
+    unfinished: false,
     messages,
     ...values,
   })
@@ -122,6 +124,15 @@ describe('a source', () => {
     expect(sourceOf({ title: 'Plan', url: 'javascript:alert(1)' })).toBe('- Plan\n')
     expect(sourceOf({ title: 'Plan', url: 'plan.pdf' })).toBe('- Plan\n')
   })
+})
+
+it.each([
+  [{ startMissing: true }, 'This chat starts with an answer.'],
+  [{ unfinished: true }, "Glean doesn't show this chat as finished."],
+])('says what may be missing, on the page and in the report: %j', (values, words) => {
+  const { text, notes } = fileOf([answered('A')], values)
+  expect(text).toContain(`\n\n_${words}`)
+  expect(notes).toEqual(['messages_missing'])
 })
 
 it('says when the chat was, that its end is in doubt, and what stays in Glean', () => {

@@ -27,6 +27,7 @@ import {
   deleteMeeting,
   getMeeting,
   listMeetings,
+  nameMeetingSpeaker,
   readMeetingTranscript,
   recordMeetingHeartbeat,
   renameMeeting,
@@ -349,6 +350,85 @@ describe('uploads', () => {
     await backdate(expired, { startedAt: ago(25 * HOUR_MS) })
     await keepTranscriptsFor(24)
     await expect(append(expired, [line(2)])).rejects.toMatchObject({ name: 'MeetingGoneError' })
+  })
+})
+
+describe('speaker names', () => {
+  const heard = (seq: number, label: string): [TranscriptLine, LineSpeaker] => [
+    { ...line(seq), track: 'others' },
+    { seq, label },
+  ]
+  async function recorded() {
+    const { id } = await start()
+    const [first, firstLabel] = heard(1, 'Speaker 1')
+    const [second, secondLabel] = heard(2, 'Speaker 2')
+    await appendMeetingLines.execute({
+      principal: as(owner),
+      input: {
+        organizationId,
+        meetingId: id,
+        lines: [first, second],
+        speakers: [firstLabel, secondLabel],
+      },
+    })
+    return id
+  }
+  const infer = (meetingId: string, speakerNames: { label: string; name: string }[]) =>
+    appendMeetingLines.execute({
+      principal: as(owner),
+      input: { organizationId, meetingId, lines: [], speakerNames },
+    })
+  const give = (meetingId: string, label: string, name: string | null, userId = owner) =>
+    nameMeetingSpeaker.execute({
+      principal: as(userId),
+      input: { organizationId, meetingId, label, name },
+    })
+  const namesOf = async (meetingId: string, userId = owner) =>
+    (await transcript(meetingId, userId)).lines.map((row) => row.speakerName)
+
+  it('keeps the last inferred name, and the owner’s over it until they take theirs back', async () => {
+    const id = await recorded()
+    await infer(id, [{ label: 'Speaker 1', name: 'Dana' }])
+    await infer(id, [{ label: 'Speaker 1', name: 'Dana Kim' }])
+    expect(await namesOf(id)).toEqual(['Dana Kim', null])
+
+    await give(id, 'Speaker 1', 'Dana K.')
+    await infer(id, [{ label: 'Speaker 1', name: 'Diana' }])
+    expect((await read(id)).speakers).toEqual([
+      { label: 'Speaker 1', name: 'Dana K.', source: 'owner' },
+    ])
+
+    await give(id, 'Speaker 1', null)
+    expect(await namesOf(id)).toEqual(['Diana', null])
+    await give(id, 'Speaker 2', 'Sam')
+    await give(id, 'Speaker 2', null)
+    expect((await read(id)).speakers).toEqual([
+      { label: 'Speaker 1', name: 'Diana', source: 'inferred' },
+    ])
+  })
+
+  it('lets only the owner name a voice the transcript holds', async () => {
+    const id = await recorded()
+    await share(id)
+    await expect(give(id, 'Speaker 1', 'Dana', colleague)).rejects.toMatchObject({
+      code: 'not_found',
+    })
+    await expect(give(id, 'Speaker 9', 'Dana')).rejects.toMatchObject({ code: 'validation' })
+    expect((await read(id)).speakers).toEqual([])
+  })
+
+  it('shows names to whoever can read the transcript, and to no one else', async () => {
+    const id = await recorded()
+    await give(id, 'Speaker 2', 'Sam')
+    await stop(id)
+    await share(id)
+    expect(await namesOf(id, colleague)).toEqual([null, 'Sam'])
+    await db
+      .update(organization)
+      .set({ meetingSettings: { transcriptSharing: false } })
+      .where(eq(organization.id, organizationId))
+    expect((await read(id, colleague)).speakers).toEqual([])
+    expect((await read(id)).speakers).toHaveLength(1)
   })
 })
 

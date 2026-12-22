@@ -429,6 +429,11 @@ export interface SimDesktopBrowserAgentApi {
   onSessionStatus(callback: (alive: boolean, scopeId: string) => void): () => void
   /** Subscribe when a task's live pages close but its restart descriptor is retained. */
   onScopeSuspended(callback: (scopeId: string) => void): () => void
+  /**
+   * Subscribe to whether this window's panel is refused the native browser
+   * because another window holds it. Optional for shells that predate it.
+   */
+  onPanelDisplaced?(callback: (displaced: boolean, scopeId: string) => void): () => void
 }
 
 type BrowserDownloadState = 'progressing' | 'completed' | 'interrupted' | 'cancelled'
@@ -1117,6 +1122,11 @@ export interface DesktopPreferences {
   /** Present only while this person can record meetings on this device. */
   meetingShortcuts?: Record<MeetingShortcutAction, DesktopMeetingShortcut>
   /**
+   * Whether meeting voices are named after who Zoom, Meet or Teams shows speaking, and whether
+   * macOS lets Sim read those apps. Present only on a Mac where this person can record meetings.
+   */
+  meetingSpeakerNames?: { enabled: boolean; allowed: boolean }
+  /**
    * Appearance used by browser pages on this device. `app` follows Sim's
    * current preference; explicit values override it.
    */
@@ -1265,6 +1275,11 @@ interface SimDesktopSettingsApi {
     action: MeetingShortcutAction,
     shortcut: MeetingShortcut | null
   ): Promise<DesktopPreferences>
+  /**
+   * Names meeting voices after who the meeting app shows speaking, or stops. Turning it on asks
+   * macOS for Accessibility access when Sim does not have it. Optional for shells without it.
+   */
+  setMeetingSpeakerNames?(enabled: boolean): Promise<DesktopPreferences>
   /** Optional for installed shells that predate the explicit full-file-access setting. */
   setFullFileAccess?(enabled: boolean): Promise<DesktopPreferences>
   /** Keeps settings in sync when folder consent changes access in the native shell. */

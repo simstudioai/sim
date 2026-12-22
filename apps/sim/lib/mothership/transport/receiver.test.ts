@@ -1,6 +1,3 @@
-import { createDeferred } from '@sim/testing/helpers/deferred'
-import { setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
-import { setEnv } from '@sim/testing/mocks/env.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import {
   mothershipAgentUrlMock,
@@ -24,7 +21,7 @@ vi.mock('@/lib/mothership/server/agent-url', () => mothershipAgentUrlMock)
 vi.mock('@sim/utils/helpers', () => utilsHelpersMock)
 
 import { SIM_CONTROL_KINDS } from '@/lib/mothership/generated/sim-transport'
-import { receiveSimControls, startSimReceivers } from '@/lib/mothership/transport/receiver'
+import { receiveSimControls } from '@/lib/mothership/transport/receiver'
 
 const mocks = {
   fetch: mothershipWorkerFetchMockFns.mockFetchWorker,
@@ -189,48 +186,6 @@ describe('outbound receiver lifecycle', () => {
     await receiveSimControls('https://worker.test', 'a'.repeat(64), controller.signal)
     expect(mocks.execute).toHaveBeenCalledOnce()
   })
-
-  it.each(['dev', 'dedicated'])(
-    'services %s benchmark controls when ordinary hosted traffic uses direct callbacks',
-    async (endpoint) => {
-      setEnvFlags({ isHosted: true, isMothershipBenchmarkEnabled: true })
-      setEnv({
-        COPILOT_API_KEY: 'worker-key',
-        COPILOT_DEV_URL: endpoint === 'dev' ? 'https://benchmark-worker.test/' : undefined,
-        MOTHERSHIP_BENCHMARK_URL:
-          endpoint === 'dedicated' ? 'https://dedicated-benchmark.test/' : undefined,
-        MOTHERSHIP_SIM_TRANSPORT: 'direct',
-      })
-      const shutdown: (() => void)[] = []
-      const listeners = vi.spyOn(process, 'once').mockImplementation((_event, listener) => {
-        shutdown.push(() => listener())
-        return process
-      })
-      const control = request()
-      const reply = createDeferred<{ id: string; result: { body: string } }>()
-      let polls = 0
-      mocks.fetch.mockImplementation(async (url: string, init: RequestInit) => {
-        if (url.endsWith('/poll')) {
-          polls++
-          if (polls === 1) return Response.json({ requests: [control] })
-          return new Promise<Response>(() => {})
-        }
-        reply.resolve(JSON.parse(String(init.body)))
-        return Response.json({ accepted: true })
-      })
-      try {
-        await startSimReceivers()
-        expect(polls).toBe(1)
-        expect(await reply.promise).toMatchObject({
-          id: control.id,
-          result: { body: '{"stopped":false}' },
-        })
-      } finally {
-        for (const stop of shutdown) stop()
-        listeners.mockRestore()
-      }
-    }
-  )
 })
 
 describe('outbound receiver backoff', () => {

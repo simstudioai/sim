@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { and, count, eq, gt, ne, sql } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { resolveEnterpriseMetadataIntent } from '@/lib/billing/enterprise-outbox'
+import { countMemberSeats, invitationUsesSeat } from '@/lib/billing/organizations/seat-usage'
 import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
 import {
   billingPolicy,
@@ -45,7 +46,7 @@ interface ValidateSeatOptions {
  * Counts the pending invitations that stand to become seats.
  *
  * The single definition of that predicate: still `pending`, not yet expired,
- * internal, and addressed to somebody who is not already a member of any
+ * internal, not Search-only, and addressed to somebody who is not already a member of any
  * organization. Existing organization members cannot consume a destination
  * seat: workspace invitations remain external and organization invitations are
  * rejected. Every seat number in the product derives from this one count so no
@@ -60,6 +61,7 @@ export async function countPendingSeatInvitations(
     eq(invitation.organizationId, organizationId),
     eq(invitation.status, 'pending'),
     ne(invitation.membershipIntent, 'external'),
+    invitationUsesSeat,
     gt(invitation.expiresAt, new Date()),
     // Membership is intentionally not scoped to the invitation's destination.
     // A user who belongs to any organization cannot consume this seat under the
@@ -130,7 +132,7 @@ export async function resolveSeatCap(
 /**
  * Derives the seat figures every surface should report, from one rule.
  *
- * `usedSeats` stays members + pending so the wire meaning is unchanged, while
+ * `usedSeats` stays members with a seat + pending so the wire meaning is unchanged, while
  * the two components are exposed separately because the UI legitimately needs
  * to distinguish "occupied" from "promised". `availableSeats` is only meaningful
  * under a fixed cap, and is clamped at zero so an elastic plan can never report
@@ -173,16 +175,13 @@ export async function validateSeatAvailability(
   try {
     const executor = options.executor ?? db
     if (!isBillingEnabled) {
-      const [memberCount, pendingSeats] = await Promise.all([
-        executor
-          .select({ count: count() })
-          .from(member)
-          .where(eq(member.organizationId, organizationId)),
+      const [memberSeats, pendingSeats] = await Promise.all([
+        countMemberSeats(executor, organizationId),
         countPendingSeatInvitations(organizationId, executor),
       ])
       return {
         canInvite: true,
-        currentSeats: (memberCount[0]?.count ?? 0) + pendingSeats,
+        currentSeats: memberSeats + pendingSeats,
         maxSeats: Number.MAX_SAFE_INTEGER,
         availableSeats: Number.MAX_SAFE_INTEGER,
       }
@@ -210,11 +209,8 @@ export async function validateSeatAvailability(
       }
     }
 
-    const [memberCount, pendingSeats, seatCap] = await Promise.all([
-      executor
-        .select({ count: count() })
-        .from(member)
-        .where(eq(member.organizationId, organizationId)),
+    const [memberSeats, pendingSeats, seatCap] = await Promise.all([
+      countMemberSeats(executor, organizationId),
       countPendingSeatInvitations(organizationId, executor, options.excludePendingInvitationId),
       resolveSeatCap(subscription, executor),
     ])
@@ -225,7 +221,7 @@ export async function validateSeatAvailability(
       availableSeats,
       hasFixedSeatCap,
     } = computeSeatUsage({
-      memberSeats: memberCount[0]?.count ?? 0,
+      memberSeats,
       pendingSeats,
       totalSeats: maxSeats,
       hasFixedSeatCap: seatCap.kind === 'fixed',
@@ -290,12 +286,7 @@ export async function getOrganizationSeatInfo(
       return null
     }
 
-    const [memberCountRow] = await db
-      .select({ count: count() })
-      .from(member)
-      .where(eq(member.organizationId, organizationId))
-
-    const memberSeats = memberCountRow?.count ?? 0
+    const memberSeats = await countMemberSeats(db, organizationId)
     const pendingSeats = await countPendingSeatInvitations(organizationId)
     const currentSeats = memberSeats + pendingSeats
 

@@ -11,6 +11,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFilesWithinBudget } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('DiscordOperations')
@@ -20,6 +21,7 @@ export interface DiscordOperationContext {
   signal?: AbortSignal
   userId: string
   workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 async function deniedBody(response: Response): Promise<Record<string, unknown>> {
@@ -66,6 +68,7 @@ export async function executeDiscordSendMessage(
   let resolved: Awaited<ReturnType<typeof downloadServableFilesWithinBudget>>
   try {
     resolved = await downloadServableFilesWithinBudget(userFiles, context.requestId, logger, {
+      reader: context.fileReader,
       totalMaxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       label: 'Total attachment size',
       signal: context.signal,

@@ -12,6 +12,7 @@ import {
 } from '@sim/emcn'
 import { ChevronDown, Search } from '@sim/emcn/icons'
 import { CohereIcon, FalIcon } from '@/components/icons'
+import type { AccessRequestTarget, PermissionGroupAccessState } from '@/lib/access-requests/targets'
 import type { PermissionGroupPlatformFeature } from '@/lib/permission-groups/features'
 import type { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import {
@@ -24,10 +25,6 @@ import {
   AccessStateSelect,
   BulkAccessSelect,
 } from '@/ee/access-control/components/access-state-select'
-import type {
-  AccessRequestTarget,
-  PermissionGroupAccessState,
-} from '@/ee/access-requests/lib/targets'
 import { useProviderModels } from '@/hooks/queries/providers'
 import {
   DYNAMIC_MODEL_PROVIDERS,

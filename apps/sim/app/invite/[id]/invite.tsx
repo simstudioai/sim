@@ -132,6 +132,7 @@ type InviteErrorCode =
   | 'user-not-found'
   | 'already-member'
   | 'already-in-organization'
+  | 'search-only-member'
   | 'no-seats-available'
   | 'upgrade-required'
   | 'external-requires-paid-plan'
@@ -213,6 +214,13 @@ function getInviteError(code: string): InviteError {
     'already-in-organization': {
       code: 'already-in-organization',
       message: 'You already belong to an organization. Leave it before accepting a new invitation.',
+    },
+    'search-only-member': {
+      code: 'search-only-member',
+      message:
+        'You have Search-only access in this organization, so you can’t join its workspaces. Ask an organization admin for Platform access, then accept again.',
+      canRetry: true,
+      canOpenApp: true,
     },
     'no-seats-available': {
       code: 'no-seats-available',

@@ -41,7 +41,7 @@ vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMo
 vi.mock('@/lib/billing/validation/seat-management', () => ({
   validateSeatAvailability: hoisted.seats,
 }))
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 vi.mock('@/lib/invitations/send', () => invitationsSendMock)
 
 import {
@@ -72,7 +72,12 @@ const context = {
 }
 const revision = new Date('2026-09-07T12:00:00Z')
 const create = () =>
-  createOrganizationInvitation({ context, email: ' Person@example.com ', role: 'member' })
+  createOrganizationInvitation({
+    context,
+    email: ' Person@example.com ',
+    role: 'member',
+    seatClass: 'platform',
+  })
 
 beforeEach(() => {
   resetDbChainMock()

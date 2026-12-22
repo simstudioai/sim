@@ -164,7 +164,7 @@ describe('Windchill operations', () => {
           documentOid: DOCUMENT_OID,
           primaryFile: rawFile,
         },
-        { principal: PRINCIPAL, requestId: 'request-1' }
+        { principal: PRINCIPAL, fileReader: () => null, requestId: 'request-1' }
       )
     ).rejects.toEqual(new WindchillOperationError('File not found', 404))
     expect(mockDownloadServableFileFromStorage).not.toHaveBeenCalled()
@@ -183,7 +183,7 @@ describe('Windchill operations', () => {
           documentOid: DOCUMENT_OID,
           primaryFile: rawFile,
         },
-        { principal: PRINCIPAL, requestId: 'request-1' }
+        { principal: PRINCIPAL, fileReader: () => null, requestId: 'request-1' }
       )
     ).rejects.toEqual(
       new WindchillOperationError('Combined Windchill upload exceeds the maximum file size', 413)
@@ -201,7 +201,12 @@ describe('Windchill operations', () => {
         operation: 'windchill_download_primary_content',
         documentOid: DOCUMENT_OID,
       },
-      { principal: PRINCIPAL, requestId: 'request-1', signal: controller.signal }
+      {
+        principal: PRINCIPAL,
+        fileReader: () => null,
+        requestId: 'request-1',
+        signal: controller.signal,
+      }
     )
 
     expect(mocks.resolveWindchillContentUrl).toHaveBeenCalledWith(

@@ -13,6 +13,7 @@ import { eq } from 'drizzle-orm'
 import { hashApiKey, isOrganizationApiKeyFormat } from '@/lib/api-key/crypto'
 import { API_KEY_EXPIRED } from '@/lib/api-key/policy-messages'
 import { AUTH_DISABLED_PRINCIPAL, personalApiKeyPrincipal } from '@/lib/api-key/principal'
+import { type ApiKeyRejectionReason, recordApiKeyRejection } from '@/lib/api-key/rejection-audit'
 import { updateApiKeyLastUsed, updateOrganizationApiKeyLastUsed } from '@/lib/api-key/service'
 import { parseOrganizationApiKeyScopes } from '@/lib/api/contracts/api-keys'
 import type { V2CredentialHeaders } from '@/lib/api/server/routes/v2-credential-headers'
@@ -23,10 +24,8 @@ import {
 } from '@/lib/auth/oauth-access-token'
 import { resolveWorkspaceBillingPayer } from '@/lib/billing/core/attribution'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
-import {
-  getHighestPrioritySubscription,
-  isOrganizationFeatureEntitled,
-} from '@/lib/billing/core/subscription'
+import { getSubscriptionInOrganization } from '@/lib/billing/core/member-plan'
+import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { isAuthDisabled } from '@/lib/core/config/env-flags'
 
 const logger = createLogger('V2ApiKeyAuth')
@@ -95,29 +94,51 @@ interface ApiKeyRow {
 
 function requireValidRow(row: ApiKeyRow | undefined): ApiKeyRow {
   if (!row) throw new V2ApiKeyUnauthenticatedError()
+  const recordRejection = (reason: ApiKeyRejectionReason) =>
+    recordApiKeyRejection(
+      {
+        id: row.id,
+        name: row.name,
+        workspaceId: row.workspaceId,
+        ...(row.type === 'personal' ? { ownerId: row.userId } : {}),
+      },
+      reason
+    )
   if (row.type === 'personal' && row.workspaceId === null) {
     if (row.ownerUserId === null) {
       logger.error('Personal API key is missing its credential owner', { keyId: row.id })
       throw new V2ApiKeyUnauthenticatedError()
     }
-    if (row.userBanned) throw new V2ApiKeyUnauthenticatedError()
+    if (row.userBanned) {
+      recordRejection('owner_banned')
+      throw new V2ApiKeyUnauthenticatedError()
+    }
     /**
      * A suspension keeps the account's resources — and therefore its keys —
      * intact, so refusing the key here is what ends its machine access.
      */
-    if (row.userSuspendedAt) throw new V2ApiKeyUnauthenticatedError()
+    if (row.userSuspendedAt) {
+      recordRejection('owner_suspended')
+      throw new V2ApiKeyUnauthenticatedError()
+    }
   } else if (row.type !== 'workspace' || !row.workspaceId) {
     throw new Error(`API key ${row.id} has an invalid persisted type/workspace combination`)
   }
   /** Last, so a key that fails any other gate reports invalid rather than expired. */
   if (row.expiresAt && row.expiresAt < new Date()) {
+    recordRejection('expired')
     throw new V2ApiKeyUnauthenticatedError(API_KEY_EXPIRED)
   }
   return row
 }
 
-async function personalSubscription(userId: string): Promise<RateLimitSubscription | null> {
-  const subscription = await getHighestPrioritySubscription(userId, { onError: 'throw' })
+async function personalSubscription(
+  userId: string,
+  organizationId: string | undefined
+): Promise<RateLimitSubscription | null> {
+  const subscription = await getSubscriptionInOrganization(userId, organizationId, {
+    onError: 'throw',
+  })
   return subscription ? { plan: subscription.plan, referenceId: subscription.referenceId } : null
 }
 
@@ -142,6 +163,10 @@ async function authenticateOrganizationApiKey(
     .limit(1)
   if (!row) return null
   if (row.expiresAt && row.expiresAt < new Date()) {
+    recordApiKeyRejection(
+      { id: row.id, name: row.name, organizationId: row.organizationId },
+      'expired'
+    )
     throw new V2ApiKeyUnauthenticatedError(API_KEY_EXPIRED)
   }
   if (!(await isOrganizationFeatureEntitled(row.organizationId, true, db, { onError: 'throw' }))) {
@@ -170,6 +195,7 @@ async function authenticateOrganizationApiKey(
 
 async function authenticateApiKey(
   apiKeyHeader: string,
+  organizationId: string | undefined,
   admitOrganizationApiKeys: boolean
 ): Promise<V2ApiKeyAuthContext> {
   /**
@@ -209,7 +235,7 @@ async function authenticateApiKey(
     return {
       principal: personalApiKeyPrincipal(row),
       rateLimitSubjectIds: [`api-key:${row.id}`, `user:${row.userId}`],
-      rateLimitSubscription: await personalSubscription(row.userId),
+      rateLimitSubscription: await personalSubscription(row.userId, organizationId),
       keyType: 'personal',
       keyExpiresAt: row.expiresAt,
     }
@@ -244,7 +270,8 @@ async function authenticateApiKey(
  */
 async function authenticateBearer(
   token: string,
-  options: OAuthAccessTokenOptions
+  options: OAuthAccessTokenOptions,
+  organizationId: string | undefined
 ): Promise<V2ApiKeyAuthContext> {
   let principal: OAuthAccessTokenPrincipal
   try {
@@ -261,7 +288,7 @@ async function authenticateBearer(
   return {
     principal,
     rateLimitSubjectIds: [`oauth-token:${principal.tokenId}`, `user:${principal.userId}`],
-    rateLimitSubscription: await personalSubscription(principal.userId),
+    rateLimitSubscription: await personalSubscription(principal.userId, organizationId),
     keyType: 'oauth_access_token',
     keyExpiresAt: principal.expiresAt,
   }
@@ -275,12 +302,16 @@ async function authenticateBearer(
  * and happens to also carry an `Authorization` header keeps the behavior it
  * had before bearer tokens existed. A bearer token is only consulted when no
  * key is offered.
+ *
+ * `organizationId` is the organization the request names, if any: its plan limits
+ * a Search-only member there, who is on their own plan everywhere else.
  */
 export function authenticateV2ApiKey(
   credential: V2CredentialHeaders,
-  options: OAuthAccessTokenOptions = {}
+  options: OAuthAccessTokenOptions = {},
+  organizationId?: string
 ): Promise<V2ApiKeyAuthContext> {
-  return authenticate(credential, options, false)
+  return authenticate(credential, options, organizationId, false)
 }
 
 /**
@@ -290,14 +321,16 @@ export function authenticateV2ApiKey(
  */
 export function authenticateV2Credential(
   credential: V2CredentialHeaders,
-  options: OAuthAccessTokenOptions = {}
+  options: OAuthAccessTokenOptions = {},
+  organizationId?: string
 ): Promise<V2ApiKeyAuthContext> {
-  return authenticate(credential, options, true)
+  return authenticate(credential, options, organizationId, true)
 }
 
 async function authenticate(
   credential: V2CredentialHeaders,
   options: OAuthAccessTokenOptions,
+  organizationId: string | undefined,
   admitOrganizationApiKeys: boolean
 ): Promise<V2ApiKeyAuthContext> {
   if (isAuthDisabled) {
@@ -310,9 +343,9 @@ async function authenticate(
     }
   }
   if (credential.apiKey) {
-    return authenticateApiKey(credential.apiKey, admitOrganizationApiKeys)
+    return authenticateApiKey(credential.apiKey, organizationId, admitOrganizationApiKeys)
   }
-  if (credential.bearer) return authenticateBearer(credential.bearer, options)
+  if (credential.bearer) return authenticateBearer(credential.bearer, options, organizationId)
   if (credential.malformedOAuthBearer) {
     throw new V2ApiKeyUnauthenticatedError('Invalid access token', 'bearer')
   }

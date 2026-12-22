@@ -8,6 +8,7 @@ import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { parseRawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { mapClickUpAttachment } from '@/tools/clickup/shared'
 
@@ -19,6 +20,7 @@ export interface ClickUpOperationContext {
   signal?: AbortSignal
   userId: string
   workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 async function deniedBody(response: Response): Promise<Record<string, unknown>> {
@@ -57,6 +59,7 @@ export async function executeClickUpUploadAttachment(
   let downloadedContentType: string
   try {
     const downloaded = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_UPLOAD_SIZE_BYTES,
       signal: context.signal,
     })

@@ -6,6 +6,10 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import {
+  RequestMoreAccess,
+  useCanRequestMore,
+} from '@/components/access-requests/request-more-access'
+import {
   AnthropicIcon,
   BasetenIcon,
   BrandfetchIcon,
@@ -71,10 +75,6 @@ import {
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
-import {
-  RequestMoreAccess,
-  useCanRequestMore,
-} from '@/ee/access-requests/components/request-more-access'
 import {
   useBYOKKeys,
   useDeleteBYOKKey,

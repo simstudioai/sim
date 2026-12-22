@@ -73,10 +73,9 @@ export const readWorkflowRun = defineAuthorizedWorkflowUseCase({
     await admitContent(principal, [])
     try {
       /**
-       * The projection subject, not an attribution: a workspace API key
-       * authorizes as the workspace and represents no user, so it resolves to
-       * `undefined` and reads the run whole. Substituting the key's creator would
-       * apply a bystander's group to every caller of a shared credential.
+       * The projection subject, not an attribution: a workspace API key is held
+       * to its workspace's group alone. Substituting the key's creator would
+       * apply a bystander's grants to every caller of a shared credential.
        */
       const projected = await getProjectedWorkflowExecutionStatus({
         workflowId: context.workflowId,

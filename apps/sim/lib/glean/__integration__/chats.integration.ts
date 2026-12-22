@@ -205,11 +205,10 @@ describe('reading', () => {
 
   it.each([
     ['cut off in the middle', chatPage('c1', exchange).slice(0, -40)],
-    ['without its start', chatPage('c1', exchange.slice(1))],
     ['without messages', chatPage('c1', [])],
+    ['with only steps', chatPage('c1', [answered('Searching', { message_type: 'UPDATE' })])],
+    ['with nothing but a visual', chatPage('c1', [visual])],
     ['of another chat', chatPage('c2', exchange)],
-    ['that Glean did not finish', chatPage('c1', exchange, { status: 'PARTIAL' })],
-    ['that starts with a visual', chatPage('c1', [visual, ...exchange.slice(1)])],
     [
       'with a message of no known side',
       chatPage('c1', [...exchange, asked('x', { role: 'system' })]),
@@ -217,6 +216,29 @@ describe('reading', () => {
     ['with a time that is not one', chatPage('c1', [asked('x', { ts: 'yesterday' })])],
   ])('refuses a chat %s', async (_, page) => {
     expect(await readPage(page)).toMatchObject({ status: 'unreadable', reason: 'unexpected_shape' })
+  })
+
+  it('keeps a chat without its opening question, and says that its start is missing', async () => {
+    const [, answer] = exchange
+    const chat = await chatOf([visual, answer, asked('And the red one?')])
+    expect(chat.startMissing).toBe(true)
+    expect(chat.messages.map(({ role, leftOut }) => [role, leftOut ?? false])).toEqual([
+      ['assistant', true],
+      ['assistant', false],
+      ['user', false],
+    ])
+    expect((await chatOf([visual, ...exchange])).startMissing).toBe(false)
+  })
+
+  it('keeps what a chat Glean did not finish has, and says that it is not finished', async () => {
+    const [question] = exchange
+    expect(await chatOf([question], {}, { status: 'PARTIAL' })).toMatchObject({
+      messages: [{ role: 'user', text: 'Which boat?' }],
+      unfinished: true,
+    })
+    for (const status of ['SUCCESS', 'success', null]) {
+      expect((await chatOf(exchange, {}, { status })).unfinished).toBe(false)
+    }
   })
 
   it('refuses a page that came in more parts than one', async () => {

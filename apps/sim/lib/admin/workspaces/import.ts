@@ -124,7 +124,8 @@ async function importSingleWorkflow(
   ownerId: string,
   createFolders: boolean,
   rootFolderId: string | undefined,
-  folderMap: Map<string, string>
+  folderMap: Map<string, string>,
+  audit: AdminUseCaseArgs<unknown>['audit']
 ): Promise<ImportResult> {
   try {
     const { data: workflowData, errors } = parseWorkflowJson(source.content)
@@ -166,6 +167,7 @@ async function importSingleWorkflow(
       folderId: targetFolderId,
       name: workflowName,
       description: workflowData.metadata?.description || 'Imported via Admin API',
+      audit,
     })
 
     if (!created.success) {
@@ -194,7 +196,7 @@ async function importSingleWorkflow(
 
 export const importAdminWorkspace = defineAdminUseCase(
   adminWorkspaceOperations.import,
-  async ({ input }: AdminUseCaseArgs<AdminWorkspaceImportInput>) => {
+  async ({ input, audit }: AdminUseCaseArgs<AdminWorkspaceImportInput>) => {
     const { workspaceId, createFolders, rootFolderName } = input
     const workspaceData = await requireAdminWorkspace(workspaceId, { includeArchived: false })
     /** Read only once the caller and the workspace check out, since the body can be large. */
@@ -231,7 +233,8 @@ export const importAdminWorkspace = defineAdminUseCase(
         workspaceData.ownerId,
         createFolders,
         rootFolderId,
-        folderMap
+        folderMap,
+        audit
       )
       results.push(result)
       if (!result.success) {

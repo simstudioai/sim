@@ -153,10 +153,8 @@ const grantEndsAtSchema = timestampSchema
   .nullable()
   .describe('When the access ends; null when it does not.')
 const groupResolutionSchema = z
-  .enum(['explicit-member', 'all-members', 'default'])
-  .describe(
-    'How the group governs: it names the member, it governs everyone in the workspace, or it is the organization default.'
-  )
+  .enum(['workspace', 'default'])
+  .describe('How the group governs: it lists the workspace, or it is the organization default.')
 const personNameSchema = z.string().nullable().describe('The person’s name.')
 const personEmailSchema = z.string().describe('The person’s email address.')
 const userIdSchema = z.string().describe('User identifier.')

@@ -14,6 +14,7 @@ import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
 import { searchWorkspaceKnowledgeContract } from '@/lib/api/contracts/knowledge/search'
 import { createEvent, type CreateEventInput } from '@/lib/mothership/request/session/event'
+import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
 
 /**
  * Runs against a local app and disposable PostgreSQL with member Search and Access Control enabled.
@@ -815,7 +816,8 @@ try {
         .map((tag) => truncate(tag, DIAGNOSTIC_LIMITS.text)),
     }
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
-    const response = await page.request.get(
+    const response = await requestOnOwnConnection(
+      page.request,
       `${baseUrl.origin}/api/mothership/chats/${deniedChatId}`
     )
     assert.equal(response.status(), 404)

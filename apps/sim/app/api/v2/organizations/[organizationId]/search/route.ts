@@ -7,9 +7,9 @@ import {
   v2OrchestrationErrorPolicy,
   v2RateLimits,
 } from '@/lib/api/server/routes'
-import { organizationSearchAuth } from '@/lib/knowledge/api/organization-search-auth'
 import { organizationForms } from '@/lib/knowledge/application/operations'
-import { searchOrganization } from '@/lib/knowledge/application/organization-search-api'
+import { organizationSearchAuth } from '@/ee/sim-search/api/organization-search-auth'
+import { searchOrganization } from '@/ee/sim-search/application/organization-search-api'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0

@@ -6,7 +6,7 @@
 
 import { db } from '@sim/db'
 import { createLogger } from '@sim/logger'
-import { sql } from 'drizzle-orm'
+import { type SQL, sql } from 'drizzle-orm'
 import type {
   BillingEntity,
   BillingEntityType,
@@ -16,10 +16,16 @@ import {
   DAY_MS,
   ledgerCostSql,
   readUsageRollupState,
+  refreshWeeks,
   rolledUpCostSql,
+  rolledUpPeriodRowsSql,
+  USAGE_ROLLUP_STATE_ID,
+  USAGE_ROLLUP_STATE_IDS,
   type UsageRollupState,
+  weekIndexSql,
 } from '@/lib/billing/usage-rollup/read'
 import { toDecimal } from '@/lib/billing/utils/decimal'
+import type { DbTransaction } from '@/lib/db/types'
 
 const logger = createLogger('UsageRollupVerify')
 
@@ -31,14 +37,14 @@ const DRIFT_STATEMENT_TIMEOUT_MS = 5_000
 
 /**
  * The `to_char` format that prints a `timestamp` as an ISO-8601 UTC string. Spelled out rather than
- * cast with `::text`, which follows the session's DateStyle: the driver does not pin it, and under
- * some styles JavaScript could not parse the result.
+ * cast with `::text`, whose output follows the session's DateStyle and carries no UTC marker, so
+ * JavaScript would read it as local time.
  */
 const ISO_TIMESTAMP_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
 
 interface RollupComparison {
   entity: BillingEntity
-  window: 'stripe-period' | 'last-30-days' | 'today'
+  window: 'stripe-period' | 'stripe-period-weeks' | 'last-30-days' | 'today'
   start: string
   end: string
   rollup: string
@@ -46,34 +52,86 @@ interface RollupComparison {
   matches: boolean
 }
 
-/** The rollup's and the ledger's sums for one window, or `null` when the rollup has none. */
-async function compareWindow(
-  entity: BillingEntity,
-  period: UsageQueryPeriod,
-  window: RollupComparison['window'],
+/**
+ * Compares the two sides of one window in one bounded read-only statement. `sides` returns the
+ * rollup's and the ledger's expression, or `null` when the rollup has nothing to compare.
+ */
+async function compareSides(
+  window: Pick<RollupComparison, 'entity' | 'window'> & { period: UsageQueryPeriod },
+  sides: (tx: DbTransaction) => { rollup: SQL; ledger: SQL } | null,
+  matches: (rollup: string, ledger: string) => boolean,
   timeoutMs = COMPARISON_STATEMENT_TIMEOUT_MS
 ): Promise<RollupComparison | null> {
   return db.transaction(
     async (tx) => {
       await tx.execute(sql.raw(`SET LOCAL statement_timeout = '${Math.floor(timeoutMs)}ms'`))
-      const rollup = rolledUpCostSql(tx, entity, period)
-      if (!rollup) return null
+      const compared = sides(tx)
+      if (!compared) return null
       const [row] = await tx.execute<{ rollup: string; ledger: string }>(
-        sql`SELECT ${rollup}::text AS rollup, ${ledgerCostSql(tx, entity, period)}::text AS ledger`
+        sql`SELECT ${compared.rollup}::text AS rollup, ${compared.ledger}::text AS ledger`
       )
-      const rollupCost = row?.rollup ?? '0'
-      const ledgerCost = row?.ledger ?? '0'
+      if (!row) throw new Error('A rollup comparison returned no row')
       return {
-        entity,
-        window,
-        start: period.start.toISOString(),
-        end: period.end.toISOString(),
-        rollup: rollupCost,
-        ledger: ledgerCost,
-        matches: toDecimal(rollupCost).equals(toDecimal(ledgerCost)),
+        entity: window.entity,
+        window: window.window,
+        start: window.period.start.toISOString(),
+        end: window.period.end.toISOString(),
+        ...row,
+        matches: matches(row.rollup, row.ledger),
       }
     },
     { accessMode: 'read only' }
+  )
+}
+
+/** The rollup's and the ledger's sums for one window, or `null` when the rollup has none. */
+function compareWindow(
+  entity: BillingEntity,
+  period: UsageQueryPeriod,
+  window: RollupComparison['window'],
+  timeoutMs?: number
+): Promise<RollupComparison | null> {
+  return compareSides(
+    { entity, period, window },
+    (tx) => {
+      const rollup = rolledUpCostSql(tx, entity, period)
+      return rollup && { rollup, ledger: ledgerCostSql(tx, entity, period) }
+    },
+    (rollup, ledger) => toDecimal(rollup).equals(toDecimal(ledger)),
+    timeoutMs
+  )
+}
+
+/**
+ * The rollup's and the ledger's sums for each week of one Stripe period, as `week:cost` lists that
+ * leave out weeks summing to zero, which a side may hold no row for.
+ */
+function compareWeeks(
+  entity: BillingEntity,
+  period: UsageQueryPeriod
+): Promise<RollupComparison | null> {
+  const weeks = refreshWeeks(period.start, period.end)
+  const weekList = (rows: SQL, at: SQL) => sql`(
+    SELECT coalesce(string_agg(week || ':' || trim_scale(cost), ',' ORDER BY week), '')
+    FROM (
+      SELECT ${weekIndexSql(at, weeks)} AS week, sum(cost) AS cost
+      FROM ${rows} source
+      GROUP BY 1
+      HAVING sum(cost) <> 0
+    ) weekly)`
+  return compareSides(
+    { entity, period, window: 'stripe-period-weeks' },
+    (tx) => ({
+      rollup: weekList(rolledUpPeriodRowsSql(tx, entity, period.start), sql`day`),
+      ledger: weekList(
+        sql`(
+          SELECT created_at, cost FROM usage_log
+          WHERE billing_entity_type = ${entity.type} AND billing_entity_id = ${entity.id}
+            AND billing_period_start = ${period.start.toISOString()}::timestamp)`,
+        sql`created_at`
+      ),
+    }),
+    (rollup, ledger) => rollup === ledger
   )
 }
 
@@ -98,14 +156,15 @@ function verificationFailure(
 /**
  * Compares the rollup with the ledger for the `limit` payers with the most usage in the last 30
  * days, over each one's two latest Stripe periods (the current one, and the one just closed and
- * being invoiced) and over the last 30 days, whose ragged start reads the partial first day from
- * the ledger. Payers and periods are chosen from the ledger, never from the rollup under test, so
- * a payer or period the rollup lacks entirely is still compared, and differs. Run it once the
- * backfill is complete and before setting `reads_enabled`; enable reads only when `failure` is
- * `null`, and re-reconcile first on a mismatch (see `usageLogCostRollupState`).
+ * being invoiced), in total and week by week, and over the last 30 days, whose ragged start reads
+ * the partial first day from the ledger. Payers and periods are chosen from the ledger, never from
+ * the rollup under test, so a payer or period the rollup lacks entirely is still compared, and
+ * differs. Run it once the backfill is complete and before setting `reads_enabled`; enable reads
+ * only when `failure` is `null`, and re-reconcile first on a mismatch (see
+ * `usageLogCostRollupState`).
  */
 export async function verifyUsageRollup(limit: number): Promise<UsageRollupVerification> {
-  const state = await readUsageRollupState(db)
+  const state = await readUsageRollupState(db, USAGE_ROLLUP_STATE_IDS)
   const now = new Date()
   const since = new Date(now.getTime() - 30 * DAY_MS)
   const payers = await db.execute<{
@@ -139,13 +198,8 @@ export async function verifyUsageRollup(limit: number): Promise<UsageRollupVerif
   const compared = new Set<string>()
   for (const payer of payers) {
     const entity: BillingEntity = { type: payer.entityType, id: payer.entityId }
-    const windows = [
-      compareWindow(
-        entity,
-        { start: new Date(payer.periodStart), end: new Date(payer.periodEnd) },
-        'stripe-period'
-      ),
-    ]
+    const period = { start: new Date(payer.periodStart), end: new Date(payer.periodEnd) }
+    const windows = [compareWindow(entity, period, 'stripe-period'), compareWeeks(entity, period)]
     const payerKey = `${payer.entityType}:${payer.entityId}`
     if (!compared.has(payerKey)) {
       compared.add(payerKey)
@@ -179,11 +233,11 @@ export async function checkUsageRollupDrift(count: number): Promise<number> {
   const payers = await db.transaction(
     async (tx): Promise<Array<{ entityType: BillingEntityType; entityId: string }>> => {
       await tx.execute(sql.raw(`SET LOCAL statement_timeout = '${DRIFT_STATEMENT_TIMEOUT_MS}ms'`))
-      if (!(await readUsageRollupState(tx)).backfillComplete) return []
+      if (!(await readUsageRollupState(tx, [USAGE_ROLLUP_STATE_ID])).backfillComplete) return []
       return tx.execute<{ entityType: BillingEntityType; entityId: string }>(sql`
         SELECT billing_entity_type AS "entityType", billing_entity_id AS "entityId"
         FROM usage_log_daily_cost
-        WHERE day = ${today.toISOString()}::timestamp
+        WHERE day >= ${today.toISOString()}::timestamp AND day < ${tomorrow.toISOString()}::timestamp
         GROUP BY 1, 2
         ORDER BY random()
         LIMIT ${count}`)

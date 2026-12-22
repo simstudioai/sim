@@ -12,6 +12,36 @@ import { checkResolvedEgress, validateEgressUrl } from '@/lib/core/security/egre
 const CONNECT_TIMEOUT_MS = 10_000
 const MAX_CONNECT_ATTEMPTS = 2
 
+/**
+ * How Node and Bun report a peer certificate that failed verification; `UNSPECIFIED` is their
+ * fallback for a verification error without its own code. Retrying cannot help: the gateway fails
+ * the same way until its certificate or the pinned CA is replaced.
+ */
+const CERTIFICATE_ERROR_CODES = new Set([
+  'CERT_CHAIN_TOO_LONG',
+  'CERT_HAS_EXPIRED',
+  'CERT_NOT_YET_VALID',
+  'CERT_REJECTED',
+  'CERT_REVOKED',
+  'CERT_SIGNATURE_FAILURE',
+  'CERT_UNTRUSTED',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'ERROR_IN_CERT_NOT_AFTER_FIELD',
+  'ERROR_IN_CERT_NOT_BEFORE_FIELD',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+  'HOSTNAME_MISMATCH',
+  'INVALID_CA',
+  'INVALID_PURPOSE',
+  'PATH_LENGTH_EXCEEDED',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_DECODE_ISSUER_PUBLIC_KEY',
+  'UNABLE_TO_DECRYPT_CERT_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNSPECIFIED',
+])
+
 const logger = createLogger('OutboundGateway')
 
 /** The proxy CA never changes trust for the upstream service. */
@@ -81,18 +111,25 @@ export async function openGatewayTunnel(
       errorCode: getErrorCode(result.error),
     })
     if (!result.retryable || attempt >= MAX_CONNECT_ATTEMPTS) {
-      throw new OutboundRoutingError('GATEWAY_UNAVAILABLE')
+      throw new OutboundRoutingError(result.failure)
     }
   }
 }
 
 type GatewayConnectResult =
-  | { socket: Socket; statusCode?: never; error?: never; retryable?: never }
-  | { socket?: never; statusCode?: number; error?: Error; retryable: boolean }
+  | { socket: Socket; statusCode?: never; error?: never; retryable?: never; failure?: never }
+  | {
+      socket?: never
+      statusCode?: number
+      error?: Error
+      retryable: boolean
+      failure: 'GATEWAY_UNAVAILABLE' | 'GATEWAY_CERTIFICATE_INVALID'
+    }
 
 /**
  * A failure before the proxy answers 200 has sent no upstream bytes, so it is safe to retry.
- * Credential or admission rejections (4xx) are not transient and never retry.
+ * Credential or admission rejections (4xx) are not transient and never retry, and neither is a
+ * gateway certificate that fails verification.
  */
 async function attemptGatewayConnect(
   gateway: OutboundGateway,
@@ -113,9 +150,15 @@ async function attemptGatewayConnect(
     })
     if (statusCode === 200 && socket instanceof Socket) return { socket }
     socket.destroy()
-    return { statusCode, retryable: statusCode >= 500 }
+    return { statusCode, retryable: statusCode >= 500, failure: 'GATEWAY_UNAVAILABLE' }
   } catch (error) {
-    return { error: toError(error), retryable: true }
+    const cause = toError(error)
+    const certificateInvalid = CERTIFICATE_ERROR_CODES.has(getErrorCode(cause) ?? '')
+    return {
+      error: cause,
+      retryable: !certificateInvalid,
+      failure: certificateInvalid ? 'GATEWAY_CERTIFICATE_INVALID' : 'GATEWAY_UNAVAILABLE',
+    }
   } finally {
     /** An upgraded socket is detached from the dispatcher and now belongs to its caller. */
     await client.destroy()

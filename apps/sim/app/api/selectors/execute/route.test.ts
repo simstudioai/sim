@@ -30,13 +30,13 @@ vi.mock('@/lib/api/server/routes', () => apiServerRoutesMock)
 
 import { NoWorkspaceAccessError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import {
   SelectorConnectionUnavailableError,
   SelectorContextUnavailableError,
   SelectorOptionsUnavailableError,
 } from '@/lib/selectors/server/errors'
 import { POST } from '@/app/api/selectors/execute/route'
-import { IntegrationNotAllowedError } from '@/ee/access-control/utils/permission-check'
 
 function project(error: unknown) {
   const result = mocks.errorPolicy?.project(error)

@@ -70,7 +70,9 @@ const v2MeetingSchema = v2MeetingListItemSchema
       .describe('Private notes of the owner. Null for everyone else, and when there are none.'),
     transcriptAvailable: z
       .boolean()
-      .describe('Whether the caller can read the transcript. Lines are added while recording.'),
+      .describe(
+        'Whether the caller can read the transcript. Lines are added while recording, and can be replaced shortly after it stops.'
+      ),
     transcriptUnavailableReason: z
       .enum(['imported', 'sharing_off', 'retention'])
       .nullable()
@@ -97,7 +99,7 @@ const v2MeetingTranscriptLineSchema = z
       .number()
       .int()
       .describe(
-        'Number of the line in this transcript. Numbers rise through the transcript and can skip. Links in the summary name a line by it.'
+        'Number of the line in this transcript. Numbers rise through the transcript and can skip. Links in the summary name a line by it. Where meetings are transcribed again after recording, the lines of a recording can be replaced and renumbered shortly after it stops.'
       ),
     kind: z
       .enum(['speech', 'gap'])
@@ -112,6 +114,12 @@ const v2MeetingTranscriptLineSchema = z
       .nullable()
       .describe(
         'Voice told apart by speech recognition, such as `Speaker 2`, or null when none was. It does not name a person, and the same person can have several. Labels can be added or change during a recording and shortly after it, so read the transcript again once the meeting has ended.'
+      ),
+    speakerName: z
+      .string()
+      .nullable()
+      .describe(
+        "What the voice is called: the name the meeting's owner gave it, or else the display name Zoom, Google Meet or Microsoft Teams showed speaking while it spoke, or else one speech recognition inferred from what was said, such as an introduction. Null when none is known. It can change during a recording and after it."
       ),
     text: z.string().describe('What was heard.'),
     startMs: z.number().int().describe('Start of the line, in milliseconds from `startedAt`.'),

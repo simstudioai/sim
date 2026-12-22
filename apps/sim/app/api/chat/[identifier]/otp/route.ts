@@ -8,6 +8,7 @@ import { getOtpSubject, renderOTPEmail } from '@/components/emails'
 import { requestChatEmailOtpContract, verifyChatEmailOtpContract } from '@/lib/api/contracts/chats'
 import { getValidationErrorMessage, parseRequest } from '@/lib/api/server'
 import { enforceIpRateLimitWithIndependentBackstop, RateLimiter } from '@/lib/core/rate-limiter'
+import { recordDeploymentAccessFailure } from '@/lib/core/security/access-failure-audit'
 import { isEmailAllowed } from '@/lib/core/security/deployment'
 import {
   generateOTP,
@@ -215,6 +216,7 @@ export const PUT = withRouteHandler(
         logger.warn('OTP invalidated after max failed attempts', { chatId: deployment.id })
       }
       if (!allowed || verification !== 'valid') {
+        recordDeploymentAccessFailure('chat', deployment.id, 'email_code')
         return createCodedErrorResponse(OTP_VERIFICATION_FAILED, 400)
       }
 

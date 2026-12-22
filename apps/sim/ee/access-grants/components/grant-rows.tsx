@@ -1,11 +1,11 @@
 'use client'
 
+import { describeEnd } from '@/lib/access-grants/end-date'
 import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { formatPeople, formatPlaces, plural } from '@/ee/access-grants/lib/counts'
-import { describeEnd } from '@/ee/access-grants/lib/end-date'
 import type { AccessGrant } from '@/hooks/queries/access-grants'
 
 /** People, items, where and until when, for a grant's list row. */

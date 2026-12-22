@@ -1,5 +1,9 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import {
+  type Principal,
+  requirePrincipalSubjectUserId,
+  resolvePrincipalAuditAttribution,
+} from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { chatDeploymentDelegationPolicy } from '@/lib/chat-deployments/application/authorization'
 import {
@@ -26,10 +30,10 @@ import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { validateChatDeployAuth } from '@/lib/permission-groups/permission-check'
 import { withWebhookTriggerAdmission } from '@/lib/workflows/application/deployments'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
 import { getWorkflowDeploymentSummary, performFullDeploy } from '@/lib/workflows/orchestration'
-import { validateChatDeployAuth } from '@/ee/access-control/utils/permission-check'
 
 const logger = createLogger('UpdateChatDeployment')
 
@@ -145,7 +149,13 @@ async function redeployWorkflowIfDrifted(
   const deployResult = await withWebhookTriggerAdmission(
     principal,
     { ...context, workflowId },
-    (admit) => performFullDeploy({ workflowId, userId, admitDraft: admit })
+    (admit) =>
+      performFullDeploy({
+        workflowId,
+        userId,
+        auditActor: resolvePrincipalAuditAttribution(principal),
+        admitDraft: admit,
+      })
   )
   if (!deployResult.success) {
     logger.warn(`Failed to redeploy workflow for chat update: ${deployResult.error}`)

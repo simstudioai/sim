@@ -52,22 +52,28 @@ const DRAG_EXEMPT_CLASS = '[-webkit-app-region:no-drag]'
 
 interface OrganizationChatsProps extends Omit<
   ComponentProps<typeof ChatsSection>,
-  'chats' | 'isLoading'
+  'chats' | 'isLoading' | 'isFailed' | 'onRetry'
 > {
   organizationId: string
 }
 
 interface OrganizationSidebarProps {
-  benchmarkEnabled?: boolean
   simLinksEnabled?: boolean
   peopleEnabled?: boolean
   meetingsEnabled?: boolean
 }
 
 function OrganizationChats({ organizationId, ...props }: OrganizationChatsProps) {
-  const { chats, isLoading } = useOrganizationChats(organizationId)
+  const { chats, isLoading, isFailed, refetch } = useOrganizationChats(organizationId)
   return (
-    <ChatsSection {...props} organizationId={organizationId} chats={chats} isLoading={isLoading} />
+    <ChatsSection
+      {...props}
+      organizationId={organizationId}
+      chats={chats}
+      isLoading={isLoading}
+      isFailed={isFailed}
+      onRetry={refetch}
+    />
   )
 }
 
@@ -79,7 +85,6 @@ function OrganizationChats({ organizationId, ...props }: OrganizationChatsProps)
  * the chrome through {@link useSidebarChrome}.
  */
 export const OrganizationSidebar = memo(function OrganizationSidebar({
-  benchmarkEnabled = false,
   simLinksEnabled = false,
   peopleEnabled = false,
   meetingsEnabled = false,
@@ -107,7 +112,6 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   const navItems = buildOrganizationNavItems(organization.id, {
     searchAvailable: searchAccess.memberScoped,
     mothershipAvailable: canUseHome,
-    benchmarkEnabled,
     simLinksEnabled,
     peopleEnabled,
     meetingsEnabled,

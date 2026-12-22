@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { sourceImportItem } from '@sim/db/schema'
-import { and, eq, type SQL, sql } from 'drizzle-orm'
+import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { GleanImportItemView } from '@/lib/api/contracts/glean-import'
 import {
   type CursorKey,
@@ -105,4 +105,16 @@ export async function listItems(
       .limit(limit + 1)
   })
   return keysetPage(keys, rows, limit)
+}
+
+/** The kinds of these items of an import. */
+export async function kindsOfItems(actor: GleanImportActor, itemIds: string[]): Promise<string[]> {
+  if (itemIds.length === 0) return []
+  const own = await readImport(actor)
+  if (!own) return []
+  const rows = await db
+    .selectDistinct({ kind: sourceImportItem.kind })
+    .from(sourceImportItem)
+    .where(and(eq(sourceImportItem.importId, own.id), inArray(sourceImportItem.id, itemIds)))
+  return rows.map(({ kind }) => kind)
 }

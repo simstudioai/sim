@@ -712,6 +712,19 @@ export const getWorkflowStateContract = defineRouteContract({
   },
 })
 
+/** A workflow's draft as the app exports it, with secrets and workspace bindings cleared. */
+export const exportWorkflowStateContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/workflows/[id]/export',
+  params: workflowIdParamsSchema,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      data: z.object({ state: workflowStateSchema }),
+    }),
+  },
+})
+
 export const putWorkflowNormalizedStateContract = defineRouteContract({
   method: 'PUT',
   path: '/api/workflows/[id]/state',
@@ -874,6 +887,16 @@ export const getWorkflowExecutionContract = defineRouteContract({
     mode: 'json',
     schema: workflowExecutionStatusResponseSchema,
   },
+})
+
+/** One file a run produced, as a download. */
+export const downloadWorkflowRunFileContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/workflows/[id]/executions/[executionId]/files/[fileId]',
+  params: workflowExecutionParamsSchema.extend({
+    fileId: z.string().min(1, 'Invalid file ID'),
+  }),
+  response: { mode: 'binary' },
 })
 
 export const streamWorkflowExecutionContract = defineRouteContract({

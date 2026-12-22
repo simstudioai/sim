@@ -100,6 +100,19 @@ describe('POST /api/v1/workflows/[id]/deploy', () => {
     })
   })
 
+  it.each([
+    ['the person of a personal key', createPersonalApiKeyPrincipal({ userId: 'user-1' }), 'user-1'],
+    ['no person for a workspace key', createWorkspaceApiKeyPrincipal(), null],
+  ])('records %s as who deployed', async (_label, principal, actorId) => {
+    mockCheckRateLimit.mockResolvedValue({ allowed: true, userId: 'user-1', principal })
+
+    await POST(makeRequest('POST'), makeContext())
+
+    expect(mockPerformFullDeploy).toHaveBeenCalledWith(
+      expect.objectContaining({ auditActor: expect.objectContaining({ actorId }) })
+    )
+  })
+
   it('masks missing admin permission as 404', async () => {
     mockValidateWorkspaceAccess.mockResolvedValue(
       NextResponse.json({ error: 'Access denied' }, { status: 403 })
@@ -158,7 +171,7 @@ describe('POST /api/v1/workflows/[id]/deploy', () => {
    */
   it.each([
     ['personal key', createPersonalApiKeyPrincipal({ userId: 'user-1' }), 403],
-    ['workspace key, which no group governs', createWorkspaceApiKeyPrincipal(), 200],
+    ['workspace key, held to the group alone', createWorkspaceApiKeyPrincipal(), 403],
   ])(
     'applies a group that withholds webhook triggers to a %s',
     async (_label, principal, status) => {
@@ -194,7 +207,11 @@ describe('POST /api/v1/workflows/[id]/deploy', () => {
 
 describe('DELETE /api/v1/workflows/[id]/deploy', () => {
   beforeEach(() => {
-    mockCheckRateLimit.mockResolvedValue({ allowed: true, userId: 'user-1' })
+    mockCheckRateLimit.mockResolvedValue({
+      allowed: true,
+      userId: 'user-1',
+      principal: createPersonalApiKeyPrincipal({ userId: 'user-1' }),
+    })
     mockValidateWorkspaceAccess.mockResolvedValue(null)
     workflowAuthzMockFns.mockGetActiveWorkflowRecord.mockResolvedValue(WORKFLOW_RECORD)
     workflowAuthzMockFns.mockAssertWorkflowMutable.mockResolvedValue(undefined)

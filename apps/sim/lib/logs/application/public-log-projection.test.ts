@@ -223,12 +223,7 @@ describe('listPublicLogs field projection', () => {
     expect(result.items[0].executionData).toBeUndefined()
   })
 
-  /**
-   * A workspace API key authorizes as the workspace and represents no user, so
-   * there is no group to apply. Substituting the key's creator would govern
-   * every caller of a shared credential by a bystander's group.
-   */
-  it('withholds nothing from a workspace API key and never resolves a group', async () => {
+  it("withholds from a workspace API key what its workspace's group withholds", async () => {
     governedBy({ hideTraceSpans: true, hideCostInfo: true })
 
     const result = await listPublicLogs.execute({
@@ -236,7 +231,22 @@ describe('listPublicLogs field projection', () => {
       input: listInput(),
     })
 
-    expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).not.toHaveBeenCalled()
+    expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
+      null,
+      'workspace-1',
+      'organization-1',
+      { grants: false }
+    )
+    expect((result.items[0].log as { costTotal: string | null }).costTotal).toBeNull()
+    expect(result.includeTraceSpans).toBe(false)
+  })
+
+  it('withholds nothing from a workspace API key when no group withholds it', async () => {
+    const result = await listPublicLogs.execute({
+      principal: workspacePrincipal,
+      input: listInput(),
+    })
+
     expect((result.items[0].log as { costTotal: string | null }).costTotal).toBe('0.75')
     expect(result.includeTraceSpans).toBe(true)
     expect(result.items[0].executionData?.traceSpans).toHaveLength(1)

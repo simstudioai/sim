@@ -1,7 +1,13 @@
 import { db } from '@sim/db'
-import { member, organization, workspace, type WorkspaceMode } from '@sim/db/schema'
+import {
+  member,
+  type MemberSeatClass,
+  organization,
+  workspace,
+  type WorkspaceMode,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/workspace'
 import { and, count, eq, isNull } from 'drizzle-orm'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import {
@@ -42,16 +48,22 @@ const logger = createLogger('WorkspacePolicy')
 /** Permission only: quotas and subscription availability are enforced when a workspace is created. */
 export function canCreateOrganizationWorkspace(
   role: OrganizationRole | null,
+  seatClass: MemberSeatClass,
   config: PermissionGroupConfig | null
 ): boolean {
   return (
-    organizationWorkspaceCreationRoleAllowed(role) &&
+    organizationWorkspaceCreationRoleAllowed(role, seatClass) &&
     !capabilityDeniedBy('workspace.create', config)
   )
 }
 
-function organizationWorkspaceCreationRoleAllowed(role: string | null | undefined): boolean {
-  return Boolean(role) && (!isBillingEnabled || isOrgAdminRole(role))
+function organizationWorkspaceCreationRoleAllowed(
+  role: string | null | undefined,
+  seatClass: MemberSeatClass | undefined
+): boolean {
+  return (
+    Boolean(role) && !isSearchOnlySeat(seatClass) && (!isBillingEnabled || isOrgAdminRole(role))
+  )
 }
 
 /** Member workspaces are Enterprise only; other organization workspaces need Team or Enterprise. */
@@ -298,10 +310,17 @@ export async function lockWorkspaceCreationContext(
 
   let billedAccountUserId = userId
   if (organizationId) {
+    if (isSearchOnlySeat(currentMembership?.seatClass)) {
+      throw new WorkspaceCreationContextChangedError()
+    }
     if (isBillingEnabled) {
       if (
         !currentMembership ||
-        (!grant && !organizationWorkspaceCreationRoleAllowed(currentMembership.role))
+        (!grant &&
+          !organizationWorkspaceCreationRoleAllowed(
+            currentMembership.role,
+            currentMembership.seatClass
+          ))
       ) {
         throw new WorkspaceCreationContextChangedError()
       }
@@ -572,11 +591,21 @@ export async function getWorkspaceCreationPolicy({
   pinOrganization = false,
 }: GetWorkspaceCreationPolicyParams): Promise<WorkspaceCreationPolicy> {
   const membership = await getUserOrganization(userId)
-  const organizationId = pinOrganization
+  const requestedOrganizationId = pinOrganization
     ? (activeOrganizationId ?? null)
     : (activeOrganizationId ?? membership?.organizationId ?? null)
+  /**
+   * A Search-only member creates nothing in the organization. What they create without naming it is
+   * a personal workspace on their own plan, as for someone in no organization.
+   */
+  const searchOnlyInOrganization =
+    requestedOrganizationId !== null &&
+    requestedOrganizationId === membership?.organizationId &&
+    isSearchOnlySeat(membership.seatClass)
+  const organizationId =
+    searchOnlyInOrganization && !pinOrganization ? null : requestedOrganizationId
   const orgRole =
-    organizationId == null
+    organizationId == null || searchOnlyInOrganization
       ? undefined
       : membership?.organizationId === organizationId
         ? membership.role
@@ -598,11 +627,11 @@ export async function getWorkspaceCreationPolicy({
   })
   if (governingPermissionGroupOrganizationId) {
     /**
-     * A new workspace carries no `permissionGroupWorkspace` row, so a member of
-     * a scoped group would land in a workspace that group does not target — the
-     * one place the whole regime can be stepped out of. Gating the policy rather
-     * than the create route also covers forking and the "can I create?" signal
-     * the sidebar renders from the same decision.
+     * A new workspace carries no `permissionGroupWorkspace` row, so it falls to
+     * the default group: someone a stricter workspace group governs could step
+     * out of it by creating one — the one place the whole regime can be escaped.
+     * Gating the policy rather than the create route also covers forking and the
+     * "can I create?" signal the sidebar renders from the same decision.
      *
      * Governed by the organization the caller belongs to even when the resulting
      * workspace would be personal: a personal workspace is precisely the escape,
@@ -638,13 +667,13 @@ export async function getWorkspaceCreationPolicy({
     }
   }
 
-  if (activeOrganizationId && !orgRole) {
-    const billedAccountUserId = await requireOrganizationOwnerId(activeOrganizationId)
+  if (organizationId && !orgRole) {
+    const billedAccountUserId = await requireOrganizationOwnerId(organizationId)
 
     return {
       canCreate: false,
       workspaceMode: WORKSPACE_MODE.ORGANIZATION,
-      organizationId: activeOrganizationId,
+      organizationId,
       billedAccountUserId,
       maxWorkspaces: null,
       currentWorkspaceCount: 0,
@@ -712,7 +741,7 @@ export async function getWorkspaceCreationPolicy({
     ) {
       const billedAccountUserId = await requireOrganizationOwnerId(organizationId)
 
-      if (!organizationWorkspaceCreationRoleAllowed(orgRole)) {
+      if (!organizationWorkspaceCreationRoleAllowed(orgRole, membership?.seatClass)) {
         return {
           canCreate: false,
           workspaceMode: WORKSPACE_MODE.ORGANIZATION,
@@ -750,7 +779,7 @@ export async function getWorkspaceCreationPolicy({
      * of the hierarchy, so there is no purview to escape, and after a
      * downgrade they are usually back on a personal plan they still pay for.
      */
-    if (!organizationWorkspaceCreationRoleAllowed(orgRole)) {
+    if (!organizationWorkspaceCreationRoleAllowed(orgRole, membership?.seatClass)) {
       return {
         canCreate: false,
         workspaceMode: WORKSPACE_MODE.ORGANIZATION,

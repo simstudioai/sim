@@ -19,7 +19,7 @@ const hoistedMocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@/lib/billing/organizations/seats', () => organizationSeatsMock)
-vi.mock('@/ee/scim/lib/identity/end-directory-membership', () => ({
+vi.mock('@/lib/scim/identity/end-directory-membership', () => ({
   endDirectoryMembershipTx: hoistedMocks.endDirectoryMembership,
 }))
 vi.mock('@/ee/scim/lib/repository/users', () => ({

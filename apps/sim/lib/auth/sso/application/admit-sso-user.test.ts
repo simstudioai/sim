@@ -39,7 +39,7 @@ vi.mock('@/lib/billing/core/usage', () => billingUsageMock)
 const { mockIsScimEntitledForOrganization } = vi.hoisted(() => ({
   mockIsScimEntitledForOrganization: vi.fn(),
 }))
-vi.mock('@/ee/scim/lib/entitlement', () => ({
+vi.mock('@/lib/scim/entitlement', () => ({
   isScimEntitledForOrganization: mockIsScimEntitledForOrganization,
 }))
 
@@ -126,7 +126,7 @@ describe('SSO JIT admission', () => {
     expect(mockReconcileOrganizationSeats).toHaveBeenCalledWith({
       organizationId: 'org-1',
       reason: 'sso-jit-member-added',
-      actorId: 'user-1',
+      actor: { userId: 'user-1', audit: { actorId: 'user-1' } },
     })
     expect(mockSyncUsageLimitsFromSubscription).toHaveBeenCalledWith('user-1')
     expect(auditMock.recordAudit).toHaveBeenCalledWith(
@@ -338,7 +338,7 @@ describe('SSO JIT admission', () => {
     expect(mockReconcileOrganizationSeats).toHaveBeenCalledWith({
       organizationId: 'org-1',
       reason: 'sso-jit-member-added',
-      actorId: 'user-1',
+      actor: { userId: 'user-1', audit: { actorId: 'user-1' } },
       subscriptionId: 'subscription-current',
     })
   })

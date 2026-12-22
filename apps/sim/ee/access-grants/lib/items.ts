@@ -1,13 +1,13 @@
 import {
+  type AccessRequestCatalog,
+  describeAccessGrantTarget,
+  getAccessGrantTargetParents,
+} from '@/lib/access-requests/targets'
+import {
   type AccessItem,
   accessItemKey,
   parseAccessItemKey,
 } from '@/lib/permission-groups/access-items'
-import {
-  type AccessRequestCatalog,
-  describeAccessGrantTarget,
-  getAccessGrantTargetParents,
-} from '@/ee/access-requests/lib/targets'
 
 const ITEM_KIND_LABELS: Record<AccessItem['kind'], string> = {
   feature: 'Platform',

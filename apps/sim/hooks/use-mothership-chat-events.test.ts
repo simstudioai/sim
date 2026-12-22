@@ -28,6 +28,15 @@ function createStatusEventClient() {
   } satisfies Pick<QueryClient, 'getQueryData' | 'invalidateQueries' | 'removeQueries'>
 }
 
+/** A list refresh holds for a second after its read; on a real clock it would outlive this file. */
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('handleMothershipChatStatusEvent', () => {
   /** A fresh client per test: list refreshes coalesce per client, as they do per tab. */
   let queryClient: ReturnType<typeof createStatusEventClient>
@@ -172,12 +181,7 @@ describe('handleMothershipChatStatusEvent', () => {
 })
 
 describe('chat list refreshes during one turn', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   it('reads the list once for a burst and once after it, cancelling no read in flight', async () => {
-    vi.useFakeTimers()
     const queryClient = new QueryClient()
     const reads: AbortSignal[] = []
     const unsubscribe = new QueryObserver(queryClient, {
@@ -247,7 +251,7 @@ describe('chat detail refetches driven by status events', () => {
       type: 'completed',
       streamId: 'stream-1',
     })
-    await sleep(0)
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(fetchTranscript).not.toHaveBeenCalled()
     unsubscribe()
@@ -281,7 +285,7 @@ describe('chat detail refetches driven by status events', () => {
     })
 
     handleMothershipChatStatusEvent(queryClient, 'ws-1', { chatId: 'chat-1', type: 'renamed' })
-    await sleep(0)
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(fetchTranscript).not.toHaveBeenCalled()
     expect(queryClient.getQueryState(mothershipChatKeys.detail('chat-1'))?.isInvalidated).toBe(true)

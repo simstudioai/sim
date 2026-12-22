@@ -142,9 +142,8 @@ describe('permission-group resolution under a failed entitlement read', () => {
 })
 
 /**
- * The rows stand for what the query returns: the default group, plus each other group that names the
- * person as a member. `scoped-keys.integration.ts` proves in PostgreSQL which groups qualify and the
- * common combinations; these pin the edges it does not reach.
+ * The rows stand for the organization's default group, the only group that decides account-level
+ * access; `scoped-keys.integration.ts` proves grants and workspace groups in PostgreSQL.
  */
 describe('who may create a personal key for the General API', () => {
   const withheld = { hideApiKeysTab: true }
@@ -157,31 +156,31 @@ describe('who may create a personal key for the General API', () => {
 
   afterAll(resetEnvFlagsMock)
 
-  it('allows them when the organization has no default group and nothing names the person', async () => {
+  it('allows them when the organization has no default group', async () => {
     queueTableRows(permissionGroup, [])
     await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
       generalScopesGranted: true,
+      searchApiGranted: false,
     })
   })
 
-  it('keeps every other rule on the default group, so a member group widens only key creation', async () => {
+  it('follows the default group, which keeps every other rule too', async () => {
     queueTableRows(permissionGroup, [
-      { isDefault: true, config: { ...withheld, hideCopilot: true } },
-      { isDefault: false, config: {} },
+      { id: 'default', name: 'Default', config: { ...withheld, hideCopilot: true } },
     ])
     const access = await resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)
-    expect(access.generalScopesGranted).toBe(true)
+    expect(access.generalScopesGranted).toBe(false)
     expect(access.config).toMatchObject({ hideApiKeysTab: true, hideCopilot: true })
     expect(access.searchApiGranted).toBe(false)
   })
 
-  it('never lets a member group that withholds personal keys grant creating one', async () => {
+  it('gives the Search API when the default group turns it on', async () => {
     queueTableRows(permissionGroup, [
-      { isDefault: true, config: withheld },
-      { isDefault: false, config: { disablePersonalApiKeys: true } },
+      { id: 'default', name: 'Default', config: { ...withheld, allowSearchApi: true } },
     ])
     await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
       generalScopesGranted: false,
+      searchApiGranted: true,
     })
   })
 

@@ -5,7 +5,6 @@ import { curateBlockDetail } from '@/lib/mothership/agent-cli/curation'
 import { AUGMENTATION_ENGINES, runEngine } from '@/lib/mothership/agent-cli/engines'
 import { executePreparedCliRequest, prepareCliSession } from '@/lib/mothership/agent-cli/execute'
 import { curateKnowledgeDocuments } from '@/lib/mothership/agent-cli/knowledge-curation'
-import { readOnlyCliTransport } from '@/lib/mothership/agent-cli/read-only'
 import { createAgentCliTransport } from '@/lib/mothership/agent-cli/transport'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import {
@@ -75,8 +74,6 @@ async function executeBoundAgentCliRequest(
     }),
     ...(context.signal ? { signal: context.signal } : {}),
   } satisfies EmbeddedCliIdentity
-
-  if (context.readOnly) identity.transport = readOnlyCliTransport(identity.transport)
 
   return executePreparedCliRequest(request, {
     identity,

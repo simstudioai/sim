@@ -69,7 +69,7 @@ vi.mock('@/lib/workspaces/organization-workspaces', () => ({
 vi.mock('@/lib/workspaces/policy', () => workspacesPolicyMock)
 
 /** No group here requires invitation approval; its own suite covers the rule against PostgreSQL. */
-vi.mock('@/ee/access-requests/lib/invitation-approval', () => ({
+vi.mock('@/lib/access-requests/invitation-approval', () => ({
   readInvitationApproval: async () => ({
     organizationId: null,
     groupRequires: false,
@@ -1372,6 +1372,7 @@ describe('resolveInvitationAdmissionOrganizationId', () => {
     membershipIntent: 'internal' as const,
     inviterId: 'inviter-1',
     role: 'member',
+    seatClass: 'platform' as const,
     status: 'pending' as const,
     token: 'token-1',
     expiresAt: new Date('2026-12-01T00:00:00.000Z'),

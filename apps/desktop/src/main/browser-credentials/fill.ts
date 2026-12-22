@@ -17,6 +17,7 @@ import type {
   CredentialFillStatus,
   CredentialFormReport,
   CredentialLoginCapture,
+  CredentialPasswordTyped,
   CredentialPickerAccount,
   CredentialPickerConfiguration,
   CredentialPickerKey,
@@ -66,8 +67,6 @@ export interface FillCoordinatorDeps {
   openPasswordSettings?: () => void
   /** Whether the agent is acting on a page now, so its keys never drive the user's list. */
   agentActing?: (contents: WebContents) => boolean
-  /** Whether the agent can reach `contents`, so a password the user fills there is struck from its reads. */
-  agentDrives?: (contents: WebContents) => boolean
 }
 
 interface FillTarget {
@@ -427,11 +426,11 @@ export class FillCoordinator {
       this.pendingFills.set(contents, { requestId, ...target, complete })
       const password = state.hasPasswordField ? credential.password : undefined
       const byAgent = target.agentScopeId !== undefined
-      // Once a password reaches a page the agent can reach, it is struck from everything the agent
-      // reads. The page itself is guarded only for the agent's own fills, so the user's reveal
-      // toggle and their own form keep working.
-      if (password && (byAgent || this.deps.agentDrives?.(contents) === true))
-        agentSecrets.remember(password, contents, state.origin)
+      // Every filled password is struck from what the agent reads, so a tab it reaches only later
+      // shows it nothing either. Only the agent's own fills are masked in the page and kept out of
+      // its requests, so the user's reveal toggle and their own form keep working.
+      if (password && byAgent) agentSecrets.rememberAgentFill(password, contents, state.origin)
+      else if (password) agentSecrets.rememberUserEntry(password, contents, state.origin)
       try {
         contents.send('browser-credentials:fill', {
           requestId,
@@ -770,6 +769,19 @@ export class FillCoordinator {
   /** Closes the account list if it is open over `contents`. */
   dismissPickerIn(contents: WebContents): void {
     if (this.picker?.contents === contents) this.dismissPicker()
+  }
+
+  /**
+   * A password the user typed into a page, struck from the agent's reads like a filled one, so
+   * the agent never learns it from that tab, however much later it arrives there. An empty value
+   * means the user cleared the field, which forgets what they had typed there.
+   */
+  notePasswordTyped(contents: WebContents, typed: CredentialPasswordTyped): void {
+    const origin = normalizeOrigin(typed.origin)
+    if (this.disposed || contents.isDestroyed() || origin === null) return
+    if (origin !== normalizeOrigin(contents.getURL())) return
+    if (!typed.password) agentSecrets.forget(contents, typed.fieldId)
+    else agentSecrets.rememberUserEntry(typed.password, contents, origin, typed.fieldId)
   }
 
   /**

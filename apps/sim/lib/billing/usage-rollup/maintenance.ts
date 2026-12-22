@@ -4,13 +4,16 @@
  *
  * The fold deletes log rows and adds them to their days in one statement, so a reader's one
  * statement sees each change exactly once, on one side or the other. The backfill adds, for each
- * payer and period stamp in key order, the ledger's per-day sum minus what the rollup already
- * holds for that key, read in one statement: every change committed in that snapshot is in both
- * the ledger and the rollup, and every later one reaches the rollup through its trigger, so the
- * difference is exactly the rows the triggers never saw. Each key's difference is written with
- * the cursor that passes it; a key passed twice adds nothing the second time, since its difference
- * is then zero. Both write only by appending to the log or through the single fold, so no ledger
- * writer ever waits on them. Neither ever sets `reads_enabled`: only an operator does.
+ * payer and period stamp in key order, the ledger's per-bucket sum minus what the rollup already
+ * holds for that key, read in one statement: every change committed in that snapshot is in both the
+ * ledger and the rollup, and every later one reaches the rollup through its trigger, so the
+ * difference is exactly the rows the triggers never saw. Each key's difference is written with the
+ * cursor that passes it; a key passed twice adds nothing the second time, since its difference is
+ * then zero. It runs once per state row: the second pass, for sums by week, moves cost rolled up
+ * before buckets were split at week starts, and its differences net to zero within each day, so
+ * sums by period and by day stay exact while it runs. Both write only by appending to the log or
+ * through the single fold, so no ledger writer ever waits on them. Neither ever sets
+ * `reads_enabled`: only an operator does.
  */
 
 import { db } from '@sim/db'
@@ -19,7 +22,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { eq, type SQL, sql } from 'drizzle-orm'
 import type { BillingEntityType } from '@/lib/billing/core/usage-log'
-import { USAGE_ROLLUP_STATE_ID } from '@/lib/billing/usage-rollup/read'
+import { USAGE_ROLLUP_STATE_IDS, type UsageRollupStateId } from '@/lib/billing/usage-rollup/read'
 import { checkUsageRollupDrift } from '@/lib/billing/usage-rollup/verify'
 import { tryAcquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
@@ -66,7 +69,7 @@ interface UsageRollupMaintenanceResult {
   folded: number
   /** Payer-period keys the backfill passed. */
   backfilled: number
-  /** Whether this pass found the backfill complete, so reads use the rollup. */
+  /** Whether this pass found every backfill complete, so reads can be verified and enabled. */
   backfillComplete: boolean
   /** Whether the pass stopped at its budget with work left. */
   budgetExhausted: boolean
@@ -186,7 +189,7 @@ async function nextRollupKey(
 }
 
 /**
- * Appends, per day, what the key's ledger rows hold beyond what the rollup already counts for it.
+ * Appends, per bucket, what the key's ledger rows hold beyond what the rollup already counts for it.
  * One statement, so the ledger, the folded days and the log are read from one snapshot.
  */
 async function backfillRollupKey(tx: DbTransaction, key: RollupKey): Promise<void> {
@@ -200,7 +203,8 @@ async function backfillRollupKey(tx: DbTransaction, key: RollupKey): Promise<voi
     SELECT ${key.entityType}::billing_entity_type, ${key.entityId},
            ${key.periodStart}::timestamp, ${key.periodEnd}::timestamp, day, sum(cost)
     FROM (
-      SELECT date_trunc('day', created_at) AS day, cost FROM usage_log WHERE ${ofKey}
+      SELECT usage_log_cost_bucket(created_at, billing_period_start) AS day, cost
+      FROM usage_log WHERE ${ofKey}
       UNION ALL
       SELECT day, -cost FROM usage_log_daily_cost WHERE ${ofKey}
       UNION ALL
@@ -218,14 +222,18 @@ type BackfillStep =
 
 /**
  * Backfills up to {@link BACKFILL_KEYS_PER_TRANSACTION} keys after the stored cursor and stores the
- * new cursor, all in one transaction; with no key left, marks the backfill complete. Each key runs
- * in its own savepoint, so a key that fails (one past its statement timeout) rolls back alone: the
- * keys before it commit with the cursor, and the step is `stalled` at it. The state row is locked
- * without waiting, so a second pass running at once leaves it to the first (`busy`, as is a
- * database whose migration wrote no state row, where reads never use the rollup). Never writes
- * `reads_enabled`.
+ * new cursor on the `stateId` row, all in one transaction; with no key left, marks the backfill
+ * complete. Each key runs in its own savepoint, so a key that fails (one past its statement
+ * timeout) rolls back alone: the keys before it commit with the cursor, and the step is `stalled`
+ * at it. The state row is locked without waiting, so a second pass running at once leaves it to the
+ * first (`busy`, as is a database whose migration wrote no state row, where reads never use the
+ * rollup). Never writes `reads_enabled`.
  */
-async function backfillStep(deadline: number, stopAt: number): Promise<BackfillStep> {
+async function backfillStep(
+  stateId: UsageRollupStateId,
+  deadline: number,
+  stopAt: number
+): Promise<BackfillStep> {
   return db.transaction(async (tx) => {
     await setMaintenanceTimeout(tx, stopAt)
     const [state] = await tx
@@ -237,7 +245,7 @@ async function backfillStep(deadline: number, stopAt: number): Promise<BackfillS
         periodEnd: sql<string | null>`${usageLogCostRollupState.cursorPeriodEnd}::text`,
       })
       .from(usageLogCostRollupState)
-      .where(eq(usageLogCostRollupState.id, USAGE_ROLLUP_STATE_ID))
+      .where(eq(usageLogCostRollupState.id, stateId))
       .for('update', { skipLocked: true })
     if (!state) return { status: 'busy' }
     if (state.completedAt) return { status: 'complete', backfilled: 0 }
@@ -300,9 +308,9 @@ async function backfillStep(deadline: number, stopAt: number): Promise<BackfillS
         ...(outcome === 'complete' ? { backfillCompletedAt: sql`now()` } : {}),
         updatedAt: sql`now()`,
       })
-      .where(eq(usageLogCostRollupState.id, USAGE_ROLLUP_STATE_ID))
+      .where(eq(usageLogCostRollupState.id, stateId))
     if (outcome === 'complete') {
-      logger.info('Usage cost rollup backfill complete', { backfilled })
+      logger.info('Usage cost rollup backfill complete', { stateId, backfilled })
       return { status: 'complete', backfilled }
     }
     return { status: outcome, backfilled, cursor }
@@ -333,8 +341,8 @@ async function countPendingChanges(stopAt: number): Promise<number | null> {
 
 /**
  * One maintenance pass within `budgetMs`: folds the log until it is empty, then backfills until
- * it is complete, then compares a few payers' day with the ledger. A fold or backfill transaction
- * started before the deadline runs to its end, with every statement cut
+ * both state rows are complete, then compares a few payers' day with the ledger. A fold or backfill
+ * transaction started before the deadline runs to its end, with every statement cut
  * {@link PAST_DEADLINE_ALLOWANCE_MS} past it, and one another pass holds is left to it.
  *
  * A backfill key that fails (one past its statement timeout) is logged and rolled back alone: the
@@ -350,7 +358,7 @@ export async function runUsageRollupMaintenance(
   const stopAt = deadline + PAST_DEADLINE_ALLOWANCE_MS
   let folded = 0
   let backfilled = 0
-  let backfillComplete = false
+  const pendingStates: UsageRollupStateId[] = [...USAGE_ROLLUP_STATE_IDS]
   let cursor: RollupKey | null = null
 
   while (Date.now() < deadline) {
@@ -360,12 +368,14 @@ export async function runUsageRollupMaintenance(
     if (moved < FOLD_BATCH_SIZE) break
   }
 
-  while (Date.now() < deadline) {
+  while (pendingStates.length > 0 && Date.now() < deadline) {
+    const stateId = pendingStates[0]
     let step: BackfillStep
     try {
-      step = await backfillStep(deadline, stopAt)
+      step = await backfillStep(stateId, deadline, stopAt)
     } catch (error) {
       logger.error('Usage cost rollup backfill transaction failed', {
+        stateId,
         after: cursor,
         error: getErrorMessage(error),
       })
@@ -374,15 +384,17 @@ export async function runUsageRollupMaintenance(
     if (step.status === 'busy') break
     backfilled += step.backfilled
     if (step.status === 'complete') {
-      backfillComplete = true
-      break
+      pendingStates.shift()
+      cursor = null
+      continue
     }
     cursor = step.cursor
     if (step.status === 'stalled') break
   }
 
-  // Within the budget only: its comparisons are bounded, so a pass still ends inside its route.
-  if (backfillComplete && Date.now() < deadline) {
+  // Within the budget only: its comparisons are bounded, so a pass still ends inside its route. It
+  // compares whole days and checks for itself that their backfill is complete.
+  if (Date.now() < deadline) {
     try {
       await checkUsageRollupDrift(DRIFT_CHECK_PAYERS)
     } catch (error) {
@@ -393,7 +405,7 @@ export async function runUsageRollupMaintenance(
   const result: UsageRollupMaintenanceResult = {
     folded,
     backfilled,
-    backfillComplete,
+    backfillComplete: pendingStates.length === 0,
     budgetExhausted: Date.now() >= deadline,
   }
   logger.info('Usage cost rollup pass', {

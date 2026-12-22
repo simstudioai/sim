@@ -6,7 +6,6 @@ import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { isPlainRecord, omit } from '@sim/utils/object'
 import { workspaceSearchFiltersSchema } from '@/lib/api/contracts/knowledge/search'
-import { getBenchmarkMothershipUrl } from '@/lib/benchmarks/config'
 import {
   assertBillingAttributionSnapshot,
   type AttributedBillingRequestEnvelope,
@@ -15,6 +14,8 @@ import {
   createAttributedBillingRequestEnvelope,
 } from '@/lib/billing/core/attribution'
 import { payerHasChatAccess } from '@/lib/billing/core/chat-access'
+import { closeSearchAnswer, linkSearchAnswerCost } from '@/lib/billing/search-requests/record'
+import { endsWithUsageUpgradeTag } from '@/lib/billing/usage-upgrade'
 import { env } from '@/lib/core/config/env'
 import { isCopilotToolPermissionsEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { withFileOwnerContext } from '@/lib/mothership/application/file-owner-context'
@@ -286,8 +287,6 @@ function resultContent(context: StreamingContext, options: CopilotLifecycleOptio
 }
 
 export interface CopilotLifecycleOptions extends OrchestratorOptions {
-  /** Internal benchmark runner policy, independent of browser and model payloads. */
-  benchmark?: 'plan' | 'tool-free' | 'distill' | 'reconstruct' | 'resolve'
   copilotResourceAdmission?: CopilotResourceAdmission
   /** Trusted entry point for Search metering; never read from model arguments. */
   searchSurface?: 'copilot' | 'slack'
@@ -513,7 +512,6 @@ export async function runCopilotLifecycle(
     execContext.secretMountPolicy = secretAuthority.secretMountPolicy
     execContext.secretActorUserId = secretAuthority.secretActorUserId
     execContext.userIsActing = secretAuthority.userIsActing
-    execContext.benchmark = options.benchmark
     execContext.chatPolicy = chatPolicy
     if (lifecycleOptions.copilotResourceAdmission)
       execContext.copilotResourceAdmission = lifecycleOptions.copilotResourceAdmission
@@ -601,6 +599,13 @@ export async function runCopilotLifecycle(
       // turn ends here with the upgrade card, before usage is read or the backend dispatched.
       const chatPlanRequired =
         admittedAttribution !== undefined && !(await payerHasChatAccess(admittedAttribution))
+      if (
+        hostedBillingRequest &&
+        context.messageId &&
+        organizationId &&
+        requestMode === 'assistant'
+      )
+        await linkSearchAnswerCost(context.messageId, hostedBillingRequest.billingRequestId)
       const admission =
         admittedAttribution && !chatPlanRequired
           ? await checkAttributedUsageLimits(admittedAttribution)
@@ -680,6 +685,15 @@ export async function runCopilotLifecycle(
         !turnWasAborted &&
         context.completionStatus === MothershipStreamV1CompletionStatus.error &&
         context.errors.length === 0
+
+      /** The worker ends a run at its usage limit with the upgrade card as its answer. */
+      if (
+        succeeded &&
+        execContext.requestMode === 'assistant' &&
+        context.messageId &&
+        endsWithUsageUpgradeTag(context.accumulatedContent)
+      )
+        await closeSearchAnswer(context.messageId, 'refused')
 
       const result: OrchestratorResult = {
         success: succeeded,
@@ -846,17 +860,10 @@ async function runCheckpointLoop(
   let payload: Record<string, unknown> = initialPayload
   let retry: StreamRetryWindow | undefined
   const callerOnEvent = options.onEvent
-  const mothershipBaseURL = options.benchmark
-    ? getBenchmarkMothershipUrl()
-    : await getMothershipBaseURL({ userId: options.userId })
+  const mothershipBaseURL = await getMothershipBaseURL({ userId: options.userId })
   execContext.mothershipBaseURL = mothershipBaseURL
-  if (
-    initialRoute === '/api/mothership' ||
-    initialRoute === '/api/copilot' ||
-    (initialRoute === '/api/mothership/execute' && options.benchmark)
-  ) {
-    const simConnection = getSimConnection(options.benchmark ? 'checkpoint' : undefined)
-    payload = { ...payload, simConnection }
+  if (initialRoute === '/api/mothership' || initialRoute === '/api/copilot') {
+    payload = { ...payload, simConnection: getSimConnection() }
   }
   const lifecycleWorkspaceId = nonBlankString(options.workspaceId)
   const lifecycleOrganizationId = nonBlankString(execContext.organizationId)
@@ -867,7 +874,6 @@ async function runCheckpointLoop(
   const systemPromptOverride = env.MSHIP_SYSPROMPT_OVERRIDE
 
   if (
-    !options.benchmark &&
     initialRoute !== '/api/tools/resume' &&
     typeof systemPromptOverride === 'string' &&
     systemPromptOverride.trim() !== ''

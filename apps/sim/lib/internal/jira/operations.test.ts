@@ -39,6 +39,7 @@ const client = {
 const context = {
   userId: 'user-1',
   workspaceId: 'workspace-1',
+  fileReader: () => null,
   requestId: 'request-1',
   signal: new AbortController().signal,
 }

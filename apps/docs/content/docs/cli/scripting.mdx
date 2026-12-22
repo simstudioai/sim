@@ -271,7 +271,7 @@ sim workspaces access-requests create --workspace "$workspace_id" \
 sim workspaces access-requests mine --workspace "$workspace_id"
 ```
 
-An Admin previews a request before applying it. Inspect `canApply`, `changes`, and `impact`: a permission approval changes the governing group for all affected members. Apply the reviewed fingerprint; a conflict requires a new preview:
+An Admin previews a request before applying it. Inspect `canApply`, `changes`, and `impact`: with `--outcome policy` (the default) a permission approval changes the governing group for everyone it governs, and with `--outcome grant` only the requester gets the item. Preview and resolve with the same outcome. Apply the reviewed fingerprint; a conflict requires a new preview:
 
 ```bash
 sim organizations access-requests preview "$request_id" --organization "$organization_id" --output json > preview.json

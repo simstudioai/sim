@@ -18,6 +18,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { hasFirecrawlParseModelInput } from '@/tools/firecrawl/model-input'
 
@@ -27,6 +28,7 @@ export interface FirecrawlOperationContext {
   headers: Headers
   userId: string
   workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -69,7 +71,7 @@ export async function executeFirecrawlParse(
       userFile,
       context.requestId,
       logger,
-      { maxBytes: MAX_BUFFERED_TRANSFER_BYTES, signal: context.signal }
+      { reader: context.fileReader, maxBytes: MAX_BUFFERED_TRANSFER_BYTES, signal: context.signal }
     )
     const formData = new FormData()
     formData.append(

@@ -282,6 +282,7 @@ describe('editing the summary', () => {
             kind: 'speech',
             track: 'me',
             speakerLabel: null,
+            speakerName: null,
             text: '',
             startMs: 0,
             endMs: 1,

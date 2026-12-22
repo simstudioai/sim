@@ -8,7 +8,6 @@ import {
   messageForCopilotKnowledgeError,
 } from '@/lib/mothership/application/execute-knowledge-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
-import { listMyActivity } from '@/lib/sim-search/live/activity'
 
 const logger = createLogger('ListMyActivityTool')
 
@@ -29,6 +28,7 @@ export const listMyActivityServerTool: BaseServerTool = {
       const input = listMyActivityInputSchema.parse(raw)
       const registry = context.resolvedSecretTraceRegistry
       if (!registry) throw new Error('Knowledge result provenance is unavailable')
+      const { listMyActivity } = await import('@/ee/sim-search/live/activity')
       const data = await executeCopilotOrganizationKnowledgeUseCase(context, listMyActivity, {
         ...input,
         organizationId: context.organizationId,

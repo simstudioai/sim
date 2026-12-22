@@ -33,6 +33,7 @@ import {
 } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('SftpOperations')
@@ -41,6 +42,7 @@ const MAX_SFTP_UPLOAD_BYTES = 100 * 1024 * 1024
 export interface SftpOperationContext {
   userId: string
   workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -457,7 +459,11 @@ export async function executeSftpUpload(
               file,
               context.requestId,
               logger,
-              { maxBytes: MAX_SFTP_UPLOAD_BYTES - resolvedTotal, signal: context.signal }
+              {
+                reader: context.fileReader,
+                maxBytes: MAX_SFTP_UPLOAD_BYTES - resolvedTotal,
+                signal: context.signal,
+              }
             )
             resolvedTotal += buffer.length
             const safeName = sanitizeFileName(file.name)

@@ -1,5 +1,8 @@
 import { permissionGroupScopeMock, permissionGroupScopeMockFns } from '@sim/testing'
-import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import {
+  createDelegatedPrincipal,
+  createSessionPrincipal,
+} from '@sim/testing/factories/principal.factory'
 import { auditMock } from '@sim/testing/mocks/audit.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import {
@@ -58,7 +61,9 @@ const mockResolvePermissionGroupConfig =
 
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import { executeSelector } from '@/lib/selectors/application/execute-selector'
+import { SELECTOR_DELEGATION_AUDIENCE } from '@/lib/selectors/application/operations'
 import { getSelectorManifestEntry } from '@/lib/selectors/manifest'
 import {
   SelectorConnectionUnavailableError,
@@ -66,7 +71,6 @@ import {
   SelectorOptionsUnavailableError,
 } from '@/lib/selectors/server/errors'
 import type { ExecuteServerSelectorArgs } from '@/lib/selectors/server/types'
-import { IntegrationNotAllowedError } from '@/ee/access-control/utils/permission-check'
 
 const mocks = {
   logger: getMockLogger('ExecuteSelector'),
@@ -185,6 +189,41 @@ describe('executeSelector', () => {
     )
     expect(mocks.authorizeCredential).not.toHaveBeenCalled()
     expect(mocks.executeAttachment).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['the person whose Chat turn listed options', true, 'user-1'],
+    ['no one for a stand-in turn', false, null],
+  ])('has the credential use name %s', async (_label, userIsActing, actorId) => {
+    mocks.getAttachment.mockReturnValue({
+      destination: 'fixed',
+      credential: { kind: 'stored', field: 'oauthCredential', serviceIds: ['gmail'] },
+      auditCredentialUse: true,
+      execute: mocks.executeAttachment,
+    })
+    mocks.authorizeCredential.mockResolvedValue({
+      suppliedId: 'credential-1',
+      providerId: 'google-email',
+      access: { workspaceCredentialId: 'credential-1', credentialType: 'oauth' },
+    })
+    mocks.executeAttachment.mockImplementation(async ({ recordCredentialUse }) => {
+      recordCredentialUse('google-email')
+      return { kind: 'list', items: [] }
+    })
+
+    await executeSelector.execute({
+      principal: createDelegatedPrincipal({ audience: SELECTOR_DELEGATION_AUDIENCE, userIsActing }),
+      input: {
+        selectorKey: 'gmail.labels',
+        scope,
+        context: { oauthCredential: 'credential-1' },
+        request: { kind: 'list' },
+      },
+    })
+
+    expect(mocks.recordCredentialAccess).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ attribution: expect.objectContaining({ actorId }) })
+    )
   })
 
   /**

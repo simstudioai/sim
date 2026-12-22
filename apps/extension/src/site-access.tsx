@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Chip, ChipModalBody, ChipModalHeader, ChipModalSurface } from '@sim/emcn'
-import { PAGE_ACCESS_ORIGINS } from '@/config'
+import { Chip, ChipModalBody, ChipModalHeader, ChipModalSurface, Label, Switch } from '@sim/emcn'
+import { MEET_ORIGINS, MEET_SPEAKERS_KEY, PAGE_ACCESS_ORIGINS } from '@/config'
 
 interface PageAccessButtonProps {
   allowed?: boolean
@@ -45,6 +45,72 @@ export function PageAccessButton({ allowed, onAccessGranted }: PageAccessButtonP
         </span>
       )}
     </span>
+  )
+}
+
+/** On while the person has turned it on and Chrome still grants access to Meet. */
+function MeetSpeakersSwitch() {
+  const [on, setOn] = useState<boolean>()
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let revision = 0
+    const update = () => {
+      const current = ++revision
+      void Promise.all([
+        chrome.storage.local.get(MEET_SPEAKERS_KEY),
+        chrome.permissions.contains({ origins: MEET_ORIGINS }),
+      ]).then(
+        ([stored, allowed]) => {
+          if (current === revision) setOn(stored[MEET_SPEAKERS_KEY] === true && allowed)
+        },
+        () => {
+          if (current === revision) setOn(false)
+        }
+      )
+    }
+    const storageChanged = (
+      changes: Record<string, chrome.storage.StorageChange>,
+      area: string
+    ) => {
+      if (area === 'local' && MEET_SPEAKERS_KEY in changes) update()
+    }
+    update()
+    chrome.storage.onChanged.addListener(storageChanged)
+    chrome.permissions.onAdded.addListener(update)
+    chrome.permissions.onRemoved.addListener(update)
+    return () => {
+      revision++
+      chrome.storage.onChanged.removeListener(storageChanged)
+      chrome.permissions.onAdded.removeListener(update)
+      chrome.permissions.onRemoved.removeListener(update)
+    }
+  }, [])
+
+  async function change(next: boolean) {
+    setFailed(false)
+    // Chrome asks only from the click itself, so the request comes before anything is awaited.
+    if (next && !(await chrome.permissions.request({ origins: MEET_ORIGINS }))) return
+    await chrome.storage.local.set({ [MEET_SPEAKERS_KEY]: next })
+  }
+
+  return (
+    <div className='flex flex-col gap-1'>
+      <div className='flex items-center justify-between gap-3'>
+        <Label htmlFor='meet-speakers'>Name Meet speakers in Sim meeting notes</Label>
+        <Switch
+          id='meet-speakers'
+          checked={on === true}
+          disabled={on === undefined}
+          onCheckedChange={(next) => void change(next).catch(() => setFailed(true))}
+        />
+      </div>
+      {failed && (
+        <span role='status' className='text-caption text-[var(--text-error)]'>
+          Could not change this setting. Try again.
+        </span>
+      )}
+    </div>
   )
 }
 
@@ -110,6 +176,7 @@ export function SiteAccessDialog({ onClose, onAccessGranted }: SiteAccessDialogP
               : 'Sim reads pages only when you attach them or send with Reference current page on.'}
           </p>
           <PageAccessButton allowed={allowed} onAccessGranted={onAccessGranted} />
+          <MeetSpeakersSwitch />
         </ChipModalBody>
       </ChipModalSurface>
     </dialog>

@@ -329,7 +329,9 @@ const LiveMeeting = memo(function LiveMeeting({
             panel !== 'transcript' && 'hidden'
           )}
         >
+          {/* A second transcription replaces lines heard live, so what was heard goes with them. */}
           <LiveTranscriptView
+            key={meeting.transcriptRevision}
             organizationId={organizationId}
             meeting={meeting}
             transcribing={transcribing}

@@ -48,7 +48,11 @@ import {
   type OperationUseCase,
   requireOAuthOperationScope,
 } from '@/lib/core/application'
-import { admitsOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
+import {
+  admitsOrganizationApiKey,
+  OrganizationApiKeyNotPermittedError,
+} from '@/lib/core/application/organization-api-key-authorization'
+import { recordOperationRefusal } from '@/lib/core/application/refusal-audit'
 import {
   getRateLimit,
   RateLimiter,
@@ -80,20 +84,21 @@ export class V2RouteInfrastructureError extends Error {
   }
 }
 
+type RouteParams = Record<string, string | string[] | undefined>
+
 /**
  * The v2 credential policy: an API key in `x-api-key`, or a Sim OAuth access
  * token as `Authorization: Bearer`.
  */
 export const v2ApiKeyAuth = {
-  authenticate(request: NextRequest) {
+  authenticate(request: NextRequest, { organizationId }: RouteParams = {}) {
     return authenticateV2Credential(
       readV2CredentialHeaders(request.headers),
-      getOAuthAccessTokenAudience()
+      getOAuthAccessTokenAudience(),
+      typeof organizationId === 'string' ? organizationId : undefined
     )
   },
 } as const
-
-type RouteParams = Record<string, string | string[] | undefined>
 
 /** How a v2 JSON route authenticates; {@link v2ApiKeyAuth} unless the credential depends on the path. */
 interface V2AuthPolicy {
@@ -489,6 +494,7 @@ async function admitAuthenticatedV2Request(
   try {
     requireOAuthOperationScope(auth.principal, operation)
   } catch (error) {
+    recordOperationRefusal({ error, principal: auth.principal, operation })
     const response = v2CaughtOrchestrationError(error)
     if (!response) throw error
     return { success: false, response }
@@ -502,6 +508,11 @@ async function admitAuthenticatedV2Request(
    * operations that opted in.
    */
   if (auth.principal.kind === 'organization_api_key' && !admitsOrganizationApiKey(operation)) {
+    recordOperationRefusal({
+      error: new OrganizationApiKeyNotPermittedError(),
+      principal: auth.principal,
+      operation,
+    })
     return { success: false, response: v2Error('NOT_FOUND', 'Not found') }
   }
   return { success: true, auth }

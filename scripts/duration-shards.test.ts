@@ -4,7 +4,7 @@ import path from 'node:path'
 import { Writable } from 'node:stream'
 import { partitionFiles } from '@scripts/duration-shards'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type Reporter, startVitest } from 'vitest/node'
+import { type Reporter, startVitest, type Vitest } from 'vitest/node'
 import { durationBalancedSequencer, FileDurationReporter } from '../vitest.shared'
 
 describe('duration-balanced file partitions', () => {
@@ -93,8 +93,16 @@ describe('durationBalancedSequencer in a Vitest run', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  /** Runs the workspace once and returns what Vitest printed. */
-  async function run(options: { shard?: string; seed?: number; reporter: Reporter }) {
+  /**
+   * Runs the workspace once and returns what Vitest printed during the run. `inspect` gets the
+   * Vitest instance after the run and before it closes.
+   */
+  async function run(options: {
+    shard?: string
+    seed?: number
+    reporter: Reporter
+    inspect?: (vitest: Vitest) => Promise<void>
+  }) {
     let output = ''
     const stdout = new Writable({
       write(chunk, _encoding, done) {
@@ -127,42 +135,65 @@ describe('durationBalancedSequencer in a Vitest run', () => {
       undefined,
       { stdout }
     )
-    await vitest.close()
-    return output
+    const printed = output
+    try {
+      await options.inspect?.(vitest)
+    } finally {
+      await vitest.close()
+    }
+    return printed
   }
 
   it('runs every file in exactly one shard, new files included, and isolates the heavy file', async () => {
+    const report = path.join(root, 'durations-1.json')
     const shards: string[][] = []
-    for (let index = 1; index <= SHARDS; index++) {
-      const report = path.join(root, `durations-${index}.json`)
-      await run({ shard: `${index}/${SHARDS}`, reporter: new FileDurationReporter(report) })
-      shards.push(Object.keys(JSON.parse(readFileSync(report, 'utf8'))))
-    }
+    await run({
+      shard: `1/${SHARDS}`,
+      reporter: new FileDurationReporter(report),
+      inspect: async (vitest) => {
+        const specs = await vitest.globTestSpecifications()
+        const sequencer = new vitest.config.sequence.sequencer(vitest)
+        for (let index = 1; index <= SHARDS; index++) {
+          vitest.config.shard = { index, count: SHARDS }
+          const selected = await sequencer.shard(specs)
+          shards.push(selected.map((spec) => path.relative(root, spec.moduleId)).sort())
+        }
+      },
+    })
+    expect(Object.keys(JSON.parse(readFileSync(report, 'utf8'))).sort()).toEqual(shards[0])
     expect(shards.flat().sort()).toEqual(FILES)
     expect(new Set(shards.flat()).size).toBe(FILES.length)
     expect(shards).toContainEqual([MEASURED[0]])
   })
 
   it('starts the heavy file first, then shuffles the rest by seed and replays a seed', async () => {
-    const orderFor = async (seed: number) => {
-      const started: string[] = []
-      const output = await run({
-        seed,
-        reporter: {
-          onTestModuleStart: (module) => {
-            started.push(module.moduleId)
-          },
+    const relative = (files: string[]) => files.map((file) => path.relative(root, file))
+    const started: string[] = []
+    const sorted: string[][] = []
+    const output = await run({
+      seed: 1,
+      reporter: {
+        onTestModuleStart: (module) => {
+          started.push(module.moduleId)
         },
-      })
-      expect(output).toContain(`seed "${seed}"`)
-      return started.map((file) => path.relative(root, file))
-    }
-    const first = await orderFor(1)
-    const second = await orderFor(2)
+      },
+      inspect: async (vitest) => {
+        const specs = await vitest.globTestSpecifications()
+        const sequencer = new vitest.config.sequence.sequencer(vitest)
+        for (const seed of [1, 2, 1]) {
+          vitest.config.sequence.seed = seed
+          const order = await sequencer.sort(specs)
+          sorted.push(relative(order.map((spec) => spec.moduleId)))
+        }
+      },
+    })
+    expect(output).toContain('seed "1"')
+    const [first, second, replay] = sorted
+    expect(relative(started)).toEqual(first)
     expect([...first].sort()).toEqual(FILES)
     expect(first[0]).toBe(MEASURED[0])
     expect(second[0]).toBe(MEASURED[0])
     expect(second).not.toEqual(first)
-    expect(await orderFor(1)).toEqual(first)
+    expect(replay).toEqual(first)
   })
 })

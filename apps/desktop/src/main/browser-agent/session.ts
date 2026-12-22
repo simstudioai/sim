@@ -97,6 +97,7 @@ import {
 } from '@/main/browser-agent/session-cookies'
 import { clearHostVerdictCache } from '@/main/browser-agent/url-guard'
 import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
+import { attachClientHints } from '@/main/client-hints'
 import type { BrowserSessionSnapshot } from '@/main/desktop-chat-session-store'
 import { suggestedFilename, uniqueDownloadPath } from '@/main/downloads'
 import { withinWindow } from '@/main/input-activity'
@@ -2024,6 +2025,7 @@ function configureAgentPartition(ses: Session): void {
   if (configuredPartitions.has(ses)) return
   configuredPartitions.add(ses)
   keepSessionCookiesAcrossRestarts(ses)
+  attachClientHints(ses)
   configureBrowserPasskeys(ses)
   ses.setPermissionRequestHandler(browserPermissions.request)
   ses.setPermissionCheckHandler(browserPermissions.check)
@@ -2686,7 +2688,11 @@ export async function addPageToChat(contents: WebContents): Promise<void> {
 
 /** Hands selected page text to the exact app window and chat hosting its tab. */
 function addSelectionToChat(contents: WebContents, selection: string): void {
-  const text = truncateAtCodePoint(agentSecrets.redact(selection), MAX_CHAT_SELECTION_LENGTH, '')
+  const text = truncateAtCodePoint(
+    agentSecrets.redact(selection, contents),
+    MAX_CHAT_SELECTION_LENGTH,
+    ''
+  )
   const target = text.trim() ? chatTargetFor(contents) : null
   if (!target) return
   const payload: BrowserAddToChatPayload = { text, ...target.page }
@@ -2702,10 +2708,10 @@ function chatTargetFor(
   const tab = tabs.find((entry) => entry.view.webContents === contents)
   const win = panelWindow()
   if (!tab || !win || win.isDestroyed()) return null
-  // What goes to the chat reaches the model, so it carries no password the agent filled.
-  const url = agentSecrets.redact(contents.getURL())
+  // What goes to the chat reaches the model, so it carries no password entered there.
+  const url = agentSecrets.redact(contents.getURL(), contents)
   const title = truncateAtCodePoint(
-    agentSecrets.redact(contents.getTitle().trim()),
+    agentSecrets.redact(contents.getTitle().trim(), contents),
     MAX_CHAT_PAGE_TITLE_LENGTH,
     ''
   )
@@ -2880,7 +2886,7 @@ function adoptPopupTab(
   }: { agentOwned: boolean; background: boolean; referrer?: Referrer }
 ): WebContents {
   const openerTabId = tabForContents(opener)?.id
-  const tab = openLinkTab(url, { agentOwned, background }, { opener, options: popup })
+  const tab = openLinkTab(opener, url, { agentOwned, background }, popup)
   tab.openerTabId = openerTabId
   tab.returnToOpenerOnClose = true
   const contents = tab.view.webContents
@@ -2892,10 +2898,21 @@ function adoptPopupTab(
 }
 
 /**
- * Creates the tab a link opens. The user's Cmd/middle-click keeps their page
- * in front, as in Chrome; a foreground tab the user opened takes focus.
+ * Creates the tab a link in `opener` opens. The user's Cmd/middle-click keeps
+ * their page in front, as in Chrome; a foreground tab the user opened takes focus.
  */
 function openLinkTab(
+  opener: WebContents,
+  url: string,
+  disposition: { agentOwned: boolean; background: boolean },
+  popupOptions?: PopupWindowOptions
+): AgentTab {
+  const tab = addLinkTab(url, disposition, popupOptions && { opener, options: popupOptions })
+  agentSecrets.carryInAddress(opener, tab.view.webContents, url)
+  return tab
+}
+
+function addLinkTab(
   url: string,
   { agentOwned, background }: { agentOwned: boolean; background: boolean },
   popup?: AdoptedPopup
@@ -2911,12 +2928,13 @@ function openLinkTab(
 }
 
 /**
- * Opens a link from a page in another tab of this browser. Shared by the
+ * Opens a link from `opener`'s page in another tab of this browser. Shared by the
  * window.open interception and the page's right-click menu — both have to stay
  * inside the browser resource rather than spawn a native window, and both are
  * reached from an untrusted page, so the scheme is checked here once.
  */
 function openTabWithUrl(
+  opener: WebContents,
   url: string,
   {
     agentOwned,
@@ -2926,7 +2944,7 @@ function openTabWithUrl(
 ): void {
   if (!parseHttpUrl(url)) return
   try {
-    const tab = openLinkTab(url, { agentOwned, background })
+    const tab = openLinkTab(opener, url, { agentOwned, background })
     void tab.view.webContents.loadURL(url, { httpReferrer: referrer }).catch(() => {})
   } catch (error) {
     logger.warn('Could not open a link in a new browser tab', {
@@ -3065,11 +3083,11 @@ function initializeTabView(
       }),
     openTab: (url, referrer) =>
       withBrowserScope(scopeId, () =>
-        openTabWithUrl(url, { agentOwned: false, background: true, referrer })
+        openTabWithUrl(contents, url, { agentOwned: false, background: true, referrer })
       ),
     searchWeb: (query) =>
       withBrowserScope(scopeId, () =>
-        openTabWithUrl(googleSearchUrl(query), { agentOwned: false })
+        openTabWithUrl(contents, googleSearchUrl(query), { agentOwned: false })
       ),
     defaultZoomFactor: getBrowserDefaultZoomFactor,
     history: () =>
@@ -3197,7 +3215,11 @@ function initializeTabView(
         return { action: 'deny' }
       }
       if (!adopt) {
-        openTabWithUrl(details.url, { agentOwned, background, referrer: details.referrer })
+        openTabWithUrl(contents, details.url, {
+          agentOwned,
+          background,
+          referrer: details.referrer,
+        })
         return { action: 'deny' }
       }
       return {
@@ -3772,9 +3794,7 @@ function loadPendingTabRestore(pending: PendingTabRestore): Promise<boolean> {
     const timeout = setTimeout(() => stopLoad(true), TAB_RESTORE_TIMEOUT_MS)
     try {
       // An unloaded tab gets its whole history back, as Chrome restores a discarded tab.
-      const load = history
-        ? contents.navigationHistory.restore(history)
-        : contents.loadURL(pending.url)
+      const load = history ? restoreTabHistory(contents, history) : contents.loadURL(pending.url)
       void Promise.resolve(load).then(
         () => finish(true),
         () => finish(false)
@@ -3783,6 +3803,34 @@ function loadPendingTabRestore(pending: PendingTabRestore): Promise<boolean> {
       finish(false)
     }
   })
+}
+
+/**
+ * Loads a tab's saved history back. Electron's `navigationHistory.restore` swaps the tab's
+ * user-agent override for one without client-hint metadata (electron/electron#55246), which
+ * empties `navigator.userAgentData` in the restored page while its requests still carry the
+ * hints. Setting the same user agent again as the restored page's navigation starts puts the
+ * metadata back; Chromium takes a user-agent change made there without reloading the page.
+ */
+async function restoreTabHistory(
+  contents: WebContents,
+  history: NonNullable<AgentTab['restoreHistory']>
+): Promise<void> {
+  const userAgent = contents.getUserAgent()
+  const reapply = ({
+    isMainFrame,
+    isSameDocument,
+  }: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) => {
+    if (!isMainFrame || isSameDocument) return
+    contents.removeListener('did-start-navigation', reapply)
+    contents.setUserAgent(userAgent)
+  }
+  contents.on('did-start-navigation', reapply)
+  try {
+    await contents.navigationHistory.restore(history)
+  } finally {
+    contents.removeListener('did-start-navigation', reapply)
+  }
 }
 
 function createPendingTabRestore(tab: AgentTab, url: string): PendingTabRestore {
@@ -3950,6 +3998,7 @@ function replaceTabView(tab: AgentTab, url: string): WebContentsView {
   if (tab.muted) view.webContents.setAudioMuted(true)
   detachIfAttached(previous)
   tab.view = view
+  agentSecrets.moveUserEntries(previous.webContents, view.webContents)
   previous.webContents.close()
   return view
 }
@@ -4011,6 +4060,7 @@ export function tabForNavigation(
   const target =
     (options.agentOwned ?? agentOwnsPopupFrom(contents)) ? addAutomationTab(url) : addTab(url)
   routedNavigations.set(contents, target)
+  agentSecrets.carryInAddress(contents, target.view.webContents, url)
   return target.view.webContents
 }
 
@@ -4722,12 +4772,25 @@ export function getTabsState(): BrowserTabsState {
   }
 }
 
-/** Tool-facing tab list whose active marker follows the agent cursor. */
+/**
+ * Tool-facing tab list whose active marker follows the agent cursor. Each tab's title and address
+ * are struck of the passwords that apply to that tab, since a password the user entered applies
+ * only where it was entered.
+ */
 export function getAutomationTabsState(): BrowserTabsState {
   const automationTabId = automationTab()?.id ?? null
+  const contentsById = new Map(tabs.map((tab) => [tab.id, tab.view.webContents]))
   return {
     scopeId: getBrowserScopeId(),
-    tabs: listTabs().map((tab) => ({ ...tab, active: tab.tabId === automationTabId })),
+    tabs: listTabs().map((tab) => {
+      const source = contentsById.get(tab.tabId)
+      return {
+        ...tab,
+        title: agentSecrets.redact(tab.title, source),
+        url: agentSecrets.redact(tab.url, source),
+        active: tab.tabId === automationTabId,
+      }
+    }),
     activeTabId: automationTabId,
     automationTabId,
     automationActive: currentScope.automationActive,

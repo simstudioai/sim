@@ -27,6 +27,7 @@ const hoisted = vi.hoisted(() => ({
   invalidateSession: vi.fn(),
 }))
 
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/billing/retention', () => ({
   getForeignWorkspaceTargetsReason: hoisted.foreignTargets,

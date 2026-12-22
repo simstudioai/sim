@@ -63,6 +63,7 @@ import {
   resolveDetachedDocumentRetentionHours,
   restorableUntilFor,
 } from '@/lib/knowledge/connectors/restorable'
+import { searchSourceIdentity } from '@/lib/knowledge/connectors/source-identity'
 import { connectorIsLive } from '@/lib/knowledge/connectors/sync-lock'
 import { allocateTagSlots } from '@/lib/knowledge/constants'
 import { isImageExtractionEnabled } from '@/lib/knowledge/documents/image-extraction-policy'
@@ -76,7 +77,6 @@ import {
 import { lockOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import { createTagDefinition } from '@/lib/knowledge/tags/service'
 import { captureServerEvent } from '@/lib/posthog/server'
-import { searchSourceIdentity } from '@/lib/sim-search/source-identity'
 import {
   connectorAuthModeLabel,
   connectorUsesCredential,

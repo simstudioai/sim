@@ -95,7 +95,6 @@ import {
 import {
   checkSyncTargetPresence,
   ConnectorDeletedException,
-  ConnectorSyncCapacityError,
   countLiveConnectorDocuments,
   keepsRecordedDocCount,
   RETRY_WINDOW_DAYS,
@@ -109,6 +108,7 @@ import { isCredentialRevocationError } from '@/lib/oauth/refresh-error-codes'
 import { isWorkspaceRetired } from '@/lib/workspaces/retirement/state'
 import { connectorHasAuthSource, connectorUsesCredential } from '@/connectors/auth'
 import { CONNECTOR_REGISTRY } from '@/connectors/registry.server'
+import { ConnectorSyncCapacityError } from '@/connectors/source-error'
 import type {
   ConnectorAuthConfig,
   ConnectorConfig,

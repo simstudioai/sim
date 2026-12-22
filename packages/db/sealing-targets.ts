@@ -28,9 +28,9 @@ const logger = createLogger('SealingTargets', { enabled: true, logLevel: 'INFO' 
 /**
  * Every sealing pass, in the order a full run takes them: legacy deployment passwords (0039's
  * work), account tokens (0037's), Shopify tenant domains with id tokens and inbox secrets (0040's),
- * SSO OIDC configs, then the JSON columns, webhook configs (0041's) and MCP headers first. Hosted
- * `migrate` runs without `ENCRYPTION_KEY`, so those migrations defer there and these passes do
- * their work; every pass is idempotent.
+ * SSO OIDC configs, then the JSON columns, webhook configs (0041's) and MCP headers first. Where
+ * `migrate` runs without `ENCRYPTION_KEY`, those migrations defer and these passes do their work;
+ * every pass is idempotent.
  */
 export const SEALING_TARGETS = [
   'deployment_passwords',
@@ -40,7 +40,7 @@ export const SEALING_TARGETS = [
   ...(Object.keys(WORKFLOW_SECRET_TARGETS) as WorkflowSecretTarget[]),
 ] as const
 
-export type SealingTarget = (typeof SEALING_TARGETS)[number]
+type SealingTarget = (typeof SEALING_TARGETS)[number]
 
 /** Passes that rescan from the first row, skipping rows already done, instead of resuming. */
 const RESTART_TARGETS: ReadonlySet<SealingTarget> = new Set([
@@ -60,7 +60,7 @@ export function isSealingTarget(name: string): name is SealingTarget {
   return (SEALING_TARGETS as readonly string[]).includes(name)
 }
 
-export interface SealingTargetResult {
+interface SealingTargetResult {
   target: SealingTarget
   /** The id of the key this process seals with. */
   keyId: string
@@ -80,7 +80,7 @@ export interface SealingTargetResult {
 export async function runSealingTarget(
   sql: Sql,
   target: SealingTarget,
-  options: Omit<SealedJsonBackfillOptions, 'key'> & { expectedKeyId?: string }
+  options: Omit<SealedJsonBackfillOptions, 'key' | 'deadline'> & { expectedKeyId?: string }
 ): Promise<SealingTargetResult> {
   const { dryRun = false, expectedKeyId } = options
   const key = readEncryptionKey()
@@ -116,9 +116,8 @@ export async function runSealingTarget(
         dryRun,
         batchSize: options.batchSize,
         pauseMs: options.pauseMs,
-        deadline: options.deadline,
       })
-      result = { target, keyId, done, pending, counts, ...(done ? {} : { stoppedBy: 'deadline' }) }
+      result = { target, keyId, done, pending, counts }
     } catch (error) {
       if (!options.stopOnTimeout || !isPostgresBatchTimeout(error)) throw error
       result = {
@@ -147,7 +146,6 @@ export async function runSealingTarget(
         dryRun,
         batchSize: options.batchSize,
         pauseMs: options.pauseMs,
-        deadline: options.deadline,
         stopOnTimeout: options.stopOnTimeout,
       })
       counts[`${column.table}.${column.column}`] = columnResult

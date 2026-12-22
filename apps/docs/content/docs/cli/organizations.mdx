@@ -278,7 +278,8 @@ sim organizations members update <userId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--role <value>` | Yes | New organization role. Ownership transfers use a separate operation. Accepted values: `member`, `admin`. |
+| `--role <value>` | No | New organization role. Ownership transfers use a separate operation. Accepted values: `member`, `admin`. |
+| `--seat-class <value>` | No | New seat class. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Switching to `search` ends the member's workspace access and hands what they own there to the organization owner; switching to `platform` returns `409` when no seat is available. Admins must be `platform`. Accepted values: `platform`, `search`. |
 
 </CommandTable>
 
@@ -653,6 +654,7 @@ sim organizations invitations create [options]
 | `--organization <value>` | Yes | Organization identifier. |
 | `--email <value>` | Yes | Email address of the person to invite. |
 | `--role <value>` | No | Organization role to offer. Defaults to member; grants no workspace-specific permissions. Accepted values: `member`, `admin`. |
+| `--seat-class <value>` | No | What the invitee joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Admins must be `platform`. Defaults to "platform". Accepted values: `platform`, `search`. |
 
 </CommandTable>
 
@@ -1033,7 +1035,7 @@ sim organizations access-requests resolve <requestId> [options]
 | `--new-limit-credits <value>` | Conditional | Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for other requests. Available when action is apply. |
 | `--permission <value>` | No | Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission. Available when action is apply. Accepted values: `admin`, `write`, `read`. |
 | `--new-workspace-limit-credits <value>` | Conditional | Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests. Available when action is apply. |
-| `--outcome <value>` | No | Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply. Accepted values: `grant`, `policy`. |
+| `--outcome <value>` | No | Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply. Accepted values: `grant`, `policy`. |
 | `--ends-at <value>` | No | For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end. Available when action is apply. |
 | `--reason <value>` | Conditional | Required explanation for declining this request. Available when action is decline. Required when action is decline. |
 
@@ -1269,6 +1271,7 @@ sim organizations sso providers save [options]
 | `--domain <value>` | Yes | Email domain already verified by this organization. |
 | `--jit-provisioning-enabled` | No | Allow SSO sign-in to provision organization membership, subject to eligibility and available seats. Defaults to true. |
 | `--no-jit-provisioning-enabled` | No | Send --jit-provisioning-enabled as false. |
+| `--jit-seat-class <value>` | No | What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only. Omit to keep the current value, which starts as `platform`. Accepted values: `platform`, `search`. |
 | `--mapping <json\|@file>` | No | Identity-provider claims mapped to user fields. Defaults to &#123;"id":"sub","email":"email","name":"name","image":"picture"&#125;. (JSON, or @path / @- to read a file or stdin). |
 | `--client-id <value>` | Conditional | Identity provider client identifier. Available when providerType is oidc. Required when providerType is oidc. |
 | `--client-secret <value\|@file>` | Conditional | Write-only OIDC client secret; the redacted marker from providers get preserves an existing secret. Passing it inline exposes it to shell history and process listings. Required when --provider-type is oidc (@path / @- reads a file or stdin verbatim, including trailing newlines; @@value for a literal leading @). |
@@ -1956,6 +1959,32 @@ sim organizations search sources prepare [options]
 </CommandTable>
 
 API request and response schemas: [prepareSearchSources](/api-reference/organizations/prepareSearchSources).
+
+### Get organization search requests
+
+OAuth login or personal API key required.
+
+```bash
+sim organizations usage search-requests [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--preset <value>` | No | Reporting window. Custom requires startDate and endDate and is capped at 92 days; other presets reject those bounds. Resolved billing windows are capped at 366 days. Defaults to "30d". Accepted values: `current-period`, `previous-period`, `7d`, `30d`, `custom`. |
+| `--start-date <value>` | No | First calendar date included, in the selected timezone. Requires preset=custom. |
+| `--end-date <value>` | No | Last calendar date included, in the selected timezone. Requires preset=custom. |
+| `--timezone <value>` | No | IANA timezone for calendar boundaries; defaults to UTC. |
+| `--group-by <value>` | No | What to count requests by: the person, request type, surface, or outcome. Defaults to "member". Accepted values: `member`, `type`, `surface`, `outcome`. |
+| `--limit <value>` | No | Maximum groups to return, those with the most requests first. Must be a whole number from 1 to 100. Defaults to 50. |
+
+</CommandTable>
+
+API request and response schemas: [getOrganizationSearchRequests](/api-reference/organizations/getOrganizationSearchRequests).
 
 ### Redeliver organization webhook
 

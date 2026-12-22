@@ -28,7 +28,7 @@ export async function listAvailablePersonalKeyScopes(
     userId,
     organizationId
   )
-  // permission-group-enforced: api_keys.manage — a personal key belongs to no workspace, so groups naming the person count too ({@link resolvePersonalKeyAccess})
+  // permission-group-enforced: api_keys.manage — a personal key belongs to no workspace, so the default group and grants that apply everywhere decide it ({@link resolvePersonalKeyAccess})
   const scopes = generalScopesGranted ? general : []
   if (
     !searchApiGranted ||

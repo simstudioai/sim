@@ -19,7 +19,7 @@ import { readKnowledgeBase } from '@/lib/knowledge/application/knowledge-bases'
 import {
   projectCostTotal,
   projectExecutionData,
-  resolveLogFieldProjection,
+  resolveViewerLogFieldProjection,
 } from '@/lib/logs/projection'
 import type { TraceSpan } from '@/lib/logs/types'
 import { toOverview } from '@/lib/logs/views'
@@ -295,6 +295,7 @@ export async function processContextsServer(
       return await processBlockMetadata(
         ctx.kind === 'integration' ? ctx.blockType : ctx.blockIds[0],
         ctx.label ? `@${ctx.label}` : '@',
+        userIsActing,
         userId,
         workspaceId
       )
@@ -525,6 +526,7 @@ export async function processContextsServer(
         const { projects } = await executeCopilotProjectDiscovery(
           {
             userId,
+            userIsActing,
             chatId,
             organizationId,
             requestMode,
@@ -784,14 +786,14 @@ async function processKnowledgeFromDb(
 async function processBlockMetadata(
   blockId: string,
   tag: string,
+  userIsActing: boolean,
   userId?: string,
   workspaceId?: string
 ): Promise<AgentContext | null> {
   try {
     const [permissionConfig, visibility] = await Promise.all([
-      /** Describes what the user could hold: listing is not authorization, execution decides. */
       userId && workspaceId
-        ? resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants: true })
+        ? resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants: userIsActing })
         : null,
       userId ? getBlockVisibilityForCopilot(userId, workspaceId) : null,
     ])
@@ -939,9 +941,10 @@ async function processExecutionLogFromDb(
      * permission-group-enforced: logs.trace_spans
      * permission-group-enforced: logs.cost
      */
-    const projection = await resolveLogFieldProjection(userId, log.workspaceId, {
-      grants: userIsActing,
-    })
+    const projection = await resolveViewerLogFieldProjection(
+      userId ? { userId, grants: userIsActing } : null,
+      log.workspaceId
+    )
 
     const { materializeExecutionData } = await import('@/lib/logs/execution/trace-store')
     const materialized = (await materializeExecutionData(
@@ -1036,6 +1039,7 @@ export async function resolveActiveResourceContext(
         const context = await processBlockMetadata(
           resourceId,
           '@active_resource',
+          userIsActing,
           userId,
           workspaceId
         )

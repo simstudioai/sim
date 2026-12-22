@@ -105,7 +105,10 @@ export const ModelSelectionSchema = z
   );
 export type ModelSelection = z.infer<typeof ModelSelectionSchema>;
 
-/** Desktop capabilities and bounded session hints, supplied by Sim for this turn. */
+/**
+ * Desktop capabilities and bounded session hints, supplied by Sim for this turn. Unknown keys are
+ * stripped, not rejected, so a retired key an older Sim still sends (`waitForUser`) parses.
+ */
 export const DesktopContextSchema = z.object({
   /** The desktop host OS; absent from builds that predate Windows support, which means macOS. */
   platform: z.enum(["darwin", "win32", "linux"]).optional(),
@@ -115,12 +118,6 @@ export const DesktopContextSchema = z.object({
   /** The desktop runs browser_fill_saved_login; absent from builds that predate it. */
   browserSavedLogins: z.boolean().optional(),
   browser: z.boolean().default(false),
-  /**
-   * Sim shows a `wait_for_user` call as its reason with a Done button and settles it on Done, a
-   * chat message or its timeout. Absent from Sims that cannot, which keep the agent ending its
-   * turn to wait instead.
-   */
-  waitForUser: z.boolean().default(false),
   terminal: z.boolean().default(false),
   terminals: z
     .array(
@@ -187,7 +184,6 @@ export const ChatPayloadSchema = z
     workspaceId: z.uuid().optional(),
     organizationId: z.string().min(1).max(200).optional(),
     mode: z.enum(["agent", "assistant", "plan"]).optional(),
-    benchmark: z.literal(true).optional(),
     assistantSearch: AssistantSearch.optional(),
     assistantFast: z.boolean().optional(),
     assistantSearchLevel: AssistantSearchLevel.optional(),
@@ -232,28 +228,6 @@ export const ChatPayloadSchema = z
     fileOwnerCapabilities: FileOwnerContext.shape.fileOwnerCapabilities.optional(),
   })
   .superRefine((value, ctx) => {
-    if (
-      value.benchmark &&
-      (value.mode !== "plan" ||
-        !value.organizationId ||
-        !value.chatId ||
-        !value.messageId ||
-        value.context.length > 0 ||
-        value.inventory ||
-        value.desktop ||
-        value.integrationCatalog ||
-        value.assistantSearch ||
-        value.assistantSearchLevel ||
-        value.assistantFast !== undefined ||
-        value.assistantImages ||
-        value.workflowId ||
-        value.origin ||
-        value.message.length > 20_000)
-    )
-      ctx.addIssue({
-        code: "custom",
-        message: "Benchmark requires a fresh organization Plan request with only a bounded task brief",
-      });
     if (value.effort === "none" && value.modelSelection?.model !== "gpt-6-sol")
       ctx.addIssue({
         code: "custom",
@@ -356,7 +330,7 @@ export const TOOL_DEADLINE_SETTLE_MARGIN_MS = 90_000;
 /**
  * The tool the agent calls when it is truly blocked on the user in the desktop browser (signing
  * in, a second factor, a captcha). The run parks until Sim settles it: Done, a chat message or
- * the call's timeout. Offered only when {@link DesktopContext.waitForUser} is set.
+ * the call's timeout. Offered whenever {@link DesktopContext.browser} is set.
  */
 export const WAIT_FOR_USER_TOOL = "wait_for_user";
 /** How long a `wait_for_user` call waits for the user before Sim settles it as unanswered. */
@@ -427,8 +401,6 @@ export interface ChatRequest extends StreamResponseReceipt {
   workspaceId?: string | undefined;
   organizationId?: string | undefined;
   mode?: "agent" | "assistant" | "plan" | undefined;
-  /** Restricted discovery run with isolated memory; only the benchmark runner sets this. */
-  benchmark?: true | undefined;
   assistantSearch?: AssistantSearch | undefined;
   assistantFast?: boolean | undefined;
   assistantSearchLevel?: AssistantSearchLevel | undefined;
@@ -684,22 +656,10 @@ export interface ProtocolMismatch {
 /**
  * POST /api/mothership/execute — headless execution, with optional conversation replay.
  * The caller supplies the conversation and authorized catalog selectors. The worker
- * runs one loop and streams mothership-stream-v1 frames. Ordinary executions resolve
- * selected integrations through Sim; benchmark profiles expose only their stage's reads.
+ * runs one loop and streams mothership-stream-v1 frames. Executions resolve selected
+ * integrations through Sim.
  */
-/** Restricted, fresh-conversation benchmark stages; the supplied spec never enters the prompt wholesale. */
-export const BenchmarkExecution = z.discriminatedUnion("stage", [
-  z.strictObject({ stage: z.literal("distill") }),
-  z.strictObject({ stage: z.literal("reconstruct"), spec: z.string().min(1) }),
-  z.strictObject({ stage: z.literal("resolve"), spec: z.string().min(1) }),
-]);
-export type BenchmarkExecution = z.infer<typeof BenchmarkExecution>;
-
 export interface ExecuteRequest extends StreamResponseReceipt {
-  /** Organization Plan scope is reserved for reference-resolving benchmark executions. */
-  organizationId?: string | undefined;
-  mode?: "plan" | undefined;
-  benchmark?: BenchmarkExecution | undefined;
   /** Optional per-call output bound for stateless structured stages (1–32768 tokens). */
   maxOutputTokens?: number | undefined;
   simConnection?: SimConnection | undefined;

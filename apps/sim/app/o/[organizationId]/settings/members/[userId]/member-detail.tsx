@@ -4,8 +4,10 @@ import { useState } from 'react'
 import { Chip, ChipLink, ChipTag, toast } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
+import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
+import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { workspaceMemberRemovalLockReason } from '@/components/permissions'
 import {
@@ -35,13 +37,19 @@ import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/componen
 import {
   MemberRemovalDialog,
   OrganizationRoleControl,
+  SeatClassControl,
   WorkspaceRoleControl,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
-import { GrantRows } from '@/ee/access-grants/components/grant-rows'
 import { useAccessGrants } from '@/hooks/queries/access-grants'
 import { useRemoveWorkspaceMember } from '@/hooks/queries/invitations'
 import { useOrganizationRosterMember } from '@/hooks/queries/organization'
 import { useMemberWorkspaceLookup } from '@/hooks/queries/organization-workspaces'
+
+/** Loaded only where the grants section is available. */
+const GrantRows = dynamic(
+  () => import('@/ee/access-grants/components/grant-rows').then((m) => m.GrantRows),
+  { loading: () => null }
+)
 
 const logger = createLogger('OrganizationMemberDetail')
 
@@ -142,7 +150,10 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
       text: 'Copy email',
       onSelect: () => void navigator.clipboard.writeText(member.email),
     },
-    ...(canManage && organization.hasActiveMemberWorkspaces && !isExternal
+    ...(canManage &&
+    organization.hasActiveMemberWorkspaces &&
+    !isExternal &&
+    !isSearchOnlySeat(member.seatClass)
       ? [
           {
             id: 'open-member-workspace',
@@ -174,6 +185,17 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
                 />
               </div>
             </SettingsField>
+            {!isExternal && (
+              <SettingsField label='Access'>
+                <div className='flex'>
+                  <SeatClassControl
+                    organizationId={organizationId}
+                    member={member}
+                    canManage={canManage}
+                  />
+                </div>
+              </SettingsField>
+            )}
             <SettingsField label={isExternal ? 'First access' : 'Joined'}>
               {formatDate(new Date(member.createdAt))}
             </SettingsField>
@@ -193,6 +215,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
             action={
               viewer.canInviteMembers &&
               member.role === 'member' &&
+              !isSearchOnlySeat(member.seatClass) &&
               addableWorkspaces.length > 0 ? (
                 <Chip leftIcon={Plus} onClick={() => setDialog('add-workspace')}>
                   Add to workspace

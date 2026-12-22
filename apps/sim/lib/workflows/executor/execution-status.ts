@@ -19,7 +19,7 @@ import { materializeExecutionDataForDisplayWithBlockOutputs } from '@/lib/logs/e
 import {
   type LogFieldProjection,
   projectCostTotal,
-  resolveLogFieldProjection,
+  resolveViewerLogFieldProjection,
 } from '@/lib/logs/projection'
 import type { LogProjectionViewer } from '@/lib/logs/projection'
 import {
@@ -28,8 +28,8 @@ import {
 } from '@/lib/workflows/executor/execution-job-ids'
 import { normalizePausePoints } from '@/lib/workflows/executor/execution-state'
 import { runFailureMessage } from '@/lib/workflows/executor/failure-message'
-import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { namePausePoints, pauseBaseBlockId } from '@/lib/workflows/executor/pause-block-names'
+import { computeQueuePositions, mapPausePoints } from '@/lib/workflows/executor/pause-point-view'
 import { getAutomaticResumeWaitingMetadata } from '@/lib/workflows/executor/paused-execution-metadata'
 import {
   readableJobError,
@@ -213,10 +213,9 @@ export interface GetWorkflowExecutionStatusInput {
    */
   workspaceId: string
   /**
-   * The user whose permission group governs the projection, or `null`/`undefined`
-   * when none does — a workspace API key (which authorizes as the workspace and
-   * whose reported user is only the key's creator) and an executor delegation
-   * (which carries a role but no capabilities) both read whole.
+   * Who the projection is decided about, or `null`/`undefined` when no group
+   * applies — an executor delegation (which carries a role but no capabilities)
+   * reads whole. A workspace API key is held to its workspace's group.
    *
    * Required rather than optional on purpose: a new consumer of this read has to
    * name its subject to compile, instead of silently inheriting an unprojected
@@ -323,10 +322,11 @@ export async function getProjectedWorkflowExecutionStatus(
 ): Promise<ProjectedWorkflowExecutionStatus | null> {
   const resolved = await readWorkflowExecutionStatus(input)
   if (!resolved) return null
-  const projection = await resolveLogFieldProjection(input.viewer?.userId, input.workspaceId, {
-    grants: input.viewer?.grants === true,
-    organizationId: input.workspaceOrganizationId,
-  })
+  const projection = await resolveViewerLogFieldProjection(
+    input.viewer,
+    input.workspaceId,
+    input.workspaceOrganizationId
+  )
   return {
     status: projectExecutionStatus(resolved.status, projection),
     projection,
@@ -781,7 +781,7 @@ export async function readPausedRunPoints(input: {
     .from(resumeQueue)
     .where(and(eq(resumeQueue.parentExecutionId, executionId), eq(resumeQueue.status, 'pending')))
     .orderBy(resumeQueue.queuedAt)
-  const queuePositions = PauseResumeManager.computeQueuePositions(
+  const queuePositions = computeQueuePositions(
     pendingResumes.map((entry) => ({
       contextId: entry.contextId,
       status: entry.status,
@@ -789,7 +789,7 @@ export async function readPausedRunPoints(input: {
     }))
   )
 
-  const mapped = PauseResumeManager.mapPausePoints(row.pausePoints, queuePositions)
+  const mapped = mapPausePoints(row.pausePoints, queuePositions)
   const points = await namePausePoints(
     workflowId,
     executionId,

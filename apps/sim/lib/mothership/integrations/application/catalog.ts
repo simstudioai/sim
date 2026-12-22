@@ -39,11 +39,11 @@ import type {
 } from '@/lib/mothership/generated/integration-catalog'
 import { buildMcpToolSchemas } from '@/lib/mothership/mcp-tools'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
-import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import {
   assertPermissionsAllowed,
   McpToolsNotAllowedError,
-} from '@/ee/access-control/utils/permission-check'
+} from '@/lib/permission-groups/permission-check'
+import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 const logger = createLogger('IntegrationCatalog')
 
@@ -347,6 +347,7 @@ const catalogUseCase = defineAuthorizedChatUseCase({
             {
               schemaSurface: 'copilot',
               organizationId: context.organizationId,
+              grants: principalHoldsGrants(principal, context.userId),
               ...(context.mode === 'assistant' ? { personalAccountsOnly: true } : {}),
             },
             workspaceId
@@ -378,15 +379,7 @@ const catalogUseCase = defineAuthorizedChatUseCase({
         userId: context.userId,
         workspaceId,
         toolKind: 'mcp',
-        /**
-         * Listing is not authorization: a chat lists what its user could hold, and execution
-         * decides. A Sim Chat block lists by the principal of the run that started it, which the
-         * worker's catalog contract carries without the acting bit until that shared contract
-         * adds it, so a run a Chat turn started lists by its group alone.
-         */
-        grants: input.mcpExecution?.principal
-          ? principalHoldsGrants(parsePrincipal(input.mcpExecution.principal), context.userId)
-          : !input.mcpExecution,
+        grants: principalHoldsGrants(principal, context.userId),
       })
     } catch (error) {
       if (selectionScoped || targeted || !(error instanceof McpToolsNotAllowedError)) throw error
@@ -526,7 +519,13 @@ async function listConnectedProviderIds(
   }
 }
 
-/** Restore only the canonical nonsecret origin, never a bearer token from request state. */
+/**
+ * Restore only the canonical nonsecret origin, never a bearer token from request state.
+ *
+ * Listing is not authorization: like a chat (`WORKER_TURN_IS_ACTING`), a Sim Chat block lists what
+ * its run's user could hold, and each call is decided by the run's own signed gate subject. The
+ * worker calls the catalog first, so a grant left out here would refuse the call before that.
+ */
 function catalogExecutorContext(
   input: IntegrationCatalogRequest,
   userId: string,
@@ -549,6 +548,8 @@ function catalogExecutorContext(
     executionId: origin.executionId,
     mcpBlockId,
     executorDelegationOrigin,
+    governedUserId: userId,
+    governedSubjectHoldsGrants: true,
   }
 }
 

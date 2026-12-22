@@ -4,7 +4,6 @@ import { notFound, redirect } from 'next/navigation'
 import { SettingsNavigationProvider } from '@/components/settings/settings-navigation-provider'
 import { meetingParams } from '@/lib/api/contracts/meetings'
 import { getSession } from '@/lib/auth'
-import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
@@ -44,7 +43,7 @@ export default async function MeetingWindowPage({ params }: MeetingWindowPagePro
       })
     )
   const context = await getOrganizationSurfaceContext(organizationId, session.user.id)
-  if (!context || !(await isMeetingsEnabled(organizationId))) notFound()
+  if (!context?.meetingsAvailable) notFound()
   return (
     <OrganizationProvider context={context}>
       <SettingsNavigationProvider navigationTarget='_blank'>

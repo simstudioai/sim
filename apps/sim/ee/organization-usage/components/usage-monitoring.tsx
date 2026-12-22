@@ -30,6 +30,7 @@ import { OrganizationActivityOverview } from '@/ee/organization-usage/components
 import { AdoptionPanel } from '@/ee/organization-usage/components/adoption-panel'
 import { DefaultMemberLimitModal } from '@/ee/organization-usage/components/default-member-limit-modal'
 import { GleanImportAdoption } from '@/ee/organization-usage/components/glean-import-adoption'
+import { SearchRequestsPanel } from '@/ee/organization-usage/components/search-requests-panel'
 import { UsageCalendar } from '@/ee/organization-usage/components/usage-calendar'
 import { UsageConsumers } from '@/ee/organization-usage/components/usage-consumers'
 import { UsageCredits } from '@/ee/organization-usage/components/usage-credits'
@@ -121,8 +122,8 @@ export function UsageMonitoring({
   const isWorkspaceDetail =
     isWorkspaceSelected && (workspaceList.isLoading || workspaceName !== undefined)
 
-  /** Overview, Activity and Adoption draw no ranked list of their own; the value is never fetched. */
-  const drawsOwnPanel = isOverview || tab === 'activity' || tab === 'adoption'
+  /** These tabs draw no ranked list of their own; the value is never fetched. */
+  const drawsOwnPanel = isOverview || tab === 'activity' || tab === 'adoption' || tab === 'search'
   const dimension: UsageBreakdownDimension = isWorkspaceDetail
     ? 'workflow'
     : drawsOwnPanel
@@ -404,6 +405,8 @@ export function UsageMonitoring({
             <GleanImportAdoption organizationId={organizationId} />
             <AdoptionPanel organizationId={organizationId} />
           </>
+        ) : tab === 'search' ? (
+          <SearchRequestsPanel organizationId={organizationId} />
         ) : (
           <UsageSection dimension={dimension} unit={dimension === 'byok' ? 'tokens' : 'credits'}>
             <UsageConsumers

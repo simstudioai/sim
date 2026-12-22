@@ -4,9 +4,9 @@ import type {
 } from '@/lib/api/contracts/knowledge'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
 import { matchSnippet } from '@/lib/knowledge/search/snippet'
 import type { SearchResource } from '@/lib/mothership/generated/resources'
-import { connectorDisplayName } from '@/lib/sim-search/connectors'
 import {
   isHttpUrl,
   type SourceTagData,

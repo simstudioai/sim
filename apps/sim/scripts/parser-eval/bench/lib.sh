@@ -1,7 +1,7 @@
 # Shared helpers for build.sh (sourced). BENCH must be set.
 set -u
 MAX_BYTES=$((25*1024*1024))
-UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) sim-kb-parser-bench/1.0 (contact: waleed@sim.ai)'
+UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) sim-kb-parser-bench/1.0 (contact: help@sim.ai)'
 
 # ls_gh owner/repo path -> "download_url<TAB>name<TAB>size" (files only)
 ls_gh(){ gh api "repos/$1/contents/$2" --paginate --jq '.[] | select(.type=="file") | [.download_url, .name, (.size|tostring)] | @tsv' 2>/dev/null; }

@@ -27,11 +27,9 @@ import {
   sql,
 } from 'drizzle-orm'
 import { type CursorKey, searchFilter } from '@/lib/api/list-query'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import {
-  authorizeOrganizationOperation,
-  type OrganizationMembershipContext,
-} from '@/lib/core/application/organization-authorization'
+import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
 import {
   defineOrganizationOperation,
   type OrganizationOperation,
@@ -49,7 +47,7 @@ import {
   capabilityRefusal,
   isOrganizationCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
-import { listDirectoryManagedMemberIds } from '@/ee/scim/lib/managed-membership'
+import { listDirectoryManagedMemberIds } from '@/lib/scim/managed-membership'
 
 /** permission-group-exempt: members are checked below; admins retain access to manage the directory setting. */
 export const readOrganizationRosterOperation = defineOrganizationOperation({
@@ -200,6 +198,7 @@ function readMemberRows(organizationId: string, window: PageWindow) {
       memberId: member.id,
       userId: member.userId,
       role: member.role,
+      seatClass: member.seatClass,
       createdAt: member.createdAt,
       name: user.name,
       email: user.email,
@@ -323,6 +322,7 @@ async function readPendingInvitations(
       id: invitation.id,
       email: invitation.email,
       role: invitation.role,
+      seatClass: invitation.seatClass,
       kind: invitation.kind,
       membershipIntent: invitation.membershipIntent,
       createdAt: invitation.createdAt,
@@ -388,6 +388,7 @@ async function readPendingInvitations(
     id: row.id,
     email: row.email,
     role: row.membershipIntent === 'external' ? 'external' : row.role,
+    seatClass: row.seatClass,
     kind: row.kind,
     membershipIntent: row.membershipIntent,
     createdAt: row.createdAt.toISOString(),
@@ -452,12 +453,12 @@ async function authorizeRosterRead(
   operation: OrganizationOperation,
   input: { organizationId: string }
 ): Promise<OrganizationMembershipContext> {
-  const callerMembership = await authorizeOrganizationOperation(principal, operation, input)
+  const callerMembership = await authorizeOrganizationAttempt(principal, operation, input)
   if (
     !isOrgAdminRole(callerMembership.role) &&
     (await isOrganizationCapabilityWithheld(
       callerMembership.organizationId,
-      callerMembership.userId,
+      callerMembership.grants ? callerMembership.userId : null,
       'organization.member_directory'
     ))
   )
@@ -589,6 +590,7 @@ async function readRoster(
       memberId: person.memberId,
       userId: person.userId,
       role: person.role === 'owner' ? 'owner' : person.role === 'admin' ? 'admin' : 'member',
+      seatClass: person.seatClass,
       createdAt: person.createdAt.toISOString(),
       name: person.name,
       email: person.email,

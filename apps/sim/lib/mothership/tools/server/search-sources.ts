@@ -9,11 +9,13 @@ import { cursorRoute } from '@/lib/api/cursor-binding'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { knowledgeDelegationPolicy } from '@/lib/knowledge/application/authorization'
 import {
-  approveSearchIntegration,
-  listSearchIntegrations,
-} from '@/lib/knowledge/application/search-integrations'
-import { listSearchSources } from '@/lib/knowledge/application/search-sources'
-import { prepareSearchSource } from '@/lib/knowledge/application/sim-search'
+  canConnectPersonally,
+  SEARCH_SOURCE_TYPES,
+} from '@/lib/knowledge/connectors/search-connectors'
+import {
+  searchSetupAccessParam,
+  searchSetupParam,
+} from '@/lib/knowledge/connectors/search-setup-params'
 import {
   COPILOT_APPLICATION_DELEGATION_TTL_MS,
   createTrustedOrganizationCopilotPrincipal,
@@ -22,8 +24,6 @@ import {
 import { authorizeOrganizationChatDelegation } from '@/lib/mothership/chat/organization-chats'
 import type { BaseServerTool } from '@/lib/mothership/tools/server/base-tool'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { canConnectPersonally, SEARCH_SOURCE_TYPES } from '@/lib/sim-search/connectors'
-import { searchSetupAccessParam, searchSetupParam } from '@/lib/sim-search/params'
 
 /** Organization Search controls reuse the product operations and its credential collection UI. */
 export const organizationSearchSourcesServerTool: BaseServerTool<
@@ -54,6 +54,7 @@ export const organizationSearchSourcesServerTool: BaseServerTool<
     const sourcesCursorRoute = cursorRoute(listSearchSourcesContract)
     switch (input.action) {
       case 'list': {
+        const { listSearchSources } = await import('@/ee/sim-search/application/search-sources')
         const { action, ...filters } = input
         return {
           action,
@@ -64,6 +65,7 @@ export const organizationSearchSourcesServerTool: BaseServerTool<
         }
       }
       case 'get': {
+        const { listSearchSources } = await import('@/ee/sim-search/application/search-sources')
         const page = await listSearchSources.execute({
           principal,
           input: { ...owner, connectorId: input.connectorId, cursorRoute: sourcesCursorRoute },
@@ -72,12 +74,17 @@ export const organizationSearchSourcesServerTool: BaseServerTool<
         if (!source) throw new OrchestrationError('not_found', 'Search source not found')
         return { action: input.action, source }
       }
-      case 'providers':
+      case 'providers': {
+        const { listSearchIntegrations } =
+          await import('@/ee/sim-search/application/search-integrations')
         return {
           action: input.action,
           providers: await listSearchIntegrations.execute({ principal, input: owner }),
         }
-      case 'approve':
+      }
+      case 'approve': {
+        const { approveSearchIntegration } =
+          await import('@/ee/sim-search/application/search-integrations')
         return {
           action: input.action,
           ...(await approveSearchIntegration.execute({
@@ -85,7 +92,9 @@ export const organizationSearchSourcesServerTool: BaseServerTool<
             input: { ...owner, connectorType: input.connectorType, approved: input.approved },
           })),
         }
+      }
       case 'setup': {
+        const { prepareSearchSource } = await import('@/ee/sim-search/application/sim-search')
         await prepareSearchSource.authorize({
           principal,
           input: { ...owner, connectorType: input.connectorType, accessMode: input.accessMode },

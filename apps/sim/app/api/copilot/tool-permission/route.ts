@@ -24,6 +24,7 @@ import {
   addAutoAllowedTool,
   addChatAutoAllowedTool,
 } from '@/lib/mothership/persistence/tool-permission/auto-allow'
+import { recordToolPermissionDecisionAudit } from '@/lib/mothership/persistence/tool-permission/decision-audit'
 import {
   authenticateCopilotRequestSessionOnly,
   createInternalServerErrorResponse,
@@ -113,29 +114,39 @@ async function applyDecision(
 
   // Best-effort: failing to remember the preference must not block the tool the
   // user just allowed. Worst case they get prompted again next time.
+  /** Whether later calls of the tool will run unasked. */
+  let remembered = false
   if (!mayRemember) {
     logger.info('Not persisting an always-allow decision withheld by permission group', {
       toolCallId,
       toolName: claimed.toolName,
     })
   } else if (decision === TOOL_PERMISSION_DECISION.always_allow) {
-    await addAutoAllowedTool(userId, toolApprovalKey(claimed.toolName)).catch((err) => {
+    try {
+      await addAutoAllowedTool(userId, toolApprovalKey(claimed.toolName))
+      remembered = true
+    } catch (err) {
       logger.error('Failed to persist always-allow preference', {
         toolCallId,
         toolName: claimed.toolName,
         error: getErrorMessage(err),
       })
-    })
+    }
   } else if (decision === TOOL_PERMISSION_DECISION.allow_chat && run.chatId) {
-    await addChatAutoAllowedTool(run.chatId, toolApprovalKey(claimed.toolName)).catch((err) => {
+    try {
+      await addChatAutoAllowedTool(run.chatId, toolApprovalKey(claimed.toolName))
+      remembered = true
+    } catch (err) {
       logger.error('Failed to persist chat-scoped allow preference', {
         toolCallId,
         chatId: run.chatId,
         toolName: claimed.toolName,
         error: getErrorMessage(err),
       })
-    })
+    }
   }
+
+  recordToolPermissionDecisionAudit({ run, call: claimed, decision, remembered })
 
   publishToolPermissionDecision({
     toolCallId,

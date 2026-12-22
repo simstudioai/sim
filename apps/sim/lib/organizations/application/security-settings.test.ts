@@ -22,6 +22,7 @@ const hoisted = vi.hoisted(() => ({
   dns: vi.fn(),
   invalidateSso: vi.fn(),
 }))
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock(

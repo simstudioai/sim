@@ -11,17 +11,19 @@ import {
   isForeignMutation,
   isForeignSessionMutation,
 } from '@/lib/core/security/csrf'
-import { getBrowserExtensionOrigins } from '@/lib/core/security/extension'
+import { getBrowserExtensionOrigins, getNewTabOrigins } from '@/lib/core/security/extension'
 import {
   DECLARED_BODY_LENGTH_HEADER,
   PROXY_CLIENT_MAX_BODY_BYTES,
 } from '@/lib/core/utils/proxied-body'
 import { isAuthSurfacePath } from '@/lib/navigation/auth-surfaces'
+import { SIM_NEW_TAB_PATH } from '@/lib/navigation/browser-extension'
 import {
   APP_ENTRY_PATH,
   isAppSurfacePath,
   isNoindexPath,
   isTokenLinkPath,
+  ZOOM_MARKETPLACE_PATH,
 } from '@/lib/navigation/paths'
 import { isOAuthAuthorizationCallback, resolveAuthRedirect } from '@/app/(auth)/auth-redirect'
 import { getEnv } from './lib/core/config/env'
@@ -448,9 +450,12 @@ export function proxy(request: NextRequest) {
       callbackUrl: url.searchParams.get('callbackUrl'),
       inviteFlow: url.searchParams.get('invite_flow'),
     })
-    const isOAuthSignIn =
-      isOAuthAuthorizationCallback(rawCallbackUrl, url.origin) && !isAuthDisabled
-    if (hasActiveSession && !isOAuthSignIn) {
+    /** The Zoom install page already checked the session. A stale cookie must not lose its callback. */
+    const allowReauthentication =
+      !isAuthDisabled &&
+      (rawCallbackUrl === ZOOM_MARKETPLACE_PATH ||
+        isOAuthAuthorizationCallback(rawCallbackUrl, url.origin))
+    if (hasActiveSession && !allowReauthentication) {
       return applyPathPolicies(request, NextResponse.redirect(new URL(APP_ENTRY_PATH, request.url)))
     }
     const response = NextResponse.next()
@@ -471,7 +476,9 @@ export function proxy(request: NextRequest) {
     const response = NextResponse.next()
     response.headers.set(
       'Content-Security-Policy',
-      generateRuntimeCSP(getBrowserExtensionOrigins())
+      generateRuntimeCSP(
+        url.pathname === SIM_NEW_TAB_PATH ? getNewTabOrigins() : getBrowserExtensionOrigins()
+      )
     )
     response.headers.set('X-Content-Type-Options', 'nosniff')
     response.headers.set('Cache-Control', 'private, no-store')
@@ -569,6 +576,6 @@ export const config = {
     // snapshots or a workspace's source (each route caps its own body).
     '/api/((?!desktop/tool/(?:import|file)$|internal/file-doc/persist$|internal/(?:project-file-doc|meeting-doc)/[^/]+/[^/]+/persist$|v2/workspaces/[^/]+/source(?:/plan)?$).*)',
     // Static public assets; Next's image optimizer fetches them without a User-Agent.
-    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|apple-touch-icon.png|logo/|landing/|static/|favicon/|robots.txt).*)',
+    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|apple-touch-icon.png|logo/|static/|favicon/|robots.txt).*)',
   ],
 }

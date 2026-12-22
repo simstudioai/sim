@@ -10,15 +10,16 @@ import { generateId, generateShortId } from '@sim/utils/id'
 import { escapeRegExp } from '@sim/utils/string'
 import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
+import { getAccessRequestTargetKey } from '@/lib/access-requests/targets'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
-import { getAccessRequestTargetKey } from '@/ee/access-requests/lib/targets'
+import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
 
 /**
  * Proves that a page offers a member only what their permission group allows, in a real browser
  * against a running local app (with `NEXT_PUBLIC_FORCE_HOSTED=true`, since BYOK is hosted only)
- * and a disposable local PostgreSQL database. Two members share one workspace: one governed by a
- * restrictive group, one by none. Every check runs for both, so a control missing for everyone
- * cannot pass as hidden.
+ * and a disposable local PostgreSQL database. Two members each get a workspace of their own with a
+ * knowledge base: one workspace governed by a restrictive group, one by none. Every check runs for
+ * both, so a control missing for everyone cannot pass as hidden.
  */
 const logger = createLogger('PermissionAwareUiE2E')
 const expect = browserExpect.configure({ timeout: 60_000 })
@@ -42,8 +43,7 @@ assert(
 
 const sql = postgres(databaseUrl.toString(), { max: 2 })
 const organizationId = generateId()
-const workspaceId = generateId()
-const knowledgeBaseId = generateId()
+const workspaceIds: string[] = []
 const userIds: string[] = []
 const checks: { name: string; status: 'passed' | 'failed'; durationMs: number; error?: string }[] =
   []
@@ -62,9 +62,14 @@ const RESTRICTIONS = {
 interface Viewer {
   cookie: string
   apiKey: string
+  workspaceId: string
+  knowledgeBaseId: string
 }
 
-async function seedMember(name: string, role: 'owner' | 'member'): Promise<Viewer> {
+async function seedMember(
+  name: string,
+  role: 'owner' | 'member'
+): Promise<{ userId: string; cookie: string; apiKey: string }> {
   const userId = generateId()
   const token = generateShortId(40)
   const apiKey = `sk-sim-fixture-${generateId()}`
@@ -82,9 +87,31 @@ async function seedMember(name: string, role: 'owner' | 'member'): Promise<Viewe
   })
   userIds.push(userId)
   return {
+    userId,
     cookie: encodeURIComponent(`${token}.${await makeSignature(token, authSecret)}`),
     apiKey,
   }
+}
+
+/** A workspace of the organization where only `adminId` has access, with one knowledge base. */
+async function seedWorkspace(ownerId: string, adminId: string, permissionGroupId?: string) {
+  const workspaceId = generateId()
+  const knowledgeBaseId = generateId()
+  workspaceIds.push(workspaceId)
+  await sql.begin(async (tx) => {
+    await tx`insert into project (id, name, owner_id, organization_id)
+      values (${workspaceId}, 'Fixture', ${ownerId}, ${organizationId})`
+    await tx`insert into workspace (id, project_id, name, owner_id, billed_account_user_id, organization_id, workspace_mode)
+      values (${workspaceId}, ${workspaceId}, 'Fixture', ${ownerId}, ${ownerId}, ${organizationId}, 'organization')`
+    await tx`insert into permissions (id, user_id, entity_type, entity_id, permission_type)
+      values (${generateId()}, ${adminId}, 'workspace', ${workspaceId}, 'admin')`
+    await tx`insert into knowledge_base (id, user_id, workspace_id, name)
+      values (${knowledgeBaseId}, ${ownerId}, ${workspaceId}, 'Handbook')`
+    if (permissionGroupId)
+      await tx`insert into permission_group_workspace (id, permission_group_id, workspace_id, organization_id)
+        values (${generateId()}, ${permissionGroupId}, ${workspaceId}, ${organizationId})`
+  })
+  return { workspaceId, knowledgeBaseId }
 }
 
 async function seed() {
@@ -94,27 +121,18 @@ async function seed() {
     values (${generateId()}, 'enterprise', ${organizationId}, 'active', 5,
       ${sql.json({ plan: 'enterprise', referenceId: organizationId, seats: 5, monthlyPrice: 100 })},
       now(), now() + interval '1 month')`
-  const open = await seedMember('Open Member', 'owner')
-  const restricted = await seedMember('Restricted Member', 'member')
-  const [ownerId, restrictedId] = userIds
-  await sql.begin(async (tx) => {
-    await tx`insert into project (id, name, owner_id, organization_id)
-      values (${workspaceId}, 'Fixture', ${ownerId}, ${organizationId})`
-    await tx`insert into workspace (id, project_id, name, owner_id, billed_account_user_id, organization_id, workspace_mode)
-      values (${workspaceId}, ${workspaceId}, 'Fixture', ${ownerId}, ${ownerId}, ${organizationId}, 'organization')`
-    for (const userId of userIds) {
-      await tx`insert into permissions (id, user_id, entity_type, entity_id, permission_type)
-        values (${generateId()}, ${userId}, 'workspace', ${workspaceId}, 'admin')`
-    }
-    await tx`insert into knowledge_base (id, user_id, workspace_id, name)
-      values (${knowledgeBaseId}, ${ownerId}, ${workspaceId}, 'Handbook')`
-    await tx`insert into permission_group (id, organization_id, name, config, created_by)
-      values (${organizationId}, ${organizationId}, 'Connectors only', ${JSON.stringify(RESTRICTIONS)}::text::jsonb, ${ownerId})`
-    await tx`insert into permission_group_workspace (id, permission_group_id, workspace_id, organization_id)
-      values (${generateId()}, ${organizationId}, ${workspaceId}, ${organizationId})`
-    await tx`insert into permission_group_member (id, permission_group_id, user_id, organization_id)
-      values (${generateId()}, ${organizationId}, ${restrictedId}, ${organizationId})`
-  })
+  const { userId: ownerId, ...openSession } = await seedMember('Open Member', 'owner')
+  const { userId: restrictedId, ...restrictedSession } = await seedMember(
+    'Restricted Member',
+    'member'
+  )
+  await sql`insert into permission_group (id, organization_id, name, config, created_by)
+    values (${organizationId}, ${organizationId}, 'Connectors only', ${JSON.stringify(RESTRICTIONS)}::text::jsonb, ${ownerId})`
+  const open: Viewer = { ...openSession, ...(await seedWorkspace(ownerId, ownerId)) }
+  const restricted: Viewer = {
+    ...restrictedSession,
+    ...(await seedWorkspace(ownerId, restrictedId, organizationId)),
+  }
   return { open, restricted }
 }
 
@@ -131,7 +149,7 @@ async function check(name: string, run: () => Promise<void>) {
   }
 }
 
-async function visit(page: Page, path: string) {
+async function visit(page: Page, workspaceId: string, path: string) {
   await page.goto(new URL(`/workspace/${workspaceId}${path}`, baseUrl).href, {
     waitUntil: 'domcontentloaded',
     timeout: 240_000,
@@ -147,7 +165,9 @@ async function run() {
   if (screenshotDir) await mkdir(screenshotDir, { recursive: true })
   const browser = await chromium.launch()
   try {
-    for (const [viewer, { cookie, apiKey }] of Object.entries(viewers)) {
+    for (const [viewer, { cookie, apiKey, workspaceId, knowledgeBaseId }] of Object.entries(
+      viewers
+    )) {
       const offered = viewer === 'open' ? 1 : 0
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
       await context.addCookies([
@@ -164,7 +184,7 @@ async function run() {
       )
 
       await check(`${viewer}: knowledge base uploads`, async () => {
-        await visit(page, `/knowledge/${knowledgeBaseId}`)
+        await visit(page, workspaceId, `/knowledge/${knowledgeBaseId}`)
         await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
         await expect(page.getByRole('button', { name: 'New connector' })).toBeVisible()
         await expect(page.getByRole('button', { name: 'New documents' })).toHaveCount(offered * 2)
@@ -202,14 +222,14 @@ async function run() {
       })
 
       await check(`${viewer}: a link to one connector`, async () => {
-        await visit(page, `/knowledge/${knowledgeBaseId}?addConnector=discord`)
+        await visit(page, workspaceId, `/knowledge/${knowledgeBaseId}?addConnector=discord`)
         const dialog = page.getByRole('dialog')
         await expect(dialog).toBeVisible()
         await expect(dialog.getByPlaceholder('Search sources...')).toHaveCount(1 - offered)
       })
 
       await check(`${viewer}: upload field when creating a base`, async () => {
-        await visit(page, '/knowledge')
+        await visit(page, workspaceId, '/knowledge')
         await expect(page.getByText('Handbook')).toBeVisible({ timeout: 180_000 })
         await page.getByRole('button', { name: 'New base' }).first().click()
         const dialog = page.getByRole('dialog')
@@ -218,7 +238,7 @@ async function run() {
       })
 
       await check(`${viewer}: model providers on BYOK`, async () => {
-        await visit(page, '/settings/byok')
+        await visit(page, workspaceId, '/settings/byok')
         /** Provider icons carry an SVG title with the same text as the row. */
         const provider = (name: string) =>
           page
@@ -262,7 +282,7 @@ async function run() {
       }
 
       await check(`${viewer}: table creation`, async () => {
-        await visit(page, '/tables')
+        await visit(page, workspaceId, '/tables')
         await expect(page.getByText('No tables yet')).toBeVisible({ timeout: 180_000 })
         await expect(page.getByRole('button', { name: 'New folder' })).toBeVisible()
         await expect(page.getByRole('button', { name: 'New table' })).toHaveCount(offered * 2)
@@ -270,7 +290,7 @@ async function run() {
       })
 
       await check(`${viewer}: log export and cost`, async () => {
-        await visit(page, '/logs')
+        await visit(page, workspaceId, '/logs')
         await expect(page.getByRole('button', { name: 'Dashboard' })).toBeVisible({
           timeout: 180_000,
         })
@@ -279,10 +299,12 @@ async function run() {
       })
 
       await check(`${viewer}: adding workspace files to a base`, async () => {
-        const response = await context.request.post(
+        const response = await requestOnOwnConnection(
+          context.request,
           new URL(`/api/v2/knowledge/${knowledgeBaseId}/documents/from-workspace-files`, baseUrl)
             .href,
           {
+            method: 'POST',
             headers: { 'X-API-Key': apiKey },
             data: { workspaceId, fileReferences: ['files/missing.pdf'] },
           }
@@ -311,7 +333,7 @@ async function run() {
               (response) => response.url().includes('targetKind=knowledge_connector'),
               { timeout: 240_000 }
             ),
-            visit(page, `/knowledge/${knowledgeBaseId}`),
+            visit(page, workspaceId, `/knowledge/${knowledgeBaseId}`),
           ])
           await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
           return discovered.json()
@@ -351,7 +373,7 @@ async function run() {
           const discovery = '**/api/access-requests/discovery?*targetKind=knowledge_connector*'
           await page.goto('about:blank')
           await page.route(discovery, (route) => route.abort())
-          await visit(page, `/knowledge/${knowledgeBaseId}`)
+          await visit(page, workspaceId, `/knowledge/${knowledgeBaseId}`)
           await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
           await newConnector.click()
           const retry = picker.getByRole('button', { name: 'Try again' })
@@ -408,8 +430,10 @@ async function run() {
 async function cleanup() {
   await sql`delete from subscription where reference_id = ${organizationId}`
   await sql`delete from permission_group where organization_id = ${organizationId}`
-  await sql`delete from workspace where id = ${workspaceId}`
-  await sql`delete from project where id = ${workspaceId}`
+  if (workspaceIds.length) {
+    await sql`delete from workspace where id in ${sql(workspaceIds)}`
+    await sql`delete from project where id in ${sql(workspaceIds)}`
+  }
   await sql`delete from organization where id = ${organizationId}`
   if (userIds.length) await sql`delete from "user" where id in ${sql(userIds)}`
 }

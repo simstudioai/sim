@@ -177,6 +177,11 @@ export async function createPutProviderTransfer(params: {
   localOrigin?: string
   expiresAt: Date
   metadata: Record<string, string>
+  /**
+   * Has GCS refuse any other size than `fileSize` (S3 already signs the length). For a client that
+   * is not a browser, since the header it adds must pass the bucket's CORS.
+   */
+  bindsSize?: boolean
 }): Promise<{
   method: 'put'
   url: string
@@ -237,7 +242,8 @@ export async function createPutProviderTransfer(params: {
     params.contentType,
     metadata,
     createGcsConfig(config),
-    expiresIn
+    expiresIn,
+    params.bindsSize ? params.fileSize : undefined
   )
   return {
     method: 'put',

@@ -12,6 +12,7 @@ import {
   executeJupyterUpload,
 } from '@/lib/internal/jupyter/operations'
 import { UnsafeJupyterPathError } from '@/lib/internal/jupyter/protocol'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { parseInternalToolInput } from '@/lib/internal/tool-operations/parse-input'
 import type {
   InternalToolOperationHandler,
@@ -110,6 +111,7 @@ export const executeJupyterTool: InternalToolOperationHandler<
       const response = await executeJupyterUpload(parsed.data, {
         userId: context.userId,
         workspaceId: context.workspaceId,
+        fileReader: createToolFileReader(context),
         requestId,
         signal,
       })

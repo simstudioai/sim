@@ -1,6 +1,8 @@
 'use client'
 
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ACCESS_REQUEST_LIST_PAGE_SIZE } from '@/lib/access-requests/constants'
+import type { AccessRequestApplyOutcome } from '@/lib/access-requests/schemas'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type AccessRequestRecord,
@@ -24,8 +26,6 @@ import type {
   WorkspaceUsageGate,
 } from '@/lib/api/contracts/workspaces'
 import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
-import { ACCESS_REQUEST_LIST_PAGE_SIZE } from '@/ee/access-requests/lib/constants'
-import type { AccessRequestApplyOutcome } from '@/ee/access-requests/lib/schemas'
 import { accessGrantKeys, hasKeyPrefix } from '@/hooks/queries/utils/access-grant-keys'
 import {
   ACCESS_REQUESTS_STALE_TIME,

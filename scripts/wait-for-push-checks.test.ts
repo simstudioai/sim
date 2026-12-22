@@ -11,6 +11,7 @@ function validation(overrides: Record<string, unknown> = {}) {
   return {
     id: 101,
     workflow_id: 11,
+    check_suite_id: 77,
     path: '.github/workflows/validation.yml',
     event: 'push',
     head_sha: sha,
@@ -34,11 +35,29 @@ function queueRun(overrides: Record<string, unknown> = {}) {
   })
 }
 
+/** The run's checks named `checks / ci`: none when validation skipped its checks. */
+function ciChecks(...conclusions: (string | null)[]) {
+  return {
+    total_count: conclusions.length,
+    check_runs: conclusions.map((conclusion) => ({
+      name: 'checks / ci',
+      conclusion,
+      app: { slug: 'github-actions' },
+    })),
+  }
+}
+
 interface GateOptions {
   ref?: string
   pushBefore?: string
   queue?: unknown
   queueStatus?: number
+  /** Queue listing from the second poll on, for a run the first look missed. */
+  laterQueue?: unknown
+  checks?: unknown
+  checksStatus?: number
+  /** The status from the second poll on, for a request that recovers. */
+  laterChecksStatus?: number
   listings?: unknown[]
   terminal?: unknown
   listStatus?: number
@@ -63,7 +82,8 @@ function runGate(options: GateOptions = {}) {
          fi
          if [ "$1" = api ] && printf '%s\\n' "$@" | grep -qx 'event=merge_group'; then
            if [ "$QUEUE_STATUS" -ne 0 ]; then return "$QUEUE_STATUS"; fi
-           printf '%s\\n' "$QUEUE_LIST"
+           if [ "$poll" -eq 0 ]; then printf '%s\\n' "$QUEUE_LIST";
+           else printf '%s\\n' "$LATER_QUEUE_LIST"; fi
            return 0
          fi
          case "$2" in
@@ -76,6 +96,11 @@ function runGate(options: GateOptions = {}) {
            repos/example/project/actions/runs/101)
              if [ "$TERMINAL_STATUS" -ne 0 ]; then return "$TERMINAL_STATUS"; fi
              printf '%s\\n' "$TERMINAL_RESPONSE"
+             ;;
+           repos/example/project/check-suites/77/check-runs*)
+             if [ "$poll" -gt 0 ]; then CHECKS_STATUS=$LATER_CHECKS_STATUS; fi
+             if [ "$CHECKS_STATUS" -ne 0 ]; then return "$CHECKS_STATUS"; fi
+             printf '%s\\n' "$CHECKS_RESPONSE"
              ;;
            *) return 97 ;;
          esac
@@ -101,6 +126,12 @@ function runGate(options: GateOptions = {}) {
           typeof options.queue === 'string'
             ? options.queue
             : JSON.stringify(options.queue ?? { total_count: 0, workflow_runs: [] }),
+        LATER_QUEUE_LIST: JSON.stringify(
+          options.laterQueue ?? options.queue ?? { total_count: 0, workflow_runs: [] }
+        ),
+        CHECKS_RESPONSE: JSON.stringify(options.checks ?? ciChecks('success')),
+        CHECKS_STATUS: String(options.checksStatus ?? 0),
+        LATER_CHECKS_STATUS: String(options.laterChecksStatus ?? options.checksStatus ?? 0),
         QUEUE_STATUS: String(options.queueStatus ?? 0),
         FIRST_LIST: fixtures[0],
         NEXT_LIST: fixtures[1] ?? fixtures[0],
@@ -249,6 +280,65 @@ describe('independent push-validation admission', () => {
     expect(result.status).not.toBe(0)
     expect(result.stdout).not.toContain('passed for')
   })
+
+  it('never admits a successful validation that skipped its checks', () => {
+    const result = runGate({ checks: ciChecks() })
+    expect(result.status).not.toBe(0)
+    expect(result.stdout).not.toContain('passed for')
+    expect(result.stderr).toMatch(/skipped its checks .* Re-run this job/)
+  })
+
+  it('admits a skipped validation once the merge-queue run it relied on is listed', () => {
+    const result = runGate({
+      checks: ciChecks(),
+      laterQueue: { total_count: 1, workflow_runs: [queueRun()] },
+    })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain(`Merge queue run 201 passed for ${sha}.`)
+    expect(result.stdout).not.toContain('Push validation 101 passed')
+  })
+
+  it('keeps denying a skipped validation when the late merge-queue run belongs to a group', () => {
+    const run = queueRun({ head_branch: `gh-readonly-queue/staging/pr-7-${'d'.repeat(40)}` })
+    const result = runGate({
+      checks: ciChecks(),
+      laterQueue: { total_count: 1, workflow_runs: [run] },
+    })
+    expect(result.status).not.toBe(0)
+  })
+
+  it.each([
+    ['failed checks', ciChecks('failure')],
+    ['unfinished checks', ciChecks(null)],
+    ['two checks of that name', ciChecks('success', 'success')],
+    ['a truncated listing', { ...ciChecks('success'), total_count: 2 }],
+    ['a malformed listing', { total_count: 0, check_runs: null }],
+    [
+      'a check another app reported',
+      {
+        total_count: 1,
+        check_runs: [{ name: 'checks / ci', conclusion: 'success', app: { slug: 'other' } }],
+      },
+    ],
+  ])('denies a successful validation with %s', (_name, checks) => {
+    const result = runGate({ checks })
+    expect(result.status).not.toBe(0)
+    expect(result.stdout).not.toContain('passed for')
+  })
+
+  it('admits a passed validation when reading its checks fails once', () => {
+    const result = runGate({ checksStatus: 1, laterChecksStatus: 0 })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain(`Push validation 101 passed for ${sha}.`)
+  })
+
+  it('denies admission when the checks can never be read', () => {
+    const result = runGate({ checksStatus: 45 })
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('Could not read whether push validation 101 ran its checks')
+    expect(result.stdout).not.toContain('passed for')
+  })
+
   it("admits the exact commit's passed staging merge-queue run without waiting for validation", () => {
     const none = { total_count: 0, workflow_runs: [] }
     const result = runGate({

@@ -1,4 +1,7 @@
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import {
+  requirePrincipalSubjectUserId,
+  resolvePrincipalAuditAttribution,
+} from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { mapSettledWithConcurrency } from '@sim/utils/concurrency'
 import {
@@ -12,6 +15,7 @@ import { requireOrganizationMembership } from '@/lib/core/application/organizati
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { isUnavailableFailure, OrchestrationError } from '@/lib/core/orchestration/types'
 import { type CredentialAuditRequest, recordCredentialAccess } from '@/lib/oauth/token-resolution'
+import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import {
   SELECTOR_DELEGATION_AUDIENCE,
   selectorOperations,
@@ -42,7 +46,6 @@ import type {
   SelectorExecutionResult,
   SelectorRequest,
 } from '@/lib/selectors/types'
-import { IntegrationNotAllowedError } from '@/ee/access-control/utils/permission-check'
 
 const logger = createLogger('ExecuteSelector')
 
@@ -211,7 +214,9 @@ async function executeAuthorizedSelector(args: {
     })
 
     const credentialAccess = credential?.access
-    const credentialResourceId = credentialAccess?.resolvedCredentialId
+    const credentialResourceId = credential?.organization
+      ? credential.suppliedId
+      : (credentialAccess?.workspaceCredentialId ?? credentialAccess?.resolvedCredentialId)
     let credentialUseRecorded = false
     const recordCredentialUse =
       attachment.auditCredentialUse && credentialResourceId
@@ -220,11 +225,14 @@ async function executeAuthorizedSelector(args: {
             credentialUseRecorded = true
             recordCredentialAccess({
               actorId: requirePrincipalSubjectUserId(args.principal),
+              attribution: resolvePrincipalAuditAttribution(args.principal),
               workspaceId: args.context.workspaceId ?? null,
+              organizationId,
               resourceId: credentialResourceId,
               providerId: credential?.providerId ?? providerId,
               credentialType:
-                credentialAccess?.credentialType === 'service_account'
+                (credential?.credentialType ?? credentialAccess?.credentialType) ===
+                'service_account'
                   ? 'service_account'
                   : 'oauth',
               auditRequest: args.input.auditRequest,

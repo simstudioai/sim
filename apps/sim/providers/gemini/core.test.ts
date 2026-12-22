@@ -2,7 +2,6 @@ import {
   ApiError,
   type GenerateContentParameters,
   type GenerateContentResponse,
-  GoogleGenAI,
 } from '@google/genai'
 import {
   providersConversationHistoryMock,
@@ -394,35 +393,60 @@ describe('Gemini block cost with implicit prompt caching', () => {
 })
 
 describe('Gemini request with no user content', () => {
-  function runAgainstSdk(request: Partial<ProviderRequest>) {
-    return executeGeminiRequest({
-      ai: new GoogleGenAI({ apiKey: 'test-key' }),
-      model: 'gemini-2.5-flash',
-      providerType: 'google',
-      request: { model: 'gemini-2.5-flash', apiKey: 'test-key', ...request },
-    }).catch((caught: unknown) => caught)
-  }
-
   it.each([
-    ['only a system prompt', { systemPrompt: 'You are terse.', messages: [] }],
+    ['the system prompt field', { systemPrompt: 'Write a haiku.', messages: [] }],
     [
-      'messages that all resolved to empty',
+      'a system message beside an empty user message',
       {
         messages: [
-          { role: 'system' as const, content: '' },
+          { role: 'system' as const, content: 'Write a haiku.' },
           { role: 'user' as const, content: '' },
         ],
       },
     ],
-  ])(
-    'refuses %s as a nonretryable author failure instead of the SDK opaque error',
-    async (_label, request) => {
-      const error = await runAgainstSdk(request)
+  ])('sends a prompt that is only %s as the user message', async (_label, request) => {
+    const generateContent = vi.fn().mockResolvedValue(textTurn())
 
-      expect(error).toMatchObject({ name: 'EmptyProviderInputError' })
-      expect((error as Error).message).toContain('no user message')
-      expect(isNonRetryableExecutionError(error)).toBe(true)
-      expect(classifyFailure(error)).toBe('user')
-    }
-  )
+    await expect(run('vertex/gemini-2.5-flash', generateContent, request)).resolves.toMatchObject({
+      content: 'answer',
+    })
+
+    const sent = generateContent.mock.calls[0][0] as GenerateContentParameters
+    expect(sent.contents).toEqual([{ role: 'user', parts: [{ text: 'Write a haiku.' }] }])
+    expect(sent.config?.systemInstruction).toBeUndefined()
+  })
+
+  it('leaves a request that has a user message as it was', async () => {
+    const generateContent = vi.fn().mockResolvedValue(textTurn())
+
+    await run('vertex/gemini-2.5-flash', generateContent, {
+      messages: [
+        { role: 'system', content: 'Write a haiku.' },
+        { role: 'user', content: 'About spring.' },
+      ],
+    })
+
+    const sent = generateContent.mock.calls[0][0] as GenerateContentParameters
+    expect(sent.contents).toEqual([{ role: 'user', parts: [{ text: 'About spring.' }] }])
+    expect(sent.config?.systemInstruction).toEqual({ parts: [{ text: 'Write a haiku.' }] })
+  })
+
+  it.each([
+    ['messages that all resolved to empty', ''],
+    ['nothing but the date an Agent adds', 'Current date: 2026-12-18.'],
+  ])('refuses %s as a nonretryable author failure', async (_label, systemContent) => {
+    const generateContent = vi.fn().mockResolvedValue(textTurn())
+
+    const error = await run('vertex/gemini-2.5-flash', generateContent, {
+      messages: [
+        { role: 'system', content: systemContent },
+        { role: 'user', content: '' },
+      ],
+    }).catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ name: 'EmptyProviderInputError' })
+    expect(isNonRetryableExecutionError(error)).toBe(true)
+    expect(classifyFailure(error)).toBe('user')
+    expect(generateContent).not.toHaveBeenCalled()
+  })
 })

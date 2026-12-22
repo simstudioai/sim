@@ -1,6 +1,10 @@
+import { UNATTRIBUTED_TURN_ACTOR_NAME } from '@sim/auth/principal'
 import { apiKey, user } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
-import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import {
+  createDelegatedPrincipal,
+  createSessionPrincipal,
+} from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { posthogServerMock, posthogServerMockFns } from '@sim/testing/mocks/posthog-server.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -67,6 +71,26 @@ describe('personal API-key settings lifecycle', () => {
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({ actorId: 'actor', resourceId: 'key', resourceName: 'Personal' })
     )
+  })
+  it.each([
+    [
+      'the person whose Chat turn revoked it',
+      true,
+      { actorId: 'actor', actorName: 'Actor', actorEmail: 'actor@example.com' },
+    ],
+    [
+      'no one for a stand-in turn',
+      false,
+      { actorId: null, actorName: UNATTRIBUTED_TURN_ACTOR_NAME, actorEmail: undefined },
+    ],
+  ])('names %s', async (_label, userIsActing, named) => {
+    queueTableRows(user, [{ name: 'Actor', email: 'actor@example.com' }])
+    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'key', name: 'Personal' }])
+    await revokePersonalApiKey.execute({
+      principal: createDelegatedPrincipal({ subjectUserId: 'actor', userIsActing }),
+      input: { keyId: 'key' },
+    })
+    expect(mocks.audit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(named))
   })
   it('conceals absent and foreign keys without audit or analytics', async () => {
     dbChainMockFns.returning.mockResolvedValueOnce([])

@@ -1,11 +1,12 @@
 {
   "name": "@sim/extension",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
   "scripts": {
     "build": "bun scripts/build.ts",
+    "build:new-tab": "bun scripts/build-new-tab.ts",
     "type-check": "bun check",
     "test:e2e": "bun scripts/test-e2e.ts"
   },

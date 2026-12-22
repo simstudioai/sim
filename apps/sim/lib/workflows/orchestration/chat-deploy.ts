@@ -1,5 +1,4 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
-import type { PrincipalActor } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { chat } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -9,6 +8,7 @@ import { chatDeploymentPasswordSchema } from '@/lib/api/contracts/chats'
 import { buildChatDeploymentUrl } from '@/lib/chat-deployments/urls'
 import type { OrchestrationErrorCode } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
+import type { DeploymentAuditActor } from '@/lib/workflows/deployment-outbox'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
 import {
   getWorkflowDeploymentSummary,
@@ -37,7 +37,7 @@ export interface ChatDeployPayload {
   /** Stable identity for the underlying workflow deployment operation. */
   idempotencyKey?: string
   actorId?: string
-  actor?: PrincipalActor
+  auditActor: DeploymentAuditActor
   requestId?: string
   captureDeploymentAnalytics?: false
   projectLegacyAudit?: boolean
@@ -199,7 +199,7 @@ export async function performChatDeploy(
       workflowId,
       userId,
       actorId: params.actorId,
-      actor: params.actor,
+      auditActor: params.auditActor,
       requestId: params.requestId,
       idempotencyKey: params.idempotencyKey,
       captureAnalytics: params.captureDeploymentAnalytics,

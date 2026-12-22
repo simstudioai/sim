@@ -15,6 +15,8 @@ import {
 import { generateId, generateShortId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
+import type { AccessRequestActor } from '@/lib/access-requests/application/principal'
+import { closeSatisfiedMembershipRequestTx } from '@/lib/access-requests/filing'
 import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import {
@@ -37,6 +39,8 @@ import {
 import { revokeInvitationWorkspaceGrantTx } from '@/lib/invitations/grant-revocation'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
+import { assertSeatClassAllowsWorkspaces } from '@/lib/organizations/members/seat-class'
+import { assertWorkspaceAccessNotScimManaged } from '@/lib/scim/managed-membership'
 import {
   assertAnotherExplicitWorkspaceAdmin,
   findInheritedRoleViolation,
@@ -45,9 +49,6 @@ import {
 } from '@/lib/workspaces/permissions/management-store'
 import type { WorkspaceMemberRow } from '@/lib/workspaces/public-queries'
 import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
-import type { AccessRequestActor } from '@/ee/access-requests/lib/application/principal'
-import { closeSatisfiedMembershipRequestTx } from '@/ee/access-requests/lib/filing'
-import { assertWorkspaceAccessNotScimManaged } from '@/ee/scim/lib/managed-membership'
 
 /** Proof that {@link acquireWorkspaceMembershipLocks} ran in this transaction. */
 export interface WorkspaceMembershipLocks {
@@ -249,6 +250,7 @@ export async function setWorkspaceMembershipTx(
   if (!targetMember || !target) {
     throw new OrchestrationError('not_found', 'User is not a member of this organization')
   }
+  assertSeatClassAllowsWorkspaces(targetMember.seatClass)
   /**
    * May take the permission-group lock ahead of the target's `permissions` row below. Safe: any
    * other writer of that row is already serialized with this one, by the workspace row locked

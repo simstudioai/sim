@@ -37,11 +37,12 @@ import { useBrowserSessionStore } from '@/stores/browser-session/store'
  * Sim's real browser panel (toolbar, omnibox, find bar, downloads, page issues) under the tab
  * strip as the resource panel builds it for browser tabs, beside a chat column with the agent's
  * wait card and a composer that receives Ask about this page. The desktop's visual-review
- * captures drive it; the full resource strip is not used because its resource lookups pull
- * server-only modules into a browser bundle.
+ * captures and second-window spec drive it; the full resource strip is not used because its
+ * resource lookups pull server-only modules into a browser bundle.
  */
 
-const SCOPE = 'browser-visual-review'
+/** A `?scope=` query opens another chat's browser, as a second app window does. */
+const SCOPE = new URLSearchParams(location.search).get('scope') ?? 'browser-visual-review'
 
 const router: AppRouterInstance = {
   back: () => undefined,

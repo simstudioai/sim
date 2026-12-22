@@ -2,13 +2,25 @@ import {
   isUserCredentialPrincipal,
   type Principal,
   requirePrincipalSubjectUserId,
-  toPrincipalActor,
+  resolvePrincipalAuditAttribution,
 } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { user } from '@sim/db/schema'
+import { type MemberSeatClass, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { normalizeEmail } from '@sim/utils/string'
 import { eq } from 'drizzle-orm'
+import {
+  fileWorkspaceMembershipRequest,
+  findInvitee,
+  notInOrganizationRefusal,
+} from '@/lib/access-requests/application/membership-requests'
+import {
+  InvitationApprovalChangedError,
+  lockInvitationApprovalGroups,
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/lib/access-requests/invitation-approval'
 import {
   type ApplicationOperation,
   assertOperationPrincipal,
@@ -16,6 +28,10 @@ import {
   ForbiddenOperationError,
   type OperationUseCase,
 } from '@/lib/core/application'
+import {
+  authorizeOrganizationAttempt,
+  withRefusalAudit,
+} from '@/lib/core/application/attempt-authorization'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import {
@@ -46,6 +62,7 @@ import {
 import { createOrganizationInvitation } from '@/lib/organizations/application/invitations'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { InvitationsNotAllowedError } from '@/lib/permission-groups/permission-check'
 import {
   type ActiveWorkspaceApplicationContext,
   resolveActiveWorkspaceApplicationContext,
@@ -56,18 +73,6 @@ import {
   type WorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy } from '@/lib/workspaces/policy'
-import { InvitationsNotAllowedError } from '@/ee/access-control/utils/permission-check'
-import {
-  fileWorkspaceMembershipRequest,
-  findInvitee,
-  notInOrganizationRefusal,
-} from '@/ee/access-requests/lib/application/membership-requests'
-import {
-  InvitationApprovalChangedError,
-  lockInvitationApprovalGroups,
-  needsInvitationApproval,
-  readInvitationApproval,
-} from '@/ee/access-requests/lib/invitation-approval'
 
 const logger = createLogger('InvitationBatch')
 
@@ -77,6 +82,8 @@ export interface SendInvitationBatchInput {
   emails: string[]
   permission?: 'admin' | 'write' | 'read'
   membership?: InvitationMembership
+  /** Only for an organization invitation, one with no workspaces. Defaults to `platform`. */
+  seatClass?: MemberSeatClass
 }
 
 interface SendInvitationBatchResult {
@@ -177,6 +184,12 @@ async function executeInvitationBatch(
       status: 400,
     })
   }
+  if (!organizationOnly && isSearchOnlySeat(input.seatClass)) {
+    throw new WorkspaceInvitationError({
+      message: 'Search-only members can’t be added to workspaces. Invite them without a workspace.',
+      status: 400,
+    })
+  }
   const workspaceIds = [...new Set(input.workspaceIds)]
   /** A credential caller is authorized against each workspace's canonical context, read once. */
   let credentialContexts: Map<string, ActiveWorkspaceApplicationContext> | undefined
@@ -191,29 +204,31 @@ async function executeInvitationBatch(
         )
     }
     if (organizationOnly && input.organizationId) {
-      await authorizeOrganizationOperation(
-        principal,
-        invitationAuthorityOperations.organization,
-        {
-          organizationId: input.organizationId,
-        },
-        { executor: db }
+      const { organizationId } = input
+      const target = { workspaceId: null, organizationId }
+      await withRefusalAudit({ principal, operation, target }, () =>
+        authorizeOrganizationOperation(principal, invitationAuthorityOperations.organization, {
+          organizationId,
+        })
       )
     }
     for (const [workspaceId, context] of credentialContexts) {
-      await authorizeWorkspaceOperation(
-        principal,
-        invitationAuthorityOperations.workspace,
-        context,
-        { executor: db }
-      )
-      await assertWorkspaceCapability(
-        actorId,
-        workspaceId,
-        'invitations.workspace',
-        { grants: actorHoldsGrants, organizationId: context.workspaceOrganizationId },
-        db
-      )
+      const target = { workspaceId, organizationId: context.workspaceOrganizationId }
+      await withRefusalAudit({ principal, operation, target }, async () => {
+        await authorizeWorkspaceOperation(
+          principal,
+          invitationAuthorityOperations.workspace,
+          context,
+          { executor: db }
+        )
+        await assertWorkspaceCapability(
+          actorId,
+          workspaceId,
+          'invitations.workspace',
+          { grants: actorHoldsGrants, organizationId: context.workspaceOrganizationId },
+          db
+        )
+      })
     }
   }
   await authorizeCredential()
@@ -235,19 +250,21 @@ async function executeInvitationBatch(
     .limit(1)
   if (!inviter)
     throw new WorkspaceInvitationError({ message: 'Authenticated user not found.', status: 401 })
+  const inviterName = inviter.name || inviter.email || 'A user'
+  const attribution = resolvePrincipalAuditAttribution(principal)
   const identity = {
     inviterId: actorId,
     inviterHoldsGrants: actorHoldsGrants,
-    inviterName: inviter.name || inviter.email || 'A user',
+    inviterName,
     inviterEmail: inviter.email,
     ...(principal.kind !== 'session'
       ? {
           auditActor: {
-            id: actorId,
-            name: inviter.name || inviter.email || 'A user',
-            email: inviter.email,
+            id: attribution.actorId,
+            name: attribution.actorName ?? inviterName,
+            email: attribution.actorId ? inviter.email : null,
             metadata: {
-              actor: toPrincipalActor(principal),
+              actor: attribution.actor,
               operation: operation.id,
             },
           },
@@ -426,6 +443,7 @@ async function executeInvitationBatch(
           organizationId: organizationContext.organizationId,
           email,
           role: input.membership === 'admin' ? 'admin' : 'member',
+          seatClass: input.seatClass,
         },
         request,
       })
@@ -568,7 +586,7 @@ export const sendOrganizationInvitationBatch: OperationUseCase<
         'forbidden',
         'Organization invitation delegation cannot grant workspace access'
       )
-    await authorizeOrganizationOperation(principal, organizationInvitationSendOperation, {
+    await authorizeOrganizationAttempt(principal, organizationInvitationSendOperation, {
       organizationId: input.organizationId,
     })
     return executeInvitationBatch(principal, input, organizationInvitationSendOperation, request)

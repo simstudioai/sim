@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ACCESS_REQUEST_TARGET_KINDS } from '@/lib/access-requests/targets'
 import {
   ACCESS_REQUEST_STATUSES,
   accessRequestDiscoveryEntrySchema,
@@ -25,7 +26,6 @@ import {
   v2SearchSchema,
   v2SortFields,
 } from '@/lib/api/contracts/v2/shared'
-import { ACCESS_REQUEST_TARGET_KINDS } from '@/ee/access-requests/lib/targets'
 
 const v2AccessRequestSchema = accessRequestRecordSchema.meta({ id: 'V2AccessRequest' })
 const v2AccessRequestDiscoveryEntrySchema = accessRequestDiscoveryEntrySchema.meta({
@@ -144,7 +144,7 @@ export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [
         'Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests.'
       ),
     outcome: resolveAccessRequestBodySchema.options[0].shape.outcome.describe(
-      'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.'
+      'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.'
     ),
     endsAt: resolveAccessRequestBodySchema.options[0].shape.endsAt,
   }),

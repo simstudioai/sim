@@ -1,7 +1,7 @@
 /**
  * Checks whether a string is a valid file extension (lowercase alphanumeric only).
  * Rejects extensions containing spaces, punctuation, or other non-alphanumeric characters
- * that arise from non-filename document names (e.g. "Sim.ai <> RVTech").
+ * that arise from non-filename document names (e.g. "Acme <> Globex").
  */
 export function isAlphanumericExtension(ext: string): boolean {
   return /^[a-z0-9]+$/.test(ext)

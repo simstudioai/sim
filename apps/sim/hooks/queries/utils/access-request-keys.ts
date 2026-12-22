@@ -1,9 +1,9 @@
+import type { AccessRequestApplyOutcome } from '@/lib/access-requests/schemas'
 import type {
   AccessRequestScope,
   AccessRequestStatus,
   DiscoverAccessRequestsQuery,
 } from '@/lib/api/contracts/access-requests'
-import type { AccessRequestApplyOutcome } from '@/ee/access-requests/lib/schemas'
 
 export const ACCESS_REQUESTS_STALE_TIME = 15_000
 

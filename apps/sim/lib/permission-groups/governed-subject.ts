@@ -13,7 +13,7 @@ import type { ExecutionContext } from '@/executor/types'
  *
  * `undefined` there means "not declared": the surface has always had exactly
  * one person, and the actor stays the subject. A declared `null` is the
- * actorless run — no group, hence no group gate.
+ * actorless run: no person, so the workspace's group applies alone.
  */
 export function governedSubjectUserId(
   actorUserId: string | undefined,
@@ -32,8 +32,9 @@ export function governedSubjectUserId(
  * - A Copilot principal counts only when it was minted for its subject's own turn
  *   (`userIsActing`), never for a turn a schedule, webhook, workspace API key or public chat
  *   started under their identity.
- * - A workflow executor principal, workspace or organization, counts only when the principal that
- *   started its run does.
+ * - A workflow executor principal, workspace or organization, counts as its run's own gate decided
+ *   (`ExecutorGovernedSubject` in `@sim/auth/principal`); one bound without that decision counts
+ *   only when the principal that started its run does.
  * - Anything else (a workspace API key, a system principal, realtime, an organization API key)
  *   stands in for nobody's choice and holds none.
  */
@@ -49,14 +50,19 @@ export function principalHoldsGrants(
       return principal.userId === subjectUserId
     case 'delegated':
     case 'resource_delegated':
-    case 'organization_delegated':
-      if (principal.serviceId === 'executor')
-        return principalHoldsGrants(principal.delegationContext?.principal, subjectUserId)
+    case 'organization_delegated': {
+      if (principal.serviceId === 'executor') {
+        const governed = principal.delegationContext?.governedSubject
+        return governed
+          ? governed.holdsGrants && governed.userId === subjectUserId
+          : principalHoldsGrants(principal.delegationContext?.principal, subjectUserId)
+      }
       return (
         principal.serviceId === 'copilot' &&
         principal.userIsActing &&
         principal.subjectUserId === subjectUserId
       )
+    }
     default:
       return false
   }

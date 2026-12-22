@@ -41,6 +41,7 @@ describe('executeTelegramTool', () => {
     expect(mocks.sendTelegramDocument).toHaveBeenCalledWith(input, {
       userId: 'user-1',
       workspaceId: 'workspace-1',
+      fileReader: expect.any(Function),
       requestId: 'request-1',
       signal: controller.signal,
     })

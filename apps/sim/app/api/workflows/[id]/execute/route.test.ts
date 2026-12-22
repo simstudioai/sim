@@ -76,6 +76,7 @@ const {
   mockMarkExecutionStreamTerminal,
   mockSetExecutionActiveBlockStarts,
   mockReleaseExecutionIdClaim,
+  mockUserCredentialRefusal,
 } = vi.hoisted(() => ({
   mockClaimExecutionId: vi.fn(),
   mockExecuteWorkflowJob: vi.fn(),
@@ -88,6 +89,7 @@ const {
   mockMarkExecutionStreamTerminal: vi.fn(),
   mockSetExecutionActiveBlockStarts: vi.fn(),
   mockReleaseExecutionIdClaim: vi.fn(),
+  mockUserCredentialRefusal: vi.fn(),
 }))
 
 vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
@@ -98,7 +100,11 @@ vi.mock('@/lib/billing/calculations/usage-reservation', () => billingUsageReserv
 
 vi.mock('@/lib/workspaces/utils', () => workspacesUtilsMock)
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/auth/user-credential-policy', () => ({
+  userCredentialRefusal: mockUserCredentialRefusal,
+}))
+
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 const mockPreprocessExecution = executionPreprocessingMockFns.mockPreprocessExecution
 
@@ -474,6 +480,7 @@ describe('workflow execute async route', () => {
       billedAccountUserId: 'owner-1',
       allowPersonalApiKeys: true,
     })
+    mockUserCredentialRefusal.mockResolvedValue(null)
     mockRequireBillingAttributionHeader.mockReturnValue(undefined)
     mockShouldExecuteInline.mockReturnValue(false)
     mockValidatePublicApiAllowed.mockResolvedValue(undefined)
@@ -1544,12 +1551,13 @@ describe('workflow execute async route', () => {
     expect(mockClaimExecutionId).not.toHaveBeenCalled()
   })
 
-  it('rejects a personal API key disabled by workspace policy before preprocessing', async () => {
+  it('rejects a refused personal API key before preprocessing', async () => {
     const caller = EXECUTION_CALLERS[1]
     configureExecutionCaller(caller)
-    mockGetWorkspaceBillingSettings.mockResolvedValueOnce({
-      billedAccountUserId: 'owner-1',
-      allowPersonalApiKeys: false,
+    mockUserCredentialRefusal.mockResolvedValueOnce({
+      status: 403,
+      message: PERSONAL_KEY_DENIED,
+      details: { code: 'PERSONAL_API_KEYS_DISABLED' },
     })
 
     const response = await POST(
@@ -1560,6 +1568,7 @@ describe('workflow execute async route', () => {
     expect(response.status).toBe(403)
     await expect(response.json()).resolves.toEqual({
       error: PERSONAL_KEY_DENIED,
+      details: { code: 'PERSONAL_API_KEYS_DISABLED' },
     })
     expect(mockAuthorizeWorkflowByWorkspacePermission).toHaveBeenCalled()
     expect(mockPreprocessExecution).not.toHaveBeenCalled()

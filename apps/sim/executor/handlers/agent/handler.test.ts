@@ -95,7 +95,7 @@ vi.mock('@/lib/internal/mcp/discover-tools', () => ({
   discoverMcpToolsForOperation: mockDiscoverMcpToolsForOperation,
 }))
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 vi.mock(
   '@/lib/uploads/contexts/workspace/file-secret-provenance',
@@ -1953,6 +1953,37 @@ describe('AgentBlockHandler', () => {
         output: 0.02,
         total: expect.closeTo(0.032, 10),
         routing: 0.002,
+      })
+    })
+
+    it.each([
+      ['no messages', undefined],
+      ['only a system prompt', [{ role: 'system' as const, content: 'Read the receipt.' }]],
+    ])('sends files on an automatic user message when there is %s', async (_label, messages) => {
+      mockGetProviderFromModel.mockReturnValue('openai')
+
+      await handler.execute(mockContext, mockBlock, {
+        model: 'gpt-4o',
+        apiKey: 'test-api-key',
+        messages,
+        files: [
+          {
+            id: 'file-1',
+            key: 'workspace/ws-1/example.png',
+            name: 'example.png',
+            url: '/api/files/serve/workspace%2Fws-1%2Fexample.png?context=workspace',
+            size: 128,
+            type: 'image/png',
+            base64: 'aW1hZ2U=',
+          },
+        ],
+      })
+
+      const sent = mockExecuteProviderRequest.mock.calls[0][1].messages as Message[]
+      expect(sent.map((message) => message.role)).toEqual(['system', 'user'])
+      expect(sent[1]).toMatchObject({
+        content: 'See the attached files.',
+        files: [{ id: 'file-1', base64: 'aW1hZ2U=' }],
       })
     })
 

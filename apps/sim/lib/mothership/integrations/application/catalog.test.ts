@@ -56,7 +56,7 @@ vi.mock('@/lib/credentials/environment', () => credentialsEnvironmentMock)
 vi.mock('@/lib/mcp/application/use-cases', () => mcpUseCasesMock)
 vi.mock('@/lib/mothership/chat/payload', () => mothershipChatPayloadMock)
 vi.mock('@/lib/internal/mcp/discover-tools', () => ({ discoverMcpToolsForOperation: vi.fn() }))
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 vi.mock('@/lib/mothership/application/workspace-target', () => mothershipWorkspaceTargetMock)
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 vi.mock('@/lib/auth/ban', () => authBanMock)
@@ -636,7 +636,7 @@ describe('catalog authorization', () => {
       expect(result.operations.map((operation) => operation.toolId)).toEqual(['gmail_send'])
       expect(mocks.build).toHaveBeenCalledWith(
         'actor',
-        { schemaSurface: 'copilot', organizationId: 'org-1' },
+        { schemaSurface: 'copilot', organizationId: 'org-1', grants: true },
         undefined
       )
     }

@@ -1,5 +1,6 @@
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
 import { connectSpeech } from '@sim/speech-protocol'
+import type { AudioKeeper } from '@/renderer/recorder/audio-keeper'
 import { type AudioSource, openAudioSource } from '@/renderer/recorder/audio-source'
 import { ChunkPlacer } from '@/renderer/recorder/audio-timeline'
 import { SpeechTrack } from '@/renderer/recorder/speech-track'
@@ -51,7 +52,11 @@ export class CaptureTrack {
     /** What was transcribing this track until a moment ago, if it can simply go on. */
     private speech: SpeechTrack | null,
     /** The microphone chosen to hear it through; null is the Mac's default. */
-    private microphone: string | null
+    private microphone: string | null,
+    /** The meeting's key terms as Sim last gave them; null until it has. */
+    private readonly keyterms: () => readonly string[] | null,
+    /** What keeps its audio for Sim, when the organization has meetings transcribed again. */
+    private readonly keeper: AudioKeeper | null = null
   ) {}
 
   /** Opens its sound, unless it is open or being opened already. */
@@ -73,6 +78,11 @@ export class CaptureTrack {
     }
     this.inputs = inputs
     void this.settle()
+  }
+
+  /** Has what transcribes it listen for the meeting's key terms as they are now. */
+  applyKeyterms(): void {
+    this.speech?.applyKeyterms()
   }
 
   /** Settles what is being said right now. */
@@ -134,7 +144,9 @@ export class CaptureTrack {
           onSound: (samples: Int16Array) => {
             if (!heard) return
             const durationMs = (samples.length / MEETING_SAMPLE_RATE) * 1_000
-            this.speech?.push(samples, this.placer.place(durationMs, this.clock.now()))
+            const startMs = this.placer.place(durationMs, this.clock.now())
+            this.speech?.push(samples, startMs)
+            this.keeper?.push(samples, startMs)
           },
           onEnded: () => {
             if (this.over || !opened || opened !== this.source) return
@@ -194,6 +206,7 @@ export class CaptureTrack {
       openSession: (track) => this.api.openSpeechSession(track),
       connect: connectSpeech,
       emit: (event) => this.api.send(event),
+      keyterms: this.keyterms,
     })
     this.speech.report()
   }

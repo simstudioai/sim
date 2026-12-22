@@ -8,8 +8,8 @@ import {
 } from '@/lib/workflows/references/dependent-reconfigs'
 import { readTargetDraftDependentValue } from '@/lib/workflows/references/remap-references'
 import { listForkResourceCandidates } from '@/lib/workflows/references/resources'
-import { defineForkUseCase } from '@/ee/workspace-forking/application/authorized-fork-use-case'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
+import { defineForkUseCase } from '@/lib/workspace-forking/application/authorized-fork-use-case'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
 import { loadTargetDraftSubBlocks } from '@/ee/workspace-forking/lib/copy/copy-workflows'
 import {
   listForkExcludedDeployedWorkflows,
@@ -45,7 +45,7 @@ export const getWorkspaceSyncDetails = defineForkUseCase({
     context,
   }: {
     input: SyncDetailsInput
-    context: import('@/ee/workspace-forking/application/authorized-fork-use-case').ForkApplicationContext
+    context: import('@/lib/workspace-forking/application/authorized-fork-use-case').ForkApplicationContext
   }) {
     const { workspaceId: id, direction } = input
     const auth = {

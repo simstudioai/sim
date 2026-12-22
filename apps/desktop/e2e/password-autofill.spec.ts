@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication, Locator, Page } from '@playwright/test'
 import { getErrorMessage } from '@sim/utils/errors'
+import { inPage, panelAction, userInput } from './browser-page'
 import {
   attachBrowserPanel,
   type DesktopBridge,
@@ -15,6 +16,8 @@ import {
 import { serveSignedIn } from './session-fixture'
 
 const SCOPE = 'password-fixture'
+/** A chat whose agent has not run a browser tool yet. */
+const FRESH_SCOPE = 'password-fixture-fresh'
 const PICKER_PAGE = 'credential-picker.html'
 const LOGIN = `<!doctype html><html><head><title>Account sign in</title><style>
 body { font: 16px system-ui; color: #222; background: #fafafa; padding: 60px }
@@ -711,6 +714,142 @@ test.describe('saved password autofill', () => {
     expect(read).toContain('Your password is')
     expect(read).not.toContain('fixture-secret')
   })
+
+  /**
+   * Opens the echoing sign-in from the URL bar of a chat whose agent has not run a browser tool,
+   * so whatever the user does there happens before the agent's first action.
+   */
+  async function openBeforeAgent(tab = '1'): Promise<string> {
+    const url = `${fixture.site}/login?echo=1&before=${tab}`
+    await hideBrowserPanel(host, SCOPE)
+    await attachBrowserPanel(host, FRESH_SCOPE, 130)
+    await panelAction(host, FRESH_SCOPE, { action: 'navigate', url })
+    // The tab exists only once the navigation commits; until then the read finds no page.
+    await expect
+      .poll(() => inPage<string>(app, url, 'document.readyState').catch(() => null))
+      .toBe('complete')
+    return url
+  }
+
+  /** The agent's first actions in that chat: find the sign-in tab, move to it, read it. */
+  async function firstAgentRead(tab = '1'): Promise<string> {
+    const { tabs } = (await authorizer.execute(host, FRESH_SCOPE, 'browser_list_tabs', {})) as {
+      tabs: { tabId: string; url: string }[]
+    }
+    const login = tabs.find(({ url }) => url.includes(`before=${tab}`))
+    if (!login) throw new Error('The sign-in tab is missing')
+    await authorizer.execute(host, FRESH_SCOPE, 'browser_switch_tab', { tabId: login.tabId })
+    return JSON.stringify(await authorizer.execute(host, FRESH_SCOPE, 'browser_snapshot', {}))
+  }
+
+  test('a password the user picks before the agent first acts stays out of what it reads', async () => {
+    const url = await openBeforeAgent()
+    await userInput(app, url, '#user')
+    const menu = await picker()
+    await choose(menu, accounts(menu).first())
+    await expect
+      .poll(() => inPage<string>(app, url, 'document.getElementById("echo").textContent'))
+      .toBe('Your password is fixture-secret-0')
+
+    const read = await firstAgentRead()
+    expect(read).toContain('Your password is')
+    expect(read).not.toContain('fixture-secret')
+  })
+
+  test('a password the user types before the agent first acts stays out of what it reads', async () => {
+    const url = await openBeforeAgent()
+    await userInput(app, url, '#pass', 'typed-secret-42')
+    await expect
+      .poll(() => inPage<string>(app, url, 'document.getElementById("echo").textContent'))
+      .toBe('Your password is typed-secret-42')
+
+    const read = await firstAgentRead()
+    expect(read).toContain('Your password is [redacted]')
+    expect(read).not.toContain('typed-secret')
+  })
+
+  test('a password retyped after a revealed field was submitted stays out of what it reads', async () => {
+    const url = await openBeforeAgent('2')
+    await userInput(app, url, '#pass', 'first-try-1')
+    // The page's reveal toggle: a plain text field with no password hint left on it.
+    await inPage(
+      app,
+      url,
+      '(() => { const field = document.getElementById("pass"); field.removeAttribute("autocomplete"); field.type = "text" })()'
+    )
+    await userInput(app, url, 'button')
+    await expect.poll(() => inPage<string>(app, url, 'document.body.dataset.submitted')).toBe('yes')
+    await inPage(app, url, 'document.getElementById("pass").value = ""')
+    await userInput(app, url, '#pass', 'second-try-2')
+    await expect
+      .poll(() => inPage<string>(app, url, 'document.getElementById("echo").textContent'))
+      .toBe('Your password is second-try-2')
+
+    const read = await firstAgentRead('2')
+    expect(read).toContain('Your password is [redacted]')
+    expect(read).not.toContain('second-try')
+  })
+
+  test('a sign-in that puts what the user typed in its address still goes through', async () => {
+    const url = `${fixture.site}/login?get=1`
+    await navigate(url)
+    await userInput(app, url, '#pass', 'typed-secret-42')
+    await userInput(app, url, '#go')
+    const signedIn = `${fixture.site}/login?email=&password=typed-secret-42`
+    await expect
+      .poll(() => inPage<string>(app, signedIn, 'document.readyState').catch(() => null))
+      .toBe('complete')
+
+    const read = JSON.stringify([
+      await authorizer.execute(host, SCOPE, 'browser_list_tabs', {}),
+      await authorizer.execute(host, SCOPE, 'browser_snapshot', {}),
+    ])
+    expect(read).toContain('password=[redacted]')
+    expect(read).not.toContain('typed-secret')
+  })
+
+  test('a sign-in that puts a password the user picked in its address still goes through', async () => {
+    const url = `${fixture.site}/login?get=1`
+    await navigate(url)
+    await clickField()
+    const menu = await picker()
+    await choose(menu, accounts(menu).first())
+    await expect
+      .poll(() => inPage<string>(app, url, 'document.getElementById("pass").value'))
+      .toBe('fixture-secret-0')
+    await userInput(app, url, '#go')
+    const signedIn = `${fixture.site}/login?email=account1%40example.test&password=fixture-secret-0`
+    await expect
+      .poll(() => inPage<string>(app, signedIn, 'document.readyState').catch(() => null))
+      .toBe('complete')
+
+    const read = JSON.stringify([
+      await authorizer.execute(host, SCOPE, 'browser_list_tabs', {}),
+      await authorizer.execute(host, SCOPE, 'browser_snapshot', {}),
+    ])
+    expect(read).toContain('password=[redacted]')
+    expect(read).not.toContain('fixture-secret')
+  })
+
+  for (const type of ['email', 'text']) {
+    test(`a password field the page reuses for a ${type} username is read as one`, async () => {
+      const url = `${fixture.site}/login?echo=1`
+      await navigate(url)
+      await userInput(app, url, '#pass', 'typed-secret-42')
+      await inPage(
+        app,
+        url,
+        `(() => { const field = document.getElementById("pass"); field.value = ""; field.type = "${type}"; field.autocomplete = "username" })()`
+      )
+      await userInput(app, url, '#pass', 'someone@example.test')
+      await expect
+        .poll(() => inPage<string>(app, url, 'document.getElementById("echo").textContent'))
+        .toBe('Your password is someone@example.test')
+
+      const read = JSON.stringify(await authorizer.execute(host, SCOPE, 'browser_snapshot', {}))
+      expect(read).toContain('Your password is someone@example.test')
+    })
+  }
 
   test('the agent never fills a form that would put the password in the address', async () => {
     await navigate(`${fixture.site}/login?get=1`)

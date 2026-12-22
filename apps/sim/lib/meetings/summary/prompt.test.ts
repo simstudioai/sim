@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { draftPrompt, type SummaryInput, type SummaryLine } from '@/lib/meetings/summary/prompt'
+import {
+  draftPrompt,
+  formatLine,
+  type SummaryInput,
+  type SummaryLine,
+} from '@/lib/meetings/summary/prompt'
 
 const ADA = { name: 'Ada', email: 'ada@example.com' }
 const PRIYA = { name: 'Priya', email: 'priya@partner.test' }
@@ -10,6 +15,7 @@ const said = (track: SummaryLine['track'], speakerLabel: string | null): Summary
   kind: 'speech',
   track,
   speakerLabel,
+  speakerName: null,
   text: 'Hello',
   startMs: 0,
   endMs: 1_000,
@@ -53,6 +59,19 @@ describe('the other voice in a meeting of two', () => {
       { lines: [said('others', 'Speaker 1'), said('others', 'Speaker 2')] },
     ],
     ['no voice was told apart', { lines: [said('others', null)] }],
+    [
+      'the other voice already has a name',
+      { lines: [{ ...said('others', 'Speaker 1'), speakerName: 'Priya Rao' }] },
+    ],
+    [
+      'one of two voices has a name',
+      {
+        lines: [
+          { ...said('others', 'Speaker 1'), speakerName: 'Priya Rao' },
+          said('others', 'Speaker 2'),
+        ],
+      },
+    ],
     ['only the owner spoke', { lines: [said('me', 'Speaker 1')] }],
     [
       'the other voice was lost',
@@ -60,5 +79,13 @@ describe('the other voice in a meeting of two', () => {
     ],
   ])('is nobody when %s', (_case, values) => {
     expect(otherSpeaker(values)).toBeNull()
+  })
+})
+
+describe('a named voice', () => {
+  it('speaks under its name, not its label', () => {
+    const line = formatLine({ ...said('others', 'Speaker 2'), speakerName: 'Priya Rao' }, 'Ada')
+    expect(line).toContain('Priya Rao: Hello')
+    expect(line).not.toContain('Speaker 2')
   })
 })

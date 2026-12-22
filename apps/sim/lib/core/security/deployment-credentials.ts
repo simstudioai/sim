@@ -1,8 +1,13 @@
 import { createLogger } from '@sim/logger'
 import { safeCompare } from '@sim/security/compare'
 import { normalizeEmail } from '@sim/utils/string'
+import {
+  type EmailVerificationStep,
+  resolveEmailVerificationRoute,
+} from '@/lib/auth/email-verification-route'
 import type { TokenBucketConfig } from '@/lib/core/rate-limiter'
 import { RateLimiter } from '@/lib/core/rate-limiter'
+import { recordDeploymentAccessFailure } from '@/lib/core/security/access-failure-audit'
 import {
   type DeploymentAuthKind,
   type DeploymentAuthResource,
@@ -60,6 +65,15 @@ export interface DeploymentAuthResult {
   error?: string
   status?: number
   retryAfterMs?: number
+  /** Set with `auth_required_verified_email`: the address to verify, and how it can be here. */
+  emailVerification?: EmailVerificationStep
+}
+
+/** The signed-in visitor, as authentication resolved them. */
+export interface DeploymentSession {
+  email: string | null
+  /** The email proves who the visitor is only when this is true. */
+  emailVerified: boolean
 }
 
 /** Verified session context and raw request credentials; callers obtain session identity from authentication. */
@@ -67,8 +81,7 @@ export interface DeploymentCredentialContext {
   method: string
   authToken?: string
   clientIp?: string | null
-  sessionPresent?: boolean
-  sessionEmail?: string | null
+  session?: DeploymentSession
 }
 
 /**
@@ -164,6 +177,7 @@ export async function validateDeploymentCredentials(
 
       const { decrypted } = await decryptSecret(resource.password)
       if (!safeCompare(password, decrypted)) {
+        recordDeploymentAccessFailure(cookiePrefix, resource.id, 'password')
         return { authorized: false, error: 'Invalid password' }
       }
 
@@ -207,20 +221,42 @@ export async function validateDeploymentCredentials(
         return { authorized: false, error: 'SSO authentication is required' }
       }
 
-      if (!request.sessionPresent) {
+      const { session } = request
+      if (!session) {
         return { authorized: false, error: 'auth_required_sso' }
       }
 
-      const userEmail = request.sessionEmail
-      if (!userEmail) {
+      if (!session.email) {
         return { authorized: false, error: 'SSO session does not contain email' }
       }
 
-      if (isEmailAllowed(userEmail, resource.allowedEmails)) {
-        return { authorized: true, authenticatedEmail: normalizeEmail(userEmail) }
+      if (!isEmailAllowed(session.email, resource.allowedEmails)) {
+        recordDeploymentAccessFailure(cookiePrefix, resource.id, 'sso_identity')
+        return { authorized: false, error: 'Your email is not authorized to access this resource' }
       }
 
-      return { authorized: false, error: 'Your email is not authorized to access this resource' }
+      if (session.emailVerified) {
+        return { authorized: true, authenticatedEmail: normalizeEmail(session.email) }
+      }
+
+      /**
+       * Where nothing can verify an address, requiring it would refuse every visitor, so the
+       * allow-list alone decides. The visitor still carries no authenticated identity.
+       */
+      const route = await resolveEmailVerificationRoute(session.email)
+      if (route.kind === 'none') {
+        logger.warn('Admitted an unverified email by the allow-list: nothing here can verify it', {
+          requestId,
+          resourceId: resource.id,
+          cookiePrefix,
+        })
+        return { authorized: true }
+      }
+      return {
+        authorized: false,
+        error: 'auth_required_verified_email',
+        emailVerification: { email: session.email, route },
+      }
     } catch (error) {
       logger.error('Error validating SSO:', error, { requestId })
       return { authorized: false, error: 'SSO authentication error' }

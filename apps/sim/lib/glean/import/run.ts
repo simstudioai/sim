@@ -2,6 +2,7 @@ import { sourceImport, sourceImportItem } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { describeError } from '@sim/utils/errors'
+import { omit } from '@sim/utils/object'
 import { eq } from 'drizzle-orm'
 import {
   maybeNotifyStorageLimitForBillingContext,
@@ -9,6 +10,7 @@ import {
 } from '@/lib/billing/storage'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import type { DbTransaction } from '@/lib/db/types'
+import { gleanFailureFields } from '@/lib/glean/errors'
 import { askedToImport } from '@/lib/glean/import/conditions'
 import {
   endCheckedListing,
@@ -26,6 +28,7 @@ import {
   type GleanRunProgress,
   newListing,
   readDiscoveryState,
+  withJob,
 } from '@/lib/glean/import/progress'
 import { readMissingSince, readTakeOuts, removeRemotely } from '@/lib/glean/import/remote'
 import {
@@ -101,16 +104,17 @@ class SliceOverError extends Error {
   }
 }
 
-/** How the run waits the next time something will not work; null once it has waited enough. */
-function nextWait(
-  progress: GleanRunProgress
-): { progress: GleanRunProgress; resumeAt: Date } | null {
-  const { waits } = progress
-  if (waits >= WAITS_MS.length) return null
-  return {
-    progress: { ...progress, waits: waits + 1 },
-    resumeAt: new Date(Date.now() + WAITS_MS[waits]),
+/** One kind has to wait for Glean, or Sim, while the others go on. */
+class KindWait extends Error {
+  constructor(readonly resumeAt: Date) {
+    super('This kind can go on later')
+    this.name = 'KindWait'
   }
+}
+
+/** When to try again after this many waits in a row; undefined once it has waited enough. */
+function nextWait(waits: number): Date | undefined {
+  if (waits < WAITS_MS.length) return new Date(Date.now() + WAITS_MS[waits])
 }
 
 /** Says once for a batch that storage is running out, which writing a file leaves to its caller. */
@@ -135,29 +139,80 @@ class Slice {
     private readonly signal: AbortSignal
   ) {}
 
+  /**
+   * Brings each kind in turn. One that has to wait is left until its time and the others go on; the
+   * run is then handed back for when the first of them may go on.
+   */
   async work(): Promise<void> {
     const { kinds, organizationKinds } = gleanImportWiring
-    const ofOrganization = this.held.person.scope === 'organization'
-    for (const kindImport of ofOrganization ? organizationKinds : kinds) {
-      const { kind } = kindImport
-      if (this.progress.done.includes(kind)) continue
-      const available = await kindImport.isAvailable(this.held.person.organizationId)
+    const imports = this.held.person.scope === 'organization' ? organizationKinds : kinds
+    // Glean opened, so waiting to open it starts over.
+    this.progress = { ...this.progress, waits: 0 }
+    for (const kindImport of imports) {
+      if (this.progress.done.includes(kindImport.kind)) continue
+      const resumeAt = this.progress.jobs[kindImport.kind]?.resumeAt
+      if (resumeAt && Date.parse(resumeAt) > Date.now()) continue
+      this.checkTime()
+      await this.workOnKind(kindImport)
+    }
+    const waiting = Object.values(this.progress.jobs).flatMap((job) =>
+      job?.resumeAt ? [Date.parse(job.resumeAt)] : []
+    )
+    if (waiting.length > 0) throw new SliceOverError(new Date(Math.min(...waiting)))
+  }
+
+  private async workOnKind(kindImport: GleanKindImport): Promise<void> {
+    const { kind } = kindImport
+    const context = { runId: this.held.runId, trigger: this.held.trigger, kind }
+    const startedAt = Date.now()
+    let stage = 'availability'
+    logger.info('Glean import kind started', { ...context, waits: this.waits(kind) })
+    try {
+      const { organizationId, userId, scope } = this.held.person
+      const available = await kindImport.isAvailable(organizationId, userId)
       const readable = this.capabilities.readable[kind].ok
       // A person is told of each kind they cannot read. An admin looks for nothing else.
-      if (available && !readable && ofOrganization) throw new GleanPermissionError()
+      if (available && !readable && scope === 'organization') throw new GleanPermissionError()
       if (available && readable) {
-        if (this.held.trigger !== 'retry' && this.progress.listed !== kind) await this.list(kind)
+        if (this.held.trigger !== 'retry' && !this.progress.jobs[kind]?.listed) {
+          stage = 'discovery'
+          await this.list(kind)
+        }
         if (this.held.trigger !== 'preview') {
-          if ('remote' in kindImport) await this.takeOut(kindImport)
+          if ('remote' in kindImport) {
+            stage = 'removal'
+            await this.takeOut(kindImport)
+          }
+          stage = 'import'
           await this.bring(kindImport)
         }
       }
-      await this.save({ done: [...this.progress.done, kind], listed: null, listing: null })
+    } catch (error) {
+      if (!(error instanceof KindWait)) throw error
+      logger.warn('Glean import kind put off', {
+        ...context,
+        stage,
+        waits: this.waits(kind),
+        resumeAt: error.resumeAt.toISOString(),
+        elapsedMs: Date.now() - startedAt,
+      })
+      return
     }
+    await this.save((progress) => {
+      return { ...progress, jobs: omit(progress.jobs, [kind]), done: [...progress.done, kind] }
+    })
+    logger.info('Glean import kind finished', {
+      ...context,
+      stage,
+      incomplete: this.progress.unlisted.includes(kind),
+      elapsedMs: Date.now() - startedAt,
+    })
   }
 
-  private async save(change: Partial<GleanRunProgress>): Promise<void> {
-    const next = { ...this.progress, ...change }
+  private async save(
+    change: (progress: GleanRunProgress) => GleanRunProgress = (progress) => progress
+  ): Promise<void> {
+    const next = change(this.progress)
     await withRun(this.held, 'update', (tx) => saveProgressInTx(tx, this.held, next))
     this.progress = next
   }
@@ -166,12 +221,23 @@ class Slice {
     if (this.signal.aborted || Date.now() >= this.endsAt) throw new SliceOverError()
   }
 
-  /** Stops the run until what failed may work again. Returns only when it has waited enough. */
-  private waitAWhile(): void {
-    const wait = nextWait(this.progress)
-    if (!wait) return
-    this.progress = wait.progress
-    throw new SliceOverError(wait.resumeAt)
+  private waits(kind: GleanItemKind): number {
+    return this.progress.jobs[kind]?.waits ?? 0
+  }
+
+  /**
+   * Puts the kind off until what failed may work again; returns only when it has waited enough.
+   * Throttling is the person's whole allowance, so then the whole run waits.
+   */
+  private async waitAWhile(kind: GleanItemKind, { throttled = false } = {}): Promise<void> {
+    const waits = this.waits(kind)
+    const resumeAt = nextWait(waits)
+    if (!resumeAt) return
+    await this.save((progress) =>
+      withJob(progress, kind, { waits: waits + 1, resumeAt: resumeAt.toISOString() })
+    )
+    if (throttled) throw new SliceOverError(resumeAt)
+    throw new KindWait(resumeAt)
   }
 
   private async startListing(kind: GleanItemKind): Promise<GleanListing> {
@@ -189,12 +255,14 @@ class Slice {
   }
 
   private async list(kind: GleanItemKind): Promise<void> {
-    if (this.progress.listing?.kind !== kind) {
-      this.progress = { ...this.progress, listing: await this.startListing(kind) }
+    if (!this.progress.jobs[kind]?.listing) {
+      const listing = await this.startListing(kind)
+      this.progress = withJob(this.progress, kind, { listing })
     }
-    while (this.progress.listing) {
+    for (;;) {
       this.checkTime()
-      const { listing } = this.progress
+      const listing = this.progress.jobs[kind]?.listing
+      if (!listing) return
       if (listing.check) {
         await this.checkUnlisted(listing, listing.check)
         continue
@@ -209,7 +277,17 @@ class Slice {
       } catch (error) {
         if (this.signal.aborted) throw new SliceOverError()
         const { reason, refused, lasting } = gleanTrouble(error)
-        logger.warn('Glean could not be listed', { runId: this.held.runId, kind, reason })
+        logger.warn('Glean could not be listed', {
+          runId: this.held.runId,
+          kind,
+          reason,
+          trigger: this.held.trigger,
+          waits: this.waits(kind),
+          restarts: listing.restarts,
+          unopened: listing.unopened,
+          hasCursor: listing.cursor !== undefined,
+          ...gleanFailureFields(error),
+        })
         /**
          * Glean forgets a cursor in time, as a run that was paused for long finds out. It may not say
          * so: the page can come back empty, which is also how it looks while Glean is in trouble.
@@ -217,7 +295,7 @@ class Slice {
         const mayBeForgotten =
           refused ||
           (lasting && listing.restarts === 0) ||
-          (this.progress.waits > 1 && reason !== 'rate_limited')
+          (this.waits(kind) > 1 && reason !== 'rate_limited')
         if (
           mayBeForgotten &&
           listing.cursor !== undefined &&
@@ -226,12 +304,23 @@ class Slice {
           this.progress = await restartListing(this.held, this.progress, listing)
           continue
         }
-        if (!refused && !lasting) this.waitAWhile()
-        await this.save({
-          listing: null,
-          listed: kind,
-          unlisted: [...this.progress.unlisted, kind],
-        })
+        // A preview shows what it listed rather than make the person wait for the rest.
+        if (
+          !refused &&
+          !lasting &&
+          (reason === 'rate_limited' || this.held.trigger !== 'preview')
+        ) {
+          await this.waitAWhile(kind, { throttled: reason === 'rate_limited' })
+        }
+        await this.save((progress) => ({
+          ...withJob(progress, kind, {
+            listing: undefined,
+            listed: true,
+            waits: 0,
+            resumeAt: undefined,
+          }),
+          unlisted: [...progress.unlisted, kind],
+        }))
         return
       }
       this.progress = await recordPage(this.held, this.progress, listing, page)
@@ -257,7 +346,13 @@ class Slice {
         return { id: row.id, status: (await this.session.read(refOf(row))).status }
       } catch (error) {
         const { reason } = gleanTrouble(error)
-        logger.warn('Glean did not say if an item is gone', { itemId: row.id, reason })
+        logger.warn('Glean did not say if an item is gone', {
+          runId: this.held.runId,
+          kind: listing.kind,
+          itemId: row.id,
+          reason,
+          ...gleanFailureFields(error),
+        })
         return { id: row.id, status: 'unanswered' as const }
       }
     })
@@ -284,7 +379,7 @@ class Slice {
   /** Imports what is due of a kind, going round again for what was left unfinished. */
   private async bring(kindImport: GleanKindImport): Promise<void> {
     const { kind, isAvailable } = kindImport
-    const { organizationId } = this.held.person
+    const { organizationId, userId } = this.held.person
     const { inWorkspace } = GLEAN_LANDINGS[kind]
     const workspaceId = inWorkspace ? await findMemberWorkspace(this.held.person) : null
     if (inWorkspace && workspaceId === null) {
@@ -301,7 +396,7 @@ class Slice {
     for (let afterId = '', unfinished = 0; ;) {
       this.checkTime()
       // Turned off since: what is left stays due, for when it is turned on again.
-      if (!(await isAvailable(organizationId))) return
+      if (!(await isAvailable(organizationId, userId))) return
       if (await isWithoutFiles()) {
         await this.putOffRest(kind, 'files_off')
         return
@@ -310,7 +405,7 @@ class Slice {
       if (rows.length === 0) {
         if (unfinished === 0) return
         // Sim may be the one in trouble, so each time round is given longer to pass.
-        this.waitAWhile()
+        await this.waitAWhile(kind)
         afterId = ''
         unfinished = 0
         continue
@@ -323,16 +418,18 @@ class Slice {
         importItem(this.held, this.session, kindImport, row, destinations, this.signal)
       )
       unfinished += attempts.filter((attempt) => attempt === 'unfinished').length
-      for (const attempt of attempts) waitsInARow = attempt === 'waiting' ? waitsInARow + 1 : 0
+      for (const attempt of attempts) {
+        waitsInARow = attempt === 'waiting' || attempt === 'rate_limited' ? waitsInARow + 1 : 0
+      }
       const settled = attempts.includes('settled')
-      if (settled) this.progress = { ...this.progress, waits: 0 }
-      if (!(await this.count())) await this.save({})
+      if (settled) this.progress = withJob(this.progress, kind, { waits: 0 })
+      if (!(await this.count())) await this.save()
       if (settled && workspaceId !== null) {
         await notifyFileListChanged({ entityType: 'workspace', entityId: workspaceId })
         await warnOfStorageLimit(workspaceId)
       }
       if (waitsInARow >= MAX_WAITS_IN_A_ROW) {
-        this.waitAWhile()
+        await this.waitAWhile(kind, { throttled: attempts.includes('rate_limited') })
         await this.putOffRest(
           kind,
           'remote' in kindImport ? kindImport.remote.unavailable : 'glean_unavailable'
@@ -359,7 +456,7 @@ class Slice {
         removeRemotely(this.held, kindImport, missingSince, row, this.signal)
       )
       unanswered += attempts.filter((attempt) => attempt === 'waiting').length
-      await this.save({})
+      await this.save()
       afterId = rows[rows.length - 1].id
     }
   }
@@ -374,7 +471,7 @@ class Slice {
       })
       if (rows.length === 0) return
       await putOff(this.held, rows, reason)
-      await this.save({})
+      await this.save()
       afterId = rows[rows.length - 1].id
     }
   }
@@ -401,9 +498,9 @@ class Slice {
 async function startOver(
   tx: DbTransaction,
   { importId, trigger }: GleanRunLease,
-  { done, listing, listed }: GleanRunProgress
+  { done, jobs }: GleanRunProgress
 ): Promise<boolean> {
-  if (trigger !== 'preview' || done.length > 0 || listing || listed) return false
+  if (trigger !== 'preview' || done.length > 0 || Object.keys(jobs).length > 0) return false
   const [{ asked }] = await tx
     .select({ asked: askedToImport })
     .from(sourceImport)
@@ -514,14 +611,14 @@ async function workOn(
     if (error instanceof GleanPermissionError) return fail('missing_permission')
     if (slice) throw error
     if (isSignInLost(error)) return fail('needs_reauth')
-    logger.warn('Glean could not be opened', { runId: held.runId, error: describeError(error) })
-    const wait = nextWait(progress)
+    logger.warn('Glean could not be opened', { runId: held.runId, ...gleanFailureFields(error) })
+    const wait = nextWait(progress.waits)
     if (!wait) return fail('glean_unavailable')
-    await handBackRun(held, wait.progress, wait.resumeAt)
-    return { next: 'continue', resumeAt: wait.resumeAt }
+    await handBackRun(held, { ...progress, waits: progress.waits + 1 }, wait)
+    return { next: 'continue', resumeAt: wait }
   } finally {
     await glean?.close().catch((error: unknown) => {
-      logger.warn('Glean could not be closed', { runId: held.runId, error: describeError(error) })
+      logger.warn('Glean could not be closed', { runId: held.runId, ...gleanFailureFields(error) })
     })
   }
 }
@@ -540,7 +637,7 @@ export async function workOnRun(
   const { lease, progress } = claimed
   /** Not thrown on: a failed query carries what it was given, and here that is people's titles. */
   const stopped = (error: unknown) =>
-    logger.error('Glean import worker stopped', { runId, error: describeError(error) })
+    logger.error('Glean import worker stopped', { runId, ...gleanFailureFields(error) })
   try {
     const result = await runWithOutboundOrganization(lease.person.organizationId, () =>
       workOn(lease, progress, budgetMs, signal ?? new AbortController().signal)

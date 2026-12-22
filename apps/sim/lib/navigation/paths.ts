@@ -26,8 +26,8 @@ export const LANDING_HREF = '/?home'
  */
 export const WORKSPACES_PATH = '/workspace'
 
-/** Opens full settings in the viewer's most recent accessible workspace. */
-export const WORKSPACE_SETTINGS_PATH = `${WORKSPACES_PATH}?redirect=settings`
+/** The Zoom Marketplace install link doubles as the return path after sign-in. */
+export const ZOOM_MARKETPLACE_PATH = '/marketplace/zoom'
 
 /** Root of the organization surface; `/o` alone resolves like {@link APP_ENTRY_PATH}. */
 const ORGANIZATIONS_PATH = '/o'
@@ -46,7 +46,6 @@ export function organizationRoutes(organizationId: string) {
     integrations: `${root}/integrations`,
     accountToolPermissions: (credentialId: string) =>
       `${root}/integrations/accounts/${encodeURIComponent(credentialId)}`,
-    benchmark: `${root}/benchmark`,
     memberSecrets: `${root}/integrations/secrets`,
     simLinks: `${root}/links`,
     meetings: `${root}/meetings`,

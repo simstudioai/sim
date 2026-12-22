@@ -252,6 +252,8 @@ const api: SimDesktopApi = {
       shortcut: MeetingShortcut | null
     ): Promise<DesktopPreferences> =>
       ipcRenderer.invoke('desktop:settings:set-meeting-shortcut', action, shortcut),
+    setMeetingSpeakerNames: (enabled: boolean): Promise<DesktopPreferences> =>
+      ipcRenderer.invoke('desktop:settings:set-meeting-speaker-names', enabled),
     setBrowserSearchSuggestionsEnabled: (enabled: boolean): Promise<DesktopPreferences> =>
       ipcRenderer.invoke('desktop:settings:set-browser-search-suggestions', enabled),
     notify: (payload: DesktopNotificationPayload): Promise<boolean> =>
@@ -466,6 +468,14 @@ const api: SimDesktopApi = {
       ipcRenderer.on('browser-agent:scope-suspended', listener)
       return () => {
         ipcRenderer.removeListener('browser-agent:scope-suspended', listener)
+      }
+    },
+    onPanelDisplaced: (callback: (displaced: boolean, scopeId: string) => void): (() => void) => {
+      const listener = (_event: unknown, displaced: boolean, scopeId: string) =>
+        callback(displaced, scopeId)
+      ipcRenderer.on('browser-agent:panel-displaced', listener)
+      return () => {
+        ipcRenderer.removeListener('browser-agent:panel-displaced', listener)
       }
     },
   },

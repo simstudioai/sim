@@ -8,6 +8,7 @@ import { listWebhooksContract } from '@/lib/api/contracts/webhooks'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { presentWebhookWithWorkflow } from '@/lib/webhooks/presenter'
 import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
 
 const logger = createLogger('WebhooksAPI')
@@ -89,7 +90,10 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       logger.info(
         `Retrieved ${webhooks.length} webhooks for workflow ${workflowId} block ${blockId}`
       )
-      return NextResponse.json({ webhooks }, { status: 200 })
+      return NextResponse.json(
+        { webhooks: webhooks.map(presentWebhookWithWorkflow) },
+        { status: 200 }
+      )
     }
 
     if (workflowId && !blockId) {
@@ -115,7 +119,10 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       )
 
     logger.info(`Retrieved ${webhooks.length} workspace-accessible webhooks`)
-    return NextResponse.json({ webhooks }, { status: 200 })
+    return NextResponse.json(
+      { webhooks: webhooks.map(presentWebhookWithWorkflow) },
+      { status: 200 }
+    )
   } catch (error) {
     logger.error('Error fetching webhooks', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

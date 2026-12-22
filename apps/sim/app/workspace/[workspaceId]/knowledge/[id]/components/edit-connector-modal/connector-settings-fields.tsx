@@ -13,14 +13,17 @@ import { ChevronDown, ChevronRight, Plus } from '@sim/emcn/icons'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
+import type {
+  SourceSelectionLabel,
+  SourceSelectionLabels,
+} from '@/lib/knowledge/connectors/source-identity'
+import { liveSearchSourceMeta } from '@/lib/knowledge/connectors/source-settings'
 import {
   getProviderIdFromServiceId,
   getServiceAccountProviderForProviderId,
   type OAuthProvider,
 } from '@/lib/oauth'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
-import { liveSearchSourceMeta } from '@/lib/sim-search/live/source-settings'
-import type { SourceSelectionLabel, SourceSelectionLabels } from '@/lib/sim-search/source-identity'
 import {
   ConnectServiceAccountModal,
   useServiceAccountConnectTarget,

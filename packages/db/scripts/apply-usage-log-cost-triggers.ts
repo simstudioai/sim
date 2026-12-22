@@ -8,9 +8,9 @@ import { retryOnLockTimeout } from './lock-timeout-retry'
  * Push-managed databases (local, dev and the `push` integration path run `db:push`, which runs
  * this after every push) never receive the raw SQL that versioned migrations install, so no
  * `usage_log` change would reach the usage cost rollup there. This applies the current trigger
- * functions, the `usage_log` triggers that call them and the rollup's state row, read from
- * migration `0530_usage_log_cost_rollup.sql`, idempotently. On a migrated database every
- * statement replaces an object with its identical self, and the state row is left as it is.
+ * functions, the `usage_log` triggers that call them and the rollup's state rows, read from the
+ * migrations that define them, idempotently. On a migrated database the transaction leaves every
+ * object as it was, and the state rows are not touched.
  */
 const logger = createLogger('UsageLogCostTriggers')
 
@@ -35,26 +35,37 @@ const sql = postgres(url, {
   connection: { application_name: 'sim-usage-log-cost-triggers' },
 })
 
+/** Each migration that defines them, in order, with the first statement to apply from it. */
+const TRIGGER_MIGRATIONS = [
+  {
+    file: '0530_usage_log_cost_rollup.sql',
+    from: 'CREATE OR REPLACE FUNCTION log_usage_log_cost_insert',
+  },
+  { file: '0538_usage_log_cost_week_buckets.sql', from: 'LOCK TABLE usage_log ' },
+] as const
+
 /**
- * The function, trigger and state statements of the migration, read from it so the two cannot
- * drift: everything from the first function to the migration's closing COMMIT.
+ * The function, trigger and state statements of the migrations, read from them so the two cannot
+ * drift: everything from each one's first statement to its closing COMMIT.
  */
 function readTriggerSql(): string {
-  const migration = readFileSync(
-    fileURLToPath(new URL('../migrations/0530_usage_log_cost_rollup.sql', import.meta.url)),
-    'utf8'
-  )
-  const start = migration.indexOf('CREATE OR REPLACE FUNCTION log_usage_log_cost_insert')
-  const end = migration.lastIndexOf('COMMIT;')
-  if (start === -1 || end < start) {
-    throw new Error('0530_usage_log_cost_rollup.sql no longer has the expected trigger section')
-  }
-  return migration.slice(start, end).replaceAll('--> statement-breakpoint', '')
+  return TRIGGER_MIGRATIONS.map(({ file, from }) => {
+    const migration = readFileSync(
+      fileURLToPath(new URL(`../migrations/${file}`, import.meta.url)),
+      'utf8'
+    )
+    const start = migration.indexOf(from)
+    const end = migration.lastIndexOf('COMMIT;')
+    if (start === -1 || end < start) {
+      throw new Error(`${file} no longer has the expected trigger section`)
+    }
+    return migration.slice(start, end).replaceAll('--> statement-breakpoint', '')
+  }).join('\n')
 }
 
 try {
   const triggerSql = readTriggerSql()
-  // One transaction, so the state row's empty-ledger check runs under the triggers' table lock.
+  // One transaction, so the state rows' empty-ledger checks run under the triggers' table lock.
   await retryOnLockTimeout(
     () =>
       sql.begin(async (tx) => {

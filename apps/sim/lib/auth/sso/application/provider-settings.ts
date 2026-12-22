@@ -1,6 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { db, ssoDomain, ssoProvider } from '@sim/db'
+import type { MemberSeatClass } from '@sim/db/schema'
 import {
   forgetPrimaryProvider,
   isNamedPrimary,
@@ -22,6 +23,7 @@ import { ssoProviderOperations } from '@/lib/auth/sso/application/operations'
 import { markSignInProviders } from '@/lib/auth/sso/primary-provider'
 import { lockSsoProvider } from '@/lib/auth/sso/provider-lock'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
@@ -57,7 +59,7 @@ async function loadProviders(principal: Principal, input: ProviderListInput) {
     ? eq(
         ssoProvider.organizationId,
         (
-          await authorizeOrganizationOperation(principal, ssoProviderOperations.list, {
+          await authorizeOrganizationAttempt(principal, ssoProviderOperations.list, {
             organizationId: input.organizationId,
           })
         ).organizationId
@@ -79,6 +81,7 @@ async function loadProviders(principal: Principal, input: ProviderListInput) {
         userId: ssoProvider.userId,
         organizationId: ssoProvider.organizationId,
         jitProvisioningEnabled: ssoProvider.jitProvisioningEnabled,
+        jitSeatClass: ssoProvider.jitSeatClass,
         domainVerified: ssoProvider.domainVerified,
         domainKey: ssoProviderDomainKey,
         isNamedPrimary,
@@ -100,6 +103,7 @@ async function loadProviders(principal: Principal, input: ProviderListInput) {
       userId: ssoProvider.userId,
       organizationId: ssoProvider.organizationId,
       jitProvisioningEnabled: ssoProvider.jitProvisioningEnabled,
+      jitSeatClass: ssoProvider.jitSeatClass,
       domainVerified: ssoProvider.domainVerified,
       domainKey: ssoProviderDomainKey.as('domain_key'),
       isPrimary:
@@ -142,6 +146,7 @@ export interface SsoProviderSettings {
   userId: string
   organizationId: string | null
   jitProvisioningEnabled: boolean
+  jitSeatClass: MemberSeatClass
   domainVerified: boolean
   domainKey: string
   isPrimary: boolean
@@ -170,7 +175,7 @@ async function executeDeleteProvider(
   if (!provider || (input.organizationId && provider.organizationId !== input.organizationId))
     throw new OrchestrationError('not_found', 'Provider not found')
   if (provider.organizationId) {
-    await authorizeOrganizationOperation(principal, ssoProviderOperations.delete, {
+    await authorizeOrganizationAttempt(principal, ssoProviderOperations.delete, {
       organizationId: provider.organizationId,
     })
   } else if (principal.kind !== 'session' || provider.userId !== principal.userId) {

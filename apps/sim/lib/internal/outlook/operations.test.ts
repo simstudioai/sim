@@ -59,6 +59,7 @@ const MAIL_CONTEXT = {
   requestId: 'request-1',
   userId: 'user-1',
   workspaceId: 'workspace-1',
+  fileReader: () => null,
 }
 
 const RAW_ATTACHMENT = {

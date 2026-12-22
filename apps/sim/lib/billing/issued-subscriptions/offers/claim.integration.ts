@@ -34,6 +34,7 @@ import {
   outboxEvent,
   permissions,
   project,
+  session,
   subscription,
   user,
   workspace,
@@ -44,7 +45,6 @@ import { stripeBillingFake as stripeFake } from '@sim/testing/mocks/stripe-billi
 import { generateId } from '@sim/utils/id'
 import { and, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { env } from '@/lib/core/config/env'
 
 const { restoreEnvironment } = vi.hoisted(() => {
   const fixture: Record<string, string> = {
@@ -64,10 +64,6 @@ const { restoreEnvironment } = vi.hoisted(() => {
   }
 })
 
-// Sponsorship issuance is behind the `sponsored-subscriptions` flag, which these suites exercise.
-const previousSponsoredSubscriptions = env.SPONSORED_SUBSCRIPTIONS
-Object.assign(env, { SPONSORED_SUBSCRIPTIONS: true })
-
 vi.mock('@/lib/billing/stripe-client', async () => {
   const { stripeBillingFake } = await import('@sim/testing/mocks/stripe-billing.mock')
   return { requireStripeClient: () => stripeBillingFake, getStripeClient: () => stripeBillingFake }
@@ -77,6 +73,9 @@ vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   isBillingEnabled: true,
 }))
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
+vi.mock('@/lib/messaging/email/verification', () => ({
+  isEmailVerificationEffectivelyEnabled: () => true,
+}))
 
 import { NextRequest } from 'next/server'
 import type { AdminSubscriptionOfferTerms } from '@/lib/api/contracts/v1/admin/subscription-offers'
@@ -465,7 +464,6 @@ afterAll(async () => {
     }
   } finally {
     restoreEnvironment()
-    Object.assign(env, { SPONSORED_SUBSCRIPTIONS: previousSponsoredSubscriptions })
   }
 })
 
@@ -668,6 +666,38 @@ describe('proving the inbox', () => {
       .from(user)
       .where(eq(user.id, recipient.id))
     expect(row?.emailVerified).toBe(true)
+  })
+
+  it('signs out the other sessions of an account the link first verifies', async () => {
+    const recipient = await createUser({ verified: false })
+    const issued = await offer(teamTerms(recipient.email))
+    const now = new Date()
+    const [claiming, other] = [generateId(), generateId()]
+    await db.insert(session).values(
+      [claiming, other].map((id) => ({
+        id,
+        token: generateId(),
+        userId: recipient.id,
+        expiresAt: new Date(now.getTime() + 3_600_000),
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+
+    expect(
+      await acceptSubscriptionOffer({
+        offerId: issued.id,
+        token: issued.token,
+        userId: recipient.id,
+        sessionId: claiming,
+        userEmail: recipient.email,
+        userName: recipient.name,
+        workspaceIds: [],
+      })
+    ).toMatchObject({ success: true })
+    expect(
+      await db.select({ id: session.id }).from(session).where(eq(session.userId, recipient.id))
+    ).toEqual([{ id: claiming }])
   })
 })
 
@@ -938,20 +968,6 @@ describe('the issue an accept starts', () => {
     expect(await memberships(recipient.id)).toEqual([
       { organizationId: claimed.organizationId, role: 'owner' },
     ])
-  })
-
-  it('leaves a sponsored offer open while sponsorships are turned off', async () => {
-    const recipient = await createUser()
-    const issued = await offer(teamTerms(recipient.email, { endsAt: inDays(45) }))
-    Object.assign(env, { SPONSORED_SUBSCRIPTIONS: false })
-    try {
-      const result = await accept(recipient, issued.id, issued.token)
-      expect(result).toMatchObject({ success: false, kind: 'unavailable' })
-    } finally {
-      Object.assign(env, { SPONSORED_SUBSCRIPTIONS: true })
-    }
-    expect(await readOffer(issued.id)).toMatchObject({ status: 'open', issueOperationId: null })
-    expect(await memberships(recipient.id)).toEqual([])
   })
 
   it("starts a paid Enterprise issue on the offer's contract, anchored on the accept date", async () => {

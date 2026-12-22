@@ -31,8 +31,8 @@ const hoisted = vi.hoisted(() => ({
   audit: vi.fn(),
   policies: vi.fn(),
 }))
-vi.mock('@/lib/sim-search/live/policy-store', async (original) => ({
-  ...(await original<typeof import('@/lib/sim-search/live/policy-store')>()),
+vi.mock('@/lib/knowledge/live/policy-store', async (original) => ({
+  ...(await original<typeof import('@/lib/knowledge/live/policy-store')>()),
   loadLiveSearchPolicies: hoisted.policies,
 }))
 vi.mock('@/lib/core/application', () => ({ recordProjectedUseCaseAuditEntries: hoisted.audit }))
@@ -41,7 +41,7 @@ vi.mock('@/lib/core/config/block-visibility', () => blockVisibilityMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/credential-groups/credentials', () => credentialGroupsCredentialsMock)
 vi.mock('@/lib/credentials/managed-oauth', () => credentialsManagedOauthMock)
-vi.mock('@/lib/knowledge/application/personal-search-integrations', () => ({
+vi.mock('@/ee/sim-search/application/personal-search-integrations', () => ({
   listPersonalSearchIntegrations: { execute: hoisted.inventory },
 }))
 vi.mock('@/lib/knowledge/search/integration-policy', () => knowledgeSearchIntegrationPolicyMock)
@@ -50,7 +50,7 @@ vi.mock('@/lib/integrations/tool-projection', () => ({
 }))
 
 import { resolveOrganizationPersonalToken } from '@/lib/credentials/application/resolve-organization-personal-token'
-import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
+import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 
 const mocks = {
   ...hoisted,

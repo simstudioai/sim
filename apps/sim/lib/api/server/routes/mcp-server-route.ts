@@ -42,11 +42,18 @@ export function readMcpCredentialHeaders(headers: Headers): V2CredentialHeaders 
   return { apiKey: apiKey ?? (oauthBearer ? null : bearer), bearer: oauthBearer }
 }
 
-/** Authenticates an MCP request, verifying OAuth tokens against the server's own audience. */
-export function mcpCredentialAuth(audience: OAuthAccessTokenOptions) {
+/**
+ * Authenticates an MCP request, verifying OAuth tokens against the server's own audience. A server
+ * for one organization names it, for the rate limits of its Search-only members.
+ */
+export function mcpCredentialAuth(audience: OAuthAccessTokenOptions, organizationId?: string) {
   return {
     authenticate(request: NextRequest) {
-      return authenticateV2ApiKey(readMcpCredentialHeaders(request.headers), audience)
+      return authenticateV2ApiKey(
+        readMcpCredentialHeaders(request.headers),
+        audience,
+        organizationId
+      )
     },
   }
 }

@@ -1,5 +1,6 @@
 /** The hidden page that hears a meeting. The main process drives it through `meetingCapture`. */
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
+import { AudioKeeper } from '@/renderer/recorder/audio-keeper'
 import { CaptureTrack } from '@/renderer/recorder/capture-track'
 import type { SpeechTrack } from '@/renderer/recorder/speech-track'
 import {
@@ -27,6 +28,21 @@ let settling: number | undefined
 let tracks = new Map<DesktopMeetingTrack, CaptureTrack>()
 /** What was transcribing the tracks of a meeting just paused, in case it goes straight on. */
 const paused = new Map<DesktopMeetingTrack, { speech: SpeechTrack; timer: number }>()
+/** The meeting's key terms as Sim last gave them; null until it has. */
+let keyterms: readonly string[] | null = null
+/** What keeps each track's audio, through pauses, until the meeting stops. */
+const keepers = new Map<DesktopMeetingTrack, AudioKeeper>()
+
+/** The keeper of a track, made on first need; none when the audio is not kept. */
+function keeperFor(name: DesktopMeetingTrack, keepAudio: boolean): AudioKeeper | null {
+  if (!keepAudio) return null
+  let keeper = keepers.get(name)
+  if (!keeper) {
+    keeper = new AudioKeeper(name, (event) => api.send(event))
+    keepers.set(name, keeper)
+  }
+  return keeper
+}
 
 function takePaused(name: DesktopMeetingTrack): SpeechTrack | null {
   const entry = paused.get(name)
@@ -44,7 +60,7 @@ let handingOver: Promise<unknown> = Promise.resolve()
 let turn = 0
 
 /** Hears the meeting, with the sessions of a pause it goes on from, once that pause has left them. */
-async function start(elapsedMs: number, chosen: string | null): Promise<void> {
+async function start(elapsedMs: number, chosen: string | null, keepAudio: boolean): Promise<void> {
   const mine = ++turn
   microphone = chosen
   const clock = new MeetingClock(elapsedMs)
@@ -55,7 +71,15 @@ async function start(elapsedMs: number, chosen: string | null): Promise<void> {
   tracks = new Map(
     MEETING_TRACKS.map((name) => [
       name,
-      new CaptureTrack(name, clock, api, takePaused(name), name === 'me' ? microphone : null),
+      new CaptureTrack(
+        name,
+        clock,
+        api,
+        takePaused(name),
+        name === 'me' ? microphone : null,
+        () => keyterms,
+        keeperFor(name, keepAudio)
+      ),
     ])
   )
   for (const track of tracks.values()) void track.open()
@@ -65,6 +89,9 @@ async function start(elapsedMs: number, chosen: string | null): Promise<void> {
 async function release(pausing: boolean): Promise<void> {
   const released = [...tracks]
   tracks = new Map()
+  // Taken at once: a start that comes before this is over keeps its audio with keepers of its own.
+  const finishing = pausing ? [] : [...keepers.values()]
+  if (!pausing) keepers.clear()
   const earlier = releasing
   const speeches = Promise.all(
     released.map(async ([name, track]) => ({ name, speech: await track.release() }))
@@ -83,9 +110,14 @@ async function release(pausing: boolean): Promise<void> {
   )
   releasing = Promise.all([earlier, releases])
   await releases
-  if (pausing) return
+  // Its audio so far is handed on before the halt is answered, so none waits in a page that may go.
+  if (pausing) {
+    await Promise.all([...keepers.values()].map((keeper) => keeper.flush()))
+    return
+  }
   await earlier
   await Promise.all(MEETING_TRACKS.map((name) => takePaused(name)?.finish()))
+  await Promise.all(finishing.map((keeper) => keeper.finish()))
 }
 
 /** Tells Sim which microphones there are, and has the person heard through the one they should. */
@@ -110,7 +142,7 @@ void devicesChanged()
 window.meetingCapture = (command): Promise<void> | undefined => {
   switch (command.type) {
     case 'start':
-      void start(command.elapsedMs, command.microphone)
+      void start(command.elapsedMs, command.microphone, command.keepAudio)
       break
     case 'microphone':
       microphone = command.microphone
@@ -119,10 +151,17 @@ window.meetingCapture = (command): Promise<void> | undefined => {
     case 'retry':
       void tracks.get(command.track)?.open()
       break
+    case 'keyterms':
+      keyterms = command.keyterms
+      for (const track of tracks.values()) track.applyKeyterms()
+      for (const { speech } of paused.values()) speech.applyKeyterms()
+      break
     case 'flush':
       return Promise.all([...tracks.values()].map((track) => track.flush())).then(() => undefined)
     case 'halt':
       turn += 1
+      // The page outlives the meeting; the next one must not hear this one's names.
+      if (!command.pausing) keyterms = null
       void release(command.pausing).then(() => api.send({ type: 'halted', id: command.id }))
       break
   }

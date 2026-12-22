@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ChipConfirmModal, ChipDropdown, ChipInput, ChipModalError, ChipTag, cn } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
+import dynamic from 'next/dynamic'
 import { useQueryStates } from 'nuqs'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import {
@@ -32,7 +33,6 @@ import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { WorkspaceBudgetModal } from '@/ee/organization-usage/components/workspace-budget-modal'
 import {
   useArchiveOrganizationWorkspace,
   useOrganizationWorkspaceDirectory,
@@ -40,6 +40,15 @@ import {
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
+
+/** Loaded only when an admin who can manage budgets opens one. */
+const WorkspaceBudgetModal = dynamic(
+  () =>
+    import('@/ee/organization-usage/components/workspace-budget-modal').then(
+      (m) => m.WorkspaceBudgetModal
+    ),
+  { loading: () => null }
+)
 
 const GROUP_OPTIONS = [
   { value: 'team', label: 'Team' },
@@ -79,7 +88,7 @@ function activityDescription(
 function workspaceDescription(workspace: OrganizationWorkspaceDirectoryEntry): string | undefined {
   if (workspace.activity) return activityDescription(workspace.activity)
   const member = workspace.member ? `${workspace.member.name} · ${workspace.member.email}` : null
-  if (workspace.deletesAt) {
+  if (workspace.retiredAt) {
     const deletes = deletionText({
       deletesAt: workspace.deletesAt,
       deletedAt: workspace.deletedAt,

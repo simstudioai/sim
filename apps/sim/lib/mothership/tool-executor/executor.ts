@@ -16,6 +16,7 @@ import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-c
 import { isOwnerScopedFile } from '@/lib/mothership/file-owners'
 import { projectToolErrorMessageForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
 import { recordSecretUsage } from '@/lib/secrets/usage/record'
+import { recordToolRefusal, type ToolRefusalReason } from '@/lib/tool-execution/refusal-audit'
 import { executeTool as executeAppTool } from '@/tools'
 import { getToolMetadata } from '@/tools/metadata'
 import { getToolEntry, isClientExecuted, isKnownTool, isSimExecuted } from './router'
@@ -43,29 +44,27 @@ export function clearHandlers(): void {
   handlerRegistry.clear()
 }
 
+/** Audits a call this turn may not make. A tool that is only offered or planned never gets here. */
+export function recordRefusedChatTool(
+  toolId: string,
+  reason: ToolRefusalReason,
+  context: ToolExecutionContext
+): void {
+  recordToolRefusal({
+    toolId,
+    reason,
+    context: { ...context, governedSubjectHoldsGrants: runHoldsGrants(context) },
+  })
+}
+
 export async function executeTool(
   toolId: string,
   params: Record<string, unknown>,
   context: ToolExecutionContext
 ): Promise<ToolExecutionResult> {
-  if (!(await isToolAllowed(toolId, context)))
+  if (!(await isToolAllowed(toolId, context))) {
+    recordRefusedChatTool(toolId, 'CHAT_TOOL_NOT_ALLOWED', context)
     return { success: false, error: TOOL_NOT_ALLOWED_MESSAGE }
-  if (
-    context.benchmark &&
-    !(context.benchmark === 'distill'
-      ? toolId === 'sim_cli' &&
-        context.workspaceId &&
-        !context.organizationId &&
-        !context.targetWorkspaceId &&
-        !context.workflowId
-      : (context.benchmark === 'plan' || context.benchmark === 'resolve') &&
-        ['search_workspace', 'read_document'].includes(toolId) &&
-        context.organizationId &&
-        !context.workspaceId &&
-        !context.workflowId &&
-        !context.targetWorkspaceId)
-  ) {
-    return { success: false, error: 'This tool is unavailable in this benchmark stage.' }
   }
   if (toolId === 'open_resource') {
     const parsed = openResourceInputSchema.safeParse(params)
@@ -225,6 +224,7 @@ async function executeBoundTool(
       requiredPermission
     )
   ) {
+    recordRefusedChatTool(toolId, 'INSUFFICIENT_WORKSPACE_ROLE', context)
     return {
       success: false,
       error: `Permission denied: ${toolId} requires ${requiredPermission} access. You have '${context.userPermission ?? 'none'}' permission.`,
@@ -277,6 +277,7 @@ async function executeGatedTool(
           organizationId: context.organizationId,
           executionId: context.executionId,
           chatId: context.chatId,
+          runId: context.runId,
           toolCallId: context.toolCallId,
           mcpBlockId: context.mcpBlockId,
           executorDelegationOrigin: context.executorDelegationOrigin ?? {
@@ -285,6 +286,7 @@ async function executeGatedTool(
             ...(context.executionId ? { executionId: context.executionId } : {}),
           },
           copilotToolExecution: context.copilotToolExecution,
+          userIsActing: runHoldsGrants(context),
           copilotInteractionMode: context.copilotInteractionMode,
           requestMode: context.requestMode,
           billingAttribution: context.billingAttribution,
