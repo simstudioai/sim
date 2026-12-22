@@ -310,11 +310,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
   const renderActions = (provider: BYOKManagerProvider) => {
     if (!hasStoredKey(provider.id)) {
       if (!capabilities.add) return null
-      return (
-        <Chip variant='primary' onClick={() => openEditModal(provider.id)}>
-          Add key
-        </Chip>
-      )
+      return <Chip onClick={() => openEditModal(provider.id)}>Add key</Chip>
     }
 
     if (props.multiKey) {
@@ -377,7 +373,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
             No providers found matching "{searchTerm}"
           </SettingsEmptyState>
         ) : sections ? (
-          <div className='flex flex-col gap-7'>
+          <div className='flex flex-col gap-8'>
             {sections.map((section) => {
               const rows = providers.filter(
                 (p) => section.ids.includes(p.id) && filteredIds.has(p.id)
@@ -494,9 +490,9 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
                   aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
                 >
                   {showApiKey ? (
-                    <EyeOff className='size-[13px]' />
+                    <EyeOff className='size-[14px]' />
                   ) : (
-                    <Eye className='size-[13px]' />
+                    <Eye className='size-[14px]' />
                   )}
                 </Button>
               }

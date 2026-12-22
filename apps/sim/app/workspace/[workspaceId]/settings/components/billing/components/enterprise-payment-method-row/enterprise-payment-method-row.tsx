@@ -74,11 +74,11 @@ export function EnterprisePaymentMethodRow({
     <div
       className={cn(
         'flex items-center justify-between gap-3',
-        promptAutoPay && 'rounded-xl border border-[var(--border)] px-4 py-3'
+        promptAutoPay && 'rounded-2xl bg-[var(--surface-5)] px-4 py-2.5'
       )}
     >
       <div className='flex min-w-0 flex-col'>
-        <span className='text-small text-[var(--text-body)]'>Payment method</span>
+        <span className='text-sm text-[var(--text-body)]'>Payment method</span>
         {promptAutoPay ? (
           <span className='text-caption text-[var(--text-muted)]'>{describe()}</span>
         ) : (

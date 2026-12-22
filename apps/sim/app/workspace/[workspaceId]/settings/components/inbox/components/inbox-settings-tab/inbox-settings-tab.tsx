@@ -112,7 +112,7 @@ export function InboxSettingsTab() {
 
   return (
     <>
-      <div className='flex flex-col gap-7'>
+      <div className='flex flex-col gap-8'>
         {config?.address && (
           <SettingsSection label="Sim's email">
             <div className='flex flex-col gap-1.5'>
@@ -164,7 +164,7 @@ export function InboxSettingsTab() {
               <ChipInput
                 value={config.address}
                 readOnly
-                inputClassName='cursor-default font-mono text-small'
+                inputClassName='cursor-default font-mono text-sm'
               />
             </div>
           </SettingsSection>
@@ -176,7 +176,7 @@ export function InboxSettingsTab() {
               Only emails from these addresses can create tasks.
             </p>
 
-            <div className='mt-1 flex flex-col gap-[1px] overflow-hidden rounded-lg border border-[var(--border)]'>
+            <div className='mt-1 flex flex-col gap-0.5 overflow-hidden rounded-lg border border-[var(--border)]'>
               {sendersLoading ? null : (
                 <>
                   {sendersData?.workspaceMembers.map((member) => (

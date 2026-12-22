@@ -137,7 +137,7 @@ function ActivityList({ organizationId, active }: ActivityListProps) {
       {entries.map((entry: ScimActivityEntry) => {
         const failed = entry.status >= 400
         return (
-          <div key={entry.id} className='flex flex-col gap-0.5 text-small'>
+          <div key={entry.id} className='flex flex-col gap-0.5 text-sm'>
             <div className='flex items-center gap-2'>
               <ChipTag variant={failed ? 'gray' : 'mono'} invalid={failed}>
                 {entry.status}
@@ -255,7 +255,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
           </SettingRow>
 
           <SettingRow label='Status'>
-            <p className='text-small text-[var(--text-muted)]'>
+            <p className='text-caption text-[var(--text-muted)]'>
               {connection.userCount} provisioned member{connection.userCount === 1 ? '' : 's'},{' '}
               {connection.groupCount} group{connection.groupCount === 1 ? '' : 's'}. Last request{' '}
               {formatRelative(connection.lastRequestAt)}; last reconciled{' '}
@@ -294,7 +294,6 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
                 options={[...CREDENTIAL_EXPIRY_OPTIONS]}
               />
               <Chip
-                variant='primary'
                 onClick={handleIssue}
                 disabled={issueCredential.isPending || connection.credentials.length >= 2}
               >
@@ -465,7 +464,7 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
   }
 
   return (
-    <div className='flex flex-col gap-7'>
+    <div className='flex flex-col gap-8'>
       <SettingsSection label='Directory provisioning'>
         <div className='flex flex-col gap-4.5'>
           <div className='flex items-center justify-between gap-4'>
@@ -496,7 +495,7 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
         </div>
       </SettingsSection>
       {connection && (
-        <div hidden={!enabled} className='flex flex-col gap-7'>
+        <div hidden={!enabled} className='flex flex-col gap-8'>
           <ConnectionDetails
             organizationId={organizationId}
             connection={connection}

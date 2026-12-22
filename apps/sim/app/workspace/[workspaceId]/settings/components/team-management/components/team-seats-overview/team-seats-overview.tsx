@@ -44,18 +44,14 @@ export function TeamSeatsOverview({
       <SettingsSection label='Seats'>
         <div className='flex items-center justify-between gap-3'>
           <div className='flex min-w-0 flex-col'>
-            <span className='text-small text-[var(--text-body)]'>
+            <span className='text-sm text-[var(--text-body)]'>
               No active organization subscription
             </span>
-            <span className='text-small text-[var(--text-muted)]'>
+            <span className='text-caption text-[var(--text-muted)]'>
               Choose an organization plan to invite members.
             </span>
           </div>
-          {billingHref && (
-            <ChipLink href={billingHref} variant='primary'>
-              View plans
-            </ChipLink>
-          )}
+          {billingHref && <ChipLink href={billingHref}>View plans</ChipLink>}
         </div>
       </SettingsSection>
     )
@@ -87,7 +83,7 @@ export function TeamSeatsOverview({
     return (
       <SettingsSection label='Seats'>
         <div className='flex items-center justify-between gap-2'>
-          <span className='text-small text-[var(--text-body)] tabular-nums'>
+          <span className='text-sm text-[var(--text-body)] tabular-nums'>
             {usedSeats} {usedSeats === 1 ? 'seat' : 'seats'}
           </span>
           {pendingBadge}
@@ -100,7 +96,7 @@ export function TeamSeatsOverview({
     <SettingsSection label='Seats'>
       <div className='flex flex-col gap-2.5'>
         <div className='flex items-center justify-between gap-2'>
-          <span className='text-small text-[var(--text-body)] tabular-nums'>
+          <span className='text-sm text-[var(--text-body)] tabular-nums'>
             {usedSeats} used / {totalSeats} total
           </span>
           <div className='flex items-center gap-1.5'>
@@ -115,7 +111,7 @@ export function TeamSeatsOverview({
 
         <SegmentedMeter used={usedSeats} total={totalSeats} segments={pillCount} />
 
-        <p className='text-small text-[var(--text-muted)]'>
+        <p className='text-caption text-[var(--text-muted)]'>
           {isOverLimit
             ? 'You have more members than seats. Contact support to add seats.'
             : 'Contact support to change your seat count.'}

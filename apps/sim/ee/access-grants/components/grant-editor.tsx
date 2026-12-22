@@ -510,13 +510,13 @@ function GrantForm({
         <SettingsSection
           label={`Items (${planned.length})`}
           action={
-            <Chip variant='primary' leftIcon={Plus} onClick={() => setPickerOpen(true)}>
+            <Chip leftIcon={Plus} onClick={() => setPickerOpen(true)}>
               Add
             </Chip>
           }
         >
           <div className='flex flex-col gap-3'>
-            <p className='text-small text-[var(--text-muted)]'>
+            <p className='text-caption text-[var(--text-muted)]'>
               Grants unlock only items a permission group marks Can request.
             </p>
             {access.blacklistedProviders.isPending && planned.length > 0 ? (
@@ -589,7 +589,7 @@ function GrantForm({
           }
         >
           {draft.everywhere ? (
-            <p className='text-small text-[var(--text-muted)]'>
+            <p className='text-caption text-[var(--text-muted)]'>
               Every workspace, and outside workspaces.
             </p>
           ) : (
@@ -616,7 +616,6 @@ function GrantForm({
           action={
             grant?.personalUserId ? undefined : (
               <Chip
-                variant='primary'
                 leftIcon={Plus}
                 onClick={() => {
                   setAddPeopleEndsAt(null)

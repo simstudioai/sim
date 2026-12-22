@@ -239,7 +239,7 @@ export function CustomToolDetail({
             : []),
         ]}
       >
-        <div className='flex flex-col gap-7'>
+        <div className='flex flex-col gap-8'>
           <SettingsSection
             label='Schema'
             headerAccessory={

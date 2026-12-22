@@ -25,7 +25,7 @@ export function CreditUsageSection({
   return (
     <SettingsSection label='Credit usage'>
       <div className='flex items-center justify-between px-2'>
-        <div className='flex flex-col justify-center gap-[1px]'>
+        <div className='flex flex-col justify-center gap-0.5'>
           <span className='text-sm text-[var(--text-body)]'>
             {isPending || isError ? '—' : formatCreditsLabel(totalCredits ?? 0)}
           </span>

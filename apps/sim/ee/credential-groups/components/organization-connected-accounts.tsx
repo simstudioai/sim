@@ -46,23 +46,19 @@ export function OrganizationConnectedAccounts({
   if (!group)
     return (
       <div className='flex flex-col gap-4'>
-        <p className='text-small text-[var(--text-muted)]'>
+        <p className='text-caption text-[var(--text-muted)]'>
           Share connected accounts across your organization. Workspaces have no access until you
           allow them.
         </p>
         <div>
-          <Chip
-            variant='primary'
-            disabled={ensure.isPending}
-            onClick={() => ensure.mutate({ organizationId })}
-          >
+          <Chip disabled={ensure.isPending} onClick={() => ensure.mutate({ organizationId })}>
             Set up Credential Groups
           </Chip>
         </div>
       </div>
     )
   return (
-    <div className='flex flex-col gap-7'>
+    <div className='flex flex-col gap-8'>
       <div>
         <ChipSwitch
           aria-label='Credential Groups views'

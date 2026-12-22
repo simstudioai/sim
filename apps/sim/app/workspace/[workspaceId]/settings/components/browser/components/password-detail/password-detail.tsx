@@ -173,9 +173,9 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
                           aria-label={revealed ? 'Hide password' : 'Show password'}
                         >
                           {revealed ? (
-                            <EyeOff className='size-[13px]' />
+                            <EyeOff className='size-[14px]' />
                           ) : (
-                            <Eye className='size-[13px]' />
+                            <Eye className='size-[14px]' />
                           )}
                         </Button>
                       </Tooltip.Trigger>
@@ -194,7 +194,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
                             onClick={() => void copy()}
                             aria-label='Copy password'
                           >
-                            <Duplicate className='size-[13px]' />
+                            <Duplicate className='size-[14px]' />
                           </Button>
                         </Tooltip.Trigger>
                         <Tooltip.Content>Copy password</Tooltip.Content>

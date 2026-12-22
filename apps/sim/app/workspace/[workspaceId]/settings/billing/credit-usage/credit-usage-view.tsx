@@ -175,7 +175,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
       description='Each event that used credits.'
     >
       <div className='flex items-center justify-between'>
-        <span className='text-small text-[var(--text-muted)]'>Total: {totalCreditsLabel}</span>
+        <span className='text-caption text-[var(--text-muted)]'>Total: {totalCreditsLabel}</span>
         <div className='relative'>
           <ChipCombobox
             options={PERIOD_OPTIONS}
@@ -231,7 +231,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
                 aria-label='Load more usage'
                 className={cn(
                   chipVariants({ fullWidth: true }),
-                  'text-small text-[var(--text-muted)]'
+                  'text-caption text-[var(--text-muted)]'
                 )}
               >
                 {isFetchingNextPage ? 'Loading…' : 'Load more'}

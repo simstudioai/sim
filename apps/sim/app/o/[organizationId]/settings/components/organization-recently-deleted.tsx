@@ -30,7 +30,6 @@ function DeletedChatRow({ organizationId, chat }: DeletedChatRowProps) {
       description={chat.deletedAt ? `Deleted ${formatDate(chat.deletedAt)}` : undefined}
       trailing={
         <Chip
-          variant='primary'
           disabled={isPending}
           onClick={() => restoreChat(chat.id, { onError: (error) => toast.error(error.message) })}
         >

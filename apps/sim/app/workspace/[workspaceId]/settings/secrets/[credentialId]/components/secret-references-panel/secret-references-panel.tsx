@@ -103,7 +103,7 @@ export function SecretReferencesPanel({
   }
 
   return (
-    <div className='flex flex-col gap-7'>
+    <div className='flex flex-col gap-8'>
       {data.workflows.map((workflow) => (
         <DetailSection key={workflow.workflowId} title={workflow.workflowName}>
           <div className={RESOURCE_LIST_STACK}>

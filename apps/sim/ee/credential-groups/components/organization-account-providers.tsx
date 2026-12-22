@@ -232,7 +232,7 @@ export function OrganizationAccountProviders({
         action={
           <div className='flex flex-wrap items-center gap-2'>
             <Chip
-              leftAdornment={<Plus className='size-[14px]' />}
+              leftAdornment={<Plus className='size-4' />}
               disabled={pending}
               onClick={() => {
                 update.reset()

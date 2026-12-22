@@ -437,19 +437,11 @@ export function RecentlyDeleted() {
                 }
                 trailing={
                   !canRestore ? null : isRestoring ? (
-                    <Chip variant='primary' disabled>
-                      Restoring...
-                    </Chip>
+                    <Chip disabled>Restoring...</Chip>
                   ) : isRestored ? (
-                    <Chip variant='primary' onClick={() => handleView(resource)}>
-                      View
-                    </Chip>
+                    <Chip onClick={() => handleView(resource)}>View</Chip>
                   ) : (
-                    <Chip
-                      variant='primary'
-                      disabled={isPlaceholderData}
-                      onClick={() => void handleRestore(resource)}
-                    >
+                    <Chip disabled={isPlaceholderData} onClick={() => void handleRestore(resource)}>
                       Restore
                     </Chip>
                   )

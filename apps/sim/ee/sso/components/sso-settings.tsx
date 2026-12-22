@@ -132,7 +132,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
   }
 
   return (
-    <div className='flex flex-col gap-7'>
+    <div className='flex flex-col gap-8'>
       {billing.error != null && (
         <SettingsQueryErrorState
           error={billing.error}
@@ -165,7 +165,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
             onRetry={() => void providers.refetch()}
           />
         ) : signInView === 'list' ? (
-          <div className='flex flex-col gap-7'>
+          <div className='flex flex-col gap-8'>
             <SsoProviderList
               providers={providerList}
               active={tab === 'sign-in'}

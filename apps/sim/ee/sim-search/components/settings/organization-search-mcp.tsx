@@ -9,7 +9,7 @@ export function OrganizationSearchMcp() {
   const { organization, viewer } = useOrganizationContext()
 
   return (
-    <div className='flex max-w-xl flex-col gap-7'>
+    <div className='flex max-w-xl flex-col gap-8'>
       {viewer.canUseSearchMcp ? (
         <div className='flex flex-col gap-4'>
           <SearchMcpConnection

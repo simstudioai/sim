@@ -56,15 +56,15 @@ export function AwsMarketplaceSubscriptionSection({
           return (
             <div key={license.id} className='flex flex-col gap-4'>
               <div className='flex items-center justify-between'>
-                <span className='text-small text-[var(--text-body)]'>Status</span>
+                <span className='text-sm text-[var(--text-body)]'>Status</span>
                 <Badge variant={badge.variant} size='sm'>
                   {badge.label}
                 </Badge>
               </div>
               {rows.map((row) => (
                 <div key={row.label} className='flex items-center justify-between'>
-                  <span className='text-small text-[var(--text-body)]'>{row.label}</span>
-                  <span className='text-small text-[var(--text-muted)]'>{row.value}</span>
+                  <span className='text-sm text-[var(--text-body)]'>{row.label}</span>
+                  <span className='text-caption text-[var(--text-muted)]'>{row.value}</span>
                 </div>
               ))}
             </div>

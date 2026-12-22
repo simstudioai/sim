@@ -320,7 +320,7 @@ function EntityCheckboxGrid({
       <div className='flex flex-col gap-3'>
         {groups.map((group) => (
           <div key={group.label} className='flex flex-col gap-1.5'>
-            <span className='text-small text-[var(--text-muted)]'>{group.label}</span>
+            <span className='text-caption text-[var(--text-muted)]'>{group.label}</span>
             <div className='grid grid-cols-2 gap-x-2 gap-y-0.5'>
               {group.entities.map((entity) => {
                 const checkboxId = `pii-${entity.value}`
@@ -390,11 +390,11 @@ function PiiStagePanel({ stageKey, description, value, onChange }: PiiStagePanel
 
   return (
     <div className='flex flex-col gap-4'>
-      <span className='text-small text-[var(--text-muted)]'>{description}</span>
+      <span className='text-caption text-[var(--text-muted)]'>{description}</span>
 
       <div className='flex flex-col gap-2'>
         <div className='flex items-center gap-1.5'>
-          <span className='text-small text-[var(--text-muted)]'>Entity types</span>
+          <span className='text-sm text-[var(--text-primary)]'>Entity types</span>
           <Info side='top' align='start'>
             US Social Security Number, US bank account number, and Date or time often redact more
             than intended.
@@ -406,7 +406,7 @@ function PiiStagePanel({ stageKey, description, value, onChange }: PiiStagePanel
           onChange={(entityTypes) => update({ entityTypes })}
           belowSearch={
             <div className='flex items-center justify-between gap-3'>
-              <span className='text-small text-[var(--text-muted)]'>Language</span>
+              <span className='text-sm text-[var(--text-primary)]'>Language</span>
               <PiiLanguageSelect
                 value={value.language}
                 onChange={(language) =>
@@ -423,7 +423,7 @@ function PiiStagePanel({ stageKey, description, value, onChange }: PiiStagePanel
 
       <div className='flex flex-col gap-2'>
         <div className='flex items-center gap-1.5'>
-          <span className='text-small text-[var(--text-muted)]'>Custom patterns</span>
+          <span className='text-sm text-[var(--text-primary)]'>Custom patterns</span>
           <Info side='top' align='start'>
             Redact text that matches a regular expression, such as employee IDs or ticket numbers.
             Each match becomes its replacement text in angle brackets, like &lt;EMPLOYEE_ID&gt;.
@@ -511,11 +511,11 @@ function PolicyDetail({
             : []),
         ]}
       >
-        <fieldset disabled={isSaving} className='flex min-w-0 flex-col gap-7'>
+        <fieldset disabled={isSaving} className='flex min-w-0 flex-col gap-8'>
           {!isOrg && (
             <SettingsSection label='Workspaces'>
               <div className='flex items-center justify-between gap-3'>
-                <span className='min-w-0 text-small text-[var(--text-muted)]'>
+                <span className='min-w-0 text-caption text-[var(--text-muted)]'>
                   {draft.workspaceIds.length > 0
                     ? `Overrides ${draft.workspaceIds.length} workspace${draft.workspaceIds.length === 1 ? '' : 's'}`
                     : 'Select the workspaces this override applies to'}
@@ -536,7 +536,7 @@ function PolicyDetail({
           <SettingsSection label='Retention'>
             <div className='flex flex-col gap-3'>
               <div className='flex items-center justify-between gap-3'>
-                <span className='text-small text-[var(--text-muted)]'>Log retention</span>
+                <span className='text-sm text-[var(--text-primary)]'>Log retention</span>
                 <RetentionSelect
                   allowInherit={!isOrg}
                   value={draft.logDays}
@@ -544,7 +544,7 @@ function PolicyDetail({
                 />
               </div>
               <div className='flex items-center justify-between gap-3'>
-                <span className='text-small text-[var(--text-muted)]'>Soft deletion cleanup</span>
+                <span className='text-sm text-[var(--text-primary)]'>Soft deletion cleanup</span>
                 <RetentionSelect
                   allowInherit={!isOrg}
                   value={draft.softDeleteDays}
@@ -552,7 +552,7 @@ function PolicyDetail({
                 />
               </div>
               <div className='flex items-center justify-between gap-3'>
-                <span className='text-small text-[var(--text-muted)]'>Task cleanup</span>
+                <span className='text-sm text-[var(--text-primary)]'>Task cleanup</span>
                 <RetentionSelect
                   allowInherit={!isOrg}
                   value={draft.taskCleanupDays}
@@ -560,10 +560,8 @@ function PolicyDetail({
                 />
               </div>
               <div className='flex items-center justify-between gap-3'>
-                <div className='flex flex-col gap-1'>
-                  <span className='text-small text-[var(--text-muted)]'>
-                    Unused document review
-                  </span>
+                <div className='flex flex-col gap-0.5'>
+                  <span className='text-sm text-[var(--text-primary)]'>Unused document review</span>
                   {draft.unusedDocumentReviewDays !== 'never' &&
                     draft.unusedDocumentReviewDays !== INHERIT && (
                       <p className='text-caption text-[var(--text-muted)]'>
@@ -582,10 +580,8 @@ function PolicyDetail({
                 />
               </div>
               <div className='flex items-center justify-between gap-3'>
-                <div className='flex flex-col gap-1'>
-                  <span className='text-small text-[var(--text-muted)]'>
-                    Disconnected documents
-                  </span>
+                <div className='flex flex-col gap-0.5'>
+                  <span className='text-sm text-[var(--text-primary)]'>Disconnected documents</span>
                   {draft.detachedSourceDays !== 'never' && draft.detachedSourceDays !== INHERIT && (
                     <p className='text-caption text-[var(--text-muted)]'>
                       Kept documents are hidden, then deleted unless restored.
@@ -601,8 +597,8 @@ function PolicyDetail({
               </div>
               {draft.transcriptDays !== null && (
                 <div className='flex items-center justify-between gap-3'>
-                  <div className='flex flex-col gap-1'>
-                    <span className='text-small text-[var(--text-muted)]'>Meeting transcripts</span>
+                  <div className='flex flex-col gap-0.5'>
+                    <span className='text-sm text-[var(--text-primary)]'>Meeting transcripts</span>
                     {isShorterRetention(draft.transcriptDays, original.transcriptDays) && (
                       <p className='text-caption text-[var(--text-error)]'>
                         Transcripts of older meetings will be permanently deleted.
@@ -617,8 +613,8 @@ function PolicyDetail({
               )}
               {draft.deletedMeetingDays !== null && (
                 <div className='flex items-center justify-between gap-3'>
-                  <div className='flex flex-col gap-1'>
-                    <span className='text-small text-[var(--text-muted)]'>Deleted meetings</span>
+                  <div className='flex flex-col gap-0.5'>
+                    <span className='text-sm text-[var(--text-primary)]'>Deleted meetings</span>
                     {isShorterRetention(draft.deletedMeetingDays, original.deletedMeetingDays) && (
                       <p className='text-caption text-[var(--text-error)]'>
                         Older deleted meetings will be permanently deleted.
@@ -664,7 +660,7 @@ function PolicyDetail({
             <div className='flex flex-col gap-4'>
               {!isOrg && (
                 <div className='flex items-center justify-between gap-3'>
-                  <span className='text-small text-[var(--text-muted)]'>
+                  <span className='text-caption text-[var(--text-muted)]'>
                     Organization redaction defaults
                   </span>
                   <ChipSwitch

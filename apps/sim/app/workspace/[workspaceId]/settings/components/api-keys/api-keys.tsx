@@ -393,7 +393,7 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
                     <Tooltip.Trigger asChild>
                       <Chip leftIcon={CircleInfo} aria-label='About personal API keys' />
                     </Tooltip.Trigger>
-                    <Tooltip.Content side='top' className='max-w-xs text-small'>
+                    <Tooltip.Content side='top' className='max-w-xs text-sm'>
                       Hosted usage is billed to this workspace and counts toward the key owner’s
                       limit.
                     </Tooltip.Content>

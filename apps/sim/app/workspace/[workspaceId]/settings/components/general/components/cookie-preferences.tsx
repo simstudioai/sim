@@ -39,7 +39,7 @@ function CookiePreferencesBody() {
     <SettingsSection label='Cookies'>
       <div className='flex flex-col gap-3'>
         <ConsentPreferences onChange={commit} disabled={saving} />
-        <p className='text-small text-[var(--text-muted)]'>
+        <p className='text-caption text-[var(--text-muted)]'>
           Your choice applies to this browser and is kept for 365 days. The{' '}
           <a
             href={`${SIM_SITE_URL}/cookie-policy`}

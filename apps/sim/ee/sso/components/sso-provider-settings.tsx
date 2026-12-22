@@ -573,7 +573,7 @@ export function SsoProviderSettings({
       `${getBaseUrl()}/api/auth/${existingProvider.providerType === 'saml' ? 'sso/saml2/callback' : 'sso/callback'}/${existingProvider.providerId}`
 
     return (
-      <div className='flex flex-col gap-7'>
+      <div className='flex flex-col gap-8'>
         {active &&
           (onBack ? (
             <SettingsPanel
@@ -651,7 +651,7 @@ export function SsoProviderSettings({
             label='On first SSO sign-in'
             labelTooltip='SCIM provisioning rules can turn off automatic membership.'
           >
-            <p className='text-small text-[var(--text-body)]'>
+            <p className='text-sm text-[var(--text-body)]'>
               {existingJitProvisioningEnabled ? 'Automatic' : 'Invite only'}
             </p>
             <p className='text-caption text-[var(--text-muted)]'>
@@ -689,7 +689,7 @@ export function SsoProviderSettings({
 
   return (
     <>
-      <form onSubmit={handleSubmit} autoComplete='off' className='flex flex-col gap-7'>
+      <form onSubmit={handleSubmit} autoComplete='off' className='flex flex-col gap-8'>
         <input
           type='text'
           name='fakeusernameremembered'
@@ -731,7 +731,7 @@ export function SsoProviderSettings({
             <SettingsPanel actions={formActions} />
           ))}
 
-        <fieldset disabled={configureSSOMutation.isPending} className='flex min-w-0 flex-col gap-7'>
+        <fieldset disabled={configureSSOMutation.isPending} className='flex min-w-0 flex-col gap-8'>
           {!existingProvider && (
             <div className='flex flex-wrap items-center justify-between gap-2'>
               <p className='text-caption text-[var(--text-muted)]'>

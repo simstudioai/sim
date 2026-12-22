@@ -448,7 +448,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
       >
         <div className='flex flex-col gap-5 py-1'>
           {error && (
-            <div className='rounded-md border border-[color-mix(in_srgb,var(--text-error)_20%,transparent)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] px-3 py-2 text-small text-[var(--text-error)]'>
+            <div className='rounded-md bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] p-2 text-sm text-[var(--text-error)]'>
               {error}
             </div>
           )}
@@ -506,7 +506,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
           )}
 
           <SettingRow label='Icon' labelTooltip='Square image (PNG, JPEG, or SVG). Optional.'>
-            <div className='flex items-center gap-4'>
+            <div className='flex items-center gap-2'>
               <DropZone
                 onDrop={(event) => {
                   event.preventDefault()
@@ -578,9 +578,9 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
 
           <SettingRow label='Inputs'>
             {deployed.isLoading ? (
-              <p className='text-small text-[var(--text-muted)]'>Loading workflow...</p>
+              <p className='text-caption text-[var(--text-muted)]'>Loading workflow…</p>
             ) : visibleInputs.length === 0 ? (
-              <p className='text-small text-[var(--text-muted)]'>
+              <p className='text-caption text-[var(--text-muted)]'>
                 This workflow’s Start block has no inputs.
               </p>
             ) : (

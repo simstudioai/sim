@@ -138,7 +138,7 @@ export function InboxTaskList() {
                         {task.subject}
                       </span>
                       {task.hasAttachments && (
-                        <Paperclip className='size-[12px] shrink-0 text-[var(--text-muted)]' />
+                        <Paperclip className='size-[14px] shrink-0 text-[var(--text-muted)]' />
                       )}
                     </div>
                     <span className='truncate text-caption text-[var(--text-muted)]'>

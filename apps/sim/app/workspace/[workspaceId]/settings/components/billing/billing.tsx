@@ -535,8 +535,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
   const weeklyRefreshRow = subscription.isPaid && weeklyRefreshDollars > 0 && (
     <div className='flex items-center justify-between'>
-      <span className='text-small text-[var(--text-body)]'>Weekly refresh</span>
-      <span className='text-small text-[var(--text-muted)]'>
+      <span className='text-sm text-[var(--text-body)]'>Weekly refresh</span>
+      <span className='text-caption text-[var(--text-muted)]'>
         +{formatCreditCost(weeklyRefreshDollars)}
       </span>
     </div>
@@ -668,7 +668,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 // Settled without a sponsorship (an error, or none while the summary still says
                 // sponsored): say so and offer a retry; the sponsored-only controls stay hidden.
                 <div className='flex items-center justify-between'>
-                  <span className='text-small text-[var(--text-muted)]'>
+                  <span className='text-caption text-[var(--text-muted)]'>
                     Couldn't load the sponsorship details
                   </span>
                   <Chip disabled={isSponsorshipFetching} onClick={() => void refetchSponsorship()}>
@@ -679,10 +679,10 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
             {periodEnd && !sponsored && (
               <div className='flex items-center justify-between'>
-                <span className='text-small text-[var(--text-body)]'>
+                <span className='text-sm text-[var(--text-body)]'>
                   {getPeriodEndLabel(isCancelledAtPeriodEnd, isTrialing)}
                 </span>
-                <span className='text-small text-[var(--text-muted)]'>
+                <span className='text-caption text-[var(--text-muted)]'>
                   {new Date(periodEnd).toLocaleDateString()}
                 </span>
               </div>
@@ -690,7 +690,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
             {isTrialing && !isOrganizationScope && canManageBilling && !isCancelledAtPeriodEnd && (
               <div className='flex items-center justify-between'>
-                <span className='text-small text-[var(--text-body)]'>
+                <span className='text-sm text-[var(--text-body)]'>
                   End the trial and start paying today
                 </span>
                 <Chip
@@ -719,7 +719,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
               />
             ) : (
               <div className='flex items-center justify-between'>
-                <span className='text-small text-[var(--text-body)]'>
+                <span className='text-sm text-[var(--text-body)]'>
                   {hasPaymentProblem ? paymentProblemLabel : 'Payment method'}
                 </span>
                 <Chip
@@ -734,22 +734,18 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
             {!subscription.isEnterprise && !sponsored && (
               <div className='flex items-center justify-between'>
-                <span className='text-small text-[var(--text-body)]'>
+                <span className='text-sm text-[var(--text-body)]'>
                   {isCancelledAtPeriodEnd ? 'Subscription canceled' : 'Cancel subscription'}
                 </span>
                 {isCancelledAtPeriodEnd ? (
-                  <Chip
-                    variant='primary'
-                    disabled={!canManageBilling}
-                    onClick={handleRestoreSubscription}
-                  >
+                  <Chip disabled={!canManageBilling} onClick={handleRestoreSubscription}>
                     Restore
                   </Chip>
                 ) : (
                   <Chip
-                    variant='destructive'
                     disabled={!canManageBilling}
                     onClick={handleCancelSubscription}
+                    className='hover-hover:bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] hover-hover:[&_*]:text-[var(--text-error)]'
                   >
                     Cancel
                   </Chip>
@@ -822,7 +818,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 aria-label='View all invoices'
                 className={cn(
                   chipVariants({ fullWidth: true }),
-                  'text-small text-[var(--text-muted)]'
+                  'text-caption text-[var(--text-muted)]'
                 )}
               >
                 View all

@@ -96,7 +96,7 @@ function WorkspaceBudgetBody({ budget, error, isRetrying, onRetry }: WorkspaceBu
         />
       ) : null}
       {budget.creditLimit === null ? (
-        <span className='text-small text-[var(--text-muted)]'>No budget</span>
+        <span className='text-caption text-[var(--text-muted)]'>No budget</span>
       ) : (
         <WorkspaceBudgetMeter budget={{ ...budget, creditLimit: budget.creditLimit }} />
       )}

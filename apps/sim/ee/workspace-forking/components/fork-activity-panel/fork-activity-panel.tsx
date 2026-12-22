@@ -374,7 +374,7 @@ export function ForkActivityPanel({ workspaceId, workspaceNames }: ForkActivityP
       }
       footer={
         hasNextPage ? (
-          <div className='flex justify-center py-4'>
+          <div className='flex py-4'>
             <Button variant='ghost' onClick={handleLoadMore} disabled={isFetchingNextPage}>
               {isFetchingNextPage ? 'Loading...' : 'Load more'}
             </Button>

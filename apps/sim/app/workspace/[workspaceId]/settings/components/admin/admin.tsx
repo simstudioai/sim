@@ -255,7 +255,7 @@ export function Admin() {
   if (impersonatingUserId) pendingUserIds.add(impersonatingUserId)
 
   const renderUserRow = (u: AdminUser) => (
-    <div key={u.id} className='flex items-center gap-3 px-3 py-2 text-small'>
+    <div key={u.id} className='flex items-center gap-3 px-3 py-2 text-sm'>
       <OverflowText label={u.name || '—'} className='w-[170px] text-[var(--text-primary)]' />
       <OverflowText label={u.email} className='flex-1 text-[var(--text-secondary)]' />
       <span className='w-[60px]'>
@@ -418,10 +418,10 @@ export function Admin() {
           </Button>
         </div>
         {importWorkflow.error && (
-          <p className='text-small text-[var(--text-error)]'>{importWorkflow.error.message}</p>
+          <p className='text-caption text-[var(--text-error)]'>{importWorkflow.error.message}</p>
         )}
         {importWorkflow.isSuccess && (
-          <p className='text-small text-[var(--text-secondary)]'>
+          <p className='text-caption text-[var(--text-secondary)]'>
             Workflow imported successfully (new ID: {importWorkflow.data.newWorkflowId},{' '}
             {importWorkflow.data.copilotChatsImported ?? 0} copilot chats imported)
           </p>
@@ -450,13 +450,13 @@ export function Admin() {
           </div>
 
           {usersError && (
-            <p className='text-small text-[var(--text-muted)]'>
+            <p className='text-caption text-[var(--text-muted)]'>
               {getErrorMessage(usersError, 'Failed to fetch users')}
             </p>
           )}
 
           {(unbanUser.error || impersonateUser.error || impersonationGuardError) && (
-            <p className='text-small text-[var(--text-error)]'>
+            <p className='text-caption text-[var(--text-error)]'>
               {impersonationGuardError ||
                 (unbanUser.error || impersonateUser.error)?.message ||
                 'Action failed. Try again.'}
@@ -464,11 +464,11 @@ export function Admin() {
           )}
 
           {provisionWarning && (
-            <p className='text-small text-[var(--text-error)]'>{provisionWarning}</p>
+            <p className='text-caption text-[var(--text-error)]'>{provisionWarning}</p>
           )}
 
           {sendPasswordReset.isPending && sendPasswordReset.variables && (
-            <p className='text-small text-[var(--text-secondary)]'>
+            <p className='text-caption text-[var(--text-secondary)]'>
               Sending a password reset email to {sendPasswordReset.variables.email}...
             </p>
           )}
@@ -486,14 +486,14 @@ export function Admin() {
               </div>
 
               {totalPages > 1 && (
-                <div className='flex items-center justify-between text-small text-[var(--text-secondary)]'>
+                <div className='flex items-center justify-between text-caption text-[var(--text-secondary)]'>
                   <span>
                     Page {currentPage} of {totalPages} ({usersData.total} users)
                   </span>
                   <div className='flex gap-1'>
                     <Button
                       variant='active'
-                      className='h-[28px] text-caption'
+                      className='h-[30px] text-caption'
                       onClick={() =>
                         setAdminParams((prev) => ({
                           offset: Math.max(0, prev.offset - PAGE_SIZE),
@@ -505,7 +505,7 @@ export function Admin() {
                     </Button>
                     <Button
                       variant='active'
-                      className='h-[28px] text-caption'
+                      className='h-[30px] text-caption'
                       onClick={() =>
                         setAdminParams((prev) => ({ offset: prev.offset + PAGE_SIZE }))
                       }

@@ -86,7 +86,7 @@ export function OAuthAppAllowlist({
   }
 
   return (
-    <div className='flex flex-col gap-[9px]'>
+    <div className='flex flex-col gap-2'>
       <div className='w-[240px]'>
         <ChipSelect
           value={value === null ? 'any' : 'listed'}
@@ -123,7 +123,7 @@ export function OAuthAppAllowlist({
             disabled={disabled}
             onChange={(allowed) => setCommandLineApps(value, allowed)}
           />
-          <label htmlFor={`${idPrefix}-origins`} className='text-small text-[var(--text-muted)]'>
+          <label htmlFor={`${idPrefix}-origins`} className='text-sm text-[var(--text-primary)]'>
             Other apps by web address
           </label>
           <TagInput
