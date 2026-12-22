@@ -105,7 +105,7 @@ function ResourceFolderTreeItems({
         ) : (
           <DropdownMenuSub key={node.id}>
             <DropdownMenuSubTrigger>
-              <Folder className='size-[14px]' />
+              <Folder className='size-4' />
               <DropdownMenuItemLabel label={node.name} />
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className={subContentClassName}>
@@ -113,7 +113,7 @@ function ResourceFolderTreeItems({
                 <DropdownMenuItem
                   onClick={() => onSelect({ type: folderType, id: node.id, title: node.name })}
                 >
-                  <Folder className='size-[14px]' />
+                  <Folder className='size-4' />
                   <DropdownMenuItemLabel label={node.name} />
                 </DropdownMenuItem>
               )}
@@ -257,7 +257,7 @@ export function ResourceMenuSections({
           const item = items[0]
           return (
             <DropdownMenuItem key={type} onClick={() => onSelect(resourceFromItem(type, item))}>
-              <Icon className='size-[14px]' />
+              <Icon className='size-4' />
               <DropdownMenuItemLabel label={config.label} />
             </DropdownMenuItem>
           )
@@ -266,7 +266,7 @@ export function ResourceMenuSections({
         return (
           <DropdownMenuSub key={type}>
             <DropdownMenuSubTrigger>
-              <Icon className='size-[14px]' />
+              <Icon className='size-4' />
               <DropdownMenuItemLabel label={config.label} />
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className={subContentClassName}>
@@ -286,7 +286,7 @@ export function ResourceMenuSections({
                   >
                     {config.renderDropdownItem({ item })}
                     {typeof item.workspaceName === 'string' && (
-                      <span className='ml-auto text-xs text-[var(--text-muted)]'>
+                      <span className='ml-auto text-caption text-[var(--text-muted)]'>
                         {item.workspaceName}
                       </span>
                     )}
@@ -380,7 +380,7 @@ function ResourceMenuSearch({
                 >
                   {config.renderDropdownItem({ item })}
                   {typeof item.workspaceName === 'string' && (
-                    <span className='ml-auto text-xs text-[var(--text-muted)]'>
+                    <span className='ml-auto text-caption text-[var(--text-muted)]'>
                       {item.workspaceName}
                     </span>
                   )}
@@ -388,7 +388,7 @@ function ResourceMenuSearch({
               )
             })
           ) : (
-            <div className='px-2 py-1.5 text-center text-caption text-[var(--text-tertiary)]'>
+            <div className='px-2 py-1.5 text-center text-sm text-[var(--text-muted)]'>
               {isHydrating ? 'Loading resources' : 'No results'}
             </div>
           )
@@ -497,7 +497,7 @@ export function WorkspaceResourceSubmenu({
         <DropdownMenuItemLabel label={workspace.name} />
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent
-        className={cn('flex w-[320px] flex-col overflow-hidden', subContentClassName)}
+        className={cn('flex w-60 flex-col overflow-hidden', subContentClassName)}
       >
         {onSelectWorkspace && (
           <DropdownMenuItem onClick={() => onSelectWorkspace(workspace)}>
@@ -606,7 +606,7 @@ export function AddResourceDropdown({
         ref={contentRef}
         align='start'
         sideOffset={8}
-        className='flex w-[320px] flex-col overflow-hidden'
+        className='flex w-60 flex-col overflow-hidden'
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
         {suppliedWorkspaceId ? (
