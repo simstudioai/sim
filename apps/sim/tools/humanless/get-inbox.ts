@@ -40,7 +40,7 @@ export const humanlessGetInboxTool: ToolConfig<GetInboxParams, GetInboxResponse>
     expiresAt: {
       type: 'string',
       description: 'Expiration time, or null for a persistent inbox',
-      optional: true,
+      nullable: true,
     },
   },
 }

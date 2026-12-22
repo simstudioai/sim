@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { humanlessCreateInboxTool, humanlessGetInboxTool } from './index'
-import { inboxUrl } from './utils'
+import { humanlessCreateInboxTool, humanlessGetInboxTool } from '@/tools/humanless'
+import { inboxUrl } from '@/tools/humanless/utils'
 
 describe('Humanless inboxes', () => {
   it('keeps the request on the identity endpoint', () => {
@@ -18,13 +18,19 @@ describe('Humanless inboxes', () => {
       status: 'active',
       totp_secret: 'private',
     }
-    const created = await humanlessCreateInboxTool.transformResponse!(Response.json(data))
+    const create = humanlessCreateInboxTool.transformResponse
+    const get = humanlessGetInboxTool.transformResponse
+    if (!create || !get) throw new Error('Missing inbox transform')
+    const created = await create(Response.json(data))
     expect(created.output).toEqual({
       identityId: 'id',
       email: data.email,
       expiresAt: data.expires_at,
     })
-    const result = await humanlessGetInboxTool.transformResponse!(Response.json(data))
+    const result = await get(Response.json(data))
+    const persistent = await get(Response.json({ ...data, expires_at: null }))
+    expect(persistent.output.expiresAt).toBeNull()
+    expect(humanlessGetInboxTool.outputs?.expiresAt).toMatchObject({ nullable: true })
     expect(result.output).toEqual({ status: 'active', expiresAt: data.expires_at })
   })
 })
