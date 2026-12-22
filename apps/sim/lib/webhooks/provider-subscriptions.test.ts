@@ -260,6 +260,14 @@ describe('hasWebhookConfigChanged', () => {
     expect(hasWebhookConfigChanged(pinged, deployed)).toBe(false)
   })
 
+  it.each([
+    ['RevenueCat', { externalId: 'int-1', authHeaderSecret: 'secret-1' }],
+    ['Grain', { externalId: 'hook-1', externalIds: ['hook-1', 'hook-2'] }],
+  ])('keeps a %s subscription the editor redeploys without its issued fields', (_name, issued) => {
+    const fromEditor = { triggerId: 'trigger-1' }
+    expect(hasWebhookConfigChanged({ ...fromEditor, ...issued }, fromEditor)).toBe(false)
+  })
+
   it('recreates an Airtable webhook when Include Full Record Data is toggled', () => {
     const deployed = { baseId: 'appAAAAAAAAAAAAAA', includeCellValues: false }
     const pinged = { ...deployed, externalWebhookCursor: 42, macSecret: 'c2VjcmV0' }

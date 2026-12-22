@@ -28,6 +28,7 @@ vi.mock('@/blocks/registry-maps', async () => {
 import { listWebhooksByBlockContract } from '@/lib/api/contracts/webhooks'
 import { buildProviderConfig } from '@/lib/webhooks/deploy'
 import { presentWebhook } from '@/lib/webhooks/presenter'
+import { hasWebhookConfigChanged } from '@/lib/webhooks/provider-subscriptions'
 import { hasWorkflowChanged } from '@/lib/workflows/comparison/compare'
 import { WorkflowScopeProvider } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { invalidateDeploymentQueries } from '@/hooks/queries/deployments'
@@ -144,10 +145,28 @@ describe('opening a deployed trigger', () => {
   it.each([
     ['generic_webhook', 'generic', { allowedIps: ['10.1.1.1'] }],
     ['google_forms_webhook', 'google_forms', { formId: 'form-1' }],
+    ['airtable_webhook', 'airtable', { includeCellValuesInFieldIds: 'all' }],
   ])('keeps a %s setting no field shows', async (triggerId, provider, kept) => {
     deployedWebhook({ provider, path: 'hook', providerConfig: { triggerId, ...kept } })
     const { draft } = await openPanel(draftBlock(triggerId, { triggerConfig: kept }))
     expect(nextConfig(draft(), triggerId)).toMatchObject(kept)
+  })
+
+  it('leaves a polled Gmail trigger in place when it is opened and redeployed unchanged', async () => {
+    const settings = { labelIds: ['INBOX'], labelFilterBehavior: 'INCLUDE' }
+    const stored = {
+      ...nextConfig(draftBlock('gmail_poller', settings), 'gmail_poller'),
+      userId: 'user-1',
+      includeRawEmail: false,
+      maxEmailsPerPoll: 25,
+      pollingInterval: 5,
+      historyId: '100',
+      lastCheckedTimestamp: '2026-12-21T09:00:00.000Z',
+      setupCompleted: true,
+    }
+    deployedWebhook({ provider: 'gmail', path: null, providerConfig: stored })
+    const { draft } = await openPanel(draftBlock('gmail_poller', settings))
+    expect(hasWebhookConfigChanged(stored, nextConfig(draft(), 'gmail_poller'))).toBe(false)
   })
 
   it('keeps the settings of a webhook saved without its trigger', async () => {
