@@ -98,6 +98,8 @@ interface UserInputProps {
   isSending: boolean
   onStopGeneration: () => void
   isInitialView?: boolean
+  /** Replaces the `Ask Sim to …` prompt, as Assistant does; Assistant runs no placeholder animation. */
+  placeholder?: string
   onSendQueuedHead?: () => void
   onEditQueuedTail?: () => boolean
   getMessages?: () => readonly ChatMessage[]
@@ -166,6 +168,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     isSending,
     onStopGeneration,
     isInitialView = true,
+    placeholder = 'Ask Sim to ',
     onSendQueuedHead,
     onEditQueuedTail,
     getMessages,
@@ -817,9 +820,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         editor={editor}
         resourceActions={resourceActions}
         aria-label='Message'
-        placeholder={
-          assistant ? (isInitialView ? 'Ask about your sources' : 'Ask a follow-up') : 'Ask Sim to '
-        }
+        placeholder={placeholder}
         onSubmit={handleEnterSubmit}
         onArrowUpOnEmpty={handleArrowUpOnEmpty}
         onNavigateHistory={hasAdditionalAttachments ? undefined : history.navigate}

@@ -419,6 +419,13 @@ function OrganizationConversationContent({
           return tail ? Boolean(editQueuedMessage(tail.id)) : false
         }}
         isInitialView={!hasChat && !compact}
+        placeholder={
+          requestMode === 'assistant'
+            ? hasChat
+              ? 'Ask a follow-up'
+              : 'Ask about your sources'
+            : undefined
+        }
         isSending={chat.isSending}
         onSubmit={submit}
         onSendQueuedHead={() => {
