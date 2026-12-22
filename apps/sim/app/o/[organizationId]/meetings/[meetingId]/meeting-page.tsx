@@ -202,12 +202,14 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
             : { label: meeting.title },
         ]}
         aside={
-          <span className='mr-2 flex min-w-0 items-center gap-2 max-md:hidden'>
-            <MeetingStatus status={status} />
-            <span className='text-sm whitespace-nowrap text-[var(--text-muted)]'>
-              {description}
-            </span>
-          </span>
+          meeting.isOwner ? (
+            <ChipTabs
+              aria-label='Meeting view'
+              value={shownTab}
+              options={MEETING_TABS}
+              onChange={(next) => void setPanel({ tab: next })}
+            />
+          ) : undefined
         }
         actions={[
           ...(recorder && isBeingRecorded
@@ -272,23 +274,13 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
             bothOpen && '@4xl:@max-6xl:hidden'
           )}
         >
-          {meeting.isOwner && (
-            <div className='flex shrink-0 px-4 py-2'>
-              <ChipTabs
-                aria-label='Meeting view'
-                value={shownTab}
-                options={MEETING_TABS}
-                onChange={(next) => void setPanel({ tab: next })}
-              />
-            </div>
-          )}
           <div
             ref={contentRef}
             className={cn(scrollFadeClass, 'min-h-0 flex-1 overflow-y-auto')}
             {...scrollFadeAttributes(contentEdges)}
           >
             <div className={cn(READING_COLUMN_CLASS, 'flex min-h-full flex-col py-6')}>
-              <div className='mb-4 flex items-center gap-2 text-caption text-[var(--text-muted)] md:hidden'>
+              <div className='mb-4 flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]'>
                 <MeetingStatus status={status} />
                 {description}
               </div>

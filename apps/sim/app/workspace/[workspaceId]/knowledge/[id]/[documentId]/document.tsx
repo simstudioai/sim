@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Badge, Chip, ChipCombobox, ChipConfirmModal, chipContentLabelClass, cn } from '@sim/emcn'
+import { Chip, ChipCombobox, ChipConfirmModal, chipContentLabelClass, cn } from '@sim/emcn'
 import {
   ChevronDown,
   ChevronUp,
@@ -1042,19 +1042,15 @@ export function Document({
           },
           index: {
             content: (
-              <span className={cn('font-mono', chipContentLabelClass)}>{chunk.chunkIndex}</span>
+              <span className={cn('font-mono', chipContentLabelClass, 'text-[var(--text-muted)]')}>
+                {chunk.chunkIndex}
+              </span>
             ),
           },
           tokens: {
             label: formatTokenCount(chunk.tokenCount),
           },
-          status: {
-            content: (
-              <Badge variant={chunk.enabled ? 'green' : 'gray'}>
-                {chunk.enabled ? 'Enabled' : 'Disabled'}
-              </Badge>
-            ),
-          },
+          status: { label: chunk.enabled ? 'Enabled' : 'Disabled' },
         },
       }
     })

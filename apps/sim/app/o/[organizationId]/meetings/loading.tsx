@@ -17,16 +17,16 @@ export default function MeetingsLoading() {
         <Resource.Header
           icon={Mic}
           title='Meetings'
+          aside={
+            <ChipTabs
+              aria-label='Meetings shown'
+              value={view}
+              options={MEETING_VIEWS}
+              onChange={noop}
+            />
+          }
           actions={[{ text: 'Record', icon: Mic, variant: 'primary', onSelect: noop }]}
         />
-        <div className='flex shrink-0 px-4 py-2'>
-          <ChipTabs
-            aria-label='Meetings shown'
-            value={view}
-            options={MEETING_VIEWS}
-            onChange={noop}
-          />
-        </div>
         <Resource.Table columns={MEETING_COLUMNS[view]} rows={[]} />
       </Resource>
     </div>

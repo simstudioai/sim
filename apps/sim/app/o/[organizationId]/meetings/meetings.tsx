@@ -134,15 +134,19 @@ export function Meetings({ organizationId }: MeetingsProps) {
 
   return (
     <Resource>
-      <Resource.Header icon={Mic} title='Meetings' actions={[action]} />
-      <div className='flex shrink-0 px-4 py-2'>
-        <ChipTabs
-          aria-label='Meetings shown'
-          value={view}
-          options={MEETING_VIEWS}
-          onChange={(next) => void setView({ view: next })}
-        />
-      </div>
+      <Resource.Header
+        icon={Mic}
+        title='Meetings'
+        aside={
+          <ChipTabs
+            aria-label='Meetings shown'
+            value={view}
+            options={MEETING_VIEWS}
+            onChange={(next) => void setView({ view: next })}
+          />
+        }
+        actions={[action]}
+      />
       <Resource.Table
         key={view}
         virtualized

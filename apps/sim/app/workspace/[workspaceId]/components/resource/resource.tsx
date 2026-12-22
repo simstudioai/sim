@@ -196,7 +196,7 @@ interface ResourceProps {
  *
  * - `Resource.Header` — required, the top bar (title/breadcrumbs + action chips)
  * - `Resource.Options` — required, the search/filter/sort toolbar
- * - `Resource.Table` — optional; swap for any custom body (dashboard, grid, …)
+ * - `Resource.Table` — optional; or `Resource.Body` for any custom body (list, chart, document)
  *
  * Invariant: the shell renders identically for every consumer. Consumers supply
  * content (columns, rows, cells) and behavior (handlers, configs) only — no
@@ -860,6 +860,25 @@ const DataRow = memo(function DataRow({
   )
 })
 
+interface ResourceBodyProps {
+  children: ReactNode
+  /** Lays the body out as a column with this gap, e.g. `gap-8` between a list and its notice. */
+  className?: string
+}
+
+/**
+ * The scrolling body of a resource page that has no table (a list, a chart, a document). It
+ * holds content on the page gutter, the same edge as the title and the search field, and keeps
+ * the bottom page padding, so a custom body lines up with every table page.
+ */
+function ResourceBody({ children, className }: ResourceBodyProps) {
+  return (
+    <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:px-page-inline'>
+      <div className={cn('flex w-full flex-col pb-page-block', className)}>{children}</div>
+    </div>
+  )
+}
+
 /**
  * The single public entry point. `Resource` is the layout shell; its compound
  * members are the only building blocks consumers compose. Import `Resource` and
@@ -869,4 +888,5 @@ export const Resource = Object.assign(ResourceRoot, {
   Header: ResourceHeader,
   Options: ResourceOptions,
   Table: ResourceTable,
+  Body: ResourceBody,
 })

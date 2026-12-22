@@ -2,7 +2,6 @@
 
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Badge,
   cellIconNodeClass,
   Chip,
   ChipConfirmModal,
@@ -23,7 +22,7 @@ import {
   Tooltip,
   useFloatingTooltip,
 } from '@sim/emcn'
-import { CircleAlert, Database, Download, Pencil, Plus, TagIcon, Trash, X } from '@sim/emcn/icons'
+import { Database, Download, Pencil, Plus, TagIcon, Trash, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -148,31 +147,32 @@ interface KnowledgeBaseProps {
   workspaceId?: string
 }
 
-const getStatusBadge = (doc: DocumentData) => {
-  switch (getDocumentIndexingStatus(doc)) {
-    case 'pending':
-      return <Badge>Pending</Badge>
-    case 'processing':
-      return (
-        <Badge variant='purple' leftIcon={Spinner}>
-          Processing
-        </Badge>
-      )
-    case 'skipped':
-      return <Badge>Skipped</Badge>
-    case 'failed':
-      return doc.processingError ? (
-        <Badge variant='red' leftIcon={CircleAlert}>
-          Failed
-        </Badge>
-      ) : (
-        <Badge variant='red'>Failed</Badge>
-      )
-    case 'completed':
-      return doc.enabled ? <Badge variant='green'>Enabled</Badge> : <Badge>Disabled</Badge>
-    default:
-      return <Badge>Unknown</Badge>
-  }
+/**
+ * A document's indexing state as coloured text, the way Logs shows a run: work in progress in
+ * the accent, a failure in error ink, everything settled in muted ink.
+ */
+function DocumentStatusText({ doc }: { doc: DocumentData }) {
+  const status = getDocumentIndexingStatus(doc)
+  const label =
+    status === 'completed'
+      ? doc.enabled
+        ? 'Enabled'
+        : 'Disabled'
+      : (DOCUMENT_STATUS_LABELS[status] ?? 'Unknown')
+  const textClass =
+    status === 'processing'
+      ? 'text-[var(--brand-accent)]'
+      : status === 'failed'
+        ? 'text-[var(--text-error)]'
+        : 'text-[var(--text-muted)]'
+  return <span className={cn('truncate text-sm whitespace-nowrap', textClass)}>{label}</span>
+}
+
+const DOCUMENT_STATUS_LABELS: Partial<Record<string, string>> = {
+  pending: 'Pending',
+  processing: 'Processing',
+  skipped: 'Skipped',
+  failed: 'Failed',
 }
 
 interface TagValue {
@@ -1169,7 +1169,9 @@ export function KnowledgeBase({
                 content: (
                   <Tooltip.Root>
                     <Tooltip.Trigger asChild>
-                      <div className='cursor-help'>{getStatusBadge(doc)}</div>
+                      <div className='cursor-help'>
+                        <DocumentStatusText doc={doc} />
+                      </div>
                     </Tooltip.Trigger>
                     <Tooltip.Content side='top' className='max-w-xs'>
                       {doc.processingError}
@@ -1177,7 +1179,7 @@ export function KnowledgeBase({
                   </Tooltip.Root>
                 ),
               }
-            : { content: getStatusBadge(doc) }
+            : { content: <DocumentStatusText doc={doc} /> }
 
         const tagsCell: ResourceCell =
           tags.length === 0 ? { label: null } : { content: <DocumentTagsCell tags={tags} /> }

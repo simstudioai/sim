@@ -25,15 +25,18 @@ export default function MeetingLoading() {
   return (
     <div inert aria-busy className='contents'>
       <Resource>
-        <Resource.Header icon={Mic} breadcrumbs={BREADCRUMBS} />
-        <div className='flex shrink-0 px-4 py-2'>
-          <ChipTabs
-            aria-label='Meeting view'
-            value={tab ?? 'summary'}
-            options={MEETING_TABS}
-            onChange={noop}
-          />
-        </div>
+        <Resource.Header
+          icon={Mic}
+          breadcrumbs={BREADCRUMBS}
+          aside={
+            <ChipTabs
+              aria-label='Meeting view'
+              value={tab ?? 'summary'}
+              options={MEETING_TABS}
+              onChange={noop}
+            />
+          }
+        />
       </Resource>
     </div>
   )

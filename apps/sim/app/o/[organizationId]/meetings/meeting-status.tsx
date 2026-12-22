@@ -1,12 +1,16 @@
-import { Badge } from '@sim/emcn'
+import { cn } from '@sim/emcn'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 
+/**
+ * Coloured text, as a run's status is on Logs: work in progress in the accent, a live recording
+ * or a failure in error ink, a pause in warning ink, an upload in muted ink.
+ */
 const STATUS = {
-  recording: { variant: 'red', dot: true, label: 'Recording' },
-  paused: { variant: 'orange', dot: true, label: 'Paused' },
-  saving: { variant: 'gray', dot: true, label: 'Saving transcript' },
-  processing: { variant: 'amber', dot: true, label: 'Summarizing' },
-  failed: { variant: 'red', dot: false, label: 'Summary failed' },
+  recording: { textClass: 'text-[var(--text-error)]', label: 'Recording' },
+  paused: { textClass: 'text-[var(--warning)]', label: 'Paused' },
+  saving: { textClass: 'text-[var(--text-muted)]', label: 'Saving transcript' },
+  processing: { textClass: 'text-[var(--brand-accent)]', label: 'Summarizing' },
+  failed: { textClass: 'text-[var(--text-error)]', label: 'Summary failed' },
 } as const
 
 interface MeetingStatusProps {
@@ -17,10 +21,6 @@ interface MeetingStatusProps {
 /** What a meeting is waiting for; nothing once it is ready. */
 export function MeetingStatus({ status }: MeetingStatusProps) {
   if (status === 'ready') return null
-  const { variant, dot, label } = STATUS[status]
-  return (
-    <Badge variant={variant} dot={dot} className='shrink-0 whitespace-nowrap'>
-      {label}
-    </Badge>
-  )
+  const { textClass, label } = STATUS[status]
+  return <span className={cn('shrink-0 text-sm whitespace-nowrap', textClass)}>{label}</span>
 }

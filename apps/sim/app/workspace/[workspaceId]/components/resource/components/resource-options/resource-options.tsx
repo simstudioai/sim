@@ -151,7 +151,7 @@ export const ResourceOptions = memo(function ResourceOptions({
   if (!hasContent) return null
 
   return (
-    <div className='shrink-0 px-4 pt-6 pb-4 md:px-page-inline'>
+    <div className='shrink-0 px-4 pb-4 first:pt-2.5 md:px-page-inline'>
       <div className='flex flex-wrap items-center gap-x-2 gap-y-2 md:flex-nowrap'>
         {search && <SearchSection search={search} />}
         {/* `ml-auto` moves to `trailing` when present so the menu cluster stays put
@@ -280,7 +280,7 @@ const SearchSection = memo(function SearchSection({ search }: { search: SearchCo
             rightIcon={X}
             onClick={tag.onRemove}
             active={search.highlightedTagIndex === i}
-            className='max-w-[280px] shrink-0'
+            className='h-6 max-w-[280px] shrink-0'
           >
             <FloatingOverflowText label={`${tag.label}: ${tag.value}`} className='block'>
               {tag.label}: {tag.value}

@@ -26,7 +26,6 @@ import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
-import { EmptyState } from '@/components/empty-state/empty-state'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import { useLimitUpgradeToast } from '@/lib/billing/client'
@@ -72,7 +71,10 @@ import {
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
-import { ResourceNoResults } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
+import {
+  ResourceLoadError,
+  ResourceNoResults,
+} from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type {
   BreadcrumbItem,
   ResourceAction,
@@ -2166,15 +2168,11 @@ function FilesContent() {
     return (
       <Resource>
         <Resource.Header icon={FILES_HEADER.rootIcon} breadcrumbs={loadingBreadcrumbs} />
-        <div className='flex flex-1 items-center justify-center bg-[var(--bg)]'>
-          <EmptyState
-            title='Failed to load file'
-            description={getErrorMessage(selectedFileRecord.error, 'Try again in a moment.')}
-            action={
-              <Chip variant='border' onClick={() => void selectedFileRecord.refetch()}>
-                Try again
-              </Chip>
-            }
+        <div className='px-4 md:px-page-inline'>
+          <ResourceLoadError
+            message={getErrorMessage(selectedFileRecord.error, 'Failed to load file')}
+            isRetrying={selectedFileRecord.isFetching}
+            onRetry={() => void selectedFileRecord.refetch()}
           />
         </div>
       </Resource>

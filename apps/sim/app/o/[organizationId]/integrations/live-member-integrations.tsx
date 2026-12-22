@@ -160,50 +160,47 @@ export function LiveMemberIntegrations({
           placeholder: 'Search connections…',
         }}
       />
-      {/* The Resource tables' cell inset, so the list's text lines up with the search band. */}
-      <div className='min-h-0 flex-1 overflow-y-auto px-3 pb-[env(safe-area-inset-bottom)] md:px-6'>
-        <div className='flex w-full max-w-page flex-col gap-8 pt-4 pb-page-block'>
-          {intro}
-          {errors}
-          <SettingsList
-            title='Your accounts'
-            status={status}
-            empty={
-              policies.isSuccess && secrets.isSuccess
-                ? query
-                  ? 'No connections found'
-                  : 'No connections available'
-                : undefined
-            }
-          >
-            {showSecrets && (
-              <ActivityRow
-                density='comfortable'
-                leading={<GenericSecretSourceIcon />}
-                title='Generic Secrets'
-                detail={
-                  secretSource.mode === 'organization' ? 'Organization managed' : 'Personal secrets'
-                }
-                href={
-                  secretSource.mode === 'member'
-                    ? serializeIntegrationView(routes.memberSecrets, { q: navigationSearch })
-                    : href('secrets')
-                }
-              />
-            )}
-            {visible.map((entry) => (
-              <ActivityRow
-                key={entry.id}
-                density='comfortable'
-                leading={<BrandIcon icon={entry.icon} />}
-                title={entry.name}
-                detail={memberIntegrationStatus(entry)}
-                href={href(entry.id)}
-              />
-            ))}
-          </SettingsList>
-        </div>
-      </div>
+      <Resource.Body className='gap-8'>
+        {intro}
+        {errors}
+        <SettingsList
+          title='Your accounts'
+          status={status}
+          empty={
+            policies.isSuccess && secrets.isSuccess
+              ? query
+                ? 'No connections found'
+                : 'No connections available'
+              : undefined
+          }
+        >
+          {showSecrets && (
+            <ActivityRow
+              density='comfortable'
+              leading={<GenericSecretSourceIcon />}
+              title='Generic Secrets'
+              detail={
+                secretSource.mode === 'organization' ? 'Organization managed' : 'Personal secrets'
+              }
+              href={
+                secretSource.mode === 'member'
+                  ? serializeIntegrationView(routes.memberSecrets, { q: navigationSearch })
+                  : href('secrets')
+              }
+            />
+          )}
+          {visible.map((entry) => (
+            <ActivityRow
+              key={entry.id}
+              density='comfortable'
+              leading={<BrandIcon icon={entry.icon} />}
+              title={entry.name}
+              detail={memberIntegrationStatus(entry)}
+              href={href(entry.id)}
+            />
+          ))}
+        </SettingsList>
+      </Resource.Body>
     </Resource>
   )
 }

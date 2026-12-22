@@ -19,6 +19,7 @@ import {
 import { isIntegrationPermitted } from '@/lib/integrations/access'
 import { credentialProviderMatchesService } from '@/lib/oauth'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
+import { CredentialDetailHeading } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { RESOURCE_TILE_BASE } from '@/app/workspace/[workspaceId]/components/resource-tile'
 import { IntegrationBlockDetailFallback } from '@/app/workspace/[workspaceId]/integrations/[block]/integration-block-detail-fallback'
 import { IntegrationSkillsSection } from '@/app/workspace/[workspaceId]/integrations/[block]/integration-skills-section'
@@ -360,22 +361,22 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
         className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'
       >
         <div className='mx-auto flex w-full max-w-page flex-col gap-8 pb-page-block'>
-          <div className='flex flex-col gap-3'>
-            {Icon ? (
-              <IntegrationTile blockType={integration.type} icon={Icon} />
-            ) : (
-              <div
-                className={cn(RESOURCE_TILE_BASE, getTileIconColorClass(integration.bgColor))}
-                style={{ background: integration.bgColor }}
-              >
-                {integration.name.charAt(0)}
-              </div>
-            )}
-            <div className='flex flex-col gap-1'>
-              <h1 className='text-lg text-[var(--text-body)]'>{integration.name}</h1>
-              <p className='text-sm text-[var(--text-muted)]'>{integration.description}</p>
-            </div>
-          </div>
+          <CredentialDetailHeading
+            leading={
+              Icon ? (
+                <IntegrationTile blockType={integration.type} icon={Icon} />
+              ) : (
+                <div
+                  className={cn(RESOURCE_TILE_BASE, getTileIconColorClass(integration.bgColor))}
+                  style={{ background: integration.bgColor }}
+                >
+                  {integration.name.charAt(0)}
+                </div>
+              )
+            }
+            title={integration.name}
+            subtitle={integration.description}
+          />
 
           {connectedCredentials.length > 0 && (
             <IntegrationSection label='Connected'>

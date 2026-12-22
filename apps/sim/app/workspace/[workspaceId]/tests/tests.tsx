@@ -23,7 +23,7 @@ import {
   type ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import { TestStatusBadge } from '@/app/workspace/[workspaceId]/tests/components/test-status-badge'
+import { TestStatusText } from '@/app/workspace/[workspaceId]/tests/components/test-status-text'
 import {
   testsParsers,
   testsSortParams,
@@ -108,7 +108,7 @@ export function Tests({ workspaceId }: TestsProps) {
         id: test.name,
         cells: {
           name: { icon: <ShieldCheck className='size-[14px]' />, label: test.title },
-          status: { content: <TestStatusBadge status={test.status} /> },
+          status: { content: <TestStatusText status={test.status} /> },
           cases: { label: String(test.caseCount) },
           owner: ownerCell(test.createdByUserId, membersById),
           lastRun: timeCell(lastRunAt(test)),

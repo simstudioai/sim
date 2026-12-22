@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { OverflowText } from '@sim/emcn'
+import { cn, OverflowText, pageHeadingClassName } from '@sim/emcn'
 
 interface CredentialDetailHeadingProps {
   /** Leading visual (icon tile or brand tile). */
@@ -8,30 +8,29 @@ interface CredentialDetailHeadingProps {
   subtitle?: ReactNode
 }
 
-/** Header row shared by credential detail surfaces: the leading mark, the title, and a muted subtitle. */
+/**
+ * Header row shared by credential detail surfaces: the leading mark, the title at the page
+ * heading size, and a muted subtitle under it, 12px from the mark as in the design's detail
+ * heading.
+ */
 export function CredentialDetailHeading({
   leading,
   title,
   subtitle,
 }: CredentialDetailHeadingProps) {
   return (
-    <div className='flex min-w-0 items-center gap-2'>
+    <div className='flex min-w-0 items-center gap-3'>
       {leading}
-      <div className='flex min-w-0 flex-col justify-center gap-0.5'>
+      <div className='flex min-w-0 flex-col justify-center'>
         {typeof title === 'string' ? (
-          <OverflowText label={title} className='text-sm text-[var(--text-primary)]' />
+          <OverflowText label={title} className={pageHeadingClassName} />
         ) : (
-          <span className='truncate text-sm text-[var(--text-primary)]'>{title}</span>
+          <span className={cn(pageHeadingClassName, 'truncate')}>{title}</span>
         )}
         {typeof subtitle === 'string' && subtitle ? (
-          <OverflowText
-            label={subtitle}
-            className='text-caption leading-[18px] text-[var(--text-muted)]'
-          />
+          <OverflowText label={subtitle} className='text-sm text-[var(--text-muted)]' />
         ) : subtitle ? (
-          <span className='truncate text-caption leading-[18px] text-[var(--text-muted)]'>
-            {subtitle}
-          </span>
+          <span className='truncate text-sm text-[var(--text-muted)]'>{subtitle}</span>
         ) : null}
       </div>
     </div>

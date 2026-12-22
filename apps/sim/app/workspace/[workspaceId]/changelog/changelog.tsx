@@ -46,7 +46,7 @@ function ChangelogContent({ workspaceId }: ChangelogProps) {
     <Resource>
       <Resource.Header icon={Rss} title='Changelog' />
       {query.error && !query.data ? (
-        <div className='p-4'>
+        <div className='px-4 md:px-page-inline'>
           <ResourceLoadError
             message={query.error.message}
             isRetrying={query.isFetching}

@@ -88,7 +88,7 @@ export function Skills() {
         search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search skills…' }}
       />
       <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'>
-        <div className='mx-auto flex w-full max-w-page flex-col gap-8 pt-6 pb-page-block'>
+        <div className='flex w-full flex-col gap-8 pt-2 pb-page-block'>
           <ShowcaseWithExplore prompt='Explain the skills in Sim and which ones I should add to my agents.' />
           <div className='flex flex-col gap-8'>
             {error ? (

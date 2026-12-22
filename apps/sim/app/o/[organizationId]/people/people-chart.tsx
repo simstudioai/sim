@@ -32,12 +32,12 @@ import {
 import { usePeoplePicker } from '@/app/o/[organizationId]/people/use-people-picker'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { usePeopleChart } from '@/hooks/queries/people'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 
 interface PeopleChartProps {
   organizationId: string
-  viewSwitch: ReactNode
 }
 
 interface FindPersonProps {
@@ -80,10 +80,10 @@ function ReportingPath({ children }: ReportingPathProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const edges = useScrollEdges(scrollRef, { axis: 'x' })
   return (
-    <nav aria-label='Reporting path' className='shrink-0 border-y border-[var(--border)]'>
+    <nav aria-label='Reporting path' className='shrink-0'>
       <div
         ref={scrollRef}
-        className={cn('overflow-x-auto px-4 py-1.5 text-sm', scrollFadeXClass)}
+        className={cn('overflow-x-auto px-4 pb-2 text-sm md:px-page-inline', scrollFadeXClass)}
         {...scrollFadeAttributes(edges)}
       >
         <div className='flex w-max min-w-full items-center gap-1'>{children}</div>
@@ -92,7 +92,7 @@ function ReportingPath({ children }: ReportingPathProps) {
   )
 }
 
-export function PeopleChart({ organizationId, viewSwitch }: PeopleChartProps) {
+export function PeopleChart({ organizationId }: PeopleChartProps) {
   const { organization } = useOrganizationContext()
   const [origin, setView] = useQueryStates(peopleParsers, peopleUrlKeys)
   const { focus, page } = origin
@@ -160,25 +160,26 @@ export function PeopleChart({ organizationId, viewSwitch }: PeopleChartProps) {
   const atOwnPosition = !focus && page === 1
   return (
     <>
-      <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2'>
-        {viewSwitch}
-        <div className='flex max-w-full items-center gap-2'>
-          <div className='min-w-0'>
-            <FindPerson organizationId={organizationId} onSelect={focusPerson} />
-          </div>
-          <Chip
-            active={atOwnPosition}
-            aria-pressed={atOwnPosition}
-            onClick={(event) => {
-              if (!atOwnPosition) focusPerson('', event)
-            }}
-          >
-            My position
-          </Chip>
-        </div>
-      </div>
+      <Resource.Options
+        aside={
+          <>
+            <div className='min-w-0'>
+              <FindPerson organizationId={organizationId} onSelect={focusPerson} />
+            </div>
+            <Chip
+              active={atOwnPosition}
+              aria-pressed={atOwnPosition}
+              onClick={(event) => {
+                if (!atOwnPosition) focusPerson('', event)
+              }}
+            >
+              My position
+            </Chip>
+          </>
+        }
+      />
       {branch && !branch.chain.length && !branch.totalReports ? (
-        <div className='flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-[var(--border)]'>
+        <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
           <ChartEmptyState
             organizationId={organizationId}
             person={branch.person}
@@ -233,7 +234,7 @@ export function PeopleChart({ organizationId, viewSwitch }: PeopleChartProps) {
             className={
               branch.totalReports > 0 && branch.totalReports <= size
                 ? 'sr-only'
-                : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]'
+                : 'flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm text-[var(--text-muted)] md:px-page-inline'
             }
             aria-live='polite'
           >

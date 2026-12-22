@@ -53,6 +53,7 @@ export function People({ organizationId }: PeopleProps) {
       <Resource.Header
         icon={Users}
         title='People'
+        aside={viewSwitch}
         actions={
           viewer.isAdmin
             ? [
@@ -75,13 +76,10 @@ export function People({ organizationId }: PeopleProps) {
           included, unhydrated, and React drops clicks on its actions until the chunk loads. */}
       {currentView === 'chart' ? (
         <Suspense fallback={null}>
-          <PeopleChart organizationId={organizationId} viewSwitch={viewSwitch} />
+          <PeopleChart organizationId={organizationId} />
         </Suspense>
       ) : (
-        <>
-          <div className='flex shrink-0 px-4 py-2'>{viewSwitch}</div>
-          <PeopleDirectory organizationId={organizationId} />
-        </>
+        <PeopleDirectory organizationId={organizationId} />
       )}
       {importOpen && !panel && viewer.isAdmin && (
         <PeopleImportModal organizationId={organizationId} onClose={() => setImportOpen(false)} />

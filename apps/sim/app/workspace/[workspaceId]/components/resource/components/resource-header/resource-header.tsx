@@ -182,7 +182,7 @@ export const ResourceHeader = memo(function ResourceHeader({
       : undefined
 
   return (
-    <div ref={headerRef} className='flex shrink-0 flex-col'>
+    <div ref={headerRef} className='flex shrink-0 flex-col pb-6'>
       <div className={cn(PAGE_HEADER_BAR, 'justify-between gap-x-2')}>
         <div className='flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden'>
           {ancestors.map((crumb, i) => {
