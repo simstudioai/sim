@@ -18,16 +18,25 @@ import {
   Duplicate,
   Layout,
   MoreHorizontal,
+  Spinner,
   toast,
   Trash,
 } from '@sim/emcn'
-import { BubbleChatDelay, Code as CodeIcon, Download, Lock, Plus, Unlock, X } from '@sim/emcn/icons'
+import {
+  BubbleChatDelay,
+  Code as CodeIcon,
+  Download,
+  Lock,
+  Play,
+  Plus,
+  Unlock,
+  X,
+} from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
 import { VariableIcon } from '@/components/icons'
-import { ThinkingLoader } from '@/components/ui'
 import { requestJson } from '@/lib/api/client/request'
 import { createWorkflowCopilotChatContract } from '@/lib/api/contracts/copilot'
 import { useSession } from '@/lib/auth/client'
@@ -942,14 +951,7 @@ export const Panel = memo(function Panel() {
                     aria-hidden='true'
                     className='inline-flex size-5 shrink-0 items-center justify-center overflow-visible'
                   >
-                    <ThinkingLoader
-                      variant={isExecuting ? undefined : 'play'}
-                      startVariant='play'
-                      startHoldMs={140}
-                      size={20}
-                      morphDurationMs={isExecuting ? 650 : 180}
-                      tone='inherit'
-                    />
+                    {isExecuting ? <Spinner /> : <Play className='size-2.5' />}
                   </span>
                 }
               >
