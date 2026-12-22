@@ -346,6 +346,7 @@ describe('registerIpcHandlers', () => {
       },
       settings: {
         getPreferences: vi.fn(() => DEFAULT_DESKTOP_PREFERENCES),
+        isSurfaceEnabled: vi.fn(() => true),
         setPreference: vi.fn(),
         setBrowserSearchSuggestionsEnabled: vi.fn(),
         setFullFileAccess: vi.fn(),
@@ -534,6 +535,14 @@ describe('registerIpcHandlers', () => {
     expect(localFilesystemHandle).not.toHaveBeenCalled()
     expect(listCredentials).not.toHaveBeenCalled()
     expect(terminalRestore).not.toHaveBeenCalled()
+  })
+
+  it('refuses a surface API once that surface is switched off', async () => {
+    deps.settings.isSurfaceEnabled = vi.fn((surface) => surface !== 'terminal')
+    const { invoke } = collectHandlers()
+
+    await expect(invoke.get('terminal-themes:list-profiles')?.(appEvent)).resolves.toEqual([])
+    expect(listTerminalThemeProfiles).not.toHaveBeenCalled()
   })
 
   it('requires an active user gesture for granting or revoking folder access', async () => {
