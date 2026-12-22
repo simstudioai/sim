@@ -9,8 +9,8 @@ const GIB = 1024 * 1024 * 1024
 /**
  * Share of the machine's memory, and of V8's heap limit, a run may use before it is stopped,
  * leaving room to finalize its log. Healthy runs have completed at over 80% of their preset, so a
- * lower bar fails good runs. The heap is checked too because the task runtime caps the heap below
- * the machine size, so a heap-bound run hits V8's out-of-memory crash before RSS reaches the bar.
+ * lower bar fails good runs. Under Node the heap is checked too, because V8 caps it below the
+ * machine size, so a heap-bound run hits V8's out-of-memory crash before RSS reaches the bar.
  */
 const EXECUTION_MEMORY_LIMIT_FRACTION = 0.9
 
@@ -24,7 +24,8 @@ export const EXECUTION_MEMORY_LIMIT_ERROR = 'This run used too much memory and w
 interface MemorySample {
   rssBytes: number
   heapUsedBytes: number
-  heapLimitBytes: number
+  /** `null` where the runtime enforces no heap limit, so RSS alone bounds the run. */
+  heapLimitBytes: number | null
 }
 
 interface ActiveMemoryGuard {
@@ -34,19 +35,24 @@ interface ActiveMemoryGuard {
 
 let activeGuard: ActiveMemoryGuard | undefined
 
+/**
+ * V8's heap limit, which is fixed for the life of the process. Bun runs JavaScriptCore, which
+ * enforces none: its heap grows with the memory the container allows, which RSS already bounds,
+ * and its `getHeapStatistics()` walks the whole heap to report an estimated limit.
+ */
+const HEAP_LIMIT_BYTES = process.versions.bun ? null : getHeapStatistics().heap_size_limit
+
+/** Cheap on both runtimes, unlike `getHeapStatistics()` under Bun, so it can run every sample. */
 function readProcessMemory(): MemorySample {
-  const heap = getHeapStatistics()
-  return {
-    rssBytes: process.memoryUsage.rss(),
-    heapUsedBytes: heap.used_heap_size,
-    heapLimitBytes: heap.heap_size_limit,
-  }
+  const { rss, heapUsed } = process.memoryUsage()
+  return { rssBytes: rss, heapUsedBytes: heapUsed, heapLimitBytes: HEAP_LIMIT_BYTES }
 }
 
 function isOverLimit(sample: MemorySample, limitBytes: number): boolean {
   return (
     sample.rssBytes > limitBytes ||
-    sample.heapUsedBytes > sample.heapLimitBytes * EXECUTION_MEMORY_LIMIT_FRACTION
+    (sample.heapLimitBytes !== null &&
+      sample.heapUsedBytes > sample.heapLimitBytes * EXECUTION_MEMORY_LIMIT_FRACTION)
   )
 }
 
