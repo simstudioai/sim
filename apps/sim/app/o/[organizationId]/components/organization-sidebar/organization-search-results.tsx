@@ -101,7 +101,7 @@ export function OrganizationSearchResults({
           pageResults.length > 0 ||
           matches.length > 0 ||
           showMoreRow) && (
-          <div role='status' className='px-2 py-1 text-small text-[var(--text-muted)]'>
+          <div role='status' className='px-2 py-1 text-sm text-[var(--text-muted)]'>
             {feedback}
           </div>
         )}

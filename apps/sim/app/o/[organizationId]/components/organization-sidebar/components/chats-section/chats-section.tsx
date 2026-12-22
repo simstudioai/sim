@@ -160,7 +160,7 @@ export function ChatsSection({
                       aria-label='Search chats'
                       aria-pressed={isSearchOpen}
                       variant='quiet'
-                      size='icon'
+                      size='icon-sm'
                       onMouseDown={(event) => {
                         if (isSearchOpen) event.preventDefault()
                       }}

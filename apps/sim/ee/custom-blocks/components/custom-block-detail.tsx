@@ -668,14 +668,14 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
             <ChipCombobox
               multiSelect
               searchable
-              searchPlaceholder='Search outputs...'
+              searchPlaceholder='Search outputs…'
               className='w-full'
               dropdownWidth='trigger'
               maxHeight={280}
               disabled={
                 saving || deployed.isLoading || outputGroups.length === 0 || !canManageBlock
               }
-              emptyMessage={deployed.isLoading ? 'Loading workflow...' : 'No outputs found.'}
+              emptyMessage={deployed.isLoading ? 'Loading workflow…' : 'No outputs found'}
               options={[]}
               groups={outputGroups}
               multiSelectValues={selectedOutputKeys}
@@ -757,7 +757,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
             </p>
           ) : (
             <p className='px-2 text-sm break-words text-[var(--text-muted)]'>
-              No workflows use this block.
+              No workflows use this block
             </p>
           ))}
         <ChipModalField

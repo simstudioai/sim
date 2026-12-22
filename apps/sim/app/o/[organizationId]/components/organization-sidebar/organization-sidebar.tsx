@@ -233,7 +233,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                 'flex h-[30px] items-center gap-0.5 overflow-hidden max-md:hidden',
                 isCollapsed
                   ? 'w-0 opacity-0'
-                  : 'w-[65px] [[data-sim-desktop-title-bar=inset]_&]:w-[32px]'
+                  : 'w-[66px] [[data-sim-desktop-title-bar=inset]_&]:w-[32px]'
               )}
             >
               <SidebarTooltip

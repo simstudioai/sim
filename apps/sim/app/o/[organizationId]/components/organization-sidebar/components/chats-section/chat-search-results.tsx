@@ -8,7 +8,7 @@ import { ChatNavigationLink } from '@/app/workspace/[workspaceId]/w/components/s
 import { SIDEBAR_ITEM_GAP_CLASS } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { useOrganizationChatSearch } from '@/hooks/queries/mothership-chats'
 
-const STATUS_ROW_CLASS = 'flex h-[30px] items-center px-2 text-[var(--text-muted)] text-small'
+const STATUS_ROW_CLASS = 'flex h-[30px] items-center px-2 text-sm text-[var(--text-muted)]'
 
 /** Where a match opens: Assistant chats in Search, the rest in Chat, as the chat list links them. */
 export function chatSearchHref(
@@ -112,7 +112,7 @@ export function ChatSearchResults({
       {search.hasNextPage && (
         <Chip
           fullWidth
-          className='text-small text-[var(--text-muted)]'
+          className='text-[var(--text-muted)]'
           disabled={search.isFetchingNextPage}
           onClick={() => void search.fetchNextPage()}
         >
