@@ -50,10 +50,7 @@ interface ChipDropdownOption {
 /**
  * Trigger + menu chrome props shared by both selection modes.
  */
-interface ChipDropdownBaseProps extends Omit<
-  VariantProps<typeof chipVariants>,
-  'variant' | 'size'
-> {
+interface ChipDropdownBaseProps extends Omit<VariantProps<typeof chipVariants>, 'variant'> {
   /**
    * Trigger chrome. `filled` (default) is the bordered field chip; `ghost` is
    * the bare toolbar pill — no border, hover-only surface, label and chevron

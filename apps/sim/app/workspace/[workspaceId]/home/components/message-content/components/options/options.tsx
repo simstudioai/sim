@@ -1,4 +1,4 @@
-import { Chip, OverflowText } from '@sim/emcn'
+import { Chip } from '@sim/emcn'
 import type { OptionItem } from '@/app/workspace/[workspaceId]/home/types'
 
 interface OptionsProps {
@@ -10,16 +10,16 @@ export function Options({ items, onSelect }: OptionsProps) {
   if (items.length === 0) return null
 
   return (
-    <div className='flex flex-wrap gap-[2px]'>
+    <div className='flex flex-wrap gap-2'>
       {items.map((item) => (
         <Chip
           key={item.id}
-          type='button'
-          size='sm'
+          variant='border'
+          shape='round'
           onClick={() => onSelect?.(item.id)}
           className='max-w-full'
         >
-          <OverflowText label={item.label} focusTarget='nearest-interactive' />
+          {item.label}
         </Chip>
       ))}
     </div>

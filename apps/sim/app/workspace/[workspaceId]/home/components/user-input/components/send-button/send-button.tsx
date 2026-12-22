@@ -4,9 +4,6 @@ import React from 'react'
 import { ComposerActionButton } from '@sim/emcn'
 import { ArrowUp, StopFilled } from '@sim/emcn/icons'
 
-/** The send circle keeps its fill when disabled and dims to 40% instead. */
-const SEND_BUTTON_CLASS = 'disabled:opacity-40'
-
 interface SendButtonProps {
   isSending: boolean
   canSubmit: boolean
@@ -24,8 +21,6 @@ export const SendButton = React.memo(function SendButton({
     return (
       <ComposerActionButton
         onClick={onStopGeneration}
-        size='lg'
-        className={SEND_BUTTON_CLASS}
         title='Stop generation'
         aria-label='Stop generation'
       >
@@ -38,8 +33,7 @@ export const SendButton = React.memo(function SendButton({
       onClick={onSubmit}
       aria-label='Send message'
       disabled={!canSubmit}
-      size='lg'
-      className={SEND_BUTTON_CLASS}
+      active={canSubmit}
     >
       <ArrowUp className='block size-[16px] text-white dark:text-black' />
     </ComposerActionButton>

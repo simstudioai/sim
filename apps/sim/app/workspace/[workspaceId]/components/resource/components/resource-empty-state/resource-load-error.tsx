@@ -1,5 +1,4 @@
 import { Chip } from '@sim/emcn'
-import { InlineNotice } from '@/components/ui/inline-notice'
 
 interface ResourceLoadErrorProps {
   message: string
@@ -9,17 +8,9 @@ interface ResourceLoadErrorProps {
 /** What a resource table shows when its first page failed to load. */
 export function ResourceLoadError({ message, onRetry }: ResourceLoadErrorProps) {
   return (
-    <div className='mx-auto w-full max-w-[42rem] p-6'>
-      <InlineNotice
-        announce='alert'
-        intent='danger'
-        message={message}
-        action={
-          <Chip type='button' size='sm' onClick={onRetry}>
-            Retry
-          </Chip>
-        }
-      />
+    <div role='alert' className='flex flex-col items-center gap-3 p-6'>
+      <p className='text-small text-[var(--text-error)]'>{message}</p>
+      <Chip onClick={onRetry}>Retry</Chip>
     </div>
   )
 }

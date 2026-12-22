@@ -2,19 +2,20 @@
 
 import { useRef, useState } from 'react'
 import {
+  ArrowRight,
+  Button,
   Check,
   checkboxIconVariants,
   checkboxVariants,
   ChevronLeft,
   ChevronRight,
-  Chip,
   cn,
   X,
 } from '@sim/emcn'
-import { QUIET_TEXT_CLASS } from '@/components/ui/activity-status'
 import {
   INTERACTION_CARD_ROW_CLASSES,
   InteractionCard,
+  InteractionCardActionRow,
   InteractionCardInputRow,
   InteractionCardRecap,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
@@ -52,8 +53,8 @@ export function parseQuestionAnswerMessage(
   return answers
 }
 
-/** Squares the 30px chip for the stepper chevrons and the dismiss X. */
-const ICON_BUTTON_CLASSES = 'size-[30px] shrink-0 justify-center px-0'
+/** Ghost icon-button chrome shared by the stepper chevrons and the dismiss X. */
+const ICON_BUTTON_CLASSES = 'relative size-[14px] shrink-0 p-0'
 
 /**
  * Leading checkbox slot for multi_select rows. Purely presentational — it
@@ -96,13 +97,13 @@ interface QuestionDisplayProps {
 }
 
 /**
- * Inline renderer for the `<question>` special tag: a chat-inline card with
- * the current question's prompt at the top left, dismiss (and a `‹ N of M ›`
- * stepper for multi-step batches) at the top right, and quiet option buttons
- * beneath, always followed by a custom-answer field whose placeholder reads
- * "Something else". `single_select` answers and advances on click (or on
- * submitting typed text); `multi_select` rows toggle checkboxes and a small
- * Next/Submit button confirms the step.
+ * Inline renderer for the `<question>` special tag: a chat-inline div with the
+ * user input's chrome, the current question's prompt at the top left, dismiss
+ * (and a `‹ N of M ›` stepper for multi-step batches) at the top right, and
+ * suggested-action option rows beneath, always followed by a custom-answer
+ * text field whose placeholder reads "Something else". `single_select`
+ * answers and advances on click (or on submitting typed text); `multi_select`
+ * rows toggle checkboxes and an option-styled Submit row confirms the step.
  * Answering the last question sends one combined user message and collapses
  * the div to a question/answer recap.
  */
@@ -213,7 +214,7 @@ export function QuestionDisplay({
   /**
    * multi_select only: confirms the current page's checked rows, then advances
    * or submits the whole batch. single_select needs no confirm step — a row
-   * click or the free-text Submit is itself the answer.
+   * click or the free-text arrow is itself the answer.
    */
   const submitMultiStep = () => {
     finishStep(selectedByStep, commitCustom())
@@ -232,7 +233,7 @@ export function QuestionDisplay({
     if (!isChecked) freeTextInputRef.current?.focus()
   }
 
-  /** single_select free-text Submit: the typed text IS the answer. */
+  /** single_select free-text arrow: the typed text IS the answer. */
   const submitSingleFreeText = () => {
     const customs = commitCustom()
     const selections = [...selectedByStep]
@@ -249,93 +250,102 @@ export function QuestionDisplay({
   }
 
   const canSubmitStep = !disabled && stepAnswered(step)
-  // The single_select Submit submits the typed text specifically, so it tracks
+  // The single_select arrow submits the typed text specifically, so it tracks
   // the text rather than the step: a row selected on an earlier visit must not
-  // arm a Submit that would replace it with an empty answer.
+  // arm an arrow that would replace it with an empty answer.
   const canSubmitFreeText = !disabled && freeText.trim().length > 0
-
-  const submitLabel = isLast ? 'Submit' : 'Next'
-  const showsSubmit = isMulti || freeText.trim().length > 0
 
   return (
     <InteractionCard
       title={question.prompt}
       actions={
-        <div className='flex items-center gap-2'>
+        <div className='flex items-center gap-3'>
           {data.length > 1 && (
-            <>
-              <Chip
+            <div className='flex items-center gap-2'>
+              <Button
                 type='button'
-                aria-label='Previous question'
+                variant='ghost'
                 onClick={() => goToStep(step - 1)}
                 disabled={step === 0}
-                leftAdornment={<ChevronLeft className='size-[16px] text-[var(--text-icon)]' />}
-                className={ICON_BUTTON_CLASSES}
-              />
-              <span
                 className={cn(
-                  'text-caption leading-[18px] whitespace-nowrap tabular-nums',
-                  QUIET_TEXT_CLASS
+                  ICON_BUTTON_CLASSES,
+                  'before:absolute before:inset-[-8px] before:content-[""] disabled:opacity-50'
                 )}
               >
+                <ChevronLeft className='size-[14px] text-[var(--text-icon)]' />
+                <span className='sr-only'>Previous question</span>
+              </Button>
+              <span className='text-sm whitespace-nowrap text-[var(--text-muted)] tabular-nums'>
                 {step + 1} of {data.length}
               </span>
-              <Chip
+              <Button
                 type='button'
-                aria-label='Next question'
+                variant='ghost'
                 onClick={() => goToStep(step + 1)}
                 // Inert renders (older messages) browse freely; interactive ones
                 // gate forward movement on the current question being answered.
                 disabled={isLast || (!disabled && !stepAnswered(step))}
-                leftAdornment={<ChevronRight className='size-[16px] text-[var(--text-icon)]' />}
-                className={ICON_BUTTON_CLASSES}
-              />
-            </>
+                className={cn(
+                  ICON_BUTTON_CLASSES,
+                  'before:absolute before:inset-[-8px] before:content-[""] disabled:opacity-50'
+                )}
+              >
+                <ChevronRight className='size-[14px] text-[var(--text-icon)]' />
+                <span className='sr-only'>Next question</span>
+              </Button>
+            </div>
           )}
           {dismissible && (
-            <Chip
+            <Button
               type='button'
-              aria-label='Dismiss'
+              variant='ghost'
               disabled={disabled}
               onClick={() => {
                 setPhase('dismissed')
                 onDismiss?.()
               }}
-              leftAdornment={<X className='size-[16px] text-[var(--text-icon)]' />}
-              className={cn(ICON_BUTTON_CLASSES, disabled && 'invisible')}
-            />
+              className={cn(
+                ICON_BUTTON_CLASSES,
+                'before:absolute before:inset-[-14px] before:content-[""]',
+                disabled && 'invisible'
+              )}
+            >
+              <X className='size-[14px] text-[var(--text-icon)]' />
+              <span className='sr-only'>Dismiss</span>
+            </Button>
           )}
         </div>
       }
     >
-      {options.length > 0 && (
-        <div className='flex flex-col gap-[2px]'>
-          {options.map((option) => {
-            const isSelected = selected.includes(option.label)
-            return (
-              <Chip
-                key={option.id}
-                type='button'
-                fullWidth
-                active={isSelected}
-                disabled={disabled}
-                onClick={() =>
-                  isMulti ? handleMultiToggle(option.label) : handleSingleSelect(option.label)
-                }
-                leftAdornment={
-                  isMulti ? <RowCheckbox checked={isSelected} disabled={disabled} /> : null
-                }
-                className={INTERACTION_CARD_ROW_CLASSES}
-              >
-                <span className='min-w-0 flex-1 break-words whitespace-normal'>{option.label}</span>
-              </Chip>
-            )
-          })}
-        </div>
-      )}
-      <div className='flex min-w-0 items-center gap-2'>
+      <div className='flex flex-col'>
+        {options.map((option, i) => {
+          const isSelected = selected.includes(option.label)
+          return (
+            <button
+              key={option.id}
+              type='button'
+              disabled={disabled}
+              onClick={() =>
+                isMulti ? handleMultiToggle(option.label) : handleSingleSelect(option.label)
+              }
+              className={cn(
+                INTERACTION_CARD_ROW_CLASSES,
+                disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-5)]',
+                i > 0 && 'border-t',
+                isSelected && 'bg-[var(--surface-5)]'
+              )}
+            >
+              {isMulti ? <RowCheckbox checked={isSelected} disabled={disabled} /> : null}
+              <span className='min-w-0 flex-1 text-sm break-words whitespace-normal text-[var(--text-body)]'>
+                {option.label}
+              </span>
+              {!isMulti && <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />}
+            </button>
+          )
+        })}
         <InteractionCardInputRow
           ref={freeTextInputRef}
+          divided={options.length > 0}
           leading={
             isMulti ? (
               <div className='flex size-[16px] shrink-0 items-center justify-center'>
@@ -359,6 +369,24 @@ export function QuestionDisplay({
                   )}
                 </button>
               </div>
+            ) : undefined
+          }
+          trailing={
+            !isMulti ? (
+              <button
+                type='button'
+                aria-label='Submit answer'
+                disabled={!canSubmitFreeText}
+                onClick={submitSingleFreeText}
+                className='disabled:cursor-default'
+              >
+                <ArrowRight
+                  className={cn(
+                    'size-[16px] shrink-0 transition-colors',
+                    canSubmitFreeText ? 'text-[var(--text-body)]' : 'text-[var(--text-icon)]'
+                  )}
+                />
+              </button>
             ) : undefined
           }
           type='text'
@@ -396,16 +424,13 @@ export function QuestionDisplay({
           }}
           aria-label={question.prompt}
         />
-        {showsSubmit && (
-          <Chip
-            type='button'
-            variant='primary'
-            size='sm'
-            disabled={isMulti ? !canSubmitStep : !canSubmitFreeText}
-            onClick={isMulti ? submitMultiStep : submitSingleFreeText}
-          >
-            {submitLabel}
-          </Chip>
+        {isMulti && (
+          <InteractionCardActionRow
+            label={isLast ? 'Submit' : 'Continue'}
+            disabled={!canSubmitStep}
+            onClick={submitMultiStep}
+            leading={<div className='flex size-[16px] shrink-0 items-center justify-center' />}
+          />
         )}
       </div>
     </InteractionCard>

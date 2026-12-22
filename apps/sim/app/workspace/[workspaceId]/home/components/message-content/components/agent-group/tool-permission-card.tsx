@@ -20,11 +20,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   ACTIVITY_ICON_SLOT_CLASS,
   ACTIVITY_ROW_CLASS,
-  QUIET_TEXT_CLASS,
+  ActivityTextColumn,
 } from '@/components/ui/activity-status'
 import { requestJson } from '@/lib/api/client/request'
 import { copilotToolPermissionContract } from '@/lib/api/contracts/copilot'
-import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
 import { generalSettingsKeys } from '@/hooks/queries/current-user-data'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useToolPermissionStore } from '@/stores/tool-permission/store'
@@ -75,8 +74,8 @@ function argsPreview(params: Record<string, unknown> | undefined): string | unde
  *
  * Nothing runs until one of these is clicked: the Sim orchestrator is holding
  * the tool's result, and therefore the whole mothership turn, on the answer.
- * Rendered in the shared interaction card, with the choices as small buttons
- * under the tool's title.
+ * Rendered as a chip cluster on one row so a gated call reads as the same kind
+ * of transcript line as every other tool, just one you have to answer.
  */
 export function ToolPermissionCard({
   toolCallId,
@@ -88,7 +87,6 @@ export function ToolPermissionCard({
   const { isCapabilityAllowed } = usePermissionConfig()
   const [submitting, setSubmitting] = useState<Decision | null>(null)
   const [expired, setExpired] = useState(false)
-  const [alwaysAllowOpen, setAlwaysAllowOpen] = useState(false)
 
   const register = useToolPermissionStore((state) => state.register)
   const unregister = useToolPermissionStore((state) => state.unregister)
@@ -146,31 +144,37 @@ export function ToolPermissionCard({
 
   if (expired) {
     return (
-      <p className={cn('text-sm leading-5 break-words', QUIET_TEXT_CLASS)}>
-        {displayTitle} — this request is no longer active
-      </p>
+      <div className={ACTIVITY_ROW_CLASS}>
+        <span
+          aria-hidden='true'
+          className={cn(ACTIVITY_ICON_SLOT_CLASS, 'text-[var(--text-icon)]')}
+        >
+          <ShieldCheck className='size-full' />
+        </span>
+        <span className='truncate text-sm text-[var(--text-tertiary)]'>
+          {displayTitle} — this request is no longer active
+        </span>
+      </div>
     )
   }
 
-  const titleText = (
-    <span className='min-w-0 cursor-default break-words text-[var(--text-primary)]'>
-      {displayTitle}
-    </span>
-  )
-
   return (
-    <InteractionCard
-      title={
-        <span className={ACTIVITY_ROW_CLASS}>
-          <span
-            aria-hidden='true'
-            className={cn(ACTIVITY_ICON_SLOT_CLASS, 'text-[var(--text-icon)]')}
-          >
-            <ShieldCheck className='size-full' />
-          </span>
+    <div className='flex flex-col gap-1'>
+      <div className={ACTIVITY_ROW_CLASS}>
+        <span
+          aria-hidden='true'
+          className={cn(ACTIVITY_ICON_SLOT_CLASS, 'text-[var(--text-icon)]')}
+        >
+          <ShieldCheck className='size-full' />
+        </span>
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-1'>
           {preview ? (
             <Tooltip.Root>
-              <Tooltip.Trigger asChild>{titleText}</Tooltip.Trigger>
+              <Tooltip.Trigger asChild>
+                <span className='mr-1 min-w-0 flex-1 cursor-default truncate text-sm text-[var(--text-body)]'>
+                  {displayTitle}
+                </span>
+              </Tooltip.Trigger>
               <Tooltip.Content>
                 <div className='max-w-[320px]'>
                   <div className='mb-1 text-xs'>{toolName}</div>
@@ -179,81 +183,56 @@ export function ToolPermissionCard({
               </Tooltip.Content>
             </Tooltip.Root>
           ) : (
-            titleText
+            <span className='mr-1 min-w-0 flex-1 truncate text-sm text-[var(--text-body)]'>
+              {displayTitle}
+            </span>
           )}
-        </span>
-      }
-    >
-      <div className='flex flex-wrap items-center gap-2'>
-        <Chip
-          type='button'
-          variant='primary'
-          size='sm'
-          disabled={busy}
-          onClick={() => void submit('allow', [toolCallId])}
-        >
-          Allow
-        </Chip>
-        {isCapabilityAllowed('copilot.tool_auto_approval') && (
-          <DropdownMenu open={alwaysAllowOpen} onOpenChange={setAlwaysAllowOpen}>
-            <DropdownMenuTrigger asChild>
-              <Chip
-                type='button'
-                size='sm'
-                active={alwaysAllowOpen}
-                disabled={busy}
-                rightAdornment={
-                  <ChevronDown className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-                }
-              >
-                Don't ask again
-              </Chip>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='start'>
-              <DropdownMenuItem onSelect={() => void submit('allow_chat', [toolCallId])}>
-                {isBrowserTool ? 'Browser actions in this chat' : 'For this chat'}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void submit('always_allow', [toolCallId])}>
-                {isBrowserTool ? 'Browser actions in every chat' : 'For every chat'}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-        <Chip
-          type='button'
-          size='sm'
-          disabled={busy}
-          onClick={() => void submit('skip', [toolCallId])}
-        >
-          Skip
-        </Chip>
+
+          <Chip
+            variant='primary'
+            disabled={busy}
+            onClick={() => void submit('allow', [toolCallId])}
+          >
+            Allow
+          </Chip>
+          {isCapabilityAllowed('copilot.tool_auto_approval') && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Chip variant='border' rightIcon={ChevronDown} disabled={busy}>
+                  Don't ask again
+                </Chip>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='start'>
+                <DropdownMenuItem onSelect={() => void submit('allow_chat', [toolCallId])}>
+                  {isBrowserTool ? 'Browser actions in this chat' : 'For this chat'}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void submit('always_allow', [toolCallId])}>
+                  {isBrowserTool ? 'Browser actions in every chat' : 'For every chat'}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <Chip disabled={busy} onClick={() => void submit('skip', [toolCallId])}>
+            Skip
+          </Chip>
+        </div>
       </div>
 
       {showBulkActions && (
-        <div className='flex flex-wrap items-center gap-2'>
-          <span className={cn('text-caption leading-[18px]', QUIET_TEXT_CLASS)}>
-            {outstandingIds.length} tools need permission
-          </span>
-          <div className='flex items-center gap-[2px]'>
-            <Chip
-              type='button'
-              size='sm'
-              disabled={busy}
-              onClick={() => void submit('allow', outstandingIds)}
-            >
+        <ActivityTextColumn>
+          <div className='flex flex-wrap items-center gap-1'>
+            <span className='mr-1 text-xs text-[var(--text-tertiary)]'>
+              {outstandingIds.length} tools need permission
+            </span>
+            <Chip disabled={busy} onClick={() => void submit('allow', outstandingIds)}>
               Allow all
             </Chip>
-            <Chip
-              type='button'
-              size='sm'
-              disabled={busy}
-              onClick={() => void submit('skip', outstandingIds)}
-            >
+            <Chip disabled={busy} onClick={() => void submit('skip', outstandingIds)}>
               Skip all
             </Chip>
           </div>
-        </div>
+        </ActivityTextColumn>
       )}
-    </InteractionCard>
+    </div>
   )
 }

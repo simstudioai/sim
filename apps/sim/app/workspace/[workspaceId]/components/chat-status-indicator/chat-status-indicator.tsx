@@ -19,7 +19,10 @@ export function chatStatusIndicator({ isActive, isUnread, isPinned }: ChatStatus
   if (isActive) return <Spinner />
   if (isUnread) {
     return (
-      <span aria-hidden='true' className='size-2 shrink-0 rounded-full bg-[var(--brand-blue)]' />
+      <span
+        aria-hidden='true'
+        className='size-[6px] shrink-0 rounded-full bg-[var(--brand-accent)]'
+      />
     )
   }
   if (isPinned) return <Pin aria-hidden='true' className='size-[12px] text-[var(--text-icon)]' />

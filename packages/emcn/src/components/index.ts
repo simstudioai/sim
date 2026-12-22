@@ -15,6 +15,7 @@ export {
   chipDropTargetSurfaceClass,
   chipFieldSurfaceClass,
   chipFieldTextClass,
+  chipFilledFillTokens,
   chipGeometryClass,
   chipHoverSurfaceClass,
   chipIconSlotClass,
