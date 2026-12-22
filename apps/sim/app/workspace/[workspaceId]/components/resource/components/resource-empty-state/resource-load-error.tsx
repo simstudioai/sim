@@ -3,14 +3,24 @@ import { Chip } from '@sim/emcn'
 interface ResourceLoadErrorProps {
   message: string
   onRetry: () => void
+  isRetrying?: boolean
 }
 
-/** What a resource table shows when its first page failed to load. */
-export function ResourceLoadError({ message, onRetry }: ResourceLoadErrorProps) {
+/**
+ * The one load-failure notice: the reason in error ink on a 10% error tint, with a retry on the
+ * right. Every list, table and page that failed to read shows this, settings included.
+ */
+export function ResourceLoadError({
+  message,
+  onRetry,
+  isRetrying = false,
+}: ResourceLoadErrorProps) {
   return (
-    <div role='alert' className='flex flex-col items-center gap-3 p-6'>
-      <p className='text-small text-[var(--text-error)]'>{message}</p>
-      <Chip onClick={onRetry}>Retry</Chip>
+    <div className='flex items-center justify-between gap-2 rounded-md bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] p-2 text-sm text-[var(--text-error)]'>
+      <span role='alert'>{message}</span>
+      <Chip disabled={isRetrying} onClick={onRetry}>
+        {isRetrying ? 'Retrying…' : 'Try again'}
+      </Chip>
     </div>
   )
 }

@@ -11,9 +11,9 @@ import {
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
 import { AccountActionsMenu } from '@/app/o/[organizationId]/integrations/account-actions-menu'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { BrandIcon } from '@/blocks/brand-icon'
 import {
   useConnectOrganizationAccount,
   useEnsureOrganizationAccounts,
@@ -104,8 +104,7 @@ export function AssistantAccountIntegrations({
           return (
             <SettingsResourceRow
               key={option.id}
-              iconVariant='custom'
-              icon={<IntegrationTile blockType={option.provider} icon={service.icon} />}
+              icon={<BrandIcon icon={service.icon} />}
               title={service.name}
               description={
                 accounts.length

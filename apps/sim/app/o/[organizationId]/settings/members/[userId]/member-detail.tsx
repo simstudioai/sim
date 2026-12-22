@@ -22,6 +22,7 @@ import { useSession } from '@/lib/auth/client'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { AddToWorkspaceModal } from '@/app/o/[organizationId]/settings/members/[userId]/add-to-workspace-modal'
+import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { ManageCreditsModal } from '@/app/workspace/[workspaceId]/settings/components/manage-credits-modal'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
@@ -107,6 +108,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
   const isSelf = member.userId === session?.user?.id
   const isExternal = member.role === 'external'
   const canManage = viewer.isAdmin
+  const canViewProfile = useFeatureFlag('people') && canManage && !isExternal
   const canViewAccess =
     canManage && !isExternal && isOrganizationSettingsSectionAvailable('grants', settingsFeatures)
   const addableWorkspaces = teamWorkspaces.filter(
@@ -146,6 +148,15 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
     )
 
   const actions: SettingsAction[] = [
+    ...(canViewProfile
+      ? [
+          {
+            id: 'view-profile',
+            text: 'View profile',
+            onSelect: () => router.push(routes.person(member.memberId)),
+          },
+        ]
+      : []),
     {
       id: 'copy-email',
       text: 'Copy email',

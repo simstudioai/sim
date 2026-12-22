@@ -1,12 +1,11 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { ChipLink } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { ActivityRow, ChipLink } from '@sim/emcn'
+import { ArrowLeft, Integration } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { memberIntegrationEntries } from '@/lib/credential-groups/member-integrations'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { OrganizationPage } from '@/app/o/[organizationId]/components/organization-page'
 import { IntegrationDetail } from '@/app/o/[organizationId]/integrations/integration-detail'
 import {
   integrationViewParsers,
@@ -18,15 +17,13 @@ import {
   GenericSecretSourceRow,
 } from '@/app/o/[organizationId]/settings/components/integrations/generic-secret-source'
 import { CredentialDetailLayout } from '@/app/workspace/[workspaceId]/components/credential-detail'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { BrandIcon } from '@/blocks/brand-icon'
 import { useSearchIntegrations } from '@/ee/sim-search/hooks/search-integrations'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
@@ -35,15 +32,17 @@ interface LiveMemberIntegrationsProps {
   organizationId: string
   search: string
   navigationSearch: string
+  onSearchChange: (value: string) => void
   intro?: ReactNode
   action?: ReactNode
 }
 
-/** Member integrations share one inventory and the platform's list/detail layout. */
+/** A member's connected accounts, one row per integration, and each integration's detail. */
 export function LiveMemberIntegrations({
   organizationId,
   search,
   navigationSearch,
+  onSearchChange,
   intro,
   action,
 }: LiveMemberIntegrationsProps) {
@@ -98,7 +97,7 @@ export function LiveMemberIntegrations({
   if (integration) {
     const back = (
       <ChipLink href={href(account ? integration : null)} leftIcon={ArrowLeft}>
-        {account ? (selected?.name ?? 'Integration') : 'Integrations'}
+        {account ? (selected?.name ?? 'Connection') : 'Connections'}
       </ChipLink>
     )
     if (selected && !status) {
@@ -154,56 +153,62 @@ export function LiveMemberIntegrations({
       .toLowerCase()
       .includes(query)
   )
-  const showSecrets = secrets.data?.source && 'generic secrets'.includes(query)
+  const secretSource = secrets.data?.source
+  const showSecrets = secretSource && 'generic secrets'.includes(query)
   return (
-    <OrganizationPage
-      title='Integrations'
-      searchMode='expanded'
-      searchPlaceholder='Search integrations'
-      action={action}
-    >
-      {intro}
-      {status ?? (
-        <div className={RESOURCE_LIST_STACK}>
+    <Resource>
+      <Resource.Header icon={Integration} title='Connections' aside={action} />
+      <Resource.Options
+        search={{
+          value: navigationSearch,
+          onChange: onSearchChange,
+          onClearAll: () => onSearchChange(''),
+          placeholder: 'Search connections',
+        }}
+      />
+      <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'>
+        <div className='mx-auto flex w-full max-w-page flex-col gap-8 pb-page-block'>
+          {intro}
           {errors}
-          {showSecrets && (
-            <SettingsResourceRow
-              iconVariant='custom'
-              icon={<GenericSecretSourceIcon />}
-              title='Generic Secrets'
-              description={
-                secrets.data?.source?.mode === 'organization'
-                  ? 'Organization managed'
-                  : 'Personal secrets'
-              }
-              href={
-                secrets.data?.source?.mode === 'member'
-                  ? serializeIntegrationView(routes.memberSecrets, { q: navigationSearch })
-                  : href('secrets')
-              }
-              clickLabel='Open Generic Secrets integration'
-              navigable
-            />
-          )}
-          {visible.map((entry) => (
-            <SettingsResourceRow
-              key={entry.id}
-              iconVariant='custom'
-              icon={<IntegrationTile blockType={entry.provider} icon={entry.icon} />}
-              title={entry.name}
-              description={memberIntegrationStatus(entry)}
-              href={href(entry.id)}
-              clickLabel={`Open ${entry.name} integration`}
-              navigable
-            />
-          ))}
-          {!visible.length && !showSecrets && policies.isSuccess && secrets.isSuccess && (
-            <SettingsEmptyState variant='inline'>
-              {query ? 'No integrations found' : 'No integrations available'}
-            </SettingsEmptyState>
-          )}
+          <SettingsList
+            title='Your accounts'
+            status={status}
+            empty={
+              policies.isSuccess && secrets.isSuccess
+                ? query
+                  ? 'No connections found'
+                  : 'No connections available'
+                : undefined
+            }
+          >
+            {showSecrets && (
+              <ActivityRow
+                density='comfortable'
+                leading={<GenericSecretSourceIcon />}
+                title='Generic Secrets'
+                detail={
+                  secretSource.mode === 'organization' ? 'Organization managed' : 'Personal secrets'
+                }
+                href={
+                  secretSource.mode === 'member'
+                    ? serializeIntegrationView(routes.memberSecrets, { q: navigationSearch })
+                    : href('secrets')
+                }
+              />
+            )}
+            {visible.map((entry) => (
+              <ActivityRow
+                key={entry.id}
+                density='comfortable'
+                leading={<BrandIcon icon={entry.icon} />}
+                title={entry.name}
+                detail={memberIntegrationStatus(entry)}
+                href={href(entry.id)}
+              />
+            ))}
+          </SettingsList>
         </div>
-      )}
-    </OrganizationPage>
+      </div>
+    </Resource>
   )
 }

@@ -9,7 +9,7 @@ import {
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type { SearchResource } from '@/lib/mothership/generated/resources'
 import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
-import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
+import { READING_COLUMN_CLASS } from '@/app/o/[organizationId]/components/reading-column'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { KnowledgeSearchResults } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results'
 import { SourceOpenSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
@@ -52,7 +52,7 @@ export function SearchResultsView({
         {searching ? (
           <>
             <div
-              className={cn(PAGE_COLUMN_CLASS, SIDEBAR_DIVIDER_PAD_ABOVE_CLASS, 'shrink-0 pt-8')}
+              className={cn(READING_COLUMN_CLASS, SIDEBAR_DIVIDER_PAD_ABOVE_CLASS, 'shrink-0 pt-8')}
             >
               {composer}
             </div>
@@ -69,7 +69,7 @@ export function SearchResultsView({
             >
               {/* The rows carry their own `px-2`; this gutter brings each row's mark under the
                 field's own search glyph, so results read as a column hanging from the field. */}
-              <div ref={scrollContentRef} className={cn(PAGE_COLUMN_CLASS, 'px-8')}>
+              <div ref={scrollContentRef} className={cn(READING_COLUMN_CLASS, 'px-8')}>
                 <KnowledgeSearchResults
                   scope={scope}
                   query={query}

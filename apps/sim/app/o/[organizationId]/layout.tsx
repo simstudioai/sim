@@ -113,6 +113,7 @@ export default async function OrganizationLayout({
           'mothership-plan-mode': planEnabled,
           'mothership-memory-spaces': planEnabled,
           projects: projectsEnabled,
+          people: peopleEnabled,
         }}
       >
         <OrganizationProvider context={context}>

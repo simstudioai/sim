@@ -30,7 +30,6 @@ import {
 import { isIntegrationPermitted } from '@/lib/integrations/access'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import { ShowcaseWithExplore } from '@/app/workspace/[workspaceId]/integrations/components/showcase-with-explore'
 import { useSavedTokenExpiryLabel } from '@/app/workspace/[workspaceId]/integrations/hooks/use-saved-token-expiry-label'
 import { useScrollRestoration } from '@/app/workspace/[workspaceId]/integrations/hooks/use-scroll-restoration'
@@ -46,6 +45,7 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { BrandIcon } from '@/blocks/brand-icon'
 import { useWorkspaceCredentials, type WorkspaceCredential } from '@/hooks/queries/credentials'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
@@ -75,7 +75,6 @@ const ALL_CATEGORY_SECTIONS: readonly { label: string; integrations: Integration
 })()
 
 interface IntegrationItemProps {
-  blockType: string
   slug: string
   workspaceId: string
   name: string
@@ -88,7 +87,6 @@ interface IntegrationItemProps {
 }
 
 function IntegrationItem({
-  blockType,
   slug,
   workspaceId,
   name,
@@ -100,8 +98,7 @@ function IntegrationItem({
 }: IntegrationItemProps) {
   return (
     <SettingsResourceRow
-      iconVariant='custom'
-      icon={<IntegrationTile blockType={blockType} icon={Icon} />}
+      icon={<BrandIcon icon={Icon} />}
       title={name}
       description={
         unavailable
@@ -116,7 +113,6 @@ function IntegrationItem({
       href={onRequestAccess ? undefined : `/workspace/${workspaceId}/integrations/${slug}`}
       onClick={onRequestAccess}
       clickLabel={onRequestAccess ? `Request access to ${name}` : `Open ${name}`}
-      navigable={!unavailable && !restricted}
       disabled={unavailable}
     />
   )
@@ -133,14 +129,12 @@ interface ConnectedDisplayItem {
    */
   searchText: string
   integrationType: string | null
-  blockType: string
   slug: string
   icon: ComponentType<{ className?: string }>
 }
 
 interface ConnectedItemProps {
   href: string
-  blockType: string
   name: string
   description: string
   icon: ComponentType<{ className?: string }>
@@ -152,7 +146,6 @@ interface ConnectedItemProps {
 
 function ConnectedItem({
   href,
-  blockType,
   name,
   description,
   icon: Icon,
@@ -162,8 +155,7 @@ function ConnectedItem({
   const expiryLabel = useSavedTokenExpiryLabel(expiresAt)
   return (
     <SettingsResourceRow
-      iconVariant='custom'
-      icon={<IntegrationTile blockType={blockType} icon={Icon} />}
+      icon={<BrandIcon icon={Icon} />}
       title={name}
       description={description}
       badge={
@@ -179,7 +171,6 @@ function ConnectedItem({
       }
       href={href}
       clickLabel={`Open ${name}`}
-      navigable
     />
   )
 }
@@ -265,7 +256,6 @@ function IntegrationsContent() {
             .filter(Boolean)
             .join(' '),
           integrationType: display.integration?.integrationType ?? null,
-          blockType: display.blockType,
           slug: display.integration?.slug ?? '',
           icon: display.icon,
         },
@@ -420,9 +410,9 @@ function IntegrationsContent() {
       )}
       <div
         ref={scrollContainerRef}
-        className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-6'
+        className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'
       >
-        <div className='mx-auto flex max-w-[48rem] flex-col gap-7 pb-3'>
+        <div className='mx-auto flex w-full max-w-page flex-col gap-8 pb-page-block'>
           <ShowcaseWithExplore prompt='Explain the integrations in Sim and what I should connect.' />
           <div className='flex items-center gap-2'>
             <ChipInput
@@ -454,14 +444,13 @@ function IntegrationsContent() {
             </DropdownMenu>
           </div>
 
-          <div className='flex flex-col gap-7'>
+          <div className='flex flex-col gap-8'>
             {visibleConnectedItems.length > 0 && (
               <IntegrationSection label={CONNECTED_LABEL}>
                 {visibleConnectedItems.map((item) => (
                   <ConnectedItem
                     key={item.credential.id}
                     href={`/workspace/${workspaceId}/integrations/connected/${item.credential.id}`}
-                    blockType={item.blockType}
                     name={item.name}
                     description={item.description}
                     icon={item.icon}
@@ -491,7 +480,6 @@ function IntegrationsContent() {
                   return (
                     <IntegrationItem
                       key={integration.type}
-                      blockType={integration.type}
                       slug={integration.slug}
                       workspaceId={workspaceId}
                       name={integration.name}

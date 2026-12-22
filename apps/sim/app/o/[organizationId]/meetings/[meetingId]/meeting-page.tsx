@@ -28,7 +28,7 @@ import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
+import { READING_COLUMN_CLASS } from '@/app/o/[organizationId]/components/reading-column'
 import { AskPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
 import { LinkEventModal } from '@/app/o/[organizationId]/meetings/[meetingId]/link-event-modal'
 import MeetingLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loading'
@@ -287,8 +287,8 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
             className={cn(scrollFadeClass, 'min-h-0 flex-1 overflow-y-auto')}
             {...scrollFadeAttributes(contentEdges)}
           >
-            <div className={cn(PAGE_COLUMN_CLASS, 'flex min-h-full flex-col py-6')}>
-              <div className='mb-4 flex items-center gap-2 text-small text-[var(--text-muted)] md:hidden'>
+            <div className={cn(READING_COLUMN_CLASS, 'flex min-h-full flex-col py-6')}>
+              <div className='mb-4 flex items-center gap-2 text-caption text-[var(--text-muted)] md:hidden'>
                 <MeetingStatus status={status} />
                 {description}
               </div>

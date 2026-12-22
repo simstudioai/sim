@@ -170,7 +170,7 @@ export function DirectorySyncForm({
             <ChipModalField type='custom' title='Provisioning connection'>
               {() => (
                 <div aria-live='polite'>
-                  <p className='text-small text-[var(--text-body)]'>
+                  <p className='text-sm text-[var(--text-body)]'>
                     {provisioning.isPending
                       ? 'Checking provisioning...'
                       : provisioning.isError

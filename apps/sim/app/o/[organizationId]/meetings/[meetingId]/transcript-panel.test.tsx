@@ -105,7 +105,7 @@ async function open(heard: LiveTranscript) {
 const search = () => container.querySelector('input')
 const shown = () => [...container.querySelectorAll('li')].map(({ textContent }) => textContent)
 const retry = () =>
-  [...container.querySelectorAll('button')].find(({ textContent }) => textContent === 'Retry')
+  [...container.querySelectorAll('button')].find(({ textContent }) => textContent === 'Try again')
 
 async function pressRetry() {
   act(() => retry()?.click())

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { Chip, cn } from '@sim/emcn'
+import { cn } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
+import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 
 interface SettingsEmptyStateProps {
   children: ReactNode
@@ -47,12 +48,11 @@ export function SettingsQueryErrorState({
 }: SettingsQueryErrorStateProps) {
   return (
     <div className={variant === 'inline' ? undefined : 'h-full'}>
-      <div className='flex items-center justify-between gap-2 rounded-md bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] p-2 text-sm text-[var(--text-error)]'>
-        <span role='alert'>{getErrorMessage(error, fallback)}</span>
-        <Chip disabled={isRetrying} onClick={onRetry}>
-          {isRetrying ? 'Retrying…' : 'Try again'}
-        </Chip>
-      </div>
+      <ResourceLoadError
+        message={getErrorMessage(error, fallback)}
+        isRetrying={isRetrying}
+        onRetry={onRetry}
+      />
     </div>
   )
 }

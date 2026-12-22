@@ -116,7 +116,7 @@ function SyncStatus({ sync, onOpenWarnings }: SyncStatusProps) {
       <ChipModalField type='custom' title='Connection'>
         {() => (
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <span className='min-w-0 text-small break-words text-[var(--text-body)]'>
+            <span className='min-w-0 text-sm break-words text-[var(--text-body)]'>
               {SOURCES[sync.source].name}
               {sync.domain && ` · ${sync.domain}`}
             </span>
@@ -137,10 +137,9 @@ function SyncStatus({ sync, onOpenWarnings }: SyncStatusProps) {
                 description={summary.issues.join(' · ')}
                 onClick={onOpenWarnings}
                 clickLabel='Review sync warnings'
-                navigable
               />
             ) : (
-              <p className='text-small text-[var(--text-body)]'>{summary.title}</p>
+              <p className='text-sm text-[var(--text-body)]'>{summary.title}</p>
             )
           }
         </ChipModalField>
@@ -148,7 +147,7 @@ function SyncStatus({ sync, onOpenWarnings }: SyncStatusProps) {
       {progress && !paused && (
         <ChipModalField type='custom' title='Current refresh'>
           {() => (
-            <div aria-live='polite' className='flex flex-col gap-1 text-small'>
+            <div aria-live='polite' className='flex flex-col gap-1 text-sm'>
               <p className='text-[var(--text-body)]'>
                 {PHASE_LABELS[progress.phase]} · {progress.usersRead.toLocaleString()} users read
               </p>
@@ -159,7 +158,7 @@ function SyncStatus({ sync, onOpenWarnings }: SyncStatusProps) {
       )}
       <ChipModalField type='custom' title='Activity'>
         {() => (
-          <dl className='flex flex-col gap-2 text-small'>
+          <dl className='flex flex-col gap-2 text-sm'>
             {dates.map(([label, value]) => (
               <div className='flex flex-wrap justify-between gap-x-3 gap-y-1' key={label}>
                 <dt className='text-[var(--text-muted)]'>{label}</dt>
@@ -315,7 +314,6 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
                         icon={<Icon aria-hidden />}
                         clickLabel={`Connect ${name}`}
                         onClick={() => setMode(source)}
-                        navigable
                       />
                     )
                   })}

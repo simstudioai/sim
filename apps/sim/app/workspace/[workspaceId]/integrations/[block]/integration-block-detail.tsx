@@ -40,6 +40,7 @@ import {
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { BrandIcon } from '@/blocks/brand-icon'
 import { getTileIconColorClass } from '@/blocks/icon-color'
 import { storeCuratedPrompt } from '@/blocks/integration-matcher'
 import { getSuggestedSkillsForBlock } from '@/blocks/skills'
@@ -48,15 +49,6 @@ import { useWorkspaceCredentials } from '@/hooks/queries/credentials'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
 import { useOAuthReturnRouter } from '@/hooks/use-oauth-return'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
-
-/** Maximum number of overlapping icon tiles rendered per template row. */
-const TEMPLATE_CLUSTER_MAX = 3 as const
-
-/**
- * Z-index per cluster position so the primary tile reads on top and trailing
- * tiles cascade behind it.
- */
-const TEMPLATE_TILE_Z = ['z-30', 'z-20', 'z-10'] as const
 
 interface IntegrationBlockDetailProps {
   integration: Integration
@@ -365,9 +357,9 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
       )}
       <div
         ref={scrollContainerRef}
-        className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-6'
+        className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'
       >
-        <div className='mx-auto flex max-w-[48rem] flex-col gap-7 pb-3'>
+        <div className='mx-auto flex w-full max-w-page flex-col gap-8 pb-page-block'>
           <div className='flex flex-col gap-3'>
             {Icon ? (
               <IntegrationTile blockType={integration.type} icon={Icon} />
@@ -390,15 +382,13 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
               {connectedCredentials.map((credential) => (
                 <SettingsResourceRow
                   key={credential.id}
-                  iconVariant='custom'
-                  icon={Icon && <IntegrationTile blockType={integration.type} icon={Icon} />}
+                  icon={Icon && <BrandIcon icon={Icon} />}
                   title={credential.displayName}
                   description={
                     credential.description || resolveCredentialDisplay(credential).subtitle
                   }
                   href={`/workspace/${workspaceId}/integrations/connected/${credential.id}`}
                   clickLabel={`Open ${credential.displayName}`}
-                  navigable
                 />
               ))}
             </IntegrationSection>
@@ -435,7 +425,9 @@ interface TemplatesSectionProps {
 
 function TemplatesSection({ integration, templates, workspaceId }: TemplatesSectionProps) {
   const router = useRouter()
+  const Icon = blockTypeToIconMap[integration.type]
 
+  // Each template hands its prompt to the home page chat rather than linking.
   const handleSelect = (prompt: string) => {
     storeCuratedPrompt(prompt)
     router.push(`/workspace/${workspaceId}/home`)
@@ -444,91 +436,17 @@ function TemplatesSection({ integration, templates, workspaceId }: TemplatesSect
   return (
     <SettingsSection label='Templates'>
       <div className={RESOURCE_LIST_STACK}>
-        {templates.map((template) => {
-          const blockTypes = [integration.type, ...template.otherBlockTypes].slice(
-            0,
-            TEMPLATE_CLUSTER_MAX
-          )
-          return (
-            <TemplateRow
-              key={template.title}
-              blockTypes={blockTypes}
-              title={template.title}
-              prompt={template.prompt}
-              onSelect={handleSelect}
-            />
-          )
-        })}
+        {templates.map((template) => (
+          <SettingsResourceRow
+            key={template.title}
+            icon={Icon && <BrandIcon icon={Icon} />}
+            title={template.title}
+            description={template.prompt}
+            onClick={() => handleSelect(template.prompt)}
+            clickLabel={`Use template ${template.title}`}
+          />
+        ))}
       </div>
     </SettingsSection>
-  )
-}
-
-interface TemplateRowProps {
-  blockTypes: string[]
-  title: string
-  prompt: string
-  onSelect: (prompt: string) => void
-}
-
-/**
- * Template row. Click seeds the home page chat with `prompt` and navigates to the
- * workspace home, matching the `ShowcaseWithExplore` flow — so it activates rather
- * than links, and its leading visual is an overlapping block cluster.
- */
-function TemplateRow({ blockTypes, title, prompt, onSelect }: TemplateRowProps) {
-  return (
-    <SettingsResourceRow
-      iconVariant='custom'
-      icon={<TemplateIcons blockTypes={blockTypes} />}
-      title={title}
-      description={prompt}
-      onClick={() => onSelect(prompt)}
-      clickLabel={`Use template ${title}`}
-      navigable
-    />
-  )
-}
-
-interface TemplateIconsProps {
-  blockTypes: string[]
-}
-
-/**
- * Horizontal overlapping icon cluster. Primary integration (idx === 0) sits
- * left and on top, rendered identically to a bare `IntegrationTile` so it
- * matches `IntegrationItem` outside the templates list with no halo. Trailing
- * tiles cascade behind with negative margin and carry a non-layout-affecting
- * outline whose color tracks the row background exactly — `--bg` at rest and
- * `--surface-active` on row hover via the parent `group`. The outline is
- * visually invisible in both states yet cleanly cuts each silhouette from the
- * tile behind it. `outline` is preferred over `ring` here because it has no
- * `box-shadow` specificity collisions and lets us transition just the
- * `outline-color` token rather than the full shadow stack.
- */
-function TemplateIcons({ blockTypes }: TemplateIconsProps) {
-  return (
-    <span aria-hidden className='flex items-center'>
-      {blockTypes.map((bt, idx) => {
-        const ToolIcon = blockTypeToIconMap[bt]
-        if (!ToolIcon) return null
-        const z = TEMPLATE_TILE_Z[idx]
-        if (!z) return null
-        const isTrailing = idx > 0
-        return (
-          <span
-            key={bt}
-            className={cn(
-              'relative rounded-xl first:ml-0 [&:not(:first-child)]:-ml-2',
-              z,
-              isTrailing &&
-                'outline outline-2 outline-[var(--bg)] transition-[outline-color] duration-150 group-hover:outline-[var(--surface-active)]'
-            )}
-          >
-            <IntegrationTile blockType={bt} icon={ToolIcon} />
-          </span>
-        )
-      })}
-    </span>
   )
 }

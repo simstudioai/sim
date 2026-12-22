@@ -42,7 +42,6 @@ import {
   ConnectServiceAccountModal,
   useServiceAccountConnectTarget,
 } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import { ConnectorApiKeyInput } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/add-connector-modal/connector-api-key-input'
 import {
   derivedAclCapFieldIds,
@@ -66,7 +65,7 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { withBrandIcon } from '@/blocks/brand-icon'
+import { BrandIcon, withBrandIcon } from '@/blocks/brand-icon'
 import {
   getConnectorApiKeyConfig,
   isConnectorCredentialTypeAllowed,
@@ -813,7 +812,6 @@ export function AddConnectorModal({
                   {availableEntries.map(([type, config]) => (
                     <ConnectorTypeCard
                       key={type}
-                      type={type}
                       config={config}
                       onClick={() => handleSelectType(type)}
                     />
@@ -822,7 +820,6 @@ export function AddConnectorModal({
                     ({ type, config, pendingRequestId, pendingRequestByAnother }) => (
                       <ConnectorTypeCard
                         key={type}
-                        type={type}
                         config={config}
                         trailing={
                           <RequestAccessAction
@@ -1221,23 +1218,20 @@ export function AddConnectorModal({
 }
 
 interface ConnectorTypeCardProps {
-  type: string
   config: ConnectorMeta
   /** Opens the connector's setup; leave it out for one the viewer can only request. */
   onClick?: () => void
   trailing?: ReactNode
 }
 
-function ConnectorTypeCard({ type, config, onClick, trailing }: ConnectorTypeCardProps) {
+function ConnectorTypeCard({ config, onClick, trailing }: ConnectorTypeCardProps) {
   return (
     <SettingsResourceRow
-      iconVariant='custom'
-      icon={<IntegrationTile blockType={type} icon={config.icon} />}
+      icon={<BrandIcon icon={config.icon} />}
       title={config.name}
       description={config.description}
       onClick={onClick}
       clickLabel={config.name}
-      navigable={Boolean(onClick)}
       trailing={trailing}
     />
   )

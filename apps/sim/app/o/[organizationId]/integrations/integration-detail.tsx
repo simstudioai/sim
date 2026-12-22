@@ -210,7 +210,6 @@ export function IntegrationDetail({
                   trailing={accountActions(account)}
                   href={accountHref(account.credentialId)}
                   clickLabel={`Open ${account.displayName} account`}
-                  navigable
                 />
               ))}
             </div>

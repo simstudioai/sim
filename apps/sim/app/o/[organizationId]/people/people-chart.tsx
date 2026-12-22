@@ -85,7 +85,7 @@ function ReportingPath({ children }: ReportingPathProps) {
     <nav aria-label='Reporting path' className='shrink-0 border-y border-[var(--border)]'>
       <div
         ref={scrollRef}
-        className={cn('overflow-x-auto px-4 py-1.5 text-small', scrollFadeXClass)}
+        className={cn('overflow-x-auto px-4 py-1.5 text-sm', scrollFadeXClass)}
         {...scrollFadeAttributes(edges)}
       >
         <div className='flex w-max min-w-full items-center gap-1'>{children}</div>
@@ -228,7 +228,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
             className={
               branch.totalReports > 0 && branch.totalReports <= size
                 ? 'sr-only'
-                : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2 text-small text-[var(--text-secondary)]'
+                : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2 text-sm text-[var(--text-secondary)]'
             }
             aria-live='polite'
           >

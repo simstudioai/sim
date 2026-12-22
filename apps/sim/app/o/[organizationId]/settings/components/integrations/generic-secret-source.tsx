@@ -32,17 +32,11 @@ import {
 export const GENERIC_SECRETS_SOURCE_TYPE = 'generic-secrets'
 export const GENERIC_SECRETS_META = { name: 'Generic Secrets', icon: KeySquare }
 
-interface GenericSecretSourceIconProps {
-  /** `sm` is the 16px mark a list row leads with; `lg` the 36px tile. */
-  size?: 'sm' | 'lg'
-}
-
 /** Generic secrets belong to the organization rather than an external provider. */
-export function GenericSecretSourceIcon({ size = 'lg' }: GenericSecretSourceIconProps) {
+export function GenericSecretSourceIcon() {
   const { organization } = useOrganizationContext()
   return (
     <IdentityTile
-      size={size}
       initial={(organization.name.trim()[0] || 'O').toUpperCase()}
       logoUrl={organization.logo}
       alt={organization.name}
@@ -138,7 +132,7 @@ export function GenericSecretSourceRow({
       <ActivityRow
         readOnly
         density='comfortable'
-        leading={<GenericSecretSourceIcon size='sm' />}
+        leading={<GenericSecretSourceIcon />}
         title='Generic Secrets'
         detail={source.mode === 'organization' ? 'Organization' : 'Member'}
         textMetadata={!admin && source.mode === 'organization' ? 'Organization managed' : undefined}

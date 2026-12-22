@@ -6,8 +6,8 @@ import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
+import { AgentSkillsIcon } from '@/components/icons'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
-import { SkillTile } from '@/app/workspace/[workspaceId]/components/skill-tile'
 import { ShowcaseWithExplore } from '@/app/workspace/[workspaceId]/integrations/components/showcase-with-explore'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import {
@@ -86,8 +86,8 @@ export function Skills() {
   return (
     <div className='flex h-full flex-col bg-[var(--bg)]'>
       <IntegrationTabsHeader active='skills' workspaceId={workspaceId} rightSlot={addButton} />
-      <div className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-6'>
-        <div className='mx-auto flex max-w-[48rem] flex-col gap-7 pb-3'>
+      <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'>
+        <div className='mx-auto flex w-full max-w-page flex-col gap-8 pb-page-block'>
           <ShowcaseWithExplore prompt='Explain the skills in Sim and which ones I should add to my agents.' />
           <div className='flex items-center gap-2'>
             <ChipInput
@@ -100,7 +100,7 @@ export function Skills() {
             />
           </div>
 
-          <div className='flex flex-col gap-7'>
+          <div className='flex flex-col gap-8'>
             {error ? (
               <SettingsEmptyState variant='inline'>
                 {getErrorMessage(error, 'Failed to load skills')}
@@ -111,13 +111,11 @@ export function Skills() {
                   {filteredSkills.map((s) => (
                     <SettingsResourceRow
                       key={s.id}
-                      iconVariant='custom'
-                      icon={<SkillTile />}
+                      icon={<AgentSkillsIcon />}
                       title={s.name}
                       description={s.description || undefined}
                       onClick={() => router.push(`${skillsHref}/${s.id}`)}
                       clickLabel={`Open ${s.name}`}
-                      navigable
                     />
                   ))}
                 </div>

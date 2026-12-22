@@ -117,12 +117,12 @@ export function AccountToolPermissionsContent({
                 />
               )}
               {!data.canAutoApprove && (
-                <p className='text-small text-[var(--text-muted)]'>
+                <p className='text-caption text-[var(--text-muted)]'>
                   Your organization requires approval before tools run.
                 </p>
               )}
               {!data.account.active && (
-                <p className='text-small text-[var(--text-muted)]'>
+                <p className='text-caption text-[var(--text-muted)]'>
                   This account is disconnected or paused. Reconnect it to allow tools automatically.
                 </p>
               )}
@@ -210,7 +210,7 @@ function ToolPermissionGroup({
           className='flex flex-col items-start gap-3 py-3 sm:flex-row sm:items-center sm:justify-between'
         >
           <div className='flex min-w-0 flex-1 items-center gap-2'>
-            <span className='text-small text-[var(--text-body)]'>{tool.name}</span>
+            <span className='text-sm text-[var(--text-body)]'>{tool.name}</span>
             {tool.description && (
               <Info side='top' className='shrink-0'>
                 {tool.description}

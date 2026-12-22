@@ -260,8 +260,7 @@ records; settings lists do not use it.
 - **`ResourceTile`** / **`RESOURCE_TILE_BASE`** + `RESOURCE_TILE_PLAIN`
   (`app/workspace/[workspaceId]/components/resource-tile` — note: *not* under
   `settings/`, unlike the other `…/` paths on this page) — the 36px tile chrome, for
-  any tile the row does not draw itself: a detail heading, or a caller-supplied
-  `iconVariant='custom'` tile. Use `ResourceTile` (the filled tile) for a glyph, and
+  a detail heading only; a row's icon is always a bare 16px mark, never a tile. Use `ResourceTile` (the filled tile) for a glyph, and
   `RESOURCE_TILE_BASE` + `RESOURCE_TILE_PLAIN` for a brand logo or favicon.
 
 

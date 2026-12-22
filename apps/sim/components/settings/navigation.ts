@@ -885,13 +885,12 @@ type OrganizationSettingsGroup = (typeof ORGANIZATION_SETTINGS_GROUPS)[number]['
 /**
  * Every organization section under its sidebar group, in sidebar order. The
  * organization's Subscription sits under Account exactly where the workspace
- * plane keeps it; then what the organization is, how it is governed, and Sim
- * Search. A section added to the union without a row here fails to compile.
+ * plane keeps it; then what the organization is and runs, how it is governed, and
+ * Sim Search with what it reads. A section added to the union without a row here fails to compile.
  */
 const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, OrganizationSettingsGroup> =
   {
     billing: 'account',
-    'knowledge-graphs': 'account',
     members: 'organization',
     workspaces: 'organization',
     'connected-accounts': 'organization',
@@ -899,6 +898,7 @@ const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, Organizat
     'recently-deleted': 'organization',
     requests: 'organization',
     'api-keys': 'organization',
+    meetings: 'organization',
     'audit-logs': 'governance',
     'access-control': 'governance',
     grants: 'governance',
@@ -906,8 +906,8 @@ const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, Organizat
     security: 'governance',
     'data-retention': 'governance',
     'data-drains': 'governance',
-    meetings: 'governance',
     integrations: 'sim-search',
+    'knowledge-graphs': 'sim-search',
     'search-mcp': 'sim-search',
     'search-slack': 'sim-search',
     'glean-import': 'sim-search',
@@ -938,7 +938,7 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
   if (id === 'connected-accounts') {
     return {
       id,
-      label: 'Credential Groups',
+      label: 'Credential groups',
       description: 'Manage integrations and workspace access for workflows and Chat.',
       icon: GridOffset,
       group,
@@ -947,8 +947,8 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
   if (id === 'integrations') {
     return {
       id,
-      label: 'Sources',
-      description: '',
+      label: 'Search sources',
+      description: 'Choose the sources members can connect and search.',
       icon: Integration,
       group,
     }

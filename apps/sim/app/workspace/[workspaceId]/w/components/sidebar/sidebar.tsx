@@ -25,7 +25,6 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import {
-  Building,
   Dashboard,
   Database,
   Files,
@@ -887,15 +886,6 @@ export const Sidebar = memo(function Sidebar({
     hostContext.hostOrganizationId && hostContext.viewer.isHostOrganizationAdmin
       ? organizationRoutes(hostContext.hostOrganizationId).settingsSection('workspaces')
       : null
-
-  if (organizationHref) {
-    profileNavigationLinks.push({
-      label: 'Organization',
-      icon: Building,
-      href: organizationHref,
-      onNavigate: () => router.push(organizationHref),
-    })
-  }
 
   const {
     data: fetchedChats = EMPTY_CHATS,

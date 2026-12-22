@@ -114,7 +114,7 @@ function PersonCard({ data, positionAbsoluteX, positionAbsoluteY }: NodeProps<Ca
           />
           <OverflowText
             label={person.title || person.email}
-            className='text-small text-[var(--text-secondary)]'
+            className='text-sm text-[var(--text-secondary)]'
           />
         </span>
       </span>

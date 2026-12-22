@@ -7,7 +7,6 @@ import { format, formatDistanceToNow, isPast } from 'date-fns'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import {
   ConnectorActionFeedback,
   ConnectorActions,
@@ -21,6 +20,7 @@ import { useConnectorActions } from '@/app/workspace/[workspaceId]/knowledge/[id
 import { EditConnectorModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/edit-connector-modal'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { BrandIcon } from '@/blocks/brand-icon'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 
 interface ConnectorsSectionProps {
@@ -149,8 +149,7 @@ function ConnectorCard({
   return (
     <div className='flex min-w-0 flex-col gap-2 py-2 first:pt-0 last:pb-0'>
       <SettingsResourceRow
-        icon={Icon && <IntegrationTile blockType={connector.connectorType} icon={Icon} />}
-        iconVariant='custom'
+        icon={Icon && <BrandIcon icon={Icon} />}
         title={connectorDef?.name || connector.connectorType}
         description={sourceDescription || undefined}
         badge={
