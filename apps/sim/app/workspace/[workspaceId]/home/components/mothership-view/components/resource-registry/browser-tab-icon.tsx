@@ -1,9 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { cn } from '@sim/emcn'
+import { cn, Spinner } from '@sim/emcn'
 import { CircleAlert, Globe, Loader, Volume2, VolumeX } from '@sim/emcn/icons'
-import { ThinkingLoader } from '@/components/ui'
 import { browserTabHostname, shouldShowBrowserTabSpinner } from '@/lib/browser-agent/tab-label'
 import { faviconSrc } from '@/lib/favicon/url'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
@@ -20,7 +19,7 @@ interface BrowserTabIconProps {
  * Resource-strip icon for one live browser page: its favicon while it has
  * one, a spinner while it is still loading without one, the globe otherwise.
  * While the agent is working in this tab the favicon gives way to the
- * thinking loader, so the strip shows where the agent is without pulling the
+ * spinner, so the strip shows where the agent is without pulling the
  * user's selection there. A page playing sound, or one the user muted, shows a
  * speaker instead, as a marker only: the toolbar menu's Mute Tab is the control.
  */
@@ -54,7 +53,7 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
   return (
     <span className={cn('relative flex items-center justify-center', className)}>
       {agentWorking ? (
-        <ThinkingLoader size={14} startVariant='corners' />
+        <Spinner />
       ) : tab?.issue ? (
         <CircleAlert className='size-4 text-[var(--text-icon)]' />
       ) : tab?.audible || tab?.muted ? (
