@@ -50,7 +50,7 @@ export function RemoveMemberDialog({
   const errorMessage = error ? getErrorMessage(error) || 'Failed to remove member' : null
 
   const credentialWarning = credentialImpactFailed
-    ? `Couldn't check which credentials this affects. Connected accounts tied to ${isSelfRemoval ? 'you' : 'them'} may stop working.`
+    ? `Couldn't check which credentials this affects. Credentials tied to ${isSelfRemoval ? 'you' : 'them'} may stop working.`
     : breakingCredentials.length > 0
       ? `${breakingCredentials.length === 1 ? 'A credential' : `${breakingCredentials.length} credentials`} ${
           isSelfRemoval ? 'you own' : 'they own'

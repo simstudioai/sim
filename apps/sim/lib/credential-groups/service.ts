@@ -417,7 +417,7 @@ export async function addOrganizationAccountProvider(
   if (matching.length > 1)
     throw new OrchestrationError(
       'conflict',
-      `Credential Groups contains duplicate ${option.label} settings`
+      `The credential group contains duplicate ${option.label} settings`
     )
   if (matching[0]) {
     const current = matching[0]
