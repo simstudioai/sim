@@ -25,10 +25,12 @@ import {
   createOrganizationWithOwnerTx,
   validateOrganizationSlugOrThrow,
 } from '@/lib/billing/organizations/create-organization'
+import type { AddMemberParams, EnsureMemberResult } from '@/lib/billing/organizations/membership'
 import { env } from '@/lib/core/config/env'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbOrTx } from '@/lib/db/types'
+import { hasPostponedJoin, recordPostponedJoin } from '@/lib/organizations/postponed-join'
 
 const logger = createLogger('InstanceOrganization')
 
@@ -280,8 +282,13 @@ export async function ensureInstanceOrganization(
  *
  * The membership module is imported lazily to keep the organization and billing
  * graph out of the auth module's load path.
+ *
+ * With `onlyIfPostponed`, joins only an account whose postponed join is still recorded.
  */
-export async function joinInstanceOrganization(userId: string): Promise<void> {
+export async function joinInstanceOrganization(
+  userId: string,
+  { onlyIfPostponed = false }: { onlyIfPostponed?: boolean } = {}
+): Promise<void> {
   if (!isInstanceOrganizationMode()) return
 
   try {
@@ -289,13 +296,17 @@ export async function joinInstanceOrganization(userId: string): Promise<void> {
     if (!organizationId) return
 
     const { ensureUserInOrganization } = await import('@/lib/billing/organizations/membership')
-    const result = await ensureUserInOrganization({
+    const membership = {
       userId,
       organizationId,
       role: 'member',
       skipBillingLogic: true,
       skipSeatValidation: true,
-    })
+    } as const
+    const result = onlyIfPostponed
+      ? await addMemberIfStillPostponed(membership)
+      : await ensureUserInOrganization(membership)
+    if (!result) return
 
     if (!result.success) {
       logger.error('Failed to add user to the instance organization', {
@@ -315,4 +326,76 @@ export async function joinInstanceOrganization(userId: string): Promise<void> {
       error: getErrorMessage(error),
     })
   }
+}
+
+/**
+ * Adds the member only while the postponed join is still recorded, or returns `null`. The record is
+ * read under the locks that adding and removing a member take, so when another sign-in has already
+ * joined the account, it is not added again, even if it has been removed since.
+ */
+async function addMemberIfStillPostponed(
+  params: AddMemberParams
+): Promise<EnsureMemberResult | null> {
+  const { userId, organizationId } = params
+  const [
+    { acquireOrganizationUserMutationLocks, ensureUserInOrganizationTx },
+    { applySessionPolicyToNewMember },
+  ] = await Promise.all([
+    import('@/lib/billing/organizations/membership'),
+    import('@/lib/auth/session-policy'),
+  ])
+
+  const result = await db.transaction(async (tx) => {
+    await acquireOrganizationUserMutationLocks(tx, { userId, organizationIds: [organizationId] })
+    if (!(await hasPostponedJoin(tx, userId))) return null
+    return ensureUserInOrganizationTx(tx, params)
+  })
+  if (result?.success && !result.alreadyMember) {
+    await applySessionPolicyToNewMember(userId, organizationId)
+  }
+  return result
+}
+
+/**
+ * Remembers that a new account joins the instance organization once it signs in, for an account
+ * that has not verified its email yet. Kept as a record rather than worked out at sign-in, where a
+ * member who was removed looks the same as one who never joined. Like
+ * {@link joinInstanceOrganization}, it never throws.
+ */
+export async function postponeInstanceOrganizationJoin(userId: string): Promise<void> {
+  if (!isInstanceOrganizationMode()) return
+
+  try {
+    await recordPostponedJoin(db, userId)
+  } catch (error) {
+    logger.error('Failed to postpone joining the instance organization', {
+      userId,
+      error: getErrorMessage(error),
+    })
+  }
+}
+
+/**
+ * Joins an account whose join was postponed, as it signs in. Writing the membership clears the
+ * record, so a join that fails is tried again at the next sign-in. Like
+ * {@link joinInstanceOrganization}, it never throws. The record is read in a transaction of its own,
+ * a savepoint when the sign-in already runs in one, so a failed read leaves the sign-in's usable.
+ */
+export async function finishPostponedInstanceOrganizationJoin(
+  userId: string,
+  executor: DbOrTx
+): Promise<void> {
+  if (!isInstanceOrganizationMode()) return
+
+  try {
+    const isPostponed = await executor.transaction((tx) => hasPostponedJoin(tx, userId))
+    if (!isPostponed) return
+  } catch (error) {
+    logger.error('Failed to read a postponed join of the instance organization', {
+      userId,
+      error: getErrorMessage(error),
+    })
+    return
+  }
+  await joinInstanceOrganization(userId, { onlyIfPostponed: true })
 }

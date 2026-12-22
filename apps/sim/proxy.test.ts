@@ -537,6 +537,7 @@ describe('unsubscribe links', () => {
     '/enterprise/claim/offer-1?token=abc',
     '/login?callbackUrl=%2Finvite%2Finv-1%3Ftoken%3Dabc&invite_flow=true',
     '/signup?callbackUrl=%2Foffers%2Fclaim%2Foffer-1%3Ftoken%3Dabc&invite_flow=true',
+    '/verify?sendCode=true&redirectAfter=%2Finvite%2Finv-1%3Ftoken%3Dabc',
   ])('keeps the token in %s out of the Referer header', (path) => {
     expect(
       proxy(new NextRequest(`https://app.sim.test${path}`)).headers.get('Referrer-Policy')

@@ -94,6 +94,7 @@ import {
   revokeUserSessionsTx,
 } from '@/lib/organizations/members/revocation'
 import { assertRoleFitsSeatClass } from '@/lib/organizations/members/seat-class'
+import { clearPostponedJoinTx } from '@/lib/organizations/postponed-join'
 import { reassignOrganizationProjects } from '@/lib/projects/membership'
 import {
   handoffProjectsForOrganizationDepartureTx,
@@ -1136,6 +1137,7 @@ export async function ensureUserInOrganizationTx(
     seatClass,
     createdAt: new Date(),
   })
+  await clearPostponedJoinTx(tx, userId)
   if (searchOnly) await revokeSearchOnlyMemberAccessTx(tx, { organizationId, userId })
   /** Creates their member workspace, or restores the one they left behind whatever the setting. */
   if (queuesMemberWorkspace) {

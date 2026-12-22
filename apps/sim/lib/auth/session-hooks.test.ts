@@ -1,14 +1,12 @@
 import { db } from '@sim/db'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
-import type { Session } from 'better-auth'
+import { APIError, type Session } from 'better-auth'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { isAdmitted } = vi.hoisted(() => ({ isAdmitted: vi.fn() }))
+const { assertAdmitted } = vi.hoisted(() => ({ assertAdmitted: vi.fn() }))
 
-vi.mock('@/lib/auth/access-control', () => ({
-  getAccessControlConfig: async () => ({}),
-  isEmailAdmittedByAccessControl: isAdmitted,
-}))
+vi.mock('@/lib/auth/access-control', () => ({ getAccessControlConfig: async () => ({}) }))
+vi.mock('@/lib/auth/sign-in-admission', () => ({ assertSessionAdmitted: assertAdmitted }))
 
 import { SSO_REQUIRED_MESSAGE } from '@/lib/auth/constants'
 import { runWithAuthDatabase } from '@/lib/auth/database-context'
@@ -46,7 +44,7 @@ describe('prepareSessionForCreation', () => {
   beforeEach(() => {
     setEnvFlags({ isBillingEnabled: true, isHosted: true, isAccessControlEnabled: false })
     invalidateSessionPolicyCache('org-1')
-    isAdmitted.mockReturnValue(true)
+    assertAdmitted.mockReset()
     vi.spyOn(db, 'select').mockImplementation(() => {
       throw new Error('Global database read inside the auth transaction')
     })
@@ -174,7 +172,9 @@ describe('prepareSessionForCreation', () => {
   it('keeps the access-control gate outside the optional membership lookup', async () => {
     const { executor, limit } = transactionExecutor()
     limit.mockResolvedValueOnce([{ email: 'blocked@example.com', suspendedAt: null }])
-    isAdmitted.mockReturnValue(false)
+    assertAdmitted.mockImplementation(() => {
+      throw new APIError('FORBIDDEN')
+    })
 
     await expect(
       runWithAuthDatabase(executor, () => prepareSessionForCreation(session))

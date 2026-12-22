@@ -96,7 +96,7 @@ The other sign-in controls:
 | `BLOCKED_EMAIL_MX_HOSTS` | MX-host substrings to reject when MX validation is enabled. |
 
 <Callout type="warn">
-  The allowlists are checked at account creation and at each sign-in; narrowing one does not end open sessions. Include the email domains of your SSO users, or they cannot sign in. The check trusts the address the sign-in method reports, so turn on email verification for password signup, and disable Microsoft login unless your app registration is limited to your own tenant and `MICROSOFT_TENANT_ID` names it. MX validation applies only to email/password signup, not sign-in or email OTP.
+  The allowlists are checked when an account is created and at each sign-in. Adding or narrowing one does not end sessions that are already open. Include the email domains of your SSO users, or they cannot sign in. A sign-in also needs [a verified email](#allowlist-verified-email) wherever Sim can verify one. MX validation applies only to email/password signup, not sign-in or email OTP.
 </Callout>
 
 For example, to create new accounts only through SSO or social login while existing `acme.com` password accounts keep signing in:
@@ -108,6 +108,30 @@ SSO_ENABLED=true
 ```
 
 This also restricts SSO and any enabled social provider to `acme.com` addresses.
+
+### Verified emails and the allowlists [#allowlist-verified-email]
+
+With an allowlist set, a sign-in also needs a verified email. Google, GitHub, and an SSO provider on a verified domain confirm it as part of signing in. What happens otherwise depends on whether Sim can send verification codes, which needs [a mail provider](#email), `EMAIL_VERIFICATION_ENABLED=true`, and email sign-in left on:
+
+| Sign-in | Sim can send codes | Sim cannot send codes |
+| --- | --- | --- |
+| Email and password | Enters an emailed code once | Allowed by the allowlist alone, because nothing can confirm the address. Turn on email verification, or [close sign-up](#controlling-who-can-sign-up) once your accounts exist. |
+| Microsoft, address confirmed by Microsoft | Allowed | Allowed |
+| Microsoft, `MICROSOFT_TENANT_ID` set to your tenant | Enters an emailed code once | Allowed by the allowlist alone |
+| Microsoft, otherwise | Enters an emailed code once | Refused |
+
+Microsoft confirms a work address only when the app registration adds `email` and `xms_edov` as [optional claims](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference) on its ID tokens. These rules include administrators. If you or your members sign in with Microsoft and Sim cannot send codes, set `MICROSOFT_TENANT_ID` or add those claims before you upgrade. A refused sign-in logs a warning that names the provider.
+
+A code goes to the address on the Sim account, so that address must receive mail:
+
+- A Microsoft user whose address has no mailbox cannot enter a code. Add the claims above, so Microsoft confirms the address instead.
+- A Microsoft user whose address changed after their Sim account was created is still checked against the old one. [SCIM](/platform/enterprise/scim) updates the address of accounts it manages.
+
+`MICROSOFT_TENANT_ID` counts as your tenant only when it names one of your own. Microsoft's consumer domains, such as `outlook.com`, do not, whatever their country ending. If your organization owns a domain that looks like one, such as `live.io`, set the tenant ID (a GUID) instead.
+
+With `INSTANCE_ORG_NAME` set, an account that has to verify its email joins the organization once it has, not when it is created. An account that an administrator or a directory creates joins right away. If that organization requires SSO, the account joins when the code is accepted, and the person then signs in with SSO.
+
+Sessions that are already open keep working; the check applies at the next sign-in.
 
 ## SSO (SAML and OIDC)
 

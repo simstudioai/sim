@@ -23,15 +23,17 @@ export interface EmailVerificationStep {
 
 const providerList = new Intl.ListFormat('en', { type: 'disjunction' })
 
-/** Whether a signed-in person here can verify their email with an emailed code. */
+/**
+ * Whether this deployment can email someone a code to verify their address with. Codes go through
+ * the email sign-in endpoints, so turning email sign-in off turns them off too.
+ */
 export function canVerifyEmailWithCode(): boolean {
   return isEmailPasswordAuthEnabled && isEmailVerificationEffectivelyEnabled()
 }
 
 /**
- * Resolves on the server which {@link EmailVerificationRoute} this deployment offers `email`. Codes go
- * through the email sign-in endpoints, so turning email sign-in off turns them off too. SSO counts
- * only for an address on a provider's verified domain: signing in elsewhere verifies nothing.
+ * Resolves on the server which {@link EmailVerificationRoute} this deployment offers `email`. SSO
+ * counts only for an address on a provider's verified domain: signing in elsewhere verifies nothing.
  */
 export async function resolveEmailVerificationRoute(
   email: string

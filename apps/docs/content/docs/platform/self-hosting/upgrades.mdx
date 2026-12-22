@@ -32,6 +32,12 @@ Pin the chart with `--version`. Each chart version installs its `appVersion` rel
 
 Read every entry between your current release and the target. Chart-only value changes are in the chart's [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md); read every chart version you cross.
 
+### v0.9.90
+
+| Change | What to do |
+| --- | --- |
+| With `ALLOWED_LOGIN_DOMAINS` or `ALLOWED_LOGIN_EMAILS` set, a sign-in needs a verified email. A Microsoft sign-in whose address Microsoft doesn't confirm enters an emailed code, or is refused where Sim cannot send codes, administrators included. The first time an account enters a code this way, its other sign-in methods, open sessions, two-factor setup, OAuth grants, and personal API keys are removed, because they were set up before the email was proven. | If anyone signs in with Microsoft and Sim cannot send codes, do one of these before upgrading: set `MICROSOFT_TENANT_ID` to your tenant, add the `email` and `xms_edov` claims, or turn on email verification. Where people will enter a code, tell them to create new personal API keys afterwards. See [Verified emails and the allowlists](/platform/self-hosting/authentication#allowlist-verified-email). |
+
 ### v0.9.86
 
 | Change | What to do |

@@ -4,10 +4,14 @@ import {
   ACCESS_RESTRICTED_MESSAGE,
   DISPOSABLE_EMAIL_ERROR_CODE,
   DISPOSABLE_EMAIL_MESSAGE,
+  EMAIL_UNCONFIRMED_MESSAGE,
   isAccessRestrictedRedirect,
+  isEmailUnconfirmedRedirect,
   SSO_REQUIRED_ERROR_CODE,
   SSO_REQUIRED_MESSAGE,
 } from '@/lib/auth/constants'
+import { isEmailPasswordAuthEnabled } from '@/lib/core/config/env-flags'
+import { hasEmailService } from '@/lib/messaging/email/mailer'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { DesktopHandoffShell } from '@/app/desktop/components/desktop-handoff-shell'
 
@@ -43,13 +47,6 @@ const FRIENDLY: Record<string, string> = {
    */
   signup_disabled: 'Account creation is disabled. Ask your admin to create an account for you.',
   /**
-   * Better Auth refuses to link an untrusted provider onto an existing account
-   * (`accountLinking.trustedProviders`). Retrying reproduces it exactly, so the
-   * generic "try again" strands the user — name the recovery path instead.
-   */
-  account_not_linked:
-    'An account already exists for this email address. Sign in with the method you signed up with.',
-  /**
    * The person's organization requires single sign-on, so a social sign-in is
    * refused. Retrying the same provider can never succeed — name the way in.
    */
@@ -71,8 +68,25 @@ const FRIENDLY: Record<string, string> = {
  */
 const INACTIVE_LINK_CODES = new Set(['state_mismatch', 'state_not_found'])
 
+/**
+ * Better Auth refuses to link an untrusted provider onto an existing account
+ * (`accountLinking.trustedProviders`). Retrying reproduces it exactly, so the generic "try again"
+ * strands the user — name the recovery path instead. Someone else may have opened the account, so
+ * its owner may have no method of their own yet; a password reset gives them one.
+ */
+function accountNotLinkedMessage(): string {
+  const canResetPassword = isEmailPasswordAuthEnabled && hasEmailService()
+  return `An account already exists for this email address. Sign in with the method you signed up with. ${
+    canResetPassword
+      ? 'If you have none, choose Forgot password on the sign-in page to set a password.'
+      : 'If you have none, contact your administrator.'
+  }`
+}
+
 function messageForError(code: string | undefined): string {
+  if (code === 'account_not_linked') return accountNotLinkedMessage()
   if (code && isAccessRestrictedRedirect(code)) return ACCESS_RESTRICTED_MESSAGE
+  if (code && isEmailUnconfirmedRedirect(code)) return EMAIL_UNCONFIRMED_MESSAGE
   if (code && FRIENDLY[code]) return FRIENDLY[code]
   return 'Something went wrong. Try again.'
 }

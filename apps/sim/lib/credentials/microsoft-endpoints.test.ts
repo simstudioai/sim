@@ -6,6 +6,7 @@ import { microsoft } from 'better-auth/social-providers'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   getDeploymentMicrosoftCloud,
+  isMicrosoftSignInLimitedToOwnTenant,
   microsoftGraphUrl,
   microsoftOAuthEndpoints,
   microsoftSignInProviderOptions,
@@ -31,6 +32,26 @@ describe('Microsoft deployment endpoints', () => {
       'https://login.microsoftonline.us/contoso.onmicrosoft.us/oauth2/v2.0/token'
     )
     expect(microsoftGraphUrl('/v1.0/me')).toBe('https://graph.microsoft.us/v1.0/me')
+  })
+
+  it.each([
+    [TENANT_GUID, true],
+    ['contoso.onmicrosoft.com', true],
+    [undefined, false],
+    ['common', false],
+    ['organizations', false],
+    ['consumers', false],
+    /** Every personal Microsoft account lives in this tenant, under these domains. */
+    ['9188040D-6C67-4C5B-B112-36A304B66DAD', false],
+    ['outlook.com', false],
+    ['Hotmail.co.uk', false],
+    ['live.com', false],
+    ['msn.com', false],
+    ['outlook.onmicrosoft.com', true],
+    ['live.contoso.com', true],
+  ])('treats sign-in at tenant %s as limited to the operator’s own: %s', (tenant, own) => {
+    setEnv({ MICROSOFT_CLOUD: undefined, MICROSOFT_TENANT_ID: tenant })
+    expect(isMicrosoftSignInLimitedToOwnTenant()).toBe(own)
   })
 
   it('uses the DoD Graph for a DoD tenant', () => {

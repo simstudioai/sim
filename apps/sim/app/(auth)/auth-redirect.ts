@@ -11,17 +11,19 @@ export const POST_AUTH_REDIRECT_STORAGE_KEY = 'postAuthRedirectUrl'
 export const VERIFY_FROM_SIGNUP_ROUTE = '/verify?fromSignup=true'
 
 /**
- * The verify page for a signed-in person whose email is still unverified. Nothing sent them a code
- * on the way here, so the page sends one as it opens, then returns to `redirectAfter`.
+ * The verify page for someone whose email is still unverified. Nothing sent them a code on the way
+ * here, so the page sends one as it opens, then returns to `redirectAfter`. It verifies the
+ * signed-in account's email, or `email` when a sign-in is waiting for it and there is no session.
  */
 export function buildVerifyEmailPath(
   redirectAfter: string,
-  { skippable = false }: { skippable?: boolean } = {}
+  { skippable = false, email }: { skippable?: boolean; email?: string } = {}
 ): string {
   return `/verify?${new URLSearchParams({
     sendCode: 'true',
     redirectAfter,
     ...(skippable ? { skippable: 'true' } : {}),
+    ...(email ? { email } : {}),
   })}`
 }
 

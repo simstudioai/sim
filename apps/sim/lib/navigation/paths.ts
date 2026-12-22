@@ -117,7 +117,7 @@ const NOINDEX_PATH_ROOTS = [
 
 /**
  * Pages opened from an emailed link that carries a token in its query string (CASA 2.1.1), and the
- * sign-in pages an invite or offer passes that link on to in `callbackUrl`.
+ * sign-in pages an invite or offer passes that link on to in `callbackUrl` or `redirectAfter`.
  */
 const TOKEN_LINK_PATH_ROOTS = [
   '/unsubscribe',
@@ -127,6 +127,7 @@ const TOKEN_LINK_PATH_ROOTS = [
   '/enterprise/claim',
   '/login',
   '/signup',
+  '/verify',
 ] as const
 
 /**

@@ -133,6 +133,25 @@ export function microsoftSignInProviderOptions(): { tenantId?: string } | null {
   return tenant ? { tenantId: tenant } : {}
 }
 
+/**
+ * Tenants that are Microsoft's, not an organization's: the one Entra puts every personal account
+ * in, and the domains those accounts use, with their country variants. The pattern covers more
+ * countries than Microsoft uses, because missing one would admit every personal account. An
+ * organization that owns such a domain names its tenant by GUID instead.
+ */
+const MICROSOFT_PERSONAL_ACCOUNTS_TENANT =
+  /^(?:9188040d-6c67-4c5b-b112-36a304b66dad|(?:outlook|hotmail|live|msn|passport|windowslive)\.(?:com|[a-z]{2}|com?\.[a-z]{2}))$/i
+
+/**
+ * Whether only accounts of one organization's tenant, which the operator named, can sign in with
+ * Microsoft. Personal accounts belong to nobody's tenant, and the shared authorities (`common`,
+ * `organizations`, `consumers`) are not valid `MICROSOFT_TENANT_ID` values.
+ */
+export function isMicrosoftSignInLimitedToOwnTenant(): boolean {
+  const tenant = microsoftSignInProviderOptions()?.tenantId
+  return tenant !== undefined && !MICROSOFT_PERSONAL_ACCOUNTS_TENANT.test(tenant)
+}
+
 /** The `AADSTS` code of an Entra token-endpoint error response, when it carries one. */
 export function readAadstsCode(payload: {
   error_codes?: unknown

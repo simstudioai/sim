@@ -6,6 +6,7 @@ import { VerifyContent } from '@/app/(auth)/verify/verify-content'
 
 export const metadata: Metadata = {
   title: 'Verify Email',
+  referrer: 'no-referrer',
 }
 
 export const dynamic = 'force-dynamic'
