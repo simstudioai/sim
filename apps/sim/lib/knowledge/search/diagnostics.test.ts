@@ -8,7 +8,7 @@ import { ResponseAborted } from 'next/dist/server/web/spec-extension/adapters/ne
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { NativeRefusal, NativeSearchError } from '@/lib/knowledge/live/http'
 import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import {
   describeSearchRequest,
@@ -294,6 +294,32 @@ describe('search pipeline diagnostics', () => {
     ])
     const logged = JSON.stringify(logs.info.mock.calls)
     for (const error of failures) expect(logged).not.toContain(error.message)
+  })
+
+  it('names a request that outlasted its own timeout, and why Sim refused one, never their messages', async () => {
+    const failures = [
+      Object.assign(new Error('private socket text'), { code: 'ETIMEDOUT' }),
+      new TypeError('fetch failed', {
+        cause: Object.assign(new Error('private'), { code: 'UND_ERR_HEADERS_TIMEOUT' }),
+      }),
+      new NativeRefusal('group_moved', 'private refusal text'),
+    ]
+    for (const error of failures)
+      await expect(
+        withSearchDiagnostics({ operation: 'read_document' }, async () => {
+          throw error
+        })
+      ).rejects.toBe(error)
+    const summaries = logs.info.mock.calls
+      .filter(([message]) => message === 'Knowledge search completed')
+      .slice(-failures.length)
+      .map(([, fields]) => fields?.failure)
+    expect(summaries).toEqual([
+      { reason: 'timeout', code: 'ETIMEDOUT' },
+      { reason: 'timeout', causeCode: 'UND_ERR_HEADERS_TIMEOUT' },
+      { reason: 'provider_validation', refusal: 'group_moved' },
+    ])
+    expect(JSON.stringify(logs.info.mock.calls)).not.toContain('private')
   })
 
   it('tells a caller disconnect, a cancellation, a timeout, and an egress refusal apart', async () => {

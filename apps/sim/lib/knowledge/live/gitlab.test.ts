@@ -1,3 +1,4 @@
+import { createDeferred, flushMacrotask } from '@sim/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readGitLab, resolveGitLabPerson, searchGitLab } from '@/lib/knowledge/live/gitlab'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
@@ -466,6 +467,22 @@ describe('GitLab commit reads', () => {
       'Invalid GitLab commit reference'
     )
     expect(requests).toEqual([])
+  })
+})
+
+describe('GitLab issue reads', () => {
+  it('asks for the discussion while the issue is still loading, not one round trip after', async () => {
+    const issue = createDeferred<unknown>()
+    const base = '/api/v4/projects/42/issues/7'
+    const { client, requests } = gitlab({
+      [base]: () => issue.promise,
+      [`${base}/discussions`]: () => [{ id: 'd1', notes: [{ id: 1, body: 'Ship it' }] }],
+    })
+    const reading = readGitLab(client, '7', '42', 'issues')
+    await flushMacrotask()
+    expect(requests).toEqual([`${base}/discussions`, base])
+    issue.resolve({ project_id: 42, iid: 7, title: 'Launch', confidential: false })
+    expect((await reading).content).toContain('Ship it')
   })
 })
 

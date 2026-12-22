@@ -38,6 +38,7 @@ import { gitLabActivity } from '@/lib/knowledge/live/gitlab-activity'
 import {
   array,
   isCommitSha,
+  NativeRefusal,
   NativeSearchError,
   object,
   segment,
@@ -270,8 +271,8 @@ export async function resolveAdminGitLabAccount(owner: ResourceOwner, account: L
   const ids = (account.memberAccountIds ?? [account.id]).map((id) => id.slice(PREFIX.length))
   const rows = new Map((await sources(owner, ids)).map((row) => [row.id, row]))
   const unavailable = () =>
-    new NativeSearchError(
-      'unavailable',
+    new NativeRefusal(
+      'source_unavailable',
       'Ask an organization admin to check the GitLab connection.'
     )
   if (!isAdminGitLabAccountId(account.id)) throw unavailable()
@@ -347,7 +348,8 @@ async function gitLabPerson(
 /** The viewer's GitLab user, found by their verified organization email, never the token's. */
 function viewerGitLabPerson(client: NativeClient, own: string): Promise<GitLabPerson> {
   const email = userTokenEmail(own)
-  if (!email) throw new NativeSearchError('unavailable', 'GitLab search requires a verified email.')
+  if (!email)
+    throw new NativeRefusal('no_verified_email', 'GitLab search requires a verified email.')
   return resolveGitLabPerson(client, email)
 }
 
@@ -473,8 +475,8 @@ interface GitLabSessionInput {
 export async function createAdminGitLabSession(input: GitLabSessionInput) {
   const own = await viewerToken(input.owner, input.userId)
   if (!own)
-    throw new NativeSearchError(
-      'unavailable',
+    throw new NativeRefusal(
+      'no_verified_identity',
       'GitLab search requires a verified organization identity.'
     )
   const session =
@@ -497,7 +499,12 @@ export async function createAdminGitLabSession(input: GitLabSessionInput) {
 async function createProjectSession(
   input: GitLabSessionInput,
   own: string,
-  groupProject?: { identity: GitLabCsvSyncContext; csv: boolean }
+  groupProject?: {
+    identity: GitLabCsvSyncContext
+    csv: boolean
+    /** Refuses unless GitLab still has the project's group as imported. */
+    checkGroup: () => Promise<void>
+  }
 ) {
   const { source, token, client, signal } = input
   const { config } = source
@@ -511,23 +518,26 @@ async function createProjectSession(
   /** Starts the project read early; a malformed reference rejects it instead of throwing first. */
   const readProject = async (options?: { memo: true }) =>
     client.json(gitLabProjectPath(string(config.project)), options)
+  /** Indexed ACL rewrites do not govern current CSV grants for provider-backed reads. */
+  if (
+    csv &&
+    !(await hasConnectorPermissionGrant(
+      source.id,
+      groupProject ? `project:${groupProject.identity.projectId}` : 'project',
+      own
+    ))
+  )
+    throw new NativeRefusal('not_granted', 'This GitLab source is not available to your account.')
+  // Asked once a grant allows GitLab requests, alongside the reads below, and still checked first.
+  const groupChecked = groupProject?.checkGroup()
+  groupChecked?.catch(() => {})
   if (csv) {
-    /** Indexed ACL rewrites do not govern current CSV grants for provider-backed reads. */
-    if (
-      !(await hasConnectorPermissionGrant(
-        source.id,
-        groupProject ? `project:${groupProject.identity.projectId}` : 'project',
-        own
-      ))
-    )
-      throw new NativeSearchError(
-        'unavailable',
-        'This GitLab source is not available to your account.'
-      )
     const viewerRead = client.json('/api/v4/user', { memo: true })
     const recordRead = readProject({ memo: true })
     // Read together; the token's identity is still checked first.
+    viewerRead.catch(() => {})
     recordRead.catch(() => {})
+    await groupChecked
     const viewer = object(await viewerRead)
     if (viewer.state !== 'active' || viewer.locked === true || !Number.isSafeInteger(viewer.id))
       throw new NativeSearchError(
@@ -540,8 +550,8 @@ async function createProjectSession(
       record.id !== csv.projectId ||
       record.path_with_namespace !== csv.projectPath
     )
-      throw new NativeSearchError(
-        'unavailable',
+      throw new NativeRefusal(
+        'project_identity_changed',
         'An admin must update permissions for this GitLab source.'
       )
     project = String(csv.projectId)
@@ -551,12 +561,16 @@ async function createProjectSession(
     // Read alongside the membership checks, which still fail first.
     const currentRead = readProject()
     currentRead.catch(() => {})
+    await groupChecked
     const directory = await openGitLabDirectory(token, config, context, signal)
     for (const group of await directory.listGroups()) {
       signal.throwIfAborted()
       const membership = await directory.listGroupMembers(group)
       if (!membership.complete)
-        throw new NativeSearchError('unavailable', 'GitLab permissions could not be verified.')
+        throw new NativeRefusal(
+          'membership_incomplete',
+          'GitLab permissions could not be verified.'
+        )
       if (membership.memberTokens.includes(own)) {
         const grant = groupToken({
           providerId: directory.providerId,
@@ -575,12 +589,15 @@ async function createProjectSession(
     (project !== String(groupProject.identity.projectId) ||
       projectPath !== groupProject.identity.projectPath)
   )
-    throw new NativeSearchError(
-      'unavailable',
+    throw new NativeRefusal(
+      'project_identity_changed',
       'An admin must refresh permissions for this GitLab project.'
     )
   if (!project || !projectPath)
-    throw new NativeSearchError('unavailable', 'GitLab project identity could not be verified.')
+    throw new NativeRefusal(
+      'project_identity_missing',
+      'GitLab project identity could not be verified.'
+    )
   signal.throwIfAborted()
   const kinds = gitLabSourceKinds(config)
   const ref = string(config.ref)
@@ -628,9 +645,14 @@ async function createProjectSession(
     let metadata: Record<string, unknown> = {}
     if (reference.kind === 'issues' || reference.kind === 'merge_requests') {
       if (!/^[1-9]\d*$/.test(reference.id)) return false
+      // Memoized: the read that follows a check returns this same response, never a newer one.
       const row =
         evidence ??
-        object(await client.json(`${gitLabProjectPath(project)}/${reference.kind}/${reference.id}`))
+        object(
+          await client.json(`${gitLabProjectPath(project)}/${reference.kind}/${reference.id}`, {
+            memo: true,
+          })
+        )
       if (!evidence && (string(row.project_id) !== project || string(row.iid) !== reference.id))
         return false
       metadata = evidence ?? {
@@ -722,8 +744,8 @@ async function createProjectSession(
     },
     async read(reference: Reference) {
       if (!(await verify(reference)))
-        throw new NativeSearchError(
-          'unavailable',
+        throw new NativeRefusal(
+          'document_not_permitted',
           'This document is no longer available to your account.'
         )
       const document = await readGitLab(
@@ -735,8 +757,8 @@ async function createProjectSession(
         codeScope
       )
       if (!(await verify(document, document.accessMetadata)))
-        throw new NativeSearchError(
-          'unavailable',
+        throw new NativeRefusal(
+          'document_not_permitted',
           'This document is no longer available to your account.'
         )
       return document
@@ -898,7 +920,10 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   })
   const [first] = members
   if (!first)
-    throw new NativeSearchError('unavailable', 'An admin must update this GitLab group connection.')
+    throw new NativeRefusal(
+      'group_not_imported',
+      'An admin must update this GitLab group connection.'
+    )
   const { csv, host } = first
   const catalog: GroupProject[] = members.flatMap((member) =>
     member.projects.map((project) => ({ ...project, member }))
@@ -969,9 +994,17 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       return matches
     })())
   const groupMoved = () =>
-    new NativeSearchError('unavailable', 'An admin must refresh the GitLab group connection.')
-  // Combined groups are checked lazily, when their projects are returned or opened.
-  if (!combined && !(await groupMatches(first))) throw groupMoved()
+    new NativeRefusal('group_moved', 'An admin must refresh the GitLab group connection.')
+  const checkGroup = async (member: GroupMember) => {
+    if (!(await groupMatches(member))) throw groupMoved()
+  }
+  /**
+   * A single group is checked before it is searched or its activity listed, and a project it holds
+   * as it opens. Combined groups are checked lazily, when their projects are returned or opened.
+   */
+  const checkSingleGroup = async () => {
+    if (!combined) await checkGroup(first)
+  }
   const sessions = new Map<string, ReturnType<typeof createProjectSession>>()
   const sessionKey = (project: GroupProject) => `${project.member.source.id}:${project.id}`
   /** A combined account's project session, whose documents name the source they came through. */
@@ -997,39 +1030,37 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   const session = (project: GroupProject) => {
     const { member } = project
     if (!gitLabProjectInGroup(project.path, member.group))
-      throw new NativeSearchError(
-        'unavailable',
+      throw new NativeRefusal(
+        'project_outside_group',
         'This project is outside the configured GitLab group.'
       )
     let result = sessions.get(sessionKey(project))
     if (!result) {
-      result = groupMatches(member).then((matches) => {
-        if (!matches) throw groupMoved()
-        return createProjectSession(
-          {
-            ...input,
-            source: {
-              ...member.source,
-              config: {
-                ...member.source.config,
-                scope: undefined,
-                group: undefined,
-                project: String(project.id),
-              },
+      result = createProjectSession(
+        {
+          ...input,
+          source: {
+            ...member.source,
+            config: {
+              ...member.source.config,
+              scope: undefined,
+              group: undefined,
+              project: String(project.id),
             },
           },
-          own,
-          {
-            csv,
-            identity: {
-              connectorId: member.source.id,
-              host,
-              projectId: project.id,
-              projectPath: project.path,
-            },
-          }
-        ).then((opened) => (combined ? owned(opened, member) : opened))
-      })
+        },
+        own,
+        {
+          csv,
+          identity: {
+            connectorId: member.source.id,
+            host,
+            projectId: project.id,
+            projectPath: project.path,
+          },
+          checkGroup: () => checkGroup(member),
+        }
+      ).then((opened) => (combined ? owned(opened, member) : opened))
       const key = sessionKey(project)
       const opening = result
       sessions.set(key, opening)
@@ -1351,7 +1382,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           JSON.parse(Buffer.from(raw.slice(3), 'base64url').toString('utf8'))
         )
       } catch {
-        throw new NativeSearchError('unavailable', 'Invalid GitLab group page.')
+        throw new NativeRefusal('invalid_cursor', 'Invalid GitLab group page.')
       }
       if (
         cursor.revision !== revision ||
@@ -1364,8 +1395,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           (position, index) => position?.mode === 'group' && fallback(kinds[index] ?? '')
         )
       )
-        throw new NativeSearchError(
-          'unavailable',
+        throw new NativeRefusal(
+          'cursor_stale',
           'GitLab permissions or search options changed. Restart the search.'
         )
     } else {
@@ -1564,6 +1595,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   return {
     /** The viewer's own contributions to the group's projects; each entry is verified later. */
     async activity(request: NativeActivityInput): Promise<NativeActivityPage> {
+      await checkSingleGroup()
       const person = await viewerGitLabPerson(client, own)
       const projects = await fallbackProjects()
       const byId = new Map(projects.map((project) => [String(project.id), project]))
@@ -1590,13 +1622,14 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     async read(reference: Reference) {
       const owners = await referencedOwners(reference.container)
       if (!owners.length)
-        throw new NativeSearchError(
-          'unavailable',
+        throw new NativeRefusal(
+          'not_granted',
           'This GitLab document is not available to your account.'
         )
       return (await openOwned(owners)).read(reference)
     },
     async search(search: NativeSearchInput): Promise<NativePage> {
+      await checkSingleGroup()
       if (search.native?.project) {
         const project = catalogKey(search.native.project)
         const owners = await referencedOwners(project)
@@ -1623,20 +1656,20 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         parts.length !== 5 ||
         !(/^[1-9]\d{0,3}$/.test(collectionCursor) || isGitLabMergedCursor(collectionCursor))
       )
-        throw new NativeSearchError('unavailable', 'Invalid GitLab group page.')
+        throw new NativeRefusal('invalid_cursor', 'Invalid GitLab group page.')
       const [cursorRevision, pageSize, startProject = 0, startKind = 0] = parts
         .slice(0, 4)
         .map(Number)
       if (cursorRevision !== revision || pageSize !== search.limit)
-        throw new NativeSearchError(
-          'unavailable',
+        throw new NativeRefusal(
+          'cursor_stale',
           'GitLab permissions or page size changed. Restart the search.'
         )
       let projectIndex = startProject
       let kindIndex = startKind
       let page = collectionCursor
       if (projectIndex > projects.length || (kinds.length && kindIndex >= kinds.length))
-        throw new NativeSearchError('unavailable', 'Invalid GitLab group page.')
+        throw new NativeRefusal('invalid_cursor', 'Invalid GitLab group page.')
       const documents: NativeDocument[] = []
       const failures: string[] = []
       let partial = false
