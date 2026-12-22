@@ -50,7 +50,7 @@ type ActivityTarget =
       actions?: ReactNode
     }
 
-export type ActivityRowProps = ActivityRowBaseProps & ActivityTarget
+type ActivityRowProps = ActivityRowBaseProps & ActivityTarget
 
 const ROW_CLASS =
   'flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent p-2 text-left text-[var(--text-primary)] text-sm no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand-blue)] disabled:cursor-not-allowed'

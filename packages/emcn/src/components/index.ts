@@ -1,4 +1,4 @@
-export { ActivityRow, type ActivityRowProps } from './activity-row/activity-row'
+export { ActivityRow } from './activity-row/activity-row'
 export { Avatar, AvatarFallback, AvatarImage } from './avatar/avatar'
 export { Badge, badgeVariants } from './badge/badge'
 export { Banner } from './banner/banner'

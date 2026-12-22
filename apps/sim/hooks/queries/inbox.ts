@@ -6,7 +6,6 @@ import {
   getInboxConfigContract,
   type InboxConfig,
   type InboxSendersResponseBody,
-  type InboxTask,
   type InboxTasksResponseBody,
   type InboxTaskStatus,
   listInboxSendersContract,
@@ -17,7 +16,6 @@ import {
 } from '@/lib/api/contracts'
 
 export type { InboxConfig, InboxSendersResponseBody }
-export type InboxTaskItem = InboxTask
 
 const INBOX_CONFIG_STALE_TIME = 30 * 1000
 const INBOX_SENDER_LIST_STALE_TIME = 60 * 1000
