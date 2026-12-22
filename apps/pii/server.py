@@ -13,10 +13,10 @@ import threading
 import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager, nullcontext
-from typing import Any, NoReturn
+from typing import Annotated, Any, NoReturn
 
 import regex as regex_module
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from presidio_analyzer import (
@@ -300,10 +300,11 @@ NER_WINDOW_OVERLAP = 1_000
 # never take it.
 _NER_SLOT = threading.Lock()
 
-# Seconds one request may spend on NER, counted from when its handler starts, so
-# time spent waiting for _NER_SLOT counts too. Past it the request fails with a 400
-# instead of running more passes, so a text too long to finish in time costs at
-# most this much work, and is never still running after its caller has given up.
+# Seconds one request may spend on NER, counted from before it waits for a
+# threadpool thread, so time spent waiting for a thread or for _NER_SLOT counts too.
+# Past it the request fails with a 400 instead of running more passes, so a text too
+# long to finish in time costs at most this much work, and is never still running
+# after its caller has given up.
 # Keep it below the timeout of any proxy in front of the service.
 ANALYSIS_BUDGET_SECONDS = float(os.environ.get("PII_ANALYSIS_BUDGET_SECONDS", "240"))
 
@@ -328,6 +329,15 @@ class _Deadline:
             status_code=400,
             detail=f"This request exceeded the {ANALYSIS_BUDGET_SECONDS:g}s analysis budget",
         )
+
+
+async def _start_deadline() -> _Deadline:
+    """Start a request's budget on the event loop, before its sync handler waits for a
+    threadpool thread."""
+    return _Deadline()
+
+
+RequestDeadline = Annotated[_Deadline, Depends(_start_deadline)]
 
 
 @contextmanager
@@ -826,8 +836,7 @@ def supported_entities(language: str = "en") -> list[str]:
 
 
 @app.post("/analyze")
-def analyze(req: AnalyzeRequest) -> list[dict[str, Any]]:
-    deadline = _Deadline()
+def analyze(req: AnalyzeRequest, deadline: RequestDeadline) -> list[dict[str, Any]]:
     recognizers, custom_ids = build_custom_recognizers(req.patterns, req.language)
     entities = resolve_entities(req.entities, custom_ids)
     results = _analyze_one(
@@ -850,10 +859,11 @@ def analyze(req: AnalyzeRequest) -> list[dict[str, Any]]:
 
 
 @app.post("/analyze_batch")
-def analyze_batch(req: AnalyzeBatchRequest) -> list[list[dict[str, Any]]]:
+def analyze_batch(
+    req: AnalyzeBatchRequest, deadline: RequestDeadline
+) -> list[list[dict[str, Any]]]:
     """Analyze many texts in one pass (spaCy nlp.pipe), returning one span list
     per input in request order — the batched counterpart to /analyze."""
-    deadline = _Deadline()
     recognizers, custom_ids = build_custom_recognizers(req.patterns, req.language)
     entities = resolve_entities(req.entities, custom_ids)
     results = _analyze_many(
@@ -903,12 +913,11 @@ def anonymize_batch(req: AnonymizeBatchRequest) -> dict[str, list[str]]:
 
 
 @app.post("/redact")
-def redact(req: RedactRequest) -> dict[str, str]:
+def redact(req: RedactRequest, deadline: RequestDeadline) -> dict[str, str]:
     """Analyze + anonymize one text in a single round-trip (the combined
     counterpart to /analyze followed by /anonymize). Returns masked text; a text
     with no detected PII passes through unchanged. The analyzer results feed the
     anonymizer directly (no dict round-trip)."""
-    deadline = _Deadline()
     recognizers, custom_ids = build_custom_recognizers(req.patterns, req.language)
     entities = resolve_entities(req.entities, custom_ids)
     operators = resolve_operators(req.anonymizers, req.operators, req.patterns)
@@ -938,14 +947,13 @@ def redact(req: RedactRequest) -> dict[str, str]:
 
 
 @app.post("/redact_batch")
-def redact_batch(req: RedactBatchRequest) -> dict[str, list[str]]:
+def redact_batch(req: RedactBatchRequest, deadline: RequestDeadline) -> dict[str, list[str]]:
     """Analyze + anonymize many texts in a single round-trip (the combined
     counterpart to /analyze_batch followed by /anonymize_batch). Returns masked
     text per input in request order; texts with no detected PII pass through
     unchanged. Analysis batches through spaCy nlp.pipe; the analyzer results feed
     the anonymizer directly (no dict round-trip), and anonymization runs only on
     texts that actually matched."""
-    deadline = _Deadline()
     recognizers, custom_ids = build_custom_recognizers(req.patterns, req.language)
     entities = resolve_entities(req.entities, custom_ids)
     operators = resolve_operators(req.anonymizers, req.operators, req.patterns)
