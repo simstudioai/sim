@@ -70,6 +70,20 @@ describe('runWithExecutionMemoryGuard', () => {
     expect(isExecutionMemoryHigh()).toBe(false)
   })
 
+  it('judges a run by RSS alone where the runtime enforces no heap limit', async () => {
+    const aborted = await runWithExecutionMemoryGuard(
+      4 * GIB,
+      undefined,
+      async (signal) => {
+        vi.advanceTimersByTime(5_000)
+        return signal.aborted
+      },
+      () => ({ rssBytes: 3 * GIB, heapUsedBytes: 3 * GIB, heapLimitBytes: null })
+    )
+
+    expect(aborted).toBe(false)
+  })
+
   it('stops a run whose V8 heap nears its own limit while RSS is still under the machine limit', async () => {
     const reason = await runWithExecutionMemoryGuard(
       4 * GIB,
