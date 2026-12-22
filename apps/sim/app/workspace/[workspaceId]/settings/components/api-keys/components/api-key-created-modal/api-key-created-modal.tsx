@@ -31,7 +31,7 @@ export function ApiKeyCreatedModal({ secret, onClose }: ApiKeyCreatedModalProps)
           {secret && <SecretReveal value={secret} />}
         </ChipModalField>
       </ChipModalBody>
-      <ChipModalFooter onCancel={onClose} primaryAction={{ label: 'Done', onClick: onClose }} />
+      <ChipModalFooter hideCancel primaryAction={{ label: 'Done', onClick: onClose }} />
     </ChipModal>
   )
 }
