@@ -251,6 +251,22 @@
 }
 
 /**
+ * Hover and active tints that stack over an element's own fill. `--surface-hover`
+ * and `--surface-active` are translucent: set as `background-color` they replace
+ * an opaque resting fill such as `--surface-5`, so the hover disappears in light
+ * mode and reads darker than the card in dark mode. As a background image they
+ * layer on top of whatever fill the element has. Use with a variant:
+ * `hover:tint-hover`, `data-[state=open]:tint-active`.
+ */
+@utility tint-hover {
+  background-image: linear-gradient(var(--surface-hover), var(--surface-hover));
+}
+
+@utility tint-active {
+  background-image: linear-gradient(var(--surface-active), var(--surface-active));
+}
+
+/**
  * One period of the running block's hatch (26px horizontal). Shifting by
  * exactly one period is what makes the loop seamless.
  *
@@ -604,13 +620,13 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Text - neutral */
     --text-primary: #191919;
-    --text-secondary: #767676;
-    --text-tertiary: #767676;
-    --text-muted: #767676;
-    --text-subtle: #767676;
+    --text-secondary: #6b6b6b;
+    --text-tertiary: #6b6b6b;
+    --text-muted: #6b6b6b;
+    --text-subtle: #6b6b6b;
     --text-body: #191919;
-    --text-icon: #767676;
-    --text-icon-muted: #767676;
+    --text-icon: #6b6b6b;
+    --text-icon-muted: #6b6b6b;
 
     /* Shared ThinkingLoader ink treatment. */
     --thinking-ink-current: #2c2c2c;
@@ -689,7 +705,7 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-error-bg: #c832321a;
     --badge-error-text: #c83232;
     --badge-gray-bg: #f1f1f1;
-    --badge-gray-text: #767676;
+    --badge-gray-text: #6b6b6b;
     --badge-blue-bg: #ebf3fb;
     --badge-blue-text: #0066cc;
     --badge-blue-secondary-bg: #bae6fd;
@@ -707,9 +723,10 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-pink-bg: #fbcfe8;
     --badge-pink-text: #be185d;
 
-    /* Search/highlight */
-    --highlight-search-active: #f6ad55;
-    --highlight-search: #fcd34d;
+    /* Search/highlight. Find (chat, files, code) paints every hit in a light warning tint and
+     * the current hit in a stronger one with a warning underline, text in `--text-primary`. */
+    --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);
+    --highlight-search: color-mix(in srgb, var(--warning) 20%, transparent);
     --highlight-match-bg: #bae6fd;
     --highlight-match-text: #0369a1;
 
@@ -749,13 +766,13 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Text */
     --text-primary: #f0f0f0;
-    --text-secondary: #9e9e9e;
-    --text-tertiary: #9e9e9e;
-    --text-muted: #9e9e9e;
-    --text-subtle: #9e9e9e;
+    --text-secondary: #a8a8a8;
+    --text-tertiary: #a8a8a8;
+    --text-muted: #a8a8a8;
+    --text-subtle: #a8a8a8;
     --text-body: #f0f0f0;
-    --text-icon: #9e9e9e;
-    --text-icon-muted: #9e9e9e;
+    --text-icon: #a8a8a8;
+    --text-icon-muted: #a8a8a8;
 
     /* Shared ThinkingLoader ink treatment. */
     --thinking-ink-current: #d6d6d6;
@@ -832,7 +849,7 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-error-bg: #f09a9a1f;
     --badge-error-text: #f09a9a;
     --badge-gray-bg: #ffffff0f;
-    --badge-gray-text: #9e9e9e;
+    --badge-gray-text: #a8a8a8;
     --badge-blue-bg: #8abeff1f;
     --badge-blue-text: #8abeff;
     --badge-blue-secondary-bg: rgba(51, 180, 255, 0.2);
@@ -850,9 +867,10 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-pink-bg: rgba(236, 72, 153, 0.2);
     --badge-pink-text: #f9a8d4;
 
-    /* Search/highlight */
-    --highlight-search-active: #f6ad55;
-    --highlight-search: #fcd34d;
+    /* Search/highlight. Find (chat, files, code) paints every hit in a light warning tint and
+     * the current hit in a stronger one with a warning underline, text in `--text-primary`. */
+    --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);
+    --highlight-search: color-mix(in srgb, var(--warning) 20%, transparent);
     --highlight-match-bg: rgba(51, 180, 255, 0.2);
     --highlight-match-text: #7dd3fc;
 
@@ -976,8 +994,8 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-cyan-text: #0891b2;
     --badge-pink-bg: #fbcfe8;
     --badge-pink-text: #be185d;
-    --highlight-search-active: #f6ad55;
-    --highlight-search: #fcd34d;
+    --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);
+    --highlight-search: color-mix(in srgb, var(--warning) 20%, transparent);
     --highlight-match-bg: #bae6fd;
     --highlight-match-text: #0369a1;
     --selection-bg: #add6ff;
@@ -1041,7 +1059,6 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-inverted: #242424;
     --surface-inverted-hover: #363636;
     --border-inverted: #3d3d3d;
-    --tooltip-bg: #fdfdfd;
     --white: #ffffff;
     --code-bg: #1f1f1f;
     --code-foreground: #eeeeee;
@@ -1085,8 +1102,8 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-cyan-text: #7dd3fc;
     --badge-pink-bg: rgba(236, 72, 153, 0.2);
     --badge-pink-text: #f9a8d4;
-    --highlight-search-active: #f6ad55;
-    --highlight-search: #fcd34d;
+    --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);
+    --highlight-search: color-mix(in srgb, var(--warning) 20%, transparent);
     --highlight-match-bg: rgba(51, 180, 255, 0.2);
     --highlight-match-text: #7dd3fc;
     --selection-bg: #264f78;

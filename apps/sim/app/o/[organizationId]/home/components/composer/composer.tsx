@@ -329,8 +329,7 @@ export function Composer({
       className={cn(
         'relative z-10 mx-auto w-full max-w-chat',
         !searchInput &&
-          'rounded-2xl border border-[var(--border-1)] bg-[var(--white)] px-2.5 py-2 dark:bg-[var(--surface-4)]',
-        !searchInput && !compact && isInitialView && 'shadow-ambient'
+          'rounded-[20px] border border-[var(--border)] bg-[var(--bg)] p-2.5 shadow-ambient'
       )}
     >
       {!searchInput && attachmentList}

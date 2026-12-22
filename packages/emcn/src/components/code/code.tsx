@@ -211,6 +211,13 @@ const MIN_COLLAPSIBLE_STRING_LENGTH = 80
  */
 const MAX_TRUNCATED_STRING_LENGTH = 30
 
+/** A search hit: the app-wide find tint, shared with chat and the file viewer. */
+const SEARCH_MATCH_CLASS = 'bg-[var(--highlight-search)] text-[var(--text-primary)]'
+
+/** The current search hit: a stronger fill of the same tint, underlined. */
+const SEARCH_MATCH_ACTIVE_CLASS =
+  'bg-[var(--highlight-search-active)] text-[var(--text-primary)] underline decoration-[var(--warning)] decoration-2'
+
 /**
  * Regex to match a JSON string value (key: "value" pattern).
  * Pre-compiled for performance.
@@ -839,9 +846,7 @@ function applySearchHighlightingToLine(
         const isCurrentMatch = globalIndex === currentMatchIndex
         matchesInLine++
 
-        const bgClass = isCurrentMatch
-          ? 'bg-[var(--highlight-search-active)] text-[var(--text-primary)]'
-          : 'bg-[#FCD34D]/40 dark:bg-[#FCD34D]/30'
+        const bgClass = isCurrentMatch ? SEARCH_MATCH_ACTIVE_CLASS : SEARCH_MATCH_CLASS
 
         return `<mark class="${bgClass} rounded-xs" data-search-match>${match}</mark>`
       })
@@ -926,9 +931,7 @@ function applySearchHighlighting(
         const isCurrentMatch = matchCounter.count === currentMatchIndex
         matchCounter.count++
 
-        const bgClass = isCurrentMatch
-          ? 'bg-[var(--highlight-search-active)] text-[var(--text-primary)]'
-          : 'bg-[#FCD34D]/40 dark:bg-[#FCD34D]/30'
+        const bgClass = isCurrentMatch ? SEARCH_MATCH_ACTIVE_CLASS : SEARCH_MATCH_CLASS
 
         return `<mark class="${bgClass} rounded-xs" data-search-match>${match}</mark>`
       })

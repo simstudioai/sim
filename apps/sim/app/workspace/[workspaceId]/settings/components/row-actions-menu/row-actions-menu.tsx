@@ -1,5 +1,6 @@
 import {
   chipVariants,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -27,6 +28,8 @@ interface RowActionsMenuProps {
 /**
  * Canonical trailing `...` actions menu for a settings list row. Mirrors the
  * Teammates / Secrets / API-key row menus so every list row behaves identically.
+ * The trigger hovers to `--surface-active`, like the sidebar row's `...`, so it
+ * reads one step above the hovered row it sits on.
  *
  * An action with a `tooltip` gets its item wrapped in a plain span tooltip
  * trigger (the settings-header chip pattern) — a disabled item is
@@ -41,7 +44,11 @@ export function RowActionsMenu({ label, actions }: RowActionsMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type='button' aria-label={label} className={chipVariants()}>
+        <button
+          type='button'
+          aria-label={label}
+          className={cn(chipVariants(), 'hover-hover:bg-[var(--surface-active)]')}
+        >
           <MoreHorizontal className='size-4 shrink-0 text-[var(--text-icon)]' />
         </button>
       </DropdownMenuTrigger>

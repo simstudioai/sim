@@ -6,8 +6,8 @@ import {
   Chip,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
   LineChart,
 } from '@sim/emcn'
@@ -38,6 +38,23 @@ function calendarDate(instant: number, timeZone: string): string {
   }).format(instant)
 }
 
+/**
+ * The daily run buckets behind Tasks run. Home's widget choices read the same query, so a viewer
+ * whom usage tracking refuses (403/404), though they looked eligible, is never offered the widget.
+ */
+export function useTasksRunSummary(organizationId: string, enabled = true) {
+  const [timezone] = useState(getBrowserTimezone)
+  const endDate = calendarDate(Date.now(), timezone)
+  const summary = useOrganizationActivitySummary(
+    organizationId,
+    { preset: 'custom', startDate: daysBefore(endDate, READ_DAYS - 1), endDate, timezone },
+    { enabled }
+  )
+  const refused =
+    summary.error instanceof ApiClientError && [403, 404].includes(summary.error.status)
+  return { summary, refused }
+}
+
 interface ActivityWidgetProps {
   organizationId: string
 }
@@ -45,17 +62,7 @@ interface ActivityWidgetProps {
 /** Tasks run: the organization's workflow and chat runs per day, read from usage tracking. */
 export function ActivityWidget({ organizationId }: ActivityWidgetProps) {
   const [range, setRange] = useState<RangeDays>(RANGE_DAYS[0])
-  const [timezone] = useState(getBrowserTimezone)
-  const endDate = calendarDate(Date.now(), timezone)
-  const summary = useOrganizationActivitySummary(organizationId, {
-    preset: 'custom',
-    startDate: daysBefore(endDate, READ_DAYS - 1),
-    endDate,
-    timezone,
-  })
-  // Usage tracking refused the read though the viewer looked eligible: show nothing rather than a failure.
-  if (summary.error instanceof ApiClientError && [403, 404].includes(summary.error.status))
-    return null
+  const { summary } = useTasksRunSummary(organizationId)
   const points = (summary.data?.series ?? []).slice(-range).map((point) => ({
     timestamp: point.timestamp,
     value: point.workflowRuns + point.chatRuns,
@@ -71,16 +78,18 @@ export function ActivityWidget({ organizationId }: ActivityWidgetProps) {
             <Chip rightIcon={ChevronDown}>Last {range} days</Chip>
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end'>
-            <DropdownMenuRadioGroup aria-label='Range'>
+            <DropdownMenuRadioGroup
+              aria-label='Range'
+              value={String(range)}
+              onValueChange={(value) => {
+                const days = RANGE_DAYS.find((option) => String(option) === value)
+                if (days) setRange(days)
+              }}
+            >
               {RANGE_DAYS.map((days) => (
-                <DropdownMenuItem
-                  key={days}
-                  role='menuitemradio'
-                  aria-checked={range === days}
-                  onSelect={() => setRange(days)}
-                >
+                <DropdownMenuRadioItem key={days} value={String(days)}>
                   Last {days} days
-                </DropdownMenuItem>
+                </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
