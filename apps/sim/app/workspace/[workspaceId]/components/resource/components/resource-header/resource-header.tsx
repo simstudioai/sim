@@ -162,7 +162,9 @@ export const ResourceHeader = memo(function ResourceHeader({
   const headerRef = useRef<HTMLDivElement>(null)
   const hasBreadcrumbs = breadcrumbs != null && breadcrumbs.length > 1
   const ancestors = hasBreadcrumbs ? breadcrumbs.slice(0, -1) : []
-  const leaf = breadcrumbs?.[breadcrumbs.length - 1]
+  const leaf = breadcrumbs ? breadcrumbs[breadcrumbs.length - 1] : undefined
+  /** With a path popover on the first crumb, a phone shows only it and the parent. */
+  const collapseMiddleOnMobile = (ancestors[0]?.icon ?? Icon) != null
   const hasActions = Boolean(aside) || (actions != null && actions.length > 0)
 
   /**
@@ -187,7 +189,7 @@ export const ResourceHeader = memo(function ResourceHeader({
         <div className='flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden'>
           {ancestors.map((crumb, i) => {
             const LocationIcon = i === 0 ? (crumb.icon ?? Icon) : undefined
-            const hideOnMobile = LocationIcon == null ? false : i > 0 && i < ancestors.length - 1
+            const hideOnMobile = collapseMiddleOnMobile && i > 0 && i < ancestors.length - 1
             const segmentClassName = cn(
               i === 0 ? 'shrink-0' : 'max-w-[min(20rem,40vw)] min-w-0 flex-[0_1_auto]',
               hideOnMobile && 'hidden md:inline-flex'
@@ -307,12 +309,14 @@ function ResourceTitle({ label, onClick, dropdownItems, editing, drag }: Resourc
   if (dropdownItems && dropdownItems.length > 0) {
     return (
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button type='button' className={interactiveClassName} {...dragHandlers}>
-            <h1 className={TITLE_TEXT_CLASS}>{label}</h1>
-            <ChipChevronDown />
-          </button>
-        </DropdownMenuTrigger>
+        <h1 className='flex min-w-0'>
+          <DropdownMenuTrigger asChild>
+            <button type='button' className={interactiveClassName} {...dragHandlers}>
+              <span className={TITLE_TEXT_CLASS}>{label}</span>
+              <ChipChevronDown />
+            </button>
+          </DropdownMenuTrigger>
+        </h1>
         <DropdownMenuContent align='start'>
           {dropdownItems.map((item) => {
             const ItemIcon = item.icon
@@ -330,9 +334,11 @@ function ResourceTitle({ label, onClick, dropdownItems, editing, drag }: Resourc
 
   if (onClick) {
     return (
-      <button type='button' className={interactiveClassName} onClick={onClick} {...dragHandlers}>
-        <h1 className={TITLE_TEXT_CLASS}>{label}</h1>
-      </button>
+      <h1 className='flex min-w-0'>
+        <button type='button' className={interactiveClassName} onClick={onClick} {...dragHandlers}>
+          <span className={TITLE_TEXT_CLASS}>{label}</span>
+        </button>
+      </h1>
     )
   }
 
