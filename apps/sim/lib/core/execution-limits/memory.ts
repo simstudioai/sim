@@ -75,8 +75,9 @@ export function isExecutionMemoryHigh(): boolean {
 }
 
 /**
- * Aborts the run's signal once process RSS or the V8 heap passes its limit, so the run fails with a terminal log
- * instead of being OOM-killed with none. The guard is process-wide: one run per task process.
+ * Aborts the run's signal once process RSS, or under Node the V8 heap, passes its limit, so the run
+ * fails with a terminal log instead of being OOM-killed with none. The guard is process-wide: one
+ * run per task process.
  */
 export async function runWithExecutionMemoryGuard<T>(
   machineMemoryBytes: number,
