@@ -10,7 +10,6 @@ import {
   cn,
   Input,
   Label,
-  Skeleton,
   Spinner,
   Switch,
   Textarea,
@@ -20,6 +19,7 @@ import { Check, TriangleAlert } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { GeneratedPasswordInput } from '@/components/ui'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { buildChatDeploymentUrl } from '@/lib/chat-deployments/urls'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { validateAllowlistEntry } from '@/lib/messaging/email/validation'
@@ -325,7 +325,11 @@ export function ChatDeploy({
   }
 
   if (isLoadingChat) {
-    return <LoadingSkeleton />
+    return (
+      <div className='flex py-8'>
+        <LoadingStatus>Loading chat settings…</LoadingStatus>
+      </div>
+    )
   }
 
   return (
@@ -490,37 +494,6 @@ export function ChatDeploy({
         }}
       />
     </>
-  )
-}
-
-function LoadingSkeleton() {
-  return (
-    <div className='-mx-1 space-y-4 px-1'>
-      <div className='space-y-3'>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[26px]' />
-          <Skeleton className='h-[34px] w-full rounded-sm' />
-          <Skeleton className='mt-[6.5px] h-[14px] w-[320px]' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[30px]' />
-          <Skeleton className='h-[34px] w-full rounded-sm' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[46px]' />
-          <Skeleton className='h-[34px] w-full rounded-sm' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[95px]' />
-          <Skeleton className='h-[28px] w-[170px] rounded-sm' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[115px]' />
-          <Skeleton className='h-[80px] w-full rounded-sm' />
-          <Skeleton className='mt-[6.5px] h-[14px] w-[340px]' />
-        </div>
-      </div>
-    </div>
   )
 }
 

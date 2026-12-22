@@ -12,11 +12,11 @@ import {
   cn,
   Expand,
   Label,
-  Skeleton,
   Tooltip,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import type { WorkflowDeploymentVersionResponse } from '@/lib/workflows/persistence/utils'
 import {
   type ComparePair,
@@ -189,25 +189,12 @@ export function GeneralDeploy({
    * arrived yet — and treating it as evidence is what rendered "Deploy your
    * workflow to see a preview" directly above a row reading `v1 (live)`.
    */
-  const showLoadingSkeleton = (isLoadingDeployedState || isAwaitingSnapshot) && !hasDeployedData
+  const showLoading = (isLoadingDeployedState || isAwaitingSnapshot) && !hasDeployedData
 
-  if (showLoadingSkeleton) {
+  if (showLoading) {
     return (
-      <div className='space-y-3'>
-        <div>
-          <div className='relative mb-[6.5px]'>
-            <Skeleton className='h-[16px] w-[90px]' />
-          </div>
-          <div className='h-[260px] w-full overflow-hidden rounded-sm border border-[var(--border)]'>
-            <Skeleton className='size-full rounded-none' />
-          </div>
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[60px]' />
-          <div className='h-[120px] w-full overflow-hidden rounded-sm border border-[var(--border)]'>
-            <Skeleton className='size-full rounded-none' />
-          </div>
-        </div>
+      <div className='flex py-8'>
+        <LoadingStatus>Loading deployment…</LoadingStatus>
       </div>
     )
   }

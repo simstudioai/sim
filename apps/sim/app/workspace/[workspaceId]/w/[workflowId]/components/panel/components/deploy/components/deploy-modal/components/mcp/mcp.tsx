@@ -9,10 +9,10 @@ import {
   cn,
   type ComboboxOption,
   Label,
-  Skeleton,
   Textarea,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { ApiClientError } from '@/lib/api/client/errors'
 import {
   extractDescriptionOverrides,
@@ -482,21 +482,8 @@ export function McpDeploy({
 
   if (isLoadingServers || (isLoadingDeployedState && !deployedState)) {
     return (
-      <div className='-mx-1 space-y-4 px-1'>
-        <div className='space-y-3'>
-          <div>
-            <Skeleton className='mb-[6.5px] h-[16px] w-[70px]' />
-            <Skeleton className='h-[34px] w-full rounded-sm' />
-          </div>
-          <div>
-            <Skeleton className='mb-[6.5px] h-[16px] w-[80px]' />
-            <Skeleton className='h-[34px] w-full rounded-sm' />
-          </div>
-          <div>
-            <Skeleton className='mb-[6.5px] h-[16px] w-[50px]' />
-            <Skeleton className='h-[34px] w-full rounded-sm' />
-          </div>
-        </div>
+      <div className='flex py-8'>
+        <LoadingStatus>Loading MCP servers…</LoadingStatus>
       </div>
     )
   }

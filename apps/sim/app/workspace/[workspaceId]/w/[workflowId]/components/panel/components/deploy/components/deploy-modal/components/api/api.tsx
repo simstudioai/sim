@@ -8,10 +8,10 @@ import {
   Code,
   Combobox,
   Label,
-  Skeleton,
   Tooltip,
 } from '@sim/emcn'
 import { Check, Clipboard } from '@sim/emcn/icons'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,
   AGENT_STREAM_PROTOCOL_V1,
@@ -424,19 +424,8 @@ console.log(limits);`
 
   if (isLoading || !info) {
     return (
-      <div className='space-y-4'>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[62px]' />
-          <Skeleton className='h-[28px] w-[260px] rounded-sm' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[90px]' />
-          <Skeleton className='h-[120px] w-full rounded-sm' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[180px]' />
-          <Skeleton className='h-[160px] w-full rounded-sm' />
-        </div>
+      <div className='flex py-8'>
+        <LoadingStatus>Loading API details…</LoadingStatus>
       </div>
     )
   }

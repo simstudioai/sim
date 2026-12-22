@@ -1,15 +1,9 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import {
-  cn,
-  OverflowText,
-  scrollFadeAttributes,
-  scrollFadeClass,
-  Skeleton,
-  useScrollEdges,
-} from '@sim/emcn'
+import { cn, OverflowText, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { ArrowRight } from '@sim/emcn/icons'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import {
   buildWorkflowDiffOverlay,
   generateWorkflowDiffSummary,
@@ -22,17 +16,11 @@ import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const CHANGE_LIST_WIDTH_CLASS = 'w-[440px] max-w-[45%]'
 
-/** The two empty panes a host shows while it loads the sides of a comparison. */
-export function WorkflowDiffSkeleton() {
+/** The loading line a host shows while it loads the sides of a comparison. */
+export function WorkflowDiffLoading() {
   return (
     <div className='workflow-palette flex h-full'>
-      <Skeleton className='h-full flex-1 rounded-none' />
-      <Skeleton
-        className={cn(
-          CHANGE_LIST_WIDTH_CLASS,
-          'h-full rounded-none border-l border-[var(--border)]'
-        )}
-      />
+      <LoadingStatus>Loading comparison…</LoadingStatus>
     </div>
   )
 }

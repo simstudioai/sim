@@ -3,7 +3,7 @@
 import { type ReactNode, useId } from 'react'
 import { ChipModal, ChipModalBody, ChipModalHeader } from '@sim/emcn'
 import {
-  WorkflowDiffSkeleton,
+  WorkflowDiffLoading,
   WorkflowDiffView,
 } from '@/app/workspace/[workspaceId]/w/components/workflow-diff/workflow-diff-view'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
@@ -57,7 +57,7 @@ export function WorkflowComparisonModal({
             {error.message || 'Failed to load versions'}
           </div>
         ) : isLoading || !baseState || !targetState ? (
-          <WorkflowDiffSkeleton />
+          <WorkflowDiffLoading />
         ) : (
           <WorkflowDiffView
             key={comparisonKey}

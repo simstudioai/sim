@@ -19,7 +19,6 @@ import {
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
-  Skeleton,
   toast,
   Tooltip,
   useScrollEdges,
@@ -476,9 +475,7 @@ function WorkspaceHeaderImpl({
                     className='pointer-events-none invisible absolute inset-0 m-auto size-4 rotate-180 text-[var(--text-icon)] group-hover:visible'
                   />
                 </>
-              ) : (
-                <Skeleton className='size-4 rounded-sm' />
-              )}
+              ) : null}
             </div>
           }
         />
@@ -822,7 +819,7 @@ function WorkspaceHeaderImpl({
               alt={activeWorkspaceFull?.name || 'Workspace logo'}
             />
           ) : (
-            <Skeleton className='size-4 shrink-0 rounded-sm' />
+            <span aria-hidden className='size-4 shrink-0' />
           )}
           {!isCollapsed && activeWorkspace?.name && (
             <>

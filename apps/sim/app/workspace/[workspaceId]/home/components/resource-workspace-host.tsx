@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Skeleton } from '@sim/emcn'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { BlockVisibilityLoader } from '@/app/workspace/[workspaceId]/providers/block-visibility-loader'
 import { CustomBlocksLoader } from '@/app/workspace/[workspaceId]/providers/custom-blocks-loader'
 import { ProviderModelsLoader } from '@/app/workspace/[workspaceId]/providers/provider-models-loader'
@@ -45,9 +45,11 @@ function LoadedResourceWorkspaceHost({
   const { data, isPending, error } = useWorkspaceHostContextQuery(workspaceId)
   if (isPending)
     return inline ? (
-      <span role='status'>Loading resource</span>
+      <span role='status'>Loading resource…</span>
     ) : (
-      <Skeleton className='m-4 h-24 flex-1' />
+      <div className='flex h-full'>
+        <LoadingStatus>Loading resource…</LoadingStatus>
+      </div>
     )
   if (
     error ||

@@ -1,17 +1,7 @@
 'use client'
 
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ActivityRow,
-  Chip,
-  PlayOutline,
-  Section,
-  Skeleton,
-  Spinner,
-  TabStripAction,
-  toast,
-  Tooltip,
-} from '@sim/emcn'
+import { ActivityRow, Chip, PlayOutline, Section, TabStripAction, toast, Tooltip } from '@sim/emcn'
 import {
   Download,
   Send,
@@ -24,6 +14,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { DashboardResource } from '@/components/dashboards/dashboard-resource'
 import { EmptyState } from '@/components/empty-state/empty-state'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { isApiClientError } from '@/lib/api/client/errors'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import { useSession } from '@/lib/auth/client'
@@ -89,22 +80,20 @@ import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
 const Workflow = lazy(() => import('@/app/workspace/[workspaceId]/w/[workflowId]/workflow'))
 
-const WORKFLOW_LOADING = (
-  <div role='status' className='flex h-full items-center justify-center'>
-    <Spinner />
-    <span className='sr-only'>Loading workflow</span>
-  </div>
-)
+interface ResourceLoadingProps {
+  label: string
+}
 
-const LOADING_SKELETON = (
-  <div className='flex h-full flex-col gap-2 p-4'>
-    <Skeleton className='h-4 w-3/5' />
-    <Skeleton className='h-4 w-4/5' />
-    <Skeleton className='h-4 w-2/5' />
-  </div>
-)
+/** A resource that is still loading: the view's loading line, centred in the panel. */
+function ResourceLoading({ label }: ResourceLoadingProps) {
+  return (
+    <div className='flex h-full'>
+      <LoadingStatus>{label}</LoadingStatus>
+    </div>
+  )
+}
 
-/** The 24px glyph above a missing resource's {@link EmptyState}. */
+const WORKFLOW_LOADING = <ResourceLoading label='Loading workflow…' />
 
 const FILE_NOT_FOUND = (
   <EmptyState title='File not found' description='This file may have been deleted or moved' />
@@ -946,7 +935,7 @@ function EmbeddedFile({
     [isUpload, workspaceId, file?.storageContext]
   )
 
-  if (!file && isResolving) return LOADING_SKELETON
+  if (!file && isResolving) return <ResourceLoading label='Loading file…' />
 
   if (!file) return FILE_NOT_FOUND
 
@@ -994,7 +983,7 @@ export function EmbeddedProjectFile({ projectId, fileId }: EmbeddedProjectFilePr
     [projectFile, projectId]
   )
 
-  if (isLoading) return LOADING_SKELETON
+  if (isLoading) return <ResourceLoading label='Loading file…' />
   if (!file) return FILE_NOT_FOUND
 
   return (
@@ -1025,7 +1014,7 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
   const folder = (folderList ?? []).find((f) => f.id === folderId)
   const folderWorkflows = workflowList.filter((w) => w.folderId === folderId)
 
-  if (isFoldersPending) return LOADING_SKELETON
+  if (isFoldersPending) return <ResourceLoading label='Loading folder…' />
 
   if (!folder) {
     return (
@@ -1078,7 +1067,7 @@ function EmbeddedLog({ workspaceId, logId, executionId, onNotFound }: EmbeddedLo
     }
   }, [error])
 
-  if (isLoading) return LOADING_SKELETON
+  if (isLoading) return <ResourceLoading label='Loading log…' />
 
   if (!log) {
     return (

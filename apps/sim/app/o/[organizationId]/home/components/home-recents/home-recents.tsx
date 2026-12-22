@@ -21,6 +21,7 @@ import {
   organizationSearchParsers,
   organizationSearchUrlKeys,
 } from '@/app/o/[organizationId]/search/search-params'
+import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import {
   SourceIcon,
   sourceLabel,
@@ -59,7 +60,7 @@ type Recent =
 /**
  * Recents: the documents the viewer last opened and the searches they last ran, newest first, in
  * one scrolling row under the composer in every Home mode. A search reruns in Search mode. Shown
- * only where the viewer can search the organization; its line stays blank while the history loads.
+ * only where the viewer can search the organization, and not at all until the history loads.
  */
 export function HomeRecents() {
   const {
@@ -73,7 +74,7 @@ export function HomeRecents() {
   const [, setParams] = useQueryStates(organizationSearchParsers, organizationSearchUrlKeys)
   const rowRef = useRef<HTMLDivElement>(null)
   const edges = useScrollEdges(rowRef, { axis: 'x' })
-  if (!searchAccess.memberScoped) return null
+  if (!searchAccess.memberScoped || history.isPending) return null
   const recents: Recent[] = [
     ...(history.data?.sources ?? []).map(({ viewedAt, ...source }): Recent => ({
       kind: 'source',
@@ -110,11 +111,11 @@ export function HomeRecents() {
         }
       >
         {history.isError ? (
-          <p className='flex h-[30px] items-center pl-2 text-sm text-[var(--text-muted)]'>
-            Recents could not load.
-          </p>
-        ) : history.isPending ? (
-          <div className='h-[30px]' />
+          <ResourceLoadError
+            message='Recents could not load'
+            isRetrying={history.isFetching}
+            onRetry={() => void history.refetch()}
+          />
         ) : recents.length > 0 ? (
           <div
             ref={rowRef}

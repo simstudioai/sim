@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip, ChipInput, ChipLink, Skeleton } from '@sim/emcn'
+import { Chip, ChipInput, ChipLink } from '@sim/emcn'
 import { RefreshCw, Search, SquareArrowUpRight } from '@sim/emcn/icons'
 import type { ConnectorDocumentFilter } from '@/lib/api/contracts/knowledge/connectors'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
@@ -99,12 +99,7 @@ export function ConnectorDocuments({
               fallback='Failed to load documents'
               variant='inline'
             />
-          ) : isLoading ? (
-            <>
-              <Skeleton className='h-10 w-full rounded-lg' />
-              <Skeleton className='h-10 w-full rounded-lg' />
-            </>
-          ) : visibleDocumentCount === 0 ? (
+          ) : isLoading ? null : visibleDocumentCount === 0 ? (
             <SettingsEmptyState variant='inline'>
               {search?.trim()
                 ? 'No documents found'

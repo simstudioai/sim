@@ -29,6 +29,7 @@ import {
   AssistantActionReviewMessage,
   useHasAssistantActionReview,
 } from '@/components/assistant-actions'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { SMOOTH_CHASE_RATE } from '@/lib/core/utils/smooth-bottom-chase'
 import { parseAutomatedTurn } from '@/lib/mothership/chat/automated-turn'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
@@ -55,10 +56,7 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import type { SearchIntegrationConnectionProps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
 import { watchLabel } from '@/app/workspace/[workspaceId]/home/components/message-content/components/watch-activity/watch-activity'
-import {
-  JumpToLatest,
-  MothershipChatSkeleton,
-} from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
+import { JumpToLatest } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
 import {
   prepareCopyableMarkdown,
   toCopyableMarkdown,
@@ -1085,7 +1083,9 @@ export function MothershipChat({
           onCopy={handleCopy}
         >
           {isLoading && !hasMessages ? (
-            <MothershipChatSkeleton layout={layout} />
+            <div className='flex h-full'>
+              <LoadingStatus>Loading chat…</LoadingStatus>
+            </div>
           ) : onRetryLoad && showsLoadError ? (
             <ResourceLoadError message='Could not load this chat' onRetry={onRetryLoad} />
           ) : (

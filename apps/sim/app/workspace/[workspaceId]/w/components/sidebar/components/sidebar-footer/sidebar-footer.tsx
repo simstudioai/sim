@@ -16,7 +16,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   OverflowText,
-  Skeleton,
 } from '@sim/emcn'
 import { BookOpen, Download, HelpCircle, LogOut, Settings } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
@@ -140,7 +139,7 @@ export function SidebarFooter({
    * neutral everywhere, and per-user colour marks only live presence (cursors, viewers).
    */
   const avatar = !profile ? (
-    <Skeleton className='size-4 shrink-0 rounded-full' />
+    <span aria-hidden className='size-4 shrink-0' />
   ) : profile.image ? (
     <img
       src={profile.image}
@@ -198,8 +197,8 @@ export function SidebarFooter({
                 focusTarget='nearest-interactive'
               />
             ) : (
-              /* Fixed width — the chip hugs its content, so a flexible bar would collapse to nothing. */
-              <Skeleton className='sidebar-collapse-hide h-3.5 w-24 rounded-sm' />
+              /* Holds the name's width until the profile arrives, so the chip doesn't jump. */
+              <span aria-hidden className='sidebar-collapse-hide h-3.5 w-24' />
             )}
           </button>
         </DropdownMenuTrigger>

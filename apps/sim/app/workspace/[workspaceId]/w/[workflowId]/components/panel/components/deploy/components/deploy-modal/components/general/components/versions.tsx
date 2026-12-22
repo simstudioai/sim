@@ -10,7 +10,6 @@ import {
   PopoverContent,
   PopoverItem,
   PopoverTrigger,
-  Skeleton,
   Tooltip,
 } from '@sim/emcn'
 import { Columns2, FileText, MoreVertical, Pencil, RefreshCw, SendToBack } from '@sim/emcn/icons'
@@ -147,46 +146,7 @@ export function Versions({
       : null
 
   if (versionsLoading && versions.length === 0) {
-    return (
-      <div className='overflow-hidden rounded-sm border border-[var(--border)]'>
-        <div className='flex h-[30px] items-center bg-[var(--surface-1)] px-4'>
-          <div className={cn(COLUMN_WIDTHS.VERSION, COLUMN_BASE_CLASS)}>
-            <Skeleton className='h-[12px] w-[50px]' />
-          </div>
-          <div className={cn(COLUMN_WIDTHS.DEPLOYED_BY, COLUMN_BASE_CLASS)}>
-            <Skeleton className='h-[12px] w-[76px]' />
-          </div>
-          <div className={cn(COLUMN_WIDTHS.TIMESTAMP, 'min-w-0')}>
-            <Skeleton className='h-[12px] w-[68px]' />
-          </div>
-          <div className={cn(COLUMN_WIDTHS.ACTIONS, COLUMN_BASE_CLASS)} />
-        </div>
-        <div className='bg-[var(--surface-2)]'>
-          {[0, 1].map((i) => (
-            <div key={i} className='flex h-[36px] items-center px-4'>
-              <div className={cn(COLUMN_WIDTHS.VERSION, COLUMN_BASE_CLASS, 'min-w-0 pr-2')}>
-                <div className='flex items-center gap-4'>
-                  <Skeleton className='size-[6px] rounded-xs' />
-                  <Skeleton className='h-[12px] w-[60px]' />
-                </div>
-              </div>
-              <div className={cn(COLUMN_WIDTHS.DEPLOYED_BY, COLUMN_BASE_CLASS, 'min-w-0')}>
-                <Skeleton className='h-[12px] w-[80px]' />
-              </div>
-              <div className={cn(COLUMN_WIDTHS.TIMESTAMP, 'min-w-0')}>
-                <Skeleton className='h-[12px] w-[160px]' />
-              </div>
-              <div
-                className={cn(COLUMN_WIDTHS.ACTIONS, COLUMN_BASE_CLASS, 'flex justify-end gap-0.5')}
-              >
-                <Skeleton className='size-[20px] rounded-sm' />
-                <Skeleton className='size-[20px] rounded-sm' />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    )
+    return null
   }
 
   if (versions.length === 0) {
