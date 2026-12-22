@@ -6,6 +6,18 @@ import {
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { eq } from 'drizzle-orm'
+import { loadAccessRequestMembership } from '@/lib/access-requests/application/authorization'
+import {
+  accessRequestOperations,
+  type AccessRequestPrincipal,
+} from '@/lib/access-requests/application/operations'
+import type { AccessRequestActor } from '@/lib/access-requests/application/principal'
+import { isAccessRequestExpired } from '@/lib/access-requests/filing'
+import { presentAccessRequest, type StoredAccessRequest } from '@/lib/access-requests/repository'
+import { isAccessRequestEnabled } from '@/lib/access-requests/settings'
+import type { WorkspaceMembershipTarget } from '@/lib/access-requests/targets'
+import type { AccessRequestPreview } from '@/lib/access-requests/types'
+import { loadWorkspaceScope, type WorkspaceScopeState } from '@/lib/access-requests/workspace-scope'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -19,21 +31,6 @@ import {
   type WorkspaceMembershipLocks,
 } from '@/lib/workspaces/permissions/membership-store'
 import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
-import { loadAccessRequestMembership } from '@/lib/access-requests/application/authorization'
-import {
-  accessRequestOperations,
-  type AccessRequestPrincipal,
-} from '@/lib/access-requests/application/operations'
-import type { AccessRequestActor } from '@/lib/access-requests/application/principal'
-import { isAccessRequestExpired } from '@/lib/access-requests/filing'
-import { presentAccessRequest, type StoredAccessRequest } from '@/lib/access-requests/repository'
-import { isAccessRequestEnabled } from '@/lib/access-requests/settings'
-import type { WorkspaceMembershipTarget } from '@/lib/access-requests/targets'
-import type { AccessRequestPreview } from '@/lib/access-requests/types'
-import {
-  loadWorkspaceScope,
-  type WorkspaceScopeState,
-} from '@/lib/access-requests/workspace-scope'
 
 type MembershipPreview = Extract<AccessRequestPreview, { resolutionKind: 'workspace_membership' }>
 

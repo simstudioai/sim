@@ -2,6 +2,7 @@ import { invitation, member, scimConnection, scimUser, user, workspace } from '@
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { cancelPendingAccessRequestsTx } from '@/lib/access-requests/filing'
 import {
   acquireOrganizationUserMutationLocks,
   admitMemberToSeatTx,
@@ -18,7 +19,6 @@ import { revokeUserSessionsTx } from '@/lib/organizations/members/revocation'
 import { assertRoleFitsSeatClass } from '@/lib/organizations/members/seat-class'
 import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/lib/scim/projection/events'
 import { stopRunsWithoutWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
-import { cancelPendingAccessRequestsTx } from '@/lib/access-requests/filing'
 
 const logger = createLogger('OrganizationMemberLifecycle')
 

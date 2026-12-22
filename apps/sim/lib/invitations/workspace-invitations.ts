@@ -42,6 +42,7 @@ import {
   assertRoleFitsSeatClass,
   assertSeatClassAllowsWorkspaces,
 } from '@/lib/organizations/members/seat-class'
+import { validateInvitationsAllowed } from '@/lib/permission-groups/permission-check'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { isScimDeploymentEnabled } from '@/lib/scim/entitlement'
 import {
@@ -62,7 +63,6 @@ import {
   getWorkspaceInvitePolicy,
   type WorkspaceInvitePolicy,
 } from '@/lib/workspaces/policy'
-import { validateInvitationsAllowed } from '@/lib/permission-groups/permission-check'
 
 /**
  * What the invitee becomes in the organization. `member` and `admin` are

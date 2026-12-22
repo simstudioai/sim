@@ -8,17 +8,6 @@ import {
 } from '@sim/platform-authz/workspace'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { withTransactionRetry } from '@/lib/db/transaction'
-import type { DbTransaction } from '@/lib/db/types'
-import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
-import { assertSeatClassAllowsWorkspaces } from '@/lib/organizations/members/seat-class'
-import { assertWorkspaceAccessNotScimManaged } from '@/lib/scim/managed-membership'
-import {
-  recordWorkspaceMembershipAuditTx,
-  type WorkspaceMembershipAuditSource,
-} from '@/lib/workspaces/permissions/membership-store'
 import {
   hasActiveAccount,
   loadAccessRequestMembership,
@@ -47,6 +36,17 @@ import {
   type WorkspaceMembershipTarget,
 } from '@/lib/access-requests/targets'
 import { loadWorkspaceScope } from '@/lib/access-requests/workspace-scope'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { withTransactionRetry } from '@/lib/db/transaction'
+import type { DbTransaction } from '@/lib/db/types'
+import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
+import { assertSeatClassAllowsWorkspaces } from '@/lib/organizations/members/seat-class'
+import { assertWorkspaceAccessNotScimManaged } from '@/lib/scim/managed-membership'
+import {
+  recordWorkspaceMembershipAuditTx,
+  type WorkspaceMembershipAuditSource,
+} from '@/lib/workspaces/permissions/membership-store'
 
 export interface FileWorkspaceMembershipRequestInput {
   /** The workspace admin inviting, already authorized for the workspace by the invitation. */

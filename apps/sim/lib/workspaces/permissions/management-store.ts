@@ -9,6 +9,12 @@ import {
 } from '@sim/platform-authz/workspace'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
+import { closeSatisfiedMembershipRequestTx } from '@/lib/access-requests/filing'
+import {
+  lockInvitationApprovalGroups,
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/lib/access-requests/invitation-approval'
 import { ForbiddenOperationError } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { HttpError } from '@/lib/core/utils/http-error'
@@ -24,12 +30,6 @@ import {
   getWorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
 import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
-import { closeSatisfiedMembershipRequestTx } from '@/lib/access-requests/filing'
-import {
-  lockInvitationApprovalGroups,
-  needsInvitationApproval,
-  readInvitationApproval,
-} from '@/lib/access-requests/invitation-approval'
 
 const logger = createLogger('WorkspacesPermissionsAPI')
 
