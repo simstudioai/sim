@@ -25,7 +25,7 @@ export function RowActions({
   indicator,
   open = false,
   revealOnHover = true,
-  size = 'sm',
+  size = 'md',
   className,
   actionRef,
 }: RowActionsProps) {
