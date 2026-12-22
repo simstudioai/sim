@@ -497,6 +497,8 @@ try {
       await expect(match).toBeVisible()
       await expect(match.getByText('approval', { exact: true })).toBeInViewport({ ratio: 1 })
       await capture('chat-search-sidebar')
+      await input.fill('approv oval')
+      await expect(match.getByRole('mark')).toHaveText(['approv', 'al'])
       await input.press('Enter')
       await expect(match).toBeFocused()
       await match.press('Enter')
