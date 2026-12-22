@@ -11,7 +11,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Label,
   Switch,
   toast,
 } from '@sim/emcn'
@@ -27,7 +26,7 @@ import {
   storedConnectionRequestPolicySchema,
 } from '@/lib/credential-groups/connection-request-policy'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useOrganizationConnectionRequestPolicy,
@@ -112,8 +111,9 @@ export function OrganizationConnectionRequests({
 
   return (
     <SettingsSection label={SECTION_LABEL}>
-      <SettingsResourceRow
-        title={<Label htmlFor={toggleId}>{TOGGLE_LABEL}</Label>}
+      <SettingsRow
+        label={TOGGLE_LABEL}
+        htmlFor={toggleId}
         description={
           policy
             ? policy.enabled && !inEffect
@@ -121,34 +121,31 @@ export function OrganizationConnectionRequests({
               : summarize(policy)
             : undefined
         }
-        badge={
+        accessory={
           policy?.enabled && !inEffect ? (
             <Badge variant='amber' dot>
               Not in effect
             </Badge>
           ) : undefined
         }
-        trailing={
-          <div className='flex items-center gap-2'>
-            {policy && (
-              <Chip disabled={update.isPending} onClick={() => openEditor(policy.enabled)}>
-                Edit
-              </Chip>
-            )}
-            <Switch
-              id={toggleId}
-              checked={policy?.enabled ?? false}
-              disabled={update.isPending}
-              onCheckedChange={(checked) => {
-                if (!checked) {
-                  if (policy) void save({ ...policy, enabled: false })
-                } else if (policy && canEnable(policy)) void save({ ...policy, enabled: true })
-                else openEditor(true)
-              }}
-            />
-          </div>
-        }
-      />
+      >
+        {policy && (
+          <Chip disabled={update.isPending} onClick={() => openEditor(policy.enabled)}>
+            Edit
+          </Chip>
+        )}
+        <Switch
+          id={toggleId}
+          checked={policy?.enabled ?? false}
+          disabled={update.isPending}
+          onCheckedChange={(checked) => {
+            if (!checked) {
+              if (policy) void save({ ...policy, enabled: false })
+            } else if (policy && canEnable(policy)) void save({ ...policy, enabled: true })
+            else openEditor(true)
+          }}
+        />
+      </SettingsRow>
       {editor && (
         <ConnectionRequestPolicyModal
           state={state.data}

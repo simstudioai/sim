@@ -1,12 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipSwitch, toast } from '@sim/emcn'
+import { ChipConfirmModal, ChipSwitch, Info, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { OrganizationSsoPolicy } from '@/lib/api/contracts/organization'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { SettingRow } from '@/ee/components/setting-row'
 import { useOrganizationSsoPolicy, useUpdateOrganizationSsoPolicy } from '@/ee/sso/hooks/sso-policy'
 
 const OPTIONS = [
@@ -76,9 +76,14 @@ export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
   return (
     <>
       <SettingsSection label='Sign-in requirement'>
-        <SettingRow
+        <SettingsRow
           label='Allowed sign-in methods'
-          labelTooltip='Owners can always sign in with a password.'
+          accessory={
+            <Info side='bottom' align='start'>
+              Owners can always sign in with a password.
+            </Info>
+          }
+          description={describePolicy(data)}
         >
           <ChipSwitch
             value={data.requireSso ? 'sso-only' : 'any'}
@@ -94,8 +99,7 @@ export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
             aria-label='Allowed sign-in methods'
             options={OPTIONS}
           />
-          <p className='text-caption text-[var(--text-muted)]'>{describePolicy(data)}</p>
-        </SettingRow>
+        </SettingsRow>
       </SettingsSection>
 
       <ChipConfirmModal

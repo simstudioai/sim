@@ -14,9 +14,6 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipSwitch,
-  Expandable,
-  ExpandableContent,
-  Label,
   Switch,
   toast,
 } from '@sim/emcn'
@@ -33,6 +30,7 @@ import type {
 } from '@/lib/api/contracts/organization-scim'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { SettingRow } from '@/ee/components/setting-row'
@@ -98,18 +96,21 @@ function ActivityList({ organizationId, active, actions }: ActivityListProps) {
 
   if (isLoading || (entries === undefined && isError)) {
     return (
-      <div className='flex flex-col gap-3'>
-        {isLoading ? null : (
-          <SettingsQueryErrorState
-            error={error}
-            fallback='Failed to load directory activity'
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
-            variant='inline'
-          />
-        )}
-        <div>{actions}</div>
-      </div>
+      <SettingsList
+        title='Recent requests'
+        actions={actions}
+        status={
+          isLoading ? undefined : (
+            <SettingsQueryErrorState
+              error={error}
+              fallback='Failed to load directory activity'
+              isRetrying={isFetching}
+              onRetry={() => void refetch()}
+              variant='inline'
+            />
+          )
+        }
+      />
     )
   }
   return (
@@ -153,7 +154,6 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
   const revokeCredential = useRevokeScimCredential()
   const reconcile = useReconcileScimConnection()
 
-  const [showRules, setShowRules] = useState(false)
   const [issuedSecret, setIssuedSecret] = useState<string | null>(null)
   const [credentialExpiry, setCredentialExpiry] = useState<CredentialExpiry>('never')
   useSettingsUnsavedGuard({
@@ -219,158 +219,120 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
   return (
     <>
       <SettingsSection label='Connection'>
-        <div className='flex flex-col gap-4.5'>
-          <SettingRow
-            label='Base URL'
-            description='Enter this as the tenant or connector URL in your identity provider.'
-            htmlFor='scim-base-url'
-          >
-            <ChipCopyInput
-              id='scim-base-url'
-              value={connection.baseUrl}
-              copyLabel='Copy base URL'
-            />
-          </SettingRow>
-
-          <SettingRow label='Status'>
-            <p className='text-caption text-[var(--text-muted)]'>
-              {connection.userCount} provisioned member{connection.userCount === 1 ? '' : 's'},{' '}
-              {connection.groupCount} group{connection.groupCount === 1 ? '' : 's'}. Last request{' '}
-              {formatRelative(connection.lastRequestAt)}; last reconciled{' '}
-              {formatRelative(connection.reconciledAt)}.
-            </p>
-          </SettingRow>
-        </div>
-      </SettingsSection>
-
-      <SettingsSection label='Tokens'>
-        <div className='flex flex-col gap-2'>
-          <SettingsList
-            title='Access tokens'
-            empty='No tokens yet'
-            actions={
-              <>
-                <ChipDropdown
-                  disabled={issueCredential.isPending}
-                  aria-label='Token expiry'
-                  align='start'
-                  value={credentialExpiry}
-                  onChange={(next) => setCredentialExpiry(next as CredentialExpiry)}
-                  options={[...CREDENTIAL_EXPIRY_OPTIONS]}
-                  matchTriggerWidth={false}
-                />
-                <Chip
-                  onClick={handleIssue}
-                  disabled={issueCredential.isPending || connection.credentials.length >= 2}
-                >
-                  {issueCredential.isPending ? 'Issuing…' : 'Issue token'}
-                </Chip>
-              </>
-            }
-          >
-            {connection.credentials.map((credential) => (
-              <ActivityRow
-                key={credential.id}
-                readOnly
-                density='comfortable'
-                title={`${credential.tokenPrefix}…`}
-                detail={describeCredential(credential)}
-                actions={
-                  <Chip
-                    className={DESTRUCTIVE_HOVER_CLASS}
-                    aria-label={`Revoke token ${credential.tokenPrefix}…`}
-                    onClick={() => setPendingRevokeId(credential.id)}
-                  >
-                    Revoke
-                  </Chip>
-                }
-              />
-            ))}
-          </SettingsList>
-          <p className='text-caption text-[var(--text-muted)]'>
-            Shown once. Keep up to two active tokens for rotation.
-          </p>
-        </div>
-      </SettingsSection>
-
-      <SettingsSection
-        label='Provisioning rules'
-        action={
-          <Chip
-            aria-expanded={showRules}
-            aria-controls='scim-rules'
-            onClick={() => setShowRules(!showRules)}
-          >
-            {showRules ? 'Hide rules' : 'Manage rules'}
-          </Chip>
-        }
-      >
-        <Expandable expanded={showRules}>
-          <ExpandableContent id='scim-rules'>
-            <div className='flex flex-col gap-4.5 pt-4'>
-              {SETTING_TOGGLES.map((toggle) => (
-                <div key={toggle.key} className='flex items-center justify-between gap-4'>
-                  <div className='flex flex-col gap-1'>
-                    <Label htmlFor={`scim-${toggle.key}`}>{toggle.label}</Label>
-                    <p className='text-caption text-[var(--text-muted)]'>{toggle.description}</p>
-                  </div>
-                  <Switch
-                    id={`scim-${toggle.key}`}
-                    checked={connection.settings[toggle.key] ?? false}
-                    onCheckedChange={(checked) =>
-                      void handleChangeSetting({ [toggle.key]: checked })
-                    }
-                    disabled={configure.isPending}
-                  />
-                </div>
-              ))}
-              {!instanceOrganization && (
-                <div className='flex items-center justify-between gap-4'>
-                  <div className='flex flex-col gap-1'>
-                    <Label>Access for new members</Label>
-                    <p className='text-caption text-[var(--text-muted)]'>
-                      Search-only members have Sim Search and use no seat.
-                    </p>
-                  </div>
-                  <ChipSwitch
-                    value={connection.settings.defaultSeatClass ?? 'platform'}
-                    onChange={(defaultSeatClass) => void handleChangeSetting({ defaultSeatClass })}
-                    aria-label='Access for new directory members'
-                    options={SEAT_CLASS_OPTIONS}
-                    disabled={configure.isPending}
-                  />
-                </div>
-              )}
-            </div>
-          </ExpandableContent>
-        </Expandable>
-      </SettingsSection>
-
-      <SettingsSection label='Group mappings'>
         <SettingRow
-          label='Directory groups'
-          description='Map directory groups to workspaces or the organization admin role. Use Grants to give a directory group extra capabilities.'
+          label='Base URL'
+          description='Enter this as the tenant or connector URL in your identity provider.'
+          htmlFor='scim-base-url'
         >
-          <GroupMappings organizationId={organizationId} active={active} />
+          <ChipCopyInput id='scim-base-url' value={connection.baseUrl} copyLabel='Copy base URL' />
+        </SettingRow>
+
+        <SettingRow label='Status'>
+          <p className='text-caption text-[var(--text-muted)]'>
+            {connection.userCount} provisioned member{connection.userCount === 1 ? '' : 's'},{' '}
+            {connection.groupCount} group{connection.groupCount === 1 ? '' : 's'}. Last request{' '}
+            {formatRelative(connection.lastRequestAt)}; last reconciled{' '}
+            {formatRelative(connection.reconciledAt)}.
+          </p>
         </SettingRow>
       </SettingsSection>
 
-      <SettingsSection label='Activity'>
-        <div className='flex flex-col gap-2'>
-          <p className='text-caption text-[var(--text-muted)]'>
-            Requests from your identity provider, including errors.
-          </p>
-          <ActivityList
-            organizationId={organizationId}
-            active={active}
-            actions={
-              <Chip onClick={handleReconcile} disabled={reconcile.isPending}>
-                {reconcile.isPending ? 'Reconciling…' : 'Reconcile now'}
+      <div className='flex flex-col gap-3'>
+        <SettingsList
+          title='Access tokens'
+          empty='No tokens yet'
+          actions={
+            <>
+              <ChipDropdown
+                disabled={issueCredential.isPending}
+                aria-label='Token expiry'
+                align='start'
+                value={credentialExpiry}
+                onChange={(next) => setCredentialExpiry(next as CredentialExpiry)}
+                options={[...CREDENTIAL_EXPIRY_OPTIONS]}
+                matchTriggerWidth={false}
+              />
+              <Chip
+                onClick={handleIssue}
+                disabled={issueCredential.isPending || connection.credentials.length >= 2}
+              >
+                {issueCredential.isPending ? 'Issuing…' : 'Issue token'}
               </Chip>
-            }
-          />
-        </div>
+            </>
+          }
+        >
+          {connection.credentials.map((credential) => (
+            <ActivityRow
+              key={credential.id}
+              readOnly
+              density='comfortable'
+              title={`${credential.tokenPrefix}…`}
+              detail={describeCredential(credential)}
+              actions={
+                <Chip
+                  className={DESTRUCTIVE_HOVER_CLASS}
+                  aria-label={`Revoke token ${credential.tokenPrefix}…`}
+                  onClick={() => setPendingRevokeId(credential.id)}
+                >
+                  Revoke
+                </Chip>
+              }
+            />
+          ))}
+        </SettingsList>
+        <p className='text-caption text-[var(--text-muted)]'>
+          Shown once. Keep up to two active tokens for rotation.
+        </p>
+      </div>
+
+      <SettingsSection label='Provisioning rules'>
+        {SETTING_TOGGLES.map((toggle) => (
+          <SettingsRow
+            key={toggle.key}
+            label={toggle.label}
+            htmlFor={`scim-${toggle.key}`}
+            description={toggle.description}
+          >
+            <Switch
+              id={`scim-${toggle.key}`}
+              checked={connection.settings[toggle.key] ?? false}
+              onCheckedChange={(checked) => void handleChangeSetting({ [toggle.key]: checked })}
+              disabled={configure.isPending}
+            />
+          </SettingsRow>
+        ))}
+        {!instanceOrganization && (
+          <SettingsRow
+            label='Access for new members'
+            description='Search-only members have Sim Search and use no seat.'
+          >
+            <ChipSwitch
+              value={connection.settings.defaultSeatClass ?? 'platform'}
+              onChange={(defaultSeatClass) => void handleChangeSetting({ defaultSeatClass })}
+              aria-label='Access for new directory members'
+              options={SEAT_CLASS_OPTIONS}
+              disabled={configure.isPending}
+            />
+          </SettingsRow>
+        )}
       </SettingsSection>
+
+      <GroupMappings organizationId={organizationId} active={active} />
+
+      <div className='flex flex-col gap-3'>
+        <ActivityList
+          organizationId={organizationId}
+          active={active}
+          actions={
+            <Chip onClick={handleReconcile} disabled={reconcile.isPending}>
+              {reconcile.isPending ? 'Reconciling…' : 'Reconcile now'}
+            </Chip>
+          }
+        />
+        <p className='text-caption text-[var(--text-muted)]'>
+          Requests from your identity provider, including errors.
+        </p>
+      </div>
 
       <ChipModal
         open={active && issuedSecret !== null}
@@ -457,38 +419,33 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
   }
 
   return (
-    <div className='flex flex-col gap-8'>
+    <div className='flex flex-col gap-6'>
       <SettingsSection label='Directory provisioning'>
-        <div className='flex flex-col gap-4.5'>
-          <div className='flex items-center justify-between gap-4'>
-            <div className='flex flex-col gap-1'>
-              <Label htmlFor='scim-enabled'>Enable directory provisioning</Label>
-              <p className='text-caption text-[var(--text-muted)]'>
-                Create, update, and deactivate members from your identity provider with SCIM 2.0.
-              </p>
-            </div>
-            <Switch
-              id='scim-enabled'
-              checked={enabled}
-              onCheckedChange={(checked) => {
-                void updateEnabled(checked)
-              }}
-              disabled={isLoading || configure.isPending || navigationBlocked}
-            />
+        <SettingsRow
+          label='Enable directory provisioning'
+          htmlFor='scim-enabled'
+          description='Create, update, and deactivate members from your identity provider with SCIM 2.0.'
+        >
+          <Switch
+            id='scim-enabled'
+            checked={enabled}
+            onCheckedChange={(checked) => {
+              void updateEnabled(checked)
+            }}
+            disabled={isLoading || configure.isPending || navigationBlocked}
+          />
+        </SettingsRow>
+        {!enabled && (
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <p className='text-small text-[var(--text-muted)]'>
+              Verify an email domain, then enable provisioning to connect your directory.
+            </p>
+            <Chip onClick={onOpenDomains}>Manage domains</Chip>
           </div>
-
-          {!enabled && (
-            <div className='flex flex-wrap items-center justify-between gap-2'>
-              <p className='text-caption text-[var(--text-muted)]'>
-                Verify an email domain, then enable provisioning to connect your directory.
-              </p>
-              <Chip onClick={onOpenDomains}>Manage domains</Chip>
-            </div>
-          )}
-        </div>
+        )}
       </SettingsSection>
       {connection && (
-        <div hidden={!enabled} className='flex flex-col gap-8'>
+        <div hidden={!enabled} className='flex flex-col gap-6'>
           <ConnectionDetails
             organizationId={organizationId}
             connection={connection}

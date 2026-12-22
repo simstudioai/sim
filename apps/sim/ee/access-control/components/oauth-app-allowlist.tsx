@@ -87,7 +87,7 @@ export function OAuthAppAllowlist({
 
   return (
     <div className='flex flex-col gap-2'>
-      <div className='w-[240px]'>
+      <div className='w-45'>
         <ChipDropdown
           value={value === null ? 'any' : 'listed'}
           onChange={(mode) => {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipInput, Label, toast } from '@sim/emcn'
+import { ChipConfirmModal, ChipInput, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
@@ -15,6 +15,7 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
@@ -38,19 +39,16 @@ interface HourFieldProps {
 
 function HourField({ id, title, hint, value, onChange }: HourFieldProps) {
   return (
-    <div className='flex flex-col gap-2'>
-      <Label htmlFor={id} className='font-normal text-[var(--text-muted)]'>
-        {title}
-      </Label>
+    <SettingsRow label={title} htmlFor={id} description={hint}>
       <ChipInput
         id={id}
         inputMode='numeric'
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder='No limit'
+        className='w-45'
       />
-      <p className='text-caption text-[var(--text-muted)]'>{hint}</p>
-    </div>
+    </SettingsRow>
   )
 }
 
@@ -176,22 +174,20 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
     <>
       <SettingsPanel actions={actions}>
         <SettingsSection label='Session policies'>
-          <div className='flex flex-col gap-8'>
-            <HourField
-              id='max-session-hours'
-              title='Max session lifetime (hours)'
-              hint='Leave empty to sign members out after 30 days without activity.'
-              value={maxSessionHours}
-              onChange={setMaxSessionHours}
-            />
-            <HourField
-              id='idle-timeout-hours'
-              title='Idle timeout (hours)'
-              hint={`Minimum ${MIN_IDLE_TIMEOUT_HOURS} hours.`}
-              value={idleTimeoutHours}
-              onChange={setIdleTimeoutHours}
-            />
-          </div>
+          <HourField
+            id='max-session-hours'
+            title='Max session lifetime (hours)'
+            hint='Leave empty to sign members out after 30 days without activity.'
+            value={maxSessionHours}
+            onChange={setMaxSessionHours}
+          />
+          <HourField
+            id='idle-timeout-hours'
+            title='Idle timeout (hours)'
+            hint={`Minimum ${MIN_IDLE_TIMEOUT_HOURS} hours.`}
+            value={idleTimeoutHours}
+            onChange={setIdleTimeoutHours}
+          />
         </SettingsSection>
       </SettingsPanel>
       <ChipConfirmModal

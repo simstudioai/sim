@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Badge, ChipConfirmModal, Label, Switch, toast } from '@sim/emcn'
+import { Badge, ChipConfirmModal, Switch, toast } from '@sim/emcn'
 import { ArrowLeft, Database } from '@sim/emcn/icons'
 import { toError } from '@sim/utils/errors'
 import type { DataDrain, DataDrainRun } from '@/lib/api/contracts/data-drains'
@@ -9,6 +9,7 @@ import { formatFileSize } from '@/lib/uploads/utils/file'
 import { CredentialDetailHeading } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { ResourceTile } from '@/app/workspace/[workspaceId]/components/resource-tile'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -61,8 +62,8 @@ interface DetailRowProps {
 
 function DetailRow({ label, children }: DetailRowProps) {
   return (
-    <div className='flex items-center justify-between gap-3'>
-      <span className='shrink-0 text-caption text-[var(--text-muted)]'>{label}</span>
+    <div className='flex items-center justify-between gap-6'>
+      <span className='shrink-0 text-sm text-[var(--text-primary)]'>{label}</span>
       <span className='min-w-0 text-right text-sm break-words text-[var(--text-body)]'>
         {children}
       </span>
@@ -164,7 +165,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
         title={drain.name}
         actions={actions}
       >
-        <div className='flex flex-col gap-8'>
+        <div className='flex flex-col gap-6'>
           <CredentialDetailHeading
             leading={<ResourceTile icon={Database} />}
             title={drain.name}
@@ -172,53 +173,44 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
           />
 
           <SettingsSection label='Status'>
-            <div className='flex items-center justify-between'>
-              <Label htmlFor='data-drain-enabled'>Enabled</Label>
+            <SettingsRow label='Enabled' htmlFor='data-drain-enabled'>
               <Switch
                 id='data-drain-enabled'
                 checked={drain.enabled}
                 onCheckedChange={handleToggleEnabled}
                 disabled={updateDrain.isPending}
               />
-            </div>
+            </SettingsRow>
           </SettingsSection>
 
           <SettingsSection label='Schedule'>
-            <div className='flex flex-col gap-3'>
-              <DetailRow label='Source'>{SOURCE_LABELS[drain.source]}</DetailRow>
-              <DetailRow label='Cadence'>{CADENCE_LABELS[drain.scheduleCadence]}</DetailRow>
-              <DetailRow label='Last run'>
-                <span suppressHydrationWarning>
-                  {drain.lastRunAt ? new Date(drain.lastRunAt).toLocaleString() : 'Never'}
-                </span>
-              </DetailRow>
-              <DetailRow label='Last success'>
-                <span suppressHydrationWarning>
-                  {drain.lastSuccessAt ? new Date(drain.lastSuccessAt).toLocaleString() : 'Never'}
-                </span>
-              </DetailRow>
-            </div>
+            <DetailRow label='Source'>{SOURCE_LABELS[drain.source]}</DetailRow>
+            <DetailRow label='Cadence'>{CADENCE_LABELS[drain.scheduleCadence]}</DetailRow>
+            <DetailRow label='Last run'>
+              <span suppressHydrationWarning>
+                {drain.lastRunAt ? new Date(drain.lastRunAt).toLocaleString() : 'Never'}
+              </span>
+            </DetailRow>
+            <DetailRow label='Last success'>
+              <span suppressHydrationWarning>
+                {drain.lastSuccessAt ? new Date(drain.lastSuccessAt).toLocaleString() : 'Never'}
+              </span>
+            </DetailRow>
           </SettingsSection>
 
           <SettingsSection label='Destination'>
-            <div className='flex flex-col gap-3'>
-              <DetailRow label='Type'>{DESTINATION_LABELS[drain.destinationType]}</DetailRow>
-              {Object.entries(drain.destinationConfig).map(([key, value]) => (
-                <DetailRow key={key} label={humanizeConfigKey(key)}>
-                  {formatConfigValue(value)}
-                </DetailRow>
-              ))}
-            </div>
+            <DetailRow label='Type'>{DESTINATION_LABELS[drain.destinationType]}</DetailRow>
+            {Object.entries(drain.destinationConfig).map(([key, value]) => (
+              <DetailRow key={key} label={humanizeConfigKey(key)}>
+                {formatConfigValue(value)}
+              </DetailRow>
+            ))}
           </SettingsSection>
 
           {!runsLoading && (
             <SettingsSection label='Recent runs'>
               {runs && runs.length > 0 ? (
-                <div className='flex flex-col gap-2'>
-                  {runs.map((run) => (
-                    <RunRow key={run.id} run={run} />
-                  ))}
-                </div>
+                runs.map((run) => <RunRow key={run.id} run={run} />)
               ) : (
                 <SettingsEmptyState variant='inline'>No runs yet</SettingsEmptyState>
               )}
@@ -247,7 +239,7 @@ const RUN_STATUS_VARIANT = {
 
 function RunRow({ run }: { run: DataDrainRun }) {
   return (
-    <div className='flex items-start justify-between gap-4 rounded-lg border border-[var(--border-1)] px-3 py-2 text-caption'>
+    <div className='flex items-start justify-between gap-6 text-caption'>
       <div className='flex min-w-0 flex-col gap-0.5'>
         <div className='flex items-center gap-2'>
           <Badge variant={RUN_STATUS_VARIANT[run.status]} dot>

@@ -17,6 +17,7 @@ import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsa
 import type { OrganizationDomain } from '@/lib/api/contracts/organization'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { SettingRow } from '@/ee/components/setting-row'
 import {
   useAddOrganizationDomain,
@@ -25,7 +26,6 @@ import {
   useVerifyOrganizationDomain,
 } from '@/ee/sso/hooks/domains'
 
-/** Ties the "Add a domain" label to its input, so clicking the label focuses it. */
 const ADD_DOMAIN_FIELD_ID = 'sso-add-domain'
 
 interface VerifiedDomainsSectionProps {
@@ -40,8 +40,7 @@ interface DnsRecordProps {
 /** The TXT record a pending domain's owner adds before Verify can pass. */
 function DnsRecord({ domain }: DnsRecordProps) {
   return (
-    <div className='flex flex-col gap-3'>
-      <p className='text-sm text-[var(--text-primary)]'>{`DNS record for ${domain.domain}`}</p>
+    <SettingsSection label={`DNS record for ${domain.domain}`}>
       <SettingRow
         label='Host / name'
         description='Some DNS providers append your zone automatically. If yours does, enter this host with the trailing zone removed.'
@@ -61,7 +60,7 @@ function DnsRecord({ domain }: DnsRecordProps) {
           copyLabel='Copy value'
         />
       </SettingRow>
-    </div>
+    </SettingsSection>
   )
 }
 
@@ -138,7 +137,7 @@ export function VerifiedDomainsSection({
 
   return (
     <>
-      <div className='flex flex-col gap-4.5'>
+      <div className='flex flex-col gap-6'>
         {isLoading ? null : data === undefined && isError ? (
           <SettingsQueryErrorState
             error={error}
@@ -201,30 +200,32 @@ export function VerifiedDomainsSection({
           </>
         )}
 
-        <SettingRow
-          label='Add a domain'
-          description='Verify ownership with a DNS record before using a domain for SSO or provisioning.'
-          htmlFor={ADD_DOMAIN_FIELD_ID}
-        >
-          <form
-            className='flex items-center gap-2'
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (canAddDomain) void handleAdd()
-            }}
-          >
-            <ChipInput
-              id={ADD_DOMAIN_FIELD_ID}
-              value={newDomain}
-              onChange={(event) => setNewDomain(event.target.value)}
-              placeholder='acme.com'
-              className='min-w-0 flex-1'
-            />
-            <Chip type='submit' variant='primary' disabled={!canAddDomain}>
-              {addDomain.isPending ? 'Adding…' : 'Add domain'}
-            </Chip>
-          </form>
-        </SettingRow>
+        <SettingsSection label='Add a domain'>
+          <div className='flex flex-col gap-2'>
+            <form
+              className='flex items-center gap-2'
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (canAddDomain) void handleAdd()
+              }}
+            >
+              <ChipInput
+                id={ADD_DOMAIN_FIELD_ID}
+                aria-label='Add a domain'
+                value={newDomain}
+                onChange={(event) => setNewDomain(event.target.value)}
+                placeholder='acme.com'
+                className='min-w-0 flex-1'
+              />
+              <Chip type='submit' variant='primary' disabled={!canAddDomain}>
+                {addDomain.isPending ? 'Adding…' : 'Add domain'}
+              </Chip>
+            </form>
+            <p className='text-small text-[var(--text-muted)]'>
+              Verify ownership with a DNS record before using a domain for SSO or provisioning.
+            </p>
+          </div>
+        </SettingsSection>
       </div>
 
       <ChipConfirmModal

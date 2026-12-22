@@ -29,18 +29,22 @@ export function SettingRow({
 }: SettingRowProps) {
   return (
     <div className='flex flex-col gap-2'>
-      <div className='flex items-center gap-1.5'>
-        <Label htmlFor={htmlFor}>
-          {label}
-          {optional ? <span className='ml-1 text-[var(--text-muted)]'>(optional)</span> : null}
-        </Label>
-        {labelTooltip && (
-          <Info side='bottom' align='start'>
-            {labelTooltip}
-          </Info>
+      <div className='flex flex-col gap-1'>
+        <div className='flex items-center gap-1.5'>
+          <Label htmlFor={htmlFor}>
+            {label}
+            {optional ? <span className='ml-1 text-[var(--text-muted)]'>(optional)</span> : null}
+          </Label>
+          {labelTooltip && (
+            <Info side='bottom' align='start'>
+              {labelTooltip}
+            </Info>
+          )}
+        </div>
+        {description && (
+          <p className='text-small leading-[18px] text-[var(--text-muted)]'>{description}</p>
         )}
       </div>
-      {description && <p className='text-caption text-[var(--text-muted)]'>{description}</p>}
       {children}
       {error ? (
         <p role='alert' className='text-caption text-[var(--text-error)]'>

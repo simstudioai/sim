@@ -36,6 +36,7 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
@@ -487,31 +488,29 @@ function GrantForm({
         ]}
       >
         <SettingsSection label='Details'>
-          <div className='flex flex-col gap-4'>
-            <SettingRow
-              label='Name'
-              error={draft.name !== '' && !name ? 'Name is required.' : undefined}
-            >
-              <ChipInput
-                value={draft.name}
-                onChange={(event) => update({ name: event.target.value })}
-                placeholder='e.g., Finance analysts'
-                maxLength={ACCESS_GRANT_NAME_MAX_LENGTH}
-              />
-            </SettingRow>
-            <SettingRow label='Reason'>
-              <ChipTextarea
-                value={draft.reason}
-                onChange={(event) => update({ reason: event.target.value })}
-                placeholder='e.g., Quarter-end reporting needs the Snowflake block'
-                maxLength={1000}
-                rows={2}
-              />
-            </SettingRow>
-            <SettingRow label='Ends' optional>
-              <EndDateField value={draft.endsAt} onChange={(endsAt) => update({ endsAt })} />
-            </SettingRow>
-          </div>
+          <SettingRow
+            label='Name'
+            error={draft.name !== '' && !name ? 'Name is required.' : undefined}
+          >
+            <ChipInput
+              value={draft.name}
+              onChange={(event) => update({ name: event.target.value })}
+              placeholder='e.g., Finance analysts'
+              maxLength={ACCESS_GRANT_NAME_MAX_LENGTH}
+            />
+          </SettingRow>
+          <SettingRow label='Reason'>
+            <ChipTextarea
+              value={draft.reason}
+              onChange={(event) => update({ reason: event.target.value })}
+              placeholder='e.g., Quarter-end reporting needs the Snowflake block'
+              maxLength={1000}
+              rows={2}
+            />
+          </SettingRow>
+          <SettingRow label='Ends' optional>
+            <EndDateField value={draft.endsAt} onChange={(endsAt) => update({ endsAt })} />
+          </SettingRow>
         </SettingsSection>
 
         <div className='flex flex-col gap-2'>
@@ -630,8 +629,7 @@ function GrantForm({
             {!grant?.personalUserId &&
               (directory.isSuccess || savedDirectoryGroup) &&
               directoryGroups.length > 0 && (
-                <div className='flex items-center justify-between gap-3'>
-                  <span className='text-sm text-[var(--text-body)]'>Directory group</span>
+                <SettingsRow label='Directory group'>
                   <ChipDropdown
                     aria-label='Directory group'
                     value={draft.directoryGroupId ?? ''}
@@ -645,7 +643,7 @@ function GrantForm({
                     ]}
                     matchTriggerWidth={false}
                   />
-                </div>
+                </SettingsRow>
               )}
             {grant && (grant.memberCount > 0 || peopleSearch) && (
               <ChipInput

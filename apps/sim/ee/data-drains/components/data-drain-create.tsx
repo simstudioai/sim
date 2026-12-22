@@ -113,71 +113,65 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
         actions={actions}
       >
         <fieldset disabled={createDrain.isPending} className='min-w-0'>
-          <div className='flex flex-col gap-8'>
+          <div className='flex flex-col gap-6'>
             <CredentialDetailHeading leading={<ResourceTile icon={Database} />} title='New drain' />
 
             <SettingsSection label='Drain'>
-              <div className='flex flex-col gap-4'>
-                <SettingRow label='Name' htmlFor='data-drain-name'>
-                  <ChipInput
-                    id='data-drain-name'
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder='Workflow logs export'
-                  />
-                </SettingRow>
-                <SettingRow label='Source'>
-                  <ChipDropdown
-                    disabled={createDrain.isPending}
-                    aria-label='Source'
-                    value={source}
-                    onChange={(v) => setSource(v as (typeof SOURCE_TYPES)[number])}
-                    options={SOURCE_OPTIONS}
-                    align='start'
-                    matchTriggerWidth={false}
-                  />
-                </SettingRow>
-                <SettingRow label='Cadence'>
-                  <ChipDropdown
-                    disabled={createDrain.isPending}
-                    aria-label='Cadence'
-                    value={cadence}
-                    onChange={(v) => setCadence(v as (typeof CADENCE_TYPES)[number])}
-                    options={CADENCE_OPTIONS}
-                    align='start'
-                    matchTriggerWidth={false}
-                  />
-                </SettingRow>
-              </div>
+              <SettingRow label='Name' htmlFor='data-drain-name'>
+                <ChipInput
+                  id='data-drain-name'
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder='Workflow logs export'
+                />
+              </SettingRow>
+              <SettingRow label='Source'>
+                <ChipDropdown
+                  disabled={createDrain.isPending}
+                  aria-label='Source'
+                  value={source}
+                  onChange={(v) => setSource(v as (typeof SOURCE_TYPES)[number])}
+                  options={SOURCE_OPTIONS}
+                  align='start'
+                  matchTriggerWidth={false}
+                />
+              </SettingRow>
+              <SettingRow label='Cadence'>
+                <ChipDropdown
+                  disabled={createDrain.isPending}
+                  aria-label='Cadence'
+                  value={cadence}
+                  onChange={(v) => setCadence(v as (typeof CADENCE_TYPES)[number])}
+                  options={CADENCE_OPTIONS}
+                  align='start'
+                  matchTriggerWidth={false}
+                />
+              </SettingRow>
             </SettingsSection>
 
             <SettingsSection label='Destination'>
-              <div className='flex flex-col gap-4'>
-                <SettingRow label='Type'>
-                  <ChipDropdown
-                    disabled={createDrain.isPending}
-                    aria-label='Destination type'
-                    value={destinationType}
-                    onChange={(v) =>
-                      handleDestinationChange(v as (typeof DESTINATION_TYPES)[number])
-                    }
-                    options={DESTINATION_OPTIONS}
-                    align='start'
-                    matchTriggerWidth={false}
-                  />
-                </SettingRow>
-                <spec.FormFields
-                  state={destState}
-                  setState={(state) => {
-                    if (!createDrain.isPending) setDestState(state)
-                  }}
+              <SettingRow label='Type'>
+                <ChipDropdown
+                  disabled={createDrain.isPending}
+                  aria-label='Destination type'
+                  value={destinationType}
+                  onChange={(v) => handleDestinationChange(v as (typeof DESTINATION_TYPES)[number])}
+                  options={DESTINATION_OPTIONS}
+                  align='start'
+                  matchTriggerWidth={false}
                 />
-                {submitError && (
-                  <p role='alert' className='text-caption text-[var(--text-error)]'>
-                    {submitError}
-                  </p>
-                )}
-              </div>
+              </SettingRow>
+              <spec.FormFields
+                state={destState}
+                setState={(state) => {
+                  if (!createDrain.isPending) setDestState(state)
+                }}
+              />
+              {submitError && (
+                <p role='alert' className='text-caption text-[var(--text-error)]'>
+                  {submitError}
+                </p>
+              )}
             </SettingsSection>
           </div>
         </fieldset>

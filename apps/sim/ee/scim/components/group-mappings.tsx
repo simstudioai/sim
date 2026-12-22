@@ -15,7 +15,7 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
 import {
   type MappingTargetKind,
@@ -88,45 +88,43 @@ function AddMapping({ organizationId, groupId }: AddMappingProps) {
   }
 
   return (
-    <div className='flex flex-col gap-2'>
-      <div className='flex flex-wrap items-center gap-2'>
-        <ChipDropdown
-          disabled={upsertMapping.isPending}
-          aria-label='Mapping target type'
-          align='start'
-          value={targetKind}
-          onChange={(next) => {
-            discardMapping()
-            setTargetKind(next as MappingTargetKind)
-          }}
-          options={[...TARGET_KIND_OPTIONS]}
-          matchTriggerWidth={false}
-        />
-        {targetKind === 'workspace' && (
-          <>
-            <WorkspacePicker
-              disabled={upsertMapping.isPending}
-              aria-label='Workspace'
-              organizationId={organizationId}
-              placeholder='Choose a workspace'
-              selected={workspace}
-              onChange={setWorkspace}
-            />
-            <ChipDropdown
-              disabled={upsertMapping.isPending}
-              aria-label='Workspace permission'
-              align='start'
-              value={permission}
-              onChange={(next) => setPermission(next as WorkspacePermission)}
-              options={[...PERMISSION_OPTIONS]}
-              matchTriggerWidth={false}
-            />
-          </>
-        )}
-        <Chip onClick={handleAdd} disabled={!body || upsertMapping.isPending}>
-          {upsertMapping.isPending ? 'Adding…' : 'Add mapping'}
-        </Chip>
-      </div>
+    <div className='flex flex-wrap items-center gap-2'>
+      <ChipDropdown
+        disabled={upsertMapping.isPending}
+        aria-label='Mapping target type'
+        align='start'
+        value={targetKind}
+        onChange={(next) => {
+          discardMapping()
+          setTargetKind(next as MappingTargetKind)
+        }}
+        options={[...TARGET_KIND_OPTIONS]}
+        matchTriggerWidth={false}
+      />
+      {targetKind === 'workspace' && (
+        <>
+          <WorkspacePicker
+            disabled={upsertMapping.isPending}
+            aria-label='Workspace'
+            organizationId={organizationId}
+            placeholder='Choose a workspace'
+            selected={workspace}
+            onChange={setWorkspace}
+          />
+          <ChipDropdown
+            disabled={upsertMapping.isPending}
+            aria-label='Workspace permission'
+            align='start'
+            value={permission}
+            onChange={(next) => setPermission(next as WorkspacePermission)}
+            options={[...PERMISSION_OPTIONS]}
+            matchTriggerWidth={false}
+          />
+        </>
+      )}
+      <Chip onClick={handleAdd} disabled={!body || upsertMapping.isPending}>
+        {upsertMapping.isPending ? 'Adding…' : 'Add mapping'}
+      </Chip>
     </div>
   )
 }
@@ -162,59 +160,59 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
     }
   }
 
-  if (isLoading) {
-    return null
-  }
-  if (groups === undefined && isError) {
-    return (
-      <SettingsQueryErrorState
-        error={error}
-        fallback='Failed to load directory groups'
-        isRetrying={isFetching}
-        onRetry={() => void refetch()}
-        variant='inline'
-      />
-    )
-  }
-  if (!groups || groups.length === 0) {
-    return (
-      <SettingsEmptyState variant='inline'>
-        No groups yet. Groups appear here once your identity provider pushes them.
-      </SettingsEmptyState>
-    )
-  }
+  const body = isLoading ? null : groups === undefined && isError ? (
+    <SettingsQueryErrorState
+      error={error}
+      fallback='Failed to load directory groups'
+      isRetrying={isFetching}
+      onRetry={() => void refetch()}
+      variant='inline'
+    />
+  ) : !groups || groups.length === 0 ? (
+    <SettingsEmptyState variant='inline'>
+      No groups yet. Groups appear here once your identity provider pushes them.
+    </SettingsEmptyState>
+  ) : (
+    groups.map((group) => (
+      <div key={group.id} className='flex flex-col gap-2'>
+        <p className='text-sm text-[var(--text-primary)]'>
+          {`${group.displayName} · ${group.memberCount} member${group.memberCount === 1 ? '' : 's'}`}
+        </p>
+        {group.mappings.length === 0 ? (
+          <p className='text-caption text-[var(--text-muted)]'>No mappings yet</p>
+        ) : (
+          <ul className='m-0 -mx-2 flex flex-col gap-0.5 p-0'>
+            {group.mappings.map((mapping) => (
+              <ActivityRow
+                key={mapping.id}
+                readOnly
+                title={describeMapping(mapping)}
+                actions={
+                  <Chip
+                    className={DESTRUCTIVE_HOVER_CLASS}
+                    aria-label={`Remove ${describeMapping(mapping)} mapping`}
+                    disabled={deleteMapping.isPending}
+                    onClick={() => setPendingRemoveId(mapping.id)}
+                  >
+                    Remove
+                  </Chip>
+                }
+              />
+            ))}
+          </ul>
+        )}
+        <AddMapping organizationId={organizationId} groupId={group.id} />
+      </div>
+    ))
+  )
 
   return (
-    <>
-      <div className='flex flex-col gap-5'>
-        {groups.map((group) => (
-          <div key={group.id} className='flex flex-col gap-3'>
-            <SettingsList
-              title={`${group.displayName} · ${group.memberCount} member${group.memberCount === 1 ? '' : 's'}`}
-              empty='No mappings yet'
-            >
-              {group.mappings.map((mapping) => (
-                <ActivityRow
-                  key={mapping.id}
-                  readOnly
-                  title={describeMapping(mapping)}
-                  actions={
-                    <Chip
-                      className={DESTRUCTIVE_HOVER_CLASS}
-                      aria-label={`Remove ${describeMapping(mapping)} mapping`}
-                      disabled={deleteMapping.isPending}
-                      onClick={() => setPendingRemoveId(mapping.id)}
-                    >
-                      Remove
-                    </Chip>
-                  }
-                />
-              ))}
-            </SettingsList>
-            <AddMapping organizationId={organizationId} groupId={group.id} />
-          </div>
-        ))}
-      </div>
+    <SettingsSection label='Group mappings'>
+      <p className='text-caption text-[var(--text-muted)]'>
+        Map directory groups to workspaces or the organization admin role. Use Grants to give a
+        directory group extra capabilities.
+      </p>
+      {body}
       <ChipConfirmModal
         open={active && pendingRemove !== undefined}
         onOpenChange={(open) => !open && setPendingRemoveId(null)}
@@ -234,6 +232,6 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
           pendingLabel: 'Removing…',
         }}
       />
-    </>
+    </SettingsSection>
   )
 }

@@ -133,34 +133,32 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
               }
             />
           )}
-          <div className='flex flex-wrap items-center justify-between gap-2'>
-            {(activityPage > 0 || breakdown.data?.hasMore) && (
-              <div className='flex shrink-0 items-center gap-1'>
-                <Chip
-                  disabled={activityPage === 0 || breakdown.isLoading}
-                  onClick={() => void setState({ activityPage: activityPage - 1 })}
-                >
-                  Previous
-                </Chip>
-                <span
-                  className='text-caption text-[var(--text-muted)] tabular-nums'
-                  aria-live='polite'
-                >
-                  {activityPage + 1}
-                </span>
-                <Chip
-                  disabled={
-                    !breakdown.data?.hasMore ||
-                    breakdown.isLoading ||
-                    activityPage >= ACTIVITY_MAX_PAGE
-                  }
-                  onClick={() => void setState({ activityPage: activityPage + 1 })}
-                >
-                  Next
-                </Chip>
-              </div>
-            )}
-          </div>
+          {(activityPage > 0 || breakdown.data?.hasMore) && (
+            <div className='flex items-center gap-1'>
+              <Chip
+                disabled={activityPage === 0 || breakdown.isLoading}
+                onClick={() => void setState({ activityPage: activityPage - 1 })}
+              >
+                Previous
+              </Chip>
+              <span
+                className='text-caption text-[var(--text-muted)] tabular-nums'
+                aria-live='polite'
+              >
+                {activityPage + 1}
+              </span>
+              <Chip
+                disabled={
+                  !breakdown.data?.hasMore ||
+                  breakdown.isLoading ||
+                  activityPage >= ACTIVITY_MAX_PAGE
+                }
+                onClick={() => void setState({ activityPage: activityPage + 1 })}
+              >
+                Next
+              </Chip>
+            </div>
+          )}
         </div>
       </SettingsSection>
     </>

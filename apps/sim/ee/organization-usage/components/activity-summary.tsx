@@ -118,7 +118,7 @@ export function ActivitySummary({ summary, loading, error, onRetry }: ActivitySu
 
   return (
     <div className={cn('flex flex-col gap-5', USAGE_PALETTE_CLASS)}>
-      <div className='grid grid-cols-[repeat(auto-fit,minmax(min(120px,100%),1fr))] gap-4'>
+      <div className='grid grid-cols-[repeat(auto-fit,minmax(min(100px,100%),1fr))] gap-4'>
         {metrics.map((metric) => (
           <DashboardMetric
             key={metric.label}

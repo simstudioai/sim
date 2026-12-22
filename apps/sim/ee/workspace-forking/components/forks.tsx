@@ -311,7 +311,7 @@ export function Forks() {
               onRetry={() => void lineage.refetch()}
             />
           ) : lineage.isLoading ? null : (
-            <div className='flex flex-col gap-8'>
+            <>
               {parentVisible && parent !== null && (
                 <SettingsList title='Parent' empty='No parent workspace'>
                   {forkListRow(parent.id, parent.name, [
@@ -338,43 +338,40 @@ export function Forks() {
                   ])}
                 </SettingsList>
               )}
-              {searchTerm.trim() && filteredForks.length === 0 ? (
-                <SettingsEmptyState variant='inline'>
-                  No forks found matching "{searchTerm}"
-                </SettingsEmptyState>
-              ) : (
-                <SettingsList title='Forks' empty='No forks yet'>
-                  {filteredForks.map((fork) =>
-                    forkListRow(fork.id, fork.name, [
-                      {
-                        text: 'Disconnect',
-                        variant: 'destructive',
-                        onSelect: () => setConfirmUnlink({ id: fork.id, name: fork.name }),
-                      },
-                      {
-                        text: 'Open workspace',
-                        onSelect: () => openForkWorkspace(fork.id),
-                        disabled: !fork.viewerAccessible,
-                        tooltip: fork.viewerAccessible ? undefined : NO_ACCESS_TOOLTIP,
-                      },
-                    ])
-                  )}
-                </SettingsList>
-              )}
+              <SettingsList
+                title='Forks'
+                empty={
+                  searchTerm.trim() ? `No forks found matching "${searchTerm}"` : 'No forks yet'
+                }
+              >
+                {filteredForks.map((fork) =>
+                  forkListRow(fork.id, fork.name, [
+                    {
+                      text: 'Disconnect',
+                      variant: 'destructive',
+                      onSelect: () => setConfirmUnlink({ id: fork.id, name: fork.name }),
+                    },
+                    {
+                      text: 'Open workspace',
+                      onSelect: () => openForkWorkspace(fork.id),
+                      disabled: !fork.viewerAccessible,
+                      tooltip: fork.viewerAccessible ? undefined : NO_ACCESS_TOOLTIP,
+                    },
+                  ])
+                )}
+              </SettingsList>
               <SettingsSection label='Synced workflows'>
-                <div className='flex flex-col gap-4'>
-                  {/* Only this workspace's own value: a placeholder from the previous workspace
-                      would show, and on click write, another lineage's policy. */}
-                  {lineage.data && !lineage.isPlaceholderData ? (
-                    <ForkSyncDefaultToggle
-                      workspaceId={workspaceId}
-                      excludeNewWorkflows={lineage.data.forkSyncNewWorkflowsExcluded}
-                    />
-                  ) : null}
-                  <ForkSyncedWorkflows workspaceId={workspaceId} />
-                </div>
+                {/* Only this workspace's own value: a placeholder from the previous workspace
+                    would show, and on click write, another lineage's policy. */}
+                {lineage.data && !lineage.isPlaceholderData ? (
+                  <ForkSyncDefaultToggle
+                    workspaceId={workspaceId}
+                    excludeNewWorkflows={lineage.data.forkSyncNewWorkflowsExcluded}
+                  />
+                ) : null}
+                <ForkSyncedWorkflows workspaceId={workspaceId} />
               </SettingsSection>
-            </div>
+            </>
           )}
         </SettingsPanel>
       )}

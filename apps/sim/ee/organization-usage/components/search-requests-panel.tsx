@@ -81,43 +81,45 @@ export function SearchRequestsPanel({ organizationId }: SearchRequestsPanelProps
             No Search requests in this period.
           </SettingsEmptyState>
         ) : (
-          <Table variant='list'>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope='col'>
-                  {GROUPINGS.find(({ value }) => value === searchGroup)?.label}
-                </TableHead>
-                <TableHead scope='col' className='text-right'>
-                  Requests
-                </TableHead>
-                <TableHead scope='col' className='text-right'>
-                  Succeeded
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.rows.map((row) => (
-                <TableRow key={row.id ?? 'unidentified'}>
-                  <TableCell className='max-w-[260px]'>
-                    <OverflowText
-                      label={
-                        searchGroup === 'member'
-                          ? row.label
-                          : (VALUE_LABELS[row.label] ?? row.label)
-                      }
-                      className='text-sm'
-                    />
-                  </TableCell>
-                  <TableCell className='text-right tabular-nums'>
-                    {row.requests.toLocaleString('en-US')}
-                  </TableCell>
-                  <TableCell className='text-right tabular-nums'>
-                    {row.succeeded.toLocaleString('en-US')}
-                  </TableCell>
+          <div className='-mx-2'>
+            <Table variant='list'>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope='col'>
+                    {GROUPINGS.find(({ value }) => value === searchGroup)?.label}
+                  </TableHead>
+                  <TableHead scope='col' className='text-right'>
+                    Requests
+                  </TableHead>
+                  <TableHead scope='col' className='text-right'>
+                    Succeeded
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {data.rows.map((row) => (
+                  <TableRow key={row.id ?? 'unidentified'}>
+                    <TableCell className='max-w-[260px]'>
+                      <OverflowText
+                        label={
+                          searchGroup === 'member'
+                            ? row.label
+                            : (VALUE_LABELS[row.label] ?? row.label)
+                        }
+                        className='text-sm'
+                      />
+                    </TableCell>
+                    <TableCell className='text-right tabular-nums'>
+                      {row.requests.toLocaleString('en-US')}
+                    </TableCell>
+                    <TableCell className='text-right tabular-nums'>
+                      {row.succeeded.toLocaleString('en-US')}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
         {data?.truncated && (
           <span className='text-caption text-[var(--text-muted)]'>

@@ -68,7 +68,7 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
         className={cn('overflow-x-auto pb-1', scrollFadeXClass)}
         {...scrollFadeAttributes(edges)}
       >
-        <div className='max-w-[860px] min-w-[660px] p-1'>
+        <div className='min-w-160 p-1'>
           <div
             className='mb-2 ml-8 grid gap-[3px] text-caption text-[var(--text-muted)]'
             style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}

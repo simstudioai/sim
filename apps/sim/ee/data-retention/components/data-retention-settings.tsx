@@ -41,6 +41,7 @@ import {
   type PiiStages,
 } from '@/lib/guardrails/pii-entities'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -395,7 +396,7 @@ function PiiStagePanel({ stageKey, description, value, onChange }: PiiStagePanel
   }
 
   return (
-    <div className='flex flex-col gap-4'>
+    <div className='flex flex-col gap-6'>
       <span className='text-caption text-[var(--text-muted)]'>{description}</span>
 
       <div className='flex flex-col gap-2'>
@@ -517,15 +518,16 @@ function PolicyDetail({
             : []),
         ]}
       >
-        <fieldset disabled={isSaving} className='flex min-w-0 flex-col gap-8'>
+        <fieldset disabled={isSaving} className='flex min-w-0 flex-col gap-6'>
           {!isOrg && (
             <SettingsSection label='Workspaces'>
-              <div className='flex items-center justify-between gap-3'>
-                <span className='min-w-0 text-caption text-[var(--text-muted)]'>
-                  {draft.workspaceIds.length > 0
+              <SettingsRow
+                label={
+                  draft.workspaceIds.length > 0
                     ? `Overrides ${draft.workspaceIds.length} workspace${draft.workspaceIds.length === 1 ? '' : 's'}`
-                    : 'Select the workspaces this override applies to'}
-                </span>
+                    : 'Select the workspaces this override applies to'
+                }
+              >
                 <ChipDropdown
                   multiple
                   showAllOption={false}
@@ -534,107 +536,100 @@ function PolicyDetail({
                   value={draft.workspaceIds}
                   onChange={(workspaceIds) => onChange({ ...draft, workspaceIds })}
                   options={workspaceOptions}
-                  className='shrink-0'
                 />
-              </div>
+              </SettingsRow>
             </SettingsSection>
           )}
 
           <SettingsSection label='Retention'>
-            <div className='flex flex-col gap-3'>
-              <div className='flex items-center justify-between gap-3'>
-                <span className='text-sm text-[var(--text-primary)]'>Log retention</span>
+            <SettingsRow label='Log retention'>
+              <RetentionSelect
+                allowInherit={!isOrg}
+                value={draft.logDays}
+                onChange={(logDays) => onChange({ ...draft, logDays })}
+              />
+            </SettingsRow>
+            <SettingsRow label='Soft deletion cleanup'>
+              <RetentionSelect
+                allowInherit={!isOrg}
+                value={draft.softDeleteDays}
+                onChange={(softDeleteDays) => onChange({ ...draft, softDeleteDays })}
+              />
+            </SettingsRow>
+            <SettingsRow label='Task cleanup'>
+              <RetentionSelect
+                allowInherit={!isOrg}
+                value={draft.taskCleanupDays}
+                onChange={(taskCleanupDays) => onChange({ ...draft, taskCleanupDays })}
+              />
+            </SettingsRow>
+            <SettingsRow
+              label='Unused document review'
+              description={
+                draft.unusedDocumentReviewDays !== 'never' &&
+                draft.unusedDocumentReviewDays !== INHERIT
+                  ? 'Uploads nobody uses are sent for review weekly, then archived after 30 days without an answer.'
+                  : undefined
+              }
+            >
+              <RetentionSelect
+                allowInherit={!isOrg}
+                neverLabel='Off'
+                value={draft.unusedDocumentReviewDays}
+                onChange={(unusedDocumentReviewDays) =>
+                  onChange({ ...draft, unusedDocumentReviewDays })
+                }
+              />
+            </SettingsRow>
+            <SettingsRow
+              label='Disconnected documents'
+              description={
+                draft.detachedSourceDays !== 'never' && draft.detachedSourceDays !== INHERIT
+                  ? 'Kept documents are hidden, then deleted unless restored.'
+                  : undefined
+              }
+            >
+              <RetentionSelect
+                allowInherit={!isOrg}
+                neverLabel='Off'
+                value={draft.detachedSourceDays}
+                onChange={(detachedSourceDays) => onChange({ ...draft, detachedSourceDays })}
+              />
+            </SettingsRow>
+            {draft.transcriptDays !== null && (
+              <SettingsRow
+                label='Meeting transcripts'
+                description={
+                  isShorterRetention(draft.transcriptDays, original.transcriptDays) ? (
+                    <span className='text-[var(--text-error)]'>
+                      Transcripts of older meetings will be permanently deleted.
+                    </span>
+                  ) : undefined
+                }
+              >
                 <RetentionSelect
-                  allowInherit={!isOrg}
-                  value={draft.logDays}
-                  onChange={(logDays) => onChange({ ...draft, logDays })}
+                  value={draft.transcriptDays}
+                  onChange={(transcriptDays) => onChange({ ...draft, transcriptDays })}
                 />
-              </div>
-              <div className='flex items-center justify-between gap-3'>
-                <span className='text-sm text-[var(--text-primary)]'>Soft deletion cleanup</span>
+              </SettingsRow>
+            )}
+            {draft.deletedMeetingDays !== null && (
+              <SettingsRow
+                label='Deleted meetings'
+                description={
+                  isShorterRetention(draft.deletedMeetingDays, original.deletedMeetingDays) ? (
+                    <span className='text-[var(--text-error)]'>
+                      Older deleted meetings will be permanently deleted.
+                    </span>
+                  ) : undefined
+                }
+              >
                 <RetentionSelect
-                  allowInherit={!isOrg}
-                  value={draft.softDeleteDays}
-                  onChange={(softDeleteDays) => onChange({ ...draft, softDeleteDays })}
+                  value={draft.deletedMeetingDays}
+                  onChange={(deletedMeetingDays) => onChange({ ...draft, deletedMeetingDays })}
                 />
-              </div>
-              <div className='flex items-center justify-between gap-3'>
-                <span className='text-sm text-[var(--text-primary)]'>Task cleanup</span>
-                <RetentionSelect
-                  allowInherit={!isOrg}
-                  value={draft.taskCleanupDays}
-                  onChange={(taskCleanupDays) => onChange({ ...draft, taskCleanupDays })}
-                />
-              </div>
-              <div className='flex items-center justify-between gap-3'>
-                <div className='flex flex-col gap-0.5'>
-                  <span className='text-sm text-[var(--text-primary)]'>Unused document review</span>
-                  {draft.unusedDocumentReviewDays !== 'never' &&
-                    draft.unusedDocumentReviewDays !== INHERIT && (
-                      <p className='text-caption text-[var(--text-muted)]'>
-                        Uploads nobody uses are sent for review weekly, then archived after 30 days
-                        without an answer.
-                      </p>
-                    )}
-                </div>
-                <RetentionSelect
-                  allowInherit={!isOrg}
-                  neverLabel='Off'
-                  value={draft.unusedDocumentReviewDays}
-                  onChange={(unusedDocumentReviewDays) =>
-                    onChange({ ...draft, unusedDocumentReviewDays })
-                  }
-                />
-              </div>
-              <div className='flex items-center justify-between gap-3'>
-                <div className='flex flex-col gap-0.5'>
-                  <span className='text-sm text-[var(--text-primary)]'>Disconnected documents</span>
-                  {draft.detachedSourceDays !== 'never' && draft.detachedSourceDays !== INHERIT && (
-                    <p className='text-caption text-[var(--text-muted)]'>
-                      Kept documents are hidden, then deleted unless restored.
-                    </p>
-                  )}
-                </div>
-                <RetentionSelect
-                  allowInherit={!isOrg}
-                  neverLabel='Off'
-                  value={draft.detachedSourceDays}
-                  onChange={(detachedSourceDays) => onChange({ ...draft, detachedSourceDays })}
-                />
-              </div>
-              {draft.transcriptDays !== null && (
-                <div className='flex items-center justify-between gap-3'>
-                  <div className='flex flex-col gap-0.5'>
-                    <span className='text-sm text-[var(--text-primary)]'>Meeting transcripts</span>
-                    {isShorterRetention(draft.transcriptDays, original.transcriptDays) && (
-                      <p className='text-caption text-[var(--text-error)]'>
-                        Transcripts of older meetings will be permanently deleted.
-                      </p>
-                    )}
-                  </div>
-                  <RetentionSelect
-                    value={draft.transcriptDays}
-                    onChange={(transcriptDays) => onChange({ ...draft, transcriptDays })}
-                  />
-                </div>
-              )}
-              {draft.deletedMeetingDays !== null && (
-                <div className='flex items-center justify-between gap-3'>
-                  <div className='flex flex-col gap-0.5'>
-                    <span className='text-sm text-[var(--text-primary)]'>Deleted meetings</span>
-                    {isShorterRetention(draft.deletedMeetingDays, original.deletedMeetingDays) && (
-                      <p className='text-caption text-[var(--text-error)]'>
-                        Older deleted meetings will be permanently deleted.
-                      </p>
-                    )}
-                  </div>
-                  <RetentionSelect
-                    value={draft.deletedMeetingDays}
-                    onChange={(deletedMeetingDays) => onChange({ ...draft, deletedMeetingDays })}
-                  />
-                </div>
-              )}
-            </div>
+              </SettingsRow>
+            )}
           </SettingsSection>
 
           <SettingsSection
@@ -664,53 +659,50 @@ function PolicyDetail({
               ) : undefined
             }
           >
-            <div className='flex flex-col gap-4'>
-              {!isOrg && (
-                <div className='flex items-center justify-between gap-3'>
-                  <span className='text-caption text-[var(--text-muted)]'>
-                    Organization redaction defaults
-                  </span>
-                  <ChipSwitch
-                    value={draft.piiOverride ? 'override' : 'inherit'}
-                    onChange={(mode) => onChange({ ...draft, piiOverride: mode === 'override' })}
-                    aria-label='PII redaction override mode'
-                    options={[
-                      { value: 'inherit', label: 'Inherit' },
-                      { value: 'override', label: 'Override' },
-                    ]}
-                  />
-                </div>
-              )}
-              {!isOrg && draft.piiOverride && (
-                <span className='text-caption text-[var(--text-muted)]'>
-                  Replaces all of the organization’s redaction settings for this workspace.
-                </span>
-              )}
-              {showPiiGrid && (
-                <>
-                  <ChipSwitch
-                    value={activeStage}
-                    onChange={setActiveStage}
-                    aria-label='Redaction stage'
-                    options={PII_STAGE_META.map((stage) => ({
-                      value: stage.key,
-                      label: stage.label,
-                    }))}
-                  />
-                  <PiiStagePanel
-                    stageKey={activeStage}
-                    description={activeStageMeta.description}
-                    value={draft.piiStages[activeStage]}
-                    onChange={(next) =>
-                      onChange({
-                        ...draft,
-                        piiStages: { ...draft.piiStages, [activeStage]: next },
-                      })
-                    }
-                  />
-                </>
-              )}
-            </div>
+            {!isOrg && (
+              <SettingsRow
+                label='Organization redaction defaults'
+                description={
+                  draft.piiOverride
+                    ? 'Replaces all of the organization’s redaction settings for this workspace.'
+                    : undefined
+                }
+              >
+                <ChipSwitch
+                  value={draft.piiOverride ? 'override' : 'inherit'}
+                  onChange={(mode) => onChange({ ...draft, piiOverride: mode === 'override' })}
+                  aria-label='PII redaction override mode'
+                  options={[
+                    { value: 'inherit', label: 'Inherit' },
+                    { value: 'override', label: 'Override' },
+                  ]}
+                />
+              </SettingsRow>
+            )}
+            {showPiiGrid && (
+              <>
+                <ChipSwitch
+                  value={activeStage}
+                  onChange={setActiveStage}
+                  aria-label='Redaction stage'
+                  options={PII_STAGE_META.map((stage) => ({
+                    value: stage.key,
+                    label: stage.label,
+                  }))}
+                />
+                <PiiStagePanel
+                  stageKey={activeStage}
+                  description={activeStageMeta.description}
+                  value={draft.piiStages[activeStage]}
+                  onChange={(next) =>
+                    onChange({
+                      ...draft,
+                      piiStages: { ...draft.piiStages, [activeStage]: next },
+                    })
+                  }
+                />
+              </>
+            )}
           </SettingsSection>
         </fieldset>
       </SettingsPanel>

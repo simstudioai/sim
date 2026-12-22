@@ -112,7 +112,7 @@ const NEW_TRIGGER_URL_VALUE = '__new_trigger_url__'
  * General). Wide enough to hold a full-length secret key - these are the longest labels the
  * picker shows, and clipping them is what makes two same-prefixed keys indistinguishable.
  */
-const MAPPING_TARGET_TRIGGER_CLASS = 'w-[380px] shrink-0'
+const MAPPING_TARGET_TRIGGER_CLASS = 'w-60 shrink-0'
 
 interface DependentBlock {
   targetBlockId: string
@@ -842,7 +842,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
   ]
 
   return (
-    <div className='flex flex-col gap-8'>
+    <>
       {controller.comparisonSelection ? (
         <Suspense fallback={null}>
           <ForkComparisonModal
@@ -947,32 +947,31 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
 
       {headsUp ? (
         <SettingsSection label='Heads up'>
-          {controller.mcpReauthCount > 0 ? (
-            <div className='text-caption text-[var(--text-muted)]'>
-              {controller.mcpReauthCount} MCP server(s) use OAuth and must be re-authorized in the
-              target workspace.
-            </div>
-          ) : null}
-          {controller.inlineSecretCount > 0 ? (
-            <div className='mt-1 text-caption text-[var(--text-muted)]'>
-              {controller.inlineSecretCount} inline secret(s) must be set in the target workspace.
-            </div>
-          ) : null}
-          {controller.triggerUrlChanges.map((change) => (
-            <div
-              key={`${change.workflowName}:${change.path}`}
-              className='mt-1 min-w-0 text-caption text-[var(--text-muted)]'
-            >
-              <span className='text-[var(--text-body)]'>
-                A webhook URL in {change.workflowName}
-              </span>{' '}
-              will stop working, and so will anything calling it.
-              <OverflowText
-                label={buildWebhookTriggerUrl(change.path)}
-                className='block font-mono text-caption'
-              />
-            </div>
-          ))}
+          <div className='flex flex-col gap-1 text-caption text-[var(--text-muted)]'>
+            {controller.mcpReauthCount > 0 ? (
+              <div>
+                {controller.mcpReauthCount} MCP server(s) use OAuth and must be re-authorized in the
+                target workspace.
+              </div>
+            ) : null}
+            {controller.inlineSecretCount > 0 ? (
+              <div>
+                {controller.inlineSecretCount} inline secret(s) must be set in the target workspace.
+              </div>
+            ) : null}
+            {controller.triggerUrlChanges.map((change) => (
+              <div key={`${change.workflowName}:${change.path}`} className='min-w-0'>
+                <span className='text-[var(--text-body)]'>
+                  A webhook URL in {change.workflowName}
+                </span>{' '}
+                will stop working, and so will anything calling it.
+                <OverflowText
+                  label={buildWebhookTriggerUrl(change.path)}
+                  className='block font-mono text-caption'
+                />
+              </div>
+            ))}
+          </div>
         </SettingsSection>
       ) : null}
 
@@ -1098,37 +1097,39 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
 
       {controller.dependentClears.length > 0 ? (
         <SettingsSection label='Will be cleared'>
-          <div className='flex flex-col gap-1'>
-            {controller.dependentClears.map((ref, index) => {
-              const droppedKey = `${ref.kind}:${ref.sourceId}`
-              const dropped = controller.droppedRefs.has(droppedKey)
-              return (
-                <div
-                  key={`${ref.targetWorkflowId}:${ref.blockId}:${ref.kind}:${ref.sourceId}:${ref.fieldLabel}:${index}`}
-                  className='flex min-w-0 items-start justify-between gap-3 text-caption text-[var(--text-muted)]'
-                >
-                  <span className='min-w-0'>
-                    <span className='text-[var(--text-body)]'>{ref.blockLabel}</span> will lose{' '}
-                    <span className='text-[var(--text-body)]'>{ref.fieldLabel}</span> in{' '}
-                    {ref.workflowName}
-                    {dropped ? ' (dropped)' : ''}
-                  </span>
-                  {dropped ? (
-                    <Chip
-                      onClick={() => controller.toggleDroppedRef(ref.kind, ref.sourceId, false)}
-                    >
-                      Undo
-                    </Chip>
-                  ) : null}
-                </div>
-              )
-            })}
+          <div className='flex flex-col gap-2'>
+            <div className='flex flex-col gap-1'>
+              {controller.dependentClears.map((ref, index) => {
+                const droppedKey = `${ref.kind}:${ref.sourceId}`
+                const dropped = controller.droppedRefs.has(droppedKey)
+                return (
+                  <div
+                    key={`${ref.targetWorkflowId}:${ref.blockId}:${ref.kind}:${ref.sourceId}:${ref.fieldLabel}:${index}`}
+                    className='flex min-w-0 items-start justify-between gap-3 text-caption text-[var(--text-muted)]'
+                  >
+                    <span className='min-w-0'>
+                      <span className='text-[var(--text-body)]'>{ref.blockLabel}</span> will lose{' '}
+                      <span className='text-[var(--text-body)]'>{ref.fieldLabel}</span> in{' '}
+                      {ref.workflowName}
+                      {dropped ? ' (dropped)' : ''}
+                    </span>
+                    {dropped ? (
+                      <Chip
+                        onClick={() => controller.toggleDroppedRef(ref.kind, ref.sourceId, false)}
+                      >
+                        Undo
+                      </Chip>
+                    ) : null}
+                  </div>
+                )
+              })}
+            </div>
+            <p className='text-caption text-[var(--text-muted)]'>
+              Select these again in the target after the sync.
+            </p>
           </div>
-          <p className='text-caption text-[var(--text-muted)]'>
-            Select these again in the target after the sync.
-          </p>
         </SettingsSection>
       ) : null}
-    </div>
+    </>
   )
 }

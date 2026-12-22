@@ -48,7 +48,7 @@ interface UsageTopCardsProps {
 }
 
 /**
- * The top models and members, side by side.
+ * The top models and members, one card each.
  *
  * Members arrive with the overview; models are the Models tab's own read, trimmed
  * here, so each card loads without holding up the other or the chart above.
@@ -65,7 +65,7 @@ export function UsageTopCards({
   const models = useOrganizationUsageBreakdown(organizationId, window, 'model')
 
   return (
-    <div className='grid grid-cols-1 gap-7 md:grid-cols-2 md:gap-x-8'>
+    <>
       <SettingsSection
         label='Top models'
         action={<Chip onClick={() => onViewAll('model')}>View all</Chip>}
@@ -94,6 +94,6 @@ export function UsageTopCards({
           isPlaceholderData={isOverviewPlaceholderData}
         />
       </SettingsSection>
-    </div>
+    </>
   )
 }

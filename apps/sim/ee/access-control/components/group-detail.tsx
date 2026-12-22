@@ -48,6 +48,7 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -614,25 +615,23 @@ export function GroupDetail({
         {configTab === 'general' && (
           <>
             <SettingsSection label='Details'>
-              <div className='flex flex-col gap-4'>
-                <SettingRow label='Name' error={!trimmedName ? 'Name is required.' : undefined}>
-                  <ChipInput
-                    value={editingName}
-                    onChange={(e) => setEditingName(e.target.value)}
-                    placeholder='e.g., Marketing Team'
-                    maxLength={100}
-                    error={!trimmedName}
-                  />
-                </SettingRow>
-                <SettingRow label='Description'>
-                  <ChipInput
-                    value={editingDescription}
-                    onChange={(e) => setEditingDescription(e.target.value)}
-                    placeholder='e.g., Limited access for marketing users'
-                    maxLength={500}
-                  />
-                </SettingRow>
-              </div>
+              <SettingRow label='Name' error={!trimmedName ? 'Name is required.' : undefined}>
+                <ChipInput
+                  value={editingName}
+                  onChange={(e) => setEditingName(e.target.value)}
+                  placeholder='e.g., Marketing Team'
+                  maxLength={100}
+                  error={!trimmedName}
+                />
+              </SettingRow>
+              <SettingRow label='Description'>
+                <ChipInput
+                  value={editingDescription}
+                  onChange={(e) => setEditingDescription(e.target.value)}
+                  placeholder='e.g., Limited access for marketing users'
+                  maxLength={500}
+                />
+              </SettingRow>
             </SettingsSection>
 
             <SettingsSection label='Default group'>
@@ -649,28 +648,25 @@ export function GroupDetail({
             </SettingsSection>
 
             {!viewingGroup.isDefault && (
-              <SettingsSection label='Applies to'>
-                <div className='flex flex-col gap-3'>
-                  <span className='text-caption text-[var(--text-muted)]'>
-                    {viewingGroup.workspaces.length > 0
-                      ? `Everyone in ${viewingGroup.workspaces.length} workspace${
-                          viewingGroup.workspaces.length === 1 ? '' : 's'
-                        }`
-                      : 'No one until you select workspaces'}
-                  </span>
-                  <WorkspaceSelect
-                    aria-label='Workspaces'
-                    organizationId={organizationId}
-                    selected={viewingGroup.workspaces}
-                    onChange={handleScopeChange}
-                    allowAllWorkspaces={false}
-                    claimedBy={claimedBy}
-                  />
-                  <SettingsList title='Workspaces' empty='No workspaces selected'>
-                    {viewingGroup.workspaces.map((ws) => (
-                      <ActivityRow key={ws.id} readOnly title={ws.name} />
-                    ))}
-                  </SettingsList>
+              <>
+                <SettingsSection label='Applies to'>
+                  <div className='flex flex-col gap-2'>
+                    <span className='text-caption text-[var(--text-muted)]'>
+                      {viewingGroup.workspaces.length > 0
+                        ? `Everyone in ${viewingGroup.workspaces.length} workspace${
+                            viewingGroup.workspaces.length === 1 ? '' : 's'
+                          }`
+                        : 'No one until you select workspaces'}
+                    </span>
+                    <WorkspaceSelect
+                      aria-label='Workspaces'
+                      organizationId={organizationId}
+                      selected={viewingGroup.workspaces}
+                      onChange={handleScopeChange}
+                      allowAllWorkspaces={false}
+                      claimedBy={claimedBy}
+                    />
+                  </div>
                   <span className='text-caption text-[var(--text-muted)]'>
                     To give specific people more access, use{' '}
                     <SettingsGuardedLink
@@ -681,8 +677,13 @@ export function GroupDetail({
                     </SettingsGuardedLink>
                     .
                   </span>
-                </div>
-              </SettingsSection>
+                </SettingsSection>
+                <SettingsList title='Workspaces' empty='No workspaces selected'>
+                  {viewingGroup.workspaces.map((ws) => (
+                    <ActivityRow key={ws.id} readOnly title={ws.name} />
+                  ))}
+                </SettingsList>
+              </>
             )}
           </>
         )}
@@ -697,7 +698,7 @@ export function GroupDetail({
               variant='inline'
             />
           ) : !blacklistedProviders.isSuccess ? null : (
-            <div className='flex flex-col gap-8'>
+            <>
               <AgentDefault
                 config={editingConfig}
                 providerIds={allProviderIds}
@@ -730,25 +731,27 @@ export function GroupDetail({
                   No providers match your filters.
                 </SettingsEmptyState>
               ) : (
-                <div className='flex flex-col gap-0.5'>
-                  {filteredProviders.map((providerId) => (
-                    <ProviderRow
-                      key={providerId}
-                      providerId={providerId}
-                      workspaceId={workspaceId}
-                      {...controls}
-                    />
-                  ))}
-                  {filteredVendors.map((vendor) => (
-                    <ModelVendorRow key={vendor.id} vendor={vendor} {...controls} />
-                  ))}
-                </div>
+                <SettingsSection label='Providers'>
+                  <div className='flex flex-col gap-0.5'>
+                    {filteredProviders.map((providerId) => (
+                      <ProviderRow
+                        key={providerId}
+                        providerId={providerId}
+                        workspaceId={workspaceId}
+                        {...controls}
+                      />
+                    ))}
+                    {filteredVendors.map((vendor) => (
+                      <ModelVendorRow key={vendor.id} vendor={vendor} {...controls} />
+                    ))}
+                  </div>
+                </SettingsSection>
               )}
-            </div>
+            </>
           ))}
 
         {configTab === 'blocks' && (
-          <div className='flex flex-col gap-8'>
+          <>
             <div className='flex flex-wrap items-center gap-2'>
               <ChipInput
                 icon={Search}
@@ -807,11 +810,11 @@ export function GroupDetail({
                 </div>
               </SettingsSection>
             )}
-          </div>
+          </>
         )}
 
         {configTab === 'platform' && (
-          <div className='flex flex-col gap-8'>
+          <>
             <div className='flex flex-wrap items-center gap-2'>
               <ChipInput
                 icon={Search}
@@ -843,10 +846,7 @@ export function GroupDetail({
               </SettingsEmptyState>
             )}
             {platformCategorySections.map(({ category, features }) => (
-              <SettingsSection
-                key={category}
-                label={<span className='flex h-[30px] items-center'>{category}</span>}
-              >
+              <SettingsSection key={category} label={category}>
                 <div className='flex flex-col gap-0.5'>
                   {features.map((feature) => (
                     <PlatformPermissionRow key={feature.id} feature={feature} {...controls}>
@@ -860,16 +860,18 @@ export function GroupDetail({
             ))}
             {matchesSearchApi && (
               <SettingsSection label='API'>
-                <div className='flex items-center justify-between gap-3'>
-                  <div className='flex items-center gap-2'>
-                    <Label htmlFor='allow-search-api'>Search API</Label>
+                <SettingsRow
+                  label='Search API'
+                  htmlFor='allow-search-api'
+                  accessory={
                     <Info label='About Search API'>
                       Lets everyone in the organization use Search and the Assistant with their own
                       API keys, even where API keys are restricted. Search still needs Knowledge
                       Base, and the Assistant needs Chat. When off, a General API key can still
                       reach Search through Chat or a workflow.
                     </Info>
-                  </div>
+                  }
+                >
                   <Switch
                     id='allow-search-api'
                     checked={editingConfig.allowSearchApi}
@@ -877,7 +879,7 @@ export function GroupDetail({
                       setEditingConfig((previous) => ({ ...previous, allowSearchApi }))
                     }
                   />
-                </div>
+                </SettingsRow>
               </SettingsSection>
             )}
             <ProjectIssueRestrictions
@@ -890,7 +892,7 @@ export function GroupDetail({
                 }))
               }
             />
-          </div>
+          </>
         )}
       </SettingsPanel>
 

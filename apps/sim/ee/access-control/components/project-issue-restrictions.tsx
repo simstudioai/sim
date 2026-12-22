@@ -43,9 +43,9 @@ export function ProjectIssueRestrictions({
       }
     >
       {projects.error && !projects.isFetchNextPageError && (
-        <p className='pl-2 text-caption text-[var(--text-muted)]'>{projects.error.message}</p>
+        <p className='text-caption text-[var(--text-muted)]'>{projects.error.message}</p>
       )}
-      <div className='flex flex-col gap-0.5'>
+      <div className='-mx-2 flex flex-col gap-0.5'>
         {choices.map((project) => (
           <div
             key={project.id}

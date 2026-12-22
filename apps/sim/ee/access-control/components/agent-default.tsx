@@ -8,7 +8,7 @@ import {
   createModelAccessGate,
   resolveAgentDefaultModel,
 } from '@/lib/permission-groups/model-access'
-import { SettingRow } from '@/ee/components/setting-row'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useProviderModelLists } from '@/hooks/queries/providers'
 import {
   DYNAMIC_MODEL_PROVIDERS,
@@ -85,18 +85,25 @@ export function AgentDefault({ config, providerIds, workspaceId, onChange }: Age
       : undefined
 
   return (
-    <SettingRow label='Agent default' error={error}>
-      <ChipCombobox
-        aria-label='Agent default'
-        options={options}
-        value={config.defaultAgentModel ?? PLATFORM_DEFAULT}
-        onChange={(model) => onChange(model === PLATFORM_DEFAULT ? null : model)}
-        placeholder='Select a model'
-        searchable
-        error={error}
-        onOpenChange={setOpen}
-        className='w-full'
-      />
-    </SettingRow>
+    <SettingsSection label='Agent default'>
+      <div className='flex flex-col gap-2'>
+        <ChipCombobox
+          aria-label='Agent default'
+          options={options}
+          value={config.defaultAgentModel ?? PLATFORM_DEFAULT}
+          onChange={(model) => onChange(model === PLATFORM_DEFAULT ? null : model)}
+          placeholder='Select a model'
+          searchable
+          error={error}
+          onOpenChange={setOpen}
+          className='w-full'
+        />
+        {error && (
+          <p role='alert' className='text-caption text-[var(--text-error)]'>
+            {error}
+          </p>
+        )}
+      </div>
+    </SettingsSection>
   )
 }

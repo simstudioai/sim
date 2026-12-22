@@ -33,6 +33,7 @@ import type { CustomBlockInputPlaceholder } from '@/lib/workflows/custom-blocks/
 import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 import { DropZone } from '@/app/workspace/[workspaceId]/components/drop-zone'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useProfilePictureUpload } from '@/app/workspace/[workspaceId]/settings/hooks/use-profile-picture-upload'
 import {
   type CustomBlockInput,
@@ -447,13 +448,13 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
             : []),
         ]}
       >
-        <div className='flex flex-col gap-5 py-1'>
-          {error && (
-            <div className='rounded-md bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] p-2 text-sm text-[var(--text-error)]'>
-              {error}
-            </div>
-          )}
+        {error && (
+          <p role='alert' className='text-sm text-[var(--text-error)]'>
+            {error}
+          </p>
+        )}
 
+        <SettingsSection label='Source'>
           {isCreate && (
             <>
               <SettingRow label='Workspace'>
@@ -482,7 +483,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                   onChange={(v: string) => setSelectedWorkflowId(v)}
                 />
                 {notDeployed && (
-                  <p className='mt-1.5 text-caption text-[var(--text-error)]'>
+                  <p className='text-caption text-[var(--text-error)]'>
                     This workflow isn’t deployed. Deploy it first, then publish it as a block.
                   </p>
                 )}
@@ -498,14 +499,16 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
               <SettingRow label='Workflow' description='The source workflow can’t be changed.'>
                 <ChipInput value={existing.workflowName} onChange={() => {}} disabled />
                 {notDeployed && (
-                  <p className='mt-1.5 text-caption text-[var(--text-error)]'>
+                  <p className='text-caption text-[var(--text-error)]'>
                     This workflow isn’t deployed. Redeploy it so the block can run.
                   </p>
                 )}
               </SettingRow>
             </>
           )}
+        </SettingsSection>
 
+        <SettingsSection label='Block'>
           <SettingRow label='Icon' labelTooltip='Square image (PNG, JPEG, or SVG). Optional.'>
             <div className='flex items-center gap-2'>
               <DropZone
@@ -537,7 +540,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                   disabled={iconUpload.isUploading || !canManageBlock}
                   className='text-[var(--text-icon)]'
                 >
-                  <X className='size-[14px]' />
+                  <X className='size-3.5' />
                 </Button>
               )}
               <input
@@ -587,14 +590,11 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                 {visibleInputs.map((i) => {
                   const expanded = expandedInputs.has(i.id)
                   return (
-                    <div
-                      key={i.id}
-                      className='overflow-hidden rounded-sm border border-[var(--border-1)]'
-                    >
+                    <div key={i.id}>
                       <div
                         role='button'
                         tabIndex={0}
-                        className='flex cursor-pointer items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'
+                        className='flex cursor-pointer items-center justify-between gap-2 py-1'
                         onClick={() => toggleInput(i.id)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
@@ -606,20 +606,20 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                         <div className='flex min-w-0 flex-1 items-center gap-2'>
                           <OverflowText
                             label={i.name}
-                            className='block text-sm text-[var(--text-muted)]'
+                            className='block text-sm text-[var(--text-primary)]'
                           />
                           <Badge>{i.type}</Badge>
                         </div>
                         <ChevronDown
                           className={cn(
-                            'size-[14px] shrink-0 text-[var(--text-muted)] transition-transform',
+                            'size-3.5 shrink-0 text-[var(--text-muted)] transition-transform',
                             expanded && 'rotate-180'
                           )}
                         />
                       </div>
                       <Expandable expanded={expanded}>
                         <ExpandableContent>
-                          <div className='flex flex-col gap-2 border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+                          <div className='flex flex-col gap-3 pt-2 pb-1'>
                             {i.description && (
                               <div className='flex flex-col gap-1.5'>
                                 <Label>Description</Label>
@@ -689,7 +689,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
               }
             />
             {visibleOutputs.length > 0 && (
-              <div className='mt-2 flex flex-col gap-2'>
+              <div className='flex flex-col gap-2'>
                 {visibleOutputs.map((o) => {
                   const key = encodeOutput(o.blockId, o.path)
                   return (
@@ -702,7 +702,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                         value={o.name}
                         onChange={(e) => setOutputName(key, e.target.value)}
                         placeholder='name'
-                        className='w-[140px]'
+                        className='w-35'
                         maxLength={60}
                         disabled={saving || !canManageBlock}
                       />
@@ -727,7 +727,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
               disabled={saving || !canManageBlock}
             />
           </SettingRow>
-        </div>
+        </SettingsSection>
       </SettingsPanel>
 
       <ChipConfirmModal
