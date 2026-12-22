@@ -733,7 +733,7 @@ async function exerciseViewport(
           await openNavigation.tap()
           await expectContained(page, sidebar)
           if (viewport.name === 'phone') await capture(page, `${browserName}-phone-navigation`)
-          await sidebar.getByRole('link', { name: 'New chat', exact: true }).tap()
+          await sidebar.getByRole('link', { name: 'Home', exact: true }).tap()
           await expect(page).toHaveURL(`${baseUrl.origin}/workspace/${workspaceId}/home`, {
             timeout: 120_000,
           })

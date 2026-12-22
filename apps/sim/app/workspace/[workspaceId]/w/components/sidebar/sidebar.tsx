@@ -734,7 +734,7 @@ export const Sidebar = memo(function Sidebar({
       [
         {
           id: 'home',
-          label: chatEnabled ? 'New chat' : 'New workflow',
+          label: chatEnabled ? 'Home' : 'New workflow',
           icon: chatEnabled ? Home : Plus,
           href: chatEnabled ? `/workspace/${workspaceId}/home` : undefined,
           onClick: chatEnabled ? undefined : createWorkflow,
