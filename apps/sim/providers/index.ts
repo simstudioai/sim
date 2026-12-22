@@ -38,7 +38,10 @@ import {
   type ProviderFileRemoval,
   uploadLargeFilesToProvider,
 } from '@/providers/file-attachments.server'
-import { attributeProviderKeyRejection } from '@/providers/key-rejection'
+import {
+  attributeProviderKeyRejection,
+  attributeStreamedKeyRejection,
+} from '@/providers/key-rejection'
 import {
   getModelSuccessor,
   isEvaluationModel,
@@ -514,6 +517,7 @@ export async function executeProviderRequest(
       () => failedFunctionToolCost.total
     )
     projectStreamingExecutionToolIdentities(response, toolIdentities)
+    attributeStreamedKeyRejection(response, keySource)
     if (priorConversationUsage) {
       const prior = priorConversationUsage
       const output = response.execution.output

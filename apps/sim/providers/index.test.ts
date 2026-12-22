@@ -954,6 +954,44 @@ describe('executeProviderRequest — rejected key attribution', () => {
     expect(classifyFailure(await rejectionOn(source, true))).toBe('internal')
   })
 
+  it.each([
+    ['workspace', false, 'user'],
+    ['hosted', true, 'internal'],
+  ])(
+    'attributes a %s key rejected mid-stream, after the provider call returned',
+    async (source, hosted, kind) => {
+      setEnvFlags({ isHosted: hosted })
+      mockGetApiKeyWithBYOK.mockResolvedValueOnce({ apiKey: 'sk-key', isBYOK: false, source })
+      const rejection = keyRejection()
+      let reads = 0
+      mockExecuteRequest.mockResolvedValueOnce({
+        stream: new ReadableStream({
+          pull(controller) {
+            if (reads++ === 0) controller.enqueue('partial')
+            else controller.error(rejection)
+          },
+        }),
+        execution: {
+          success: true,
+          output: { content: '', model: 'gpt-4o', tokens: { input: 0, output: 0, total: 0 } },
+          logs: [],
+        },
+      })
+
+      const response = (await executeProviderRequest('openai', {
+        model: 'gpt-4o',
+        workspaceId: 'ws-1',
+        stream: true,
+      })) as StreamingExecution
+      const reader = response.stream.getReader()
+      await reader.read()
+      const error = await reader.read().catch((caught: unknown) => caught)
+
+      expect(error).toBe(rejection)
+      expect(classifyFailure(error)).toBe(kind)
+    }
+  )
+
   it('leaves a provider failure that is not a key rejection to its own status', async () => {
     const outage = Object.assign(new Error('Service unavailable'), { status: 503 })
     expect(classifyFailure(await rejectionOn('workspace', true, outage))).toBe('third_party_server')

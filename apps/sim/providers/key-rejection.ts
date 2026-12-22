@@ -3,6 +3,7 @@ import { isRecordLike } from '@sim/utils/object'
 import type { ProviderKeySource } from '@/lib/api-key/byok'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { markFailureKind } from '@/lib/core/errors/failure-log'
+import type { StreamingExecution } from '@/executor/types'
 
 function hasKeyRejectionStatus(value: unknown): boolean {
   const status = isRecordLike(value) ? value.status : undefined
@@ -30,4 +31,32 @@ export function attributeProviderKeyRejection(
   if (!isProviderKeyRejection(error)) return
   const authorsKey = !isHosted || source === 'workspace' || source === 'caller'
   markFailureKind(error, authorsKey ? 'user' : 'internal')
+}
+
+/**
+ * Attributes a key rejection that fails a stream after the provider call returned: a streamed tool
+ * loop sends its later requests from inside the stream, where the call's own catch cannot see them.
+ */
+export function attributeStreamedKeyRejection(
+  response: StreamingExecution,
+  source: ProviderKeySource | undefined
+): void {
+  const reader = response.stream.getReader()
+  response.stream = new ReadableStream(
+    {
+      async pull(controller) {
+        try {
+          const { done, value } = await reader.read()
+          if (done) controller.close()
+          else controller.enqueue(value)
+        } catch (error) {
+          attributeProviderKeyRejection(error, source)
+          controller.error(error)
+        }
+      },
+      cancel: (reason) => reader.cancel(reason),
+    },
+    /** Pulls only when the consumer reads, so the provider stream is not started early. */
+    { highWaterMark: 0 }
+  )
 }
