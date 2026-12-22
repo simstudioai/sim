@@ -356,6 +356,11 @@ describe('migration safety audit', () => {
       'Name the PRIMARY KEY constraint',
     ],
     [
+      'CREATE TABLE after a drop that a DO block may skip',
+      'DO $$ BEGIN\n  IF false THEN\n    DROP TABLE IF EXISTS "jobs";\n  END IF;\nEND $$;--> statement-breakpoint\nCREATE TABLE "jobs" ("id" text PRIMARY KEY);',
+      'CREATE TABLE IF NOT EXISTS',
+    ],
+    [
       'ADD CONSTRAINT after dropping the same name on another table',
       'ALTER TABLE "runs" DROP CONSTRAINT IF EXISTS "kind_check";--> statement-breakpoint\nALTER TABLE "jobs" ADD CONSTRAINT "kind_check" CHECK ("kind" <> \'\') NOT VALID;',
       'pg_constraint',
@@ -439,6 +444,8 @@ describe('migration safety audit', () => {
       'DROP TRIGGER IF EXISTS "jobs_touch" ON "jobs"',
       'CREATE TRIGGER "jobs_touch" BEFORE UPDATE ON "jobs" FOR EACH ROW EXECUTE FUNCTION "noop"()',
       'ALTER TABLE "jobs" DROP CONSTRAINT IF EXISTS "jobs_kind_check", ADD CONSTRAINT "jobs_kind_check" CHECK ("kind" <> \'\') NOT VALID',
+      'DROP MATERIALIZED VIEW IF EXISTS "job_totals"',
+      'CREATE MATERIALIZED VIEW "job_totals" AS SELECT count(*) FROM "jobs"',
       'DROP INDEX CONCURRENTLY IF EXISTS "jobs_old_idx"',
       '-- migration-safe: no release reads it\nALTER TABLE "jobs" DROP COLUMN IF EXISTS "legacy"',
       '-- migration-safe: no release reads it\nDROP TABLE IF EXISTS "jobs_archive";',

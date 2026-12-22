@@ -470,7 +470,10 @@ const REPLAY_RULES: ReplayRule[] = [
     fix: 'Write CREATE {kind} IF NOT EXISTS.',
   },
   {
-    pattern: /\bCREATE MATERIALIZED (VIEW)\b(?! IF NOT EXISTS\b)/gi,
+    pattern: new RegExp(
+      String.raw`\bCREATE MATERIALIZED (VIEW)\b(?! IF NOT EXISTS\b) ${TABLE_NAME}`,
+      'gi'
+    ),
     fix: 'Write CREATE MATERIALIZED VIEW IF NOT EXISTS.',
   },
   {
@@ -565,20 +568,22 @@ const REPLAY_REASON =
 
 /**
  * Statements that cannot run twice (see the header of packages/db/scripts/migrate.ts). A create
- * is safe when the same file dropped that object with `IF EXISTS` first, and `dropped` collects
- * those drops as statements are read. In a DO block, a branch guarded by an existence check is
+ * is safe when a top-level statement earlier in the same file dropped that object with `IF EXISTS`
+ * (a drop inside a DO block may sit in a branch that never runs), and `dropped` collects those drops
+ * as statements are read. In a DO block, a branch guarded by an existence check is
  * skipped, and an exception handler guards the whole block. A function body runs only when called,
  * so only the definition is checked.
  */
 function replayMatches(sql: string, dropped: Set<string>): RawMatch[] {
   let s = executableSql(sql).replace(/\s+/g, ' ').trim()
-  if (/^DO\b/i.test(s)) {
+  const inBlock = /^DO\b/i.test(s)
+  if (inBlock) {
     if (/\bEXCEPTION WHEN\b/i.test(s)) return []
     s = withoutGuardedBranches(s)
   } else if (/^CREATE (?:OR REPLACE )?(?:FUNCTION|PROCEDURE)\b/i.test(s)) {
     s = s.replace(/\$(\w*)\$[\s\S]*?\$\1\$/g, ' ')
   }
-  for (const drop of s.matchAll(DROP_IF_EXISTS)) {
+  for (const drop of inBlock ? [] : s.matchAll(DROP_IF_EXISTS)) {
     const key = objectKey(s, drop)
     if (key) dropped.add(key)
   }
