@@ -7,7 +7,6 @@
   --diffs-font-family: var(--font-mono);
   --diffs-font-size: var(--text-base);
   --diffs-line-height: var(--leading-base);
-  --diffs-min-number-column-width: 3ch;
   --diffs-bg-context-override: var(--color-background);
   --diffs-bg-context-gutter-override: var(--color-background);
   --diffs-bg-separator-override: var(--color-subtle);
@@ -38,9 +37,11 @@
   --diffs-bg-caret-override: transparent;
 }
 
-/* Pierre's virtualizing scroller sets no size of its own. */
+/* Pierre's virtualizing scroller sets no size of its own. Its lines reach `--padding-control` past the
+ * text edge, so that much of the gutter is theirs. */
 .scroller {
   block-size: 100%;
+  padding-inline: calc(var(--file-gutter, var(--padding-page-inline)) - var(--padding-control));
   overflow: auto;
   overscroll-behavior: contain;
 }

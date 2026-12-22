@@ -103,12 +103,12 @@ const MUTATING_EVENTS = [
 /**
  * The editor's chrome in registry tokens rather than Pierre's VS Code-like defaults: selections and
  * the current search match take the accent tint, other matches the find tint the rich editor uses, a
- * matched bracket a quiet fill with no underline, and the caret's line a full-width band with its
- * number in ink instead of an outlined row.
+ * matched bracket a quiet fill with no underline, and the caret's line a band with its number in ink
+ * instead of an outlined row.
  *
- * Line numbers sit in the page's gutter: three digits and the character each side of them leave the
- * code on the page's text edge, `--padding-page-inline` in. Pierre places the caret one character
- * past the numbers, so the room comes out of their leading padding.
+ * Line numbers start on the page's text edge, as wide as the longest of them, with the code beside
+ * them; the caret's line reaches `--padding-control` past it, as a table row's fill does. The
+ * stylesheet insets the scroller by what is left of the gutter, so its scrollbar keeps the page's edge.
  *
  * Pierre declares these unlayered inside its shadow root and layers `unsafeCSS` beneath them,
  * so every declaration here is important; nothing else outranks them from outside.
@@ -123,8 +123,12 @@ const EDITOR_CHROME_CSS = `
     --diffs-editor-line-highlight-border: transparent !important;
   }
   [data-column-number], [data-gutter-buffer] {
-    padding-left: calc(var(--padding-page-inline) - 5ch) !important;
+    padding-left: var(--padding-control) !important;
     border-right: 0 !important;
+    text-align: left !important;
+  }
+  [data-search-panel] [data-editor-widget] {
+    margin-inline-end: var(--padding-control) !important;
   }
 `
 
