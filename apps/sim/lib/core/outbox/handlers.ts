@@ -71,7 +71,7 @@ import {
   PROJECT_FILE_PREFIX_CLEANUP_EVENT,
   PROJECT_STORAGE_RECONCILE_EVENT,
 } from '@/lib/projects/files/outbox-events'
-import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/lib/scim/projection/events'
+import { SLACK_SEARCH_TURN_EVENT } from '@/lib/slack-search/turn-event'
 import {
   WORKSPACE_FILE_LIVE_DOC_OUTBOX_EVENT,
   WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT,
@@ -101,7 +101,7 @@ import {
   PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/lib/access-requests/notification-events'
 import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/lib/data-drains/failure-notice-event'
-import { SLACK_SEARCH_TURN_EVENT } from '@/ee/slack-search/application/turn-event'
+import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/lib/scim/projection/events'
 import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/content-outbox-event'
 
 /**

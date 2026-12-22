@@ -33,11 +33,10 @@ import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { slackBotCredentialVersion } from '@/lib/oauth/slack-bot-credential-version'
 import { SLACK_CUSTOM_BOT_PROVIDER_ID, SLACK_CUSTOM_BOT_SECRET_TYPE } from '@/lib/oauth/types'
-import { ensureSharedSlackAppRow } from '@/ee/slack-search/lib/app-configuration'
-import {
-  SLACK_SEARCH_SCOPES,
-  SLACK_SHARED_SEARCH_BOT_SCOPES,
-} from '@/ee/slack-search/lib/constants'
+import { ensureSharedSlackAppRow } from '@/lib/slack-search/app-configuration'
+import { SLACK_SEARCH_SCOPES } from '@/lib/slack-search/constants'
+import { readSharedSlackSearchApp } from '@/lib/slack-search/shared-app'
+import { SLACK_SHARED_SEARCH_BOT_SCOPES } from '@/ee/slack-search/lib/constants'
 import {
   createSlackSearchManifest,
   SLACK_SEARCH_CALLBACK_PATH,
@@ -47,7 +46,6 @@ import {
   type SlackSearchOAuthAttempt,
   storeSlackSearchOAuthAttempt,
 } from '@/ee/slack-search/lib/oauth-state'
-import { readSharedSlackSearchApp } from '@/ee/slack-search/lib/shared-app'
 
 interface PrepareInput {
   organizationId: string

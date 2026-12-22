@@ -3,9 +3,9 @@ import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({ app: vi.fn() }))
-vi.mock('@/ee/slack-search/lib/app-configuration', () => ({ loadSlackAppConfiguration: m.app }))
+vi.mock('@/lib/slack-search/app-configuration', () => ({ loadSlackAppConfiguration: m.app }))
 
-import { revokeSlackSearchAccess } from '@/ee/slack-search/application/lifecycle'
+import { revokeSlackSearchAccess } from '@/lib/slack-search/application/lifecycle'
 
 const principal = {
   kind: 'slack_app',

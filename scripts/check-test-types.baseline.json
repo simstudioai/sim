@@ -647,9 +647,6 @@
   "apps/sim/ee/slack-search/application/identity.test.ts": {
     "TS2352": 1
   },
-  "apps/sim/ee/slack-search/application/ingress.test.ts": {
-    "TS2352": 1
-  },
   "apps/sim/ee/slack-search/application/installations.test.ts": {
     "TS2352": 2
   },
@@ -661,9 +658,6 @@
   },
   "apps/sim/ee/slack-search/application/stop.test.ts": {
     "TS2352": 2
-  },
-  "apps/sim/ee/slack-search/lib/shared-app.test.ts": {
-    "TS2339": 1
   },
   "apps/sim/ee/sso/components/sso-settings.test.tsx": {
     "TS2339": 2
@@ -1804,6 +1798,12 @@
   },
   "apps/sim/lib/skills/access.test.ts": {
     "TS2367": 1
+  },
+  "apps/sim/lib/slack-search/application/ingress.test.ts": {
+    "TS2352": 1
+  },
+  "apps/sim/lib/slack-search/shared-app.test.ts": {
+    "TS2339": 1
   },
   "apps/sim/lib/table/api/route-policies.test.ts": {
     "TS18047": 2

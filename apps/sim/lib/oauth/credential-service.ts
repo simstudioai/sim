@@ -492,7 +492,7 @@ export async function getSlackBotCredential(
   /** Only a bot on a Slack app configured by an enterprise feature needs it, so load it then. */
   const appConfiguration = row.slackAppId
     ? await (
-        await import('@/ee/slack-search/lib/app-configuration')
+        await import('@/lib/slack-search/app-configuration')
       ).loadSlackAppConfiguration(row.slackAppId)
     : null
   if (row.slackAppId && !appConfiguration)

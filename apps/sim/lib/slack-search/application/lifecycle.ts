@@ -9,7 +9,7 @@ import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import type { DbTransaction } from '@/lib/db/types'
-import { loadSlackAppConfiguration } from '@/ee/slack-search/lib/app-configuration'
+import { loadSlackAppConfiguration } from '@/lib/slack-search/app-configuration'
 
 const id = z.string().min(1).max(200)
 export const slackSearchLifecycleSchema = z.object({

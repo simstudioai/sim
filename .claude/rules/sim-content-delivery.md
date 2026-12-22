@@ -7,6 +7,7 @@ paths:
   - "apps/sim/lib/knowledge/application/**"
   - "apps/sim/ee/sim-search/application/**"
   - "apps/sim/ee/slack-search/application/**"
+  - "apps/sim/lib/slack-search/application/**"
   - "apps/sim/lib/table/application/**"
   - "apps/sim/lib/workflows/application/**"
   - "apps/sim/lib/mothership/chat/application/**"

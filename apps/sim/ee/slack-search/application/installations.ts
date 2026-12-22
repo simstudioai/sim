@@ -22,14 +22,14 @@ import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { slackBotCredentialVersion } from '@/lib/oauth/slack-bot-credential-version'
 import { SLACK_CUSTOM_BOT_PROVIDER_ID } from '@/lib/oauth/types'
-import { loadSlackSearchCredential } from '@/ee/slack-search/application/repository'
-import { resolveSlackAppCredentials } from '@/ee/slack-search/lib/app-configuration'
-import { SLACK_SHARED_SEARCH_BOT_SCOPES } from '@/ee/slack-search/lib/constants'
+import { resolveSlackAppCredentials } from '@/lib/slack-search/app-configuration'
+import { loadSlackSearchCredential } from '@/lib/slack-search/application/repository'
 import {
   readSharedSlackSearchApp,
   requireSlackSearchAppAvailable,
-} from '@/ee/slack-search/lib/shared-app'
-import { getSharedSlackSearchAppConfiguration } from '@/ee/slack-search/lib/shared-app-env'
+} from '@/lib/slack-search/shared-app'
+import { getSharedSlackSearchAppConfiguration } from '@/lib/slack-search/shared-app-env'
+import { SLACK_SHARED_SEARCH_BOT_SCOPES } from '@/ee/slack-search/lib/constants'
 
 interface OrganizationInput {
   organizationId: string

@@ -3,8 +3,8 @@ import { slackSearchInstallation } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { loadSlackSearchCredential } from '@/ee/slack-search/application/repository'
-import { loadSlackAppConfiguration } from '@/ee/slack-search/lib/app-configuration'
+import { loadSlackAppConfiguration } from '@/lib/slack-search/app-configuration'
+import { loadSlackSearchCredential } from '@/lib/slack-search/application/repository'
 
 const operation = Object.freeze({
   id: 'knowledge.slack.resolve_installation',

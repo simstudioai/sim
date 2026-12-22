@@ -11,8 +11,8 @@ import { slackBotCredentialVersion } from '@/lib/oauth/slack-bot-credential-vers
 import {
   loadSlackAppConfiguration,
   resolveSlackAppCredentials,
-} from '@/ee/slack-search/lib/app-configuration'
-import { getSharedSlackSearchAppConfiguration } from '@/ee/slack-search/lib/shared-app-env'
+} from '@/lib/slack-search/app-configuration'
+import { getSharedSlackSearchAppConfiguration } from '@/lib/slack-search/shared-app-env'
 
 encryptionMockFns.mockDecryptSecret.mockImplementation(async (value: string) => ({
   decrypted: value.replace('encrypted:', ''),

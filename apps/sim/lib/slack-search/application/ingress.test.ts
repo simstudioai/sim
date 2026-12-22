@@ -2,14 +2,14 @@ import { db } from '@sim/db'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ configuration: vi.fn(), credential: vi.fn(), limit: vi.fn() }))
-vi.mock('@/ee/slack-search/lib/app-configuration', () => ({
+vi.mock('@/lib/slack-search/app-configuration', () => ({
   loadSlackAppConfiguration: mocks.configuration,
 }))
-vi.mock('@/ee/slack-search/application/repository', () => ({
+vi.mock('@/lib/slack-search/application/repository', () => ({
   loadSlackSearchCredential: mocks.credential,
 }))
 
-import { resolveSlackAppInstallation } from '@/ee/slack-search/application/ingress'
+import { resolveSlackAppInstallation } from '@/lib/slack-search/application/ingress'
 
 const principal = {
   kind: 'slack_app',

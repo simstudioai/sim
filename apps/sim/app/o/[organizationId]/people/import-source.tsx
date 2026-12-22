@@ -2,11 +2,11 @@ import { Chip, ChipLink, ChipModalDescription, ChipModalField } from '@sim/emcn'
 import { ShieldCheck, Table } from '@sim/emcn/icons'
 import { MicrosoftIcon, OktaIcon } from '@/components/icons'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { serializeSsoSettings } from '@/app/o/[organizationId]/settings/components/sso/search-params'
 import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { serializeSsoSettings } from '@/ee/sso/search-params'
 import type { useScimConnection } from '@/hooks/queries/scim'
 
 export const IMPORT_SOURCES = {
