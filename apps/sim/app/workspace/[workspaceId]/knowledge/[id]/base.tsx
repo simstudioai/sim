@@ -1233,7 +1233,7 @@ export function KnowledgeBase({
                 </span>
               ),
             },
-            size: { label: formatFileSize(doc.fileSize, { includeBytes: true }) },
+            size: { label: formatFileSize(doc.fileSize) },
             tokens: {
               label:
                 doc.processingStatus === 'completed'

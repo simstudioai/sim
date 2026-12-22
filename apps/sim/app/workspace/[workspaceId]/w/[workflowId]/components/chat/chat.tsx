@@ -28,6 +28,7 @@ import {
   parseOutputContentSafely,
 } from '@/lib/core/utils/response-format'
 import { readSSEEvents } from '@/lib/core/utils/sse'
+import { formatFileSize } from '@/lib/uploads/utils/file'
 import { CHAT_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { StartBlockPath, TriggerUtils } from '@/lib/workflows/triggers/triggers'
@@ -72,18 +73,6 @@ import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 
 const logger = createLogger('FloatingChat')
-
-/**
- * Formats file size in human-readable format
- * @param bytes - Size in bytes
- * @returns Formatted string with appropriate unit (B, KB, MB, GB)
- */
-const formatFileSize = (bytes: number): string => {
-  if (bytes === 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(1024))
-  return `${Math.round((bytes / 1024 ** i) * 10) / 10} ${units[i]}`
-}
 
 function toChatMessageAttachments(
   uploadedAttachments: UploadedWorkflowAttachment[]

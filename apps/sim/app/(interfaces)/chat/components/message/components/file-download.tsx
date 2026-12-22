@@ -8,7 +8,7 @@ import { sleep } from '@sim/utils/helpers'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { saveBlob } from '@/lib/uploads/client/download'
-import { tryInferContextFromKey } from '@/lib/uploads/utils/file'
+import { formatFileSize, tryInferContextFromKey } from '@/lib/uploads/utils/file'
 import type { ChatFile } from '@/app/(interfaces)/chat/components/message/message'
 
 const logger = createLogger('ChatFileDownload')
@@ -35,14 +35,6 @@ async function fetchExternalFile(url: string): Promise<Response> {
     /** A navigation can download external files whose hosts do not allow CORS reads. */
     throw new DirectDownloadRequiredError(url)
   }
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 B'
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return `${Math.round((bytes / k ** i) * 10) / 10} ${sizes[i]}`
 }
 
 function isAudioFile(mimeType: string, filename: string): boolean {

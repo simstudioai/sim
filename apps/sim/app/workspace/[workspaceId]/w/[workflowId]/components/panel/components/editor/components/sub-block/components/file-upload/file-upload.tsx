@@ -191,11 +191,6 @@ function byFolderThenName(
   return folderOrder !== 0 ? folderOrder : a.name.localeCompare(b.name)
 }
 
-/** Uses the shared formatter while preserving exact values below one kilobyte. */
-function workspaceFileSizeLabel(bytes: number): string {
-  return formatFileSize(bytes, { includeBytes: true })
-}
-
 export interface UploadedFile {
   name: string
   path: string
@@ -261,7 +256,7 @@ function SingleFileSelector({
   truncateMiddle,
   workflowSearchHighlight,
 }: SingleFileSelectorProps) {
-  const displayLabel = `${truncateMiddle(file.name, 20, 12)} (${workspaceFileSizeLabel(file.size)})`
+  const displayLabel = `${truncateMiddle(file.name, 20, 12)} (${formatFileSize(file.size)})`
   const [searchQuery, setSearchQuery] = useState('')
   const [isEditing, setIsEditing] = useState(false)
   // When not editing, always show the file's display label. When editing, show the user's query.
@@ -840,9 +835,7 @@ export function FileUpload({
           <span className='text-[var(--text-primary)]'>
             {formatDisplayText(displayName, { workflowSearchHighlight })}
           </span>
-          <span className='ml-2 text-[var(--text-muted)]'>
-            ({workspaceFileSizeLabel(file.size)})
-          </span>
+          <span className='ml-2 text-[var(--text-muted)]'>({formatFileSize(file.size)})</span>
         </div>
         <Button
           aria-label='Remove file'
@@ -865,9 +858,7 @@ export function FileUpload({
       >
         <div className='flex-1 truncate pr-2 text-sm'>
           <span className='text-[var(--text-primary)]'>{file.name}</span>
-          <span className='ml-2 text-[var(--text-muted)]'>
-            ({workspaceFileSizeLabel(file.size)})
-          </span>
+          <span className='ml-2 text-[var(--text-muted)]'>({formatFileSize(file.size)})</span>
         </div>
         <div className='flex size-5 shrink-0 items-center justify-center'>
           <Spinner />
@@ -1060,7 +1051,7 @@ export function FileUpload({
             blockId,
             subBlockId,
             valuePath: [],
-            label: `${truncateMiddle(filesArray[0].name, 20, 12)} (${workspaceFileSizeLabel(filesArray[0].size)})`,
+            label: `${truncateMiddle(filesArray[0].name, 20, 12)} (${formatFileSize(filesArray[0].size)})`,
           })}
         />
       )}

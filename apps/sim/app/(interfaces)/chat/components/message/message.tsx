@@ -8,6 +8,7 @@ import {
   AgentStreamToolCallsChrome,
 } from '@/components/agent-stream/agent-stream-chrome'
 import type { AgentStreamToolCall } from '@/components/agent-stream/tool-call-lifecycle'
+import { formatFileSize } from '@/lib/uploads/utils/file'
 import {
   ChatFileDownload,
   ChatFileDownloadAll,
@@ -155,13 +156,6 @@ export const ClientChatMessage = memo(function ClientChatMessage({
                     if (type.includes('text') || type.includes('json'))
                       return <FileText className='size-5 text-[var(--text-muted)] md:size-6' />
                     return <FileIcon className='size-5 text-[var(--text-muted)] md:size-6' />
-                  }
-                  const formatFileSize = (bytes?: number) => {
-                    if (!bytes || bytes === 0) return ''
-                    const k = 1024
-                    const sizes = ['B', 'KB', 'MB', 'GB']
-                    const i = Math.floor(Math.log(bytes) / Math.log(k))
-                    return `${Math.round((bytes / k ** i) * 10) / 10} ${sizes[i]}`
                   }
 
                   const isInteractive =

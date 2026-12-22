@@ -62,8 +62,7 @@ export const ArchivePreview = memo(function ArchivePreview({
       {!truncated && (
         <p className='shrink-0 border-b border-[var(--border)] px-4 py-2 text-small text-[var(--text-muted)]'>
           {`${files.length.toLocaleString()} ${files.length === 1 ? 'file' : 'files'} · ${formatFileSize(
-            files.reduce((total, entry) => total + entry.size, 0),
-            { includeBytes: true }
+            files.reduce((total, entry) => total + entry.size, 0)
           )} unpacked`}
         </p>
       )}
@@ -88,7 +87,7 @@ export const ArchivePreview = memo(function ArchivePreview({
                 </span>
               </span>
               <span className='shrink-0 text-[var(--text-muted)] tabular-nums'>
-                {formatFileSize(entry.size, { includeBytes: true })}
+                {formatFileSize(entry.size)}
               </span>
             </li>
           )
