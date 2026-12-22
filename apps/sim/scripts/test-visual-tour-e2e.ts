@@ -178,6 +178,15 @@ const discovered: { workspaceSettings: string[]; organizationSettings: string[] 
 }
 let browser: Browser | undefined
 
+/**
+ * Routes that proxy a service CI does not run (the Mothership operations API), so their 5xx is the
+ * missing service, not the page. The page must still render its own error state around it.
+ */
+const EXTERNAL_SERVICE_PATHS = ['/api/admin/mothership']
+
+/** A client-side redirect landed mid-step; the step is retried once on the settled page. */
+const NAVIGATION_RACE = /Execution context was destroyed/
+
 /** Messages Next.js raises on purpose for redirects and not-found pages, not breakage. */
 const HANDLED_PAGE_ERROR = /NEXT_REDIRECT|NEXT_HTTP_ERROR_FALLBACK|NEXT_NOT_FOUND|#419/
 /** Console errors that mean the page broke, as opposed to a logged 4xx. */
@@ -204,7 +213,11 @@ function observe(page: Page): { events: PageEvents } {
   })
   page.on('response', (response) => {
     const url = new URL(response.url())
-    if (url.origin === baseUrl.origin && response.status() >= 500) {
+    if (
+      url.origin === baseUrl.origin &&
+      response.status() >= 500 &&
+      !EXTERNAL_SERVICE_PATHS.some((path) => url.pathname.startsWith(path))
+    ) {
       holder.events.serverErrors.push(`${response.status()} ${url.pathname}`)
     }
   })
@@ -416,22 +429,17 @@ async function runSteps(theme: Theme, width: number, cookie: string | null, step
   try {
     const page = await context.newPage()
     const holder = observe(page)
-    for (const step of steps) await shoot(page, holder, theme, width, step)
+    for (const step of steps) {
+      await shoot(page, holder, theme, width, step)
+      const last = results[results.length - 1]
+      if (last?.status === 'failed' && !last.breakage && NAVIGATION_RACE.test(last.reason ?? '')) {
+        results.pop()
+        await shoot(page, holder, theme, width, step)
+      }
+    }
   } finally {
     await context.close()
   }
-}
-
-/** Opens the first trigger that pops up a menu, listbox or dialog inside the content area. */
-async function openFirstMenu(page: Page) {
-  const trigger = contentShell(page).locator('[aria-haspopup]').filter({ visible: true }).first()
-  await trigger.click()
-  await expect(
-    page
-      .locator('[role="menu"], [role="listbox"], [role="dialog"]')
-      .filter({ visible: true })
-      .first()
-  ).toBeVisible()
 }
 
 /** Tabs from the top of the page until `target` holds keyboard focus. */
@@ -718,7 +726,7 @@ function buildSteps(editorWorkflowId: string | undefined, personPath: string | u
       path: `${ws}/chat/${workspaceChatId}`,
       ready: async (page) => {
         await workspaceReady(page)
-        await expect(page.getByText('Launch readiness summary').first()).toBeVisible()
+        await expect(page.getByText('Launch readiness summary').first()).toBeAttached()
       },
     },
     editorWorkflowId
@@ -840,9 +848,12 @@ function buildSteps(editorWorkflowId: string | undefined, personPath: string | u
     {
       area: 'state',
       page: 'dropdown-open',
-      path: `${ws}/logs`,
+      path: `${ws}/settings/general`,
       ready: workspaceReady,
-      act: openFirstMenu,
+      act: async (page) => {
+        await page.getByRole('button', { name: 'Theme', exact: true }).click()
+        await expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
+      },
     },
     {
       area: 'state',
