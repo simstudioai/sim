@@ -313,10 +313,11 @@ function SingleFileSelector({
         aria-label='Remove file'
         type='button'
         variant='ghost'
-        className='absolute top-1/2 right-[28px] z-10 size-6 -translate-y-1/2 p-0'
+        size='icon-sm'
+        className='absolute top-1/2 right-[28px] z-10 -translate-y-1/2'
         onClick={onClear}
       >
-        <X className='size-4 opacity-50 hover-hover:opacity-100' />
+        <X className='size-[14px]' />
       </Button>
     </div>
   )
@@ -841,10 +842,11 @@ export function FileUpload({
           aria-label='Remove file'
           type='button'
           variant='ghost'
-          className='absolute top-1/2 right-[4px] size-6 -translate-y-1/2 p-0'
+          size='icon-sm'
+          className='absolute top-1/2 right-[4px] -translate-y-1/2'
           onClick={(e) => handleRemoveFile(file, e)}
         >
-          <X className='size-4 opacity-50' />
+          <X className='size-[14px]' />
         </Button>
       </div>
     )

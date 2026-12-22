@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  Badge,
   Chip,
   chipContentIconClass,
-  ChipTag,
   chipVariants,
   cn,
   OverflowText,
@@ -372,12 +372,9 @@ export function SettingsSidebar({
                           />
                         )}
                         {isLocked && (
-                          <ChipTag
-                            variant='mono'
-                            className='sidebar-collapse-hide ml-auto shrink-0'
-                          >
+                          <Badge variant='mono' className='sidebar-collapse-hide ml-auto shrink-0'>
                             Max
-                          </ChipTag>
+                          </Badge>
                         )}
                       </>
                     )

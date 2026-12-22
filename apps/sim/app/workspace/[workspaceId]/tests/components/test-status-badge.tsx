@@ -21,7 +21,7 @@ interface TestStatusBadgeProps {
 export function TestStatusBadge({ status }: TestStatusBadgeProps) {
   const config = TEST_STATUS[status]
   return (
-    <Badge variant={config.variant} dot size='sm'>
+    <Badge variant={config.variant} dot>
       {config.label}
     </Badge>
   )

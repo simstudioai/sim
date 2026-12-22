@@ -180,39 +180,35 @@ const WorkflowOutputSection = memo(
             <div className='absolute top-[7px] right-[6px] z-10 flex gap-1'>
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
-                  <Button
+                  <Chip
                     aria-label={copied ? 'Copied' : 'Copy'}
                     type='button'
-                    variant='default'
+                    variant='border-shadow'
+                    size='sm'
+                    iconOnly
                     onClick={(e) => {
                       e.stopPropagation()
                       handleCopy()
                     }}
-                    className='size-[20px] cursor-pointer border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-3)]'
-                  >
-                    {copied ? (
-                      <Check className='size-[10px] text-[var(--text-success)]' />
-                    ) : (
-                      <Clipboard className='size-[10px]' />
-                    )}
-                  </Button>
+                    leftIcon={copied ? Check : Clipboard}
+                  />
                 </Tooltip.Trigger>
                 <Tooltip.Content side='top'>{copied ? 'Copied' : 'Copy'}</Tooltip.Content>
               </Tooltip.Root>
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
-                  <Button
+                  <Chip
                     aria-label='Search'
                     type='button'
-                    variant='default'
+                    variant='border-shadow'
+                    size='sm'
+                    iconOnly
                     onClick={(e) => {
                       e.stopPropagation()
                       activateSearch()
                     }}
-                    className='size-[20px] cursor-pointer border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-3)]'
-                  >
-                    <Search className='size-[10px]' />
-                  </Button>
+                    leftIcon={Search}
+                  />
                 </Tooltip.Trigger>
                 <Tooltip.Content side='top'>Search</Tooltip.Content>
               </Tooltip.Root>
@@ -614,7 +610,7 @@ export function LogDetailsContent({
                       Version
                     </span>
                     <div className='flex w-0 flex-1 justify-end'>
-                      <Badge variant='green' size='sm' className='max-w-full truncate'>
+                      <Badge variant='green' className='max-w-full truncate'>
                         {log.deploymentVersionName || `v${log.deploymentVersion}`}
                       </Badge>
                     </div>

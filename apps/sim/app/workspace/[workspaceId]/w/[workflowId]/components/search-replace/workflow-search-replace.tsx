@@ -608,7 +608,8 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
           <Button
             aria-label='Close search'
             variant='ghost'
-            className='size-[26px] p-0 max-md:pointer-coarse:size-11'
+            size='icon-sm'
+            className='max-md:pointer-coarse:size-11'
             onClick={close}
           >
             <X className='size-[14px]' />
@@ -624,7 +625,8 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
         <div className='grid grid-cols-[2rem_minmax(0,1fr)_2rem_2rem] items-start gap-1.5 max-md:pointer-coarse:grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_2.75rem]'>
           <Button
             variant='ghost'
-            className='size-8 p-0 max-md:pointer-coarse:size-11'
+            size='icon'
+            className='max-md:pointer-coarse:size-11'
             aria-label={isReplaceExpanded ? 'Hide replace controls' : 'Show replace controls'}
             onClick={() => setIsReplaceExpanded((expanded) => !expanded)}
           >
@@ -649,7 +651,8 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
           <Button
             aria-label='Previous match'
             variant='ghost'
-            className='size-8 p-0 max-md:pointer-coarse:size-11'
+            size='icon'
+            className='max-md:pointer-coarse:size-11'
             disabled={hydratedMatches.length === 0}
             onClick={() => handleMoveActiveMatch(-1)}
           >
@@ -658,7 +661,8 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
           <Button
             aria-label='Next match'
             variant='ghost'
-            className='size-8 p-0 max-md:pointer-coarse:size-11'
+            size='icon'
+            className='max-md:pointer-coarse:size-11'
             disabled={hydratedMatches.length === 0}
             onClick={() => handleMoveActiveMatch(1)}
           >

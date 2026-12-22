@@ -26,11 +26,10 @@ export function ImpersonationBanner() {
     <Banner
       variant='destructive'
       text={getImpersonationBannerText(userLabel, userEmail)}
-      textClassName='text-red-700 dark:text-red-300'
+      textClassName='text-[var(--text-error)]'
       actionLabel={
         stopImpersonating.isPending || isRedirecting ? 'Returning...' : 'Stop impersonating'
       }
-      actionVariant='destructive'
       actionDisabled={stopImpersonating.isPending || isRedirecting}
       onAction={() =>
         stopImpersonating.mutate(undefined, {

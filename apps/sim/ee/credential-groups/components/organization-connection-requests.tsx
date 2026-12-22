@@ -129,7 +129,7 @@ export function OrganizationConnectionRequests({
         }
         badge={
           policy?.enabled && !inEffect ? (
-            <Badge variant='amber' size='sm' dot>
+            <Badge variant='amber' dot>
               Not in effect
             </Badge>
           ) : undefined

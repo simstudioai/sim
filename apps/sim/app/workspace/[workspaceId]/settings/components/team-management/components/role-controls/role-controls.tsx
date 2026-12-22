@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipDropdown, ChipTag, toast } from '@sim/emcn'
+import { Badge, ChipConfirmModal, ChipDropdown, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -71,7 +71,7 @@ export function OrganizationRoleControl({
 }: OrganizationRoleControlProps) {
   const updateMember = useUpdateOrganizationMember()
   if (!canManage || isSelf || member.role === 'owner' || member.role === 'external')
-    return <ChipTag variant='mono'>{ORG_ROLE_LABELS[member.role]}</ChipTag>
+    return <Badge variant='mono'>{ORG_ROLE_LABELS[member.role]}</Badge>
 
   const lockReason =
     organizationRoleLockReason(member.isRoleDirectoryManaged) ??
@@ -108,7 +108,7 @@ export function SeatClassControl({ organizationId, member, canManage }: SeatClas
   const updateMember = useUpdateOrganizationMember()
   const [isConfirming, setIsConfirming] = useState(false)
   const seatClass = member.seatClass ?? 'platform'
-  if (!canManage) return <ChipTag variant='mono'>{SEAT_CLASS_LABELS[seatClass]}</ChipTag>
+  if (!canManage) return <Badge variant='mono'>{SEAT_CLASS_LABELS[seatClass]}</Badge>
 
   const isAdmin = isOrgAdminRole(member.role)
   const changeTo = (next: keyof typeof SEAT_CLASS_LABELS) =>
@@ -230,7 +230,7 @@ export function InvitationRoleControl({
     isSearchOnlySeat(invitation.seatClass) ||
     !canManage
   )
-    return <ChipTag variant='mono'>{isExternal ? 'External' : ORG_ROLE_LABELS[role]}</ChipTag>
+    return <Badge variant='mono'>{isExternal ? 'External' : ORG_ROLE_LABELS[role]}</Badge>
 
   return (
     <ChipDropdown

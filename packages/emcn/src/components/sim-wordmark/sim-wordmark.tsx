@@ -14,7 +14,7 @@ const WORDMARK_SIZES = {
 } as const
 
 export interface SimWordmarkProps {
-  /** Navbar, compact 20px ChipTag, or centered application loading mark. */
+  /** Navbar, compact 20px Badge, or centered application loading mark. */
   size?: keyof typeof WORDMARK_SIZES
   /** Body ink, inherited foreground, muted brand ink, or light ink for inverse surfaces. */
   tone?: keyof typeof WORDMARK_FILLS

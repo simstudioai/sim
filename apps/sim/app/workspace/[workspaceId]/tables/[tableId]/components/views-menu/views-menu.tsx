@@ -291,7 +291,7 @@ function ViewRow({ label, isActive, onSelect, defaultState, actions }: ViewRowPr
                 key={action.label}
                 type='button'
                 variant='quiet'
-                size='icon'
+                size='icon-sm'
                 aria-label={action.label}
                 title={action.disabledReason ? undefined : action.label}
                 aria-disabled={action.disabledReason ? true : undefined}
@@ -326,7 +326,7 @@ function ViewRow({ label, isActive, onSelect, defaultState, actions }: ViewRowPr
             <Button
               type='button'
               variant='quiet'
-              size='icon'
+              size='icon-sm'
               aria-label={defaultState.isDefault ? 'Current default view' : 'Set as default'}
               title={defaultState.isDefault ? 'Current default view' : 'Set as default'}
               disabled={!defaultState.onSetDefault}

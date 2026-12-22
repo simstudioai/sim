@@ -173,10 +173,9 @@ interface ActionBadgeProps {
 
 function ActionBadge({ action }: ActionBadgeProps) {
   const [, verb] = action.split('.')
-  const variant =
-    verb === 'deleted' || verb === 'removed' || verb === 'revoked' ? 'red' : 'gray-secondary'
+  const variant = verb === 'deleted' || verb === 'removed' || verb === 'revoked' ? 'red' : 'gray'
   return (
-    <Badge variant={variant} size='sm' className='shrink-0'>
+    <Badge variant={variant} className='shrink-0'>
       {formatAction(action)}
     </Badge>
   )

@@ -4,7 +4,6 @@ import { memo, useRef, useState } from 'react'
 import {
   Button,
   ChevronDown,
-  chipHoverSurfaceClass,
   cn,
   Cursor,
   disclosureChevronClass,
@@ -107,8 +106,9 @@ export const WorkflowControls = memo(function WorkflowControls() {
                   <Tooltip.Trigger asChild>
                     <Button
                       aria-label={mode === 'hand' ? 'Mover' : 'Pointer'}
-                      className='size-[28px] rounded-sm p-0 pointer-coarse:size-11'
+                      className='pointer-coarse:size-11'
                       variant='active'
+                      size='icon'
                     >
                       {mode === 'hand' ? (
                         <Hand className='size-[14px]' />
@@ -119,11 +119,9 @@ export const WorkflowControls = memo(function WorkflowControls() {
                   </Tooltip.Trigger>
                   <Button
                     aria-label='Change canvas mode'
-                    variant='ghost'
-                    className={cn(
-                      'size-[20px] rounded-sm p-0 pointer-coarse:size-11',
-                      chipHoverSurfaceClass
-                    )}
+                    variant='quiet'
+                    size='icon-sm'
+                    className='pointer-coarse:size-11'
                   >
                     <ChevronDown
                       className={cn(disclosureChevronClass, isCanvasModeOpen && 'rotate-180')}

@@ -121,7 +121,7 @@ export function FilterRuleRow({
             : `Condition ${index + 1}`}
         </span>
         {rule.collapsed && rule.column && (
-          <Badge variant='type' size='sm'>
+          <Badge>
             {formatDisplayText(getOperatorLabel(rule.operator), {
               workflowSearchHighlight: getLabelHighlight(
                 'operator',

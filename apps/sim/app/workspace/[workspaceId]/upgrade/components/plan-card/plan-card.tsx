@@ -1,5 +1,5 @@
 'use client'
-import { Check, Chip, ChipTag, chipVariants, cn, Credit, Info, RefreshCw } from '@sim/emcn'
+import { Badge, Check, Chip, chipVariants, cn, Credit, Info, RefreshCw } from '@sim/emcn'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 /**
@@ -82,13 +82,13 @@ export function UpgradePlanCard({
       <div className='flex flex-col gap-4'>
         <div className='flex items-start justify-between gap-2'>
           <h3 className='text-[24px] text-[var(--text-primary)]'>{name}</h3>
-          {bannerText && <ChipTag variant='gray'>{bannerText}</ChipTag>}
+          {bannerText && <Badge>{bannerText}</Badge>}
         </div>
 
         <div className='flex flex-col'>
           <div className='flex items-center gap-2'>
             <span className='text-[20px] text-[var(--text-primary)] tabular-nums'>{price}</span>
-            {discountLabel && <ChipTag variant='mono'>{discountLabel}</ChipTag>}
+            {discountLabel && <Badge variant='mono'>{discountLabel}</Badge>}
           </div>
           <p className='text-base text-[var(--text-muted)]'>{priceSubtext ?? '\u00A0'}</p>
         </div>

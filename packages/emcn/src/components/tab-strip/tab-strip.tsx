@@ -491,17 +491,16 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
         >
           <Button
             type='button'
-            variant='ghost-secondary'
-            size='sm'
+            variant='ghost'
+            size='icon-sm'
             aria-label={`Close ${tab.title}`}
             tabIndex={-1}
-            className={cn('size-[24px] p-0', variant === 'floating' && 'rounded-sm')}
             onClick={(event) => {
               event.stopPropagation()
               onClose?.(tab.id)
             }}
           >
-            <X className={variant === 'floating' ? 'size-[14px]' : 'size-[11px]'} />
+            <X className='size-[14px]' />
           </Button>
         </RowActions>
       )}
@@ -1010,7 +1009,7 @@ export function TabStrip({
           <Tooltip.Trigger asChild>
             <TabStripAction
               type='button'
-              variant='ghost-secondary'
+              variant='ghost'
               size='sm'
               aria-label={newTabLabel}
               className={variant === 'attached' ? 'mb-px' : undefined}

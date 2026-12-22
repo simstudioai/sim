@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ActivityRow, ChipTag } from '@sim/emcn'
+import { ActivityRow, Badge } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
@@ -130,7 +130,7 @@ export function CustomBlocks() {
             leading: <Icon />,
             title: cb.name,
             detail: cb.description || undefined,
-            textMetadata: !cb.enabled ? <ChipTag variant='gray'>Disabled</ChipTag> : undefined,
+            textMetadata: !cb.enabled ? <Badge>Disabled</Badge> : undefined,
             density: 'comfortable' as const,
           }
           return canAdmin ? (

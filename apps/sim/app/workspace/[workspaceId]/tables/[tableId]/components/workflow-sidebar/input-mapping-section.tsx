@@ -51,13 +51,7 @@ export function InputMappingSection({
             <CollapsibleCard
               key={field.name}
               title={field.name}
-              badge={
-                field.type ? (
-                  <Badge variant='type' size='sm'>
-                    {field.type}
-                  </Badge>
-                ) : undefined
-              }
+              badge={field.type ? <Badge>{field.type}</Badge> : undefined}
               collapsed={collapsed[field.name] ?? false}
               onToggleCollapse={() => toggle(field.name)}
             >

@@ -709,9 +709,7 @@ function ServerDetailView({
                             <span className='block truncate text-sm text-[var(--text-tertiary)]'>
                               {name}
                             </span>
-                            <Badge variant='type' size='sm'>
-                              {prop.type || 'any'}
-                            </Badge>
+                            <Badge>{prop.type || 'any'}</Badge>
                           </div>
                         </div>
                         <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
@@ -1055,13 +1053,7 @@ export function WorkflowMcpServers() {
                     leading={<McpIcon />}
                     title={server.name}
                     detail={`${count} tool${count !== 1 ? 's' : ''}`}
-                    textMetadata={
-                      server.isPublic ? (
-                        <Badge variant='outline' size='sm'>
-                          Public
-                        </Badge>
-                      ) : undefined
-                    }
+                    textMetadata={server.isPublic ? <Badge>Public</Badge> : undefined}
                     onOpen={() => {
                       // A lingering ?server-tab= (dead deep link) must not re-target the next open — reset it in the same batched push.
                       void setServerTab(null)

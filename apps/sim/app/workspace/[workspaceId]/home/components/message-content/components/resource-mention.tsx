@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { chipHoverSurfaceClass, ChipTag, chipTagVariants, cn, OverflowText } from '@sim/emcn'
+import { Badge, badgeVariants, chipHoverSurfaceClass, cn, OverflowText } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 
 interface ResourceMentionProps {
@@ -21,7 +21,7 @@ export function ResourceMention({
   ariaLabel,
   variant = 'mono',
 }: ResourceMentionProps) {
-  const classes = cn(chipTagVariants({ variant }), 'max-w-full align-middle')
+  const classes = cn(badgeVariants({ variant }), 'max-w-full align-middle')
   const content = (
     <>
       {icon}
@@ -30,7 +30,7 @@ export function ResourceMention({
   )
   if (onRemove) {
     return (
-      <ChipTag
+      <Badge
         variant={variant}
         className='max-w-full align-middle'
         rightIcon={X}
@@ -49,7 +49,7 @@ export function ResourceMention({
         ) : (
           content
         )}
-      </ChipTag>
+      </Badge>
     )
   }
   if (!onSelect) return <span className={classes}>{content}</span>

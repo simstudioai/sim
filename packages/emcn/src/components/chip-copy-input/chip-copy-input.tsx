@@ -54,7 +54,7 @@ export const ChipCopyInput = React.forwardRef<HTMLInputElement, ChipCopyInputPro
               <Button
                 type='button'
                 variant='quiet'
-                size='icon'
+                size='icon-sm'
                 onClick={() => copy(value)}
                 aria-label={copyLabel}
               >

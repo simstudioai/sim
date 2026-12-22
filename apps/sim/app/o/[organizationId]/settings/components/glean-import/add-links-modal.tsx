@@ -201,7 +201,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
                     : null,
                 ownerName,
                 end: problem ? (
-                  <Badge variant={OUTCOMES[problem.reason].variant} size='sm'>
+                  <Badge variant={OUTCOMES[problem.reason].variant}>
                     {OUTCOMES[problem.reason].label}
                   </Badge>
                 ) : (

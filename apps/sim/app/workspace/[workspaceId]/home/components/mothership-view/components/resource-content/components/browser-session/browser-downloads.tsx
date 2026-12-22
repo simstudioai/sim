@@ -132,10 +132,10 @@ export function BrowserDownloads({ scopeId, open, requestOpen, onClose }: Browse
           ref={buttonRef}
           type='button'
           variant='subtle'
-          size='sm'
+          size='icon'
           aria-label={label}
           title={label}
-          className='relative size-[30px] shrink-0 overflow-hidden p-0'
+          className='relative overflow-hidden'
           onClick={() => setHasUnviewedCompletion(false)}
         >
           {hasActiveDownloads ? (

@@ -1,6 +1,5 @@
 import {
   chipVariants,
-  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -47,9 +46,9 @@ export function RowActionsMenu({ label, actions }: RowActionsMenuProps) {
         <button
           type='button'
           aria-label={label}
-          className={cn(chipVariants(), 'hover-hover:bg-[var(--surface-active)]')}
+          className={chipVariants({ iconOnly: true, size: 'sm' })}
         >
-          <MoreHorizontal className='size-4 shrink-0 text-[var(--text-icon)]' />
+          <MoreHorizontal className='size-[14px] shrink-0 text-[var(--text-icon)]' />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' width='menu'>

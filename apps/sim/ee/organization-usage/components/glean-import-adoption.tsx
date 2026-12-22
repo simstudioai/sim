@@ -279,11 +279,7 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge
-                      variant={STATES[row.state].variant}
-                      size='sm'
-                      className='whitespace-nowrap'
-                    >
+                    <Badge variant={STATES[row.state].variant} className='whitespace-nowrap'>
                       {STATES[row.state].label}
                     </Badge>
                   </TableCell>

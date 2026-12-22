@@ -609,9 +609,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                           <span className='block truncate text-sm text-[var(--text-tertiary)]'>
                             {i.name}
                           </span>
-                          <Badge variant='type' size='sm'>
-                            {i.type}
-                          </Badge>
+                          <Badge>{i.type}</Badge>
                         </div>
                         <ChevronDown
                           className={cn(

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import {
   Button,
+  Chip,
   ChipCombobox,
   ChipInput,
   cn,
@@ -639,10 +640,12 @@ export function WorkflowSidebarBody({
                     {!isEnrichment && (
                       <Tooltip.Root>
                         <Tooltip.Trigger asChild>
-                          <Button
+                          <Chip
                             aria-label='Open workflow'
                             type='button'
-                            variant='ghost'
+                            variant='border-shadow'
+                            size='sm'
+                            iconOnly
                             onClick={() =>
                               window.open(
                                 `/workspace/${workspaceId}/w/${selectedWorkflowId}`,
@@ -650,10 +653,9 @@ export function WorkflowSidebarBody({
                                 'noopener,noreferrer'
                               )
                             }
-                            className='absolute right-[6px] bottom-1.5 z-10 size-[24px] cursor-pointer border border-[var(--border)] bg-[var(--surface-2)] p-0 hover-hover:bg-[var(--surface-4)]'
-                          >
-                            <SquareArrowUpRight className='size-[12px]' />
-                          </Button>
+                            className='absolute right-[6px] bottom-1.5 z-10'
+                            leftIcon={SquareArrowUpRight}
+                          />
                         </Tooltip.Trigger>
                         <Tooltip.Content side='top'>Open workflow</Tooltip.Content>
                       </Tooltip.Root>

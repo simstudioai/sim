@@ -57,9 +57,7 @@ export function AwsMarketplaceSubscriptionSection({
           return (
             <div key={license.id} className='flex flex-col gap-4'>
               <SettingsRow label='Status'>
-                <Badge variant={badge.variant} size='sm'>
-                  {badge.label}
-                </Badge>
+                <Badge variant={badge.variant}>{badge.label}</Badge>
               </SettingsRow>
               {rows.map((row) => (
                 <SettingsRow key={row.label} label={row.label}>

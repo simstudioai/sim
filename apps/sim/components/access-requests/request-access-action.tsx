@@ -67,11 +67,7 @@ export function RequestAccessAction({
   variant,
 }: RequestAccessActionProps) {
   if (pendingRequestId && pendingRequestByAnother)
-    return (
-      <Badge variant='gray' size='sm' title={REQUESTED_BY_ANOTHER_ADMIN}>
-        Request pending
-      </Badge>
-    )
+    return <Badge title={REQUESTED_BY_ANOTHER_ADMIN}>Request pending</Badge>
   if (pendingRequestId) {
     if (onViewRequest) {
       return (

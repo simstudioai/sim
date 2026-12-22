@@ -993,13 +993,13 @@ function ChipModalPasswordControl({
           <Button
             type='button'
             variant='ghost'
+            size='icon-sm'
             disabled={disabled}
             // Keep focus on the input: letting the button take it would fire the
             // blur re-mask first, so the click would toggle back from `false`
             // and "Hide" would leave a focused password on screen.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => setRevealed((current) => !current)}
-            className='size-6 shrink-0 p-0 text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             aria-label={revealed ? 'Hide password' : 'Show password'}
           >
             {revealed ? <EyeOff className='size-[14px]' /> : <Eye className='size-[14px]' />}

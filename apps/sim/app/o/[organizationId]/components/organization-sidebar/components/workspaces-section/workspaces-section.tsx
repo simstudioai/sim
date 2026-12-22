@@ -54,7 +54,7 @@ export function WorkspacesSection({
               <Tooltip.Trigger asChild>
                 <Button
                   variant='quiet'
-                  size='icon'
+                  size='icon-sm'
                   aria-label='New workspace'
                   disabled={!canCreate || isCreating}
                   onClick={openCreate}

@@ -191,7 +191,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
                     <Tooltip.Trigger asChild>
                       <Button
                         aria-label={isCopied ? 'Copied' : 'Copy to clipboard'}
-                        variant='ghost-secondary'
+                        variant='ghost'
                         className='p-0'
                         onClick={() => {
                           const contentToCopy =

@@ -167,7 +167,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
                         <Button
                           type='button'
                           variant='quiet'
-                          size='icon'
+                          size='icon-sm'
                           disabled={busy}
                           onClick={() => void toggleReveal()}
                           aria-label={revealed ? 'Hide password' : 'Show password'}
@@ -189,7 +189,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
                           <Button
                             type='button'
                             variant='quiet'
-                            size='icon'
+                            size='icon-sm'
                             disabled={busy}
                             onClick={() => void copy()}
                             aria-label='Copy password'

@@ -155,7 +155,7 @@ function UsageInfo({ label, info }: UsageInfoProps) {
       <PopoverTrigger asChild>
         <Button
           variant='quiet'
-          size='icon'
+          size='icon-sm'
           aria-label={label}
           aria-describedby={!open && tooltip.state.visible ? tooltipId : undefined}
           {...tooltip.handlers}

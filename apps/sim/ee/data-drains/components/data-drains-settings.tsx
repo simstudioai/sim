@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, Badge, ChipTag } from '@sim/emcn'
+import { ActivityRow, Badge } from '@sim/emcn'
 import { Database, Plus } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import type { ListedDataDrain } from '@/lib/api/contracts/data-drains'
@@ -25,9 +25,9 @@ interface DataDrainsSettingsProps {
 
 /** Marks a drain that is off or keeps failing. */
 function drainStatus(drain: ListedDataDrain) {
-  if (!drain.enabled) return <ChipTag variant='gray'>Disabled</ChipTag>
+  if (!drain.enabled) return <Badge>Disabled</Badge>
   return drain.failing ? (
-    <Badge variant='red' size='sm' dot>
+    <Badge variant='red' dot>
       Failing
     </Badge>
   ) : undefined

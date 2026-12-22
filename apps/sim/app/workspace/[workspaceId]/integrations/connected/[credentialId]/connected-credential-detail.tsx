@@ -2,13 +2,13 @@
 
 import { type ComponentType, useCallback, useMemo, useRef, useState } from 'react'
 import {
+  Badge,
   Chip,
   ChipConfirmModal,
   ChipCopyInput,
   ChipInput,
   ChipLink,
   ChipModalField,
-  ChipTag,
   ChipTextarea,
   cn,
   OverflowText,
@@ -97,7 +97,7 @@ function WorkflowUsageList({ usage }: WorkflowUsageListProps) {
             label={workflow.workflowName}
             className='text-small text-[var(--text-body)]'
           />
-          {workflow.hasActiveSchedule && <ChipTag variant='gray'>Scheduled</ChipTag>}
+          {workflow.hasActiveSchedule && <Badge>Scheduled</Badge>}
         </li>
       ))}
       {total > workflows.length && (

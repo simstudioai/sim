@@ -138,7 +138,7 @@ function ClientSecretField({
             <Button
               type='button'
               variant='quiet'
-              size='icon'
+              size='icon-sm'
               onClick={() => setIsRevealed((s) => !s)}
               aria-label={isRevealed ? 'Hide client secret' : 'Show client secret'}
             >

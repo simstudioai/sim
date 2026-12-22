@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  Badge,
   Chip,
   ChipModal,
   ChipModalBody,
@@ -8,7 +9,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipTag,
   toast,
 } from '@sim/emcn'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
@@ -53,7 +53,7 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
         {request && (
           <>
             <div className='flex flex-wrap items-center gap-2 px-2'>
-              <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
+              <Badge>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</Badge>
               <span className='text-caption text-[var(--text-muted)]'>
                 {new Date(request.createdAt).toLocaleDateString()}
                 {request.filedBy && ` · Filed by ${request.filedBy.name}`}

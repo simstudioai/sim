@@ -44,7 +44,7 @@ Use CSS variable pattern (`text-[var(--text-body)]`), never Tailwind semantics (
 
 ## Buttons and chips
 
-Header/action chrome is `Chip`/`ChipLink` (variants `primary`, `destructive`, `outline`, `border`, `border-shadow`; omit `variant` for the bare chip, and `filled` is reserved for chip fields and triggers). Selection and toggles use the `active` prop, never a variant. A single-resource Delete is a plain chip behind `ChipConfirmModal`; `destructive` is only for at-scale actions (`.claude/rules/sim-settings-pages.md` "Deleting a resource"). `Button` is only for icon-only toolbar controls (`ghost`/`quiet`, `size='icon'`).
+Header/action chrome is `Chip`/`ChipLink` (variants `primary`, `destructive`, `outline`, `border`, `border-shadow`; omit `variant` for the bare chip, and `filled` is reserved for chip fields and triggers). Selection and toggles use the `active` prop, never a variant. A single-resource Delete is a plain chip behind `ChipConfirmModal`; `destructive` is only for at-scale actions (`.claude/rules/sim-settings-pages.md` "Deleting a resource"). `Button` is only for icon-only toolbar controls (`ghost`/`quiet`, `size='icon'` 30px or `size='icon-sm'` 24px; never a `size-[…]` override).
 
 ## Delete/Remove Confirmations
 
@@ -56,7 +56,7 @@ Use `ChipConfirmModal` (title "Delete/Remove {ItemType}", `confirm={{ label, onC
 
 ## Badges
 
-`red`=error/failed, `gray-secondary`=metadata/roles, `type`=type annotations, `green`=success/active, `gray`=neutral, `amber`=processing, `orange`=paused, `blue`=info. Use `dot` prop for status indicators.
+`gray` (default)=neutral, metadata, roles, types; `red`=error/failed; `green`=success/active; `amber`=processing; `orange`=paused/warning; `blue`=info. Use `dot` for status indicators. `mono`/`field` are content tags (values, mentions, field chips). One size; never restyle a badge through `className`.
 
 ## Icons
 

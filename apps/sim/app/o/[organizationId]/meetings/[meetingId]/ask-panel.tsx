@@ -237,7 +237,7 @@ export function AskPanel({ className, onClose, ...props }: AskPanelProps) {
     >
       <div className='flex h-[44px] shrink-0 items-center gap-1 px-4'>
         <h2 className='min-w-0 flex-1 text-sm text-[var(--text-body)]'>Ask</h2>
-        <Button variant='quiet' size='icon' aria-label='Close Ask' onClick={onClose}>
+        <Button variant='quiet' size='icon-sm' aria-label='Close Ask' onClick={onClose}>
           <X className='size-[14px]' />
         </Button>
       </div>

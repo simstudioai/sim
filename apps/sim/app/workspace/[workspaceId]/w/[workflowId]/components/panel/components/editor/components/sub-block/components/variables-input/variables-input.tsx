@@ -408,11 +408,7 @@ export function VariablesInput({
                           })
                         : `Variable ${index + 1}`}
                     </span>
-                    {assignment.variableName && (
-                      <Badge variant='type' size='sm'>
-                        {assignment.type}
-                      </Badge>
-                    )}
+                    {assignment.variableName && <Badge>{assignment.type}</Badge>}
                   </div>
                   <div className='flex items-center gap-2 pl-2'>
                     <Button

@@ -116,7 +116,7 @@ function ProblemItems({
           key={item.id}
           className='flex items-start gap-x-3 gap-y-1 py-1.5 text-sm max-sm:flex-wrap'
         >
-          <Badge variant={problem.variant} size='sm' className='mt-0.5 w-[58px] justify-center'>
+          <Badge variant={problem.variant} className='mt-0.5 w-[58px] justify-center'>
             {problem.label}
           </Badge>
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>

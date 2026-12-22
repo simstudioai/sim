@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useId, useState } from 'react'
 import {
-  Button,
+  Chip,
   ChipButtonGroup,
   ChipButtonGroupItem,
   ChipConfirmModal,
@@ -260,15 +260,16 @@ export function GeneralDeploy({
                 </div>
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
-                    <Button
+                    <Chip
                       aria-label='See preview'
                       type='button'
-                      variant='default'
+                      variant='border-shadow'
+                      size='sm'
+                      iconOnly
                       onClick={() => setShowExpandedPreview(true)}
-                      className='absolute right-[8px] bottom-2 z-10 size-[28px] cursor-pointer bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-3)]'
-                    >
-                      <Expand className='size-[14px]' />
-                    </Button>
+                      className='absolute right-[8px] bottom-2 z-10'
+                      leftIcon={Expand}
+                    />
                   </Tooltip.Trigger>
                   <Tooltip.Content side='top'>See preview</Tooltip.Content>
                 </Tooltip.Root>

@@ -235,13 +235,7 @@ function InputMappingField({
   return (
     <CollapsibleCard
       title={fieldName}
-      badge={
-        fieldType ? (
-          <Badge variant='type' size='sm'>
-            {fieldType}
-          </Badge>
-        ) : undefined
-      }
+      badge={fieldType ? <Badge>{fieldType}</Badge> : undefined}
       collapsed={collapsed}
       onToggleCollapse={onToggleCollapse}
     >

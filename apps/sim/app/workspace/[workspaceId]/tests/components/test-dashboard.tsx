@@ -156,7 +156,7 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
                     )}
                   </TableCell>
                   <TableCell className='align-top'>
-                    <Badge variant={CASE_STATE[testCase.state].variant} dot size='sm'>
+                    <Badge variant={CASE_STATE[testCase.state].variant} dot>
                       {CASE_STATE[testCase.state].label}
                     </Badge>
                   </TableCell>
@@ -204,7 +204,7 @@ function freshnessLine(run: RunDetail | null): { lead: ReactNode; text: string }
   if (run.status === 'running') {
     return {
       lead: (
-        <Badge variant='amber' dot size='sm'>
+        <Badge variant='amber' dot>
           Running
         </Badge>
       ),
@@ -214,11 +214,7 @@ function freshnessLine(run: RunDetail | null): { lead: ReactNode; text: string }
   const when = formatRelativeTime(run.completedAt ?? run.startedAt)
   if (run.status === 'error') {
     return {
-      lead: (
-        <Badge variant='red' size='sm'>
-          Didn’t finish
-        </Badge>
-      ),
+      lead: <Badge variant='red'>Didn’t finish</Badge>,
       text: `${when}: ${run.error ?? 'the run failed'}`,
     }
   }
@@ -227,11 +223,7 @@ function freshnessLine(run: RunDetail | null): { lead: ReactNode; text: string }
       .filter((workflow) => workflow.stale)
       .map((workflow) => workflow.name ?? 'A deleted workflow')
     return {
-      lead: (
-        <Badge variant='amber' size='sm'>
-          Out of date
-        </Badge>
-      ),
+      lead: <Badge variant='amber'>Out of date</Badge>,
       text:
         changed.length > 0
           ? `${changed.join(', ')} changed after this run ${when}`
@@ -297,9 +289,7 @@ function WorkflowsSection({ workflows }: WorkflowsSectionProps) {
                   <span className='flex items-center gap-2'>
                     {name}
                     {workflow.draft ? (
-                      <Badge variant='gray-secondary' size='sm'>
-                        Draft
-                      </Badge>
+                      <Badge>Draft</Badge>
                     ) : (
                       version !== null && (
                         <span className='text-[var(--text-muted)]'>v{version}</span>
@@ -308,11 +298,7 @@ function WorkflowsSection({ workflows }: WorkflowsSectionProps) {
                   </span>
                 </TableCell>
                 <TableCell className='text-right'>
-                  {workflow.stale && (
-                    <Badge variant='amber' size='sm'>
-                      Out of date
-                    </Badge>
-                  )}
+                  {workflow.stale && <Badge variant='amber'>Out of date</Badge>}
                 </TableCell>
               </TableRow>
             )

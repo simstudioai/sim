@@ -1,5 +1,5 @@
 import type { ComponentType, HTMLAttributes } from 'react'
-import { chipIconSlotClass, ChipTag, cn } from '@sim/emcn'
+import { Badge, chipIconSlotClass, cn } from '@sim/emcn'
 import { isLightTileColor } from '@sim/workflow-renderer/tile-icon-color'
 
 const WORKFLOW_ROLE_ACCENTS = {
@@ -200,7 +200,7 @@ function WorkflowTypeIcon({
   const typeAccent = getWorkflowTypeAccent(type)
 
   return (
-    <ChipTag
+    <Badge
       variant={typeAccent.variant}
       tone={typeAccent.tone}
       className={cn('size-[16px] shrink-0 justify-center p-0', className)}
@@ -213,7 +213,7 @@ function WorkflowTypeIcon({
           iconClassName
         )}
       />
-    </ChipTag>
+    </Badge>
   )
 }
 
@@ -251,7 +251,7 @@ export function WorkflowTypeTag({
 
   if (isIntegration) {
     return (
-      <ChipTag
+      <Badge
         variant='brand'
         brandColor={iconBgColor}
         brandForeground={isLightTileColor(iconBgColor) ? 'dark' : 'light'}
@@ -261,12 +261,12 @@ export function WorkflowTypeTag({
       >
         <Icon className='size-[14px] shrink-0' />
         {label}
-      </ChipTag>
+      </Badge>
     )
   }
 
   return (
-    <ChipTag
+    <Badge
       variant={typeAccent.variant}
       tone={typeAccent.tone}
       className={sharedClassName}
@@ -274,6 +274,6 @@ export function WorkflowTypeTag({
     >
       <Icon className='size-[14px] shrink-0' />
       {label}
-    </ChipTag>
+    </Badge>
   )
 }

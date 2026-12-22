@@ -29,7 +29,7 @@ export function ToolbarButton({
         <Button
           type='button'
           variant={isActive ? 'active' : 'ghost'}
-          size='icon'
+          size='icon-sm'
           aria-label={label}
           aria-pressed={isActive}
           disabled={disabled}

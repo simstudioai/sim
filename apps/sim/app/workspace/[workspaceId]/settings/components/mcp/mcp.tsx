@@ -555,7 +555,7 @@ export function MCP() {
                             <Tooltip.Root>
                               <Tooltip.Trigger asChild>
                                 <div className='flex items-center'>
-                                  <Badge variant={getIssueBadgeVariant(issues[0].issue)} size='sm'>
+                                  <Badge variant={getIssueBadgeVariant(issues[0].issue)}>
                                     {getIssueBadgeLabel(issues[0].issue)}
                                   </Badge>
                                 </div>
@@ -607,14 +607,8 @@ export function MCP() {
                                     <span className='text-sm text-[var(--text-primary)]'>
                                       {paramName}
                                     </span>
-                                    <Badge variant='outline' size='sm'>
-                                      {paramType}
-                                    </Badge>
-                                    {isRequired && (
-                                      <Badge variant='default' size='sm'>
-                                        required
-                                      </Badge>
-                                    )}
+                                    <Badge>{paramType}</Badge>
+                                    {isRequired && <Badge>required</Badge>}
                                   </div>
                                   {paramDesc && (
                                     <p className='mt-[3px] text-caption leading-relaxed text-[var(--text-tertiary)]'>

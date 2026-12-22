@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { ChipTag, Combobox, type ComboboxOption } from '@sim/emcn'
+import { Badge, Combobox, type ComboboxOption } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { useQueries } from '@tanstack/react-query'
 import { PackageSearchIcon } from '@/components/icons'
@@ -194,7 +194,8 @@ export function KnowledgeBaseSelector({
               label: labelOf(kb),
             })
             return (
-              <ChipTag
+              <Badge
+                variant='mono'
                 key={kb.id}
                 leftIcon={PackageSearchIcon}
                 rightIcon={!disabled && !isPreview ? X : undefined}
@@ -204,7 +205,7 @@ export function KnowledgeBaseSelector({
                 }
               >
                 {formatDisplayText(labelOf(kb), { workflowSearchHighlight })}
-              </ChipTag>
+              </Badge>
             )
           })}
         </div>

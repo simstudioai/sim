@@ -81,7 +81,7 @@ export function SortRuleRow({
             : `Sort ${index + 1}`}
         </span>
         {rule.collapsed && rule.column && (
-          <Badge variant='type' size='sm'>
+          <Badge>
             {formatDisplayText(getDirectionLabel(rule.direction), {
               workflowSearchHighlight: getLabelHighlight(
                 'direction',

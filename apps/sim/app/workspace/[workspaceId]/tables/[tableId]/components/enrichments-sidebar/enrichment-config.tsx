@@ -269,11 +269,7 @@ export function EnrichmentConfig({
                 <CollapsibleCard
                   key={input.id}
                   title={input.required ? `${input.name} *` : input.name}
-                  badge={
-                    <Badge variant='type' size='sm'>
-                      {input.type}
-                    </Badge>
-                  }
+                  badge={<Badge>{input.type}</Badge>}
                   collapsed={collapsed[input.id] ?? false}
                   onToggleCollapse={() =>
                     setCollapsed((prev) => ({ ...prev, [input.id]: !prev[input.id] }))
@@ -315,11 +311,7 @@ export function EnrichmentConfig({
                 <CollapsibleCard
                   key={output.id}
                   title={output.name}
-                  badge={
-                    <Badge variant='type' size='sm'>
-                      {output.type}
-                    </Badge>
-                  }
+                  badge={<Badge>{output.type}</Badge>}
                   collapsed={collapsed[`out:${output.id}`] ?? false}
                   onToggleCollapse={() =>
                     setCollapsed((prev) => ({

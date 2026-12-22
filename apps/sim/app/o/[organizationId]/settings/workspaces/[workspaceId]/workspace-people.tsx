@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, Avatar, Chip, ChipTag } from '@sim/emcn'
+import { ActivityRow, Avatar, Badge, Chip } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -212,7 +212,7 @@ function personRow({ member, workspaceId, rosterWorkspaces, href }: PersonRowOpt
       textMetadata={
         status || access ? (
           <>
-            {status && <ChipTag variant='gray'>{status}</ChipTag>}
+            {status && <Badge>{status}</Badge>}
             {access && WORKSPACE_ROLE_LABELS[access.permission]}
           </>
         ) : undefined

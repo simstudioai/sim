@@ -247,7 +247,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
                   ref={previousReports}
                   aria-label='Previous reports'
                   variant='ghost'
-                  size='icon'
+                  size='icon-sm'
                   className='pointer-coarse:size-11'
                   disabled={branch.page === 1}
                   onClick={(event) => changePage(branch.page - 1, 'previous', event)}
@@ -258,7 +258,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
                   ref={nextReports}
                   aria-label='Next reports'
                   variant='ghost'
-                  size='icon'
+                  size='icon-sm'
                   className='pointer-coarse:size-11'
                   disabled={branch.page * size >= branch.totalReports}
                   onClick={(event) => changePage(branch.page + 1, 'next', event)}

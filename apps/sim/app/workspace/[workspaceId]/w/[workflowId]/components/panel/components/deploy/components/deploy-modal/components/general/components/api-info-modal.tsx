@@ -246,9 +246,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
                         <span className='block truncate text-sm text-[var(--text-tertiary)]'>
                           {field.name}
                         </span>
-                        <Badge variant='type' size='sm'>
-                          {field.type || 'string'}
-                        </Badge>
+                        <Badge>{field.type || 'string'}</Badge>
                       </div>
                     </div>
                     <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>

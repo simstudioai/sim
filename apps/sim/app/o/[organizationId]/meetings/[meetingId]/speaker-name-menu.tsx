@@ -43,7 +43,7 @@ export function SpeakerNameMenu({ organizationId, meeting, label, name }: Speake
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button
-          variant='ghost-secondary'
+          variant='ghost'
           className='max-w-full justify-start p-0 text-left text-caption leading-5 break-words focus-visible:underline'
         >
           {name}

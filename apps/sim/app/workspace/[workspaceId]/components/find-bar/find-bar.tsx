@@ -140,7 +140,7 @@ export const FindBar = memo(function FindBar({
           <Button
             type='button'
             variant='ghost'
-            size='icon'
+            size='icon-sm'
             className='shrink-0'
             aria-label={showReplace ? 'Hide replace' : 'Show replace'}
             aria-expanded={showReplace}
@@ -166,7 +166,7 @@ export const FindBar = memo(function FindBar({
               <Button
                 type='button'
                 variant='ghost'
-                size='icon'
+                size='icon-sm'
                 className='-mr-1 shrink-0'
                 aria-label='Clear search'
                 onClick={() => {
@@ -191,7 +191,7 @@ export const FindBar = memo(function FindBar({
         <Button
           type='button'
           variant='ghost'
-          size='icon'
+          size='icon-sm'
           className='shrink-0'
           aria-label='Previous match'
           title='Previous match (Shift+Enter)'
@@ -203,7 +203,7 @@ export const FindBar = memo(function FindBar({
         <Button
           type='button'
           variant='ghost'
-          size='icon'
+          size='icon-sm'
           className='shrink-0'
           aria-label='Next match'
           title='Next match (Enter)'
@@ -215,7 +215,7 @@ export const FindBar = memo(function FindBar({
         <Button
           type='button'
           variant='ghost'
-          size='icon'
+          size='icon-sm'
           className='shrink-0'
           aria-label='Close find'
           title='Close (Esc)'

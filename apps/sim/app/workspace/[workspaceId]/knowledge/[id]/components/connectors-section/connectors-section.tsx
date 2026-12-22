@@ -154,14 +154,10 @@ function ConnectorCard({
         description={sourceDescription || undefined}
         badge={
           <>
-            <Badge variant={statusConfig.variant} size='sm' dot>
+            <Badge variant={statusConfig.variant} dot>
               {statusConfig.label}
             </Badge>
-            {syncsPerMember && (
-              <Badge variant='gray' size='sm' icon={Users}>
-                Per member
-              </Badge>
-            )}
+            {syncsPerMember && <Badge leftIcon={Users}>Per member</Badge>}
           </>
         }
         trailing={

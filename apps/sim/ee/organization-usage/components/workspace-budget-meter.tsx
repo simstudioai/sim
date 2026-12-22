@@ -18,11 +18,7 @@ export function WorkspaceBudgetMeter({ budget }: WorkspaceBudgetMeterProps) {
         <span className='text-sm whitespace-nowrap text-[var(--text-body)] tabular-nums'>
           {`${creditsUsed.toLocaleString()} of ${formatCreditsLabel(creditLimit)}`}
         </span>
-        {reached && (
-          <Badge variant='red' size='sm'>
-            Budget reached
-          </Badge>
-        )}
+        {reached && <Badge variant='red'>Budget reached</Badge>}
       </div>
       <div className='flex items-center gap-2'>
         <div

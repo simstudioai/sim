@@ -434,11 +434,7 @@ function FieldFormat({
         <span className='block truncate text-sm text-[var(--text-tertiary)]'>
           {field.name || `${title} ${index + 1}`}
         </span>
-        {field.name && showType && (
-          <Badge variant='type' size='sm'>
-            {field.type}
-          </Badge>
-        )}
+        {field.name && showType && <Badge>{field.type}</Badge>}
       </div>
       <div
         role='presentation'

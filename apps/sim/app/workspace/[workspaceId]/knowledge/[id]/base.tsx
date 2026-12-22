@@ -162,49 +162,27 @@ interface KnowledgeBaseProps {
 const getStatusBadge = (doc: DocumentData) => {
   switch (getDocumentIndexingStatus(doc)) {
     case 'pending':
-      return (
-        <Badge variant='gray' size='sm'>
-          Pending
-        </Badge>
-      )
+      return <Badge>Pending</Badge>
     case 'processing':
       return (
-        <Badge variant='purple' size='sm' icon={Spinner}>
+        <Badge variant='purple' leftIcon={Spinner}>
           Processing
         </Badge>
       )
     case 'skipped':
-      return (
-        <Badge variant='gray' size='sm'>
-          Skipped
-        </Badge>
-      )
+      return <Badge>Skipped</Badge>
     case 'failed':
       return doc.processingError ? (
-        <Badge variant='red' size='sm' icon={CircleAlert}>
+        <Badge variant='red' leftIcon={CircleAlert}>
           Failed
         </Badge>
       ) : (
-        <Badge variant='red' size='sm'>
-          Failed
-        </Badge>
+        <Badge variant='red'>Failed</Badge>
       )
     case 'completed':
-      return doc.enabled ? (
-        <Badge variant='green' size='sm'>
-          Enabled
-        </Badge>
-      ) : (
-        <Badge variant='gray' size='sm'>
-          Disabled
-        </Badge>
-      )
+      return doc.enabled ? <Badge variant='green'>Enabled</Badge> : <Badge>Disabled</Badge>
     default:
-      return (
-        <Badge variant='gray' size='sm'>
-          Unknown
-        </Badge>
-      )
+      return <Badge>Unknown</Badge>
   }
 }
 

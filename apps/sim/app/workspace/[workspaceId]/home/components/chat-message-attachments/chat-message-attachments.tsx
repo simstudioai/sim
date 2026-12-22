@@ -1,13 +1,13 @@
-import { ChipTag, cn, Lightbox, OverflowText } from '@sim/emcn'
+import { Badge, cn, Lightbox, OverflowText } from '@sim/emcn'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/types'
 
 function FileAttachmentPill(props: { mediaType: string; filename: string }) {
   const Icon = getDocumentIcon(props.mediaType, props.filename)
   return (
-    <ChipTag variant='mono' leftIcon={Icon} className='max-w-60'>
+    <Badge variant='mono' leftIcon={Icon} className='max-w-60'>
       <OverflowText label={props.filename} />
-    </ChipTag>
+    </Badge>
   )
 }
 

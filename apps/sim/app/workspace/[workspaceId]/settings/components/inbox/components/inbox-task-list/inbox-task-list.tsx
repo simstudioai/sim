@@ -20,13 +20,13 @@ import { useInboxConfig, useInboxTasks } from '@/hooks/queries/inbox'
 
 const STATUS_BADGES: Record<
   string,
-  { label: string; variant: 'gray' | 'amber' | 'green' | 'red' | 'gray-secondary' }
+  { label: string; variant: 'gray' | 'amber' | 'green' | 'red' | 'gray' }
 > = {
   received: { label: 'Received', variant: 'gray' },
   processing: { label: 'Processing', variant: 'amber' },
   completed: { label: 'Complete', variant: 'green' },
   failed: { label: 'Failed', variant: 'red' },
-  rejected: { label: 'Rejected', variant: 'gray-secondary' },
+  rejected: { label: 'Rejected', variant: 'gray' },
 }
 
 export function InboxTaskList() {
@@ -123,7 +123,7 @@ export function InboxTaskList() {
                     <Paperclip aria-label='Has attachments' className='size-[14px] shrink-0' />
                   )}
                   <span className='whitespace-nowrap'>{formatRelativeTime(task.createdAt)}</span>
-                  <Badge variant={statusBadge.variant} size='sm'>
+                  <Badge variant={statusBadge.variant}>
                     {task.status === 'processing' && (
                       <span className='mr-1 inline-block size-[6px] animate-pulse rounded-full bg-[var(--badge-amber-text)]' />
                     )}

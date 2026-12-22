@@ -54,7 +54,7 @@ export function ToolbarMenu({ editor, label, value, active, items }: ToolbarMenu
               <Button
                 type='button'
                 variant={active ? 'active' : 'ghost'}
-                size='icon'
+                size='icon-sm'
                 aria-label={label}
                 className={cn(
                   'size-10 focus-visible:bg-[var(--surface-hover)] sm:size-[28px]',

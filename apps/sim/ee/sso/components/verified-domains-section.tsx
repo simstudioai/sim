@@ -3,11 +3,11 @@
 import { useState } from 'react'
 import {
   ActivityRow,
+  Badge,
   Chip,
   ChipConfirmModal,
   ChipCopyInput,
   ChipInput,
-  ChipTag,
   toast,
 } from '@sim/emcn'
 import { Link } from '@sim/emcn/icons'
@@ -165,9 +165,9 @@ export function VerifiedDomainsSection({
                     title={domain.domain}
                     detail={isVerified ? 'Ownership verified' : 'Awaiting DNS verification'}
                     textMetadata={
-                      <ChipTag variant={isVerified ? 'mono' : 'gray'}>
+                      <Badge variant={isVerified ? 'green' : 'gray'}>
                         {isVerified ? 'Verified' : 'Pending'}
-                      </ChipTag>
+                      </Badge>
                     }
                     actions={
                       <>

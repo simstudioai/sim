@@ -1,6 +1,6 @@
 'use client'
 
-import { ActivityRow, Chip, ChipSwitch, ChipTag } from '@sim/emcn'
+import { ActivityRow, Badge, Chip, ChipSwitch } from '@sim/emcn'
 import { Lock } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -149,9 +149,7 @@ export function AccessRequestsSettings({
                   density='comfortable'
                   title={request.targetLabel}
                   detail={new Date(request.createdAt).toLocaleDateString()}
-                  textMetadata={
-                    <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
-                  }
+                  textMetadata={<Badge>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</Badge>}
                   onOpen={() => void setParams({ requestId: request.id }, { history: 'push' })}
                 />
               ))}
@@ -183,11 +181,7 @@ export function AccessRequestsSettings({
                   density='comfortable'
                   leading={entry.state === 'allowed' ? undefined : <Lock />}
                   title={entry.label}
-                  textMetadata={
-                    entry.state === 'allowed' ? (
-                      <ChipTag variant='gray'>Available</ChipTag>
-                    ) : undefined
-                  }
+                  textMetadata={entry.state === 'allowed' ? <Badge>Available</Badge> : undefined}
                   actions={
                     entry.state === 'requestable' &&
                     (catalog.data.enabled || entry.pendingRequestId) ? (

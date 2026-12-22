@@ -1,6 +1,6 @@
 'use client'
 
-import { ActivityRow, Chip, ChipDropdown, ChipSwitch, ChipTag, toast } from '@sim/emcn'
+import { ActivityRow, Badge, Chip, ChipDropdown, ChipSwitch, toast } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { AccessRequestReview } from '@/components/access-requests/access-request-review'
 import {
@@ -153,9 +153,7 @@ export function OrganizationAccessRequests({
                 density='comfortable'
                 title={request.targetLabel}
                 detail={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${new Date(request.createdAt).toLocaleDateString()}`}
-                textMetadata={
-                  <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
-                }
+                textMetadata={<Badge>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</Badge>}
                 onOpen={() => void setParams({ 'request-id': request.id }, { history: 'push' })}
               />
             ))}

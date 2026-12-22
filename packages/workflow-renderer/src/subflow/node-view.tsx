@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChipTag, cn, handleKeyboardActivation, Tooltip } from '@sim/emcn'
+import { Badge, cn, handleKeyboardActivation, Tooltip } from '@sim/emcn'
 import { Ban, Lock, Repeat, Split } from '@sim/emcn/icons'
 import { getWorkflowTypeAccent } from '@sim/workflow-renderer/workflow-type'
 import {
@@ -131,14 +131,14 @@ function SubflowStateIndicator({ label, Icon }: SubflowStateIndicatorProps) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <ChipTag
+        <Badge
           variant='workflow'
           tone='neutral'
           className='size-5 shrink-0 justify-center p-0'
           aria-label={label}
         >
           <Icon className='size-[12px] shrink-0' />
-        </ChipTag>
+        </Badge>
       </Tooltip.Trigger>
       <Tooltip.Content side='top'>
         <span className='text-sm'>{label}</span>
@@ -630,7 +630,7 @@ export function SubflowNodeView({
           <div className='relative z-10 flex shrink-0 items-center gap-1'>
             {!isEnabled && <SubflowStateIndicator label='Disabled' Icon={Ban} />}
             {isLocked && <SubflowStateIndicator label='Locked' Icon={Lock} />}
-            <ChipTag
+            <Badge
               variant={blockTypeAccent.variant}
               tone={blockTypeAccent.tone}
               className={cn(
@@ -641,7 +641,7 @@ export function SubflowNodeView({
             >
               <BlockIcon className='size-[14px] shrink-0' />
               {blockTypeLabel}
-            </ChipTag>
+            </Badge>
           </div>
         </div>
 

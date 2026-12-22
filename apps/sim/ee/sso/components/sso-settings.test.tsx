@@ -53,7 +53,7 @@ vi.mock('@sim/emcn', () => ({
       {actions}
     </li>
   ),
-  ChipTag: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  Badge: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Button: ({ children, ...props }: { children?: ReactNode }) => (
     <button type='button' {...props}>
       {children}

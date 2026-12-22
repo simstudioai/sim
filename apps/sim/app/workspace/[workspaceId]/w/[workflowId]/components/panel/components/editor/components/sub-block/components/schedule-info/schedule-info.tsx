@@ -52,27 +52,11 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
         <div className='space-y-1'>
           <div className='flex flex-wrap items-center gap-2'>
             {isAutoDisabled ? (
-              <Badge
-                variant='outline'
-                className='cursor-pointer'
-                style={{
-                  borderColor: 'var(--warning)',
-                  color: 'var(--warning)',
-                }}
-                onClick={handleRedeploy}
-              >
+              <Badge variant='orange' className='cursor-pointer' onClick={handleRedeploy}>
                 {redeployMutation.isPending ? 'redeploying...' : 'disabled'}
               </Badge>
             ) : failedCount > 0 ? (
-              <Badge
-                variant='outline'
-                style={{
-                  borderColor: 'var(--warning)',
-                  color: 'var(--warning)',
-                }}
-              >
-                {failedCount} failed
-              </Badge>
+              <Badge variant='orange'>{failedCount} failed</Badge>
             ) : null}
           </div>
           {isAutoDisabled && (

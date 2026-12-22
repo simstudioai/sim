@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from 'react'
 import {
   ActivityRow,
+  Badge,
   Chip,
   ChipConfirmModal,
   ChipCopyInput,
@@ -13,7 +14,6 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipSwitch,
-  ChipTag,
   Expandable,
   ExpandableContent,
   Label,
@@ -134,9 +134,7 @@ function ActivityList({ organizationId, active, actions }: ActivityListProps) {
             wrapDetail
             textMetadata={
               <>
-                <ChipTag variant={failed ? 'gray' : 'mono'} invalid={failed}>
-                  {entry.status}
-                </ChipTag>
+                <Badge variant={failed ? 'red' : 'gray'}>{entry.status}</Badge>
                 <span className='whitespace-nowrap'>{formatRelative(entry.createdAt)}</span>
               </>
             }

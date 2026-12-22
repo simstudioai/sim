@@ -100,7 +100,7 @@ export const STATUS_CONFIG: Record<
 }
 
 const TRIGGER_VARIANT_MAP: Record<string, React.ComponentProps<typeof Badge>['variant']> = {
-  manual: 'gray-secondary',
+  manual: 'gray',
   api: 'blue',
   schedule: 'green',
   chat: 'purple',
@@ -123,11 +123,7 @@ interface StatusBadgeProps {
  */
 export function StatusBadge({ status }: StatusBadgeProps) {
   const config = STATUS_CONFIG[status]
-  return React.createElement(
-    Badge,
-    { variant: config.variant, dot: true, size: 'sm' },
-    config.label
-  )
+  return React.createElement(Badge, { variant: config.variant, dot: true }, config.label)
 }
 
 interface TriggerBadgeProps {
@@ -150,7 +146,7 @@ export function TriggerBadge({ trigger }: TriggerBadgeProps) {
   if (coreVariant) {
     return React.createElement(
       Badge,
-      { variant: coreVariant, size: 'sm', className: 'whitespace-nowrap' },
+      { variant: coreVariant, className: 'whitespace-nowrap' },
       metadata.label
     )
   }
@@ -158,21 +154,12 @@ export function TriggerBadge({ trigger }: TriggerBadgeProps) {
   if (IconComponent) {
     return React.createElement(
       Badge,
-      {
-        variant: 'gray-secondary',
-        size: 'sm',
-        icon: IconComponent,
-        className: 'whitespace-nowrap',
-      },
+      { leftIcon: IconComponent, className: 'whitespace-nowrap' },
       metadata.label
     )
   }
 
-  return React.createElement(
-    Badge,
-    { variant: 'gray-secondary', size: 'sm', className: 'whitespace-nowrap' },
-    metadata.label
-  )
+  return React.createElement(Badge, { className: 'whitespace-nowrap' }, metadata.label)
 }
 
 interface LogWithDuration {

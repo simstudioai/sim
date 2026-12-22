@@ -39,9 +39,7 @@ export function DestinationCard({ state, report, stage }: DestinationCardProps) 
         title={
           <span className='flex min-w-0 items-center gap-2'>
             <OverflowText label={workspace.name} className='text-sm text-[var(--text-body)]' />
-            <Badge variant='gray' size='sm'>
-              Personal
-            </Badge>
+            <Badge>Personal</Badge>
           </span>
         }
         description={

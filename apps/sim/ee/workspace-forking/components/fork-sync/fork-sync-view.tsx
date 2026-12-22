@@ -586,7 +586,7 @@ function MappingEntry({ controller, group, entry }: MappingEntryProps) {
 /** Badge copy + color for one kind's mapping status (shared badge rules with the old summary). */
 function kindStatusBadge(summary: ForkKindSummary): {
   label: string
-  variant: 'green' | 'amber' | 'gray-secondary'
+  variant: 'green' | 'amber' | 'gray'
 } {
   const { total, mapped, copied, requiredPending, reconfigPending } = summary
   const resolved = mapped + copied
@@ -602,11 +602,7 @@ function kindStatusBadge(summary: ForkKindSummary): {
       : copied > 0
         ? `${resolved}/${total} ready`
         : `${mapped}/${total} mapped`
-  const variant = complete
-    ? 'green'
-    : requiredPending || reconfigPending
-      ? 'amber'
-      : 'gray-secondary'
+  const variant = complete ? 'green' : requiredPending || reconfigPending ? 'amber' : 'gray'
   return { label, variant }
 }
 
@@ -632,7 +628,7 @@ function MappingKindRow({ controller, group, summary }: MappingKindRowProps) {
         className='flex w-full items-center gap-2 text-left text-sm text-[var(--text-body)] transition-colors hover:text-[var(--text-primary)]'
       >
         <OverflowText label={group.label} className='flex-1' />
-        <Badge variant={badge.variant} size='sm' dot>
+        <Badge variant={badge.variant} dot>
           {badge.label}
         </Badge>
         <ChevronDown

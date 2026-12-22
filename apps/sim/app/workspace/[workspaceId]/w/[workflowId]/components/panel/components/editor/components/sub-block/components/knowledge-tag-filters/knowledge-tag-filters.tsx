@@ -247,9 +247,7 @@ export function KnowledgeTagFilters({
           {filter.collapsed ? filter.tagName || `Filter ${index + 1}` : `Filter ${index + 1}`}
         </span>
         {filter.collapsed && filter.tagName && (
-          <Badge variant='type' size='sm'>
-            {FIELD_TYPE_LABELS[filter.fieldType] || 'Text'}
-          </Badge>
+          <Badge>{FIELD_TYPE_LABELS[filter.fieldType] || 'Text'}</Badge>
         )}
       </div>
       <div className='flex items-center gap-2 pl-2'>

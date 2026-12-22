@@ -149,11 +149,7 @@ export function useSponsorshipActions(
 }
 
 export function SponsoredBadge() {
-  return (
-    <Badge variant='gray-secondary' size='sm'>
-      Sponsored
-    </Badge>
-  )
+  return <Badge>Sponsored</Badge>
 }
 
 interface SponsoredExplorePlansChipProps {
@@ -261,7 +257,7 @@ function EndRow({ sponsorship }: EndRowProps) {
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
               <span className='inline-flex'>
-                <Badge variant='gray-secondary' size='sm'>
+                <Badge>
                   {new Date(sponsorship.endsAt) > new Date(sponsorship.originalEndsAt)
                     ? 'Extended'
                     : 'Moved'}

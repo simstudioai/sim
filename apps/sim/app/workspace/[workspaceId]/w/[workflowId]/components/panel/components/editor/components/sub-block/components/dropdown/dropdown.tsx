@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChipTag, Combobox, type ComboboxOption } from '@sim/emcn'
+import { Badge, Combobox, type ComboboxOption } from '@sim/emcn'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import {
@@ -489,17 +489,17 @@ export const Dropdown = memo(function Dropdown({
             label,
           })
           return (
-            <ChipTag key={selectedValue} variant='field' className='min-w-0 shrink'>
+            <Badge key={selectedValue} variant='field' className='min-w-0 shrink'>
               <span className='truncate'>
                 {formatDisplayText(label, { workflowSearchHighlight })}
               </span>
-            </ChipTag>
+            </Badge>
           )
         })}
         {overflowCount > 0 && (
-          <ChipTag variant='field' className='shrink-0'>
+          <Badge variant='field' className='shrink-0'>
             +{overflowCount}
-          </ChipTag>
+          </Badge>
         )}
       </div>
     )

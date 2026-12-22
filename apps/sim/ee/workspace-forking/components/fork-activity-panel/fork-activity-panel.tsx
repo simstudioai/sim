@@ -149,7 +149,7 @@ function jobEventLabel(job: BackgroundWorkItem): string {
 function jobBadgeVariant(job: BackgroundWorkItem) {
   if (job.status === 'failed') return 'red' as const
   if (job.status === 'completed_with_warnings') return 'amber' as const
-  if (job.status !== 'completed') return 'gray-secondary' as const
+  if (job.status !== 'completed') return 'gray' as const
   switch (job.kind) {
     case 'fork_content_copy':
       return 'blue' as const
@@ -158,7 +158,7 @@ function jobBadgeVariant(job: BackgroundWorkItem) {
     case 'fork_rollback':
       return 'purple' as const
     default:
-      return 'gray-secondary' as const
+      return 'gray' as const
   }
 }
 
@@ -304,7 +304,7 @@ function toActivityEntry(job: BackgroundWorkItem, view: ActivityView): ActivityL
   const hasDetails = report.groups.length > 0 || report.notes.length > 0 || Boolean(job.error)
   const tooltip = jobStatusTooltip(job)
   const badge = (
-    <Badge variant={jobBadgeVariant(job)} size='sm' className='shrink-0'>
+    <Badge variant={jobBadgeVariant(job)} className='shrink-0'>
       {jobEventLabel(job)}
     </Badge>
   )

@@ -2,7 +2,7 @@
 
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Button,
+  Chip,
   OverflowText,
   PlayOutline,
   Skeleton,
@@ -893,12 +893,12 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
       <div className='flex h-full flex-col items-start gap-2 px-12 py-4'>
         <WorkflowIcon className='size-6 text-[var(--text-icon)]' />
         <p className='text-sm text-[var(--text-primary)]'>{canonical.name}</p>
-        <Button
-          variant='secondary'
+        <Chip
+          variant='primary'
           onClick={() => openInternalLink(`/workspace/${canonical.workspaceId}/w/${workflowId}`)}
         >
           Open in its workspace
-        </Button>
+        </Chip>
       </div>
     )
   }

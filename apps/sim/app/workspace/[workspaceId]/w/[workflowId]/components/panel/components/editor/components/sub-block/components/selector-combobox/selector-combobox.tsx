@@ -340,10 +340,11 @@ export function SelectorCombobox({
                 aria-label='Clear selection'
                 type='button'
                 variant='ghost'
-                className='absolute top-1/2 right-[28px] z-10 size-6 -translate-y-1/2 p-0'
+                size='icon-sm'
+                className='absolute top-1/2 right-[28px] z-10 -translate-y-1/2'
                 onClick={handleClear}
               >
-                <X className='size-4 opacity-50 hover-hover:opacity-100' />
+                <X className='size-[14px]' />
               </Button>
             )}
           </div>
