@@ -75,12 +75,7 @@ export function People({ organizationId }: PeopleProps) {
           included, unhydrated, and React drops clicks on its actions until the chunk loads. */}
       {currentView === 'chart' ? (
         <Suspense fallback={null}>
-          <PeopleChart
-            organizationId={organizationId}
-            viewSwitch={viewSwitch}
-            onImport={viewer.isAdmin ? () => setImportOpen(true) : undefined}
-            onSync={viewer.isAdmin ? openSync : undefined}
-          />
+          <PeopleChart organizationId={organizationId} viewSwitch={viewSwitch} />
         </Suspense>
       ) : (
         <>

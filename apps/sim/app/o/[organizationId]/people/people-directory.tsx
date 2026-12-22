@@ -5,7 +5,6 @@ import { Avatar, Chip, ChipCombobox } from '@sim/emcn'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { EmptyState } from '@/components/empty-state/empty-state'
 import type { PersonSummary } from '@/lib/api/contracts/people'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
@@ -201,22 +200,17 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
               onRetry={() => void people.refetch()}
             />
           ) : !query && !hasDepartment ? (
-            <EmptyState
-              title='No people yet'
-              description='Organization members and people from a connected directory appear here.'
-            />
+            'No people yet'
           ) : (
-            <div className='flex min-h-0 flex-1 flex-col [overflow-wrap:anywhere]'>
-              <ResourceNoResults
-                search={query}
-                filterCount={hasDepartment ? 1 : 0}
-                searchScope='Searched everyone in your organization.'
-                filterScope='No people match the selected department.'
-                onClear={() =>
-                  void setView({ view: 'directory', search: '', department: '', departmentKey: '' })
-                }
-              />
-            </div>
+            <ResourceNoResults
+              search={query}
+              filterCount={hasDepartment ? 1 : 0}
+              searchMessage='No one matches your search'
+              filterMessage='No one in this department'
+              onClear={() =>
+                void setView({ view: 'directory', search: '', department: '', departmentKey: '' })
+              }
+            />
           )
         }
       />

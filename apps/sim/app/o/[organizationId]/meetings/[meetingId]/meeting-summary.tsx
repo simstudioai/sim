@@ -10,7 +10,6 @@ import { summaryMarkdown } from '@/lib/meetings/summary/page'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
 import { SummaryMarkdown } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-markdown'
-import { SummaryWritingGraphic } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-writing-graphic'
 import { hasSpeech, useMeetingTranscript, useRetryMeetingSummary } from '@/hooks/queries/meetings'
 
 /** What the owner is told about why the summary failed, when it is theirs to have fixed. */
@@ -67,7 +66,7 @@ function RetrySummary({ organizationId, meeting }: SummaryOfMeetingProps) {
       disabled={isPending}
       onClick={() => retry(false, { onError: (error) => toast.error(error.message) })}
     >
-      {isPending ? 'Retrying...' : 'Retry'}
+      {isPending ? 'Retrying…' : 'Retry'}
     </Chip>
   )
 }
@@ -125,15 +124,7 @@ function MissingSummary(props: MissingSummaryProps) {
         />
       )
     case 'processing':
-      return (
-        <div
-          role='status'
-          className='flex flex-1 flex-col items-center justify-center gap-6 px-6 py-8'
-        >
-          <SummaryWritingGraphic />
-          <p className='text-caption text-[var(--text-muted)]'>Writing the summary…</p>
-        </div>
-      )
+      return <LoadingStatus>Writing the summary…</LoadingStatus>
     case 'failed':
       return (
         <EmptyState

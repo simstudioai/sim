@@ -28,7 +28,6 @@ import { SimLinkModal } from '@/app/o/[organizationId]/links/sim-link-modal'
 import {
   ResourceLoadError,
   ResourceNoResults,
-  SimLinksEmptyState,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type {
   SearchConfig,
@@ -196,11 +195,11 @@ export function SimLinks({ organizationId }: SimLinksProps) {
             <ResourceNoResults
               search={query}
               filterCount={0}
-              searchScope='Searched every link you can see.'
+              searchMessage='No links match your search'
               onClear={() => setSearch('')}
             />
           ) : (
-            <SimLinksEmptyState onCreate={startCreate} />
+            'No links yet'
           ))
         }
       />

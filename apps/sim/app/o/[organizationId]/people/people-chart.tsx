@@ -37,8 +37,6 @@ import { useIsMobile } from '@/hooks/use-is-mobile'
 
 interface PeopleChartProps {
   organizationId: string
-  onImport?: () => void
-  onSync?: () => void
   viewSwitch: ReactNode
 }
 
@@ -94,7 +92,7 @@ function ReportingPath({ children }: ReportingPathProps) {
   )
 }
 
-export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: PeopleChartProps) {
+export function PeopleChart({ organizationId, viewSwitch }: PeopleChartProps) {
   const { organization } = useOrganizationContext()
   const [origin, setView] = useQueryStates(peopleParsers, peopleUrlKeys)
   const { focus, page } = origin
@@ -184,11 +182,8 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
           <ChartEmptyState
             organizationId={organizationId}
             person={branch.person}
-            profileQuery={profileQuery}
             onFocus={focusPerson}
             currentPersonRef={setCurrentPerson}
-            onImport={onImport}
-            onSync={onSync}
           />
         </div>
       ) : branch ? (

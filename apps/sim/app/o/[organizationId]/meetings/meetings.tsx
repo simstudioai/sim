@@ -1,14 +1,12 @@
 'use client'
 
-import { type ReactNode, useMemo, useState } from 'react'
-import { Avatar, Chip, ChipLink, ChipTabs, OverflowText, toast } from '@sim/emcn'
+import { useMemo, useState } from 'react'
+import { Avatar, Chip, ChipTabs, OverflowText, toast } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { EmptyState } from '@/components/empty-state/empty-state'
 import type { MeetingListItem } from '@/lib/api/contracts/meetings'
-import { explainNoRecorder, getMeetingRecorder } from '@/lib/desktop/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { MEETING_COLUMNS, MEETING_VIEWS } from '@/app/o/[organizationId]/meetings/columns'
 import { copyMeetingLink } from '@/app/o/[organizationId]/meetings/copy-meeting-link'
@@ -16,8 +14,6 @@ import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-mee
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingContextMenu } from '@/app/o/[organizationId]/meetings/meeting-context-menu'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
-import { MeetingsEmptyGraphic } from '@/app/o/[organizationId]/meetings/meetings-empty-graphic'
-import { NO_RECORDER } from '@/app/o/[organizationId]/meetings/recording'
 import { meetingsParsers, meetingsUrlKeys } from '@/app/o/[organizationId]/meetings/search-params'
 import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/share-meeting-modal'
 import { useRecordMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
@@ -51,45 +47,15 @@ function RestoreMeeting({ organizationId, meeting }: RestoreMeetingProps) {
       aria-label={`Restore ${meeting.title}`}
       onClick={() => restore(meeting.id, { onError: (error) => toast.error(error.message) })}
     >
-      {isPending ? 'Restoring...' : 'Restore'}
+      {isPending ? 'Restoring…' : 'Restore'}
     </Chip>
   )
 }
 
-interface MeetingsEmptyProps {
-  view: MeetingView
-  /** Why Record is off, when it is. */
-  recordBlocked: string | undefined
-  onRecord: () => void
-}
-
-function MeetingsEmpty({ view, recordBlocked, onRecord }: MeetingsEmptyProps) {
-  const graphic = <MeetingsEmptyGraphic />
-  if (view === 'deleted') return <EmptyState graphic={graphic} title='No deleted meetings' />
-  if (view === 'shared')
-    return <EmptyState graphic={graphic} title='Meetings people share with you will appear here' />
-  const noRecorder = getMeetingRecorder() ? null : explainNoRecorder()
-  let action: ReactNode
-  if (recordBlocked === undefined && !noRecorder)
-    action = (
-      <Chip variant='primary' onClick={onRecord}>
-        Record
-      </Chip>
-    )
-  else if (recordBlocked === undefined && noRecorder === 'browser')
-    action = (
-      <ChipLink variant='primary' href='/api/desktop/update/download' prefetch={false}>
-        Download Sim Desktop
-      </ChipLink>
-    )
-  return (
-    <EmptyState
-      graphic={graphic}
-      title='Your meetings will appear here'
-      description={recordBlocked ?? (noRecorder ? NO_RECORDER[noRecorder] : undefined)}
-      action={action}
-    />
-  )
+const EMPTY_LINE: Record<MeetingView, string> = {
+  mine: 'No meetings yet',
+  shared: 'No shared meetings yet',
+  deleted: 'No deleted meetings',
 }
 
 interface MeetingsProps {
@@ -101,7 +67,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
   const router = useRouter()
   const [{ view }, setView] = useQueryStates(meetingsParsers, meetingsUrlKeys)
   const meetings = useMeetings(organizationId, view)
-  const { action, modal, start } = useRecordMeeting(organizationId)
+  const { action, modal } = useRecordMeeting(organizationId)
 
   const contextMenu = useContextMenu()
   const [menuMeetingId, setMenuMeetingId] = useState<string | null>(null)
@@ -208,11 +174,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
               onRetry={() => void meetings.refetch()}
             />
           ) : (
-            <MeetingsEmpty
-              view={view}
-              recordBlocked={action.disabled ? action.tooltip : undefined}
-              onRecord={() => void start()}
-            />
+            EMPTY_LINE[view]
           )
         }
       />

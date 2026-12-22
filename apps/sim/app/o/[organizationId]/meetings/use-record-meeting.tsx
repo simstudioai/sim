@@ -96,7 +96,7 @@ export function useRecordMeeting(organizationId: string) {
     />
   )
 
-  return { action, modal, start }
+  return { action, modal }
 }
 
 /**
