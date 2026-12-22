@@ -238,8 +238,8 @@ interface WorkspaceRecordPageProps {
    * on the right. A folder's list brings its own toolbar there and passes none.
    */
   controls: ReactNode
-  /** The record's read; the trail, the controls and the content paint together once it is ready. */
-  read: WorkspaceRead
+  /** The record's read; anything but ready replaces the content, never the trail or the controls. */
+  read?: WorkspaceRead
   /**
    * The page never scrolls: `fill` bounds the content to the column below the controls, for a view
    * that scrolls itself, and `canvas` does the same across the pane's full width, for a working
@@ -254,20 +254,20 @@ interface WorkspaceRecordPageProps {
  * from its list (docs/platform-brief.md L405–407): its trail at page-y where a details page's Back
  * sits, `--gap-block` above its controls as Back is above what follows it, then the record filling
  * the rest of the window. Only the record's own view scrolls, so the trail and controls hold their
- * place.
+ * place, and they are there from the first paint, so nothing moves as the record arrives.
  */
 export function WorkspaceRecordPage({
   trail,
   actions,
   controls,
-  read,
+  read = READY,
   layout,
   children,
 }: WorkspaceRecordPageProps) {
   const embedded = useEmbeddedWorkspacePage()
   const ready = read.status === 'ready'
   const scrollMemory = useScrollMemory<HTMLDivElement>({ ready })
-  const location = ready && (
+  const location = (
     <PageOverflow>
       <div className={styles.location}>
         <div className={styles.trail}>{trail}</div>
@@ -284,12 +284,10 @@ export function WorkspaceRecordPage({
   if (embedded)
     return (
       <div className={styles.embedded}>
-        {ready && (
-          <div className={styles.embeddedControls}>
-            {location}
-            {controls}
-          </div>
-        )}
+        <div className={styles.embeddedControls}>
+          {location}
+          {controls}
+        </div>
         <div
           className={
             layout === 'canvas'
@@ -307,7 +305,7 @@ export function WorkspaceRecordPage({
         <PageColumn>
           <div className={styles.canvasChrome}>
             {location}
-            {ready && controls}
+            {controls}
           </div>
         </PageColumn>
         <div className={styles.canvasContent}>{content}</div>
@@ -318,7 +316,7 @@ export function WorkspaceRecordPage({
       <main className={styles.page} data-bounded=''>
         {location}
         <div className={styles.record}>
-          {ready && controls}
+          {controls}
           <div ref={scrollMemory} className={styles.fillContent}>
             {content}
           </div>

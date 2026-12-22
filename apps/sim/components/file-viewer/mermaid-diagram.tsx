@@ -152,6 +152,8 @@ export function MermaidDiagram({ definition, isStreaming = false, zoomable }: Me
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: 'strict',
+          /** Otherwise a diagram that parses but cannot be drawn leaves Mermaid's own error on the page. */
+          suppressErrorRendering: true,
           theme: 'base',
           themeCSS: mermaidWorkflowCss(String(variables.fontFamily)),
           flowchart: {

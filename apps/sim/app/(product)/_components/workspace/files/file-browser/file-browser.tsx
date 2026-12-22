@@ -767,7 +767,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
                   {
                     id: 'share',
                     label: 'Share',
-                    icon: 'invite' as const,
+                    icon: 'share' as const,
                     onSelect: () => setShareTarget(file),
                   },
                 ]
@@ -804,6 +804,8 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
   }
 
   const currentFolder = folderId ? folderById.get(folderId) : undefined
+  /** The URL decides the page's frame, so an open folder's never waits for the folder to be read. */
+  const inFolder = folderId !== null && !access.hidden
   const crumbActions = (folder: WorkspaceFileFolderApi): MenuAction[] => {
     const pinned = pinnedFolders.has(folder.id)
     return [
@@ -962,12 +964,13 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort: preferences.setSort })}
       />
-      {currentFolder && !access.hidden && (
+      {inFolder && (
         <Menu
           label='Folder options'
           icon='I108'
           triggerSize='default'
-          actions={crumbActions(currentFolder)}
+          disabled={!currentFolder}
+          actions={currentFolder ? crumbActions(currentFolder) : []}
         />
       )}
       {canEdit && (
@@ -1023,16 +1026,18 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
           (!access.hidden && (fileList.isPending || !foldersResolved || !preferences.isReady))
         ? { status: 'pending' }
         : { status: 'ready' }
+  /** The table holds its header and toolbar while its rows load, so pending replaces nothing. */
+  const shownRead = read.status === 'pending' ? undefined : read
 
   const empty =
     searching || filtered ? 'No matching files' : folderId ? 'This folder is empty' : 'No files yet'
 
-  const trail = currentFolder && (
+  const trail = (
     <Breadcrumbs
       label='Location'
       items={folderTrail({
         rootLabel: ROOT_LABEL,
-        chain: folderPath(folderById, currentFolder.id),
+        chain: folderPath(folderById, folderId),
         hrefFor,
         drop: drag.crumb,
       })}
@@ -1246,15 +1251,15 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
       />
     </>
   )
-  return currentFolder && !access.hidden ? (
-    <WorkspaceRecordPage trail={trail} controls={null} read={read} layout='fill'>
+  return inFolder ? (
+    <WorkspaceRecordPage trail={trail} controls={null} read={shownRead} layout='fill'>
       {listPage}
     </WorkspaceRecordPage>
   ) : (
     <LiveWorkspacePage
       workspaceId={workspaceId}
       current='files'
-      read={read.status === 'pending' ? undefined : read}
+      read={shownRead}
       table={!access.hidden}
     >
       {listPage}

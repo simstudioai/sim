@@ -533,7 +533,20 @@ export const interfaceGlyphs = {
       <path d='M3.75 7.5V5.75A2 2 0 0 1 5.75 3.75H7.5M16.5 3.75H18.25A2 2 0 0 1 20.25 5.75V7.5M20.25 16.5V18.25A2 2 0 0 1 18.25 20.25H16.5M7.5 20.25H5.75A2 2 0 0 1 3.75 18.25V16.5M8.25 9.75H15.75M8.25 14.25H15.75' />
     ),
   },
-  /** Giving someone access to a record: Invite and Share. The people who have it are `I133`. */
+  /** Opening a record to someone else: Share. */
+  share: {
+    label: 'Share',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <>
+        <circle cx='18' cy='5' r='3' />
+        <circle cx='6' cy='12' r='3' />
+        <circle cx='18' cy='19' r='3' />
+        <path d='M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98' />
+      </>
+    ),
+  },
+  /** Bringing someone in: Invite. The people already in are `I133`. */
   invite: {
     label: 'Invite',
     viewBox: '0 0 24 24',

@@ -63,7 +63,7 @@ function accessRows(share: ShareRecord | null): AccessRow[] {
  * A file's Access tab (docs/platform-brief.md L637): who its share reaches, in the credential
  * Access tab's DataTable. A link share is one row; an email or SSO share lists each allowed address
  * or domain. Removing addresses, one or a selection in a single share update, or unsharing asks
- * first; Invite, in the file's subject row, opens the share flow.
+ * first; Share, at the end of the file's trail, opens the share flow.
  */
 export function FileAccess({ workspaceId, file, canEdit }: FileAccessProps) {
   const share = useFileShare(workspaceId, file.id)

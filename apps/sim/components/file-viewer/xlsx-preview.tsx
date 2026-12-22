@@ -17,9 +17,8 @@ import {
 import { assertOoxmlPreviewWithinLimits } from '@/lib/file-parsers/ooxml-preview-guard'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 
-interface XlsxSheet extends XlsxPreviewData {
-  name: string
-}
+/** A sheet as read, or why it could not be: one bad sheet leaves the others a choice away. */
+type XlsxSheet = { name: string } & (XlsxPreviewData | { error: string })
 
 interface XlsxPreviewProps {
   file: WorkspaceFileRecord
@@ -67,7 +66,8 @@ export function XlsxPreview({ file, workspaceId }: XlsxPreviewProps) {
         const data = readXlsxPreviewData(XLSX, workbook.Sheets[activeSheet])
         if (!cancelled) setSheet({ name: activeSheet, ...data })
       } catch (error) {
-        if (!cancelled) setRenderError(toError(error).message || 'Failed to parse sheet')
+        if (!cancelled)
+          setSheet({ name: activeSheet, error: toError(error).message || 'Failed to parse sheet' })
       }
     }
     void parseSheet()
@@ -93,7 +93,11 @@ export function XlsxPreview({ file, workspaceId }: XlsxPreviewProps) {
           />
         </FileControls>
       )}
-      <SheetGridPreview key={sheet.name} data={sheet} notice={truncationNotice(sheet)} />
+      {'error' in sheet ? (
+        <PreviewError label='sheet' error={sheet.error} />
+      ) : (
+        <SheetGridPreview key={sheet.name} data={sheet} notice={truncationNotice(sheet)} />
+      )}
     </>
   )
 }

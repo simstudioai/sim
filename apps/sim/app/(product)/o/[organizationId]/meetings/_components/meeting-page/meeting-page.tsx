@@ -120,7 +120,7 @@ function MeetingDetails({ organizationId, meeting }: MeetingDetailsProps) {
                   </Button>
                 )}
                 {may.share && (
-                  <Button iconLeft='invite' variant='primary' onClick={() => setSharing(true)}>
+                  <Button iconLeft='share' variant='primary' onClick={() => setSharing(true)}>
                     Share
                   </Button>
                 )}

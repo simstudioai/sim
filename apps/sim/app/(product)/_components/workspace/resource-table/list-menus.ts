@@ -1,5 +1,6 @@
 import type { BreadcrumbItem } from '@sim/emcn/breadcrumbs'
 import type { MenuAction } from '@sim/emcn/menu'
+import { type ChainFolder, folderChain } from '@/app/(product)/_lib/folder-chain'
 
 /** A list's remembered sort and filters, as the preferences store hands them back. */
 export interface ListPreference {
@@ -25,8 +26,8 @@ export function folderHref(pathname: string, search: SearchValues, folderId: str
 }
 
 /**
- * Where an open folder or record sits: the list's root, then each folder down to it, every one a link
- * that also accepts dragged rows. A record adds its own name after it, the trail's current location.
+ * Where an open folder sits: the list's root, then each folder down to it, every one a link that also
+ * accepts dragged rows.
  */
 export function folderTrail(options: {
   rootLabel: string
@@ -47,6 +48,25 @@ export function folderTrail(options: {
       href: options.hrefFor(folder.id),
       drop: options.drop?.(folder.id),
     })),
+  ]
+}
+
+/**
+ * Where an open record sits: the list's root, its folders, then the record, with `href` when something
+ * inside it is open. The root shows at once; the rest joins it in one step, once both the record and
+ * its folders are read, so a crumb never moves as another arrives before it.
+ */
+export function recordTrail(options: {
+  rootLabel: string
+  record: { id: string; label: string; folderId?: string | null; href?: string } | null | undefined
+  folders: { data?: Readonly<Record<string, ChainFolder>>; isPending: boolean }
+  hrefFor: (folderId: string | null) => string
+}): BreadcrumbItem[] {
+  const { rootLabel, record, folders, hrefFor } = options
+  const located = record && !(record.folderId && folders.isPending) ? record : null
+  return [
+    ...folderTrail({ rootLabel, chain: folderChain(folders.data, located?.folderId), hrefFor }),
+    ...(located ? [{ id: located.id, label: located.label, href: located.href }] : []),
   ]
 }
 

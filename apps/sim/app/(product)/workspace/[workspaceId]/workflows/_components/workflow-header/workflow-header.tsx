@@ -12,7 +12,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { toast } from '@/lib/toast/sink'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
-import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
+import { recordTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import { CANVAS_VIEWPORT_OPTIONS } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/workflow-canvas-constants'
 import { useRegisterGlobalCommands } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
@@ -44,7 +44,6 @@ import {
   useWorkspaceUsageGate,
 } from '@/app/(product)/_lib/data/workflows'
 import { useDownloadWorkflowCode } from '@/app/(product)/_lib/data/workflows/code'
-import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { DeployButton } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/deploy-button/deploy-button'
@@ -69,19 +68,21 @@ interface WorkflowHeaderProps {
 export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) {
   const hrefFor = usePlatformHref()
   const { data: workflows } = useWorkflowMap(workspaceId)
-  const { data: folders } = useFolderMap(workspaceId)
+  const folders = useFolderMap(workspaceId)
   const workflow = workflows?.[workflowId]
   return (
     <Breadcrumbs
       label='Location'
-      items={[
-        ...folderTrail({
-          rootLabel: 'Workflows',
-          chain: folderChain(folders, workflow?.folderId),
-          hrefFor: (folderId) => hrefFor(workflowListHref(workspaceId, folderId ?? undefined)),
-        }),
-        ...(workflow ? [{ id: workflowId, label: workflow.name }] : []),
-      ]}
+      items={recordTrail({
+        rootLabel: 'Workflows',
+        record: workflow && {
+          id: workflowId,
+          label: workflow.name,
+          folderId: workflow.folderId,
+        },
+        folders,
+        hrefFor: (folderId) => hrefFor(workflowListHref(workspaceId, folderId ?? undefined)),
+      })}
     />
   )
 }

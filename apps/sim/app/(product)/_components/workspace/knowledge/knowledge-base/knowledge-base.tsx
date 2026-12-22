@@ -39,7 +39,7 @@ import {
   TagFilter,
   type TagFilterEntry,
 } from '@/app/(product)/_components/workspace/knowledge/tag-filter/tag-filter'
-import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
+import { recordTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
   type ResourceColumn,
   type ResourceRow,
@@ -85,7 +85,6 @@ import {
   useConnectorList,
   useOAuthReturnForKBConnectors,
 } from '@/app/(product)/_lib/data/knowledge/connectors'
-import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
@@ -177,7 +176,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   const base = useKnowledgeBase(knowledgeBaseId)
   const record = useKnowledgeBaseRecord(knowledgeBaseId)
   const knowledgeBase = base.knowledgeBase
-  const folders = useFolderMap(workspaceId, 'knowledge_base').data
+  const folders = useFolderMap(workspaceId, 'knowledge_base')
   useCaptureWhenReady(
     'knowledge_base_opened',
     knowledgeBase
@@ -561,14 +560,16 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   const trail = (
     <Breadcrumbs
       label='Location'
-      items={[
-        ...folderTrail({
-          rootLabel: 'Knowledge bases',
-          chain: folderChain(folders, knowledgeBase?.folderId),
-          hrefFor: (folderId) => knowledgeListHref(workspaceId, folderId, hrefFor),
-        }),
-        ...(knowledgeBase ? [{ id: knowledgeBaseId, label: knowledgeBase.name }] : []),
-      ]}
+      items={recordTrail({
+        rootLabel: 'Knowledge bases',
+        record: knowledgeBase && {
+          id: knowledgeBaseId,
+          label: knowledgeBase.name,
+          folderId: knowledgeBase.folderId,
+        },
+        folders,
+        hrefFor: (folderId) => knowledgeListHref(workspaceId, folderId, hrefFor),
+      })}
     />
   )
 

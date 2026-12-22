@@ -36,13 +36,14 @@
   text-align: center;
   vertical-align: middle;
 }
-/* The gutter keeps the page's own, so the first column starts at the page's text edge. */
+/* The gutter keeps the page's own, whatever room the columns share, so the first one starts at the
+ * page's text edge. */
 .corner {
   position: sticky;
   inset-block-start: 0;
   inset-inline-start: 0;
   z-index: var(--layer-sticky);
-  min-inline-size: var(--padding-page-inline);
+  inline-size: var(--padding-page-inline);
 }
 .column {
   position: sticky;

@@ -21,7 +21,7 @@ import {
   knowledgeBaseHref,
   knowledgeListHref,
 } from '@/app/(product)/_components/workspace/knowledge/knowledge-base/model'
-import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
+import { recordTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
   type ResourceColumn,
   type ResourceRow,
@@ -51,7 +51,6 @@ import {
   useUpdateDocument,
   useUrlSort,
 } from '@/app/(product)/_lib/data/knowledge'
-import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { openInNewTabAction } from '@/app/(product)/_lib/shared/row-links'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
@@ -141,7 +140,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
 
   const base = useKnowledgeBase(knowledgeBaseId)
   const knowledgeBase = base.knowledgeBase
-  const folders = useFolderMap(workspaceId, 'knowledge_base').data
+  const folders = useFolderMap(workspaceId, 'knowledge_base')
   const document = useDocument(knowledgeBaseId, documentId).document
   const record = useDocumentRecord(knowledgeBaseId, documentId)
   const list = useDocumentChunks(
@@ -453,25 +452,25 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
   ]
 
   const name = document?.filename
+  const baseTrail = recordTrail({
+    rootLabel: 'Knowledge bases',
+    record: knowledgeBase && {
+      id: knowledgeBaseId,
+      label: knowledgeBase.name,
+      folderId: knowledgeBase.folderId,
+      href: knowledgeBaseHref(workspaceId, knowledgeBaseId, hrefFor),
+    },
+    folders,
+    hrefFor: (folderId) => knowledgeListHref(workspaceId, folderId, hrefFor),
+  })
+  /** The document joins its knowledge base's crumb, never ahead of it. */
+  const located = baseTrail.at(-1)?.id === knowledgeBaseId
   const trail = (
     <Breadcrumbs
       label='Location'
       items={[
-        ...folderTrail({
-          rootLabel: 'Knowledge bases',
-          chain: folderChain(folders, knowledgeBase?.folderId),
-          hrefFor: (folderId) => knowledgeListHref(workspaceId, folderId, hrefFor),
-        }),
-        ...(knowledgeBase
-          ? [
-              {
-                id: knowledgeBaseId,
-                label: knowledgeBase.name,
-                href: knowledgeBaseHref(workspaceId, knowledgeBaseId, hrefFor),
-              },
-            ]
-          : []),
-        ...(name
+        ...baseTrail,
+        ...(located && name
           ? [
               {
                 id: documentId,
@@ -482,7 +481,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
               },
             ]
           : []),
-        ...(editing && name
+        ...(located && editing && name
           ? [
               {
                 id: 'chunk',

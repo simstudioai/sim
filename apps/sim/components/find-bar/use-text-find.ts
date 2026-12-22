@@ -31,13 +31,10 @@ export interface FindText {
   highlight: string
 }
 
-/** A match by the searchable root it is in and its occurrence there, which streaming keeps stable. */
-interface TextMatchIdentity {
+/** A match, known by its searchable root and its occurrence there, which streaming keeps stable. */
+interface TextMatch {
   root: Element
   occurrence: number
-}
-
-interface TextMatch extends TextMatchIdentity {
   range: Range
 }
 
@@ -170,8 +167,6 @@ export function useTextFind({
   const [openScope, setOpenScope] = useState(scope)
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
-  /** Pinned by identity, so a streaming reply rebuilding the matches keeps the same one active. */
-  const [active, setActive] = useState<TextMatchIdentity | null>(null)
   const [tally, setTally] = useState<FindTally | null>(null)
   if (openScope !== scope) {
     setOpenScope(scope)
@@ -179,14 +174,13 @@ export function useTextFind({
     if (openScope !== undefined) {
       setIsOpen(false)
       setQuery('')
-      setActive(null)
     }
   }
   const deferredQuery = useDeferredValue(query)
   const term = isOpen ? deferredQuery.trim() : ''
   const isStale = query !== deferredQuery
-  /** Read by `step`: the matches the tally's index points into. */
-  const matchesRef = useRef<readonly TextMatch[]>([])
+  /** The running search's own step, which counts every press, however fast they come. */
+  const stepRef = useRef<((direction: 1 | -1) => void) | null>(null)
 
   const open = useCallback(() => {
     if (document.activeElement instanceof HTMLElement && !inputRef.current) {
@@ -211,31 +205,23 @@ export function useTextFind({
   const close = useCallback(() => {
     setIsOpen(false)
     setQuery('')
-    setActive(null)
     restoreFocus()
   }, [restoreFocus])
   useLayoutEffect(() => {
     if (restoreFocusRef.current && document.activeElement === document.body) restoreFocus()
     else restoreFocusRef.current = null
   }, [scope, restoreFocus])
-  const onQueryChange = useCallback((value: string) => {
-    setQuery(value)
-    setActive(null)
-  }, [])
-  const step = useCallback(
-    (direction: 1 | -1) => {
-      const matches = matchesRef.current
-      if (!tally || !matches.length) return
-      const target = matches[(tally.index + direction + matches.length) % matches.length]
-      setActive({ root: target.root, occurrence: target.occurrence })
-    },
-    [tally]
-  )
+  const step = useCallback((direction: 1 | -1) => stepRef.current?.(direction), [])
 
   useEffect(() => {
     const content = contentRef.current
     const scroller = viewportRef.current
     if (!term || !content || !scroller) return
+    let matches: readonly TextMatch[] = []
+    let truncated = false
+    let index = 0
+    /** Kept by identity, so a streaming reply rebuilding the matches keeps the same one active. */
+    let active: TextMatch | undefined
     let revealed = false
     let frame = 0
     const all = typeof Highlight === 'undefined' ? null : new Highlight()
@@ -245,20 +231,10 @@ export function useTextFind({
       CSS.highlights.set(find.highlight, all)
       CSS.highlights.set(activeHighlight, current)
     }
-    const paint = () => {
-      const { matches, truncated } = findMatches(content, find, term)
-      matchesRef.current = matches
-      const pinned = active
-        ? matches.findIndex(
-            (match) => match.root === active.root && match.occurrence === active.occurrence
-          )
-        : -1
-      const index = Math.max(0, pinned)
+    const activate = (next: number) => {
+      index = next
       const target = matches[index]
-      all?.clear()
       current?.clear()
-      for (const match of matches) all?.add(match.range)
-      if (target) current?.add(target.range)
       setTally((previous) =>
         previous?.term === term &&
         previous.index === index &&
@@ -268,11 +244,8 @@ export function useTextFind({
           : { term, index, count: matches.length, truncated }
       )
       if (!target) return
-      // Pinning re-runs this effect, which reveals the match it pinned.
-      if (pinned < 0) {
-        setActive({ root: target.root, occurrence: target.occurrence })
-        return
-      }
+      active = target
+      current?.add(target.range)
       if (revealed) return
       const rect = screenRect(target.range)
       if (!rect.height) return
@@ -282,9 +255,24 @@ export function useTextFind({
         scroller.scrollLeft += rect.left - bounds.left - scroller.clientWidth / 2 + rect.width / 2
       revealed = true
     }
+    stepRef.current = (direction) => {
+      if (!matches.length) return
+      revealed = false
+      activate((index + direction + matches.length) % matches.length)
+    }
+    const search = () => {
+      ;({ matches, truncated } = findMatches(content, find, term))
+      all?.clear()
+      for (const match of matches) all?.add(match.range)
+      const kept = matches.findIndex(
+        (match) => match.root === active?.root && match.occurrence === active.occurrence
+      )
+      if (kept < 0) revealed = false
+      activate(Math.max(0, kept))
+    }
     const schedule = () => {
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(paint)
+      frame = requestAnimationFrame(search)
     }
     const observer = new MutationObserver((records) => {
       if (records.some((record) => changesText(record, find))) schedule()
@@ -294,10 +282,11 @@ export function useTextFind({
     return () => {
       observer.disconnect()
       cancelAnimationFrame(frame)
+      stepRef.current = null
       if (CSS.highlights?.get(find.highlight) === all) CSS.highlights.delete(find.highlight)
       if (CSS.highlights?.get(activeHighlight) === current) CSS.highlights.delete(activeHighlight)
     }
-  }, [find, term, active, contentRef, viewportRef])
+  }, [find, term, contentRef, viewportRef])
 
   return {
     inputRef,
@@ -313,7 +302,7 @@ export function useTextFind({
       open()
       focusFindInput(inputRef)
     }, [open]),
-    onQueryChange,
+    onQueryChange: setQuery,
     step,
     close,
   }

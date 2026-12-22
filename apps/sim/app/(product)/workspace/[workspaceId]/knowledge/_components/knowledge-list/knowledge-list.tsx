@@ -663,6 +663,8 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
     label: member.name,
   }))
   const currentFolder = folderId ? folderById.get(folderId) : undefined
+  /** The URL decides the page's frame, so an open folder's never waits for the folder to be read. */
+  const inFolder = folderId !== null && !access.hidden
   const hrefFor = (id: string | null) => folderHref(pathname, searchParams, id)
 
   usePageCommands(
@@ -729,12 +731,13 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort: preferences.setSort })}
       />
-      {currentFolder && !access.hidden && (
+      {inFolder && (
         <Menu
           label='Folder options'
           icon='I108'
           triggerSize='default'
-          actions={folderActions(currentFolder, false)}
+          disabled={!currentFolder}
+          actions={currentFolder ? folderActions(currentFolder, false) : []}
         />
       )}
       {canEdit && (
@@ -781,6 +784,8 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
           (!access.hidden && (basesQuery.isPending || !foldersResolved || !preferences.isReady))
         ? { status: 'pending' }
         : { status: 'ready' }
+  /** The table holds its header and toolbar while its rows load, so pending replaces nothing. */
+  const shownRead = read.status === 'pending' ? undefined : read
 
   const empty =
     searching || filtered
@@ -791,12 +796,12 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
 
   const deletableSelection = selectionDeletable(selection.selected)
 
-  const trail = currentFolder && (
+  const trail = (
     <Breadcrumbs
       label='Location'
       items={folderTrail({
         rootLabel: ROOT_LABEL,
-        chain: folderPath(folderById, currentFolder.id),
+        chain: folderPath(folderById, folderId),
         hrefFor,
         drop: drag.crumb,
       })}
@@ -953,15 +958,15 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
       />
     </>
   )
-  return currentFolder && !access.hidden ? (
-    <WorkspaceRecordPage trail={trail} controls={null} read={read} layout='fill'>
+  return inFolder ? (
+    <WorkspaceRecordPage trail={trail} controls={null} read={shownRead} layout='fill'>
       {listPage}
     </WorkspaceRecordPage>
   ) : (
     <LiveWorkspacePage
       workspaceId={workspaceId}
       current='knowledge'
-      read={read.status === 'pending' ? undefined : read}
+      read={shownRead}
       table={!access.hidden}
     >
       {listPage}

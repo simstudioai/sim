@@ -204,9 +204,25 @@ export function PdfViewer({ buffer, filename, enableFind }: PdfViewerProps) {
   }
 
   const open = async (pdf: PDFDocumentProxy) => {
-    const [read, outline] = await Promise.all([readPages(pdf), readHeadings(pdf, pages.onChange)])
-    setPdfPages(read)
-    setHeadings(outline)
+    try {
+      const [read, outline] = await Promise.all([readPages(pdf), readHeadings(pdf, pages.onChange)])
+      setPdfPages(read)
+      setHeadings(outline)
+    } catch (error) {
+      /** Leaving the file ends its read halfway, which is no failure. */
+      if (!pdf.loadingTask.destroyed) fail(error)
+    }
+  }
+
+  /** pdf.js asks again until it is answered, so a reader without the password gets out here. */
+  const askPassword = (answer: (password: string) => void, reason: number) => {
+    const password = window.prompt(
+      reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD
+        ? 'That password is not right. Enter the password to open this PDF'
+        : 'Enter the password to open this PDF'
+    )
+    if (password === null) setLoadError('This PDF is protected with a password')
+    else answer(password)
   }
 
   if (loadError) return <PreviewError label='PDF' error={loadError} />
@@ -228,7 +244,8 @@ export function PdfViewer({ buffer, filename, enableFind }: PdfViewerProps) {
           className={frameStyles.pages}
           loading={null}
           error={null}
-          onLoadSuccess={(pdf) => void open(pdf).catch(fail)}
+          onPassword={askPassword}
+          onLoadSuccess={(pdf) => void open(pdf)}
           onLoadError={fail}
         >
           {pdfPages.map((page) => (

@@ -11,7 +11,12 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => nextNavigationMock)
-const sink = vi.hoisted(() => ({ warning: vi.fn(), success: vi.fn(), error: vi.fn() }))
+const sink = vi.hoisted(() => ({
+  warning: vi.fn(),
+  success: vi.fn(),
+  error: vi.fn(),
+  dismiss: vi.fn(),
+}))
 vi.mock('@/lib/toast/sink', () => ({ toast: sink }))
 vi.mock('@/hooks/queries/tables', () => ({ useImportFileAsTable: () => ({ mutate: vi.fn() }) }))
 vi.mock('@/hooks/use-permission-config', () => ({
@@ -52,9 +57,11 @@ const file = {
   updatedAt: '2026-11-01T00:00:00.000Z',
 } as unknown as WorkspaceFileRecord
 
-it('offers the table import only to a viewer who can edit', () => {
+it('tells every viewer where the preview stops and offers the import only to one who can edit', () => {
   act(() => root.render(<CsvTablePreview file={file} workspaceId='ws' readOnly />))
-  expect(sink.warning).not.toHaveBeenCalled()
+  expect(sink.warning).toHaveBeenCalledTimes(1)
+  expect(sink.warning.mock.calls[0][1]).not.toHaveProperty('action')
+  sink.warning.mockClear()
   act(() =>
     root.render(<CsvTablePreview key='editor' file={file} workspaceId='ws' readOnly={false} />)
   )

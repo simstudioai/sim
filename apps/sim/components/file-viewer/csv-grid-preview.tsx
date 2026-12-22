@@ -72,6 +72,7 @@ interface CsvGridPreviewProps {
   truncated?: boolean
   workspaceId: string
   file: CsvImportFileDescriptor
+  /** A viewer who cannot create tables is told where the preview stops, without the import. */
   readOnly?: boolean
 }
 
@@ -98,6 +99,9 @@ export function CsvGridPreview({
   )
 
   return (
-    <SheetGridPreview data={grid} notice={truncationNotice({ ...grid, rowTruncated: false })} />
+    <SheetGridPreview
+      data={grid}
+      notice={truncationNotice({ ...grid, rowTruncated: Boolean(readOnly) && grid.rowTruncated })}
+    />
   )
 }

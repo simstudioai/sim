@@ -14,7 +14,7 @@ import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
-import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
+import { recordTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
   type ColumnConfig,
   ColumnConfigPanel,
@@ -85,7 +85,6 @@ import {
   withCellValueFilter,
 } from '@/app/(product)/_lib/data/tables'
 import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
-import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
@@ -608,7 +607,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
     blockedToastIdRef.current = null
   }, [canAdmin])
 
-  const { data: folderMap } = useFolderMap(workspaceId, 'table')
+  const tableFolders = useFolderMap(workspaceId, 'table')
   const tablesHref = (folderId: string | null) =>
     hrefFor(
       folderId
@@ -707,14 +706,16 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
   const trail = (
     <Breadcrumbs
       label='Location'
-      items={[
-        ...folderTrail({
-          rootLabel: 'Tables',
-          chain: folderChain(folderMap, tableData?.folderId),
-          hrefFor: tablesHref,
-        }),
-        ...(tableData ? [{ id: tableData.id, label: tableData.name }] : []),
-      ]}
+      items={recordTrail({
+        rootLabel: 'Tables',
+        record: tableData && {
+          id: tableData.id,
+          label: tableData.name,
+          folderId: tableData.folderId,
+        },
+        folders: tableFolders,
+        hrefFor: tablesHref,
+      })}
     />
   )
 
@@ -764,7 +765,13 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
         hiddenColumns={effectiveHiddenColumns}
         onChange={handleHiddenColumnsChange}
       />
-      <Menu label='Table options' icon='I108' triggerSize='default' actions={tableActions} />
+      <Menu
+        label='Table options'
+        icon='I108'
+        triggerSize='default'
+        disabled={!tableData}
+        actions={tableActions}
+      />
       {running && canEdit && (
         <Button iconLeft='I035' disabled={cancelRunsMutation.isPending} onClick={onStopAll}>
           {cancelRunsMutation.isPending ? 'Stopping…' : 'Stop all'}

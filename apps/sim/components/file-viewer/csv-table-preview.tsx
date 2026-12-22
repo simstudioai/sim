@@ -14,7 +14,7 @@ interface CsvTablePreviewProps {
 }
 
 /**
- * A CSV too large for the editor: the server streams its first records, drawn on the spreadsheet
+ * A CSV too large to read whole: the server streams its first records, drawn on the spreadsheet
  * grid, and when there are more a notice offers to import the whole file as a table.
  */
 export function CsvTablePreview({ file, workspaceId, readOnly }: CsvTablePreviewProps) {

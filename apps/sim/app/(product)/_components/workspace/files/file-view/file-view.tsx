@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
-import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { Menu } from '@sim/emcn/menu'
 import { SidePanel } from '@sim/emcn/side-panel'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -16,7 +15,7 @@ import {
 import { FileControlsProvider, FileControlsSlot } from '@/components/file-viewer/file-controls'
 import {
   FileViewer,
-  isCsvStreamOnly,
+  isCsvFile,
   isMarkdownFile,
   isPreviewable,
 } from '@/components/file-viewer/file-viewer'
@@ -29,7 +28,7 @@ import { FileControlBar } from '@/app/(product)/_components/workspace/files/file
 import styles from '@/app/(product)/_components/workspace/files/file-view/file-view.module.css'
 import { useSaveConflict } from '@/app/(product)/_components/workspace/files/file-view/use-save-conflict'
 import { ShareModal } from '@/app/(product)/_components/workspace/files/share-modal/share-modal'
-import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
+import { recordTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
   RecordButton,
   useEmbeddedWorkspacePage,
@@ -39,7 +38,6 @@ import {
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import {
   type FileDownloadSource,
-  fileAbsoluteHref,
   filesParsers,
   filesUrlKeys,
   fileViewParams,
@@ -59,7 +57,6 @@ import {
 } from '@/app/(product)/_lib/data/files'
 import { useResourceListAccess, useWorkspaceFileFolders } from '@/app/(product)/_lib/data/folders'
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
-import { folderChain } from '@/app/(product)/_lib/folder-chain'
 
 interface FileViewProps {
   workspaceId: string
@@ -74,11 +71,11 @@ function filesListHref(workspaceId: string, folderId: string | null | undefined)
   return folderId ? `${base}?folderId=${encodeURIComponent(folderId)}` : base
 }
 
-/** Whether a file reads as its source, its rendered view, or both side by side. */
+/** Whether a file reads as its source, its rendered view, or both side by side. A CSV is always its table. */
 function offersModes(file: WorkspaceFileRecord) {
   return (
     isPreviewable(file) &&
-    !isCsvStreamOnly(file) &&
+    !isCsvFile(file) &&
     !isMarkdownFile(file) &&
     file.type !== SIM_PAGE_CONTENT_TYPE
   )
@@ -98,15 +95,14 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   // A `workspace-files-changed` broadcast refetches this file and its folder trail, as on the list.
   useWorkspaceFilesRoom(workspaceId)
   const record = useWorkspaceFileRecord(workspaceId, fileId)
-  const { data: folders } = useWorkspaceFileFolders(workspaceId)
+  const folders = useWorkspaceFileFolders(workspaceId)
   const folderById = useMemo(
-    () => Object.fromEntries((folders ?? []).map((folder) => [folder.id, folder])),
-    [folders]
+    () => Object.fromEntries((folders.data ?? []).map((folder) => [folder.id, folder])),
+    [folders.data]
   )
   const recordState = workspaceFileRecordState(record)
   const file = record.data ?? null
   const shareOffered = useCanOpenFileShare(workspaceId, file?.id, access.isCapabilityAllowed)
-  const canShare = access.canEdit && shareOffered
   const [{ new: isNewFile }, setFilesParams] = useQueryStates(filesParsers, filesUrlKeys)
   const [{ fileTab }, setFileView] = useQueryStates(fileViewParams, fileViewUrlKeys)
   /** `?new=1` is read once: it opens the editor for a file just created, then leaves the URL. */
@@ -115,7 +111,6 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   const addToChat = useAddToChat()
   const deleteFile = useDeleteWorkspaceFile()
   const { mutateAsync: renameFile } = useRenameWorkspaceFile()
-  const { copy } = useClipboard()
 
   const saveRef = useRef<(() => Promise<void>) | null>(null)
   const discardRef = useRef<(() => void) | null>(null)
@@ -129,7 +124,9 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   const [dialog, setDialog] = useState<'rename' | 'share' | 'delete' | null>(null)
 
   const previewMode: PreviewMode =
-    chosenMode ?? (!composing && file && isPreviewable(file) ? 'preview' : 'editor')
+    file && isCsvFile(file)
+      ? 'preview'
+      : (chosenMode ?? (!composing && file && isPreviewable(file) ? 'preview' : 'editor'))
 
   useEffect(() => {
     if (isNewFile) void setFilesParams({ new: null }, { history: 'replace', scroll: false })
@@ -227,23 +224,15 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
     />
   )
 
-  const copyLink = async () => {
-    const copied = await copy(fileAbsoluteHref(workspaceId, fileId))
-    if (copied) toast.success('Copied link to clipboard')
-    else toast.error('Failed to copy')
-  }
-
   const trail = (
     <Breadcrumbs
       label='Location'
-      items={[
-        ...folderTrail({
-          rootLabel: 'Files',
-          chain: folderChain(folderById, file?.folderId),
-          hrefFor: (folderId) => filesListHref(workspaceId, folderId),
-        }),
-        ...(file ? [{ id: file.id, label: file.name }] : []),
-      ]}
+      items={recordTrail({
+        rootLabel: 'Files',
+        record: file && { id: file.id, label: file.name, folderId: file.folderId },
+        folders: { data: folderById, isPending: folders.isPending },
+        hrefFor: (folderId) => filesListHref(workspaceId, folderId),
+      })}
     />
   )
 
@@ -268,23 +257,21 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
         <WorkspaceRecordPage
           trail={trail}
           actions={
-            <>
-              <RecordButton label='Copy link' icon='I006' onClick={() => void copyLink()} />
-              {access.canEdit && (
+            file &&
+            access.canEdit && (
+              <>
                 <RecordButton label='Rename' icon='I036' onClick={() => setDialog('rename')} />
-              )}
-              {canShare && (
-                <RecordButton label='Invite' icon='invite' onClick={() => setDialog('share')} />
-              )}
-              {access.canEdit && (
+                {shareOffered && (
+                  <RecordButton label='Share' icon='share' onClick={() => setDialog('share')} />
+                )}
                 <RecordButton
                   label='Delete'
                   icon='trash'
                   destructive
                   onClick={() => setDialog('delete')}
                 />
-              )}
-            </>
+              </>
+            )
           }
           controls={
             <FileControlBar

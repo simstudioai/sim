@@ -25,6 +25,7 @@ import { assessTextEditorPaste } from '@/components/file-viewer/text-editor-past
 import type { FileEditingProps, PreviewMode } from '@/components/file-viewer/types'
 import { useEditableFileContent } from '@/components/file-viewer/use-editable-file-content'
 import { useSelectionCopyBridge } from '@/components/file-viewer/use-selection-copy-bridge'
+import { useFindShortcut } from '@/components/find-bar/use-find-shortcut'
 import { readSeparatorKey } from '@/lib/core/utils/separator-keys'
 import {
   buildFileSelectionLabel,
@@ -71,8 +72,9 @@ const LANGUAGE_BY_MIME: Partial<Record<string, SupportedLanguages>> = {
   'text/x-mermaid': 'markdown',
 }
 
-function languageOverride(file: { type: string; name: string }): SupportedLanguages | undefined {
-  return getFiletypeFromFileName(file.name) === 'text' ? LANGUAGE_BY_MIME[file.type] : undefined
+function languageOf(file: { type: string; name: string }): SupportedLanguages {
+  const named = getFiletypeFromFileName(file.name)
+  return named === 'text' ? (LANGUAGE_BY_MIME[file.type] ?? named) : named
 }
 
 function isSaveShortcut(event: ReactKeyboardEvent): boolean {
@@ -81,6 +83,8 @@ function isSaveShortcut(event: ReactKeyboardEvent): boolean {
 
 interface TextEditorProps extends FileEditingProps {
   previewMode: PreviewMode
+  /** Whether the open source claims Cmd/Ctrl+F. */
+  enableFind: boolean
   /** Receives why a save was refused. */
   onSaveError?: (error: unknown) => void
 }
@@ -95,6 +99,7 @@ export function TextEditor({
   workspaceId,
   canEdit,
   previewMode,
+  enableFind,
   autoFocus,
   onDirtyChange,
   onSaveStatusChange,
@@ -363,6 +368,14 @@ export function TextEditor({
       : previewMode
   const showEditor = mode !== 'preview'
   const showPreview = mode !== 'editor'
+  /** The editor reads its language once, so a rename to another kind of file opens a new one. */
+  const language = languageOf(file)
+  const openFind = useCallback(() => editorRef.current?.openFind(), [])
+  useFindShortcut({
+    enabled: enableFind && showEditor,
+    surfaceRef: containerRef,
+    onOpen: openFind,
+  })
 
   if (hasContentError)
     return <PreviewError label='file' error={contentError ?? 'Failed to load file content'} />
@@ -372,7 +385,7 @@ export function TextEditor({
     <div className={styles.editor}>
       {showEditor && (
         <FileControls side='start'>
-          <FindButton onOpen={() => editorRef.current?.openFind()} />
+          <FindButton onOpen={openFind} />
         </FileControls>
       )}
       <div ref={containerRef} className={styles.panes} data-resizing={resizing || undefined}>
@@ -390,11 +403,11 @@ export function TextEditor({
             <ContextMenu label='Editor' actions={contextActions}>
               <div className={styles.code}>
                 <CodeEditor
-                  key={file.id}
+                  key={`${file.id}:${language}`}
                   ref={editorRef}
                   value={content}
                   fileName={file.name}
-                  language={languageOverride(file)}
+                  language={language}
                   readOnly={readOnly}
                   onChange={handleEditorChange}
                   autoFocus={autoFocus}
@@ -431,6 +444,7 @@ export function TextEditor({
               fileId={file.id}
               fileKey={file.key}
               isStreaming={isStreamInteractionLocked}
+              readOnly={!canEdit}
             />
           </div>
         )}

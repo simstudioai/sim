@@ -213,8 +213,8 @@ interface RichMarkdownEditorProps extends FileEditingProps {
 export const RichMarkdownEditor = memo(function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   const [sourceFileId, setSourceFileId] = useState<string | null>(null)
   if (sourceFileId === props.file.id) {
-    const { collaborative, onDeriveTitleFromHeading, enableFind, ...editing } = props
-    return <TextEditor {...editing} previewMode='editor' />
+    const { collaborative, onDeriveTitleFromHeading, enableFind = false, ...editing } = props
+    return <TextEditor {...editing} previewMode='editor' enableFind={enableFind} />
   }
   return <RichMarkdownSurface {...props} onEditSource={() => setSourceFileId(props.file.id)} />
 })

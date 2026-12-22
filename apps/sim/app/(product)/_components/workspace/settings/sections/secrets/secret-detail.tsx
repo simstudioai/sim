@@ -189,7 +189,7 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
           See usage
         </Button>
         {isWorkspaceSecretAdmin && (
-          <Button iconLeft='invite' onClick={() => setSharing(true)}>
+          <Button iconLeft='share' onClick={() => setSharing(true)}>
             Share
           </Button>
         )}

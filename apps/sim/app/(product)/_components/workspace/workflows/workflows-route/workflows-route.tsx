@@ -451,6 +451,8 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   })
 
   const currentFolder = folderId ? folderById.get(folderId) : undefined
+  /** The URL decides the page's frame, so an open folder's never waits for the folder to be read. */
+  const inFolder = folderId !== null
   const currentLocked = isFolderEffectivelyLocked(currentFolder, folderMap)
 
   const createFolderIn = async (parentId: string | null) => {
@@ -801,12 +803,13 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort })}
       />
-      {currentFolder && (
+      {inFolder && (
         <Menu
           label='Folder options'
           icon='I108'
           triggerSize='default'
-          actions={folderActions(currentFolder, false)}
+          disabled={!currentFolder}
+          actions={currentFolder ? folderActions(currentFolder, false) : []}
         />
       )}
       {canEdit && (
@@ -855,6 +858,8 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         permissions.isLoading
       ? { status: 'pending' }
       : { status: 'ready' }
+  /** The table holds its header and toolbar while its rows load, so pending replaces nothing. */
+  const shownRead = read.status === 'pending' ? undefined : read
 
   const empty = searching
     ? 'No matching workflows'
@@ -866,12 +871,12 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   const nameMax = editingKind === 'folder' ? FOLDER_NAME_MAX : WORKFLOW_NAME_MAX
   const bulk = splitRowIds(selection.selected)
 
-  const trail = currentFolder && (
+  const trail = (
     <Breadcrumbs
       label='Location'
       items={folderTrail({
         rootLabel: ROOT_LABEL,
-        chain: folderPath(folderById, currentFolder.id),
+        chain: folderPath(folderById, folderId),
         hrefFor,
         drop: drag.crumb,
       })}
@@ -984,17 +989,12 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       />
     </>
   )
-  return currentFolder ? (
-    <WorkspaceRecordPage trail={trail} controls={null} read={read} layout='fill'>
+  return inFolder ? (
+    <WorkspaceRecordPage trail={trail} controls={null} read={shownRead} layout='fill'>
       {listPage}
     </WorkspaceRecordPage>
   ) : (
-    <LiveWorkspacePage
-      workspaceId={workspaceId}
-      current='workflows'
-      read={read.status === 'pending' ? undefined : read}
-      table
-    >
+    <LiveWorkspacePage workspaceId={workspaceId} current='workflows' read={shownRead} table>
       {listPage}
     </LiveWorkspacePage>
   )

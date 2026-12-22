@@ -15,7 +15,6 @@ import {
   canUseWASM,
   DIFFS_TAG_NAME,
   type HighlighterTypes,
-  registerCustomCSSVariableTheme,
   type SupportedLanguages,
 } from '@pierre/diffs'
 import {
@@ -34,17 +33,10 @@ import { CodeView, type CodeViewHandle, EditProvider } from '@pierre/diffs/react
 import { registry } from '@sim/emcn/registry'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import styles from '@/components/file-viewer/code-editor/code-editor.module.css'
+import { CODE_THEME } from '@/components/file-viewer/code-editor/theme'
 import { useResolvedTheme } from '@/components/file-viewer/use-resolved-theme'
 
 const ITEM_ID = 'document'
-
-/**
- * One syntax theme for both highlighter backends, its colors read from the `--diffs-foreground`,
- * `--diffs-background` and `--diffs-token-*` properties the root declares in registry tokens, so it
- * follows light and dark with the surface it sits on.
- */
-const THEME_NAME = 'sim-code-editor'
-registerCustomCSSVariableTheme(THEME_NAME, {})
 
 /**
  * Highlights tokenizes in slices around what is on screen, so a 30,000-line file never blocks
@@ -253,13 +245,20 @@ function offsetAt(text: string, { line, character }: Position): number {
   return Math.min(offset + character, text.length)
 }
 
-const isHighSurrogate = (code: number) => code >= 0xd800 && code <= 0xdbff
-const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff
+/** Whether `offset` falls inside a pair the editor has no position within: a surrogate pair or a CRLF. */
+function splitsPair(text: string, offset: number): boolean {
+  const before = text.charCodeAt(offset - 1)
+  const after = text.charCodeAt(offset)
+  return (
+    (before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff) ||
+    (before === 0x0d && after === 0x0a)
+  )
+}
 
 /**
  * The one span that differs between `before` and `after`: everything between their common
  * prefix and suffix, as `[start, end)` offsets into `before` and its replacement. Null when they
- * are equal. Never splits a surrogate pair, so both ends map to character positions.
+ * are equal. Never splits a surrogate pair or a CRLF, so both ends map to character positions.
  */
 function differingSpan(
   before: string,
@@ -267,13 +266,13 @@ function differingSpan(
 ): { start: number; end: number; text: string } | null {
   if (before === after) return null
   /* A stream appends: settle it with one native comparison instead of a scan. */
-  if (after.startsWith(before) && !isHighSurrogate(before.charCodeAt(before.length - 1))) {
+  if (after.startsWith(before) && !splitsPair(after, before.length)) {
     return { start: before.length, end: before.length, text: after.slice(before.length) }
   }
   const shorter = Math.min(before.length, after.length)
   let prefix = 0
   while (prefix < shorter && before.charCodeAt(prefix) === after.charCodeAt(prefix)) prefix++
-  if (prefix > 0 && isHighSurrogate(before.charCodeAt(prefix - 1))) prefix--
+  if (splitsPair(before, prefix) || splitsPair(after, prefix)) prefix--
   let suffix = 0
   while (
     suffix < shorter - prefix &&
@@ -281,7 +280,8 @@ function differingSpan(
   ) {
     suffix++
   }
-  if (suffix > 0 && isLowSurrogate(before.charCodeAt(before.length - suffix))) suffix--
+  if (splitsPair(before, before.length - suffix) || splitsPair(after, after.length - suffix))
+    suffix--
   return {
     start: prefix,
     end: before.length - suffix,
@@ -523,7 +523,7 @@ export function CodeEditor({
   /* CodeView rebuilds on any new option or callback identity, so each one is stable. */
   const options = useMemo(
     () => ({
-      theme: { light: THEME_NAME, dark: THEME_NAME },
+      theme: { light: CODE_THEME, dark: CODE_THEME },
       preferredHighlighter: PREFERRED_HIGHLIGHTER,
       themeType,
       disableFileHeader: true,

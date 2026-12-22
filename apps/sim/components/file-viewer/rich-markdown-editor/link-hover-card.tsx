@@ -181,7 +181,9 @@ export function LinkHoverCard({ editor }: { editor: Editor }) {
       onMouseLeave={scheduleHide}
       onFocus={cancelHide}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) dismiss()
+        /* Focus that goes nowhere is no departure: Safari gives a clicked button none, and the window
+         * loses it while a link is copied from another app. */
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) dismiss()
       }}
     >
       {isEditing ? (

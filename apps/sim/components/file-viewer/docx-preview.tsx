@@ -58,7 +58,8 @@ export function DocxPreview({ file, workspaceId, enableFind }: DocxPreviewProps)
   const [frame, setFrame] = useState<HTMLDivElement | null>(null)
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
-  const [renderError, setRenderError] = useState<string | null>(null)
+  /** Why a version could not be drawn, kept with it so the next one is tried afresh. */
+  const [failed, setFailed] = useState<{ data: ArrayBuffer; message: string } | null>(null)
   const [pageCount, setPageCount] = useState(0)
   const [headings, setHeadings] = useState<FileHeading[]>([])
   const [rendered, setRendered] = useState(false)
@@ -70,14 +71,13 @@ export function DocxPreview({ file, workspaceId, enableFind }: DocxPreviewProps)
 
   useEffect(() => {
     const host = hostRef.current
-    if (!host || !fileData) return
+    if (!host || !frame || !fileData) return
     let cancelled = false
     const render = async () => {
       try {
         await assertOoxmlPreviewWithinLimits(fileData)
         const { renderAsync } = await import('docx-preview')
         if (cancelled || !hostRef.current) return
-        setRenderError(null)
         hostRef.current.innerHTML = ''
         await renderAsync(fileData, hostRef.current, undefined, {
           inWrapper: true,
@@ -92,16 +92,23 @@ export function DocxPreview({ file, workspaceId, enableFind }: DocxPreviewProps)
         setHeadings(readHeadings(hostRef.current))
         setRendered(true)
       } catch (error) {
-        if (!cancelled) setRenderError(toError(error).message || 'Failed to render document')
+        if (!cancelled)
+          setFailed({
+            data: fileData,
+            message: toError(error).message || 'Failed to render document',
+          })
       }
     }
     void render()
     return () => {
       cancelled = true
     }
-  }, [fileData])
+  }, [frame, fileData])
 
-  const failure = resolvePreviewError(preview.error, renderError)
+  const failure = resolvePreviewError(
+    preview.error,
+    failed && failed.data === fileData ? failed.message : null
+  )
   if (failure) return <PreviewError label='document' error={failure} />
 
   return (

@@ -29,7 +29,8 @@ export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const sequenceRef = useRef(0)
   const [slideCount, setSlideCount] = useState(0)
-  const [renderError, setRenderError] = useState<string | null>(null)
+  /** Why a version could not be drawn, kept with it so the next one is tried afresh. */
+  const [failed, setFailed] = useState<{ data: ArrayBuffer; message: string } | null>(null)
 
   useFadingEdges(frame)
   const zoom = useDocumentZoom(frame, (width) => handleRef.current?.viewer.setWidth(width))
@@ -44,7 +45,6 @@ export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
     next.className = frameStyles.pages
     next.style.visibility = 'hidden'
     stage.appendChild(next)
-    setRenderError(null)
     const render = async () => {
       try {
         const handle = await openSimPptxViewer({
@@ -75,7 +75,10 @@ export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
       } catch (error) {
         next.remove()
         if (!controller.signal.aborted)
-          setRenderError(toError(error).message || 'Failed to render presentation')
+          setFailed({
+            data: fileData,
+            message: toError(error).message || 'Failed to render presentation',
+          })
       }
     }
     void render()
@@ -94,7 +97,10 @@ export function PptxPreview({ file, workspaceId }: PptxPreviewProps) {
     []
   )
 
-  const failure = resolvePreviewError(preview.error, renderError)
+  const failure = resolvePreviewError(
+    preview.error,
+    failed && failed.data === fileData ? failed.message : null
+  )
   if (failure) return <PreviewError label='presentation' error={failure} />
 
   return (

@@ -60,10 +60,10 @@ const RichMarkdownEditor = dynamic(
 )
 
 /**
- * CSVs up to this size load whole into the editor, editable with an inline preview. A larger one
- * would exhaust the tab on `response.text()`, so it shows a streamed, read-only first page instead.
+ * CSVs up to this size load whole. A larger one would exhaust the tab on `response.text()`, so it
+ * shows a streamed first page instead.
  */
-const CSV_INLINE_EDIT_MAX_BYTES = 5 * 1024 * 1024
+const CSV_WHOLE_READ_MAX_BYTES = 5 * 1024 * 1024
 
 interface FileShape {
   type: string
@@ -89,12 +89,9 @@ export function isMarkdownFile(file: FileShape): boolean {
   return resolvePreviewType(file.type, file.name) === 'markdown'
 }
 
-/** A CSV too large for the editor shows only its streamed preview: nothing to edit or toggle. */
-export function isCsvStreamOnly(file: FileShape): boolean {
-  return (
-    resolvePreviewType(file.type, file.name) === 'csv' &&
-    (file.size ?? 0) > CSV_INLINE_EDIT_MAX_BYTES
-  )
+/** A CSV opens as its table: it has no source or split view to switch to. */
+export function isCsvFile(file: FileShape): boolean {
+  return resolvePreviewType(file.type, file.name) === 'csv'
 }
 
 interface FileViewerProps extends FileEditingProps {
@@ -116,7 +113,7 @@ interface FileViewerProps extends FileEditingProps {
   collaborative?: boolean
   /** Names a still-untitled markdown file after the heading its editor reports. */
   onDeriveTitleFromHeading?: (fileId: string, headingText: string) => void
-  /** Lets an open document (markdown, a PDF or a Word file) claim Cmd/Ctrl+F for its own find. */
+  /** Lets an open file with a find of its own (text, a PDF or a Word file) claim Cmd/Ctrl+F for it. */
   enableFind?: boolean
   /** Receives why a save was refused; text files only. */
   onSaveError?: (error: unknown) => void
@@ -164,7 +161,7 @@ function FileViewerContent({
   const category = resolveFileCategory(file.type, file.name)
 
   if (category === 'text-editable') {
-    if (isCsvStreamOnly(file))
+    if (isCsvFile(file) && (file.size ?? 0) > CSV_WHOLE_READ_MAX_BYTES)
       return readOnly ? (
         <UnsupportedPreview name={file.name} onDownload={onDownload} />
       ) : (
@@ -209,6 +206,7 @@ function FileViewerContent({
         workspaceId={workspaceId}
         canEdit={canEdit}
         previewMode={previewMode}
+        enableFind={enableFind}
         onSaveError={onSaveError}
         {...editing}
       />

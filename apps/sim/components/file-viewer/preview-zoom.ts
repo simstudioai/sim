@@ -109,6 +109,8 @@ export function useDocumentZoom(frame: HTMLElement | null, draw?: (width: number
       unbind()
       observer.disconnect()
       clearTimeout(settlingRef.current)
+      /** The next frame, as after an error, has no width until it is measured. */
+      widthRef.current = 0
     }
   }, [frame])
 

@@ -17,8 +17,8 @@ interface UseFindShortcutOptions {
    * scoped owners arbitrate through containment and descendant event handling.
    */
   enabled: boolean
-  /** The find bar's input, focused and selected once the bar opens. */
-  inputRef: React.RefObject<HTMLInputElement | null>
+  /** The find bar's input, focused and selected once the bar opens; one that focuses itself has none. */
+  inputRef?: React.RefObject<HTMLInputElement | null>
   /** Limits a split-pane surface to shortcuts originating inside it. */
   containerRef?: React.RefObject<HTMLElement | null>
   /** What a full-page surface searches: while it is hidden, as behind another tab, a press passes it by. */
@@ -55,7 +55,7 @@ export function useFindShortcut({
       if (surfaceRef?.current?.checkVisibility?.() === false) return
       event.preventDefault()
       onOpen()
-      focusFindInput(inputRef)
+      if (inputRef) focusFindInput(inputRef)
     },
     [enabled, inputRef, containerRef, surfaceRef, onOpen]
   )

@@ -7,7 +7,7 @@ import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { useImportFileAsTable } from '@/hooks/queries/tables'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 
-export type CsvImportFileDescriptor = Pick<WorkspaceFileRecord, 'id' | 'key' | 'name'>
+export type CsvImportFileDescriptor = Pick<WorkspaceFileRecord, 'id' | 'name'>
 
 /**
  * Wires the "Import as a table" affordance for a capped CSV preview. When the preview stops
@@ -49,18 +49,18 @@ export function useCsvTruncationImport(
       }
     )
     // importFile.mutate and router are stable references
-  }, [workspaceId, file.id, file.key, file.name])
+  }, [workspaceId, file.id, file.name])
 
-  // Surface the cap as a warning toast with an import action, once per file.
-  const notifiedKeyRef = useRef<string | null>(null)
+  // Surface the cap as a warning toast with an import action, once per file: its key changes on every save.
+  const notifiedIdRef = useRef<string | null>(null)
   useEffect(() => {
-    if (readOnly || shownRows === null || notifiedKeyRef.current === file.key) return
-    notifiedKeyRef.current = file.key
+    if (readOnly || shownRows === null || notifiedIdRef.current === file.id) return
+    notifiedIdRef.current = file.id
     toast.warning(`Showing the first ${shownRows.toLocaleString()} rows`, {
       ...(canImport && {
         description: 'Import this file as a table to view all of its rows.',
         action: { label: 'Import as a table', onClick: importAsTable },
       }),
     })
-  }, [readOnly, shownRows, file.key, canImport, importAsTable])
+  }, [readOnly, shownRows, file.id, canImport, importAsTable])
 }
