@@ -93,25 +93,25 @@ const Workflow = lazy(() => import('@/app/workspace/[workspaceId]/w/[workflowId]
 
 const WORKFLOW_LOADING = (
   <div role='status' className='flex h-full items-center justify-center'>
-    <Loader animate className='size-[18px] text-[var(--text-icon)]' />
+    <Loader animate className='size-4 text-[var(--text-icon)]' />
     <span className='sr-only'>Loading workflow</span>
   </div>
 )
 
 const LOADING_SKELETON = (
-  <div className='flex h-full flex-col gap-2 p-6'>
-    <Skeleton className='h-[16px] w-[60%]' />
-    <Skeleton className='h-[16px] w-[80%]' />
-    <Skeleton className='h-[16px] w-[40%]' />
+  <div className='flex h-full flex-col gap-2 p-4'>
+    <Skeleton className='h-4 w-3/5' />
+    <Skeleton className='h-4 w-4/5' />
+    <Skeleton className='h-4 w-2/5' />
   </div>
 )
 
 const FILE_NOT_FOUND = (
-  <div className='flex h-full flex-col items-center justify-center gap-3'>
-    <FileX className='size-[32px] text-[var(--text-icon)]' />
-    <div className='flex flex-col items-center gap-1'>
-      <h2 className='text-[20px] text-[var(--text-primary)]'>File not found</h2>
-      <p className='text-small text-[var(--text-body)]'>This file may have been deleted or moved</p>
+  <div className='flex h-full flex-col items-start gap-2 px-12 py-4'>
+    <FileX className='size-6 text-[var(--text-icon)]' />
+    <div className='flex flex-col gap-0.5'>
+      <h2 className='text-sm text-[var(--text-primary)]'>File not found</h2>
+      <p className='text-sm text-[var(--text-muted)]'>This file may have been deleted or moved</p>
     </div>
   </div>
 )
@@ -890,9 +890,9 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
 
   if (canonical?.workspaceId && canonical.workspaceId !== workspaceId) {
     return (
-      <div className='flex h-full flex-col items-center justify-center gap-3'>
-        <WorkflowIcon className='size-[32px] text-[var(--text-icon)]' />
-        <p className='text-[var(--text-primary)]'>{canonical.name}</p>
+      <div className='flex h-full flex-col items-start gap-2 px-12 py-4'>
+        <WorkflowIcon className='size-6 text-[var(--text-icon)]' />
+        <p className='text-sm text-[var(--text-primary)]'>{canonical.name}</p>
         <Button
           variant='secondary'
           onClick={() => openInternalLink(`/workspace/${canonical.workspaceId}/w/${workflowId}`)}
@@ -906,11 +906,11 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
   if (canonical?.workspaceId === workspaceId && !canonical.archivedAt) return WORKFLOW_LOADING
 
   return (
-    <div className='flex h-full flex-col items-center justify-center gap-3'>
-      <WorkflowX className='size-[32px] text-[var(--text-icon)]' />
-      <div className='flex flex-col items-center gap-1'>
-        <h2 className='text-[20px] text-[var(--text-primary)]'>Workflow not found</h2>
-        <p className='text-small text-[var(--text-body)]'>
+    <div className='flex h-full flex-col items-start gap-2 px-12 py-4'>
+      <WorkflowX className='size-6 text-[var(--text-icon)]' />
+      <div className='flex flex-col gap-0.5'>
+        <h2 className='text-sm text-[var(--text-primary)]'>Workflow not found</h2>
+        <p className='text-sm text-[var(--text-muted)]'>
           This workflow may have been deleted or moved
         </p>
       </div>
@@ -1039,11 +1039,11 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
 
   if (!folder) {
     return (
-      <div className='flex h-full flex-col items-center justify-center gap-3'>
-        <FolderIcon className='size-[32px] text-[var(--text-icon)]' />
-        <div className='flex flex-col items-center gap-1'>
-          <h2 className='text-[20px] text-[var(--text-primary)]'>Folder not found</h2>
-          <p className='text-small text-[var(--text-body)]'>
+      <div className='flex h-full flex-col items-start gap-2 px-12 py-4'>
+        <FolderIcon className='size-6 text-[var(--text-icon)]' />
+        <div className='flex flex-col gap-0.5'>
+          <h2 className='text-sm text-[var(--text-primary)]'>Folder not found</h2>
+          <p className='text-sm text-[var(--text-muted)]'>
             This folder may have been deleted or moved
           </p>
         </div>
@@ -1052,21 +1052,21 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
   }
 
   return (
-    <div className='flex h-full flex-col overflow-y-auto p-6'>
-      <h2 className='mb-4 text-[16px] text-[var(--text-primary)]'>{folder.name}</h2>
+    <div className='flex h-full flex-col overflow-y-auto px-12 py-4'>
+      <h2 className='mb-2 pl-2 text-sm text-[var(--text-primary)]'>{folder.name}</h2>
       {folderWorkflows.length === 0 ? (
-        <p className='text-small text-[var(--text-muted)]'>No workflows in this folder</p>
+        <p className='pl-2 text-sm text-[var(--text-muted)]'>No workflows in this folder</p>
       ) : (
-        <div className='flex flex-col gap-1'>
+        <div className='flex flex-col gap-0.5'>
           {folderWorkflows.map((w) => (
             <button
               key={w.id}
               type='button'
               onClick={() => openInternalLink(`/workspace/${workspaceId}/w/${w.id}`)}
-              className='flex items-center gap-2 rounded-[6px] px-3 py-2 text-left transition-colors hover:bg-[var(--surface-4)]'
+              className='flex h-[30px] items-center gap-2 rounded-md px-2 text-left transition-colors hover-hover:bg-[var(--surface-hover)]'
             >
-              <WorkflowIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-              <OverflowText label={w.name} className='text-small text-[var(--text-primary)]' />
+              <WorkflowIcon className='size-4 shrink-0 text-[var(--text-icon)]' />
+              <OverflowText label={w.name} className='text-sm text-[var(--text-primary)]' />
             </button>
           ))}
         </div>
@@ -1105,11 +1105,11 @@ function EmbeddedLog({ workspaceId, logId, executionId, onNotFound }: EmbeddedLo
 
   if (!log) {
     return (
-      <div className='flex h-full flex-col items-center justify-center gap-3'>
-        <Library className='size-[32px] text-[var(--text-icon)]' />
-        <div className='flex flex-col items-center gap-1'>
-          <h2 className='text-[20px] text-[var(--text-primary)]'>Log not found</h2>
-          <p className='text-small text-[var(--text-body)]'>
+      <div className='flex h-full flex-col items-start gap-2 px-12 py-4'>
+        <Library className='size-6 text-[var(--text-icon)]' />
+        <div className='flex flex-col gap-0.5'>
+          <h2 className='text-sm text-[var(--text-primary)]'>Log not found</h2>
+          <p className='text-sm text-[var(--text-muted)]'>
             This log may have been deleted or is no longer available
           </p>
         </div>
@@ -1118,7 +1118,7 @@ function EmbeddedLog({ workspaceId, logId, executionId, onNotFound }: EmbeddedLo
   }
 
   return (
-    <div className='flex h-full flex-col overflow-hidden px-3.5 pt-3'>
+    <div className='flex h-full flex-col overflow-hidden p-4'>
       <LogDetailsContent log={log} />
     </div>
   )
