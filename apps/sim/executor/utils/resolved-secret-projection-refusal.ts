@@ -25,6 +25,15 @@ export interface ResolvedSecretProjectionRefusal {
    * Never a resolved value.
    */
   inputPath?: string
+  /**
+   * Which of the call site's checks refused, when it runs several, so a refusal can be told apart
+   * from a false positive. Logged only; it never splits the dedupe.
+   */
+  check?: string
+  /** The tool whose input was being projected. */
+  toolId?: string
+  /** Names of the params the projection covered. Never their values. */
+  paramKeys?: readonly string[]
   /** Builds the thrown error when a call site needs its own type for control flow. */
   createError?: (message: string) => Error
 }
@@ -45,13 +54,23 @@ export function refuseResolvedSecretProjection(refusal: ResolvedSecretProjection
   throw refusal.createError ? refusal.createError(message) : new Error(message)
 }
 
-function reportRefusal({ site, registry, inputPath }: ResolvedSecretProjectionRefusal): void {
+function reportRefusal({
+  site,
+  registry,
+  inputPath,
+  check,
+  toolId,
+  paramKeys,
+}: ResolvedSecretProjectionRefusal): void {
   if (!shouldReport(dedupKey(site, inputPath), registry)) return
 
   const diagnostics = registry?.getIncompletenessDiagnostics()
   logger.error('Resolved secret projection refused', {
     site,
     ...(inputPath ? { inputPath } : {}),
+    ...(check ? { check } : {}),
+    ...(toolId ? { toolId } : {}),
+    ...(paramKeys?.length ? { paramKeys } : {}),
     /**
      * Separates the two failure families that reach this one event: a registry that latched and
      * genuinely cannot vouch, versus a caller finding the projection's own output malformed. Only

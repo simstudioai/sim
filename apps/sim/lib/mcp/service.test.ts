@@ -101,10 +101,8 @@ vi.mock('@/lib/mcp/connection-manager', () => ({
   mcpConnectionManager: null,
 }))
 
-vi.mock('@/lib/mcp/domain-check', () => ({
-  MCP_EGRESS_PROFILE: 'selfHostedService',
-  OAUTH_EGRESS_PROFILE: 'contentFetch',
-  McpSsrfError: class McpSsrfError extends Error {},
+vi.mock('@/lib/mcp/domain-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/mcp/domain-check')>()),
   isMcpDomainAllowed: (...args: unknown[]) => mockIsDomainAllowed(...args),
   validateMcpDomain: (...args: unknown[]) => mockValidateDomain(...args),
   validateMcpServerSsrf: (...args: unknown[]) => mockValidateSsrf(...args),
@@ -122,8 +120,13 @@ vi.mock('@/lib/mcp/storage', () => ({
 }))
 
 import { MAX_MCP_LAST_ERROR_LENGTH } from '@/lib/mcp/constants'
+import { McpSsrfError } from '@/lib/mcp/domain-check'
 import { mcpService } from '@/lib/mcp/service'
-import { McpOauthAuthorizationRequiredError } from '@/lib/mcp/types'
+import {
+  McpMissingEnvVarsError,
+  McpOauthAuthorizationRequiredError,
+  McpServerUrlRefusedError,
+} from '@/lib/mcp/types'
 import { MCP_CONSTANTS } from '@/lib/mcp/utils'
 
 const mockLogger = vi.mocked(loggerMock.createLogger).mock.results.at(-1)?.value
@@ -361,6 +364,53 @@ describe('McpService.discoverTools per-server caching', () => {
       `workspace:${WORKSPACE_ID}:server:mcp-a:failure`,
       [],
       expect.any(Number)
+    )
+  })
+
+  it.each([
+    [
+      'environment variables the requester has not set',
+      () => mockResolveEnvVars.mockRejectedValue(new McpMissingEnvVarsError(['TOKEN'])),
+      McpMissingEnvVarsError,
+    ],
+    [
+      'a stored URL the egress policy refuses',
+      () => mockValidateSsrf.mockRejectedValue(new McpSsrfError('resolves to a private address')),
+      McpServerUrlRefusedError,
+    ],
+  ])(
+    'answers a retry for %s with the same refusal, not a cooldown outage',
+    async (_, arrange, refusal) => {
+      mockGetWorkspaceServersRows.mockResolvedValue([dbRow('mcp-a', 'A')])
+      arrange()
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await expect(
+          mcpService.discoverServerTools(USER_ID, 'mcp-a', WORKSPACE_ID)
+        ).rejects.toBeInstanceOf(refusal)
+      }
+      expect(mockCacheAdapter.set).not.toHaveBeenCalledWith(
+        `workspace:${WORKSPACE_ID}:server:mcp-a:failure`,
+        expect.anything(),
+        expect.any(Number)
+      )
+    }
+  )
+
+  it('still cools down a server whose own reply points at a refused URL', async () => {
+    mockGetWorkspaceServersRows.mockResolvedValue([dbRow('mcp-a', 'A')])
+    mockListTools.mockRejectedValue(
+      new McpSsrfError('redirect target resolves to a private address')
+    )
+
+    await expect(mcpService.discoverServerTools(USER_ID, 'mcp-a', WORKSPACE_ID)).rejects.toThrow()
+
+    await vi.waitFor(() =>
+      expect(mockCacheAdapter.set).toHaveBeenCalledWith(
+        `workspace:${WORKSPACE_ID}:server:mcp-a:failure`,
+        expect.anything(),
+        expect.any(Number)
+      )
     )
   })
 

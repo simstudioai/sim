@@ -11,7 +11,7 @@ import {
   type EnvironmentResolutionSnapshot,
   getEffectiveEnvironmentSnapshot,
 } from '@/lib/environment/utils'
-import type { McpServerConfig } from '@/lib/mcp/types'
+import { McpMissingEnvVarsError, type McpServerConfig } from '@/lib/mcp/types'
 import { recordSecretUsage } from '@/lib/secrets/usage/record'
 import { createEnvVarPattern, resolveEnvVarReferences } from '@/executor/utils/reference-validation'
 import {
@@ -120,12 +120,7 @@ export async function resolveMcpConfigEnvVars(
   if (allMissingVars.length > 0) {
     const uniqueMissing = Array.from(new Set(allMissingVars))
 
-    if (strict) {
-      throw new Error(
-        `Missing required environment variable${uniqueMissing.length > 1 ? 's' : ''}: ${uniqueMissing.join(', ')}. ` +
-          `Please set ${uniqueMissing.length > 1 ? 'these variables' : 'this variable'} in your workspace or personal environment settings.`
-      )
-    }
+    if (strict) throw new McpMissingEnvVarsError(uniqueMissing)
     uniqueMissing.forEach((envKey) => {
       logger.warn(`Environment variable "${envKey}" not found in MCP config`)
     })

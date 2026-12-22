@@ -5,7 +5,12 @@ import { isTimeoutError } from '@/lib/core/execution-limits'
 import { McpOauthRedirectRequired } from '@/lib/mcp/oauth'
 import { projectMcpHeaders } from '@/lib/mcp/projection'
 import type { McpServerRow } from '@/lib/mcp/queries'
-import { McpOauthAuthorizationRequiredError, McpServerCooldownError } from '@/lib/mcp/types'
+import {
+  McpMissingEnvVarsError,
+  McpOauthAuthorizationRequiredError,
+  McpServerCooldownError,
+  McpServerUrlRefusedError,
+} from '@/lib/mcp/types'
 import { isMcpServerUnavailableError } from '@/lib/mcp/utils'
 import { v2Error } from '@/app/api/v2/lib/response'
 
@@ -43,6 +48,8 @@ export const mcpServerResourceErrorPolicy = createV2ResourceConcealmentPolicy({
  * operation description.
  */
 const MCP_SERVER_REAUTHORIZATION_REQUIRED = 'MCP_SERVER_REAUTHORIZATION_REQUIRED'
+const MCP_SERVER_URL_NOT_ALLOWED = 'MCP_SERVER_URL_NOT_ALLOWED'
+const MCP_SERVER_ENV_VARS_MISSING = 'MCP_SERVER_ENV_VARS_MISSING'
 
 /**
  * Caller-safe wording for a third-party server that did not answer usefully.
@@ -70,7 +77,8 @@ function unreachableServerMessage(error: unknown): string {
  * cooling-down server is a retryable 503 (`v2Error` stamps it with
  * `Retry-After`), and a server whose stored OAuth grant no longer works is a 409
  * — the registration exists but its grant no longer does, which is a state
- * conflict a human resolves by reauthorizing. A grant whose refresh failed
+ * conflict a human resolves by reauthorizing. An egress-refused URL and unset environment variables
+ * are the same kind of 409: the workspace is not set up for the request. A grant whose refresh failed
  * surfaces as `McpOauthRedirectRequired`: the SDK fell back to the browser
  * authorization step, which no API caller can complete. Answering all of those
  * with a bare 500 would make the endpoint that completes MCP onboarding
@@ -108,6 +116,20 @@ export const v2McpToolDiscoveryErrorPolicy = {
         'CONFLICT',
         'The MCP server must be reauthorized in Sim before its tools can be listed',
         { details: { code: MCP_SERVER_REAUTHORIZATION_REQUIRED } }
+      )
+    }
+
+    if (error instanceof McpServerUrlRefusedError) {
+      return v2Error('CONFLICT', "The MCP server's URL is not allowed by the egress policy", {
+        details: { code: MCP_SERVER_URL_NOT_ALLOWED },
+      })
+    }
+
+    if (error instanceof McpMissingEnvVarsError) {
+      return v2Error(
+        'CONFLICT',
+        "The MCP server's config references environment variables that are not set",
+        { details: { code: MCP_SERVER_ENV_VARS_MISSING } }
       )
     }
 
