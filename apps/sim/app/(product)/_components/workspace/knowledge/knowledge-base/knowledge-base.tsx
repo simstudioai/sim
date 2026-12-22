@@ -6,7 +6,6 @@ import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
-import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
@@ -642,10 +641,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
     />
   ) : null
 
-  const documentsViewport = useRef<HTMLDivElement | null>(null)
-  const documentsColumn = useScrollEdges<HTMLDivElement>('vertical', {
-    viewport: documentsViewport,
-  })
+  const documentsColumn = useRef<HTMLDivElement>(null)
   const deletingDocument = rowsData.find((document) => document.id === deletingId)
 
   if (record.missing && !embedded) notFound()
@@ -662,15 +658,10 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
       <WorkspaceRecordPage trail={trail} controls={controls} read={record.read} layout='fill'>
         <div className={styles.frame}>
           <div className={styles.split}>
-            <div
-              ref={documentsColumn}
-              className={styles.documents}
-              data-scroll-axis='vertical'
-              role='region'
-              aria-label='Documents'
-            >
+            <div ref={documentsColumn} className={styles.documents}>
               {documentsRead ?? (
                 <ResourceTable
+                  bounded
                   label='Documents'
                   columns={COLUMNS}
                   rows={rows}
@@ -707,7 +698,9 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
                     pageCount={pageCount}
                     onPageChange={(next) => {
                       resetSelection()
-                      documentsViewport.current?.scrollTo({ top: 0 })
+                      documentsColumn.current
+                        ?.querySelector('[data-scroll-axis="vertical"]')
+                        ?.scrollTo({ top: 0 })
                       void setFilters({ page: next })
                     }}
                   />

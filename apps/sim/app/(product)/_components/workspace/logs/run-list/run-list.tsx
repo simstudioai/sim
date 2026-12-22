@@ -6,10 +6,10 @@ import { DataTable } from '@sim/emcn/data-display'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { DateRangePicker } from '@sim/emcn/picker/date-picker'
+import type { LoadMoreState } from '@sim/emcn/scroll-area/use-load-more'
 import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
 import { FilterMenu } from '@/app/(product)/_components/filter-menu/filter-menu'
-import { ListEnd, type ListEndProps } from '@/app/(product)/_components/workspace/list-end/list-end'
 import styles from '@/app/(product)/_components/workspace/logs/run-list/run-list.module.css'
 import {
   RUN_STATUS_LABEL,
@@ -86,7 +86,7 @@ interface RunListProps {
   workflows: readonly RunFilterOption[]
   folders?: readonly RunFilterOption[]
   /** Reading further down the list; the page refreshes itself, so new runs join on their own. */
-  more: ListEndProps
+  more: LoadMoreState
   /** Told the index of the last run in view as the reader scrolls, so a refresh can keep their place. */
   onRowsInView?: (lastIndex: number) => void
   /** A row's commands on its ellipsis and right-click; without them a row has no menu. */
@@ -295,6 +295,16 @@ export function RunList({
         empty={read?.status === 'pending' ? '' : filtered ? 'No matching runs' : 'No runs yet'}
         toolbarEnd={controls}
         virtualized={{ keepRowId: revealedRun, onRowsInView }}
+        // The next page loads without a loading line, so its state only holds the request back.
+        loadMore={
+          read?.status === 'pending'
+            ? undefined
+            : {
+                hasMore: more.hasMore && !more.loading,
+                error: more.error,
+                onLoadMore: more.onLoadMore,
+              }
+        }
         rowActions={Boolean(rowActions)}
         columns={costHidden ? COLUMNS_WITHOUT_COST : COLUMNS}
         selection={
@@ -346,14 +356,6 @@ export function RunList({
           menu: rowActions ? { label: 'Run actions', actions: () => rowMenu(run) } : undefined,
         }))}
       />
-      {read?.status !== 'pending' && (
-        <ListEnd
-          hasMore={more.hasMore}
-          onLoadMore={more.onLoadMore}
-          loading={more.loading}
-          error={more.error}
-        />
-      )}
     </WorkspaceTabPage>
   )
 }

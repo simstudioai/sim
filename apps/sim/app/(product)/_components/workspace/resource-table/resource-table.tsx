@@ -16,7 +16,6 @@ import { Icon } from '@sim/emcn/icon'
 import { ContextMenu, Menu, type MenuAction } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { escapeRegExp } from '@sim/utils/string'
-import { ListEnd } from '@/app/(product)/_components/workspace/list-end/list-end'
 import styles from '@/app/(product)/_components/workspace/resource-table/resource-table.module.css'
 import type { ResourceDrag } from '@/app/(product)/_components/workspace/resource-table/use-resource-drag'
 import type { ResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
@@ -230,7 +229,6 @@ export function ResourceTable({
   })
 
   const hasMoreInMemory = rows.length > shownCount
-  const quietPaging = !pending && (hasMoreInMemory || loadMore?.hasMore)
 
   const content = (
     <div
@@ -253,6 +251,13 @@ export function ResourceTable({
         search={search}
         toolbarEnd={controls}
         rowActions={Boolean(rowActions)}
+        loadMore={
+          pending
+            ? undefined
+            : hasMoreInMemory
+              ? { hasMore: true, onLoadMore: () => setRevealed((count) => count + PAGE_SIZE) }
+              : loadMore
+        }
         columns={tableColumns}
         rows={tableRows}
         selection={
@@ -298,16 +303,6 @@ export function ResourceTable({
             : undefined
         }
       />
-      {quietPaging && (
-        <ListEnd
-          hasMore
-          onLoadMore={
-            hasMoreInMemory
-              ? () => setRevealed((count) => count + PAGE_SIZE)
-              : (loadMore?.onLoadMore ?? (() => {}))
-          }
-        />
-      )}
       {drag && <div ref={drag.ghost} className={styles.ghost} aria-hidden='true' />}
     </div>
   )
