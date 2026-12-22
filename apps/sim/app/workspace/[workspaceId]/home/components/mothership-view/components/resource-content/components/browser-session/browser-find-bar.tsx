@@ -85,7 +85,7 @@ export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarPro
   )
 
   return (
-    <div className='w-[min(100%,320px)]'>
+    <div className='w-full max-w-80'>
       <ChipInput
         ref={inputRef}
         type='text'
@@ -102,35 +102,35 @@ export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarPro
             <FindCount query={query} result={result} />
             <Button
               type='button'
-              variant='ghost-secondary'
+              variant='subtle'
               size='sm'
               aria-label='Previous match'
               disabled={!result?.matches}
-              className='size-[24px] shrink-0 p-0'
+              className='size-6 shrink-0 rounded-sm p-0'
               onClick={() => step('back')}
             >
-              <ArrowUp className='size-[13px]' />
+              <ArrowUp className='size-[14px] text-[var(--text-icon)]' />
             </Button>
             <Button
               type='button'
-              variant='ghost-secondary'
+              variant='subtle'
               size='sm'
               aria-label='Next match'
               disabled={!result?.matches}
-              className='size-[24px] shrink-0 p-0'
+              className='size-6 shrink-0 rounded-sm p-0'
               onClick={() => step('forward')}
             >
-              <ArrowDown className='size-[13px]' />
+              <ArrowDown className='size-[14px] text-[var(--text-icon)]' />
             </Button>
             <Button
               type='button'
-              variant='ghost-secondary'
+              variant='subtle'
               size='sm'
               aria-label='Close find bar'
-              className='size-[24px] shrink-0 p-0'
+              className='size-6 shrink-0 rounded-sm p-0'
               onClick={dismiss}
             >
-              <X className='size-[13px]' />
+              <X className='size-[14px] text-[var(--text-icon)]' />
             </Button>
           </div>
         }
@@ -167,7 +167,10 @@ function FindCount({ query, result }: { query: string; result: BrowserFindResult
   if (result.matches === 0) {
     if (!result.final) return null
     return (
-      <span aria-live='polite' className='shrink-0 px-1 text-caption text-[var(--text-muted)]'>
+      <span
+        aria-live='polite'
+        className='shrink-0 px-1 text-caption leading-[18px] text-[var(--text-muted)]'
+      >
         No results
       </span>
     )
@@ -175,7 +178,7 @@ function FindCount({ query, result }: { query: string; result: BrowserFindResult
   return (
     <span
       aria-live='polite'
-      className='shrink-0 px-1 text-caption text-[var(--text-muted)] tabular-nums'
+      className='shrink-0 px-1 text-caption leading-[18px] text-[var(--text-muted)] tabular-nums'
     >
       {result.activeMatchOrdinal}/{result.matches}
     </span>

@@ -17,9 +17,7 @@
   width: 100%;
   transform: scaleX(0.08);
   transform-origin: left;
-  /* The ThinkingLoader and browser progress share one theme-owned ink palette. */
-  background: linear-gradient(90deg, var(--thinking-ink-inner), var(--thinking-ink-outer));
-  box-shadow: 0 0 3px color-mix(in srgb, var(--thinking-ink-outer) 55%, transparent);
+  background: var(--brand-blue);
   animation: browser-page-loading 12s ease-out forwards;
 }
 
