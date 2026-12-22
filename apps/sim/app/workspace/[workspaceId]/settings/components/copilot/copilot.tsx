@@ -36,8 +36,7 @@ const logger = createLogger('CopilotSettings')
 
 /** Formats a key's last-used timestamp, falling back to "Never" when unset. */
 function formatLastUsed(dateString?: string | null): string {
-  if (!dateString) return 'Never'
-  return formatDate(new Date(dateString))
+  return dateString ? `Last used ${formatDate(new Date(dateString))}` : 'Never used'
 }
 
 /**
@@ -150,7 +149,7 @@ export function Copilot() {
                 density='comfortable'
                 title={key.name || 'Unnamed key'}
                 detail={key.displayKey}
-                textMetadata={`last used ${formatLastUsed(key.lastUsed).toLowerCase()}`}
+                textMetadata={formatLastUsed(key.lastUsed)}
                 actions={
                   <Chip
                     className={DESTRUCTIVE_HOVER_CLASS}

@@ -59,15 +59,11 @@ export function formatApiKeyCaption(apiKey: {
   expiresAt?: string | null
 }): string {
   const parts = [
-    `last used ${apiKey.lastUsed ? formatDate(new Date(apiKey.lastUsed)).toLowerCase() : 'never'}`,
+    apiKey.lastUsed ? `Last used ${formatDate(new Date(apiKey.lastUsed))}` : 'Never used',
   ]
   if (apiKey.expiresAt) {
     const expiresAt = new Date(apiKey.expiresAt)
-    parts.push(
-      expiresAt.getTime() <= Date.now()
-        ? 'expired'
-        : `expires ${formatDate(expiresAt).toLowerCase()}`
-    )
+    parts.push(expiresAt.getTime() <= Date.now() ? 'Expired' : `Expires ${formatDate(expiresAt)}`)
   }
   return parts.join(' · ')
 }
