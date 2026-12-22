@@ -360,6 +360,7 @@ describe('a listing that finds less than before', () => {
     await db
       .update(assistantSourceAccount)
       .set({ confirmedAt: new Date(Date.now() - 13 * HOUR_MS) })
+      .where(eq(assistantSourceAccount.id, ada.accountId))
     await list(ada)
     expect(await seen()).toBe(11)
     expect(memory.placesOf(ada.token)).toHaveLength(11)
@@ -368,6 +369,7 @@ describe('a listing that finds less than before', () => {
     await db
       .update(assistantSourceAccount)
       .set({ confirmedAt: new Date(Date.now() - 13 * HOUR_MS) })
+      .where(eq(assistantSourceAccount.id, ada.accountId))
     shows(every.slice(0, 1))
     await list(ada)
     expect(await seen()).toBe(11)
@@ -514,10 +516,16 @@ describe('a listing that finds less than before', () => {
     for (let n = 0; n < 12; n++) drive.addFolder({ id: `folder-${n}`, readers: [ada.credentialId] })
     await list(ada)
     const confirmedAt = new Date(Date.now() - 11 * HOUR_MS)
-    await db.update(assistantSourceAccount).set({ confirmedAt })
+    await db
+      .update(assistantSourceAccount)
+      .set({ confirmedAt })
+      .where(eq(assistantSourceAccount.id, ada.accountId))
     drive.files = []
     await list(ada)
-    const [row] = await db.select().from(assistantSourceAccount)
+    const [row] = await db
+      .select()
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.id, ada.accountId))
     expect(row.heldRunId).toEqual(expect.any(String))
     expect(row.nextSyncAt.getTime()).toBeLessThanOrEqual(confirmedAt.getTime() + 12 * HOUR_MS)
   })
@@ -561,7 +569,10 @@ describe('a listing that finds less than before', () => {
     await list(ada)
     expect(await seen()).toEqual(named(0, 10))
     expect(memory.placesOf(ada.token)).toHaveLength(10)
-    const [after] = await db.select().from(assistantSourceAccount)
+    const [after] = await db
+      .select()
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.id, ada.accountId))
     expect(after.nextSyncAt.getTime()).toBeGreaterThan(Date.now())
 
     /** What only the first found waits on the next, which misses it too. */
@@ -717,6 +728,7 @@ describe('refreshing documents', () => {
     const [asked] = await db
       .select()
       .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.organizationId, organizationId))
       .orderBy(sql`${assistantSourceAccount.lastUsedAt} ASC NULLS FIRST`)
     const remaining = people.filter(({ accountId }) => accountId !== asked.id)
     page.readers = remaining.map(({ credentialId }) => credentialId)
@@ -1470,9 +1482,15 @@ describe('places', () => {
       await bind(await addPerson(organizationId), 'google-drive')
       await bind(await addPerson(organizationId), 'slack')
     }
-    await db.update(assistantSourceAccount).set({ nextSyncAt: new Date(0) })
+    await db
+      .update(assistantSourceAccount)
+      .set({ nextSyncAt: new Date(0) })
+      .where(eq(assistantSourceAccount.organizationId, organizationId))
     const due = await listDueAccounts(500, 10)
-    const rows = await db.select().from(assistantSourceAccount)
+    const rows = await db
+      .select()
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.organizationId, organizationId))
     const providerOf = new Map(rows.map((row) => [row.id, row.provider]))
     const count = (provider: string) =>
       due.filter(({ id }) => providerOf.get(id) === provider).length
@@ -1750,7 +1768,10 @@ describe('delivering to the memory service', () => {
     const ada = await addDrive()
     drive.addFolder({ id: 'f', readers: [ada.credentialId] })
     /** One refusal short of what a connection is given before it waits to be reconnected. */
-    await db.update(assistantSourceAccount).set({ failureCount: 2 })
+    await db
+      .update(assistantSourceAccount)
+      .set({ failureCount: 2 })
+      .where(eq(assistantSourceAccount.id, ada.accountId))
     drive.refuse = () =>
       Response.json(
         {
@@ -1764,7 +1785,10 @@ describe('delivering to the memory service', () => {
       )
     await list(ada)
     drive.refuse = undefined
-    const [row] = await db.select().from(assistantSourceAccount)
+    const [row] = await db
+      .select()
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.id, ada.accountId))
     expect(row.status).toBe('paused')
   })
 
@@ -1894,7 +1918,10 @@ describe('provider limits', () => {
     const grace = await bind(await addPerson(organizationId), 'slack', 'T2')
     const [one, two] = [await addDrive(), await addDrive()]
     slack.add({ id: 'C1', name: 'general' })
-    await db.update(assistantSourceAccount).set({ nextSyncAt: new Date(0) })
+    await db
+      .update(assistantSourceAccount)
+      .set({ nextSyncAt: new Date(0) })
+      .where(eq(assistantSourceAccount.organizationId, organizationId))
     /** Its evidence runs out before the wait does, so it is tried, and paused, on its own. */
     await db
       .update(assistantSourceAccount)
@@ -1904,7 +1931,10 @@ describe('provider limits', () => {
       token === ada.credentialId && url.pathname.endsWith('list') ? busy() : undefined
     drive.refuse = ({ token }) => (token === one.credentialId ? busy() : undefined)
     await list(ada, one)
-    const rows = await db.select().from(assistantSourceAccount)
+    const rows = await db
+      .select()
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.organizationId, organizationId))
     const isHeld = ({ accountId }: Bound) =>
       (rows.find(({ id }) => id === accountId)?.nextSyncAt.getTime() ?? 0) > Date.now() + 100_000
     expect([ada, bob, cy, grace, one, two].map(isHeld)).toEqual([

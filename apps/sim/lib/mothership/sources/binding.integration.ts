@@ -220,7 +220,10 @@ describe('the accounts the crawler is bound to', () => {
     expect(memory.readableBy(token)).toEqual({})
     expect(memory.placesOf(token)).toEqual([])
     /** Due or not, it is not listed. */
-    await db.update(assistantSourceAccount).set({ nextSyncAt: new Date(0) })
+    await db
+      .update(assistantSourceAccount)
+      .set({ nextSyncAt: new Date(0) })
+      .where(eq(assistantSourceAccount.organizationId, organizationId))
     expect(await listDueAccounts(10, 10)).toEqual([])
     await list(await bound(first))
     expect(memory.placesOf(token)).toEqual([])
@@ -257,7 +260,12 @@ describe('the accounts the crawler is bound to', () => {
     await choose(ada, mine, true)
     /** Grace turning it off stops it, and it stays Ada's, crawled through Ada's connection. */
     await choose(grace, theirs, false)
-    expect(await db.select().from(assistantSourceAccount)).toEqual([
+    expect(
+      await db
+        .select()
+        .from(assistantSourceAccount)
+        .where(eq(assistantSourceAccount.organizationId, organizationId))
+    ).toEqual([
       expect.objectContaining({ status: 'opted_out', userId: ada.userId, credentialId: mine }),
     ])
   })
@@ -270,7 +278,12 @@ describe('the accounts the crawler is bound to', () => {
     await deliverEvents()
     await db.delete(member).where(eq(member.userId, ada.userId))
     await choose(grace, theirs, true)
-    expect(await db.select().from(assistantSourceAccount)).toEqual([
+    expect(
+      await db
+        .select()
+        .from(assistantSourceAccount)
+        .where(eq(assistantSourceAccount.organizationId, organizationId))
+    ).toEqual([
       expect.objectContaining({ status: 'active', userId: grace.userId, credentialId: theirs }),
     ])
   })
@@ -293,17 +306,24 @@ describe('the accounts the crawler is bound to', () => {
     const mine = await bind(ada, 'linear')
     linear.addTeam({ id: 'eng', name: 'Engineering' })
     /** One refusal short of what a connection is given before it waits to be reconnected. */
-    await db.update(assistantSourceAccount).set({ failureCount: 2 })
+    await db
+      .update(assistantSourceAccount)
+      .set({ failureCount: 2 })
+      .where(eq(assistantSourceAccount.organizationId, organizationId))
     /** Another worker takes the account over, and this one's connection is then refused. */
     linear.refuse = async () => {
       linear.refuse = undefined
       await db
         .update(assistantSourceAccount)
         .set({ leaseToken: 'another-worker', leaseExpiresAt: new Date(Date.now() + 60_000) })
+        .where(eq(assistantSourceAccount.organizationId, organizationId))
       return Response.json({ errors: [{ message: 'Authentication required' }] }, { status: 401 })
     }
     await list(mine)
-    const [row] = await db.select().from(assistantSourceAccount)
+    const [row] = await db
+      .select()
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.organizationId, organizationId))
     expect(row.status).toBe('active')
     const forgets = await db
       .select()
@@ -325,9 +345,12 @@ describe('the accounts the crawler is bound to', () => {
     }
     await list(account)
     await deliverEvents()
-    expect(await db.select().from(assistantSourceAccount)).toEqual([
-      expect.objectContaining({ status: 'opted_out' }),
-    ])
+    expect(
+      await db
+        .select()
+        .from(assistantSourceAccount)
+        .where(eq(assistantSourceAccount.organizationId, organizationId))
+    ).toEqual([expect.objectContaining({ status: 'opted_out' })])
     expect(memory.placesOf(account.token)).toEqual([])
   })
 
@@ -366,7 +389,12 @@ describe('the accounts the crawler is bound to', () => {
     expect(await accountsOf(grace)).toEqual([
       expect.objectContaining({ credentialId: unscoped, needsReconnect: true }),
     ])
-    expect(await db.select().from(assistantSourceAccount)).toEqual([])
+    expect(
+      await db
+        .select()
+        .from(assistantSourceAccount)
+        .where(eq(assistantSourceAccount.organizationId, organizationId))
+    ).toEqual([])
   })
 
   it('is taken in again after a reconnect only once what was found with it before is taken back', async () => {
@@ -436,7 +464,12 @@ describe('the accounts the crawler is bound to', () => {
       expect.stringContaining('For everyone'),
     ])
     /** An opt-out is kept, so that the account is not taken in again. */
-    expect(await db.select().from(assistantSourceAccount)).toHaveLength(how === 'opts out' ? 2 : 1)
+    expect(
+      await db
+        .select()
+        .from(assistantSourceAccount)
+        .where(eq(assistantSourceAccount.organizationId, organizationId))
+    ).toHaveLength(how === 'opts out' ? 2 : 1)
   })
 
   it('takes back every account of a kind the organization turns off', async () => {
@@ -618,7 +651,10 @@ describe('what a reader may open', () => {
     await connect(ada, 'linear', null, 'one-account')
     const theirs = await connect(grace, 'linear', null, 'one-account')
     await bindNew()
-    const [row] = await db.select().from(assistantSourceAccount)
+    const [row] = await db
+      .select()
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.organizationId, organizationId))
     expect(await tokensOf(ada)).toContain(row.accountToken)
     expect(await tokensOf(grace)).toContain(row.accountToken)
     await db
@@ -639,7 +675,10 @@ describe('what a reader may open', () => {
       .where(eq(credential.id, mine.credentialId))
     expect(await tokensOf(ada)).toBeUndefined()
     await list(mine)
-    const [row] = await db.select().from(assistantSourceAccount)
+    const [row] = await db
+      .select()
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.organizationId, organizationId))
     expect(row.status).toBe('paused')
   })
 
@@ -1184,14 +1223,17 @@ describe('what the assistant reads for someone', () => {
     confluence.refuse = async ({ url }) => {
       if (!url.pathname.endsWith('accessible-resources') || ++lookups < 2) return undefined
       confluence.refuse = undefined
-      await db.update(assistantSourceAccount).set({
-        syncState: {
-          runId: 'listing-on',
-          startedAt: new Date().toISOString(),
-          partial: false,
-          tasks: [],
-        },
-      })
+      await db
+        .update(assistantSourceAccount)
+        .set({
+          syncState: {
+            runId: 'listing-on',
+            startedAt: new Date().toISOString(),
+            partial: false,
+            tasks: [],
+          },
+        })
+        .where(eq(assistantSourceAccount.organizationId, organizationId))
       return undefined
     }
     await read(mine.credentialId, 'confluence_retrieve', {
