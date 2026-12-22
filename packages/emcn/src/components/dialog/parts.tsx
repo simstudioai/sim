@@ -23,13 +23,13 @@ export function DialogHeader({
   return (
     <header className={styles.modalHeader}>
       <div className={styles.heading}>
-        {/* One line each (L491): a long title or description fades at its end and shows whole on hover. */}
+        {/* A long title fades at the end of its one line (L491); the description wraps, whole. */}
         <h2 id={titleId} className={styles.title}>
           <OverflowText text={title}>{title}</OverflowText>
         </h2>
         {description && (
           <p id={descriptionId} className={styles.description} aria-live='polite'>
-            <OverflowText text={description}>{description}</OverflowText>
+            {description}
           </p>
         )}
       </div>

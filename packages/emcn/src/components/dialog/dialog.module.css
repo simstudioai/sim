@@ -2,7 +2,6 @@
 
 .progress,
 .description {
-  display: flex;
   min-inline-size: 0;
   margin: 0;
   color: var(--color-text-muted);
@@ -63,7 +62,8 @@
   gap: var(--gap-icon);
 }
 
-/* Title over description, `--gap-item` apart (L231). */
+/* Title over description, `--gap-item` apart (L231). The description wraps to as many lines as it
+ * needs, an unbroken name included. */
 .heading {
   flex: 1;
   gap: var(--gap-item);
@@ -78,6 +78,10 @@
   color: var(--color-text);
   font: var(--font-weight-medium) var(--text-lg) / var(--leading-lg) var(--font-sans);
   letter-spacing: var(--tracking-tight);
+}
+.description {
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .modalBody {
