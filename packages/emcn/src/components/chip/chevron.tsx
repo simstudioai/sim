@@ -23,7 +23,7 @@ interface ChipChevronDownProps {
 export function ChipChevronDown({ className }: ChipChevronDownProps) {
   return (
     <span aria-hidden className={cn(chipIconSlotClass, 'text-[var(--text-icon)]', className)}>
-      <ChevronDown className='size-[14px]' />
+      <ChevronDown className='size-[16px]' />
     </span>
   )
 }

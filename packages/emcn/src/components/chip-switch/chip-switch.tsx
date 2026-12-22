@@ -91,7 +91,7 @@ export function ChipSwitch<T extends string>({
             disabled={option.disabled}
             className={cn(segmentedControlItemVariants({ active: isActive, size }))}
           >
-            {Icon ? <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' /> : null}
+            {Icon ? <Icon className='size-[16px] shrink-0 text-[var(--text-icon)]' /> : null}
             {option.label}
           </RadioGroup.Item>
         )
