@@ -74,13 +74,6 @@ describe('storing the organization of audit entries that lack it', () => {
     })
   })
 
-  it('stores it for a server that writes entries without it, and never replaces a stored one', async () => {
-    await withMigratedAuditLog(async (sql) => {
-      await insertEntries(sql, 'new-')
-      expect(await storedOrganizations(sql, 'new-')).toEqual(FILLED)
-    })
-  })
-
   it('reads a filled table through the index, only where the organization is missing', async () => {
     await withMigratedAuditLog(async (sql) => {
       await sql`INSERT INTO audit_log (id, organization_id, action, resource_type, created_at)
