@@ -17,7 +17,7 @@
   flex: 1 1 auto;
   outline: none;
   color: var(--text-primary);
-  font-family: var(--font-inter);
+  font-family: var(--font-geist);
   font-size: 15px;
   font-weight: 400;
   line-height: 25px;
@@ -262,7 +262,7 @@
  * background/radius over whatever color the surrounding context (link, heading, prose default)
  * already supplies. */
 .rich-markdown-prose code {
-  font-family: var(--font-martian-mono, ui-monospace, monospace);
+  font-family: var(--font-geist-mono, ui-monospace, monospace);
   font-size: 0.875em;
   background: var(--surface-5);
   border-radius: 4px;
@@ -341,7 +341,7 @@
    which isn't the signal here); the hover "Raw HTML"/"Footnote" badge is what conveys "not interpreted". */
 .rich-markdown-nodes .raw-markdown-block,
 .rich-markdown-nodes .raw-markdown-inline {
-  font-family: var(--font-martian-mono, ui-monospace, monospace);
+  font-family: var(--font-geist-mono, ui-monospace, monospace);
   font-size: 0.875em;
   color: var(--text-muted);
   background: var(--surface-5);
