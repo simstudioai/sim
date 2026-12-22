@@ -49,6 +49,7 @@ import {
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
 import {
   LiveWorkspacePage,
+  RecordButton,
   useWorkspaceNavigation,
   WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
@@ -516,13 +517,13 @@ export function TableList({ workspaceId }: TableListProps) {
     ]
   }
 
-  const folderActions = (folder: ResourceFolder, inList: boolean): MenuAction[] => {
-    if (inList && selection.selected.size > 1 && selection.selected.has(folderRowId(folder.id)))
+  const folderActions = (folder: ResourceFolder): MenuAction[] => {
+    if (selection.selected.size > 1 && selection.selected.has(folderRowId(folder.id)))
       return multiActions()
     const pinned = pinnedFolders.has(folder.id)
     return [
       pinAction(pinned, () => togglePin('folder', folder.id, pinned)),
-      ...(inList ? [openInNewTabAction(hrefFor(folder.id))] : []),
+      openInNewTabAction(hrefFor(folder.id)),
       copyIdAction(folder.id),
       ...(canEdit
         ? [
@@ -530,28 +531,20 @@ export function TableList({ workspaceId }: TableListProps) {
               id: 'rename',
               label: 'Rename',
               icon: 'I036' as const,
-              onSelect: () =>
-                inList
-                  ? listRename.startRename(folderRowId(folder.id), folder.name)
-                  : setRenamingFolder(folder),
+              onSelect: () => listRename.startRename(folderRowId(folder.id), folder.name),
             },
-            ...(inList
-              ? [
-                  {
-                    id: 'move',
-                    label: 'Move to',
-                    icon: 'arrow-right' as const,
-                    children: moveDestinations({
-                      folders,
-                      rootLabel: ROOT_LABEL,
-                      exclude: [folder.id],
-                      descendants,
-                      onMove: (target) =>
-                        moveRows({ folderIds: [folder.id], resourceIds: [] }, target),
-                    }),
-                  },
-                ]
-              : []),
+            {
+              id: 'move',
+              label: 'Move to',
+              icon: 'arrow-right' as const,
+              children: moveDestinations({
+                folders,
+                rootLabel: ROOT_LABEL,
+                exclude: [folder.id],
+                descendants,
+                onMove: (target) => moveRows({ folderIds: [folder.id], resourceIds: [] }, target),
+              }),
+            },
           ]
         : []),
       ...(canEdit
@@ -712,15 +705,6 @@ export function TableList({ workspaceId }: TableListProps) {
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort: preferences.setSort })}
       />
-      {inFolder && (
-        <Menu
-          label='Folder options'
-          icon='I108'
-          triggerSize='default'
-          disabled={!currentFolder}
-          actions={currentFolder ? folderActions(currentFolder, false) : []}
-        />
-      )}
       {canEdit && (
         <Button
           iconLeft='I100'
@@ -779,6 +763,18 @@ export function TableList({ workspaceId }: TableListProps) {
         ? 'This folder is empty'
         : 'No tables yet'
 
+  const openFolderActions = canEdit && currentFolder && (
+    <>
+      <RecordButton label='Rename' icon='I036' onClick={() => setRenamingFolder(currentFolder)} />
+      <RecordButton
+        label='Delete'
+        icon='trash'
+        destructive
+        onClick={() => setConfirm({ kind: 'folder', folder: currentFolder })}
+      />
+    </>
+  )
+
   const trail = (
     <Breadcrumbs
       label='Location'
@@ -811,7 +807,7 @@ export function TableList({ workspaceId }: TableListProps) {
             const parsed = parseRowId(row.id)
             if (parsed.kind === 'folder') {
               const folder = folderById.get(parsed.id)
-              return folder ? folderActions(folder, true) : []
+              return folder ? folderActions(folder) : []
             }
             const table = tableById.get(parsed.id)
             return table ? tableActions(table) : []
@@ -909,7 +905,13 @@ export function TableList({ workspaceId }: TableListProps) {
     </>
   )
   return inFolder ? (
-    <WorkspaceRecordPage trail={trail} controls={null} read={shownRead} layout='fill'>
+    <WorkspaceRecordPage
+      trail={trail}
+      actions={openFolderActions}
+      controls={null}
+      read={shownRead}
+      layout='fill'
+    >
       {listPage}
     </WorkspaceRecordPage>
   ) : (

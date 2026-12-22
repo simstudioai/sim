@@ -49,6 +49,7 @@ import {
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
 import {
   LiveWorkspacePage,
+  RecordButton,
   useWorkspaceNavigation,
   WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
@@ -810,35 +811,6 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
    * it cannot be, the tabs stay as the way back.
    */
   const inFolder = folderId !== null && !access.hidden && !foldersQuery.isLoadingError
-  const crumbActions = (folder: WorkspaceFileFolderApi): MenuAction[] => {
-    const pinned = pinnedFolders.has(folder.id)
-    return [
-      pinAction(pinned, () => togglePin('folder', folder.id, pinned)),
-      copyIdAction(folder.id),
-      ...(canEdit
-        ? [
-            {
-              id: 'rename',
-              label: 'Rename',
-              icon: 'I036' as const,
-              onSelect: () => setRenamingFolder(folder),
-            },
-          ]
-        : []),
-      ...(canEdit
-        ? [
-            {
-              id: 'delete',
-              label: 'Delete',
-              icon: 'trash' as const,
-              destructive: true,
-              separatorBefore: true,
-              onSelect: () => requestDelete([], [folder.id]),
-            },
-          ]
-        : []),
-    ]
-  }
 
   const rows: ResourceRow[] = entries.map((entry) => {
     if (entry.kind === 'folder') {
@@ -968,15 +940,6 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort: preferences.setSort })}
       />
-      {inFolder && (
-        <Menu
-          label='Folder options'
-          icon='I108'
-          triggerSize='default'
-          disabled={!currentFolder}
-          actions={currentFolder ? crumbActions(currentFolder) : []}
-        />
-      )}
       {canEdit && (
         <Button iconLeft='I117' disabled={uploading} onClick={chooseFiles}>
           {uploadLabel}
@@ -1035,6 +998,18 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
 
   const empty =
     searching || filtered ? 'No matching files' : folderId ? 'This folder is empty' : 'No files yet'
+
+  const openFolderActions = canEdit && currentFolder && (
+    <>
+      <RecordButton label='Rename' icon='I036' onClick={() => setRenamingFolder(currentFolder)} />
+      <RecordButton
+        label='Delete'
+        icon='trash'
+        destructive
+        onClick={() => requestDelete([], [currentFolder.id])}
+      />
+    </>
+  )
 
   const trail = (
     <Breadcrumbs
@@ -1256,7 +1231,13 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
     </>
   )
   return inFolder ? (
-    <WorkspaceRecordPage trail={trail} controls={null} read={shownRead} layout='fill'>
+    <WorkspaceRecordPage
+      trail={trail}
+      actions={openFolderActions}
+      controls={null}
+      read={shownRead}
+      layout='fill'
+    >
       {listPage}
     </WorkspaceRecordPage>
   ) : (

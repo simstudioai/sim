@@ -29,6 +29,7 @@ import {
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-editor/editor-commands'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-editor/workflow-editor.module.css'
 import {
+  WorkflowCommands,
   WorkflowControls,
   WorkflowTrail,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-header/workflow-header'
@@ -97,6 +98,7 @@ export function WorkflowEditor({ workspaceId, workflowId }: WorkflowEditorProps)
           <BlockErrorChatHandoff />
           <WorkspaceRecordPage
             trail={<WorkflowTrail workspaceId={workspaceId} workflowId={workflowId} />}
+            actions={<WorkflowCommands workspaceId={workspaceId} workflowId={workflowId} />}
             controls={<WorkflowControls workspaceId={workspaceId} workflowId={workflowId} />}
             read={read}
             layout='canvas'

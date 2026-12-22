@@ -208,18 +208,44 @@ interface RecordButtonProps {
   icon: IconName
   destructive?: boolean
   selected?: boolean
+  disabled?: boolean
+  /** Why it cannot be used now, such as a lock, shown on hover. */
+  disabledReason?: string
   onClick: () => void
 }
 
 /** A record's command: its icon and name, or its icon alone in a chat panel tab and on a phone. */
-export function RecordButton({ label, icon, destructive, selected, onClick }: RecordButtonProps) {
+export function RecordButton({
+  label,
+  icon,
+  destructive,
+  selected,
+  disabled,
+  disabledReason,
+  onClick,
+}: RecordButtonProps) {
   const compactViewport = useCompactViewport()
   const embedded = useEmbeddedWorkspacePage()
   const variant = destructive ? 'destructive' : 'default'
   return embedded || compactViewport ? (
-    <Button iconLeft={icon} variant={variant} selected={selected} label={label} onClick={onClick} />
+    <Button
+      iconLeft={icon}
+      variant={variant}
+      selected={selected}
+      disabled={disabled}
+      disabledReason={disabledReason}
+      label={label}
+      onClick={onClick}
+    />
   ) : (
-    <Button iconLeft={icon} variant={variant} selected={selected} onClick={onClick}>
+    <Button
+      iconLeft={icon}
+      variant={variant}
+      selected={selected}
+      disabled={disabled}
+      disabledReason={disabledReason}
+      onClick={onClick}
+    >
       {label}
     </Button>
   )

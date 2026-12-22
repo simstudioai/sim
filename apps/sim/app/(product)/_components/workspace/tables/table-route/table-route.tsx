@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { AvatarGroup } from '@sim/emcn/avatar'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
-import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import dynamic from 'next/dynamic'
@@ -43,6 +42,7 @@ import {
 import { loadWorkflowPanel } from '@/app/(product)/_components/workspace/tables/workflow-panel/lazy'
 import type { WorkflowConfig } from '@/app/(product)/_components/workspace/tables/workflow-panel/workflow-panel'
 import {
+  RecordButton,
   useEmbeddedWorkspacePage,
   WorkspaceEmpty,
   WorkspaceRecordPage,
@@ -615,37 +615,22 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
         : workspacePath(workspaceId, 'tables')
     )
 
-  const tableActions: MenuAction[] = tableData
-    ? [
-        {
-          id: 'rename',
-          label: 'Rename',
-          icon: 'I036',
-          disabled: !canEdit,
-          onSelect: () => setRenamingTable(true),
-        },
-        ...(canAdmin
-          ? [
-              {
-                id: 'security',
-                label: 'Table security',
-                icon: 'lock' as const,
-                onSelect: () => setShowLockSettings(true),
-              },
-            ]
-          : []),
-        {
-          id: 'delete',
-          label: 'Delete',
-          icon: 'trash',
-          destructive: true,
-          separatorBefore: true,
-          disabled: !canEdit || tableData.locks.deleteLocked,
-          disabledReason: tableData.locks.deleteLocked ? LOCK_TOOLTIPS.delete : undefined,
-          onSelect: () => setShowDeleteTableConfirm(true),
-        },
-      ]
-    : []
+  const tableActions = canEdit && tableData && (
+    <>
+      <RecordButton label='Rename' icon='I036' onClick={() => setRenamingTable(true)} />
+      {canAdmin && (
+        <RecordButton label='Security' icon='lock' onClick={() => setShowLockSettings(true)} />
+      )}
+      <RecordButton
+        label='Delete'
+        icon='trash'
+        destructive
+        disabled={tableData.locks.deleteLocked}
+        disabledReason={tableData.locks.deleteLocked ? LOCK_TOOLTIPS.delete : undefined}
+        onClick={() => setShowDeleteTableConfirm(true)}
+      />
+    </>
+  )
 
   const canMutateSchema = canEdit && !tableData?.locks.schemaLocked
   const activeRuleCount = effectiveFilter ? countRules(effectiveFilter) : 0
@@ -765,16 +750,21 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
         hiddenColumns={effectiveHiddenColumns}
         onChange={handleHiddenColumnsChange}
       />
-      <Menu label='Table options' icon='I108' triggerSize='default' actions={tableActions} />
       {running && canEdit && (
-        <Button iconLeft='I035' disabled={cancelRunsMutation.isPending} onClick={onStopAll}>
-          {cancelRunsMutation.isPending ? 'Stopping…' : 'Stop all'}
-        </Button>
+        <RecordButton
+          label={cancelRunsMutation.isPending ? 'Stopping…' : 'Stop all'}
+          icon='I035'
+          disabled={cancelRunsMutation.isPending}
+          onClick={onStopAll}
+        />
       )}
       {canExport && (
-        <Button iconLeft='I049' disabled={!tableData?.rowCount} onClick={exportTableCsv}>
-          Export CSV
-        </Button>
+        <RecordButton
+          label='Export CSV'
+          icon='I049'
+          disabled={!tableData?.rowCount}
+          onClick={exportTableCsv}
+        />
       )}
     </ControlBar>
   )
@@ -797,7 +787,13 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
     )
 
   return (
-    <WorkspaceRecordPage trail={trail} controls={controls} read={record.read} layout='canvas'>
+    <WorkspaceRecordPage
+      trail={trail}
+      actions={tableActions}
+      controls={controls}
+      read={record.read}
+      layout='canvas'
+    >
       <div className={styles.workspace}>
         <div className={styles.main}>
           <TableGrid

@@ -45,11 +45,13 @@ import {
   useRegisterGlobalCommands,
 } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
 import {
+  LAST_WORKFLOW_REASON,
   useWorkflowListOperations,
   workflowEditorPath,
 } from '@/app/(product)/_components/workspace/workflows/workflows-route/operations'
 import {
   LiveWorkspacePage,
+  RecordButton,
   useWorkspaceNavigation,
   WorkspaceRecordPage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
@@ -96,7 +98,6 @@ const NO_IDS: string[] = []
 /** Legacy's rename inputs: a workflow's name takes 100 characters, a folder's 50. */
 const WORKFLOW_NAME_MAX = 100
 const FOLDER_NAME_MAX = 50
-const LAST_WORKFLOW_REASON = 'A workspace keeps at least one workflow'
 
 const SORT_COLUMNS = ['name', 'created', 'updated'] as const
 /** A clean URL lists the most recently updated first, as Tables does. */
@@ -521,7 +522,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     workflowIds: string[],
     folderIds: string[],
     label: string,
-    options: { openFolder?: ResourceFolder; pending?: boolean } = {}
+    options: { pending?: boolean } = {}
   ): MenuAction => {
     const blocked = canEdit ? deleteBlock(workflowIds, folderIds) : undefined
     return {
@@ -532,7 +533,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       separatorBefore: true,
       disabled: !canEdit || blocked !== undefined || options.pending,
       disabledReason: blocked,
-      onSelect: () => requestDelete(workflowIds, folderIds, options.openFolder),
+      onSelect: () => requestDelete(workflowIds, folderIds),
     }
   }
 
@@ -633,38 +634,49 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     ]
   }
 
-  const folderActions = (folder: ResourceFolder, inList: boolean): MenuAction[] => {
-    if (inList && selection.selected.size > 1 && selection.selected.has(folderRowId(folder.id)))
+  /** What keeps a folder's commands from being used, in its row's menu and on its own page. */
+  const folderStates = (folder: ResourceFolder) => {
+    const locked = isFolderEffectivelyLocked(folder, folderMap)
+    const emptyReason = nonEmptyFolders.has(folder.id) ? undefined : 'This folder has no workflows'
+    return {
+      locked,
+      lockedReason: locked ? 'Unlock the folder first' : undefined,
+      /** Locked by a folder above it, which is where it unlocks. */
+      inherited: isFolderOrAncestorLocked(folder.parentId, folderMap),
+      emptyReason,
+      duplicateReason:
+        emptyReason ??
+        (duplicateLocked([], [folder.id])
+          ? 'Unlock the containing folder to duplicate'
+          : undefined),
+    }
+  }
+
+  const folderActions = (folder: ResourceFolder): MenuAction[] => {
+    if (selection.selected.size > 1 && selection.selected.has(folderRowId(folder.id)))
       return multiActions()
     const pinned = pinnedFolders.has(folder.id)
-    const locked = isFolderEffectivelyLocked(folder, folderMap)
-    const inherited = isFolderOrAncestorLocked(folder.parentId, folderMap)
-    const exportable = nonEmptyFolders.has(folder.id)
-    const lockedReason = canEdit && locked ? 'Unlock the folder first' : undefined
+    const states = folderStates(folder)
+    const { locked, inherited } = states
+    const lockedReason = canEdit ? states.lockedReason : undefined
     return [
       pinAction(pinned, () => togglePin('folder', folder.id, pinned)),
-      ...(inList ? [openInNewTabAction(hrefFor(folder.id))] : []),
+      openInNewTabAction(hrefFor(folder.id)),
       copyIdAction(folder.id),
       {
         id: 'export',
         label: 'Export',
         icon: 'I049',
-        disabled: !canEdit || exporting || !exportable,
-        disabledReason: canEdit && !exportable ? 'This folder has no workflows' : undefined,
+        disabled: !canEdit || exporting || states.emptyReason !== undefined,
+        disabledReason: canEdit ? states.emptyReason : undefined,
         onSelect: () => void exportWorkflows([], [folder.id]),
       },
       {
         id: 'duplicate',
         label: 'Duplicate',
         icon: 'duplicate',
-        disabled: !canEdit || ops.isDuplicating || !exportable || duplicateLocked([], [folder.id]),
-        disabledReason: !canEdit
-          ? undefined
-          : !exportable
-            ? 'This folder has no workflows'
-            : duplicateLocked([], [folder.id])
-              ? 'Unlock the containing folder to duplicate'
-              : undefined,
+        disabled: !canEdit || ops.isDuplicating || states.duplicateReason !== undefined,
+        disabledReason: canEdit ? states.duplicateReason : undefined,
         onSelect: () => void ops.duplicate([], [folder.id]),
       },
       ...(canEdit
@@ -693,14 +705,11 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         icon: 'I036',
         disabled: !canEdit || locked,
         disabledReason: lockedReason,
-        onSelect: () =>
-          inList
-            ? listRename.startRename(folderRowId(folder.id), folder.name)
-            : setRenamingFolder(folder),
+        onSelect: () => listRename.startRename(folderRowId(folder.id), folder.name),
       },
-      ...(inList && canEdit && !locked ? [selectionMove([folder.id], [])] : []),
+      ...(canEdit && !locked ? [selectionMove([folder.id], [])] : []),
       lockActions({ locked, inherited, noun: 'folder', onToggle: () => toggleFolderLock(folder) }),
-      deleteAction([], [folder.id], 'Delete', { openFolder: inList ? undefined : folder }),
+      deleteAction([], [folder.id], 'Delete'),
     ]
   }
 
@@ -797,6 +806,8 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       onValueChange={setSearch}
     />
   )
+  const currentStates = currentFolder && folderStates(currentFolder)
+  const currentDeleteReason = currentFolder && deleteBlock([], [currentFolder.id])
   const controls = (
     <>
       <Menu
@@ -806,14 +817,15 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort })}
       />
-      {inFolder && (
-        <Menu
-          label='Folder options'
-          icon='I108'
-          triggerSize='default'
-          disabled={!currentFolder}
-          actions={currentFolder ? folderActions(currentFolder, false) : []}
-        />
+      {canEdit && currentFolder && currentStates && (
+        <Button
+          iconLeft='I049'
+          disabled={exporting || currentStates.emptyReason !== undefined}
+          disabledReason={currentStates.emptyReason}
+          onClick={() => void exportWorkflows([], [currentFolder.id])}
+        >
+          Export
+        </Button>
       )}
       {canEdit && (
         <Button
@@ -874,6 +886,44 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   const nameMax = editingKind === 'folder' ? FOLDER_NAME_MAX : WORKFLOW_NAME_MAX
   const bulk = splitRowIds(selection.selected)
 
+  const openFolderActions = canEdit && currentFolder && currentStates && (
+    <>
+      <RecordButton
+        label='Duplicate'
+        icon='duplicate'
+        disabled={ops.isDuplicating || currentStates.duplicateReason !== undefined}
+        disabledReason={currentStates.duplicateReason}
+        onClick={() => void ops.duplicate([], [currentFolder.id])}
+      />
+      <RecordButton
+        label='Rename'
+        icon='I036'
+        disabled={currentStates.locked}
+        disabledReason={currentStates.lockedReason}
+        onClick={() => setRenamingFolder(currentFolder)}
+      />
+      {canAdmin && (
+        <RecordButton
+          label={currentStates.locked ? 'Unlock' : 'Lock'}
+          icon='lock'
+          disabled={currentStates.inherited}
+          disabledReason={
+            currentStates.inherited ? 'A folder above this folder is locked' : undefined
+          }
+          onClick={() => toggleFolderLock(currentFolder)}
+        />
+      )}
+      <RecordButton
+        label='Delete'
+        icon='trash'
+        destructive
+        disabled={currentDeleteReason !== undefined}
+        disabledReason={currentDeleteReason}
+        onClick={() => requestDelete([], [currentFolder.id], currentFolder)}
+      />
+    </>
+  )
+
   const trail = (
     <Breadcrumbs
       label='Location'
@@ -906,7 +956,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
           const parsed = parseRowId(row.id)
           if (parsed.kind === 'folder') {
             const folder = folderById.get(parsed.id)
-            return folder ? folderActions(folder, true) : []
+            return folder ? folderActions(folder) : []
           }
           const workflow = workflowById.get(parsed.id)
           return workflow ? workflowActions(workflow) : []
@@ -993,7 +1043,13 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     </>
   )
   return inFolder ? (
-    <WorkspaceRecordPage trail={trail} controls={null} read={shownRead} layout='fill'>
+    <WorkspaceRecordPage
+      trail={trail}
+      actions={openFolderActions}
+      controls={null}
+      read={shownRead}
+      layout='fill'
+    >
       {listPage}
     </WorkspaceRecordPage>
   ) : (

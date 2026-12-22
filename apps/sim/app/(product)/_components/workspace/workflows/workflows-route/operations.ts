@@ -37,6 +37,9 @@ import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 
 const logger = createLogger('WorkflowListOperations')
 
+/** Why a workspace's only workflow cannot be deleted. */
+export const LAST_WORKFLOW_REASON = 'A workspace keeps at least one workflow'
+
 /** The editor route of one workflow. */
 export function workflowEditorPath(workspaceId: string, workflowId: string) {
   return `${workspacePath(workspaceId, 'workflows')}/${encodeURIComponent(workflowId)}`
