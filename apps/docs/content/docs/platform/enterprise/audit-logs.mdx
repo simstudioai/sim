@@ -5,11 +5,11 @@ description: Investigate configuration and security events across your organizat
 
 Audit logs record the actor, time, and affected resource for configuration and security events. Organization owners and **Admins** can investigate changes across the organization's workspaces, export CSV, or send events to a [data drain](/platform/enterprise/data-drains).
 
-Billing-enabled deployments require Enterprise. Billing-disabled deployments use audit-log feature configuration and still need an organization for the organization viewer and API. Workspace **Admin** access alone does not grant organization audit access.
+Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup). Workspace **Admins** can't see organization audit logs.
 
 ## Find events
 
-Open **Settings → Organization → Audit logs**. Search actions, actors, resource names, or descriptions, then narrow by resource type and date. Links from a workspace's Insights view also scope the feed to that workspace; remove the workspace chip to return to the organization feed.
+Open **Settings → Organization → Audit logs**. Search actions, actors, resource names, or descriptions, and filter by resource type and date.
 
 | Column | Content |
 | --- | --- |
@@ -18,26 +18,26 @@ Open **Settings → Organization → Audit logs**. Search actions, actors, resou
 | **Description** | Human-readable action summary. |
 | **Actor** | Email or name when available; a system fallback for actions without one. |
 
-The viewer and its CSV export include everyone who acted on the organization: current and former members, external workspace members, Sim staff, and anonymous actions. API queries include only current organization members and anonymous actions unless they set `includeDeparted=true`. External workspace members may act on workspace resources without joining the organization; invitation metadata records internal or external membership.
+The viewer and CSV export include everyone who acted on the organization: current and former members, external workspace members, Sim staff, and anonymous actions. API queries include only current members and anonymous actions unless they set `includeDeparted=true`.
 
-Historical visibility depends on current workspace ownership and stored organization attribution. Workspace moves or physical deletion can change which events an organization query returns. Export events you need to retain under independent archive controls.
+Which events an organization sees depends on current workspace ownership, so moving or deleting a workspace can change past results. Export events you must keep, or use a [data drain](/platform/enterprise/data-drains).
 
 ## Export and integrate
 
 Download CSV from the viewer, paginate the API, or use an audit-log drain for scheduled export. To send events to Microsoft Sentinel, Datadog, or Splunk, see [Send logs to a SIEM](/platform/enterprise/siem). CSV includes resource, workspace, and actor IDs; IP address; user agent; surface; per-action metadata; and outcome. The v2 API returns the same fields; the v1 API omits IP address, user agent, surface, and outcome.
 
-CSV is capped at **10,000 rows or 64 MiB**. An oversized record can also stop it early. `X-Export-Truncated: 1` indicates a partial download; narrow the filters and export again. CSV export is itself an audited operation.
+CSV is capped at **10,000 rows or 64 MiB**. A partial download carries `X-Export-Truncated: 1`; narrow the filters and export again. Exports are themselves audited.
 
 ### Organization API
 
-For new integrations, use the [v2 audit-log reference](/api-reference/audit-logs/listAuditLogs). It supports `organizationId`, `actorEmail`, UTC date filters, and the v2 pagination envelope. The v1 request below remains supported; changing only its URL to v2 does not preserve its query or response contract.
+For new integrations, use the [v2 API](/api-reference/audit-logs/listAuditLogs), which adds `organizationId`, `actorEmail`, and UTC date filters. The v1 request below is still supported, but v2 has a different query and response shape.
 
 ```http
 GET /api/v1/audit-logs
 X-API-Key: <personal-api-key>
 ```
 
-The key's owner must be an organization owner or **Admin**. Workspace API keys are refused. Rate limits apply, and `X-RateLimit-*` headers report the current quota.
+The key's owner must be an organization owner or **Admin**; workspace API keys are refused. `X-RateLimit-*` headers report the rate limit.
 
 | v1 query parameter | Behavior |
 | --- | --- |
@@ -82,7 +82,7 @@ A v1 page contains `data`, an optional `nextCursor`, and `limits`. Each entry ha
 }
 ```
 
-The limits above are illustrative. Pass `nextCursor` as the next request's `cursor`; its absence ends pagination. Keep filters unchanged across pages.
+Pass `nextCursor` as the next request's `cursor`, with the same filters, until it is absent.
 
 ### Outcome and request context
 
@@ -137,30 +137,30 @@ A download is recorded when Sim allows it, before the file is sent, so an entry 
 
 Authentication failures and password-reset requests use an anonymous actor and record the target account separately. Impersonation and administrative session revocations identify the operator and target organization. Table-row mutations record summaries and counts without copying row contents. A workflow or workspace written from source by the CLI (`workflow.created`, `workflow.updated` or `workspace.updated`) records `metadata.client` as `cli` and, when the source directory is in a git repository and `git` can read them, `metadata.gitSha` (the commit checked out) and `metadata.repo` (the `origin` remote URL, with any credentials removed). Either may be absent, for example `repo` in a repository with no `origin`.
 
-Most audit writes are best effort: an outage can prevent an entry from being saved after the action succeeds. Some operations, such as deployment activation, always record exactly one entry before they finish. The feed is not a complete record of every tool call or operation.
+Most audit writes are best effort: an outage can lose an entry after the action succeeds. Some operations, such as deployment activation, always record their entry before they finish. The feed is not a complete record of every tool call or operation.
 
-The interface and API provide no audit-entry editing or deletion. Database administrators can alter stored records, and entries are not cryptographically sealed. Use a drain to retain your own archive.
+Entries can't be edited or deleted in Sim, but they aren't cryptographically sealed, so database administrators can alter them. Use a drain to keep your own archive.
 
 ## Self-hosted setup
 
-On billing-disabled deployments, enable audit logs through enterprise configuration or explicitly set:
+Set `ENTERPRISE_ENABLED=true`, or enable audit logs alone:
 
 ```bash
 AUDIT_LOGS_ENABLED=true
 ```
 
-Explicit feature values take precedence over the enterprise master setting. Billing-enabled self-hosted deployments retain the Enterprise gate. See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
+The organization viewer and API still need an organization. See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
 
 ### Deployment-admin API
 
-Operators can use a separate instance-wide API with `ADMIN_API_KEY`, without an organization or plan:
+Operators can read every event on the deployment with `ADMIN_API_KEY`, without an organization or plan:
 
 ```http
 GET /api/v1/admin/audit-logs
 x-admin-key: <admin-api-key>
 ```
 
-This endpoint returns events across the deployment, including IP addresses and user agents. It supports the organization endpoint's event/resource/workspace/date filters plus `actorEmail`, omits `includeDeparted`, and uses `limit` (default 50, maximum 250) and `offset` (default 0) pagination. `GET /api/v1/admin/audit-logs/<id>` returns one entry. Keep the deployment-admin key separate from personal organization keys.
+It includes IP addresses and user agents, takes the organization endpoint's filters plus `actorEmail` (but not `includeDeparted`), and pages with `limit` (default 50, maximum 250) and `offset`. `GET /api/v1/admin/audit-logs/<id>` returns one entry.
 
 ## Related docs
 

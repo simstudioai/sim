@@ -28,9 +28,7 @@ When several blocks feed one block, it waits for every feeder on an active path,
 
 <WorkflowPreview workflow={COMBINATION_WORKFLOW} height={220} />
 
-Combine runs after both agents finish. It reads each output by name; you do not need a separate merge operation to make those outputs available.
-
-If several branches end without joining, the last terminal block to finish supplies the default workflow result. Use a final block or [Response](/workflows/blocks/response) to choose the result explicitly.
+Combine runs after both agents finish and reads each output by name. If branches end without joining, see [Choose the workflow result](/workflows/data-flow#choose-the-workflow-result).
 
 ## Branches follow one path
 
@@ -38,12 +36,12 @@ If several branches end without joining, the last terminal block to finish suppl
 
 <WorkflowPreview workflow={ROUTING_WORKFLOW} height={400} />
 
-A skipped block produces no output. A reference to that known block resolves empty; see [connection syntax](/workflows/connections).
+A skipped block produces no output, and references to it resolve empty.
 
-[Loop](/workflows/blocks/loop) repeats its inner blocks over a collection, a count, or a condition. [Parallel](/workflows/blocks/parallel) runs inner blocks for several items at once. Their item/index context and block outputs are scoped to the iteration or branch, but workflow variables are shared across the run. Avoid concurrent writes to the same variable.
+[Loop](/workflows/blocks/loop) repeats its inner blocks over a collection, a count, or a condition. [Parallel](/workflows/blocks/parallel) runs inner blocks for several items at once. Item and index context and block outputs belong to each iteration or branch, but workflow variables are shared across the run, so avoid writing one variable from parallel branches.
 
 <Callout type="info">
-Sim tracks calls between workflows through Workflow blocks, MCP tools, and API blocks. It rejects a call chain at the 25-hop limit, preventing unbounded recursion through those paths.
+Calls between workflows through Workflow blocks, MCP tools, and API blocks stop at 25 levels deep.
 </Callout>
 
 ## When a block fails
@@ -52,9 +50,9 @@ An unhandled block error fails the run. Already-running blocks may finish, but n
 
 <WorkflowPreview workflow={ERROR_PATH_WORKFLOW} height={260} />
 
-When throwError fails, handleError runs through the red error port; handleSuccess is skipped. A handled error can appear in the trace without failing the whole run.
+When throwError fails, handleError runs and handleSuccess is skipped. A handled error appears in the trace without failing the run.
 
-For an API block, non-2xx HTTP responses, network failures, and timeouts follow its error behavior. Do not expect a normal downstream status check to catch an unsuccessful request.
+An API block's non-2xx responses, network failures, and timeouts take the error path, not the normal one.
 
 ## How long a run can take
 
@@ -66,17 +64,15 @@ Billing-enabled defaults are:
 | Pro / Max / Team | 50 minutes | 90 minutes |
 | Enterprise | 50 minutes | 90 minutes; configurable up to 7 days |
 
-The effective policy and deployment configuration determine the limit. An async API caller can shorten the account policy with `executionTimeoutSeconds`, but cannot extend it. A timeout fails the run with `Execution timed out`.
-
-Large loops and slow model or API calls can use up the budget. Batch a large collection or use [async API execution](/workflows/deployment/api#asynchronous) when appropriate. Async runs still have a limit.
+An async API caller can shorten the limit with `executionTimeoutSeconds`, not extend it. A timeout fails the run with `Execution timed out`. For long work, batch large collections or use [async API execution](/workflows/deployment/api#asynchronous).
 
 Billing-disabled self-hosted deployments run without a plan-based timeout by default. Operators can set execution timeout environment variables; see [self-hosted limits](/platform/self-hosting/environment-variables#limits).
 
 ## Watching a run
 
-The workflow builder shows live block states while an editor run executes. Open [Logs](/logs-debugging) to inspect recorded inputs, outputs, and errors. Available history depends on access and retention; a request rejected before a run starts may not have an execution log.
+The workflow builder shows live block states during an editor run. [Logs](/logs-debugging) records inputs, outputs, and errors; a request rejected before the run starts may not have a log.
 
-Editor runs use the draft. API, chat, MCP, and automatic trigger runs normally use a deployed snapshot; [deployment](/workflows/deployment) explains updates and the v2 API's explicit manual draft mode.
+Editor runs use the draft. API, chat, MCP, and automatic trigger runs use the deployed version; see [deployment](/workflows/deployment) for the v2 API's draft mode.
 
 ## Related docs
 

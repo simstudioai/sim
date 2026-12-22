@@ -34,15 +34,15 @@ Nested objects and arrays are supported. Build branch-specific responses from va
 
 ### Status code and headers
 
-**Status Code** defaults to `200`. Use success or error statuses that match the outcome, such as `201`, `400`, `404`, or `500`.
+**Status Code** defaults to `200`.
 
 **Response Headers** accepts key-value pairs, for example `Cache-Control: no-cache` or `X-API-Version: 1.0`.
 
-Custom HTTP responses are serialized as JSON with `Content-Type: application/json` and `X-Content-Type-Options: nosniff`. Cookie, redirect, security-policy, CORS, and transport headers are ignored. Ordinary custom headers and cache directives are preserved. The selected API surface can apply additional response rules.
+Custom HTTP responses are serialized as JSON with `Content-Type: application/json` and `X-Content-Type-Options: nosniff`. Cookie, redirect, security-policy, CORS, and transport headers are ignored; other headers are kept.
 
 ## Terminal behavior
 
-The first Response block to run fixes the final output and ends the workflow. Its `data`, `status`, and `headers` describe the selected response; no downstream block runs after it. Without a Response block, terminal block output determines the final result. Multiple terminal branches can finish in different orders, so use a Response when the API needs an explicit result.
+The first Response block to run sets the final output and ends the workflow; no block runs after it. Without one, the final result comes from whichever terminal blocks run, and parallel branches can finish in any order, so use a Response when the caller needs a fixed result.
 
 <Callout type="warn">
 Avoid Response on a parallel branch alongside important side effects. Other branches may already have run, still be running, or never start when the response ends the run.

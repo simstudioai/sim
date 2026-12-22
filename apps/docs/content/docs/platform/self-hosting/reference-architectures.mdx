@@ -208,7 +208,7 @@ kubectl annotate service -n '<namespace>' \
 
 Re-apply it after any `helm upgrade` that recreates the Service, or manage the annotation with a kustomize patch so it survives.
 
-TLS on GKE typically uses a **ManagedCertificate** and a global static IP, which the example values reference but the chart **does not create**. Create both before the first deploy:
+Create the global static IP and ManagedCertificate the example values reference before the first deploy; the chart does not create them:
 
 ```bash
 gcloud compute addresses create simstudio-ip --global

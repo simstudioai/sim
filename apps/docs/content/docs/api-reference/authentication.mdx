@@ -28,10 +28,10 @@ Workspace Admins can turn off **Allow personal API keys**. The workspace policy 
 3. Copy the key and store it in a server-side environment variable such as `SIM_API_KEY`.
 
 <Callout type="warn">
-Sim shows the complete key once, immediately after creation. Copy it before closing the dialog. If you lose it, create a replacement and delete the old key.
+Sim shows the complete key only once, right after creation. If you lose it, create a replacement and delete the old key.
 </Callout>
 
-Delete a key from the same settings page to revoke it. Update applications that used it with a replacement key.
+Delete a key from the same settings page to revoke it.
 
 ### Organization keys [#organization-keys]
 
@@ -101,8 +101,6 @@ curl --fail-with-body -X POST \
 
 This runs the active deployment. Use your deployment's origin for self-hosted requests. [Getting started](/api-reference/getting-started) includes complete HTTP examples and response handling.
 
-Keys authenticate workflow execution, logs, deployed MCP servers, and other API resources that accept their key type. See each endpoint for its required access.
-
 ## OAuth access tokens
 
 Run `sim login` to authorize the CLI in your browser, or `sim login --read-only` to request read access. The CLI stores the login locally and refreshes its access token. See [CLI authentication](/cli/authentication) for profiles, sign-in, and sign-out.
@@ -114,7 +112,7 @@ curl --fail-with-body 'https://www.sim.ai/api/v2/workspaces' \
   -H "Authorization: Bearer $SIM_ACCESS_TOKEN"
 ```
 
-Use `X-API-Key` for API keys and the Bearer header for OAuth access tokens. Send one credential scheme per request.
+Send one credential scheme per request.
 
 | Scope | Access |
 | --- | --- |
@@ -130,7 +128,7 @@ Manage grants in **Settings → General → Authorized apps**. Revoking an appli
 
 Keep API keys and OAuth tokens on your server. A browser application should call an authenticated backend that checks which resources the caller may use before sending a Sim request. Do not put keys in client-side code or source control.
 
-Sim supports modern `sk-sim-` and legacy `sim_` API keys. On self-hosted deployments, stored API keys are encrypted when `API_ENCRYPTION_KEY` is configured; deployments without it retain the legacy plaintext storage behavior. Configure it using the [environment-variable reference](/platform/self-hosting/environment-variables).
+Sim supports modern `sk-sim-` and legacy `sim_` API keys. On self-hosted deployments, set `API_ENCRYPTION_KEY` to encrypt stored API keys; without it, they are stored in plain text. See the [environment-variable reference](/platform/self-hosting/environment-variables).
 
 ## Related docs
 

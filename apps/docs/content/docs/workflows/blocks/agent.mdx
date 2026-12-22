@@ -7,13 +7,11 @@ import { BlockPreview, WorkflowPreview, CLASSIFY_WORKFLOW } from '@/components/w
 
 The **Agent block** runs a model inside a workflow. You give it instructions, context, and tools; the model reasons over the input, calls tools as needed, and returns plain text or structured JSON that later blocks read by reference.
 
-An *agent* and an *Agent block* are related but distinct. A workflow agent is a workflow that reasons and acts on its own; an Agent block is one reasoning step inside it. The simplest agent is a single Agent block with tools, and larger ones wire several together with other blocks. See [Agents](/agents).
+An Agent block is one reasoning step. A workflow agent can be a single Agent block with tools or several wired together with other blocks; see [Agents](/agents).
 
 <BlockPreview type="agent" />
 
 ## Classify a message
-
-A workflow that reads an incoming customer message and classifies it:
 
 <WorkflowPreview workflow={CLASSIFY_WORKFLOW} />
 
@@ -136,13 +134,13 @@ Files for the model to read: images for a vision-capable model, or documents for
 
 ### Tools
 
-Capabilities the agent can call while it runs: search a knowledge base, send a Slack message, run a [Function](/workflows/blocks/function), call any of the [integrations](/integrations), or use a [custom tool](/agents/custom-tools) or [MCP server](/agents/mcp) you've added. The model decides which to call and when. (For where tools come from and when to reach for which, see [Agents](/agents).) Expand a tool to set its **Permission Mode**:
+Capabilities the agent can call while it runs: search a knowledge base, send a Slack message, run a [Function](/workflows/blocks/function), call any of the [integrations](/integrations), or use a [custom tool](/agents/custom-tools) or [MCP server](/agents/mcp) you've added. The model decides which to call and when. Each tool has a **Permission Mode**:
 
 - **Auto.** The model calls it when the context warrants.
 - **Force.** Request a tool call on models that support forced tool use. This does not guarantee that the tool succeeds; use a fixed workflow step when an action must be attempted on that path.
 - **None.** The tool is hidden from the model, which disables it without removing it from the block.
 
-To pick the mode when the workflow runs, use the switch next to Permission Mode to change it to a variable, then enter a reference such as `<start.toolMode>`. The value must resolve to `auto`, `force`, or `none`. Any other value stops the run before the model is called.
+To set the mode at run time, switch Permission Mode to a variable and enter a reference such as `<start.toolMode>`. It must resolve to `auto`, `force`, or `none`; any other value stops the run before the model is called.
 
 ### Skills
 
@@ -204,9 +202,9 @@ Avoid schema fields named `model`, `tokens`, `toolCalls`, `providerTiming`, or `
 
 Some settings live under advanced, or appear only for models that support them:
 
-- **Temperature.** Controls variation on models that support it. Lower values tend to reduce variation; test accuracy on representative inputs rather than treating temperature as a factuality guarantee.
+- **Temperature.** Controls variation on models that support it. Lower values reduce variation, not factual errors.
 - **Max output tokens.** Caps the response length. Defaults to the model's full limit.
-- **Reasoning effort / Thinking level.** Controls supported models' reasoning budget. Higher settings can increase latency and token use; evaluate the result on your task.
+- **Reasoning effort / Thinking level.** Controls supported models' reasoning budget. Higher settings add latency and tokens.
 - **Prompt caching.** Reuses a stable system prompt and tool definitions on supported Claude models. Sim uses a five-minute cache. Cache-write pricing, read discounts, and minimum prefix length depend on the model; check [Anthropic's current requirements](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations), or [AWS's limits](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html#prompt-caching-models) for Claude on AWS Bedrock. Enable it for repeated runs sharing a prefix; a one-off run can pay a write premium without a later cache hit.
 - **API key.** Your key for the chosen provider. Hidden when Sim Cloud supplies a key for the selected model.
 - **Fallback models.** An ordered list of up to five models to try when the request to the selected model fails, whether the provider is overloaded, rate-limited, or down. Sim tries the 2nd choice, then the 3rd, and so on, once each, and `<agent.model>` reports the model that answered. On Sim Cloud, models Sim provides use your workspace's BYOK key or Sim's key; self-hosted deployments use your workspace's BYOK key. A model that needs its own key takes it from a workspace secret you pick on the row; a model on the same provider as the selected model reuses the block's key. A stored row key stops applying when its key field is hidden. Providers that require family-specific credentials, such as Vertex, can only be fallbacks for a selected model of the same family. The Auto model cannot be a fallback. A fallback runs with the selected model's settings where its provider accepts them: temperature and max output tokens are clamped to the fallback's limits, and when the fallback has a reasoning effort, thinking level, or verbosity setting that the selected model's value does not fit, the row shows that field so you can pick a value for it; leave it empty and the provider's default applies.
@@ -215,8 +213,6 @@ Some settings live under advanced, or appear only for models that support them:
 Eligible OpenAI and Gemini models can cache repeated input without a Sim setting. Eligibility, minimum input length, and read/write pricing depend on the model; automatic caching does not always mean free cache writes. See [OpenAI prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching) and [Gemini context caching](https://ai.google.dev/gemini-api/docs/caching).
 
 ## Outputs
-
-After the agent runs, later blocks read its result by name:
 
 | Output | What it is |
 | --- | --- |
