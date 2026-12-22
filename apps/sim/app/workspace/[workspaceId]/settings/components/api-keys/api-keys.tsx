@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { isGeneralApiScope, type PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
-import { ActivityRow, Badge, Chip, ChipConfirmModal, Switch, toast, Tooltip } from '@sim/emcn'
+import { ActivityRow, Badge, Chip, ChipConfirmModal, OverflowText, Switch, toast, Tooltip } from '@sim/emcn'
 import { CircleInfo, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
@@ -86,7 +86,7 @@ function ApiKeyRow({ apiKey, onDelete, canDelete = true, conflict = false }: Api
       detail={
         conflict ? (
           <>
-            <span className='block truncate'>{apiKey.displayKey}</span>
+            <OverflowText label={apiKey.displayKey} className='block' />
             <span className='block text-[var(--text-error)]'>
               A workspace API key with this name takes precedence. Rename this key to use it.
             </span>

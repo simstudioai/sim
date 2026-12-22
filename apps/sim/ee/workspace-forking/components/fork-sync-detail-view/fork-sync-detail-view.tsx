@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal } from '@sim/emcn'
+import { ChipConfirmModal, OverflowText } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
@@ -151,12 +151,11 @@ export function ForkSyncDetailView({
             {controller.archivedWorkflowNames
               .slice(0, ARCHIVED_PREVIEW_LIMIT)
               .map((name, index) => (
-                <div
+                <OverflowText
                   key={`${name}:${index}`}
-                  className='min-w-0 truncate text-caption text-[var(--text-muted)]'
-                >
-                  {name}
-                </div>
+                  label={name}
+                  className='text-caption text-[var(--text-muted)]'
+                />
               ))}
             {controller.archivedWorkflowNames.length > ARCHIVED_PREVIEW_LIMIT ? (
               <div className='text-caption text-[var(--text-muted)]'>
@@ -183,9 +182,10 @@ export function ForkSyncDetailView({
                 className='min-w-0 text-caption text-[var(--text-muted)]'
               >
                 {change.workflowName}
-                <span className='block truncate font-mono text-caption'>
-                  {buildWebhookTriggerUrl(change.path)}
-                </span>
+                <OverflowText
+                  label={buildWebhookTriggerUrl(change.path)}
+                  className='block font-mono text-caption'
+                />
               </div>
             ))}
             {controller.triggerUrlChanges.length > ARCHIVED_PREVIEW_LIMIT ? (

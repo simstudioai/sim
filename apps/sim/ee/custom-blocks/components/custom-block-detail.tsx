@@ -1,23 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import {
-  Badge,
-  Button,
-  ChipCombobox,
-  ChipConfirmModal,
-  ChipInput,
-  ChipModalField,
-  ChipTextarea,
-  cn,
-  type ComboboxOptionGroup,
-  Expandable,
-  ExpandableContent,
-  Label,
-  Switch,
-  toast,
-  UploadPreviewButton,
-} from '@sim/emcn'
+import { Badge, Button, ChipCombobox, ChipConfirmModal, ChipInput, ChipModalField, ChipTextarea, cn, Expandable, ExpandableContent, Label, OverflowText, Switch, toast, type ComboboxOptionGroup, UploadPreviewButton } from '@sim/emcn'
 import { ArrowLeft, ChevronDown, X } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { compareStrings } from '@sim/utils/string'
@@ -603,9 +587,10 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                         }}
                       >
                         <div className='flex min-w-0 flex-1 items-center gap-2'>
-                          <span className='block truncate text-sm text-[var(--text-muted)]'>
-                            {i.name}
-                          </span>
+                          <OverflowText
+                            label={i.name}
+                            className='block text-sm text-[var(--text-muted)]'
+                          />
                           <Badge>{i.type}</Badge>
                         </div>
                         <ChevronDown
@@ -692,12 +677,10 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                   const key = encodeOutput(o.blockId, o.path)
                   return (
                     <div key={key} className='flex items-center gap-2'>
-                      <span
-                        className='min-w-0 flex-1 truncate text-caption text-[var(--text-muted)]'
-                        title={labelByKey.get(key) ?? o.path}
-                      >
-                        {labelByKey.get(key) ?? o.path}
-                      </span>
+                      <OverflowText
+                        label={labelByKey.get(key) ?? o.path}
+                        className='flex-1 text-caption text-[var(--text-muted)]'
+                      />
                       <ChipInput
                         value={o.name}
                         onChange={(e) => setOutputName(key, e.target.value)}

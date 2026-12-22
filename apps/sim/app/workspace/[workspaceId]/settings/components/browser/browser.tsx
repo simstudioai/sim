@@ -8,7 +8,7 @@ import type {
   DesktopPreferences,
   DesktopZoomPercent,
 } from '@sim/desktop-bridge'
-import { Chip, ChipConfirmModal, Switch, toast } from '@sim/emcn'
+import { Chip, ChipConfirmModal, OverflowText, Switch, toast } from '@sim/emcn'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { DESTRUCTIVE_HOVER_CLASS } from '@/components/settings/settings-header'
 import { getDesktopBridge } from '@/lib/desktop'
@@ -225,9 +225,7 @@ export function Browser() {
             <SettingsRow
               label='Download location'
               description={
-                <span className='block truncate' title={preferences.browserDownloadDirectory}>
-                  {preferences.browserDownloadDirectory}
-                </span>
+                <OverflowText label={preferences.browserDownloadDirectory} className='block' />
               }
             >
               <Chip

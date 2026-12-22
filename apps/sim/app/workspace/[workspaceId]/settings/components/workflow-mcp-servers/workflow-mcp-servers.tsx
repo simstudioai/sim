@@ -19,6 +19,7 @@ import {
   ChipModalTabs,
   Code,
   type ComboboxOption,
+  OverflowText,
   useCopyToClipboard,
 } from '@sim/emcn'
 import { ArrowLeft, Check, Plus, Server } from '@sim/emcn/icons'
@@ -689,9 +690,10 @@ function ServerDetailView({
                     {Object.entries(properties).map(([name, prop]) => (
                       <div key={name} className='flex flex-col gap-2'>
                         <div className='flex min-w-0 items-center gap-2'>
-                          <span className='truncate text-sm text-[var(--text-primary)]'>
-                            {name}
-                          </span>
+                          <OverflowText
+                            label={name}
+                            className='text-sm text-[var(--text-primary)]'
+                          />
                           <Badge>{prop.type || 'any'}</Badge>
                         </div>
                         <ChipInput

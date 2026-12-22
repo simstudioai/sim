@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { ActivityRow, Badge } from '@sim/emcn'
+import { ActivityRow, Badge, OverflowText } from '@sim/emcn'
 import { Paperclip } from '@sim/emcn/icons'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import Link from 'next/link'
@@ -97,24 +97,26 @@ export function InboxTaskList() {
               title: task.subject,
               detail: (
                 <>
-                  <span className='block truncate'>{task.fromName || task.fromEmail}</span>
+                  <OverflowText label={task.fromName || task.fromEmail} className='block' />
                   {task.status === 'rejected' && task.rejectionReason && (
-                    <span className='block truncate line-through'>
-                      {formatRejectionReason(task.rejectionReason)}
-                    </span>
+                    <OverflowText
+                      label={formatRejectionReason(task.rejectionReason)}
+                      className='block line-through'
+                    />
                   )}
                   {task.status === 'failed' && task.errorMessage && (
-                    <span className='block truncate text-[var(--text-error)]'>
-                      {task.errorMessage}
-                    </span>
+                    <OverflowText
+                      label={task.errorMessage}
+                      className='block text-[var(--text-error)]'
+                    />
                   )}
                   {task.status === 'completed' && task.resultSummary && (
-                    <span className='block truncate'>{task.resultSummary}</span>
+                    <OverflowText label={task.resultSummary} className='block' />
                   )}
                   {task.status !== 'completed' &&
                     task.status !== 'failed' &&
                     task.status !== 'rejected' &&
-                    task.bodyPreview && <span className='block truncate'>{task.bodyPreview}</span>}
+                    task.bodyPreview && <OverflowText label={task.bodyPreview} className='block' />}
                 </>
               ),
               textMetadata: (

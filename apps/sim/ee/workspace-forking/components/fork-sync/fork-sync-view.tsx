@@ -967,9 +967,10 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
                 A webhook URL in {change.workflowName}
               </span>{' '}
               will stop working, and so will anything calling it.
-              <span className='block truncate font-mono text-caption'>
-                {buildWebhookTriggerUrl(change.path)}
-              </span>
+              <OverflowText
+                label={buildWebhookTriggerUrl(change.path)}
+                className='block font-mono text-caption'
+              />
             </div>
           ))}
         </SettingsSection>
