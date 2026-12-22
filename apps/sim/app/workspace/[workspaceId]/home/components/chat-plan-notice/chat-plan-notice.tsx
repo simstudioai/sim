@@ -41,13 +41,13 @@ function ChatPlanNoticeContent() {
   }
 
   return (
-    <p className='mb-4 max-w-chat text-center text-small text-[var(--text-muted)]'>
+    <p className='mb-4 text-sm text-[var(--text-muted)]'>
       Chat with Sim is included with paid plans.{' '}
       {canManageBilling ? (
         <button
           type='button'
           onClick={openUpgrade}
-          className='text-[var(--text-body)] underline underline-offset-2'
+          className='text-[var(--brand-blue)] hover-hover:underline'
         >
           {offersTrial ? `Start a ${PRO_TRIAL_DAYS}-day free trial` : 'Upgrade your plan'}
         </button>

@@ -30,11 +30,11 @@ export function ActionPreview({ action, account, full = false }: ActionPreviewPr
   return (
     <div className='flex min-w-0 flex-col gap-2'>
       {(account || targets.length > 0) && (
-        <div className='flex flex-col gap-1'>
+        <div className='flex flex-col gap-0.5'>
           {account && (
-            <dl className='grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)] items-baseline gap-x-3 text-small'>
-              <dt className='text-caption text-[var(--text-muted)]'>Account</dt>
-              <dd className='min-w-0 break-all text-[var(--text-body)]'>{account}</dd>
+            <dl className='grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)] items-baseline gap-x-3 text-sm'>
+              <dt className='text-caption leading-[18px] text-[var(--text-muted)]'>Account</dt>
+              <dd className='min-w-0 break-all text-[var(--text-primary)]'>{account}</dd>
             </dl>
           )}
           {targets.map((field) => (
@@ -43,7 +43,7 @@ export function ActionPreview({ action, account, full = false }: ActionPreviewPr
         </div>
       )}
       {primary.length > 0 && (
-        <div className='flex min-w-0 flex-col gap-1 border-t border-[var(--border)] pt-2'>
+        <div className='flex min-w-0 flex-col gap-0.5'>
           {primary.map((field, index) => (
             <PreviewField
               key={field.name}
@@ -103,10 +103,12 @@ function PreviewField({ field, compact = false, prominent = false }: PreviewFiel
         'min-w-0',
         compact && field.format === 'text'
           ? 'grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)] items-baseline gap-x-3'
-          : 'flex flex-col gap-1'
+          : 'flex flex-col gap-0.5'
       )}
     >
-      <dt className='text-caption break-words text-[var(--text-muted)]'>{display.label}</dt>
+      <dt className='text-caption leading-[18px] break-words text-[var(--text-muted)]'>
+        {display.label}
+      </dt>
       <dd className='min-w-0'>
         <div
           ref={scroll}
@@ -115,7 +117,7 @@ function PreviewField({ field, compact = false, prominent = false }: PreviewFiel
           role='region'
           aria-label={`${display.label} preview`}
           className={cn(
-            'max-h-32 overflow-auto text-small break-words whitespace-pre-wrap text-[var(--text-body)]',
+            'max-h-32 overflow-auto text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]',
             scrollFadeClass,
             overflowFadeSizeClass,
             prominent && 'font-medium'

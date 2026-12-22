@@ -151,7 +151,7 @@ export function ToolPermissionCard({
         >
           <ShieldCheck className='size-full' />
         </span>
-        <span className='truncate text-sm text-[var(--text-tertiary)]'>
+        <span className='truncate text-sm text-[var(--text-muted)]'>
           {displayTitle} — this request is no longer active
         </span>
       </div>
@@ -159,7 +159,7 @@ export function ToolPermissionCard({
   }
 
   return (
-    <div className='flex flex-col gap-1'>
+    <div className='flex flex-col gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5'>
       <div className={ACTIVITY_ROW_CLASS}>
         <span
           aria-hidden='true'
@@ -171,19 +171,21 @@ export function ToolPermissionCard({
           {preview ? (
             <Tooltip.Root>
               <Tooltip.Trigger asChild>
-                <span className='mr-1 min-w-0 flex-1 cursor-default truncate text-sm text-[var(--text-body)]'>
+                <span className='mr-1 min-w-0 flex-1 cursor-default truncate text-sm text-[var(--text-primary)]'>
                   {displayTitle}
                 </span>
               </Tooltip.Trigger>
               <Tooltip.Content>
-                <div className='max-w-[320px]'>
-                  <div className='mb-1 text-xs'>{toolName}</div>
-                  <pre className='font-mono text-xs break-all whitespace-pre-wrap'>{preview}</pre>
+                <div className='max-w-80'>
+                  <div className='mb-1 text-caption'>{toolName}</div>
+                  <pre className='font-mono text-caption break-all whitespace-pre-wrap'>
+                    {preview}
+                  </pre>
                 </div>
               </Tooltip.Content>
             </Tooltip.Root>
           ) : (
-            <span className='mr-1 min-w-0 flex-1 truncate text-sm text-[var(--text-body)]'>
+            <span className='mr-1 min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]'>
               {displayTitle}
             </span>
           )}
@@ -221,7 +223,7 @@ export function ToolPermissionCard({
       {showBulkActions && (
         <ActivityTextColumn>
           <div className='flex flex-wrap items-center gap-1'>
-            <span className='mr-1 text-xs text-[var(--text-tertiary)]'>
+            <span className='mr-1 text-caption leading-[18px] text-[var(--text-muted)]'>
               {outstandingIds.length} tools need permission
             </span>
             <Chip disabled={busy} onClick={() => void submit('allow', outstandingIds)}>

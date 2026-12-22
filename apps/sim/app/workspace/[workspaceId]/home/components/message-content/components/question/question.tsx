@@ -54,7 +54,7 @@ export function parseQuestionAnswerMessage(
 }
 
 /** Ghost icon-button chrome shared by the stepper chevrons and the dismiss X. */
-const ICON_BUTTON_CLASSES = 'relative size-[14px] shrink-0 p-0'
+const ICON_BUTTON_CLASSES = 'size-[30px] shrink-0 p-0 hover-hover:bg-[var(--surface-6)]'
 
 /**
  * Leading checkbox slot for multi_select rows. Purely presentational — it
@@ -64,7 +64,7 @@ const ICON_BUTTON_CLASSES = 'relative size-[14px] shrink-0 p-0'
  */
 function RowCheckbox({ checked, disabled }: { checked: boolean; disabled?: boolean }) {
   return (
-    <div className='flex size-[16px] shrink-0 items-center justify-center'>
+    <div className='flex size-4 shrink-0 items-center justify-center'>
       <span
         data-state={checked ? 'checked' : 'unchecked'}
         data-disabled={disabled ? '' : undefined}
@@ -259,20 +259,17 @@ export function QuestionDisplay({
     <InteractionCard
       title={question.prompt}
       actions={
-        <div className='flex items-center gap-3'>
+        <div className='flex items-center gap-0.5'>
           {data.length > 1 && (
-            <div className='flex items-center gap-2'>
+            <div className='flex items-center gap-0.5'>
               <Button
                 type='button'
                 variant='ghost'
                 onClick={() => goToStep(step - 1)}
                 disabled={step === 0}
-                className={cn(
-                  ICON_BUTTON_CLASSES,
-                  'before:absolute before:inset-[-8px] before:content-[""] disabled:opacity-50'
-                )}
+                className={ICON_BUTTON_CLASSES}
               >
-                <ChevronLeft className='size-[14px] text-[var(--text-icon)]' />
+                <ChevronLeft className='size-4 text-[var(--text-icon)]' />
                 <span className='sr-only'>Previous question</span>
               </Button>
               <span className='text-sm whitespace-nowrap text-[var(--text-muted)] tabular-nums'>
@@ -285,12 +282,9 @@ export function QuestionDisplay({
                 // Inert renders (older messages) browse freely; interactive ones
                 // gate forward movement on the current question being answered.
                 disabled={isLast || (!disabled && !stepAnswered(step))}
-                className={cn(
-                  ICON_BUTTON_CLASSES,
-                  'before:absolute before:inset-[-8px] before:content-[""] disabled:opacity-50'
-                )}
+                className={ICON_BUTTON_CLASSES}
               >
-                <ChevronRight className='size-[14px] text-[var(--text-icon)]' />
+                <ChevronRight className='size-4 text-[var(--text-icon)]' />
                 <span className='sr-only'>Next question</span>
               </Button>
             </div>
@@ -304,13 +298,9 @@ export function QuestionDisplay({
                 setPhase('dismissed')
                 onDismiss?.()
               }}
-              className={cn(
-                ICON_BUTTON_CLASSES,
-                'before:absolute before:inset-[-14px] before:content-[""]',
-                disabled && 'invisible'
-              )}
+              className={cn(ICON_BUTTON_CLASSES, disabled && 'invisible')}
             >
-              <X className='size-[14px] text-[var(--text-icon)]' />
+              <X className='size-4 text-[var(--text-icon)]' />
               <span className='sr-only'>Dismiss</span>
             </Button>
           )}
@@ -330,16 +320,16 @@ export function QuestionDisplay({
               }
               className={cn(
                 INTERACTION_CARD_ROW_CLASSES,
-                disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-5)]',
-                i > 0 && 'border-t',
-                isSelected && 'bg-[var(--surface-5)]'
+                disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-6)]',
+                i > 0 && 'mt-0.5',
+                isSelected && 'bg-[var(--surface-6)]'
               )}
             >
               {isMulti ? <RowCheckbox checked={isSelected} disabled={disabled} /> : null}
-              <span className='min-w-0 flex-1 text-sm break-words whitespace-normal text-[var(--text-body)]'>
+              <span className='min-w-0 flex-1 text-sm break-words whitespace-normal text-[var(--text-primary)]'>
                 {option.label}
               </span>
-              {!isMulti && <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />}
+              {!isMulti && <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />}
             </button>
           )
         })}
@@ -348,7 +338,7 @@ export function QuestionDisplay({
           divided={options.length > 0}
           leading={
             isMulti ? (
-              <div className='flex size-[16px] shrink-0 items-center justify-center'>
+              <div className='flex size-4 shrink-0 items-center justify-center'>
                 <button
                   ref={freeTextCheckboxRef}
                   type='button'
@@ -382,8 +372,8 @@ export function QuestionDisplay({
               >
                 <ArrowRight
                   className={cn(
-                    'size-[16px] shrink-0 transition-colors',
-                    canSubmitFreeText ? 'text-[var(--text-body)]' : 'text-[var(--text-icon)]'
+                    'size-4 shrink-0 transition-colors',
+                    canSubmitFreeText ? 'text-[var(--text-primary)]' : 'text-[var(--text-icon)]'
                   )}
                 />
               </button>
@@ -429,7 +419,7 @@ export function QuestionDisplay({
             label={isLast ? 'Submit' : 'Continue'}
             disabled={!canSubmitStep}
             onClick={submitMultiStep}
-            leading={<div className='flex size-[16px] shrink-0 items-center justify-center' />}
+            leading={<div className='flex size-4 shrink-0 items-center justify-center' />}
           />
         )}
       </div>

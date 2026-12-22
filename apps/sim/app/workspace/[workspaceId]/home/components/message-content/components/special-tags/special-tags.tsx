@@ -1846,7 +1846,9 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
           aria-expanded={expanded}
           className='flex items-center gap-2'
         >
-          <span className='text-sm text-[var(--text-body)]'>Suggested follow-ups</span>
+          <span className='text-caption leading-[18px] text-[var(--text-muted)]'>
+            Suggested follow-ups
+          </span>
           <ChevronDown
             className={cn(
               'size-[14px] text-[var(--text-icon)] transition-transform duration-150',
@@ -1855,10 +1857,12 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
           />
         </button>
       ) : (
-        <span className='block text-sm text-[var(--text-body)]'>Suggested follow-ups</span>
+        <span className='block text-caption leading-[18px] text-[var(--text-muted)]'>
+          Suggested follow-ups
+        </span>
       )}
       <Expandable expanded={expanded}>
-        <ExpandableContent className='mt-1.5'>
+        <ExpandableContent className='mt-2'>
           <div className='flex flex-col'>
             {entries.map(([key, value], i) => {
               const title = value.title
@@ -1870,16 +1874,16 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
                   disabled={disabled}
                   onClick={() => onSelect?.(title)}
                   className={cn(
-                    'flex items-center gap-2 border-[var(--border)] px-2 py-2 text-left transition-colors',
-                    disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-5)]',
-                    i > 0 && 'border-t'
+                    'flex min-h-[30px] items-center gap-2 rounded-lg px-2 py-[5px] text-left transition-colors',
+                    disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-hover)]',
+                    i > 0 && 'mt-0.5'
                   )}
                 >
-                  <div className='flex size-[16px] shrink-0 items-center justify-center'>
+                  <div className='flex size-4 shrink-0 items-center justify-center'>
                     <span className='text-sm text-[var(--text-icon)]'>{i + 1}</span>
                   </div>
-                  <span className='flex-1 text-sm text-[var(--text-body)]'>{title}</span>
-                  <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+                  <span className='flex-1 text-sm text-[var(--text-primary)]'>{title}</span>
+                  <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
                 </button>
               )
             })}
@@ -2017,7 +2021,7 @@ function WorkspaceResourceDisplayContent({
       icon={
         <ContextMentionIcon
           context={context}
-          className='size-[12px] shrink-0 text-[var(--text-icon)]'
+          className='size-[14px] shrink-0 text-[var(--text-icon)]'
         />
       }
       title={resource.title}
@@ -2239,8 +2243,8 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
             >
               <ArrowRight
                 className={cn(
-                  'size-[16px] shrink-0 transition-colors',
-                  canSave ? 'text-[var(--text-body)]' : 'text-[var(--text-icon)]'
+                  'size-4 shrink-0 transition-colors',
+                  canSave ? 'text-[var(--text-primary)]' : 'text-[var(--text-icon)]'
                 )}
               />
             </button>
@@ -2352,18 +2356,16 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
       onClick={() => void handleClick()}
       disabled={picking || grantedName !== null}
       className={cn(
-        'flex w-full items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 text-left transition-colors',
-        grantedName === null && !picking && 'hover-hover:bg-[var(--surface-5)]',
+        'flex w-full items-center gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5 text-left transition-colors',
+        grantedName === null && !picking && 'hover-hover:bg-[var(--surface-6)]',
         picking && 'opacity-60'
       )}
     >
-      <FolderGrantIcon className='size-[16px] shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-body)]'>
+      <FolderGrantIcon className='size-4 shrink-0' />
+      <span className='flex-1 text-sm text-[var(--text-primary)]'>
         {picking ? 'Choose a folder' : label}
       </span>
-      {grantedName === null && (
-        <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-      )}
+      {grantedName === null && <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />}
     </button>
   )
 }
@@ -2489,17 +2491,17 @@ function ServiceAccountConnectDisplay({
         className={cn(
           embedded
             ? INTERACTION_CARD_ROW_CLASSES
-            : 'flex w-full items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 text-left transition-colors',
-          embedded && divided && 'border-t',
-          'hover-hover:bg-[var(--surface-5)]'
+            : 'flex w-full items-center gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5 text-left transition-colors',
+          embedded && divided && 'mt-0.5',
+          'hover-hover:bg-[var(--surface-6)]'
         )}
       >
-        <BrandIcon icon={target.serviceIcon} className='size-[16px] shrink-0' />
-        <span className='flex-1 text-sm text-[var(--text-body)]'>{displayLabel}</span>
+        <BrandIcon icon={target.serviceIcon} className='size-4 shrink-0' />
+        <span className='flex-1 text-sm text-[var(--text-primary)]'>{displayLabel}</span>
         {connected ? (
-          <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          <Check className='size-4 shrink-0 text-[var(--text-icon)]' />
         ) : (
-          <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
         )}
       </button>
       {open && (
@@ -2588,17 +2590,17 @@ function CredentialLinkDisplay({
       className={cn(
         embedded
           ? INTERACTION_CARD_ROW_CLASSES
-          : 'flex items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 transition-colors',
-        embedded && divided && 'border-t',
-        'hover-hover:bg-[var(--surface-5)]'
+          : 'flex items-center gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5 transition-colors',
+        embedded && divided && 'mt-0.5',
+        'hover-hover:bg-[var(--surface-6)]'
       )}
     >
-      <BrandIcon icon={Icon} className='size-[16px] shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-body)]'>{displayLabel}</span>
+      <BrandIcon icon={Icon} className='size-4 shrink-0' />
+      <span className='flex-1 text-sm text-[var(--text-primary)]'>{displayLabel}</span>
       {connected ? (
-        <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+        <Check className='size-4 shrink-0 text-[var(--text-icon)]' />
       ) : (
-        <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+        <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
       )}
     </a>
   )
@@ -2660,21 +2662,21 @@ function PersonalCredentialLinkDisplay({
         className={cn(
           embedded
             ? INTERACTION_CARD_ROW_CLASSES
-            : 'flex w-full items-center gap-2 rounded-2xl border border-[var(--border)] px-3 py-2.5 text-left transition-colors',
-          embedded && divided && 'border-t',
-          'hover-hover:bg-[var(--surface-5)]'
+            : 'flex w-full items-center gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5 text-left transition-colors',
+          embedded && divided && 'mt-0.5',
+          'hover-hover:bg-[var(--surface-6)]'
         )}
       >
-        <BrandIcon icon={Icon} className='size-[16px] shrink-0' />
-        <span className='flex-1 text-sm text-[var(--text-body)]'>{label}</span>
+        <BrandIcon icon={Icon} className='size-4 shrink-0' />
+        <span className='flex-1 text-sm text-[var(--text-primary)]'>{label}</span>
         {connected ? (
-          <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          <Check className='size-4 shrink-0 text-[var(--text-icon)]' />
         ) : (
-          <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
         )}
       </button>
       {connection.error && (
-        <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
+        <p role='alert' className='text-sm text-[var(--text-error)]'>
           {connection.error}
         </p>
       )}
@@ -2725,13 +2727,13 @@ function TerminalHandoffDisplay({ data }: { data: CredentialItemData }) {
       }}
       disabled={handedBack}
       className={cn(
-        'flex w-full items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 text-left transition-colors',
-        !handedBack && 'hover-hover:bg-[var(--surface-5)]'
+        'flex w-full items-center gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5 text-left transition-colors',
+        !handedBack && 'hover-hover:bg-[var(--surface-6)]'
       )}
     >
-      <TerminalWindow className='size-[16px] shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-body)]'>{label}</span>
-      {!handedBack && <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />}
+      <TerminalWindow className='size-4 shrink-0' />
+      <span className='flex-1 text-sm text-[var(--text-primary)]'>{label}</span>
+      {!handedBack && <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />}
     </button>
   )
 }
@@ -3101,7 +3103,7 @@ function CredentialInputCard({
             key={`saved-${dataIndex}`}
             className={cn(
               INTERACTION_CARD_ROW_CLASSES,
-              (integrationRows.length > 0 || index > 0) && 'border-t'
+              (integrationRows.length > 0 || index > 0) && 'mt-0.5'
             )}
           >
             <span className='flex-1 text-sm'>{item.name}</span>
@@ -3427,10 +3429,12 @@ function CredentialDisplayContent({
  * logs and support, just not on screen.
  */
 function MothershipErrorDisplay({ data }: { data: MothershipErrorTagData }) {
-  return (
-    <p className='text-small leading-[20px] text-[var(--text-secondary)] italic'>{data.message}</p>
-  )
+  return <p className='text-sm text-[var(--text-muted)] not-italic'>{data.message}</p>
 }
+
+/** Warning notice over the shared card shell: intent tint, control radius, control padding. */
+const WARNING_NOTICE_CLASSES =
+  'rounded-lg bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] p-2'
 
 function UsageUpgradeDisplay({ data }: { data: UsageUpgradeTagData }) {
   return data.reason === 'job_run_budget' ? (
@@ -3451,19 +3455,15 @@ interface JobRunBudgetDisplayProps {
 function JobRunBudgetDisplay({ message }: JobRunBudgetDisplayProps) {
   return (
     <InteractionCard
+      className={WARNING_NOTICE_CLASSES}
       title={
-        <span className='inline-flex items-center gap-2'>
-          <TriangleAlert
-            aria-hidden
-            className='size-[14px] shrink-0 text-[var(--badge-amber-text)]'
-          />
+        <span className='inline-flex items-center gap-2 text-[var(--warning)]'>
+          <TriangleAlert aria-hidden className='size-4 shrink-0' />
           Run spend limit reached
         </span>
       }
     >
-      <div className='px-2 pb-2'>
-        <p className='text-small leading-5 text-[var(--text-body)]'>{message}</p>
-      </div>
+      <p className='text-sm text-[var(--warning)]'>{message}</p>
     </InteractionCard>
   )
 }
@@ -3488,18 +3488,16 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
 
   return (
     <InteractionCard
+      className={WARNING_NOTICE_CLASSES}
       title={
-        <span className='inline-flex items-center gap-2'>
-          <TriangleAlert
-            aria-hidden
-            className='size-[14px] shrink-0 text-[var(--badge-amber-text)]'
-          />
+        <span className='inline-flex items-center gap-2 text-[var(--warning)]'>
+          <TriangleAlert aria-hidden className='size-4 shrink-0' />
           {planRequired ? 'Paid plan required' : 'Usage limit reached'}
         </span>
       }
     >
-      <div className='px-2 pb-2'>
-        <p className='text-small leading-5 text-[var(--text-body)]'>{data.message}</p>
+      <div>
+        <p className='text-sm text-[var(--warning)]'>{data.message}</p>
         {canManageBilling ? (
           <ChipLink
             href={href}
@@ -3515,7 +3513,7 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
           </ChipLink>
         ) : (
           <div className='mt-2 flex flex-col items-start gap-2'>
-            <p className='text-small text-[var(--text-secondary)]'>{unavailableMessage}</p>
+            <p className='text-sm text-[var(--text-muted)]'>{unavailableMessage}</p>
             {hostContext && usageGate.isSuccess && usageGate.data.isExceeded && creditLimitKind && (
               <CreditLimitRequestAction
                 scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}
