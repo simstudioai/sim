@@ -491,7 +491,7 @@ try {
 
       await page.goto(`${baseUrl.origin}${root}/home`)
       await sidebar.getByRole('button', { name: 'Search', exact: true }).click()
-      const palette = page.getByPlaceholder('Search anything...')
+      const palette = page.getByPlaceholder('Search anything…')
       await palette.fill('approval')
       await expect(page.getByRole('option', { name: /Launch readiness/ })).toHaveAttribute(
         'aria-selected',
@@ -734,6 +734,22 @@ try {
         assert(Date.parse(String(repeatedCutoff)) <= Date.now() - 7 * 24 * 60 * 60 * 1000)
         await expect(composer).toHaveValue('Keep this unsent draft')
         await capture('assistant-repeat-summary-preserves-draft')
+        await page.goto(`${baseUrl.origin}${root}/home?mode=search`)
+        await page.keyboard.press('ControlOrMeta+k')
+        const palette = page.getByRole('dialog', { name: 'Search' }).getByRole('combobox')
+        await palette.fill('Launch')
+        await palette.press('Tab')
+        const paletteResult = page.getByRole('option', { name: 'Launch checklist', exact: true })
+        await expect(paletteResult).toHaveAttribute('aria-selected', 'true')
+        assert.equal(searchRequests.at(-1)?.query, 'Launch')
+        await expect(page.getByRole('button', { name: 'Copy link', exact: true })).toBeVisible()
+        await capture('palette-sim-search')
+        const postsBeforePaletteSummary = posts.length
+        await page.getByRole('button', { name: 'Summarize', exact: true }).click()
+        await expect(palette).toHaveCount(0)
+        await expect.poll(() => posts.length).toBe(postsBeforePaletteSummary + 1)
+        assert.deepEqual(toRecord(posts.at(-1)?.assistantSearch).documentIds, [documentId])
+        await expect(page).toHaveURL((url) => url.searchParams.get('mode') === 'assistant')
         for (const selectedMode of ['search', 'assistant'] as const) {
           includeAdmissionHeader = selectedMode === 'search'
           await page.goto(`${baseUrl.origin}${root}/home?mode=assistant&q=Launch&source=slack`)

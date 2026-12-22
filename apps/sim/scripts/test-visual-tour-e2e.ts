@@ -677,6 +677,14 @@ async function openCreateApiKey(page: Page) {
   await expect(page.getByRole('dialog')).toBeVisible()
 }
 
+/** Opens ⌘K, as the keyboard does everywhere, and waits for its first row to be highlighted. */
+async function openCommandPalette(page: Page) {
+  await page.keyboard.press('ControlOrMeta+k')
+  const palette = page.getByRole('dialog', { name: 'Search' })
+  await expect(palette.getByRole('combobox')).toBeFocused()
+  await expect(palette.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+}
+
 async function seedDatabase(): Promise<string> {
   const ownerEmail = `avery.chen@${fixtureDomain}`
   await sql.begin(async (tx) => {
@@ -1135,6 +1143,20 @@ function buildSteps(editorWorkflowId: string | undefined, personPath: string | u
       area: 'state',
       page: 'org-search-no-results',
       path: `${org}/home?q=zzqx%20no%20match`,
+    },
+    {
+      area: 'state',
+      page: 'command-palette-workspace',
+      path: `${ws}/tables`,
+      ready: shows('Customer accounts'),
+      act: openCommandPalette,
+    },
+    {
+      area: 'state',
+      page: 'command-palette-org',
+      path: `${org}/home`,
+      ready: composerReady,
+      act: openCommandPalette,
     },
     {
       area: 'state',
