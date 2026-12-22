@@ -8,14 +8,15 @@ single PII_URL serves both.
 
 import json
 import logging
+import os
 import threading
 import time
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, nullcontext
-from typing import Any
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager, nullcontext
+from typing import Annotated, Any, NoReturn
 
 import regex as regex_module
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from presidio_analyzer import (
@@ -283,8 +284,11 @@ def _regex_only(entities: list[str] | None, score_threshold: float | None) -> bo
 # spaCy's guidance to segment long documents. One NER pass costs memory that grows
 # with the text's length (about 3GB for 900,000 characters), enough to get a worker
 # OOM-killed, so no pass sees more than one window. That also keeps every pass under
-# spaCy's `max_length`, which it refuses with error E088.
-NER_WINDOW_CHARS = 100_000
+# spaCy's `max_length`, which it refuses with error E088. A pass holds _NER_SLOT, so
+# this also caps how long a short request waits behind a long text on its worker.
+# Smaller windows shorten that wait at about the same total cost, but cut through
+# more words, and NER can tag the piece of a word left at a window's edge.
+NER_WINDOW_CHARS = 50_000
 # How much of the previous window each window repeats. Far longer than any entity
 # spaCy tags, so an entity cut by one window's edge lies whole inside the next.
 NER_WINDOW_OVERLAP = 1_000
@@ -295,6 +299,58 @@ NER_WINDOW_OVERLAP = 1_000
 # takes it per window, so it interleaves with other requests. Regex-only requests
 # never take it.
 _NER_SLOT = threading.Lock()
+
+# Seconds one request may spend on NER, counted from before it waits for a
+# threadpool thread, so time spent waiting for a thread or for _NER_SLOT counts too.
+# Past it the request fails with a 400 instead of running more passes, so a text too
+# long to finish in time costs at most this much work, and is never still running
+# after its caller has given up.
+# Keep it below the timeout of any proxy in front of the service.
+ANALYSIS_BUDGET_SECONDS = float(os.environ.get("PII_ANALYSIS_BUDGET_SECONDS", "240"))
+
+
+class _Deadline:
+    """When one request's NER budget runs out."""
+
+    def __init__(self) -> None:
+        self.started = time.perf_counter()
+
+    def remaining(self) -> float:
+        return ANALYSIS_BUDGET_SECONDS - (time.perf_counter() - self.started)
+
+    def check(self) -> None:
+        if self.remaining() < 0:
+            self.fail()
+
+    def fail(self) -> NoReturn:
+        elapsed_ms = (time.perf_counter() - self.started) * 1000
+        logger.warning("analysis budget exceeded elapsed_ms=%.1f", elapsed_ms)
+        raise HTTPException(
+            status_code=400,
+            detail=f"This request exceeded the {ANALYSIS_BUDGET_SECONDS:g}s analysis budget",
+        )
+
+
+async def _start_deadline() -> _Deadline:
+    """Start a request's budget on the event loop, before its sync handler waits for a
+    threadpool thread."""
+    return _Deadline()
+
+
+RequestDeadline = Annotated[_Deadline, Depends(_start_deadline)]
+
+
+@contextmanager
+def _ner_pass(deadline: _Deadline) -> Iterator[None]:
+    """Hold _NER_SLOT for one NER pass. The request fails instead once its budget is
+    spent, also while it is still waiting for the slot."""
+    if not _NER_SLOT.acquire(timeout=max(deadline.remaining(), 0)):
+        deadline.fail()
+    try:
+        deadline.check()
+        yield
+    finally:
+        _NER_SLOT.release()
 
 
 def _window_entities(
@@ -316,6 +372,7 @@ def _analyze_long(
     language: str,
     entities: list[str] | None,
     score_threshold: float | None,
+    deadline: _Deadline,
     return_decision_process: bool = False,
     ad_hoc_recognizers: list[PatternRecognizer] | None = None,
 ) -> list[RecognizerResult]:
@@ -331,6 +388,7 @@ def _analyze_long(
     or cut short. A span found more than once keeps its highest score, and
     overlapping spans of one type are merged by the anonymizer."""
     entities = entities or None
+    deadline.check()
     results = analyzer.analyze(
         text=text,
         language=language,
@@ -345,7 +403,7 @@ def _analyze_long(
         return results
     step = NER_WINDOW_CHARS - NER_WINDOW_OVERLAP
     for start in range(0, len(text), step):
-        with _NER_SLOT:
+        with _ner_pass(deadline):
             window_results = analyzer.analyze(
                 text=text[start : start + NER_WINDOW_CHARS],
                 language=language,
@@ -379,19 +437,26 @@ def _analyze_one(
     language: str,
     entities: list[str] | None,
     score_threshold: float | None,
+    deadline: _Deadline,
     return_decision_process: bool = False,
     ad_hoc_recognizers: list[PatternRecognizer] | None = None,
 ):
     regex_only = _regex_only(entities, score_threshold)
     if not regex_only and len(text) > NER_WINDOW_CHARS:
         return _analyze_long(
-            text, language, entities, score_threshold, return_decision_process, ad_hoc_recognizers
+            text,
+            language,
+            entities,
+            score_threshold,
+            deadline,
+            return_decision_process,
+            ad_hoc_recognizers,
         )
     # Regex-only requests reuse a blank NlpArtifacts to skip the spaCy NLP pass;
     # otherwise analyze() computes artifacts (runs spaCy) as usual. Custom-pattern
     # recognizers are regex-based, so they run fine against the blank artifacts.
     nlp_artifacts = _BLANK_ARTIFACTS.get(language) if regex_only else None
-    with nullcontext() if regex_only else _NER_SLOT:
+    with nullcontext() if regex_only else _ner_pass(deadline):
         return analyzer.analyze(
             text=text,
             language=language,
@@ -413,6 +478,7 @@ def _analyze_many(
     language: str,
     entities: list[str] | None,
     score_threshold: float | None,
+    deadline: _Deadline,
     ad_hoc_recognizers: list[PatternRecognizer] | None = None,
 ):
     """Analyze many texts, skipping the spaCy pass for regex-only requests. A text
@@ -446,7 +512,7 @@ def _analyze_many(
         batch_chars += len(text)
     results: list[list[RecognizerResult]] = [[] for _ in texts]
     for batch in batches:
-        with _NER_SLOT:
+        with _ner_pass(deadline):
             batch_results = batch_analyzer.analyze_iterator(
                 texts=[texts[i] for i in batch],
                 language=language,
@@ -459,7 +525,12 @@ def _analyze_many(
                 results[i] = list(per_text)
     for i in long_indices:
         results[i] = _analyze_long(
-            texts[i], language, entities, score_threshold, ad_hoc_recognizers=ad_hoc_recognizers
+            texts[i],
+            language,
+            entities,
+            score_threshold,
+            deadline,
+            ad_hoc_recognizers=ad_hoc_recognizers,
         )
     return results
 
@@ -765,8 +836,7 @@ def supported_entities(language: str = "en") -> list[str]:
 
 
 @app.post("/analyze")
-def analyze(req: AnalyzeRequest) -> list[dict[str, Any]]:
-    started = time.perf_counter()
+def analyze(req: AnalyzeRequest, deadline: RequestDeadline) -> list[dict[str, Any]]:
     recognizers, custom_ids = build_custom_recognizers(req.patterns, req.language)
     entities = resolve_entities(req.entities, custom_ids)
     results = _analyze_one(
@@ -774,6 +844,7 @@ def analyze(req: AnalyzeRequest) -> list[dict[str, Any]]:
         req.language,
         entities,
         req.score_threshold,
+        deadline,
         req.return_decision_process,
         recognizers,
     )
@@ -782,18 +853,22 @@ def analyze(req: AnalyzeRequest) -> list[dict[str, Any]]:
         req.language,
         len(req.text),
         len(results),
-        (time.perf_counter() - started) * 1000,
+        (time.perf_counter() - deadline.started) * 1000,
     )
     return [r.to_dict() for r in results]
 
 
 @app.post("/analyze_batch")
-def analyze_batch(req: AnalyzeBatchRequest) -> list[list[dict[str, Any]]]:
+def analyze_batch(
+    req: AnalyzeBatchRequest, deadline: RequestDeadline
+) -> list[list[dict[str, Any]]]:
     """Analyze many texts in one pass (spaCy nlp.pipe), returning one span list
     per input in request order — the batched counterpart to /analyze."""
     recognizers, custom_ids = build_custom_recognizers(req.patterns, req.language)
     entities = resolve_entities(req.entities, custom_ids)
-    results = _analyze_many(req.texts, req.language, entities, req.score_threshold, recognizers)
+    results = _analyze_many(
+        req.texts, req.language, entities, req.score_threshold, deadline, recognizers
+    )
     return [[r.to_dict() for r in per_text] for per_text in results]
 
 
@@ -838,17 +913,21 @@ def anonymize_batch(req: AnonymizeBatchRequest) -> dict[str, list[str]]:
 
 
 @app.post("/redact")
-def redact(req: RedactRequest) -> dict[str, str]:
+def redact(req: RedactRequest, deadline: RequestDeadline) -> dict[str, str]:
     """Analyze + anonymize one text in a single round-trip (the combined
     counterpart to /analyze followed by /anonymize). Returns masked text; a text
     with no detected PII passes through unchanged. The analyzer results feed the
     anonymizer directly (no dict round-trip)."""
-    started = time.perf_counter()
     recognizers, custom_ids = build_custom_recognizers(req.patterns, req.language)
     entities = resolve_entities(req.entities, custom_ids)
     operators = resolve_operators(req.anonymizers, req.operators, req.patterns)
     results = _analyze_one(
-        req.text, req.language, entities, req.score_threshold, ad_hoc_recognizers=recognizers
+        req.text,
+        req.language,
+        entities,
+        req.score_threshold,
+        deadline,
+        ad_hoc_recognizers=recognizers,
     )
     text = (
         req.text
@@ -862,24 +941,25 @@ def redact(req: RedactRequest) -> dict[str, str]:
         req.language,
         len(req.text),
         len(results),
-        (time.perf_counter() - started) * 1000,
+        (time.perf_counter() - deadline.started) * 1000,
     )
     return {"text": text}
 
 
 @app.post("/redact_batch")
-def redact_batch(req: RedactBatchRequest) -> dict[str, list[str]]:
+def redact_batch(req: RedactBatchRequest, deadline: RequestDeadline) -> dict[str, list[str]]:
     """Analyze + anonymize many texts in a single round-trip (the combined
     counterpart to /analyze_batch followed by /anonymize_batch). Returns masked
     text per input in request order; texts with no detected PII pass through
     unchanged. Analysis batches through spaCy nlp.pipe; the analyzer results feed
     the anonymizer directly (no dict round-trip), and anonymization runs only on
     texts that actually matched."""
-    started = time.perf_counter()
     recognizers, custom_ids = build_custom_recognizers(req.patterns, req.language)
     entities = resolve_entities(req.entities, custom_ids)
     operators = resolve_operators(req.anonymizers, req.operators, req.patterns)
-    analyzed = _analyze_many(req.texts, req.language, entities, req.score_threshold, recognizers)
+    analyzed = _analyze_many(
+        req.texts, req.language, entities, req.score_threshold, deadline, recognizers
+    )
     masked: list[str] = []
     total_spans = 0
     for text, per_text in zip(req.texts, analyzed):
@@ -900,6 +980,6 @@ def redact_batch(req: RedactBatchRequest) -> dict[str, list[str]]:
         len(entities) if entities else "all",
         "skip" if _regex_only(entities, req.score_threshold) else "full",
         total_spans,
-        (time.perf_counter() - started) * 1000,
+        (time.perf_counter() - deadline.started) * 1000,
     )
     return {"texts": masked}

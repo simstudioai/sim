@@ -72,7 +72,7 @@ export class PiiServiceRejectedError extends Error {
 
 /**
  * Presidio could not be reached, or its load balancer had no healthy target
- * (502/503/504). Unlike a 500, which Presidio also returns for deterministic
+ * (502/503). Unlike a 500, which Presidio also returns for deterministic
  * per-input failures, this never implicates the request.
  */
 export class PiiServiceUnavailableError extends Error {
@@ -82,8 +82,20 @@ export class PiiServiceUnavailableError extends Error {
   }
 }
 
+/**
+ * Presidio's load balancer gave up waiting for the response (504). Presidio was up
+ * and working on this request, and the same input would take as long again, so
+ * callers must neither retry it nor read it as an outage.
+ */
+export class PiiServiceTimeoutError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'PiiServiceTimeoutError'
+  }
+}
+
 /** Load balancer statuses for "no healthy Presidio target". */
-const UNAVAILABLE_STATUSES = new Set([502, 503, 504])
+const UNAVAILABLE_STATUSES = new Set([502, 503])
 
 /** 4xx statuses about timing (timeout, rate limit), not about the request itself. */
 const TRANSIENT_CLIENT_STATUSES = new Set([408, 429])
@@ -91,6 +103,7 @@ const TRANSIENT_CLIENT_STATUSES = new Set([408, 429])
 function presidioFailure(operation: string, status: number, detail: string): Error {
   const message = `Presidio ${operation} failed (${status}): ${detail.slice(0, 200)}`
   if (UNAVAILABLE_STATUSES.has(status)) return new PiiServiceUnavailableError(message)
+  if (status === 504) return new PiiServiceTimeoutError(message)
   const rejected = status >= 400 && status < 500 && !TRANSIENT_CLIENT_STATUSES.has(status)
   return rejected ? new PiiServiceRejectedError(message) : new Error(message)
 }
