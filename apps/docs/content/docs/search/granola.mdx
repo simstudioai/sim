@@ -9,15 +9,15 @@ Granola Search uses **Member accounts**. It searches content your account can ac
 
 1. An admin adds **Granola → Member accounts** in **Settings → Sources**.
 2. Each teammate opens **Integrations → Granola → Connect** and authorizes their account.
-3. Ask a focused question such as `What did we decide about the enterprise launch?`, then read a result.
+3. Ask a focused question such as `What did we decide about the enterprise launch?`.
 
-Each member connects their own account; a shared API key can't replace it. If meetings are missing, check the account and switch to the intended workspace in Granola; Search follows the active workspace.
+A shared API key can't replace a member's connection. Search follows your active Granola workspace; if meetings are missing, switch to the intended workspace in Granola.
 
 ## Queries and dates
 
 Granola uses semantic meeting queries. Ask about one topic, such as `Which customer meetings discussed audit logs?`, without Gmail operators or GitHub qualifiers.
 
-Use `startDate` and `endDate` for meeting dates. Without terms, Sim lists meetings in the requested dates. Depending on what your Granola connection supports, that listing can cover only the last 30 days; find older meetings with a focused question, subject to plan and access. Native `project` can scope a question to a meeting UUID where Granola supports it.
+Use `startDate` and `endDate` for meeting dates. Without terms, Sim lists meetings in those dates; that listing can cover only the last 30 days, so find older meetings with a focused question. Native `project` can scope a question to a meeting UUID where Granola supports it.
 
 There is no continuation. Narrow the topic or dates for more coverage. Meeting dates are not note modification times; Sim does not invent missing timestamps.
 
@@ -29,7 +29,7 @@ Notes can contain AI summaries and private notes. Read the underlying transcript
 
 Basic plan note access is limited to the last 30 days. Transcripts require a paid plan and can be disabled by an Enterprise administrator. Workspace controls and provider quotas still apply. [Granola's current access rules](https://docs.granola.ai/help-center/sharing/integrations/mcp).
 
-Search only reads from Granola and rechecks your current grant on each call. Unexpected responses fail with an error. Available features depend on your Granola plan and workspace settings.
+Search only reads from Granola and rechecks your grant on each call. Unexpected responses fail with an error.
 
 ## Related docs
 

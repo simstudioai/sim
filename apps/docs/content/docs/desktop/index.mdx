@@ -7,7 +7,7 @@ import { Callout } from '@/components/ui/callout'
 import { Step, Steps } from '@/components/ui/steps'
 import { Image } from '@/components/ui/image'
 
-Sim Desktop opens your Sim workspace in a macOS app. It adds a built-in browser, terminal sessions, local file tools, and native notifications. Available builds and deployments can also provide native Mac app control. Your account, workspaces, and workflows are shared with the web app.
+Sim Desktop is the macOS app for Sim. It adds a built-in browser, terminal sessions, local file tools, Mac app control, and notifications. It uses the same account, workspaces, and workflows as the web app.
 
 <Image
   variant="overview"
@@ -20,14 +20,14 @@ Sim Desktop opens your Sim workspace in a macOS app. It adds a built-in browser,
 
 ## What can Sim do on my Mac?
 
-In the Sim Desktop app, use Chat to work with local files, websites, and terminal sessions. For example, ask “Find the most recent invoice in my Downloads folder and summarize it.” If Sim requests access, choose the folder that contains the invoice. File contents Sim reads can be sent to your Sim deployment and model.
+In Sim Desktop, Chat can work with local files, websites, terminal sessions, and Mac apps. For example, ask “Find the most recent invoice in my Downloads folder and summarize it,” and choose that folder when Sim asks for access. File contents Sim reads are sent to your Sim deployment and model.
 
-If Sim can’t complete a task, check the permission for that task on this Mac.
+If Sim can’t complete a task, check its permission on this Mac:
 
 - **Read a local file.** Review approved folders under **File → Folder Access…**. You can grant access to one folder without enabling **Full file access**.
 - **Use a website.** Turn on **Let Chat browse the web** in **Settings → Browser** and sign in to the site in Sim’s built-in browser.
-- **Run a command.** Check **Let Chat run commands** in **Settings → Terminal**. Commands run with your Mac account’s permissions and can modify files outside approved folders.
-- **Control a Mac app.** Look for **Computer Use** in **Settings → Desktop**. It requires macOS 14 or later and a supported build and deployment. See [Native Mac-app control](#native-mac-app-control) for the required permissions and excluded apps.
+- **Run a command.** Turn on **Let Chat run commands** in **Settings → Terminal**.
+- **Control a Mac app.** Turn on **Computer Use** in **Settings → Desktop**. See [Native Mac-app control](#native-mac-app-control).
 
 ## Download and requirements
 
@@ -37,11 +37,10 @@ The official build is signed and notarized. One universal installer supports App
 
 The download link redirects to the latest available desktop installer for that deployment. To install a specific version, download `Sim-<version>-universal.dmg` from [GitHub releases](https://github.com/simstudioai/sim/releases).
 
-You need outbound access to your Sim deployment and GitHub's release downloads. For a self-hosted deployment:
+The Mac needs outbound access to your Sim deployment and to GitHub's release downloads. For a self-hosted deployment:
 
-- Use your own download endpoint, such as `https://sim.example.com/api/desktop/update/download`.
-- If the download endpoint returns an error, ask your operator to check the server's access to GitHub; see [Desktop app on your deployment](/platform/self-hosting/desktop).
-- Use a certificate trusted by macOS. The app rejects certificate errors without an override; install a private CA in the system trust store if required.
+- Download from your own endpoint, such as `https://sim.example.com/api/desktop/update/download`. If it returns an error, check that the server can reach GitHub.
+- Use a certificate macOS trusts. The app rejects certificate errors; install a private CA in the system trust store if needed.
 
 See [Desktop app on your deployment](/platform/self-hosting/desktop) for server URLs, update channels, and network troubleshooting.
 
@@ -80,11 +79,7 @@ Sim reads the setting at launch, from an installed configuration profile or, fai
 
 ### Install in Applications
 
-Open the disk image and drag Sim to **Applications**. Launch it from there.
-
-<Callout type="warn">
-  Automatic self-update requires a Developer ID build installed in Applications. Builds elsewhere use the manual installer update path.
-</Callout>
+Open the disk image and drag Sim to **Applications**. Launch it from there; the app only updates itself when it runs from **Applications**.
 
 </Step>
 <Step>
@@ -112,9 +107,9 @@ The app has its own session. Signing out of the app does not sign you out of Sim
 | **Browser** | Open websites in tabs with their own sessions and saved passwords. Chat can use the sites you sign into here. |
 | **Terminal** | Open local shell sessions beside Chat. Chat can run commands in those sessions; tmux and shell integration are supported. |
 | **Local file tools** | Read and search folders you approve, import files, and use authorized files in browser uploads. |
-| **Notifications** | Receive a notification when Chat finishes responding. Clicking it opens that chat. Errors and turns with queued follow-up messages do not produce completion notifications. |
+| **Notifications** | Get notified when Chat finishes a response; click to open the chat. Errors and turns with queued follow-ups don't notify. |
 | **Control Center** | Open recent chats from Sim's menu-bar icon. |
-| **Launch at login** | Optionally open Sim when you sign in to your Mac. The app restores its previous location when launched. |
+| **Launch at login** | Open Sim when you sign in to your Mac. The app reopens where you left off. |
 
 Browser and Terminal are enabled by default. Turn them off with **Let Chat browse the web** or **Let Chat run commands** in their Settings sections.
 
@@ -125,35 +120,35 @@ By default, local file tools ask for folder access when they need an unapproved 
 **Full file access** in **Settings → Desktop** is off by default. Enabling it lets local file tools access files without individual folder approvals.
 
 <Callout type="warn">
-  Granting a folder does not automatically upload its contents. Later reads send returned content to your Sim deployment and model. Chat can also import authorized local files or stage a granted file for upload to a website through the browser.
+  Granting a folder uploads nothing by itself. Content Sim later reads from it is sent to your Sim deployment and model.
 </Callout>
 
 ### Native Mac-app control
 
-**Computer Use** appears in **Settings → Desktop** when the installed app provides it. It requires **macOS 14 or later** and is off by default on each Mac. Organization Admins can withhold it with the **Computer Use** permission-group restriction. Browser, Terminal, and local file permissions are separate controls.
+**Computer Use** in **Settings → Desktop** lets Chat operate apps on this Mac. It requires **macOS 14 or later** and is off by default on each Mac. Organization Admins can block it with the **Computer Use** [permission-group](/platform/enterprise/access-control) restriction. It is separate from Browser, Terminal, and local file access.
 
-To enable it when available:
+To turn it on:
 
 1. Turn **Use apps on this Mac** to **On**.
 2. Select **Allow** next to **Accessibility** (app interaction) and **Screen Recording** (screenshots), grant them in System Settings, then return to Sim.
 
 Sim can then use any app except terminals and scripting apps (Script Editor, Automator, Shortcuts), password managers, and macOS System Settings (and Sim itself); shell work goes through **Terminal** access instead. To approve each app the first time Sim uses it, turn on **Ask before using a new app**; Sim then offers **Allow for This Task**, **Always Allow**, or **Cancel**.
 
-Sim can read app windows and interact through clicks, text, keyboard shortcuts, scrolling, and supported accessibility controls. Screenshots and returned app content can be sent to your Sim deployment and model. Some actions require bringing the app to the foreground; app compatibility and macOS permissions can still limit what succeeds.
+Sim reads app windows and acts through clicks, typing, keyboard shortcuts, scrolling, and accessibility controls. Some actions bring the app to the foreground. Screenshots and app content are sent to your Sim deployment and model.
 
-Stop the chat response, or press **Cmd + Shift + Escape** when that shortcut is available, to cancel active and queued computer actions. The **Computer Use** section of **Settings → Desktop** shows the action in progress. Stopping cannot undo input already delivered to an app. Verify the app's current state before repeating an interrupted action.
+To cancel active and queued actions, stop the chat response or press **Cmd + Shift + Escape**. Stopping can't undo input already delivered to an app.
 
-With **Ask before using a new app** on, use **Revoke** under **Approved apps** to remove a saved approval. Signing out or changing deployments clears the device opt-in and app approvals.
+Remove a saved app approval with **Revoke** under **Approved apps**. Signing out or changing deployments turns Computer Use off and clears app approvals.
 
 ### Terminal access
 
-Terminal commands run with your macOS account's permissions. They can modify files outside selected-folder grants; those grants do not confine the shell. Turn off **Let Chat run commands** in **Settings → Terminal** to remove this capability.
+Terminal commands run with your macOS account's permissions and can change files outside your approved folders; folder grants don't confine the shell. Turn off **Let Chat run commands** in **Settings → Terminal** to remove this capability.
 
-Command confirmation depends on Chat's tool-permission settings and whether the run is interactive. With approvals enabled, command runs can wait for approval unless the tool is auto-allowed. Noninteractive runs do not wait for a per-command decision.
+With tool approvals on, Chat waits for your approval before running a command unless you've auto-allowed the tool. Noninteractive runs don't wait for approval.
 
 ## Settings
 
-**Desktop**, **Browser**, and **Terminal** appear in **Settings** when the app provides the corresponding capability. They apply to this Mac.
+The **Desktop**, **Browser**, and **Terminal** sections of **Settings** appear only in the app and apply to this Mac.
 
 ### Desktop
 
@@ -162,13 +157,14 @@ Command confirmation depends on Chat's tool-permission settings and whether the 
 | **Launch Sim at login** | Start Sim when you sign in to macOS. Off by default. |
 | **Prevent sleep while a chat is running** | Keep the Mac awake during Chat activity. On by default. |
 | **Show Sim in Control Center** | Show Sim's menu-bar icon and recent chats. |
+| **Quick chat shortcut** | Choose a global shortcut that opens a quick chat window. |
 | **Automatically download updates** | Download available updates in the background. |
 | **Full file access** | Allow local file tools to access files without individual folder approvals. Off by default. |
 | **Enable desktop notifications** | Enable completion notifications. |
 | **Play notification sounds** | Play a sound with notifications. |
 | **Notify only when Sim isn't focused** | Suppress completion notifications while you are working in Sim. |
 
-This section also shows the installed version and a downloaded version waiting for restart.
+It also shows the installed version and any update waiting for a restart.
 
 ### Browser
 
@@ -192,23 +188,21 @@ This section also shows the installed version and a downloaded version waiting f
 
 ### Terminal
 
-Use **Let Chat run commands** to enable or disable Terminal. **Theme** and **Default zoom** control its appearance.
-
-The **Sim** menu also contains **Settings…**, **Server…**, **Check for Updates…**, and **Sign Out**.
+**Let Chat run commands** turns Terminal on or off. **Theme** and **Default zoom** set its appearance.
 
 ## Keyboard shortcuts
 
-The [workflow and table shortcuts](/keyboard-shortcuts) also work in Desktop. Focus determines whether a shortcut acts on Sim, the browser, or Terminal.
+All [web app shortcuts](/keyboard-shortcuts) work in Desktop. Focus decides whether a shortcut acts on Sim, the browser, or Terminal.
 
 | Shortcut | Action |
 | --- | --- |
-| `Cmd` + `K` | Open search |
-| `Cmd` + `B` | Toggle the sidebar |
 | `Cmd` + `N` | New chat |
 | `Cmd` + `Shift` + `N` | New window |
+| `Cmd` + `Shift` + `W` | Close the window |
 | `Cmd` + `,` | Settings |
 | `Cmd` + `[` / `]` | Back / forward in Sim or the focused browser |
 | `Cmd` + `R` | Reload Sim or the focused browser; clear the focused terminal's screen |
+| `Cmd` + `Shift` + `R` | Reload Sim or the focused browser, bypassing the cache |
 | `Cmd` + `0` / `+` / `-` | Reset / increase / decrease zoom in the focused surface |
 
 When Browser or Terminal is focused:
@@ -221,10 +215,8 @@ When Browser or Terminal is focused:
 | `Ctrl` + `Tab` / `Ctrl` + `Shift` + `Tab` | Next / previous tab |
 | `Cmd` + `1`–`8` | Jump to that tab |
 | `Cmd` + `9` | Jump to the last tab |
-| `Cmd` + `L` | Focus the browser address bar |
-| `Cmd` + `F` | Find on the browser page |
 
-The last two shortcuts apply to Browser. With Sim focused, `Cmd` + `L` opens Logs.
+In Browser, `Cmd` + `L` focuses the address bar and `Cmd` + `F` finds on the page. With Sim focused, `Cmd` + `L` opens Logs.
 
 ## Updates
 

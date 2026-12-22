@@ -3,7 +3,7 @@ title: Jama Connect
 description: Search current Jama Connect items using your own account
 ---
 
-Jama Connect Search retrieves items directly from your instance when you search. It uses **Member accounts**, with each person's own API credentials and current Jama permissions. It does not crawl projects or maintain a content index.
+Jama Connect Search retrieves items live from your instance with **Member accounts**: each person's own API credentials and current Jama permissions.
 
 ## Connect
 
@@ -11,21 +11,21 @@ Jama Connect Search retrieves items directly from your instance when you search.
 2. In **Integrations → Jama Connect**, connect your own account with your instance URL, client ID, and client secret from your Jama profile.
 3. Use the same email address in Jama and your verified Sim account. Your Jama user must be active and permitted to use the REST API.
 
-Searches and reads use the saved client credentials and check the current Jama identity before retrieving content. Shared administrator credentials do not authorize other members' searches. A different instance or provider account requires a new connection.
+Sim checks the current Jama identity before retrieving content. Shared administrator credentials don't authorize other members' searches. A different instance or account needs a new connection.
 
-Self-hosted instance URLs may include a deployment context path. The instance must be reachable from Sim's server environment. If your organization uses dedicated outbound IPs, allowlist those addresses for HTTPS access.
+Self-hosted instance URLs may include a context path. The instance must be reachable from Sim's servers; if your organization uses dedicated outbound IPs, allowlist them for HTTPS.
 
 You can connect up to five accounts per provider. Reconnect an existing account to rotate its credentials.
 
 ## Search and read
 
-Search with a short phrase or distinctive requirement text. A native query can specify a numeric project ID. Each call retrieves up to 50 items; continue with the returned cursor to request another page.
+Search with a short phrase or distinctive requirement text. A native query can specify a numeric project ID. Each call returns up to 50 items; continue with the returned cursor.
 
 Results include item keys, names, available text and scalar fields, and modification times. Reads retrieve the current item again. Date filters and newest/oldest sorting apply to the returned candidates, not the entire instance.
 
 Attachments, rich structured fields, and comment discussions are not included. Item text is bounded at 120,000 characters and reports truncation. Citations point to the item's REST API address rather than a page in the Jama app; opening one may require API authentication.
 
-Jama access and rate-limit errors are reported. Sim never widens permissions or falls back to another account when a request fails.
+Access and rate-limit errors are reported. Sim never falls back to another account when a request fails.
 
 ## Related docs
 

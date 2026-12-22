@@ -3,24 +3,22 @@ title: Keyboard shortcuts
 description: Keyboard and pointer controls for workspace navigation, workflows, and tables.
 ---
 
-`Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux. Editing shortcuts act on the focused surface. Some workspace commands also work while you are typing; an editor can keep a shortcut it owns.
-
-The macOS app adds window, tab, and browser controls. See [Sim Desktop](/desktop#keyboard-shortcuts).
+`Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux. Shortcuts act on whatever has focus. [Sim Desktop](/desktop#keyboard-shortcuts) adds window, tab, and browser shortcuts.
 
 ## Workspace navigation
 
 | Shortcut | Action |
 | --- | --- |
 | `Mod` + `K` | Open search |
-| `Mod` + `B` | Collapse or expand the sidebar, outside an editable field |
-| `Mod` + `Shift` + `P` | Create a workflow, outside an editable field |
-| `Mod` + `L` | Open Logs; a focused Desktop browser uses it for the address bar |
+| `Mod` + `B` | Collapse or expand the sidebar, outside a text field |
+| `Mod` + `Shift` + `P` | Create a workflow, outside a text field |
+| `Mod` + `L` | Open Logs (in a focused Desktop browser, focus the address bar) |
 
 ## Workflow builder
 
 ### Keyboard actions
 
-Keep focus outside an editable field for running, clipboard, history, layout, and Toolbar shortcuts.
+Most of these work only when focus is outside a text field.
 
 | Shortcut | Action |
 | --- | --- |
@@ -48,7 +46,7 @@ Keep focus outside an editable field for running, clipboard, history, layout, an
 
 ## Tables
 
-Select a cell and keep the table focused. Navigation and selection shortcuts apply while no cell is being edited. Editing, cut, paste, clearing cells, and adding rows require the corresponding permissions; table locks can prevent changes.
+Select a cell first. Navigation and selection shortcuts work while no cell is being edited. Shortcuts that change data need edit permission and an unlocked table.
 
 ### Navigation
 
@@ -57,6 +55,8 @@ Select a cell and keep the table focused. Navigation and selection shortcuts app
 | Arrow keys | Move one cell |
 | `Mod` + Arrow keys | Jump to the edge of the table |
 | `Tab` / `Shift` + `Tab` | Move to the next / previous cell |
+| `Home` / `End` | Move to the first / last cell in the row; with `Mod`, in the table |
+| `Page Up` / `Page Down` | Move one screen up / down |
 | `Escape` | Close table find if open; otherwise clear the selection |
 
 ### Selection
@@ -94,7 +94,6 @@ Select a cell and keep the table focused. Navigation and selection shortcuts app
 | Shortcut | Action |
 | --- | --- |
 | `Mod` + `F` | Open table find |
-| `Escape` | Close table find |
 
 ## Related docs
 

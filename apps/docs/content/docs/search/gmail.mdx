@@ -7,9 +7,9 @@ Gmail Search finds matching messages in your connected mailbox. **Member account
 
 ## Connect member accounts
 
-An admin adds **Gmail** in **Settings → Sources**, chooses **Member accounts**, and saves. Members select **Integrations → Gmail → Connect**, then search for a known message and read it.
+An admin adds **Gmail** in **Settings → Sources**, chooses **Member accounts**, and saves. Members connect Gmail in **Integrations**.
 
-Member mode has no admin label, date, category, or mailbox filters. Search and document-read requests do not send or modify messages. When integration actions are enabled, **Search → Assistant** can create drafts or send email using your connected account, subject to tool permissions and organization policy. Writes ask for [review](/search/ask-questions#review-actions) by default.
+Member mode has no admin label, date, category, or mailbox filters. Search and reads never send or change messages. When integration actions are enabled, **Search → Assistant** can create drafts or send email with your connected account. Writes ask for [review](/search/ask-questions#review-actions) by default.
 
 ## Set up a central service account
 
@@ -37,8 +37,6 @@ Selected users must use primary Workspace email addresses. An empty **Users** se
 | **Search Filter** | Gmail query that each message must also satisfy. |
 | **Exclude Promotions / Social** | Category exclusions; existing service-source defaults exclude both. |
 
-These settings apply only to service mode.
-
 ## How INBOX filtering works
 
 With **Labels = INBOX**, Sim verifies the connected Gmail identity, active Workspace user, and customer match. Gmail searches that person's mailbox with the query, INBOX restriction, and category exclusions. Sim then uses the service account delegated to that same mailbox to check each candidate's current labels, rolling date window, and custom query.
@@ -49,7 +47,7 @@ A read includes the matching message and up to seven recent messages from its co
 
 Conversation content preserves sender, date, subject, and source link. Each message is limited to 24,000 characters. Omitted, truncated, or preview-only context is labeled; open Gmail for the remaining conversation. Reads exclude named attachments and bound MIME traversal to 32 levels and 256 parts.
 
-Gmail API search is message-based and differs from the UI's thread-wide matching and alias expansion. Attachment operators can find a message, but Search does not ingest attachment contents. [Google's filtering guide](https://developers.google.com/workspace/gmail/api/guides/filtering).
+Gmail API search matches individual messages, unlike Gmail's thread-wide matching and alias expansion. Attachment operators can find a message, but attachment contents are not searched. [Google's filtering guide](https://developers.google.com/workspace/gmail/api/guides/filtering).
 
 ## Troubleshooting
 

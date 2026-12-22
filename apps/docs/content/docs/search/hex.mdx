@@ -12,9 +12,9 @@ You need a Hex Team or Enterprise plan, the Editor workspace role or above, and 
 1. An admin adds **Hex → Member accounts** in **Settings → Sources**.
 2. If your workspace signs in somewhere other than `app.hex.tech`, an admin sets the host in **Settings → Connected accounts → Hex → Configure**.
 3. Open **Integrations → Hex → Connect** and authorize your Hex account.
-4. Ask a focused question such as `Find the deployment analysis project`, then read a result.
+4. Ask a focused question such as `Find the deployment analysis project`.
 
-Sim connects to your Hex workspace host. The host is `app.hex.tech` unless an admin changes it to another hex.tech address, such as `eu.hex.tech` or a dedicated `your-company.hex.tech`. Pasting the address from your browser works too; Sim keeps only the host. Changing the host signs everyone out of Hex, and each person connects again on the new host. [Hex MCP requirements](https://learn.hex.tech/docs/api-integrations/mcp-server).
+The host is `app.hex.tech` unless an admin changes it to another hex.tech address, such as `eu.hex.tech` or `your-company.hex.tech`. A pasted browser address works; Sim keeps only the host. Changing the host signs everyone out of Hex, and each person connects again on the new host. [Hex MCP requirements](https://learn.hex.tech/docs/api-integrations/mcp-server).
 
 ## Search projects
 
@@ -30,7 +30,7 @@ This does not retrieve published app snapshots, rendered charts, query results, 
 
 Each read is limited to eight pages of 100 cells and 512 KiB of text. If those limits are exceeded, the response is malformed, or the project changes during the read, Sim returns an error instead of incomplete notebook source. Search again after a project changes, or open large projects directly in Hex.
 
-Search only reads from Hex; it never edits projects or runs code. Each request uses the member's current grant. Switching the connected Hex workspace invalidates earlier results; search again in the intended workspace.
+Each request uses the member's current grant. Switching the connected Hex workspace invalidates earlier results; search again in the new workspace.
 
 ## Related docs
 
