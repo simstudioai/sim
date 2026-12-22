@@ -250,13 +250,27 @@ describe('a deployment with a login allowlist that can send codes', () => {
     expect(hasSession(await verify(member))).toBe(true)
   })
 
+  it('removes a Microsoft sign-in the browser entering the code did not use', async () => {
+    const owner = person()
+    const { response } = await signInWithProvider('microsoft', person())
+
+    await signInWithProvider('microsoft', owner)
+    expect(hasSession(await verify(owner, response))).toBe(true)
+    expect(await signInWithProvider('microsoft', owner)).toMatchObject({ signedIn: false })
+  })
+
   it('answers an address outside the allowlist the same, and neither creates nor mails it', async () => {
     const outsider = person('elsewhere.test')
+    const cookieShape = ({ response }: { response: Response }) =>
+      response.headers
+        .getSetCookie()
+        .map((cookie) => cookie.replace(/=[^;]*/, (value) => `=${value.length}`))
 
-    expect(await signInWithProvider('microsoft', outsider)).toMatchObject({
-      path: verifyPage(outsider),
-      signedIn: false,
-    })
+    const refused = await signInWithProvider('microsoft', outsider)
+    expect(refused).toMatchObject({ path: verifyPage(outsider), signedIn: false })
+    expect(cookieShape(refused)).toEqual(
+      cookieShape(await signInWithProvider('microsoft', person()))
+    )
     expect(await accountOf(outsider)).toBeUndefined()
     const requested = await post('/email-otp/send-verification-otp', {
       email: outsider.email,

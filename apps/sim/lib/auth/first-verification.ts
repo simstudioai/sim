@@ -11,14 +11,15 @@ import {
 } from '@/lib/organizations/members/revocation'
 
 /**
- * Names the unverified account whose password this browser just set or entered. An emailed code
- * proves the mailbox, not the password, so verifying without a session keeps the password only
- * when it comes with this. Signed, and kept a day so a late resend still counts. On https it takes
- * the `__Host-` prefix, so no other subdomain can set it.
+ * Names the unverified account this browser just proved a sign-in method of, and the method: its
+ * password (`credential`), or the provider that signed it in. An emailed code proves the mailbox,
+ * not the method, so verifying without a session keeps the method only when it comes with this.
+ * Signed, and kept a day so a late resend still counts. On https it takes the `__Host-` prefix, so
+ * no other subdomain can set it.
  */
-export function passwordProofCookie(): { name: string; secure: boolean } {
+function signInProofCookie(): { name: string; secure: boolean } {
   const secure = getBaseUrl().startsWith('https://')
-  return { name: `${secure ? '__Host-' : ''}sim.password_proof`, secure }
+  return { name: `${secure ? '__Host-' : ''}sim.sign_in_proof`, secure }
 }
 
 interface SignedCookieWriter {
@@ -31,13 +32,14 @@ interface SignedCookieWriter {
   ) => unknown
 }
 
-/** Records that this browser proved the password of `userId`; see {@link passwordProofCookie}. */
-export async function rememberPasswordProof(
+/** Records that this browser signed in to `userId` by `providerId`; see {@link signInProofCookie}. */
+export async function rememberSignInProof(
   ctx: SignedCookieWriter,
-  userId: string
+  userId: string,
+  providerId: string
 ): Promise<void> {
-  const { name, secure } = passwordProofCookie()
-  await ctx.setSignedCookie(name, userId, ctx.context.secret, {
+  const { name, secure } = signInProofCookie()
+  await ctx.setSignedCookie(name, `${userId}:${providerId}`, ctx.context.secret, {
     path: '/',
     maxAge: 24 * 60 * 60,
     httpOnly: true,
@@ -46,11 +48,22 @@ export async function rememberPasswordProof(
   })
 }
 
+/** The sign-in method of `userId` this browser proved, or null; see {@link signInProofCookie}. */
+export async function readSignInProof(
+  readSignedCookie: (name: string) => Promise<unknown> | null,
+  userId: string
+): Promise<string | null> {
+  const proof = await readSignedCookie(signInProofCookie().name)
+  const prefix = `${userId}:`
+  return typeof proof === 'string' && proof.startsWith(prefix) ? proof.slice(prefix.length) : null
+}
+
 /**
  * What proved an account's email the first time it is verified.
  * - `sign-in`: a new sign-in through `providerId`: a provider's callback, a code entered in the
- *   browser that proved the password (`credential`), or none for any other emailed code. The account may have been
- *   made by someone else under this address, so of its sign-in methods only that one stays.
+ *   browser that proved the password (`credential`) or signed in with the provider, or none for any
+ *   other emailed code. The account may have been made by someone else under this address, so of its
+ *   sign-in methods only that one stays.
  * - `session`: a code or link used from the account's own session. An unverified account can only
  *   be entered by a method it was made with, so its sign-in methods are its own; its other
  *   sessions end.

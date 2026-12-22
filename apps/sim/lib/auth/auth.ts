@@ -55,7 +55,7 @@ import {
 } from '@/lib/auth/constants'
 import { getAuthDatabase } from '@/lib/auth/database-context'
 import { refuseDisposableAccountEmail } from '@/lib/auth/disposable-email-gate'
-import { rememberPasswordProof } from '@/lib/auth/first-verification'
+import { rememberSignInProof } from '@/lib/auth/first-verification'
 import {
   type AuthenticationSecurityAuditSnapshot,
   captureAuthenticationSecurityAudit,
@@ -1364,7 +1364,7 @@ export const auth = betterAuth({
         isRecordLike(returned.user) &&
         typeof returned.user.id === 'string'
       ) {
-        await rememberPasswordProof(ctx, returned.user.id)
+        await rememberSignInProof(ctx, returned.user.id, 'credential')
       }
 
       /** Better Auth refuses an unverified account only once its password matched. */
@@ -1375,7 +1375,7 @@ export const auth = betterAuth({
         typeof ctx.body?.email === 'string'
       ) {
         const found = await ctx.context.internalAdapter.findUserByEmail(ctx.body.email)
-        if (found) await rememberPasswordProof(ctx, found.user.id)
+        if (found) await rememberSignInProof(ctx, found.user.id, 'credential')
       }
 
       if (

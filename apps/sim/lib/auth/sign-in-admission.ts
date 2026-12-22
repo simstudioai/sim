@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { generateId } from '@sim/utils/id'
 import type { BetterAuthPlugin } from 'better-auth'
 import { APIError, createAuthMiddleware, getOAuthState, isAPIError } from 'better-auth/api'
 import {
@@ -16,6 +17,7 @@ import {
   getRequestedSignInProviderId,
 } from '@/lib/auth/constants'
 import { canSendVerificationCodes } from '@/lib/auth/email-verification-route'
+import { rememberSignInProof } from '@/lib/auth/first-verification'
 import { isSsoCallbackPath } from '@/lib/auth/sso/callback-provider'
 import { continuesEarlierSignIn } from '@/lib/auth/two-factor/guard'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -93,8 +95,8 @@ function decide(
   return isEmailAdmittedByAccessControl(account.email, config) ? 'admitted' : 'restricted'
 }
 
-/** Emails whose sign-in continues at the verify page, by the request that was refused. */
-const verifyFirst = new WeakMap<object, string>()
+/** Accounts whose sign-in continues at the verify page, by the request that was refused. */
+const verifyFirst = new WeakMap<object, SignInAccount>()
 
 function refuse(
   admission: Exclude<Admission, 'admitted'>,
@@ -113,7 +115,7 @@ function refuse(
     })
   }
   if (admission === 'verify_first' && context?.context) {
-    verifyFirst.set(context.context, account.email)
+    verifyFirst.set(context.context, account)
   } else {
     logger.warn(
       'Refused a sign-in because its provider did not confirm the email. For Microsoft, set MICROSOFT_TENANT_ID or add the xms_edov claim; for any provider, turn on email verification',
@@ -169,7 +171,8 @@ export function assertSessionAdmitted(
  * Finishes the answers to people who still have to verify their email.
  *
  * A provider sign-in continues at the verify page, which sends the code and then goes on to where
- * the sign-in was headed. It runs after the refusal, because Better Auth answers a refused account
+ * the sign-in was headed. The browser keeps a proof of the provider, so verifying keeps that way in.
+ * It runs after the refusal, because Better Auth answers a refused account
  * and a refused session differently. A code whose tries are used up is answered like any other
  * wrong code, because only an address with an account can run out of them.
  */
@@ -181,10 +184,13 @@ export function signInAdmissionPlugin() {
         {
           matcher: (context) => context.path === SOCIAL_CALLBACK_PATH,
           handler: createAuthMiddleware(async (ctx) => {
-            const email = verifyFirst.get(ctx.context)
-            if (!email) return
+            const account = verifyFirst.get(ctx.context)
+            if (!account) return
+            /** An address the allowlist refuses has no account; the cookie must not say so. */
+            const userId = account.id ?? (ctx.context.generateId({ model: 'user' }) || generateId())
+            await rememberSignInProof(ctx, userId, ctx.params.id)
             const destination = (await getOAuthState())?.callbackURL ?? DEFAULT_POST_AUTH_ROUTE
-            throw ctx.redirect(`${getBaseUrl()}${buildVerifyEmailPath(destination, email)}`)
+            throw ctx.redirect(`${getBaseUrl()}${buildVerifyEmailPath(destination, account.email)}`)
           }),
         },
         {

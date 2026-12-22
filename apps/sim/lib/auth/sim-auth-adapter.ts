@@ -8,7 +8,7 @@ import { and, eq } from 'drizzle-orm'
 import { getAuthPool, runWithAuthDatabase } from '@/lib/auth/database-context'
 import {
   type FirstVerificationProof,
-  passwordProofCookie,
+  readSignInProof,
   revokeAccessBeforeFirstVerification,
 } from '@/lib/auth/first-verification'
 import {
@@ -61,9 +61,9 @@ function throttleSessionSlides(adapter: BetterAuthAdapter): BetterAuthAdapter {
 /**
  * How the request marking `userId` verified proved the address. A provider's callback is a new
  * sign-in. Anything else was done from the account's own session when
- * the request carries one. Without one it is a new sign-in by email: the password stays only when
- * this browser just proved it ({@link passwordProofCookie}), since an unverified account's
- * password sign-in makes no session.
+ * the request carries one. Without one it is a new sign-in by email: a password or a provider stays
+ * only when this browser just signed in with it ({@link readSignInProof}), since that sign-in makes
+ * no session until the email is verified.
  */
 async function readFirstVerificationProof(
   database: AuthDatabase,
@@ -86,8 +86,7 @@ async function readFirstVerificationProof(
         .limit(1)
     : []
   if (current) return { kind: 'session', sessionId: current.id }
-  const provenPassword = (await readSigned(passwordProofCookie().name)) === userId
-  return { kind: 'sign-in', providerId: provenPassword ? 'credential' : null }
+  return { kind: 'sign-in', providerId: await readSignInProof(readSigned, userId) }
 }
 
 /**
