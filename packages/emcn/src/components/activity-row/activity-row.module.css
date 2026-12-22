@@ -106,14 +106,14 @@
   overflow-wrap: anywhere;
 }
 /* One line, a button tall: the title, then its detail in the same type at the row's end. The detail
- * takes at most the share `.meta` does, so the title is what a narrow row keeps. */
+ * takes at most half of it, so the title is what a narrow row keeps. */
 .row[data-density="compact"] {
   flex-wrap: nowrap;
   block-size: var(--size-control);
   padding-block: 0;
 }
 .row[data-density="compact"] .copy {
-  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
   gap: var(--gap-form);
 }
 .row[data-density="compact"] :is(.detail, .meta) {
@@ -148,20 +148,23 @@
   ) {
   padding-inline-end: 0;
 }
-/* The "…" sits over the row's end, outside its target; the row keeps room for it (L121). */
+/* The "…" sits over the row's end, outside its target, exactly as a button's options do (L121): a
+ * nested button `--inset-control-nested` from the edge, in the square the row keeps clear for it, so
+ * its glyph stands `--gap-icon` after the text and ends on the trailing text edge. */
 .entry[data-options] > .row {
-  padding-inline-end: calc(var(--size-control) + var(--padding-control));
+  padding-inline-end: var(--size-control);
 }
 .options {
   position: absolute;
   inset-block-start: 50%;
-  inset-inline-end: calc(var(--padding-control) - (var(--size-control) - var(--size-icon)) / 2);
+  inset-inline-end: var(--inset-control-nested);
   display: flex;
   opacity: 0;
   translate: 0 -50%;
 }
 .entry:hover .options,
 .entry:has(:focus-visible) .options,
-.options:has([aria-expanded="true"]) {
+.options:has([aria-expanded="true"]),
+.row[data-density="compact"] ~ .options {
   opacity: 1;
 }

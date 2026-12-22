@@ -18,7 +18,7 @@ export const codaConnectorMeta: ConnectorMeta = {
   },
   mirrorsSourceAcls: true,
   adminSetupHint:
-    'Use a Coda API token that can read the documents and their sharing permissions. Direct shares match verified Sim email addresses. An Enterprise org-admin token and organization ID are needed for organization-wide discovery and group, workspace, or domain grants. Link-only shares do not grant search access.',
+    'Use a Coda API token that can read the documents and who they are shared with. Organization-wide discovery needs an Enterprise org-admin token and organization ID.',
   rehydrateOnFullSync: true,
   configFields: [
     {
@@ -31,8 +31,6 @@ export const codaConnectorMeta: ConnectorMeta = {
       multi: true,
       required: false,
       placeholder: 'All accessible, previously opened documents',
-      descriptionInAdminMode:
-        'The picker shows documents the token owner can access and has opened. Enter a document ID for any other Enterprise organization document.',
     },
     {
       id: 'docIds',
@@ -44,8 +42,6 @@ export const codaConnectorMeta: ConnectorMeta = {
       required: false,
       placeholder: 'Leave empty to discover documents',
       description: 'Explicit IDs also include accessible documents the token owner has not opened.',
-      descriptionInAdminMode:
-        'Leave empty for discovery, or enter document IDs. Without an organization ID, discovery only includes documents the token owner has opened.',
     },
     {
       id: 'organizationId',

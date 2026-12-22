@@ -347,8 +347,6 @@ export interface ConnectorConfigField {
   /** Secondary Search setup controls, shown in the shared More options disclosure. */
   setupGroup?: 'options'
   description?: string
-  /** Setup guidance specific to a central crawl that mirrors source permissions. */
-  descriptionInAdminMode?: string
   /** Excludes settings unused by member crawls and account-local selectors that need a manual sibling. */
   hideInMemberMode?: true
   /** Excludes account-local controls that cannot describe a company-wide source. */
@@ -503,6 +501,8 @@ export interface ConnectorMeta {
    * for every document it returns.
    */
   mirrorsSourceAcls?: true
+  /** What the source needs before it can sync, when no field's label or placeholder can say it. */
+  setupNote?: string
   /** Provider prerequisites shown when an administrator configures permission-aware indexing. */
   adminSetupHint?: string
   /** Mirrored ACLs identify people by their own verified OAuth subject instead of email. */

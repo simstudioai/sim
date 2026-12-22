@@ -5,6 +5,7 @@ import { ActivityRow } from '@sim/emcn/activity-row'
 import { Dialog } from '@sim/emcn/dialog'
 import { Icon } from '@sim/emcn/icon'
 import { SearchField } from '@sim/emcn/search-field'
+import { ConnectorMark } from '@/app/(product)/_components/connector-mark/connector-mark'
 import { RecordRows } from '@/app/(product)/_components/workspace/record-rows/record-rows'
 import { GENERIC_SECRETS_SOURCE_TYPE } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/generic-secrets'
 
@@ -25,7 +26,7 @@ interface AddSourceModalProps {
 
 /** Generic Secrets has no provider, so it takes the same mark the Integrations list gives it. */
 const mark = (type: string) =>
-  type === GENERIC_SECRETS_SOURCE_TYPE ? <Icon name='I070' /> : <Icon providerId={type} />
+  type === GENERIC_SECRETS_SOURCE_TYPE ? <Icon name='I070' /> : <ConnectorMark type={type} />
 
 export function AddSourceModal({
   sources,
@@ -49,16 +50,18 @@ export function AddSourceModal({
       cancelLabel='Close'
       submitOnEnter={false}
     >
-      <SearchField
-        label='Search sources'
-        placeholder='Search sources'
-        value={search}
-        onValueChange={setSearch}
-      />
-      {feedback}
       <RecordRows
         label='Sources'
         empty={term ? 'No matching sources' : 'No sources available'}
+        search={
+          <SearchField
+            variant='quiet'
+            label='Search sources'
+            placeholder='Search sources…'
+            value={search}
+            onValueChange={setSearch}
+          />
+        }
         bounded
       >
         {matching.map(({ type, name, access, availabilityStatus }) => {
@@ -93,6 +96,7 @@ export function AddSourceModal({
           )
         })}
       </RecordRows>
+      {feedback}
     </Dialog>
   )
 }

@@ -5,6 +5,8 @@ export const obsidianConnectorMeta: ConnectorMeta = {
   id: 'obsidian',
   name: 'Obsidian',
   description: 'Sync notes from an Obsidian vault via the Local REST API plugin',
+  setupNote:
+    'Your vault must be reachable over a trusted certificate, such as through a reverse proxy.',
   version: '1.0.0',
   icon: ObsidianIcon,
 

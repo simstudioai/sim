@@ -6,6 +6,7 @@ export const sftpConnectorMeta: ConnectorMeta = {
   name: 'SFTP',
   description:
     'Sync text-based files from a remote SFTP (SSH File Transfer Protocol) directory tree into your knowledge base',
+  setupNote: 'Get the host key fingerprint with "ssh-keyscan <host> | ssh-keygen -lf -".',
   version: '2.0.0',
   icon: SftpIcon,
 

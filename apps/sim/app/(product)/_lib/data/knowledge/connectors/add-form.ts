@@ -20,6 +20,7 @@ import {
   useConnectorAvailability,
 } from '@/app/(product)/_lib/data/knowledge/connectors/scope'
 import { connectorServiceAccount } from '@/app/(product)/_lib/data/knowledge/connectors/service-account'
+import { connectorSetupDescription } from '@/app/(product)/_lib/data/knowledge/connectors/setup-description'
 import {
   getConnectorApiKeyConfig,
   isConnectorCredentialTypeAllowed,
@@ -172,6 +173,9 @@ export function useAddConnectorForm({
   const searchLabels =
     isSearchIndex && selectedType ? getSearchConnectionLabels(selectedType, accessMode) : undefined
   const title = searchLabels?.title ?? `Configure ${connectorConfig?.name ?? ''}`
+  const description = connectorConfig
+    ? connectorSetupDescription(connectorConfig, accessMode)
+    : undefined
   const showGitLabPermissions = selectedType === 'gitlab' && accessMode === 'admin'
   const isMembersMode = accessMode === 'members'
   const apiKeyConfig = connectorConfig ? getConnectorApiKeyConfig(connectorConfig.auth) : undefined
@@ -498,6 +502,7 @@ export function useAddConnectorForm({
     selectedType,
     connectorConfig,
     title,
+    description,
     docsUrl,
     searchLabels,
     scope,

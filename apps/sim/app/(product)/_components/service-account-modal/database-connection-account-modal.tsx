@@ -46,6 +46,7 @@ export function DatabaseConnectionAccountModal({
     <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
+      serviceAccountProviderId={serviceAccountProviderId}
       title={`${form.reconnecting ? 'Reconnect' : 'Add'} ${form.label} connection`}
       confirmLabel={`${form.reconnecting ? 'Reconnect' : 'Add'} connection`}
       pendingLabel='Verifying…'

@@ -7,6 +7,7 @@ import styles from '#emcn/components/dialog/dialog.module.css'
 import { DialogBody, DialogFooter } from '#emcn/components/dialog/parts'
 import { DialogPopup } from '#emcn/components/dialog/popup'
 import type { IconName } from '#emcn/components/icon/icon'
+import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 
 interface DialogStep {
   title?: string
@@ -26,6 +27,8 @@ type ConfirmHandler<Args extends unknown[]> = (...args: Args) => unknown
 
 interface DialogActions {
   title: string
+  /** A mark before the title, such as the logo of the integration the dialog sets up. */
+  leading?: ReactNode
   /** Absent for a dialog whose rows act on their own, which only closes. */
   confirmLabel?: string
   confirmDisabled?: boolean
@@ -82,6 +85,7 @@ function DialogFrame({
   triggerLabel,
   triggerIcon,
   title,
+  leading,
   confirmLabel,
   confirmDisabled,
   footerStartAction,
@@ -104,6 +108,7 @@ function DialogFrame({
   const [error, setError] = useState<string | null>(null)
   /** A step back within one step still moves focus, so a repeated Enter cannot reach Cancel. */
   const [backs, setBacks] = useState(0)
+  const content = useScrollEdges<HTMLDivElement>()
   const open = controlled ?? internal
   const step = steps[index]
   const last = index === steps.length - 1
@@ -147,6 +152,7 @@ function DialogFrame({
       <DialogPopup
         open={open}
         title={step.title ?? title}
+        leading={leading}
         accessibleName={accessibleName}
         description={step.description}
         step={index + backs}
@@ -166,16 +172,18 @@ function DialogFrame({
           void confirm(new FormData(event.currentTarget))
         }}
       >
-        {steps.map((entry, i) => (
-          <DialogBody
-            key={i}
-            inactive={i !== index}
-            onInput={() => setError(null)}
-            label={entry.description || entry.title || title}
-          >
-            {entry.content}
-          </DialogBody>
-        ))}
+        <div ref={content} className={styles.modalContent}>
+          {steps.map((entry, i) => (
+            <DialogBody
+              key={i}
+              inactive={i !== index}
+              onInput={() => setError(null)}
+              label={entry.description || entry.title || title}
+            >
+              {entry.content}
+            </DialogBody>
+          ))}
+        </div>
         {error && (
           <p className={styles.error} role='alert'>
             {error}
@@ -226,6 +234,7 @@ export function Dialog({
   open,
   onOpenChange,
   title,
+  leading,
   confirmLabel,
   confirmDisabled,
   footerStartAction,
@@ -248,6 +257,7 @@ export function Dialog({
       open={open}
       onOpenChange={onOpenChange}
       title={title}
+      leading={leading}
       confirmLabel={confirmLabel}
       confirmDisabled={confirmDisabled}
       footerStartAction={footerStartAction}

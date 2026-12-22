@@ -7,6 +7,8 @@ import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 
 interface DialogHeaderProps {
   title: string
+  /** A mark before the title, such as the logo of the integration the dialog sets up. */
+  leading?: ReactNode
   description?: string
   titleId?: string
   descriptionId?: string
@@ -15,6 +17,7 @@ interface DialogHeaderProps {
 
 export function DialogHeader({
   title,
+  leading,
   description,
   titleId,
   descriptionId,
@@ -25,6 +28,7 @@ export function DialogHeader({
       <div className={styles.heading}>
         {/* A long title fades at the end of its one line (L491); the description wraps, whole. */}
         <h2 id={titleId} className={styles.title}>
+          {leading}
           <OverflowText text={title}>{title}</OverflowText>
         </h2>
         {description && (

@@ -26,7 +26,7 @@ export const gmailConnectorMeta: ConnectorMeta = {
   permissionScopedListing: { capFieldIds: ['maxThreads'] },
   mirrorsSourceAcls: true,
   adminSetupHint:
-    'Use a service account with domain-wide delegation to index selected Google Workspace mailboxes. Each mailbox remains private to its owner.',
+    'Use a service account with domain-wide delegation to index selected Google Workspace mailboxes.',
   /** A personal mailbox is indexed from the last six months unless the source says otherwise. */
   searchDefaultSourceConfig: { dateRange: '6m' },
   configFields: [

@@ -105,10 +105,7 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
       `${PRODUCT_ROUTES}_components/workspace/files/share-modal/share-modal.tsx#Access`,
       `${PRODUCT_ROUTES}_components/workspace/files/share-modal/share-modal.tsx#Allowed emails`,
       `${PRODUCT_ROUTES}_components/workspace/files/share-modal/share-modal.tsx#Password`,
-      `${PRODUCT_ROUTES}_components/connector-setup-fields/connector-setup-fields.tsx#{members ? 'Account for browsing' : form.canConnectOAuth ? 'Account' : (form.savedCredentialConfig?.label ?? 'Service account')}`,
-      `${PRODUCT_ROUTES}_components/connector-settings-fields/connector-settings-fields.tsx#{form.isSearchIndex ? form.requiresServiceAccount ? 'Service account' : 'Account' : 'Indexing account'}`,
       `${PRODUCT_ROUTES}_components/sync-frequency-field/sync-frequency-field.tsx#Sync frequency`,
-      `${PRODUCT_ROUTES}_components/connector-selector-field/connector-selector-field.tsx#{label}`,
       `${PRODUCT_ROUTES}_components/workspace/tables/enrichments-panel/enrichment-config.tsx#{input.required ? input.name : \`\${input.name} (optional)\`}`,
       `${PRODUCT_ROUTES}_components/workspace/tables/enrichments-panel/enrichment-config.tsx#{output.name}`,
       `${PRODUCT_ROUTES}_components/workspace/tables/row-modal/row-modal.tsx#{column.name}`,
@@ -154,8 +151,6 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
     "A soft format warning, shown only while a pasted value misses the provider's usual shape",
   [`${PRODUCT_ROUTES}_components/skill-fields/skill-fields.tsx#Name`]:
     'Why a view-only skill cannot be edited; a read-only TextField has no disabledReason',
-  [`${PRODUCT_ROUTES}_components/connector-fields/connector-fields.tsx#{label}`]:
-    "The connector registry's own field description (apps/sim/connectors), one definition per source field",
   [`${ORGANIZATION_ROUTES}settings/_components/sections/access-control/oauth-app-allowlist.tsx#Allowed apps`]:
     'A security exposure: personal API keys reach apps this list leaves out, shown only while they are allowed',
   [`${ORGANIZATION_ROUTES}settings/_components/sections/connected-accounts/connection-requests.tsx#Email domains`]:

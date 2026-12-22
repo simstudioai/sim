@@ -3,6 +3,7 @@
 import { Combobox } from '@sim/emcn/combobox'
 import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame } from '@sim/emcn/field'
+import { Icon } from '@sim/emcn/icon'
 import { FailureNotice } from '@sim/emcn/status'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { useSlackMemberSetup } from '@/app/(product)/_lib/data/slack-member-setup'
@@ -44,6 +45,7 @@ export function SlackMemberSetup({
         open
         onOpenChange={setup.handleOpenChange}
         title='Set up Slack app'
+        leading={<Icon providerId='slack' />}
         footerStartAction={
           showsAppPicker && selectedApp
             ? {

@@ -67,6 +67,7 @@ function DatabricksForm({ configuration, onSave, onClose }: DatabricksFormProps)
         if (!open) onClose()
       }}
       title={configuration ? 'Configure Databricks' : 'Add Databricks'}
+      leading={<Icon providerId='databricks' />}
       confirmLabel={configuration ? 'Save' : 'Add'}
       confirmDisabled={!name.trim() || !url.trim() || !clientId.trim()}
       onConfirm={() => {
@@ -143,6 +144,7 @@ function HexForm({ configured, host: savedHost, onSave, onClose }: HexFormProps)
         if (!open) onClose()
       }}
       title={configured ? 'Configure Hex' : 'Add Hex'}
+      leading={<Icon providerId='hex' />}
       description={
         configured ? 'People reconnect their Hex accounts after the host changes' : undefined
       }

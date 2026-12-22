@@ -9,6 +9,7 @@ interface OciApiKeyModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   scope: ResourceScope
+  serviceAccountProviderId: string
   /** The vendor the setup is titled with (family name, e.g. "Oracle Cloud"). */
   serviceName: string
   /** Receives the new credential id so the picker can select it. */
@@ -23,6 +24,7 @@ export function OciApiKeyModal({
   open,
   onOpenChange,
   scope,
+  serviceAccountProviderId,
   serviceName,
   onCreated,
 }: OciApiKeyModalProps) {
@@ -33,6 +35,7 @@ export function OciApiKeyModal({
     <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
+      serviceAccountProviderId={serviceAccountProviderId}
       title={`Add ${serviceName} API key`}
       confirmLabel='Add API key'
       pendingLabel='Adding…'

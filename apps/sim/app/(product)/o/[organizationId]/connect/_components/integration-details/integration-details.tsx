@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from 'react'
 import { Dialog } from '@sim/emcn/dialog'
+import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
 import { useIntegrationViewer } from '@/app/(product)/_lib/data/integration-credentials'
 import { toMemberAccountCredential } from '@/app/(product)/_lib/data/integration-credentials-model'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
@@ -198,6 +199,7 @@ export function IntegrationDetails({
         <Dialog
           open
           title={`Connect ${app.name}`}
+          leading={<BrandMark providerId={app.providerId} icon={app.icon} />}
           description={`Review access before continuing to ${app.name}.`}
           confirmLabel='Continue'
           confirmDisabled={pending || !isConnectable(integration)}

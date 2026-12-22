@@ -10,6 +10,7 @@ import {
   credentialActionOptions,
 } from '@/app/(product)/_components/connector-access-field/connector-access-field'
 import { ConnectorFields } from '@/app/(product)/_components/connector-fields/connector-fields'
+import { ConnectorMark } from '@/app/(product)/_components/connector-mark/connector-mark'
 import styles from '@/app/(product)/_components/connector-settings-fields/connector-settings-fields.module.css'
 import { GitHubConnectionField } from '@/app/(product)/_components/github-connection-field/github-connection-field'
 import {
@@ -42,6 +43,14 @@ interface ConnectorSettingsFieldsProps {
 export function ConnectorSettingsFields({ form, disabled }: ConnectorSettingsFieldsProps) {
   const meta = form.connectorConfig
   const busy = disabled || form.saving
+  const mark = meta && <ConnectorMark type={meta.id} />
+  const accounts = form.credentialOptions.map((option) => ({ ...option, leading: mark }))
+  /** Nothing to sync as and nothing to add here, which the Connect page has to settle first. */
+  const noAccounts =
+    !form.requiresServiceAccount &&
+    !form.serviceAccount &&
+    !form.credentialsQuery.isLoading &&
+    accounts.length === 0
   const fields = (isFieldVisible: (field: ConnectorConfigField) => boolean) =>
     meta && (
       <ConnectorFields
@@ -180,7 +189,7 @@ export function ConnectorSettingsFields({ form, disabled }: ConnectorSettingsFie
             <ContentCredentialField
               credentialId={form.contentCredentialId}
               onChange={form.setContentCredentialId}
-              options={form.credentialOptions}
+              options={accounts}
               disabled={busy || !form.canAdmin || form.credentialsQuery.isLoading}
             />
           )}
@@ -218,7 +227,7 @@ export function ConnectorSettingsFields({ form, disabled }: ConnectorSettingsFie
             else form.setWorkspaceCredentialId(value)
           }}
           options={[
-            ...form.credentialOptions,
+            ...accounts,
             ...credentialActionOptions(
               form.serviceAccount
                 ? [
@@ -229,16 +238,12 @@ export function ConnectorSettingsFields({ form, disabled }: ConnectorSettingsFie
                     },
                   ]
                 : [],
-              form.credentialOptions.length
+              accounts.length
             ),
           ]}
-          disabled={busy || form.credentialsQuery.isLoading}
-          hint={
-            !form.requiresServiceAccount &&
-            !form.credentialsQuery.isLoading &&
-            form.credentialOptions.length === 0
-              ? `Connect a ${meta.name} account on the Connect page, then return here to select it.`
-              : undefined
+          disabled={busy || form.credentialsQuery.isLoading || noAccounts}
+          disabledReason={
+            noAccounts ? `Connect a ${meta.name} account on the Connect page first` : undefined
           }
         />
       )}
@@ -256,6 +261,7 @@ export function ConnectorSettingsFields({ form, disabled }: ConnectorSettingsFie
             options={form.rawCredentials.map((credential) => ({
               value: credential.id,
               label: credential.name || credential.provider,
+              leading: mark,
             }))}
             disabled={busy || form.credentialsQuery.isLoading}
           />

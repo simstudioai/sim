@@ -17,6 +17,8 @@ interface LinkableApp {
 interface CreateSecretModalProps {
   workspaceId: string
   title: string
+  /** The app a key is for, whose logo the title leads with. */
+  app?: LinkableApp
   confirmLabel: string
   /** The name the dialog starts with, such as an app's `ONEPASSWORD_API_KEY`. */
   defaultName?: string
@@ -38,6 +40,7 @@ interface CreateSecretModalProps {
 export function CreateSecretModal({
   workspaceId,
   title,
+  app,
   confirmLabel,
   defaultName = '',
   describe = false,
@@ -67,6 +70,7 @@ export function CreateSecretModal({
         if (!open) onClose()
       }}
       title={title}
+      leading={app && <BrandMark providerId={app.id} />}
       confirmLabel={confirmLabel}
       confirmDisabled={!secrets.ready || !name.trim() || !value.trim()}
       onConfirm={() => {

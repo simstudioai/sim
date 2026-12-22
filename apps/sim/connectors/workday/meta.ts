@@ -61,6 +61,7 @@ export const workdayConnectorMeta: ConnectorMeta = {
   name: 'Workday Help',
   description: 'Sync Workday Help knowledge articles into your knowledge base',
   version: '1.0.0',
+  setupNote: 'Register your API client with a refresh token that does not expire.',
   icon: WorkdayIcon,
 
   auth: {

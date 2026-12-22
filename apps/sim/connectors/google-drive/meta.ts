@@ -50,8 +50,6 @@ export const googleDriveConnectorMeta: ConnectorMeta = {
       id: GOOGLE_DRIVE_ADMIN_EMAIL_FIELD_ID,
       title: 'Crawl as',
       titleInAdminMode: 'Directory administrator email',
-      descriptionInAdminMode:
-        'A Google Workspace administrator who can read users, groups, memberships, and domains. Used for directory access; files are read as each selected user.',
       type: 'short-input',
       required: false,
       placeholder: 'admin@yourcompany.com',

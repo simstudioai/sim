@@ -7,6 +7,7 @@ import { FieldFrame, TextField } from '@sim/emcn/field'
 import { Input } from '@sim/emcn/field/inputs'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { ExecutionSteps } from '@sim/emcn-platform/execution-steps'
+import { CredentialMark } from '@/app/(product)/_components/credential-mark/credential-mark'
 import styles from '@/app/(product)/_components/service-account-modal/slack-bot-modal.module.css'
 import {
   type ResourceScope,
@@ -47,6 +48,7 @@ interface SlackBotModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   scope: ResourceScope
+  serviceAccountProviderId: string
   /** The vendor the setup is titled with (family name, e.g. "Slack"). */
   serviceName: string
   /** Receives the new credential id so the picker can select it. */
@@ -63,6 +65,7 @@ export function SlackBotModal({
   open,
   onOpenChange,
   scope,
+  serviceAccountProviderId,
   serviceName,
   onCreated,
 }: SlackBotModalProps) {
@@ -73,6 +76,7 @@ export function SlackBotModal({
       open={open}
       onOpenChange={onOpenChange}
       title={`Add a custom ${serviceName} bot`}
+      leading={<CredentialMark providerId={serviceAccountProviderId} />}
       confirmLabel={form.isPending ? 'Adding…' : 'Add bot'}
       confirmDisabled={form.configurationInvalid || !form.botToken.trim()}
       onConfirm={() => form.submit()}

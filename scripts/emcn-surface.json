@@ -3744,6 +3744,7 @@
               },
               "variant": ["default", "destructive", "primary"]
             },
+            "leading": ["‹ReactNode›"],
             "onBack": {
               "()": {
                 "⇒": ["‹void›"]
@@ -4119,6 +4120,7 @@
           "DialogHeader": {
             "description": ["‹string›"],
             "descriptionId": ["‹string›"],
+            "leading": ["‹ReactNode›"],
             "onClose": {
               "()": {
                 "⇒": ["‹void›"]
@@ -4139,6 +4141,7 @@
             "children": ["‹ReactNode›"],
             "description": ["‹string›"],
             "label": ["‹string›"],
+            "leading": ["‹ReactNode›"],
             "onClose": {
               "()": {
                 "⇒": ["‹void›"]
@@ -10470,13 +10473,13 @@
       "src/components/activity-row/activity-row.module.css": {
         "actions": "6400f2fe8b04",
         "body": "7e28bea17cd0",
-        "copy": "71a01c21aec0",
+        "copy": "fcd690173b4c",
         "detail": "3b91d4458904",
-        "entry": "89bd844a7ad3",
+        "entry": "2f5f98e6cb3b",
         "leading": "9275d78ec094",
         "meta": "ef71785feb57",
-        "options": "4d7f48acffcc",
-        "row": "29f8fc40d190",
+        "options": "d4806a7d572e",
+        "row": "095d2e914bba",
         "space": "d964a16b3d56",
         "title": "96b1817fe622"
       },
@@ -10612,12 +10615,13 @@
         "footerStart": "28aeffb83bc1",
         "heading": "ce27cb4461e9",
         "modal": "49b882553080",
-        "modalBody": "3d2491b7166c",
-        "modalFooter": "4c52ec588b74",
-        "modalHeader": "25e3a06e092f",
+        "modalBody": "959d05056cbc",
+        "modalContent": "52ac43b2dd2b",
+        "modalFooter": "7e05c52840b2",
+        "modalHeader": "881882270c03",
         "modalLayout": "6d2c9ba6df2f",
         "progress": "d11c764057fb",
-        "title": "4a2c27a08c6f"
+        "title": "038a33c962db"
       },
       "src/components/empty-state/empty-state.module.css": {
         "actions": "5db71ba39a37",
@@ -10827,7 +10831,7 @@
       "src/catalog/plots.module.css": "ddec57fbf033",
       "src/catalog/plots.tsx": "b47fa7d0977a",
       "src/components/activity-row/activity-body.tsx": "f1ed0c45d112",
-      "src/components/activity-row/activity-row.module.css": "04adacf485a7",
+      "src/components/activity-row/activity-row.module.css": "55476cf9c5db",
       "src/components/activity-row/activity-row.tsx": "a789e50fe000",
       "src/components/alert-dialog/alert-dialog.tsx": "07512bc63951",
       "src/components/attachments/attachments.module.css": "633fc0d21324",
@@ -10863,10 +10867,10 @@
       "src/components/data-display/data-display.module.css": "ead160b0829b",
       "src/components/data-display/data-display.tsx": "37e996aa0557",
       "src/components/data-display/toolbar.shared.module.css": "c4d91ecd50c4",
-      "src/components/dialog/dialog.module.css": "17518a8ae62f",
-      "src/components/dialog/dialog.tsx": "71d881b2b79f",
-      "src/components/dialog/parts.tsx": "f68e04ce541c",
-      "src/components/dialog/popup.tsx": "71cac58e336f",
+      "src/components/dialog/dialog.module.css": "a8895c098db7",
+      "src/components/dialog/dialog.tsx": "e8005450843d",
+      "src/components/dialog/parts.tsx": "77fc702ff712",
+      "src/components/dialog/popup.tsx": "023f4d54244e",
       "src/components/empty-state/empty-state.module.css": "8c843fd794dc",
       "src/components/empty-state/empty-state.tsx": "81bc04fa8137",
       "src/components/feedback/use-clipboard.ts": "09ad866ecfa0",

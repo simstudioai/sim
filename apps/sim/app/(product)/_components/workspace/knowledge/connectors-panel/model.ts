@@ -5,11 +5,6 @@ import {
 import { plural } from '@/app/(product)/_lib/shared/plural'
 import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 
-/** A connector's brand mark: the design system names its providers with underscores. */
-export function connectorMark(connectorType: string) {
-  return connectorType.replaceAll('-', '_')
-}
-
 interface ConnectorState {
   label: string
   intent: 'neutral' | 'info' | 'warning' | 'danger'

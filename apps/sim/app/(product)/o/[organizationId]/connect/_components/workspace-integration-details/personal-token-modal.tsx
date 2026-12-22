@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
+import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
 import {
   useCreateWorkspaceCredential,
   useUpdateWorkspaceCredential,
@@ -37,6 +38,7 @@ export function PersonalTokenModal({ workspaceId, replacing, onClose }: Personal
         if (!open) onClose()
       }}
       title='Connect your GitLab account'
+      leading={<BrandMark providerId='gitlab' />}
       confirmLabel={replacing ? 'Reconnect' : 'Connect'}
       confirmDisabled={!host.trim() || !token.trim()}
       onConfirm={async () => {

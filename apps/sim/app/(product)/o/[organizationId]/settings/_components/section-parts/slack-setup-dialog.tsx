@@ -7,6 +7,7 @@ import { Collapsible } from '@sim/emcn/collapsible'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
+import { Icon } from '@sim/emcn/icon'
 import { InlineNotice } from '@sim/emcn/status'
 import {
   FieldStack,
@@ -51,6 +52,7 @@ export function SlackSetupDialog({ target, flow }: SlackSetupDialogProps) {
         open
         onOpenChange={change}
         title='Install the Sim Search app'
+        leading={<Icon providerId='slack' />}
         description='Add Sim Search to your Slack workspace to ask questions and get answers from your connected sources.'
         confirmLabel='Continue with Slack'
         confirmDisabled={!flow.manifest || unavailable}
@@ -73,6 +75,7 @@ export function SlackSetupDialog({ target, flow }: SlackSetupDialogProps) {
       open
       onOpenChange={change}
       title='Set up Sim Search in Slack'
+      leading={<Icon providerId='slack' />}
       confirmLabel='Connect app'
       pending={flow.pending}
       onConfirm={() => flow.connect({ botToken, clientId, clientSecret, signingSecret })}

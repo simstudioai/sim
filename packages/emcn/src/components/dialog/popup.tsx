@@ -22,8 +22,13 @@ interface DialogSurfaceProps {
 
 type DialogPopupProps = DialogSurfaceProps &
   (
-    | { title: string; label?: never; presentation?: 'form' | 'confirm' | 'feedback' }
-    | { title?: never; label: string; presentation: 'command' }
+    | {
+        title: string
+        leading?: ReactNode
+        label?: never
+        presentation?: 'form' | 'confirm' | 'feedback'
+      }
+    | { title?: never; leading?: never; label: string; presentation: 'command' }
   )
 
 export function DialogPopup({
@@ -31,6 +36,7 @@ export function DialogPopup({
   open,
   onClose,
   title,
+  leading,
   description,
   presentation,
   step,
@@ -69,6 +75,7 @@ export function DialogPopup({
       {title && (
         <DialogHeader
           title={title}
+          leading={leading}
           description={description}
           titleId={`${id}-title`}
           descriptionId={`${id}-description`}

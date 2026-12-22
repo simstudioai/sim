@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react'
 import { Button } from '@sim/emcn/button'
 import { SelectField } from '@sim/emcn/field'
-import { DetailsField } from '@sim/emcn/field/details-field'
 import { Icon } from '@sim/emcn/icon'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import styles from '@/app/(product)/_components/connector-access-field/connector-access-field.module.css'
@@ -41,7 +40,7 @@ export function credentialActionOptions(
 interface ContentCredentialFieldProps {
   credentialId: string | null
   onChange: (credentialId: string | null) => void
-  options: readonly { value: string; label: string }[]
+  options: readonly { value: string; label: string; leading: ReactNode }[]
   /** Entries after the accounts, such as connecting another account or adding a service account. */
   actions?: readonly CredentialPickerAction[]
   disabled?: boolean
@@ -65,7 +64,11 @@ export function ContentCredentialField({
         else onChange(value === CONNECTED_MEMBERS ? null : value)
       }}
       options={[
-        { value: CONNECTED_MEMBERS, label: 'Connected members' },
+        {
+          value: CONNECTED_MEMBERS,
+          label: 'Connected members',
+          leading: <Icon name='I133' />,
+        },
         ...options,
         ...credentialActionOptions(actions, options.length + 1),
       ]}
@@ -100,7 +103,8 @@ interface ConnectorAccessFieldProps {
  * How a source connects: the whole workspace, each member's own account, or an administrator or
  * service account that mirrors the source's permissions. Methods the source or its workspace or
  * organization does not offer stay out of the choice, though a retired current method stays
- * visible for recovery.
+ * visible for recovery. With nothing to choose there is no field: a new source's description says
+ * how it connects.
  */
 export function ConnectorAccessField({
   scope,
@@ -151,12 +155,13 @@ export function ConnectorAccessField({
   if (field.hidden) return null
   if (field.singleMode)
     return canAdmin && footer ? <div className={styles.field}>{footer}</div> : null
-  const label = allowWorkspace ? 'Connection method' : 'Sync using'
+  const choice = locked || field.showModeSelector
+  if (!choice && !slackSetup && !(canAdmin && footer)) return null
   return (
     <div className={styles.field}>
-      {locked || field.showModeSelector ? (
+      {choice && (
         <SelectField
-          label={label}
+          label={allowWorkspace ? 'Connection method' : 'Sync using'}
           value={accessMode}
           onValueChange={onChange}
           options={field.visibleModes.map((entry) => ({
@@ -172,8 +177,6 @@ export function ConnectorAccessField({
               : undefined
           }
         />
-      ) : (
-        <DetailsField label={label}>{field.currentMode?.label}</DetailsField>
       )}
       {slackSetup}
       {canAdmin && footer}

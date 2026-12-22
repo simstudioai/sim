@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Icon } from '@sim/emcn/icon'
 import { SearchField } from '@sim/emcn/search-field'
-import { SidePanel, SidePanelNote } from '@sim/emcn/side-panel'
+import { SidePanel } from '@sim/emcn/side-panel'
 import { InlineNotice } from '@sim/emcn/status'
 import { RecordRows } from '@/app/(product)/_components/workspace/record-rows/record-rows'
 import { enrichmentMark } from '@/app/(product)/_components/workspace/tables/column-types/enrichment-marks'
@@ -107,28 +107,30 @@ export function EnrichmentsPanel({
       storageKey={TABLE_PANEL_WIDTH_KEYS.form}
       onClose={onClose}
     >
-      <SearchField
-        label='Search enrichments'
-        placeholder='Search enrichments…'
-        value={query}
-        onValueChange={setQuery}
-      />
-      {enrichments.length === 0 ? (
-        <SidePanelNote>{query.trim() ? 'No matching enrichments' : 'No enrichments'}</SidePanelNote>
-      ) : (
-        <RecordRows label='Enrichments' empty='No enrichments available'>
-          {enrichments.map((enrichment) => (
-            <ActivityRow
-              key={enrichment.id}
-              leading={<EnrichmentMark id={enrichment.id} />}
-              title={enrichment.name}
-              detail={enrichment.description}
-              wrapDetail
-              onOpen={() => setSelected(enrichment)}
-            />
-          ))}
-        </RecordRows>
-      )}
+      <RecordRows
+        label='Enrichments'
+        empty={normalized ? 'No matching enrichments' : 'No enrichments available'}
+        search={
+          <SearchField
+            variant='quiet'
+            label='Search enrichments'
+            placeholder='Search enrichments…'
+            value={query}
+            onValueChange={setQuery}
+          />
+        }
+      >
+        {enrichments.map((enrichment) => (
+          <ActivityRow
+            key={enrichment.id}
+            leading={<EnrichmentMark id={enrichment.id} />}
+            title={enrichment.name}
+            detail={enrichment.description}
+            wrapDetail
+            onOpen={() => setSelected(enrichment)}
+          />
+        ))}
+      </RecordRows>
     </SidePanel>
   )
 }

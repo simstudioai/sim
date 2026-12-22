@@ -19,6 +19,7 @@ interface OracleDatabaseAccountModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   scope: ResourceScope
+  serviceAccountProviderId: string
   /** The vendor the setup is titled with. The dialog names the Oracle Database connection itself. */
   serviceName: string
   /** Receives the new credential id so the picker can select it. */
@@ -33,6 +34,7 @@ export function OracleDatabaseAccountModal({
   open,
   onOpenChange,
   scope,
+  serviceAccountProviderId,
   onCreated,
 }: OracleDatabaseAccountModalProps) {
   const form = useOracleDatabaseAccount({ open, scope, onCreated })
@@ -42,6 +44,7 @@ export function OracleDatabaseAccountModal({
     <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
+      serviceAccountProviderId={serviceAccountProviderId}
       title='Add Oracle Database connection'
       confirmLabel='Add connection'
       pendingLabel='Verifying…'

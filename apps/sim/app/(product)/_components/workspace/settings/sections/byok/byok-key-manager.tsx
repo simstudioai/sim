@@ -93,6 +93,7 @@ function KeyDialog({ provider, existing, onSave, onClose }: KeyDialogProps) {
         if (!open) onClose()
       }}
       title={`${existing ? 'Update' : 'Add'} ${provider.name} ${endpoint ? 'endpoint' : 'API key'}`}
+      leading={<BrandMark providerId={provider.id} icon={provider.icon} />}
       description={
         endpoint
           ? `${provider.name} requests go to this server; its key is stored encrypted`

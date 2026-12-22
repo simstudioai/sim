@@ -22,7 +22,6 @@ interface ConnectorSelectorFieldProps {
   typedField?: ConnectorConfigField
   label: string
   optional?: boolean
-  hint?: string
   value: ConfigFieldValue
   onChange: (value: ConfigFieldValue, selectedOptions?: SourceSelectionLabel[]) => void
   credentialId: string | null
@@ -57,7 +56,6 @@ export function ConnectorSelectorField({
   typedField,
   label,
   optional,
-  hint,
   value,
   onChange,
   credentialId,
@@ -172,7 +170,6 @@ export function ConnectorSelectorField({
         multiple
         label={label}
         optional={optional}
-        hint={hint}
         options={options}
         search={search}
         searchLabel={searchLabel}
@@ -196,7 +193,6 @@ export function ConnectorSelectorField({
     <Combobox
       label={label}
       optional={optional}
-      hint={hint}
       options={options}
       search={search}
       searchLabel={searchLabel}

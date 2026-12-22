@@ -73,6 +73,7 @@ export function SourceSetupForm({
           if (!creating) form.close()
         }}
         title={form.title}
+        description={form.description}
       >
         {form.docsUrl && (
           <Button iconLeft='I082' href={form.docsUrl}>

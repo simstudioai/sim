@@ -106,6 +106,7 @@ export function ServiceAccountModal({
           open={open}
           onOpenChange={onOpenChange}
           scope={scope}
+          serviceAccountProviderId={serviceAccountProviderId}
           serviceName={serviceName}
           onCreated={onCreated}
           oauthServiceId={oauthServiceId}
@@ -117,6 +118,7 @@ export function ServiceAccountModal({
           open={open}
           onOpenChange={onOpenChange}
           scope={scope}
+          serviceAccountProviderId={serviceAccountProviderId}
           serviceName={serviceName}
           onCreated={onCreated}
           atlassianProduct={atlassianProduct}
@@ -129,6 +131,7 @@ export function ServiceAccountModal({
           open={open}
           onOpenChange={onOpenChange}
           scope={scope}
+          serviceAccountProviderId={serviceAccountProviderId}
           serviceName={serviceName}
           onCreated={onCreated}
         />
@@ -139,6 +142,7 @@ export function ServiceAccountModal({
           open={open}
           onOpenChange={onOpenChange}
           scope={scope}
+          serviceAccountProviderId={serviceAccountProviderId}
           serviceName={serviceName}
           onCreated={onCreated}
         />
@@ -149,6 +153,7 @@ export function ServiceAccountModal({
           open={open}
           onOpenChange={onOpenChange}
           scope={scope}
+          serviceAccountProviderId={serviceAccountProviderId}
           serviceName={serviceName}
           onCreated={onCreated}
         />
@@ -187,6 +192,7 @@ function KeyFormModal({
     <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
+      serviceAccountProviderId={serviceAccountProviderId}
       title={`${verb} ${subject}`}
       confirmLabel={`${verb} ${form.connectNoun}`}
       pendingLabel={replacedAccount ? 'Reconnecting…' : 'Adding…'}

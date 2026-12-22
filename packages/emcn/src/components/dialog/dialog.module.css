@@ -55,6 +55,7 @@
 .modalHeader,
 .modalFooter {
   display: flex;
+  flex: none;
 }
 
 .modalHeader {
@@ -71,8 +72,11 @@
 .heading > * {
   margin: 0;
 }
+/* A mark before the title is centered on its line, as a button's icon is on its label. */
 .title {
   display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
   min-inline-size: 0;
   margin: 0;
   color: var(--color-text);
@@ -82,6 +86,19 @@
 .description {
   overflow-wrap: anywhere;
   text-wrap: pretty;
+}
+
+/* The title and the footer hold still: only what is between them scrolls, once the dialog is as tall
+ * as the window allows. It reaches the dialog's edges, so a row's hover surface is never cut. */
+.modalContent {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  margin: calc(-1 * var(--stroke-border)) calc(-1 * var(--padding-dialog));
+  padding: var(--stroke-border) var(--padding-dialog);
+  overflow-y: auto;
+}
+.modalContent:not(:has(> .modalBody:not([hidden], :empty))) {
+  display: none;
 }
 
 .modalBody {

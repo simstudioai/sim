@@ -14,6 +14,17 @@
   max-block-size: var(--size-popover);
   overflow-y: auto;
 }
+.searchable {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-icon);
+}
+.results {
+  min-inline-size: 0;
+}
+.results[data-bounded] {
+  block-size: var(--size-popover);
+}
 .empty {
   margin: 0;
   color: var(--color-text-muted);

@@ -2,15 +2,12 @@
 
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
-import { Icon } from '@sim/emcn/icon'
 import { SidePanel } from '@sim/emcn/side-panel'
 import { StatusText } from '@sim/emcn/status'
+import { ConnectorMark } from '@/app/(product)/_components/connector-mark/connector-mark'
 import { ConnectorDetails } from '@/app/(product)/_components/workspace/knowledge/connectors-panel/connector-details'
 import { ConnectorMenu } from '@/app/(product)/_components/workspace/knowledge/connectors-panel/connector-menu'
-import {
-  connectorMark,
-  connectorState,
-} from '@/app/(product)/_components/workspace/knowledge/connectors-panel/model'
+import { connectorState } from '@/app/(product)/_components/workspace/knowledge/connectors-panel/model'
 import { CONNECTORS_PANEL_WIDTH_KEY } from '@/app/(product)/_components/workspace/knowledge/connectors-panel/panel-width'
 import { RecordRows } from '@/app/(product)/_components/workspace/record-rows/record-rows'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
@@ -93,7 +90,7 @@ export function ConnectorsPanel({
             return (
               <ActivityRow
                 key={connector.id}
-                leading={<Icon providerId={connectorMark(connector.connectorType)} />}
+                leading={<ConnectorMark type={connector.connectorType} />}
                 title={name}
                 detail={[state.label, note].filter(Boolean).join(' · ')}
                 detailContent={

@@ -1,15 +1,15 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Button } from '@sim/emcn/button'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { Icon } from '@sim/emcn/icon'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { organizationDraftKey } from '@/lib/organizations/draft-key'
-import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
+import { ConnectorMark } from '@/app/(product)/_components/connector-mark/connector-mark'
+import { RecordRows } from '@/app/(product)/_components/workspace/record-rows/record-rows'
 import { useOrganizationConnectorSetupScope } from '@/app/(product)/_lib/data/knowledge/connectors'
 import {
   getSearchConnectionLabels,
@@ -108,41 +108,45 @@ export function SourceSetup({ children, ...options }: SourceSetupProps) {
           ) : null
         ) : (
           <>
-            <SearchField
-              label='Search sources'
-              placeholder='Search sources…'
-              value={setup.search}
-              onValueChange={setup.setSearch}
-            />
-            {setup.visibleTypes.map(([type, meta]) => {
-              const { admin: central, members } = setup.availabilityOf(meta)
-              const available = setup.initialMode(type) === 'members' ? members : central
-              return (
-                <SettingsRow
-                  key={type}
-                  label={meta.name}
-                  leading={<Icon providerId={type} />}
-                  description={
-                    !available
-                      ? `Not available in this ${scope.kind}`
-                      : central
-                        ? meta.adminSetupHint
-                        : undefined
-                  }
-                >
-                  {available && (
-                    <Button
-                      iconLeft='I074'
-                      disabled={prepare.isPending || setup.index.isPending}
-                      onClick={() => setup.startSetup(type)}
-                    >
-                      Set up
-                    </Button>
-                  )}
-                </SettingsRow>
-              )
-            })}
-            {setup.visibleTypes.length === 0 && <EmptyState title='No matching sources' />}
+            <RecordRows
+              label='Sources'
+              empty={setup.search.trim() ? 'No matching sources' : 'No sources available'}
+              search={
+                <SearchField
+                  variant='quiet'
+                  label='Search sources'
+                  placeholder='Search sources…'
+                  value={setup.search}
+                  onValueChange={setup.setSearch}
+                />
+              }
+              bounded
+            >
+              {setup.visibleTypes.map(([type, meta]) => {
+                const { admin: central, members } = setup.availabilityOf(meta)
+                const available = setup.initialMode(type) === 'members' ? members : central
+                return available ? (
+                  <ActivityRow
+                    key={type}
+                    density='compact'
+                    leading={<ConnectorMark type={type} />}
+                    title={meta.name}
+                    detail={central ? meta.adminSetupHint : undefined}
+                    disabled={prepare.isPending || setup.index.isPending}
+                    onOpen={() => setup.startSetup(type)}
+                  />
+                ) : (
+                  <ActivityRow
+                    readOnly
+                    key={type}
+                    density='compact'
+                    leading={<ConnectorMark type={type} />}
+                    title={meta.name}
+                    detail={`Not available in this ${scope.kind}`}
+                  />
+                )
+              })}
+            </RecordRows>
             {prepare.error && <InlineNotice intent='danger' message={prepare.error.message} />}
           </>
         )}

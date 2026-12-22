@@ -26,7 +26,7 @@ export const googleCalendarConnectorMeta: ConnectorMeta = {
   permissionScopedListing: { capFieldIds: ['maxEvents'] },
   mirrorsSourceAcls: true,
   adminSetupHint:
-    'Use a service account with domain-wide delegation to index selected Google Workspace calendars. Each person searches only their own view of events.',
+    'Use a service account with domain-wide delegation to index selected Google Workspace calendars.',
   configFields: [
     {
       id: 'adminEmail',
@@ -74,8 +74,6 @@ export const googleCalendarConnectorMeta: ConnectorMeta = {
       required: false,
       description:
         'Calendars to sync from. Use "primary" for your main calendar. Defaults to "primary".',
-      descriptionInAdminMode:
-        'Leave blank or use "primary" for each selected user’s main calendar. Shared calendar IDs apply to each user who can read them.',
     },
     {
       id: 'dateRange',

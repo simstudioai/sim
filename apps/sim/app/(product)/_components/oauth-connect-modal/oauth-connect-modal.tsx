@@ -5,6 +5,7 @@ import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { ListField } from '@sim/emcn/field/list-field'
 import { CopyField, SecretField } from '@sim/emcn/field/value-fields'
+import { CredentialMark } from '@/app/(product)/_components/credential-mark/credential-mark'
 import { type OAuthConnectOptions, useOAuthConnect } from '@/app/(product)/_lib/data/credentials'
 
 interface OAuthConnectModalProps extends OAuthConnectOptions {
@@ -44,6 +45,7 @@ export function OAuthConnectModal({
         onOpenChange(next)
       }}
       title={connect.title}
+      leading={<CredentialMark providerId={options.providerId} />}
       description={connect.explanation}
       confirmLabel={connect.isPending ? 'Connecting…' : connect.actionLabel}
       confirmDisabled={connect.confirmDisabled}

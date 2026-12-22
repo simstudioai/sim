@@ -94,7 +94,6 @@ export function liveSearchSourceMeta(
             }
           : {}),
         description: undefined,
-        descriptionInAdminMode: undefined,
       })),
   }
 }

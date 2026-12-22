@@ -11,6 +11,7 @@ import {
 } from '@/app/(product)/_components/connector-access-field/connector-access-field'
 import { ConnectorApiKeyField } from '@/app/(product)/_components/connector-api-key-field/connector-api-key-field'
 import { ConnectorFields } from '@/app/(product)/_components/connector-fields/connector-fields'
+import { ConnectorMark } from '@/app/(product)/_components/connector-mark/connector-mark'
 import { GitHubConnectionField } from '@/app/(product)/_components/github-connection-field/github-connection-field'
 import {
   GitLabPermissionUploads,
@@ -46,6 +47,7 @@ export function ConnectorSetupFields({ form }: ConnectorSetupProps) {
   const options = form.credentials.map((credential) => ({
     value: credential.id,
     label: credential.name || credential.provider,
+    leading: <ConnectorMark type={meta.id} />,
   }))
   const pickerActions = (
     connectLabel: string,
@@ -70,6 +72,8 @@ export function ConnectorSetupFields({ form }: ConnectorSetupProps) {
       : `Connect ${meta.name} account`,
     'account'
   )
+  /** Nothing to pick and nothing to add here, which the Connect page has to settle first. */
+  const noAccounts = accountActions.length === 0 && options.length === 0
   const accountsFailed = Boolean(form.credentialsQuery.error) && form.rawCredentials.length === 0
   const accountsFailure = (
     <FailureNotice
@@ -203,10 +207,15 @@ export function ConnectorSetupFields({ form }: ConnectorSetupProps) {
                       ? 'Select a credential'
                       : 'Select a service account'
                 }
-                disabled={disabled || !form.availability.isReady || form.credentialsQuery.isLoading}
-                hint={
-                  accountActions.length === 0 && options.length === 0
-                    ? `Add a ${meta.name} service account on the Connect page, then return here to select it.`
+                disabled={
+                  disabled ||
+                  !form.availability.isReady ||
+                  form.credentialsQuery.isLoading ||
+                  noAccounts
+                }
+                disabledReason={
+                  form.availability.isReady && !form.credentialsQuery.isLoading && noAccounts
+                    ? `Add a ${meta.name} service account on the Connect page first`
                     : undefined
                 }
                 onValueChange={(value) => {

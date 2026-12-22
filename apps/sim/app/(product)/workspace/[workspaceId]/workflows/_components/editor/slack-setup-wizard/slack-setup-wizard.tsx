@@ -5,6 +5,7 @@ import { Button } from '@sim/emcn/button'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
+import { Icon } from '@sim/emcn/icon'
 import { StatusText } from '@sim/emcn/status'
 import { ExecutionSteps } from '@sim/emcn-platform/execution-steps'
 import { useSubBlockValue, useWebhookManagement } from '@/app/(product)/_lib/data/workflow-editor'
@@ -133,6 +134,7 @@ function WizardModal({
       open={open}
       onOpenChange={onOpenChange}
       title='Set up Slack app'
+      leading={<Icon providerId='slack' />}
       confirmLabel='Done'
       steps={[
         {

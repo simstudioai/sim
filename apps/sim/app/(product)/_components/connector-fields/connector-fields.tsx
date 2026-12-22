@@ -59,16 +59,6 @@ export function ConnectorFields(props: ConnectorFieldsProps) {
   )
 }
 
-/** What a field needs said that its label and placeholder cannot hold (`helper-copy`). */
-function fieldHint(
-  field: ConnectorConfigField,
-  accessMode: ConnectorAccessMode,
-  required: boolean
-) {
-  if (accessMode === 'admin' && field.descriptionInAdminMode) return field.descriptionInAdminMode
-  return required && field.type === 'short-input' ? field.description : undefined
-}
-
 /** An unset choice reads as the option its registry entry labels the default, where one is. */
 function defaultOption({ options }: ConnectorConfigField) {
   return options?.find((option) => option.label.includes('(default'))?.id ?? null
@@ -100,7 +90,6 @@ function ConnectorField({
   const label = sentenceCase(
     (accessMode === 'admin' ? shown.titleInAdminMode : undefined) ?? shown.title
   )
-  const hint = fieldHint(shown, accessMode, required)
   const raw = sourceConfig[field.id] ?? (field.multi ? [] : '')
   if (shown.type === 'selector' && shown.selectorKey)
     return (
@@ -111,7 +100,6 @@ function ConnectorField({
           typedField={forms.find((form) => form !== shown)}
           label={label}
           optional={!required}
-          hint={hint}
           value={raw}
           onChange={(value, selected) => onFieldChange(field.id, value, selected)}
           selectedLabels={selectionLabels?.[field.canonicalParamId ?? field.id]}
@@ -133,7 +121,6 @@ function ConnectorField({
       <SelectField
         label={label}
         optional={!required}
-        hint={hint}
         disabled={disabled}
         placeholder={field.placeholder ?? `Select ${label.toLowerCase()}`}
         value={typeof raw === 'string' && raw ? raw : defaultOption(field)}
@@ -145,7 +132,6 @@ function ConnectorField({
     <TextField
       label={label}
       optional={!required}
-      hint={hint}
       disabled={disabled}
       placeholder={field.placeholder ?? `Enter ${label.toLowerCase()}`}
       value={Array.isArray(raw) ? raw.join(', ') : raw}

@@ -12,6 +12,7 @@ interface AtlassianServiceAccountModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   scope: ResourceScope
+  serviceAccountProviderId: string
   /** The vendor the setup is titled with (family name, e.g. "Atlassian"). */
   serviceName: string
   /** Receives the new credential id so the picker can select it. */
@@ -32,6 +33,7 @@ export function AtlassianServiceAccountModal({
   open,
   onOpenChange,
   scope,
+  serviceAccountProviderId,
   serviceName,
   onCreated,
   atlassianProduct,
@@ -49,6 +51,7 @@ export function AtlassianServiceAccountModal({
     <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
+      serviceAccountProviderId={serviceAccountProviderId}
       title={`Add ${serviceName} service account`}
       confirmLabel='Add service account'
       pendingLabel='Adding…'

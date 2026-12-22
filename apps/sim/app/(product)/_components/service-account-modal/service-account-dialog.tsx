@@ -3,10 +3,13 @@
 import type { ReactNode } from 'react'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextAreaField, TextField } from '@sim/emcn/field'
+import { CredentialMark } from '@/app/(product)/_components/credential-mark/credential-mark'
 
 interface ServiceAccountDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Whose logo the title leads with, such as `atlassian-service-account`. */
+  serviceAccountProviderId: string
   /** Such as "Add Atlassian service account" or "Reconnect PostgreSQL connection". */
   title: string
   /** Such as "Add service account". */
@@ -37,6 +40,7 @@ interface ServiceAccountDialogProps {
 export function ServiceAccountDialog({
   open,
   onOpenChange,
+  serviceAccountProviderId,
   title,
   confirmLabel,
   pendingLabel,
@@ -57,6 +61,7 @@ export function ServiceAccountDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={title}
+      leading={<CredentialMark providerId={serviceAccountProviderId} />}
       description={setupNote}
       confirmLabel={pending ? pendingLabel : confirmLabel}
       confirmDisabled={confirmDisabled}

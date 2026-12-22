@@ -10,6 +10,7 @@ import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { toast } from '@/lib/toast/sink'
+import { ConnectorMark } from '@/app/(product)/_components/connector-mark/connector-mark'
 import { ActionRow, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
@@ -95,6 +96,7 @@ export function PolicyModal({ organizationId, integration, onClose }: PolicyModa
         if (!open && !update.pending) onClose()
       }}
       title={connectorDisplayName(provider)}
+      leading={<ConnectorMark type={provider} />}
       footerStartAction={
         accessMode === 'service_account' && managesOnProviderPage && integration.approved
           ? {

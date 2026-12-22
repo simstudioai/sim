@@ -160,6 +160,7 @@ export function WorkspaceAppDialogs({ app, workspaceId, dialogs }: WorkspaceAppD
         <CreateSecretModal
           workspaceId={workspaceId}
           title={`Add ${app.name} API key`}
+          app={app}
           confirmLabel='Add API key'
           defaultName={appSecretName(app.id)}
           onClose={close}

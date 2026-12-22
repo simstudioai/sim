@@ -3,16 +3,15 @@
 import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Dialog } from '@sim/emcn/dialog'
-import { Icon } from '@sim/emcn/icon'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { useRouter } from 'next/navigation'
+import { ConnectorMark } from '@/app/(product)/_components/connector-mark/connector-mark'
 import {
   ConnectorSetupDialogs,
   ConnectorSetupFields,
 } from '@/app/(product)/_components/connector-setup-fields/connector-setup-fields'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
-import { connectorMark } from '@/app/(product)/_components/workspace/knowledge/connectors-panel/model'
 import { RecordRows } from '@/app/(product)/_components/workspace/record-rows/record-rows'
 import {
   useAddConnectorForm,
@@ -65,7 +64,7 @@ export function AddConnectorModal({
           onClose={() => setRequesting(null)}
         />
       )
-    const sourceCount = form.availableEntries.length + form.requestableEntries.length
+    const reading = form.connectorAccess.hasFailed || form.connectorAccess.discovery.isLoading
     return (
       <Dialog
         open
@@ -74,40 +73,42 @@ export function AddConnectorModal({
         }}
         title='Add connector'
       >
-        <SearchField
-          label='Search sources'
-          placeholder='Search sources'
-          value={form.searchTerm}
-          onValueChange={form.setSearchTerm}
-        />
-        {(sourceCount > 0 ||
-          !(form.connectorAccess.hasFailed || form.connectorAccess.discovery.isLoading)) && (
-          <RecordRows
-            label='Sources'
-            empty={form.searchTerm.trim() ? 'No matching sources' : 'No sources available'}
-            bounded
-          >
-            {form.availableEntries.map(([type, source]) => (
-              <ActivityRow
-                key={type}
-                density='compact'
-                leading={<Icon providerId={connectorMark(type)} />}
-                title={source.name}
-                onOpen={() => form.selectType(type)}
-              />
-            ))}
-            {form.requestableEntries.map(({ type, meta: source, pendingRequestId }) => (
-              <ActivityRow
-                key={type}
-                density='compact'
-                leading={<Icon providerId={connectorMark(type)} />}
-                title={source.name}
-                detail={pendingRequestId ? 'Requested' : 'Request access'}
-                onOpen={() => setRequesting({ type, label: source.name })}
-              />
-            ))}
-          </RecordRows>
-        )}
+        <RecordRows
+          label='Sources'
+          empty={
+            reading ? null : form.searchTerm.trim() ? 'No matching sources' : 'No sources available'
+          }
+          search={
+            <SearchField
+              variant='quiet'
+              label='Search sources'
+              placeholder='Search sources…'
+              value={form.searchTerm}
+              onValueChange={form.setSearchTerm}
+            />
+          }
+          bounded
+        >
+          {form.availableEntries.map(([type, source]) => (
+            <ActivityRow
+              key={type}
+              density='compact'
+              leading={<ConnectorMark type={type} />}
+              title={source.name}
+              onOpen={() => form.selectType(type)}
+            />
+          ))}
+          {form.requestableEntries.map(({ type, meta: source, pendingRequestId }) => (
+            <ActivityRow
+              key={type}
+              density='compact'
+              leading={<ConnectorMark type={type} />}
+              title={source.name}
+              detail={pendingRequestId ? 'Requested' : 'Request access'}
+              onOpen={() => setRequesting({ type, label: source.name })}
+            />
+          ))}
+        </RecordRows>
         {form.connectorAccess.hasFailed && (
           <FailureNotice
             message='Could not load the sources you can request'
@@ -127,6 +128,8 @@ export function AddConnectorModal({
           if (!open) form.close()
         }}
         title={form.title}
+        leading={form.selectedType && <ConnectorMark type={form.selectedType} />}
+        description={form.description}
         onBack={form.back}
         confirmLabel={
           form.slackSetupRequired

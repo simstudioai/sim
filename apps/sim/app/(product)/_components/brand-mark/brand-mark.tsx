@@ -15,7 +15,7 @@ export function BrandMark({ providerId, icon: BrandIcon }: BrandMarkProps) {
   if (providerId && providerMark(providerId) !== GENERIC_MARK)
     return <Icon providerId={providerId} />
   return BrandIcon ? (
-    <span className={styles.mark}>
+    <span className={styles.mark} aria-hidden>
       <BrandIcon />
     </span>
   ) : (

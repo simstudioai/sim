@@ -7,6 +7,8 @@ export const discordConnectorMeta: ConnectorMeta = {
   id: 'discord',
   name: 'Discord',
   description: 'Sync channel messages from Discord',
+  setupNote:
+    'Your bot needs View Channel, Read Message History and the Message Content intent in the server.',
   version: '1.0.0',
   icon: DiscordIcon,
 
