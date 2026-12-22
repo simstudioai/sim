@@ -22,12 +22,15 @@ import {
   MemoizedWorkspaceItem,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-items'
 import {
+  COMMAND_ITEM_CLASSNAME,
   GROUP_HEADING_CLASSNAME,
   scoreSectionItems,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
+
+const RECENT_CHAT_LIMIT = 8
 
 interface OrganizationSearchResultsProps {
   organizationId: string
@@ -56,6 +59,7 @@ export function OrganizationSearchResults({
     canSearchChats && query === debounced ? query : ''
   )
   const waiting = canSearchChats && (query ? search.isPending : loadingChats)
+  const hasMoreChats = canSearchChats && Boolean(query) && search.hasNextPage
   const failed = canSearchChats && query && search.isError
   const matches = !canSearchChats
     ? []
@@ -66,7 +70,7 @@ export function OrganizationSearchResults({
           href: chatSearchHref(organizationId, match),
           snippet: match.snippet,
         }))
-      : chats.map((chat) => ({ ...chat, snippet: undefined }))
+      : chats.slice(0, RECENT_CHAT_LIMIT).map((chat) => ({ ...chat, snippet: undefined }))
   const workspaceResults = scoreSectionItems('workspaces', workspaces, (item) => item.name, query)
   const pageResults = scoreSectionItems('pages', pages, (item) => item.label, query)
   const feedback = failed
@@ -88,14 +92,17 @@ export function OrganizationSearchResults({
       emptyMessage={feedback ?? (isLoading ? 'Searching…' : undefined)}
     >
       {feedback &&
-        (workspaceResults.length > 0 || pageResults.length > 0 || matches.length > 0) && (
+        (workspaceResults.length > 0 ||
+          pageResults.length > 0 ||
+          matches.length > 0 ||
+          hasMoreChats) && (
           <div role='status' className='px-2 py-1 text-small text-[var(--text-muted)]'>
             {feedback}
           </div>
         )}
-      {matches.length > 0 && (
+      {(matches.length > 0 || hasMoreChats) && (
         <Command.Group heading='Chats' className={GROUP_HEADING_CLASSNAME}>
-          {matches.slice(0, 8).map((chat) => (
+          {matches.map((chat) => (
             <MemoizedTaskItem
               key={chat.id}
               value={`chat-${chat.id}`}
@@ -105,6 +112,17 @@ export function OrganizationSearchResults({
               {chat.snippet && <ChatSearchSnippet snippet={chat.snippet} />}
             </MemoizedTaskItem>
           ))}
+          {hasMoreChats && (
+            <Command.Item
+              className={COMMAND_ITEM_CLASSNAME}
+              value='more-chats'
+              onSelect={() => {
+                if (!search.isFetchingNextPage) void search.fetchNextPage()
+              }}
+            >
+              {search.isFetchingNextPage ? 'Loading…' : 'More chats'}
+            </Command.Item>
+          )}
         </Command.Group>
       )}
       {workspaceResults.length > 0 && (
