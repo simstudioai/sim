@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import PropertyMock, patch
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parents[1])]
 
@@ -97,6 +98,13 @@ class ValidationTest(ServerTest):
         self.assertNotIn("Ada", response.text)
         emoji = self.client.post("/redact_batch", json={"texts": ["fine \U0001F600"]})
         self.assertEqual(emoji.json(), {"texts": ["fine \U0001F600"]})
+
+
+class HealthTest(ServerTest):
+    def test_health_fails_while_no_worker_is_in_service(self) -> None:
+        self.assertEqual(self.client.get("/health").status_code, 200)
+        with patch.object(WorkerPool, "serving", new_callable=PropertyMock, return_value=False):
+            self.assertEqual(self.client.get("/health").status_code, 503)
 
 
 class PatternBudgetTest(ServerTest):

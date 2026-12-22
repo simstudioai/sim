@@ -182,6 +182,8 @@ class WorkerPool:
         self._threads = ThreadPoolExecutor(max_workers=2 * size, thread_name_prefix="pii-pool")
         self._idle: list[_Worker] = []
         self._workers: set[_Worker] = set()
+        # Loaded and not being replaced: running a unit or idle.
+        self._in_service: set[_Worker] = set()
         self._interactive_streak = 0
         self._queues: dict[Priority, dict[Job, None]] = {priority: {} for priority in Priority}
         self._tasks: set[asyncio.Task] = set()
@@ -297,7 +299,13 @@ class WorkerPool:
         else:
             self._track(self._replace(worker))
 
+    @property
+    def serving(self) -> bool:
+        """Whether any worker can run units now, or will as soon as it finishes one."""
+        return bool(self._in_service)
+
     async def _replace(self, worker: _Worker) -> None:
+        self._in_service.discard(worker)
         await self._blocking(worker.stop)
         self._workers.discard(worker)
         while not self._closed:
@@ -335,6 +343,7 @@ class WorkerPool:
             worker.kill()
             self._workers.discard(worker)
             raise
+        self._in_service.add(worker)
         return worker
 
     def _track(self, coroutine: Any) -> None:

@@ -154,6 +154,17 @@ class OneWorkerTest(PoolTest):
         await self.pool.submit(self.job(), "sleep", 0, "after")
         self.assertNotIn("sleep:cancelled", self.ran())
 
+    async def test_the_pool_is_not_serving_while_its_only_worker_is_replaced(self) -> None:
+        self.assertTrue(self.pool.serving)
+        os.environ["FAKE_INIT_SECONDS"] = "1"
+        self.addCleanup(os.environ.pop, "FAKE_INIT_SECONDS")
+        with self.assertRaises(WorkerCrashed):
+            await self.pool.submit(self.job(), "crash")
+        await asyncio.sleep(0.2)
+        self.assertFalse(self.pool.serving)
+        await self.workers_ready()
+        self.assertTrue(self.pool.serving)
+
     async def test_a_lone_worker_is_never_replaced(self) -> None:
         pids = {await self.pool.submit(self.job(), "pid") for _ in range(10)}
         self.assertEqual(len(pids), 1)

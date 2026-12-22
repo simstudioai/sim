@@ -547,10 +547,14 @@ def resolve_operators(
     return raw
 
 
-# Async so it answers on the event loop, however much work is queued.
+# Async so it answers on the event loop, however much work is queued. It fails while no
+# worker is in service (all of them crashed or being replaced), so a load balancer sends
+# requests elsewhere and an orchestrator can restart a container that does not recover.
 @app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+async def health() -> JSONResponse:
+    if not pool.serving:
+        return JSONResponse(status_code=503, content={"status": "no worker in service"})
+    return JSONResponse(content={"status": "ok"})
 
 
 @app.get("/supportedentities")
