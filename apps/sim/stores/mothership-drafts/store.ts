@@ -55,6 +55,9 @@ function isEmpty(payload: DraftPayload): boolean {
   )
 }
 
+const isNewTab = typeof window !== 'undefined' && window.location.pathname === SIM_NEW_TAB_PATH
+const tabId = isNewTab ? new URLSearchParams(window.location.hash.slice(1)).get('tab') : null
+
 export const useMothershipDraftsStore = create<MothershipDraftsState>()(
   devtools(
     persist(
@@ -84,11 +87,9 @@ export const useMothershipDraftsStore = create<MothershipDraftsState>()(
           }),
       }),
       {
-        name: 'mothership-drafts:v1',
+        name: tabId ? `mothership-drafts:v1:${tabId}` : 'mothership-drafts:v1',
         // A fresh Chrome tab must never reveal another tab's unsent text, files or mentions.
-        storage: createJSONStorage(() =>
-          window.location.pathname === SIM_NEW_TAB_PATH ? sessionStorage : localStorage
-        ),
+        storage: createJSONStorage(() => (isNewTab ? sessionStorage : localStorage)),
         version: 1,
         migrate: (persistedState, version) =>
           (version ?? 0) < 1 ? dropLegacyWorkflowCopilotDrafts(persistedState) : persistedState,

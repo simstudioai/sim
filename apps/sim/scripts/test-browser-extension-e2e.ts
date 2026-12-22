@@ -1590,7 +1590,16 @@ try {
           )
         }
         const tab = await isolated.newPage()
+        const homeUrl = `${base.origin}/extension/new-tab`
+        await tab.route(`${homeUrl}*`, (route) => route.abort('internetdisconnected'), { times: 1 })
+        const failedLoad = tab.waitForEvent('requestfailed', (request) =>
+          request.url().startsWith(homeUrl)
+        )
         await tab.goto('chrome://newtab/')
+        await failedLoad
+        await isolated.setOffline(true)
+        await expect(tab.getByRole('status')).toContainText("You're offline")
+        await isolated.setOffline(false)
         const home = tab.frameLocator('iframe[title="Sim Home"]')
         await expect(home.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
         await isolated.addCookies(await browserContext.cookies(base.origin))

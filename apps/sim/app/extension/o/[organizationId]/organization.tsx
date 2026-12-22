@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipLink } from '@sim/emcn'
+import { ChipLink, OverflowText } from '@sim/emcn'
 import { generateId } from '@sim/utils/id'
 import { useQueryState } from 'nuqs'
 import { isApiClientError } from '@/lib/api/client/errors'
@@ -33,6 +33,10 @@ export function ExtensionOrganization({ context, newTab }: ExtensionOrganization
     extensionChatParam.key,
     extensionChatParam.parser
   )
+  // Defer realtime on an unused tab. Once started, keep the same connection
+  // across conversations so resolving a chat ID never remounts the composer.
+  const [connected, setConnected] = useState(!newTab || Boolean(selectedChatId))
+  if (!connected && selectedChatId) setConnected(true)
   const activeChat = !newTab || Boolean(selectedChatId)
   const history = useOrganizationMothershipChats(context.organization.id, 'active', {
     enabled: activeChat,
@@ -54,7 +58,7 @@ export function ExtensionOrganization({ context, newTab }: ExtensionOrganization
     )
   const refreshedContext = { ...context, ...access.data.chatAccess }
   return (
-    <OrganizationProvider context={refreshedContext} connect={activeChat}>
+    <OrganizationProvider context={refreshedContext} connect={connected}>
       <SettingsLoader />
       <ExtensionOrganizationChat
         context={refreshedContext}
@@ -152,7 +156,7 @@ function ExtensionOrganizationChat({
           onSubmitted: () => setSubmittedMode(requestMode),
           header: (
             <header className='flex h-12 shrink-0 items-center justify-between gap-3 px-4 text-small'>
-              <span className='truncate'>{context.organization.name}</span>
+              <OverflowText label={context.organization.name} className='flex-1' />
               {selectedChatId && (
                 <ChipLink
                   href={
