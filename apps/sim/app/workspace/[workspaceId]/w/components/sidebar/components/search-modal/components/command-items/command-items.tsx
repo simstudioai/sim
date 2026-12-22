@@ -20,7 +20,11 @@ interface ItemMetaProps {
 }
 
 function ItemMeta({ meta }: ItemMetaProps) {
-  return <span className='ml-auto shrink-0 pl-2 text-small text-[var(--text-subtle)]'>{meta}</span>
+  return (
+    <span className='ml-auto shrink-0 pl-2 text-caption leading-[18px] text-[var(--text-muted)]'>
+      {meta}
+    </span>
+  )
 }
 
 interface ItemFolderPathProps {
@@ -30,7 +34,7 @@ interface ItemFolderPathProps {
 /** Trailing folder-path receipt whose head segments yield space to the leaf. */
 function ItemFolderPath({ folderPath }: ItemFolderPathProps) {
   return (
-    <span className='ml-auto flex min-w-0 pl-2 text-small text-[var(--text-subtle)]'>
+    <span className='ml-auto flex min-w-0 pl-2 text-caption leading-[18px] text-[var(--text-muted)]'>
       {folderPath.length > 1 && (
         <>
           <OverflowText
@@ -67,7 +71,7 @@ function ShortcutHint({ shortcut }: ShortcutHintProps) {
   return (
     <span
       aria-label={`Keyboard shortcut ${shortcut}`}
-      className='ml-auto grid w-10 shrink-0 grid-cols-3 text-center text-small text-[var(--text-subtle)]'
+      className='ml-auto grid w-10 shrink-0 grid-cols-3 text-center text-caption leading-[18px] text-[var(--text-muted)]'
     >
       {slots.map((slot, index) => (
         <span key={`${index}-${slot}`} aria-hidden='true'>
@@ -96,7 +100,7 @@ export const MemoizedCommandItem = memo(
           label={`${labelPrefix ? `${labelPrefix} ` : ''}${label}`}
           className='text-[var(--text-body)]'
         >
-          {labelPrefix && <span className='text-[var(--text-subtle)]'>{labelPrefix} </span>}
+          {labelPrefix && <span className='text-[var(--text-muted)]'>{labelPrefix} </span>}
           {label}
         </OverflowText>
         {meta ? <ItemMeta meta={meta} /> : null}
@@ -130,7 +134,7 @@ export const MemoizedActionItem = memo(
   } & ResultMetaProps) {
     return (
       <Command.Item value={value} onSelect={onSelect} className={COMMAND_ITEM_CLASSNAME}>
-        <Icon className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+        <Icon className='size-4 shrink-0 text-[var(--text-icon)]' />
         <OverflowText label={name} className='text-[var(--text-body)]' />
         {meta ? <ItemMeta meta={meta} /> : shortcut ? <ShortcutHint shortcut={shortcut} /> : null}
       </Command.Item>
@@ -161,7 +165,7 @@ export const MemoizedWorkflowItem = memo(
   } & ResultMetaProps) {
     return (
       <Command.Item value={value} onSelect={onSelect} className={COMMAND_ITEM_CLASSNAME}>
-        <div className='relative flex size-[16px] shrink-0 items-center justify-center'>
+        <div className='relative flex size-4 shrink-0 items-center justify-center'>
           <Workflow className='size-[14px] text-[var(--text-icon)]' />
         </div>
         <span className='flex max-w-[75%] min-w-0 shrink-0 text-[var(--text-body)]'>
@@ -199,7 +203,7 @@ export const MemoizedFileItem = memo(
   } & ResultMetaProps) {
     return (
       <Command.Item value={value} onSelect={onSelect} className={COMMAND_ITEM_CLASSNAME}>
-        <div className='relative flex size-[16px] shrink-0 items-center justify-center'>
+        <div className='relative flex size-4 shrink-0 items-center justify-center'>
           <File className='size-[14px] text-[var(--text-icon)]' />
         </div>
         <span className='flex max-w-[75%] min-w-0 shrink-0 text-[var(--text-body)]'>
@@ -292,7 +296,7 @@ export const MemoizedPageItem = memo(
   } & ResultMetaProps) {
     return (
       <Command.Item value={value} onSelect={onSelect} className={COMMAND_ITEM_CLASSNAME}>
-        <Icon className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+        <Icon className='size-4 shrink-0 text-[var(--text-icon)]' />
         <OverflowText label={name} className='text-[var(--text-body)]' />
         {meta ? <ItemMeta meta={meta} /> : shortcut ? <ShortcutHint shortcut={shortcut} /> : null}
       </Command.Item>
@@ -323,7 +327,7 @@ export const MemoizedIconItem = memo(
   } & ResultMetaProps) {
     return (
       <Command.Item value={value} onSelect={onSelect} className={COMMAND_ITEM_CLASSNAME}>
-        <Icon className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+        <Icon className='size-4 shrink-0 text-[var(--text-icon)]' />
         <span className='flex max-w-[75%] min-w-0 shrink-0 text-[var(--text-body)]'>
           <OverflowText label={name} />
         </span>
