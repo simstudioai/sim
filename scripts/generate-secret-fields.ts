@@ -80,7 +80,6 @@ interface BlockSecretFields {
 }
 
 interface RegistryBlock {
-  category?: string
   subBlocks?: RegistrySubBlock[]
   triggers?: { enabled: boolean; available: string[] }
 }
@@ -108,13 +107,10 @@ const FORMERLY_SELECTORLESS_TRIGGER_IDS = ['microsoftteams_webhook']
 
 /** The triggers of blocks that have no field to pick one, so their drafts may not record it. */
 function selectorlessTriggerIds(registry: Record<string, RegistryBlock>): string[] {
-  const triggerIds = Object.entries(registry).flatMap(
-    ([blockType, { category, subBlocks, triggers }]) => {
-      if (category === 'triggers') return [blockType]
-      if (!triggers?.enabled || subBlocks?.some(({ id }) => id === 'selectedTriggerId')) return []
-      return triggers.available.slice(0, 1)
-    }
-  )
+  const triggerIds = Object.entries(registry).flatMap(([, { subBlocks, triggers }]) => {
+    if (!triggers?.enabled || subBlocks?.some(({ id }) => id === 'selectedTriggerId')) return []
+    return triggers.available.slice(0, 1)
+  })
   return [...triggerIds, ...FORMERLY_SELECTORLESS_TRIGGER_IDS]
 }
 

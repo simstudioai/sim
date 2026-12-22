@@ -1428,6 +1428,7 @@ export const SELECTORLESS_TRIGGER_SECRET_IDS: readonly (readonly string[])[] = [
   ['botToken'],
   ['botToken', 'signingSecret'],
   ['hmacSecret'],
+  ['password'],
   ['token'],
   ['webhookSecret'],
 ]

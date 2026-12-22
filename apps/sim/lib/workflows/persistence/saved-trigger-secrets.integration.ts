@@ -59,6 +59,7 @@ const TYPED = {
   slackBotToken: 'typed-slack-bot-token',
   githubSecret: 'typed-github-secret',
   teamsSecret: 'typed-teams-secret',
+  mailPassword: 'typed-mail-password',
 }
 
 /** A block as the database holds it, whose field values are wider than the editor's types. */
@@ -166,6 +167,8 @@ const older = {
   ),
   /** Saved before the block had a field to pick its trigger. */
   beforePicker: triggerBlock('microsoft_teams', {}, { hmacSecret: TYPED.teamsSecret }),
+  /** The block and its only trigger have different names. */
+  poller: triggerBlock('imap', { password: null }, { password: TYPED.mailPassword }),
 }
 /** No trigger was picked, so nothing says who supplied the secret. */
 const unpicked = triggerBlock('attio', { selectedTriggerId: null }, { webhookSecret: ISSUED })
