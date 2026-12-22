@@ -14,14 +14,10 @@ import {
 } from '@sim/emcn'
 import {
   Download,
-  FileX,
-  Folder as FolderIcon,
-  Library,
   Send,
   Square,
   SquareArrowUpRight,
   Workflow as WorkflowIcon,
-  WorkflowX,
 } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -109,14 +105,9 @@ const LOADING_SKELETON = (
 )
 
 /** The 24px glyph above a missing resource's {@link EmptyState}. */
-const MISSING_GLYPH_CLASS = 'size-6 text-[var(--text-icon)]'
 
 const FILE_NOT_FOUND = (
-  <EmptyState
-    graphic={<FileX className={MISSING_GLYPH_CLASS} />}
-    title='File not found'
-    description='This file may have been deleted or moved'
-  />
+  <EmptyState title='File not found' description='This file may have been deleted or moved' />
 )
 
 /**
@@ -894,7 +885,6 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
   if (canonical?.workspaceId && canonical.workspaceId !== workspaceId) {
     return (
       <EmptyState
-        graphic={<WorkflowIcon className={MISSING_GLYPH_CLASS} />}
         title={canonical.name}
         action={
           <Chip
@@ -912,7 +902,6 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
 
   return (
     <EmptyState
-      graphic={<WorkflowX className={MISSING_GLYPH_CLASS} />}
       title='Workflow not found'
       description='This workflow may have been deleted or moved'
     />
@@ -1041,7 +1030,6 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
   if (!folder) {
     return (
       <EmptyState
-        graphic={<FolderIcon className={MISSING_GLYPH_CLASS} />}
         title='Folder not found'
         description='This folder may have been deleted or moved'
       />
@@ -1095,7 +1083,6 @@ function EmbeddedLog({ workspaceId, logId, executionId, onNotFound }: EmbeddedLo
   if (!log) {
     return (
       <EmptyState
-        graphic={<Library className={MISSING_GLYPH_CLASS} />}
         title='Log not found'
         description='This log may have been deleted or is no longer available'
       />

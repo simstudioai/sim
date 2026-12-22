@@ -11,7 +11,7 @@ import {
 } from '@/app/workspace/[workspaceId]/changelog/components'
 import ChangelogLoading from '@/app/workspace/[workspaceId]/changelog/loading'
 import {
-  ChangelogEmptyState,
+  ResourceEmptyLine,
   ResourceLoadError,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
@@ -54,7 +54,7 @@ function ChangelogContent({ workspaceId }: ChangelogProps) {
           />
         </div>
       ) : releases.length === 0 ? (
-        <ChangelogEmptyState />
+        <ResourceEmptyLine>No releases yet</ResourceEmptyLine>
       ) : (
         <div
           ref={setScrollElement}

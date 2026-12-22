@@ -41,10 +41,7 @@ import {
 import { reportBulkOutcome } from '@/app/workspace/[workspaceId]/components/resource/bulk-outcome'
 import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
-import {
-  KnowledgeEmptyState,
-  ResourceNoResults,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
+import { ResourceNoResults } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type {
   BreadcrumbItem,
   ResourceAction,
@@ -1522,10 +1519,7 @@ function KnowledgeContent() {
           rows={rows}
           emptyState={
             listState === 'empty' ? (
-              <KnowledgeEmptyState
-                onCreate={canCreateBase ? handleOpenCreateModal : undefined}
-                createDisabled={!canEdit}
-              />
+              'No knowledge bases yet'
             ) : listState === 'no-results' ? (
               <ResourceNoResults
                 search={debouncedSearchQuery}

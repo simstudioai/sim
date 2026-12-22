@@ -7,12 +7,10 @@ import {
   ChevronUp,
   Database,
   FileText,
-  FileX,
   Pencil,
   Plus,
   TagIcon,
   Trash,
-  TriangleAlert,
 } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -20,7 +18,6 @@ import { truncate } from '@sim/utils/string'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { EmptyState } from '@/components/empty-state/empty-state'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
 import type { ChunkData } from '@/lib/knowledge/types'
@@ -31,6 +28,7 @@ import {
   folderedResourceListHref,
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
+import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type {
   BreadcrumbItem,
   ResourceAction,
@@ -177,35 +175,6 @@ const EMPTY_CHUNK_ROWS: ResourceRow[] = []
 /** Longer than this and a server message pushes the frame taller than the table body. */
 const ERROR_MESSAGE_MAX_LENGTH = 160
 
-interface ChunkLoadErrorProps {
-  message: string
-  /**
-   * Which read failed. A failed search leaves the loaded chunks intact, so saying the
-   * chunks could not be loaded would be untrue — it is the search that did not run.
-   */
-  kind: 'load' | 'search'
-}
-
-/**
- * A failed read, drawn where the rows would have been.
- *
- * The table keeps its chrome and its controls — the headers still render, and the search
- * box stays so a search that triggered the failure can be cleared. Only the body says
- * what went wrong, instead of the page going silently blank.
- *
- * Tinted with the error token: at the muted weight the other empty states use, a failure
- * is indistinguishable from "nothing here yet", which is the confusion this exists to end.
- */
-function ChunkLoadError({ message, kind }: ChunkLoadErrorProps) {
-  return (
-    <EmptyState
-      graphic={<TriangleAlert className='size-[24px] text-[var(--text-error)]' />}
-      title={kind === 'search' ? 'Search failed' : 'Failed to load chunks'}
-      description={truncate(message, ERROR_MESSAGE_MAX_LENGTH)}
-    />
-  )
-}
-
 export function Document({
   knowledgeBaseId,
   documentId,
@@ -282,6 +251,8 @@ export function Document({
     currentPage: initialPage,
     totalPages: initialTotalPages,
     error: initialError,
+    isFetching: isFetchingChunks,
+    refetch: refetchChunks,
     updateChunk: initialUpdateChunk,
   } = useDocumentChunks(
     knowledgeBaseId,
@@ -299,7 +270,12 @@ export function Document({
     activeSort?.direction
   )
 
-  const { data: searchResults = [], error: searchQueryError } = useDocumentChunkSearchQuery(
+  const {
+    data: searchResults = [],
+    error: searchQueryError,
+    isFetching: isFetchingSearch,
+    refetch: refetchSearch,
+  } = useDocumentChunkSearchQuery(
     {
       knowledgeBaseId,
       documentId,
@@ -1294,13 +1270,13 @@ export function Document({
           rows={chunkError ? EMPTY_CHUNK_ROWS : chunkRows}
           emptyState={
             chunkError ? (
-              <ChunkLoadError message={chunkError} kind={initialError ? 'load' : 'search'} />
-            ) : isImageWithNothingToIndex ? (
-              <EmptyState
-                graphic={<FileX className='size-[24px] text-[var(--text-icon)]' />}
-                title='Nothing to index'
-                description='This image has no searchable content.'
+              <ResourceLoadError
+                message={`${initialError ? 'Failed to load chunks' : 'Search failed'}: ${truncate(chunkError, ERROR_MESSAGE_MAX_LENGTH)}`}
+                isRetrying={initialError ? isFetchingChunks : isFetchingSearch}
+                onRetry={() => void (initialError ? refetchChunks() : refetchSearch())}
               />
+            ) : isImageWithNothingToIndex ? (
+              'This image has no searchable content'
             ) : undefined
           }
           selectable={chunkError ? undefined : selectableConfig}

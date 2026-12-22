@@ -41,10 +41,7 @@ import {
 import { reportBulkOutcome } from '@/app/workspace/[workspaceId]/components/resource/bulk-outcome'
 import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
-import {
-  ResourceNoResults,
-  TablesEmptyState,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
+import { ResourceNoResults } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type {
   DropdownOption,
   ResourceAction,
@@ -1379,10 +1376,7 @@ function TablesContent() {
           rows={rows}
           emptyState={
             listState === 'empty' ? (
-              <TablesEmptyState
-                onCreate={canCreateTable ? handleCreateTable : undefined}
-                createDisabled={uploading || !canEdit || createTable.isPending}
-              />
+              'No tables yet'
             ) : listState === 'no-results' ? (
               <ResourceNoResults
                 search={debouncedSearchTerm}

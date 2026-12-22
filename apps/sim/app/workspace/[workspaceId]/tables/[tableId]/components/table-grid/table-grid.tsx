@@ -9,6 +9,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { assessTextPaste, formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useParams } from 'next/navigation'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import type { RunLimit, RunMode, TableFindMatch } from '@/lib/api/contracts/tables'
 import { attachSelectionContextToClipboard } from '@/lib/mothership/chat/selection-clipboard'
 import type {
@@ -4701,6 +4702,11 @@ export function TableGrid({
       className='flex h-full flex-col overflow-hidden'
     >
       <div className='relative flex min-h-0 flex-1'>
+        {(isLoadingTable || isLoadingRows) && (
+          <div className='pointer-events-none absolute inset-0 flex'>
+            <LoadingStatus>Loading table…</LoadingStatus>
+          </div>
+        )}
         {findOpen && (
           <FindBar
             ariaLabel='Find in table'

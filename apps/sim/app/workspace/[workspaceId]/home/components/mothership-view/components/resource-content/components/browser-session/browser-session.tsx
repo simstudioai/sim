@@ -52,6 +52,7 @@ import { createPortal } from 'react-dom'
 import { BrowserImportDialog } from '@/components/browser-import/browser-import-dialog'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { Favicon } from '@/components/favicon'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import {
   onBrowserOmniboxFocusRequest,
   takeBrowserOmniboxFocusRequest,
@@ -1604,9 +1605,8 @@ export function BrowserSession({
             />
           )}
         {!pageState && (
-          <div className='absolute inset-0 flex flex-col items-center justify-center gap-2'>
-            <Globe className='size-4 text-[var(--text-icon)]' />
-            <p className='text-sm text-[var(--text-muted)]'>Starting browser...</p>
+          <div className='absolute inset-0 flex'>
+            <LoadingStatus>Starting browser…</LoadingStatus>
           </div>
         )}
         {showEmptyState && (
@@ -1614,11 +1614,7 @@ export function BrowserSession({
             aria-label='New tab'
             className='absolute inset-0 flex overflow-auto bg-[var(--bg)]'
           >
-            <EmptyState
-              graphic={<Globe className='size-6 text-[var(--text-muted)]' aria-hidden='true' />}
-              title='Browse the web'
-              description='Search or enter a URL above.'
-            />
+            <EmptyState title='Browse the web' description='Search or enter a URL above.' />
           </section>
         )}
         {pageState?.issue && (
@@ -1634,7 +1630,6 @@ export function BrowserSession({
             className='absolute inset-0 flex overflow-auto bg-[var(--bg)]'
           >
             <EmptyState
-              graphic={<Globe className='size-6 text-[var(--text-muted)]' aria-hidden='true' />}
               title='In use by another window'
               description='Click to use it in this window.'
             />

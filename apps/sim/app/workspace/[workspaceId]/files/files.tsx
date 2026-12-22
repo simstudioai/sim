@@ -72,10 +72,7 @@ import {
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
-import {
-  FilesEmptyState,
-  ResourceNoResults,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
+import { ResourceNoResults } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type {
   BreadcrumbItem,
   ResourceAction,
@@ -2289,10 +2286,7 @@ function FilesContent() {
           loadMoreFailed={fileList.isFetchNextPageError}
           emptyState={
             listState === 'empty' ? (
-              <FilesEmptyState
-                onUpload={handleUploadClick}
-                uploadDisabled={uploading || !canEdit}
-              />
+              'No files yet'
             ) : listState === 'no-results' ? (
               <ResourceNoResults
                 search={debouncedSearchTerm}

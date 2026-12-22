@@ -11,7 +11,6 @@ import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/com
 import {
   ResourceLoadError,
   ResourceNoResults,
-  TestsEmptyState,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type {
   SearchConfig,
@@ -160,7 +159,7 @@ export function Tests({ workspaceId }: TestsProps) {
               onRetry={() => void query.refetch()}
             />
           ) : query.data?.length === 0 ? (
-            <TestsEmptyState />
+            'No tests yet'
           ) : debouncedSearch.trim() && query.data?.length ? (
             <ResourceNoResults
               search={debouncedSearch}

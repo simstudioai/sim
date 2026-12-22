@@ -50,7 +50,6 @@ import {
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
-import { DocumentsEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type {
   BreadcrumbItem,
   ResourceAction,
@@ -491,7 +490,7 @@ export function KnowledgeBase({
     prevHadSyncingRef.current = hasSyncingConnectors
   }, [hasSyncingConnectors, refreshKnowledgeBase, refreshDocuments])
 
-  const knowledgeBaseName = knowledgeBase?.name || passedKnowledgeBaseName || 'Knowledge Base'
+  const knowledgeBaseName = knowledgeBase?.name || passedKnowledgeBaseName || 'Knowledge base'
   /**
    * Breadcrumb leaf label. Falls back to the canonical '…' placeholder while
    * the name loads (mirroring loading.tsx) instead of duplicating the root
@@ -1267,14 +1266,7 @@ export function KnowledgeBase({
         <Resource.Table
           columns={DOCUMENT_COLUMNS}
           rows={documentRows}
-          emptyState={
-            showEmptyState ? (
-              <DocumentsEmptyState
-                onAddDocuments={canUploadDocuments ? handleAddDocuments : undefined}
-                addDisabled={userPermissions.canEdit !== true}
-              />
-            ) : undefined
-          }
+          emptyState={showEmptyState ? 'No documents yet' : undefined}
           selectable={selectableConfig}
           onRowClick={handleDocumentClick}
           onRowContextMenu={handleDocumentContextMenu}

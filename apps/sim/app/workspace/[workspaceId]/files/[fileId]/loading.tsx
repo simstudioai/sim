@@ -29,5 +29,11 @@ const BREADCRUMBS: BreadcrumbItem[] = [
  * and then changing reads as a glitch.
  */
 export default function FilesFileLoading() {
-  return <ResourceChromeFallback icon={FileIcon} breadcrumbs={BREADCRUMBS} />
+  return (
+    <ResourceChromeFallback
+      icon={FileIcon}
+      breadcrumbs={BREADCRUMBS}
+      loadingLabel='Loading file…'
+    />
+  )
 }

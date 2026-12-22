@@ -29,6 +29,7 @@ import { ChevronLeft, ChevronRight, MoreHorizontal, Pin } from '@sim/emcn/icons'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
+import { ResourceEmptyLine } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type { BreadcrumbDropConfig } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { ResourceHeader } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
@@ -255,14 +256,10 @@ interface ResourceTableProps {
    */
   overlay?: ReactNode
   /**
-   * Sanctioned empty slot. Rendered below the column headers when `rows` is
-   * empty, filling the otherwise blank scroll area. It never replaces the table
-   * region or the headers — the chrome guarantee holds — so a consumer can show
-   * a zero-data graphic without the list losing its structure.
-   *
-   * The table gives the slot a flex column that fills the remaining scroll area, so
-   * the node decides how to sit in it rather than depending on the scroll container's
-   * own layout.
+   * Sanctioned empty slot: one muted line where the first row would be, on the first
+   * column's text edge, rendered below the column headers when `rows` is empty. It never
+   * replaces the table region or the headers — the chrome guarantee holds. Pass the copy
+   * ("No tables yet"), a `ResourceNoResults`, or a `ResourceLoadError`.
    */
   emptyState?: ReactNode
 }
@@ -398,10 +395,7 @@ const ResourceTable = memo(function ResourceTable({
     <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden'>
       <div
         ref={scrollRef}
-        className={cn(
-          '@container/resource-table min-h-0 flex-1 overflow-auto overscroll-none',
-          showEmptyState && 'flex flex-col'
-        )}
+        className='@container/resource-table min-h-0 flex-1 overflow-auto overscroll-none'
         onDragOver={bodyDrop?.onDragOver}
         onDragLeave={bodyDrop?.onDragLeave}
         onDrop={bodyDrop?.onDrop}
@@ -493,7 +487,11 @@ const ResourceTable = memo(function ResourceTable({
                 ))}
           </div>
         </div>
-        {showEmptyState ? <div className='flex min-h-0 flex-1 flex-col'>{emptyState}</div> : null}
+        {showEmptyState ? (
+          <div style={hasCheckbox ? { marginLeft: CHECKBOX_COLUMN_WIDTH } : undefined}>
+            <ResourceEmptyLine>{emptyState}</ResourceEmptyLine>
+          </div>
+        ) : null}
         {hasMore && (
           <div ref={loadMoreRef} className='flex items-center justify-center py-3'>
             {isLoadingMore && <Spinner />}

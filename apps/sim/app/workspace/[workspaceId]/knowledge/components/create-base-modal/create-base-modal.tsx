@@ -360,7 +360,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
       open={open}
       onOpenChange={onOpenChange}
       dismissDisabled={isSubmitting}
-      srTitle='Create Knowledge Base'
+      srTitle='Create knowledge base'
       size='lg'
     >
       <ChipModalHeader onClose={() => onOpenChange(false)}>Create Knowledge Base</ChipModalHeader>

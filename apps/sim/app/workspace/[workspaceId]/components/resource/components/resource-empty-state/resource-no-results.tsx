@@ -1,5 +1,4 @@
 import { Chip } from '@sim/emcn'
-import { EmptyState } from '@/components/empty-state/empty-state'
 
 interface ResourceNoResultsProps {
   /**
@@ -12,46 +11,39 @@ interface ResourceNoResultsProps {
   filterCount: number
   /** Clears the query and every filter, restoring the open folder's contents. */
   onClear: () => void
-  /** Where a search looked, for a list that isn't foldered within a workspace. */
-  searchScope?: string
-  /** The scope of active filters when the search is empty. */
-  filterScope?: string
+  /** The line for a search that matched nothing, naming where it looked. */
+  searchMessage?: string
+  /** The line for filters that matched nothing, naming what they narrow. */
+  filterMessage?: string
 }
 
 /**
- * What a foldered list shows when a search or filter matched nothing.
+ * What a list shows when a search or filter matched nothing: one muted line naming the scope,
+ * with a clear chip. Distinct from the list's empty line, which would be a lie here — see
+ * {@link resourceListState}.
  *
- * Distinct from the resource's zero-data graphic, which invites you to create your first
- * item and would be a lie here — see {@link resourceListState}. Without this the table
- * renders an unexplained blank, which reads as a broken page rather than an empty result.
- *
- * Both descriptions state a scope the user cannot otherwise see, which is what earns them a
- * line at all: a search spans every folder, so a bare "no results" while standing inside one
- * invites exactly the wrong conclusion — that they should go looking elsewhere themselves —
- * while filters narrow only the open folder. The search branch wins when both are set,
- * because the wider scope is the more surprising of the two.
+ * The line states a scope the user cannot otherwise see: a search spans every folder, while
+ * filters narrow only the open folder. The search branch wins when both are set, because the
+ * wider scope is the more surprising of the two.
  */
 export function ResourceNoResults({
   search,
   filterCount,
   onClear,
-  searchScope = 'Searched every folder in this workspace.',
-  filterScope = 'Filters apply to this folder only.',
+  searchMessage = 'No results in any folder',
+  filterMessage = 'No results in this folder',
 }: ResourceNoResultsProps) {
   const trimmed = search.trim()
   return (
-    <EmptyState
-      title='No results found'
-      description={trimmed ? searchScope : filterScope}
-      action={
-        <Chip variant='border' onClick={onClear}>
-          {trimmed && filterCount > 0
-            ? 'Clear search and filters'
-            : trimmed
-              ? 'Clear search'
-              : 'Clear filters'}
-        </Chip>
-      }
-    />
+    <span className='flex flex-wrap items-center gap-2'>
+      {trimmed ? searchMessage : filterMessage}
+      <Chip onClick={onClear}>
+        {trimmed && filterCount > 0
+          ? 'Clear search and filters'
+          : trimmed
+            ? 'Clear search'
+            : 'Clear filters'}
+      </Chip>
+    </span>
   )
 }

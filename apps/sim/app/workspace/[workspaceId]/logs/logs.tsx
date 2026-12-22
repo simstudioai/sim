@@ -47,7 +47,6 @@ import {
   type WorkflowData,
 } from '@/lib/logs/search-suggestions'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { LogsEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type { ResourceAction } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   FilterTag,
@@ -1226,7 +1225,7 @@ export default function Logs() {
             virtualized
             columns={canViewCost ? LOG_COLUMNS : LOG_COLUMNS_WITHOUT_COST}
             rows={rows}
-            emptyState={showEmptyState ? <LogsEmptyState /> : undefined}
+            emptyState={showEmptyState ? 'No logs yet' : undefined}
             selectedRowId={selectedLogId}
             onRowClick={handleLogClick}
             onRowHover={handleLogHover}

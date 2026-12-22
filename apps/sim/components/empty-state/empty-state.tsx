@@ -3,25 +3,20 @@ import type { ReactNode } from 'react'
 export interface EmptyStateProps {
   title: string
   description?: string
-  graphic?: ReactNode
   action?: ReactNode
 }
 
 /**
- * Shared platform empty-state frame with a visual, concise guidance, and an optional action:
- * the platform's left-aligned state, a title line in text ink and a muted line under it.
- *
- * The frame owns the action row's layout so every empty state's chips sit identically —
- * callers pass the chips themselves, not a wrapper.
+ * A view-level notice (a gate, a missing item, a failed or empty view): a title line in text ink,
+ * an optional muted line under it, and optional chips, on the content edge where the view's first
+ * line would be. No illustration and no centred box. A list that is merely empty uses its own
+ * muted `empty` line instead.
  */
-export function EmptyState({ title, description, graphic, action }: EmptyStateProps) {
+export function EmptyState({ title, description, action }: EmptyStateProps) {
   return (
-    <div className='flex min-h-0 flex-1 flex-col items-start justify-center px-6 py-8 text-left'>
-      {graphic ? <div className='mb-6 flex items-center'>{graphic}</div> : null}
-      <p className='text-sm text-[var(--text-primary)]'>{title}</p>
-      {description ? (
-        <p className='mt-0.5 max-w-[240px] text-sm text-[var(--text-muted)]'>{description}</p>
-      ) : null}
+    <div className='flex flex-col items-start px-3 py-2.5 text-left text-sm md:px-6'>
+      <p className='text-[var(--text-primary)]'>{title}</p>
+      {description ? <p className='mt-0.5 text-[var(--text-muted)]'>{description}</p> : null}
       {action ? <div className='mt-3 flex items-center gap-2'>{action}</div> : null}
     </div>
   )

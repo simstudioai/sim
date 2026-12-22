@@ -5,14 +5,12 @@ import { Chip } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
 import { RequestAccessAction } from '@/components/access-requests/request-access-action'
 import { EmptyState } from '@/components/empty-state/empty-state'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { isApiClientError } from '@/lib/api/client/errors'
 import {
   type BooleanPermissionGroupConfigKey,
   pageAccessConfig,
 } from '@/lib/permission-groups/features'
-import { FilesEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/files-empty-state'
-import { KnowledgeEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/knowledge-empty-state'
-import { TablesEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/tables-empty-state'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import { workspaceFeatureDiscoveryQuery } from '@/hooks/queries/utils/access-request-keys'
@@ -77,23 +75,9 @@ export function PermissionAccessBoundary({
     ) : (
       action || navigationAction
     )
-  const ResourceEmptyState =
-    configKey === 'hideTablesTab'
-      ? TablesEmptyState
-      : configKey === 'hideKnowledgeBaseTab'
-        ? KnowledgeEmptyState
-        : configKey === 'hideFilesTab'
-          ? FilesEmptyState
-          : EmptyState
 
   if (policy.isPending) {
-    return (
-      <EmptyState
-        title='Checking access'
-        description='Loading your permissions…'
-        action={navigationAction}
-      />
-    )
+    return <LoadingStatus>Checking access…</LoadingStatus>
   }
   const transientPolicyError =
     !isApiClientError(policy.error) || (policy.error.status >= 500 && policy.error.status < 600)
@@ -118,13 +102,7 @@ export function PermissionAccessBoundary({
     )
   }
   if (discovery.isPending) {
-    return (
-      <EmptyState
-        title='Checking access'
-        description='Loading your permissions…'
-        action={navigationAction}
-      />
-    )
+    return <LoadingStatus>Checking access…</LoadingStatus>
   }
   if (discovery.isError) {
     return (
@@ -153,7 +131,7 @@ export function PermissionAccessBoundary({
     )
   }
   return (
-    <ResourceEmptyState
+    <EmptyState
       title='Access required'
       description={
         discovery.data.enabled && entry?.state === 'requestable'

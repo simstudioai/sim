@@ -5,13 +5,13 @@ import { useQueryStates } from 'nuqs'
 import { DashboardControls } from '@/components/dashboards/dashboard-controls'
 import { DashboardInteractionContext } from '@/components/dashboards/dashboard-interactions'
 import { DashboardLayout } from '@/components/dashboards/dashboard-layout'
-import { DashboardLoading } from '@/components/dashboards/dashboard-loading'
 import {
   dashboardParsers,
   dashboardUrlKeys,
   dashboardUrlOptions,
 } from '@/components/dashboards/search-params'
 import { useDashboardTime } from '@/components/dashboards/use-dashboard-time'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { type DashboardSpec, dashboardTableIds, parseDashboardSpec } from '@/lib/dashboards/spec'
 
 interface DashboardPreviewProps {
@@ -92,7 +92,7 @@ export function DashboardPreview({
   readOnly,
 }: DashboardPreviewProps) {
   const parsed = useMemo(() => parseDashboardSpec(content), [content])
-  const loading = <DashboardLoading />
+  const loading = <LoadingStatus>Loading dashboard…</LoadingStatus>
   if (!parsed.spec)
     return isStreaming ? (
       loading

@@ -30,6 +30,7 @@ vi.mock('@/lib/oauth/utils', () => oauthUtilsMock)
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@sim/emcn', () => ({
   cn: (...values: string[]) => values.join(' '),
+  Spinner: () => null,
   Chip: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
     <button type='button' onClick={onClick}>
       {children}

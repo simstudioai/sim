@@ -10,5 +10,11 @@ const BREADCRUMBS: BreadcrumbItem[] = [
 ]
 
 export default function TestLoading() {
-  return <ResourceChromeFallback icon={ShieldCheck} breadcrumbs={BREADCRUMBS} />
+  return (
+    <ResourceChromeFallback
+      icon={ShieldCheck}
+      breadcrumbs={BREADCRUMBS}
+      loadingLabel='Loading test…'
+    />
+  )
 }

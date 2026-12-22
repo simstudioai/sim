@@ -14,5 +14,13 @@ export default function TableLoading() {
   // The table editor's header has no static actions at load (import/run controls
   // are data-gated) and its options bar is sort + filter with no search. The grid
   // body fills in once the editor mounts, so no table chrome is rendered here.
-  return <ResourceChromeFallback icon={TableIcon} breadcrumbs={BREADCRUMBS} hasSort hasFilter />
+  return (
+    <ResourceChromeFallback
+      icon={TableIcon}
+      breadcrumbs={BREADCRUMBS}
+      hasSort
+      hasFilter
+      loadingLabel='Loading table…'
+    />
+  )
 }
