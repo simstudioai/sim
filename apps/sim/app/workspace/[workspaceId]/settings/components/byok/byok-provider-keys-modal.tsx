@@ -54,8 +54,8 @@ export function BYOKProviderKeysModal({
       <ChipModalBody>
         <div className='flex flex-col gap-2 px-2'>
           {keys.map((key) => (
-            <div key={key.id} className='flex items-center justify-between gap-2.5'>
-              <div className='flex min-w-0 flex-col justify-center gap-[1px]'>
+            <div key={key.id} className='flex items-center justify-between gap-2'>
+              <div className='flex min-w-0 flex-col justify-center gap-0.5'>
                 <OverflowText
                   label={key.name ?? 'Unnamed key'}
                   className='text-sm text-[var(--text-body)]'

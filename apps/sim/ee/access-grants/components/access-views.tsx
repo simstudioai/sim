@@ -417,7 +417,7 @@ export function ItemHolders({
                           />
                         ))}
                         {grant.members.length > LISTED_PEOPLE && (
-                          <span className='px-2 text-small text-[var(--text-muted)]'>
+                          <span className='px-2 text-caption text-[var(--text-muted)]'>
                             More people are on this grant.
                           </span>
                         )}
@@ -427,7 +427,7 @@ export function ItemHolders({
                 </div>
               )}
               {data.personalGrantsTruncated && (
-                <p className='text-small text-[var(--text-muted)]'>
+                <p className='text-caption text-[var(--text-muted)]'>
                   More personal grants hold this than are shown.
                 </p>
               )}

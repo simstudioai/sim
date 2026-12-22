@@ -74,7 +74,7 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
           >
             All workspaces
           </Chip>
-          <span className='text-small text-[var(--text-body)]'>
+          <span className='text-sm text-[var(--text-body)]'>
             {summary.data?.workspace?.name ?? 'Workspace activity'}
           </span>
         </div>

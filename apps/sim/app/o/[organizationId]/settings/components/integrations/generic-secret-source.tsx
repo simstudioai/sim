@@ -152,7 +152,7 @@ export function GenericSecretSourceRow({
             ) : source.mode === 'member' ? (
               <ChipLink href={routes.memberSecrets}>Manage secrets</ChipLink>
             ) : (
-              <span className='text-small text-[var(--text-muted)]'>Organization managed</span>
+              <span className='text-caption text-[var(--text-muted)]'>Organization managed</span>
             )}
           </div>
         }

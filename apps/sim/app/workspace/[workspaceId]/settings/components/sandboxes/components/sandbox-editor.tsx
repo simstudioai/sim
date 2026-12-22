@@ -53,7 +53,7 @@ export function SandboxEditor({
   }, [systemPackageIssues])
 
   return (
-    <div className='flex flex-col gap-7'>
+    <div className='flex flex-col gap-8'>
       <SettingsSection label='Details'>
         <div className='flex flex-col gap-4'>
           <SettingsField label='Name'>
@@ -237,7 +237,7 @@ export function SandboxStatus({
                 {showLog ? 'Hide log' : 'Show log'}
               </Chip>
               {showLog && (
-                <pre className='max-h-64 overflow-auto rounded-[8px] bg-[var(--surface-3)] p-3 text-caption whitespace-pre-wrap text-[var(--text-muted)]'>
+                <pre className='max-h-64 overflow-auto rounded-lg bg-[var(--surface-3)] p-3 text-caption whitespace-pre-wrap text-[var(--text-muted)]'>
                   {sandbox.errorDetail}
                 </pre>
               )}

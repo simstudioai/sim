@@ -153,13 +153,13 @@ export function ForkSyncDetailView({
               .map((name, index) => (
                 <div
                   key={`${name}:${index}`}
-                  className='min-w-0 truncate text-small text-[var(--text-muted)]'
+                  className='min-w-0 truncate text-caption text-[var(--text-muted)]'
                 >
                   {name}
                 </div>
               ))}
             {controller.archivedWorkflowNames.length > ARCHIVED_PREVIEW_LIMIT ? (
-              <div className='text-small text-[var(--text-muted)]'>
+              <div className='text-caption text-[var(--text-muted)]'>
                 and {controller.archivedWorkflowNames.length - ARCHIVED_PREVIEW_LIMIT} more
               </div>
             ) : null}
@@ -180,7 +180,7 @@ export function ForkSyncDetailView({
               // as identical lines, and this confirm is the last point before they stop serving.
               <div
                 key={`${change.workflowName}:${change.path}`}
-                className='min-w-0 text-small text-[var(--text-muted)]'
+                className='min-w-0 text-caption text-[var(--text-muted)]'
               >
                 {change.workflowName}
                 <span className='block truncate font-mono text-caption'>
@@ -189,7 +189,7 @@ export function ForkSyncDetailView({
               </div>
             ))}
             {controller.triggerUrlChanges.length > ARCHIVED_PREVIEW_LIMIT ? (
-              <div className='text-small text-[var(--text-muted)]'>
+              <div className='text-caption text-[var(--text-muted)]'>
                 and {controller.triggerUrlChanges.length - ARCHIVED_PREVIEW_LIMIT} more
               </div>
             ) : null}

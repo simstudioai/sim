@@ -24,7 +24,7 @@ export function Notice({ tone, icon: Icon, children, action }: NoticeProps) {
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       className={cn(
-        'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-3 py-2.5 text-small',
+        'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-3 py-2.5 text-sm',
         TONES[tone]
       )}
     >

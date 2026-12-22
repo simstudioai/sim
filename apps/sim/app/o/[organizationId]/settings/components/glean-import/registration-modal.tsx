@@ -105,7 +105,7 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
           aria-expanded={usesOwnClient}
           disabled={pending}
           onClick={toggleOwnClient}
-          className='gap-1 self-start py-0 text-small'
+          className='gap-1 self-start py-0 text-sm'
         >
           {usesOwnClient ? (
             <ChevronDown className='size-[14px]' />

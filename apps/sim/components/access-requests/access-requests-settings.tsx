@@ -77,7 +77,7 @@ export function AccessRequestsSettings({
   const requestsPaused =
     catalog.isSuccess && !catalog.data.enabled && Boolean(catalog.data.organizationId)
   return (
-    <div className='flex flex-col gap-7'>
+    <div className='flex flex-col gap-8'>
       {(showCatalog || reviewOrganizationId) && (
         <ChipSwitch
           aria-label='Access request views'

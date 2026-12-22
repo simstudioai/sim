@@ -515,7 +515,6 @@ export function MCP() {
                 <SettingsField label='Authentication'>
                   <div>
                     <Chip
-                      variant='primary'
                       onClick={async () => {
                         await startOauthForServer(server.id)
                       }}
@@ -595,9 +594,7 @@ export function MCP() {
 
                     {isExpanded && hasParams && (
                       <div className='border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2'>
-                        <p className='mb-1.5 text-caption tracking-wide text-[var(--text-muted)] uppercase'>
-                          Parameters
-                        </p>
+                        <p className='mb-1.5 text-caption text-[var(--text-muted)]'>Parameters</p>
                         <div className='flex flex-col gap-1.5'>
                           {Object.entries(tool.inputSchema!.properties!).map(
                             ([paramName, param]) => {
@@ -617,7 +614,7 @@ export function MCP() {
                                   className='rounded-sm border border-[var(--border-1)] bg-[var(--surface-3)] px-2 py-1.5'
                                 >
                                   <div className='flex items-center gap-1.5'>
-                                    <span className='text-small text-[var(--text-primary)]'>
+                                    <span className='text-sm text-[var(--text-primary)]'>
                                       {paramName}
                                     </span>
                                     <Badge variant='outline' size='sm'>

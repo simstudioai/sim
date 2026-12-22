@@ -501,7 +501,7 @@ function ServerDetailView({
 
                 <div>
                   <div className='mb-[6.5px] flex items-center justify-between'>
-                    <span className='block pl-0.5 text-small text-[var(--text-muted)]'>
+                    <span className='block pl-0.5 text-caption text-[var(--text-muted)]'>
                       MCP Client
                     </span>
                   </div>
@@ -519,14 +519,13 @@ function ServerDetailView({
                 </div>
 
                 {activeConfigTab === 'sim' ? (
-                  <div className='rounded-lg border border-[var(--border-1)] p-4'>
-                    <div className='flex flex-col gap-3'>
-                      <p className='text-small text-[var(--text-secondary)]'>
+                  <div className='rounded-2xl bg-[var(--surface-5)] px-4 py-2.5'>
+                    <div className='flex flex-col gap-2'>
+                      <p className='text-caption text-[var(--text-secondary)]'>
                         Add this MCP server to your workspace so you can use its tools in other
                         workflows via the MCP block.
                       </p>
                       <Button
-                        variant='primary'
                         className='self-start'
                         disabled={addToWorkspaceMutation.isPending || addedToWorkspace}
                         onClick={async () => {
@@ -559,12 +558,12 @@ function ServerDetailView({
                           'Adding...'
                         ) : addedToWorkspace ? (
                           <>
-                            <Check className='mr-1.5 size-[14px]' />
+                            <Check className='mr-2 size-4' />
                             Added to Workspace
                           </>
                         ) : (
                           <>
-                            <Server className='mr-1.5 size-[14px]' />
+                            <Server className='mr-2 size-4' />
                             Add to Workspace
                           </>
                         )}
@@ -719,7 +718,7 @@ function ServerDetailView({
                       >
                         <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'>
                           <div className='flex min-w-0 flex-1 items-center gap-2'>
-                            <span className='block truncate text-base text-[var(--text-tertiary)]'>
+                            <span className='block truncate text-sm text-[var(--text-tertiary)]'>
                               {name}
                             </span>
                             <Badge variant='type' size='sm'>

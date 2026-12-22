@@ -778,7 +778,7 @@ export function McpServerFormModal({
               type='button'
               variant='ghost'
               onClick={() => setShowAdvanced((v) => !v)}
-              className='gap-1 self-start py-0 text-small'
+              className='gap-1 self-start py-0 text-sm'
             >
               {showAdvanced ? (
                 <ChevronDown className='size-[14px]' />

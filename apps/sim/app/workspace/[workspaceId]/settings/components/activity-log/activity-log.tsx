@@ -57,18 +57,18 @@ function ActivityLogRow({
 
   const cells = (
     <>
-      <span className='w-[160px] shrink-0 text-small text-[var(--text-secondary)]'>
+      <span className='w-[160px] shrink-0 text-caption text-[var(--text-secondary)]'>
         {entry.timestamp}
       </span>
       <span className={cn(EVENT_COLUMN_WIDTH_CLASS[eventColumn], 'shrink-0')}>{entry.event}</span>
-      <span className='min-w-0 flex-1 text-small text-[var(--text-primary)]'>
+      <span className='min-w-0 flex-1 text-sm text-[var(--text-primary)]'>
         {typeof entry.description === 'string' ? (
           <FloatingOverflowText label={entry.description} className='block' />
         ) : (
           entry.description
         )}
       </span>
-      <span className='flex w-[160px] shrink-0 items-center justify-end gap-1.5 text-small text-[var(--text-secondary)]'>
+      <span className='flex w-[160px] shrink-0 items-center justify-end gap-1.5 text-caption text-[var(--text-secondary)]'>
         {typeof entry.actor === 'string' ? (
           <FloatingOverflowText label={entry.actor} className='block' />
         ) : (
@@ -127,7 +127,7 @@ function ActivityLogRow({
       </div>
       {expandable && expanded && (
         <div className='px-3 pb-2'>
-          <div className='flex flex-col gap-1.5 rounded-lg border border-[var(--border-1)] bg-[var(--surface-3)] p-3 text-small'>
+          <div className='flex flex-col gap-1.5 rounded-lg border border-[var(--border-1)] bg-[var(--surface-3)] p-3 text-sm'>
             {entry.details}
           </div>
         </div>

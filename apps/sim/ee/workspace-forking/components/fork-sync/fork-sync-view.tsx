@@ -391,7 +391,7 @@ function DependentWorkflowCard({
 
           return (
             <div key={block.targetBlockId} className='flex flex-col gap-2'>
-              <Label className='text-small'>{block.blockName}</Label>
+              <Label className='text-sm'>{block.blockName}</Label>
               {topLevel.map((field) => (
                 <div key={dependentKey(field)} className='flex flex-col gap-1'>
                   <Label className='text-caption text-[var(--text-muted)]'>
@@ -413,7 +413,7 @@ function DependentWorkflowCard({
               ))}
               {toolGroups.map(([scope, tool]) => (
                 <div key={scope} className='flex flex-col gap-1.5 pl-2'>
-                  <span className='text-small text-[var(--text-muted)]'>{tool.name}</span>
+                  <span className='text-caption text-[var(--text-muted)]'>{tool.name}</span>
                   {tool.fields.map((field) => (
                     <div key={dependentKey(field)} className='flex flex-col gap-1'>
                       <Label className='text-caption text-[var(--text-muted)]'>
@@ -542,14 +542,14 @@ function MappingEntry({ controller, group, entry }: MappingEntryProps) {
           </div>
         </div>
         {entry.sourceDeleted ? (
-          <p className='text-small text-[var(--text-muted)]'>
+          <p className='text-caption text-[var(--text-muted)]'>
             Deleted in the source. Map it to an existing{' '}
             {FORK_RESOURCE_KIND_LABEL[entry.kind] ?? 'resource'} in {controller.targetWorkspaceName}
             , or fix the reference in the source and redeploy.
           </p>
         ) : null}
         {entry.candidatesTruncated ? (
-          <p className='text-small text-[var(--text-muted)]'>
+          <p className='text-caption text-[var(--text-muted)]'>
             Too many targets to list. Search covers only the ones shown.
           </p>
         ) : null}
@@ -797,11 +797,11 @@ function TriggerMappingRow({ controller, mapping }: TriggerMappingRowProps) {
               placeholder='Generate new URL'
             />
           ) : (
-            <p className='text-right text-small text-[var(--text-muted)]'>Unchanged</p>
+            <p className='text-right text-caption text-[var(--text-muted)]'>Unchanged</p>
           )}
         </div>
       </div>
-      <p className='min-w-0 truncate text-small text-[var(--text-muted)]'>
+      <p className='min-w-0 truncate text-caption text-[var(--text-muted)]'>
         {resultingPath ? (
           <span className='font-mono text-caption'>{buildWebhookTriggerUrl(resultingPath)}</span>
         ) : (
@@ -848,7 +848,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
   ]
 
   return (
-    <div className='flex flex-col gap-7'>
+    <div className='flex flex-col gap-8'>
       {controller.comparisonSelection ? (
         <Suspense fallback={null}>
           <ForkComparisonModal
@@ -880,10 +880,10 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
       {/* Surface a failed/pending fetch so the page never renders blank below the direction. */}
       {detailsError ? (
         <SettingsSection label='Sync details'>
-          <div className='text-small text-[var(--text-muted)]'>{detailsError}</div>
+          <div className='text-caption text-[var(--text-muted)]'>{detailsError}</div>
         </SettingsSection>
       ) : !controller.hasDiff ? (
-        <div className='text-small text-[var(--text-muted)]'>Loading sync details...</div>
+        <div className='text-caption text-[var(--text-muted)]'>Loading sync details...</div>
       ) : null}
 
       {/* Always shown once the diff loads so the user sees the section even with nothing
@@ -949,7 +949,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
                           {name}
                         </span>
                       </Tooltip.Trigger>
-                      <Tooltip.Content side='top' className='text-small'>
+                      <Tooltip.Content side='top' className='text-sm'>
                         {tooltip}
                       </Tooltip.Content>
                     </Tooltip.Root>
@@ -958,7 +958,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
               </div>
             </Tooltip.Provider>
           ) : (
-            <div className='text-small text-[var(--text-muted)]'>
+            <div className='text-caption text-[var(--text-muted)]'>
               {controller.direction === 'push'
                 ? `No deployed workflows. Deploy workflows to push changes to ${controller.otherWorkspaceName}.`
                 : `No deployed workflows in ${controller.otherWorkspaceName} to pull.`}
@@ -970,20 +970,20 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
       {headsUp ? (
         <SettingsSection label='Heads up'>
           {controller.mcpReauthCount > 0 ? (
-            <div className='text-small text-[var(--text-muted)]'>
+            <div className='text-caption text-[var(--text-muted)]'>
               {controller.mcpReauthCount} MCP server(s) use OAuth and must be re-authorized in the
               target workspace.
             </div>
           ) : null}
           {controller.inlineSecretCount > 0 ? (
-            <div className='mt-1 text-small text-[var(--text-muted)]'>
+            <div className='mt-1 text-caption text-[var(--text-muted)]'>
               {controller.inlineSecretCount} inline secret(s) must be set in the target workspace.
             </div>
           ) : null}
           {controller.triggerUrlChanges.map((change) => (
             <div
               key={`${change.workflowName}:${change.path}`}
-              className='mt-1 min-w-0 text-small text-[var(--text-muted)]'
+              className='mt-1 min-w-0 text-caption text-[var(--text-muted)]'
             >
               <span className='text-[var(--text-body)]'>
                 A webhook URL in {change.workflowName}
@@ -1070,7 +1070,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
               return (
                 <div
                   key={`${ref.targetWorkflowId}:${ref.blockId}:${ref.kind}:${ref.sourceId}:${ref.fieldLabel}:${index}`}
-                  className='flex min-w-0 items-start justify-between gap-3 text-small text-[var(--text-secondary)]'
+                  className='flex min-w-0 items-start justify-between gap-3 text-caption text-[var(--text-secondary)]'
                 >
                   <span className='min-w-0'>
                     <span className='text-[var(--text-body)]'>{ref.blockLabel}</span>
@@ -1126,7 +1126,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
               return (
                 <div
                   key={`${ref.targetWorkflowId}:${ref.blockId}:${ref.kind}:${ref.sourceId}:${ref.fieldLabel}:${index}`}
-                  className='flex min-w-0 items-start justify-between gap-3 text-small text-[var(--text-secondary)]'
+                  className='flex min-w-0 items-start justify-between gap-3 text-caption text-[var(--text-secondary)]'
                 >
                   <span className='min-w-0'>
                     <span className='text-[var(--text-body)]'>{ref.blockLabel}</span> will lose{' '}

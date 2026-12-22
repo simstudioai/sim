@@ -126,7 +126,7 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
 
   const addWorkspaceChip = (
     <Chip
-      leftAdornment={<Plus className='size-[14px]' />}
+      leftAdornment={<Plus className='size-4' />}
       disabled={update.isPending || atGrantLimit}
       className={atGrantLimit ? 'pointer-events-none' : undefined}
       onClick={() => {

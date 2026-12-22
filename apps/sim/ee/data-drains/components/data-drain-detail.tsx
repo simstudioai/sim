@@ -62,7 +62,7 @@ interface DetailRowProps {
 function DetailRow({ label, children }: DetailRowProps) {
   return (
     <div className='flex items-center justify-between gap-3'>
-      <span className='shrink-0 text-small text-[var(--text-muted)]'>{label}</span>
+      <span className='shrink-0 text-caption text-[var(--text-muted)]'>{label}</span>
       <span className='min-w-0 text-right text-sm break-words text-[var(--text-body)]'>
         {children}
       </span>
@@ -164,7 +164,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
         title={drain.name}
         actions={actions}
       >
-        <div className='flex flex-col gap-7'>
+        <div className='flex flex-col gap-8'>
           <CredentialDetailHeading
             leading={<ResourceTile icon={Database} />}
             title={drain.name}

@@ -83,10 +83,7 @@ export function OrganizationSearchSlack() {
                   title='Slack'
                   description='Connect your workspace to ask questions in Slack.'
                   trailing={
-                    <Chip
-                      variant='primary'
-                      onClick={() => setWizard(canInstallSharedApp ? { mode: 'shared' } : {})}
-                    >
+                    <Chip onClick={() => setWizard(canInstallSharedApp ? { mode: 'shared' } : {})}>
                       {installations.data.sharedAppAvailable ? 'Install Sim Search' : 'Set up'}
                     </Chip>
                   }

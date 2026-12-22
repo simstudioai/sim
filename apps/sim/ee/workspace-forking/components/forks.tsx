@@ -309,7 +309,7 @@ export function Forks() {
               </p>
             </div>
           ) : lineage.isLoading ? null : (
-            <div className='flex flex-col gap-7'>
+            <div className='flex flex-col gap-8'>
               {parentVisible && parent !== null && (
                 <SettingsSection label='Parent'>
                   <ForkListRow
