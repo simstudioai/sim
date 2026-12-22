@@ -3,8 +3,6 @@ import { requestJson } from '@/lib/api/client/request'
 import {
   clearSearchHistoryContract,
   listSearchHistoryContract,
-  type RecordSearchHistoryBody,
-  recordSearchHistoryContract,
 } from '@/lib/api/contracts/knowledge/search-history'
 import {
   SEARCH_HISTORY_STALE_TIME,
@@ -18,16 +16,6 @@ export function useSearchHistory(organizationId: string | undefined, userId: str
       requestJson(listSearchHistoryContract, { params: { id: organizationId! }, signal }),
     enabled: Boolean(organizationId && userId),
     staleTime: SEARCH_HISTORY_STALE_TIME,
-  })
-}
-
-export function useRecordSearchHistory(organizationId: string, userId: string | undefined) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (body: RecordSearchHistoryBody) =>
-      requestJson(recordSearchHistoryContract, { params: { id: organizationId }, body }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: searchHistoryKeys.list(organizationId, userId) }),
   })
 }
 

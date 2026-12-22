@@ -95,7 +95,7 @@ vi.mock('@/lib/internal/mcp/discover-tools', () => ({
   discoverMcpToolsForOperation: mockDiscoverMcpToolsForOperation,
 }))
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 vi.mock(
   '@/lib/uploads/contexts/workspace/file-secret-provenance',

@@ -9,6 +9,7 @@ import {
 } from '@/components/settings/navigation'
 import { prefetchStandaloneGeneral } from '@/components/settings/prefetch-standalone-general'
 import { SettingsSectionProvider } from '@/components/settings/settings-panel'
+import { getLegacyAccessRequestsQuery } from '@/lib/access-requests/navigation'
 import { getSession } from '@/lib/auth'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { isPlatformAdmin } from '@/lib/permissions/super-user'
@@ -17,7 +18,6 @@ import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
 import { OrganizationSettings } from '@/app/o/[organizationId]/settings/[section]/settings'
 import { resolveOrganizationSurfaceSection } from '@/app/o/[organizationId]/settings/navigation'
-import { getLegacyAccessRequestsQuery } from '@/ee/access-requests/lib/navigation'
 
 interface OrganizationSettingsSectionPageProps {
   params: Promise<{ organizationId: string; section: string }>

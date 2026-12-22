@@ -5,7 +5,6 @@ import type { PermissionType } from '@sim/platform-authz/workspace'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
-import type { Workspace } from '@/lib/api/contracts/workspaces'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { requireForkProject } from '@/lib/projects/membership'
@@ -17,6 +16,8 @@ import {
   collectReferencedDocumentIds,
   collectReferencedFileFolderPaths,
 } from '@/lib/workflows/references/scan'
+import { ForkError } from '@/lib/workspace-forking/authz'
+import type { CreateForkResult } from '@/lib/workspace-forking/results'
 import { WORKSPACE_OPERATION_OBSERVE_EVENT } from '@/lib/workspaces/operations/outbox-events'
 import {
   findWorkspaceOperationReceipt,
@@ -62,7 +63,6 @@ import {
 } from '@/ee/workspace-forking/lib/copy/storage-quota'
 import { buildForkWorkflowIdMap } from '@/ee/workspace-forking/lib/copy/workflow-id-map'
 import { copyForkWorkflowMcpAttachments } from '@/ee/workspace-forking/lib/copy/workflow-mcp-attachments'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
 import {
   acquireForkLineageLock,
   setForkLockTimeout,
@@ -116,14 +116,6 @@ export interface CreateForkParams {
   name?: string
   selection?: ForkResourceSelection
   requestId?: string
-}
-
-export interface CreateForkResult {
-  operation?: WorkspaceOperationReport
-  replayed?: boolean
-  /** Full child workspace row so callers can merge it into the workspace-list cache. */
-  workspace: Workspace
-  workflowsCopied: number
 }
 
 // Credentials are intentionally absent: a fork never copies them, so their references

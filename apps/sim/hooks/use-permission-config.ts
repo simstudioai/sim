@@ -17,7 +17,7 @@ import {
 import { createModelAccessGate } from '@/lib/permission-groups/model-access'
 import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
-import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
+import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import {
   type IntegrationAccessPolicyState,
   useIntegrationAccessPolicy,

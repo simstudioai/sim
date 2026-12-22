@@ -116,7 +116,7 @@ Paths below are relative to `apps/sim`.
 
 | Concern | Canonical location | What to add |
 | --- | --- | --- |
-| Name, logo and member setup | `ee/sim-search/live/source-catalog.ts` | Reuse browser-safe connector or managed MCP branding. Live registration does not opt an unrelated KB connector into indexed Search. |
+| Name, logo and member setup | `lib/knowledge/live/source-catalog.ts` | Reuse browser-safe connector or managed MCP branding. Live registration does not opt an unrelated KB connector into indexed Search. |
 | Supported provider ID, default origin, credential aliases, account modes | `lib/knowledge/search/live-provider-catalog.ts` | One `LIVE_SEARCH_PROVIDER_CATALOG` entry. The MCP/tool enum, credential matching, and mode availability derive from it. |
 | Search endpoint and response conversion | `lib/knowledge/live/<provider>.ts` | Implement the provider's documented query, bounded pagination, source dates, snippets, URLs, and status behavior through `NativeClient`. |
 | Document-read endpoint | The same provider module | Read the exact returned reference and return `NativeDocument`. Support every kind the search adapter can emit. |

@@ -10,8 +10,8 @@ import {
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { overlayVisibility } from '@/blocks/visibility/context'
-import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { useIntegrationAvailability } from '@/hooks/queries/integration-availability'
+import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 
 /**
  * An organization-level surface spanning several workspaces: the permission-group allowlist they

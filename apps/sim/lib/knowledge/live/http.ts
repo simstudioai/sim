@@ -64,6 +64,20 @@ export class NativeSearchError extends Error {
   }
 }
 
+/**
+ * Sim's own refusal of a search or read, with `refusal`, a static snake_case code naming why, so
+ * diagnostics can tell refusals apart without logging their message.
+ */
+export class NativeRefusal extends NativeSearchError {
+  constructor(
+    readonly refusal: string,
+    message: string,
+    httpStatus?: number
+  ) {
+    super('unavailable', message, undefined, httpStatus)
+  }
+}
+
 /** Provider requests one native search may make, including discovery and verification. */
 export const NATIVE_SEARCH_REQUEST_BUDGET = 30
 /** Decoded bytes allowed in any native provider response, including file downloads. */

@@ -6,6 +6,7 @@ export {
   type SkillEditorRole,
 } from './member-role-options'
 export { MemberRow, type MemberRowAction } from './member-row'
+export { PERMISSION_OPTIONS } from './permission-options'
 export type { OrgRole, PermissionType } from './permission-selector'
 export {
   credentialRoleLockReason,

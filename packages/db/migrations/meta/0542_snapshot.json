@@ -1,5 +1,5 @@
 {
-  "id": "bff37890-29c0-4b03-a5b4-42448305bd3d",
+  "id": "fc6858d8-faaa-45c5-b94d-4f234a92dd70",
   "prevId": "5ce6f991-f386-4c8c-967c-fa98bd29bbae",
   "version": "7",
   "dialect": "postgresql",
@@ -4789,28 +4789,6 @@
           "where": "\"copilot_messages\".\"role\" = 'user' AND \"copilot_messages\".\"deleted_at\" IS NULL",
           "concurrently": false,
           "method": "btree",
-          "with": {}
-        },
-        "copilot_messages_text_search_idx": {
-          "name": "copilot_messages_text_search_idx",
-          "columns": [
-            {
-              "expression": "chat_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "to_tsvector('simple'::regconfig, left(coalesce(\"display_content\", \"content\") ->> 'content', 100000))",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"copilot_messages\".\"deleted_at\" IS NULL",
-          "concurrently": false,
-          "method": "gin",
           "with": {}
         }
       },

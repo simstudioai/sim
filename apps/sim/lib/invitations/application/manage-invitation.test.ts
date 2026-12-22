@@ -41,7 +41,7 @@ vi.mock('@/lib/billing/core/organization', () => billingOrganizationMock)
 vi.mock('@/lib/billing/core/billing', () => billingCoreMock)
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@/lib/workspaces/policy', () => workspacesPolicyMock)
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 vi.mock('@sim/audit', () => auditMock)
 
 import { asOrchestrationError } from '@/lib/core/orchestration/types'

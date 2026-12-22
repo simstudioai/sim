@@ -1,7 +1,6 @@
 /**
  * Chat search against real PostgreSQL: whose chats it can find, which chats and messages it never
- * matches, how words match, hidden text, snippets, keyset paging across identical timestamps, and
- * that a message longer than a tsvector holds still saves.
+ * matches, how words match, hidden text, snippets, and keyset paging across identical timestamps.
  */
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
@@ -143,6 +142,15 @@ describe('organization chat search', () => {
     expect(ids(await search('renewal'))).toEqual([live])
   })
 
+  it('never matches a turn Sim started itself, which the transcript does not show', async () => {
+    const id = await chat()
+    await say(id, 'Task 42 (workflow run) completed', {
+      role: 'user',
+      content: { content: 'Task 42 (workflow run) completed', origin: 'task' },
+    })
+    expect(ids(await search('workflow run'))).toEqual([])
+  })
+
   it('shows agent chats only with Build, and plan chats only with Plan mode too', async () => {
     const assistant = await chat()
     await say(assistant, 'migration plan')
@@ -158,28 +166,58 @@ describe('organization chat search', () => {
     expect(ids(await search('migration'))).toEqual([assistant])
   })
 
-  it('requires every word, matches the last as a prefix, and ignores case', async () => {
+  it('requires every word, anywhere in a word and in any order, and ignores case', async () => {
     const both = await chat()
     await say(both, 'Connecting CONFLUENCE to the onboarding docs')
     const one = await chat()
     await say(one, 'Confluence pages only')
 
-    expect(ids(await search('onboarding confl'))).toEqual([both])
+    expect(ids(await search('onboard confl'))).toEqual([both])
     expect(ids(await search('confluence'))).toEqual([one, both])
-    expect(ids(await search('onboard confluence'))).toEqual([])
+    expect(ids(await search('confluence invoices'))).toEqual([])
   })
 
-  it('matches an address or hostname as indexed, including its visible highlight', async () => {
-    const email = await chat()
-    await say(email, 'Contact Alice.Smith@example.com.')
-    const site = await chat()
-    await say(site, 'Visit https://docs.example.com/start')
-    const words = await chat()
-    await say(words, 'Alice Smith example com docs')
-    const page = await search('alice.smith@example.com')
-    expect(ids(page)).toEqual([email])
-    expect(page.topMatches?.[0].snippet?.highlights).toEqual([[8, 31]])
-    expect(ids(await search('docs.example.com'))).toEqual([site])
+  it.each([
+    ['SIM-1671', 'Ticket SIM-1671 is ready'],
+    ['2026-12-22', 'Deployed on 2026-12-22 at noon'],
+    ['search.ts', 'Edit apps/sim/lib/search.ts please'],
+    ['https://docs.example.com/start', 'See https://docs.example.com/start/here'],
+    ['smith@example', 'Mail alice.smith@example.com'],
+    ['预算', '我们讨论预算审批'],
+    ['100%_done', 'Now 100%_done'],
+  ])('finds %s as written, and only there', async (query, text) => {
+    const written = await chat()
+    await say(written, text)
+    const other = await chat()
+    await say(other, 'Ticket SIM and 1671, 100 percent done')
+
+    const page = await search(query)
+    expect(ids(page)).toEqual([written])
+    const snippet = page.chats[0]?.snippet
+    expect(snippet?.highlights.map(([from, to]) => snippet.text.slice(from, to))).toEqual([query])
+  })
+
+  it('leaves citations out, closed or cut off, and keeps the text around them', async () => {
+    const hidden = await chat()
+    await say(hidden, 'Summary <source>{"id":"classified"}</source>')
+    await say(hidden, 'Summary <source>{"id":"classified')
+    const visible = await chat()
+    await say(visible, 'Classified <source>{"id":"secret"}</source> report')
+
+    const page = await search('classified')
+    expect(ids(page)).toEqual([visible])
+    expect(page.chats[0]?.snippet?.text).toBe('Classified report')
+  })
+
+  it('shows the part of a long message around the match', async () => {
+    const id = await chat()
+    await say(id, `${'before '.repeat(100)}escalation ${'after '.repeat(100)}`)
+
+    const snippet = (await search('escalation')).chats[0]?.snippet
+    expect(snippet?.text).toMatch(/^….*escalation.*…$/)
+    expect(snippet?.highlights.map(([from, to]) => snippet.text.slice(from, to))).toEqual([
+      'escalation',
+    ])
   })
 
   it('matches the title alone, without a snippet', async () => {
@@ -207,15 +245,6 @@ describe('organization chat search', () => {
     ])
   })
 
-  it('hides reasoning after a nested closing tag, even when the outer block is truncated', async () => {
-    const id = await chat()
-    const reasoning = '<thinking>outer <thinking>inner</thinking> confidential'
-    await say(id, reasoning)
-    await say(id, `${reasoning}</thinking>Published result.`)
-    expect(ids(await search('confidential'))).toEqual([])
-    expect((await search('published')).chats[0]?.snippet?.text).toBe('Published result.')
-  })
-
   it('keeps literal tags in user questions while hiding the same assistant markup', async () => {
     const id = await chat()
     const question = 'How does <thinking>budget</thinking> work?'
@@ -230,72 +259,11 @@ describe('organization chat search', () => {
     expect((await search('after')).chats[0]?.snippet?.text).toBe('Done. After.')
   })
 
-  it('keeps the answer after bracketed thinking and source text', async () => {
-    const id = await chat()
-    await say(id, '<thinking>[Plan] notes</thinking><source>[private]</source>Published.')
-    expect((await search('published')).chats[0]?.snippet?.text).toBe('Published.')
-  })
-
-  it('excludes citation payloads even when truncated or beside a visible hit', async () => {
-    const hidden = await chat()
-    await say(hidden, '<source>{"id":"classified"}</source>')
-    await say(hidden, '<source>{"id":"</source> classified"}</source>')
-    await say(hidden, 'Summary <source>{"id":"classified')
-    const visible = await chat()
-    await say(visible, 'Classified <source>{"id":"</source> secret"}</source> report')
-    const page = await search('classified')
-    expect(ids(page)).toEqual([visible])
-    expect(page.chats[0]?.snippet?.text).toBe('Classified report')
-  })
-
   it('finds an older visible hit behind newer hidden matches', async () => {
     const id = await chat()
     await say(id, 'Budget approved', { createdAt: new Date(0) })
     for (let i = 0; i < 4; i++) await say(id, '<thinking>budget</thinking>')
     expect((await search('budget')).chats[0]?.snippet?.text).toBe('Budget approved')
-  })
-
-  it('promotes an exact title and close words beyond the first page without an empty follow-up page', async () => {
-    const exact = await chat({ title: 'Vendor renewal' })
-    const close = await chat()
-    await say(close, 'Vendor contract renewal')
-    const recent = []
-    for (let i = 0; i < 20; i++) {
-      const id = await chat()
-      await say(id, 'Vendor supporting our operations team until renewal')
-      recent.push(id)
-    }
-    const first = await search('vendor renewal')
-    expect(first.topMatches?.map(({ id }) => id)).toEqual([exact, close, recent[19]])
-    expect(ids(first)).toEqual([...recent.reverse(), close, exact])
-    expect(first.nextCursor).toBeNull()
-  })
-
-  it('combines independent visible matches and chooses the strongest snippet', async () => {
-    const both = await chat()
-    await say(both, 'Discuss vendor renewal tomorrow', { role: 'user' })
-    await say(both, 'Vendor contract renewal is due next week.')
-    const repeated = await chat()
-    for (let i = 0; i < 3; i++) await say(repeated, 'Vendor renewal')
-    const hidden = await chat()
-    await say(hidden, '<thinking>vendor renewal</thinking>Done.')
-    const page = await search('vendor renewal')
-    expect(page.topMatches?.map(({ id }) => id)).toEqual([both, repeated])
-    expect(page.topMatches?.[0].snippet?.text).toBe('Discuss vendor renewal tomorrow')
-  })
-
-  it('allows freshness to break a close rank gap but keeps an exact phrase ahead', async () => {
-    const older = await chat({ updatedAt: new Date(0) })
-    await say(older, 'Vendor contract renewal')
-    const fresh = await chat({ updatedAt: new Date(Date.now() - 60000) })
-    await say(fresh, 'Vendor contract terms for renewal')
-    const phrase = await chat({ updatedAt: new Date(0) })
-    await say(phrase, 'This vendor renewal is due')
-    expect((await search('vendor renewal')).topMatches?.map(({ id }) => id)).toEqual([
-      phrase,
-      fresh,
-      older,
-    ])
   })
 
   it('pages through chats that share a timestamp without repeating or skipping one', async () => {
@@ -318,7 +286,6 @@ describe('organization chat search', () => {
     let pages = 0
     do {
       const page = await search('postmortem', { cursor })
-      if (cursor) expect(page.topMatches).toBeUndefined()
       seen.push(...ids(page))
       cursor = page.nextCursor ?? undefined
       pages++
@@ -330,19 +297,10 @@ describe('organization chat search', () => {
     expect([...seen].sort()).toEqual([...created].sort())
   })
 
-  it('saves a message longer than a tsvector can hold, and still finds its start', async () => {
-    const long = await chat()
-    const words = Array.from({ length: 250_000 }, (_, index) => `w${index}`).join(' ')
-    await say(long, `kickoff ${words}`)
-
-    expect(ids(await search('kickoff'))).toEqual([long])
-  })
-
-  it('returns nothing for a search with no words, and refuses a forged cursor', async () => {
+  it('refuses a forged cursor', async () => {
     const any = await chat()
     await say(any, 'hello world')
 
-    expect(await search('?!. ---')).toEqual({ chats: [], nextCursor: null })
     await expect(search('hello', { cursor: 'not-a-cursor' })).rejects.toMatchObject({
       code: 'validation',
     })

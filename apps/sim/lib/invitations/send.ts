@@ -20,6 +20,10 @@ import {
   renderWorkspaceAddedEmail,
   renderWorkspaceInvitationEmail,
 } from '@/components/emails'
+import {
+  invitationNeedsApproval,
+  lockInvitationApprovalGroups,
+} from '@/lib/access-requests/invitation-approval'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
@@ -29,10 +33,6 @@ import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { lockInvitationResendPolicy } from '@/lib/invitations/resend-policy'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress } from '@/lib/messaging/email/utils'
-import {
-  invitationNeedsApproval,
-  lockInvitationApprovalGroups,
-} from '@/ee/access-requests/lib/invitation-approval'
 
 interface WorkspaceGrantInput {
   workspaceId: string

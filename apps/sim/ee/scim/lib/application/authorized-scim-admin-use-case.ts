@@ -5,9 +5,9 @@ import { and, eq } from 'drizzle-orm'
 import { ForbiddenOperationError, type OperationUseCase } from '@/lib/core/application'
 import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
+import { isScimEntitledForOrganization } from '@/lib/scim/entitlement'
 import { recordScimAuditEntries, type ScimAuditEntry } from '@/ee/scim/lib/application/audit'
 import type { ScimAdminOperation, ScimAdminPrincipal } from '@/ee/scim/lib/application/operations'
-import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 
 /**
  * The authorized wrapper for administering a connection from the settings UI.

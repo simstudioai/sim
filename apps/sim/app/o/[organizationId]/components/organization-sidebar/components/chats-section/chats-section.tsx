@@ -11,7 +11,7 @@ import {
   rowActionsGroupClass,
   Tooltip,
 } from '@sim/emcn'
-import { ListFilter, MoreHorizontal, Search, Task, X } from '@sim/emcn/icons'
+import { MoreHorizontal, Search, Task, X } from '@sim/emcn/icons'
 import { CHAT_SEARCH_QUERY_MAX_LENGTH } from '@/lib/api/contracts/mothership-chats'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
@@ -172,7 +172,7 @@ export function ChatsSection({
                         }
                       }}
                     >
-                      <ListFilter className='size-[14px]' />
+                      <Search className='size-[14px]' />
                     </Button>
                   </Tooltip.Trigger>
                   <Tooltip.Content>
@@ -256,7 +256,8 @@ export function ChatsSection({
               <div ref={resultsRef}>
                 <ChatSearchResults
                   organizationId={organizationId}
-                  query={searchQuery.trim() === debouncedQuery.trim() ? debouncedQuery : ''}
+                  /* Blank while typing, so Enter never lands on a match for an earlier query. */
+                  query={searchQuery === debouncedQuery ? debouncedQuery : ''}
                   pathname={pathname}
                   onFocusInput={() => searchInputRef.current?.focus()}
                 />

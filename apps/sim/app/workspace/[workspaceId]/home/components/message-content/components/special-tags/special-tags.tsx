@@ -30,6 +30,10 @@ import {
 } from '@sim/emcn/icons'
 import { isRecordLike, omit } from '@sim/utils/object'
 import { useParams } from 'next/navigation'
+import {
+  CreditLimitRequestAction,
+  creditLimitTargetKind,
+} from '@/components/access-requests/credit-limit-request-action'
 import { useSession } from '@/lib/auth/client'
 import { CHAT_PLAN_REQUIRED_REASON } from '@/lib/billing/chat-plan'
 import { isBrowserAgentAvailable, sendBrowserPanelAction } from '@/lib/browser-agent/transport'
@@ -100,10 +104,6 @@ import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/p
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
-import {
-  CreditLimitRequestAction,
-  creditLimitTargetKind,
-} from '@/ee/access-requests/components/credit-limit-request-action'
 import {
   useUpdateWorkspaceCredential,
   useWorkspaceCredential,

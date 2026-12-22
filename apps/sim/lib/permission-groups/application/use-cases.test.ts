@@ -100,7 +100,7 @@ describe('permission-group organization authorization', () => {
       createPermissionGroup.execute({ principal: session, input })
     ).rejects.toMatchObject({
       detailCode: 'ENTERPRISE_PLAN_REQUIRED',
-      message: 'Access Control is an Enterprise feature',
+      message: 'Permission groups are an Enterprise feature',
     })
     expect(mocks.create).not.toHaveBeenCalled()
     expect(recordAudit).not.toHaveBeenCalled()

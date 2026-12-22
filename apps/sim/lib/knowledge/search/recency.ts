@@ -6,17 +6,6 @@
  */
 export const RRF_K = 60
 
-/** Sum each result's reciprocal ranks across independently ordered, deduplicated lists. */
-export function reciprocalRankScores(lists: readonly (readonly { id: string }[])[]) {
-  const scores = new Map<string, number>()
-  for (const list of lists) {
-    list.forEach(({ id }, index) => {
-      scores.set(id, (scores.get(id) ?? 0) + 1 / (RRF_K + index + 1))
-    })
-  }
-  return scores
-}
-
 /** Age at which a document's recency boost has decayed to half. */
 const RECENCY_HALF_LIFE_DAYS = 90
 /** The most a fully fresh document's rank score is raised, as a fraction. */
@@ -36,11 +25,6 @@ export function recencyFreshness(sourceModifiedAt: Date | null | undefined, now:
   return 2 ** (-ageMs / (RECENCY_HALF_LIFE_DAYS * DAY_MS))
 }
 
-/** Bound the influence of freshness on an existing relevance score. */
-export function recencyMultiplier(date: Date | null, now: Date): number {
-  return 1 + RECENCY_WEIGHT * recencyFreshness(date, now)
-}
-
 /**
  * Reorders relevance-ranked rows so a recently modified document edges past a
  * stale one of similar relevance. The boost works on rank, not on the legs'
@@ -54,7 +38,9 @@ export function applyRecencyBoost<T extends { sourceModifiedAt: Date | null }>(
 ): T[] {
   const boosted = rows.map((row, index) => ({
     row,
-    score: (1 / (RRF_K + index + 1)) * recencyMultiplier(row.sourceModifiedAt, now),
+    score:
+      (1 / (RRF_K + index + 1)) *
+      (1 + RECENCY_WEIGHT * recencyFreshness(row.sourceModifiedAt, now)),
   }))
   return boosted.sort((a, b) => b.score - a.score).map((entry) => entry.row)
 }

@@ -108,6 +108,10 @@ import {
   type CopilotWorkflowToolBindingResult,
 } from '@/lib/mothership/tools/workflow-tools'
 import {
+  PublicApiNotAllowedError,
+  validatePublicApiAllowed,
+} from '@/lib/permission-groups/permission-check'
+import {
   cleanupExecutionBase64Cache,
   hydrateUserFilesWithBase64,
 } from '@/lib/uploads/utils/user-file-base64.server'
@@ -158,10 +162,6 @@ import {
   createStreamingResponse,
 } from '@/lib/workflows/streaming/streaming'
 import { createHttpResponseFromBlock, workflowHasResponseBlock } from '@/lib/workflows/utils'
-import {
-  PublicApiNotAllowedError,
-  validatePublicApiAllowed,
-} from '@/ee/access-control/utils/permission-check'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
 import type {
   BlockCompletionCallbackData,

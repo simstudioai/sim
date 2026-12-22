@@ -344,7 +344,6 @@ const chatSearchMatchSchema = z.object({
   id: z.string(),
   mode: z.enum(['agent', 'assistant', 'plan']),
   title: z.string().nullable(),
-  updatedAt: dateStringSchema,
   /**
    * Text around the first match in the chat's messages, as plain text. Absent when only the title
    * matched. `highlights` are `[start, end)` offsets of the matched words in `text`.
@@ -376,7 +375,6 @@ export const searchOrganizationChatsContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: z.object({
-      topMatches: z.array(chatSearchMatchSchema).optional(),
       chats: z.array(chatSearchMatchSchema),
       /** Continues the search past this page; null on the last page. */
       nextCursor: z.string().nullable(),

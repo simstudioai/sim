@@ -67,7 +67,7 @@ vi.mock('@/lib/chat-deployments/queries', () => ({
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 vi.mock('@/lib/workflows/orchestration', () => workflowsOrchestrationMock)
 vi.mock('@/lib/workflows/deployment-status', () => workflowDeploymentStatusMock)
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
 vi.mock('@/triggers', () => triggersMock)
 

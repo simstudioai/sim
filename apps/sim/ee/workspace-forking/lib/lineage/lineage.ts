@@ -3,6 +3,7 @@ import { workspace } from '@sim/db/schema'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { acquireAdvisoryXactLock, acquireAdvisoryXactLocks } from '@/lib/db/advisory-locks'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import type { ForkEdge } from '@/lib/workspace-forking/edge'
 
 export interface ForkLineageNode {
   id: string
@@ -12,11 +13,6 @@ export interface ForkLineageNode {
 
 export interface ForkLineageChild extends ForkLineageNode {
   createdAt: Date
-}
-
-export interface ForkEdge {
-  childWorkspaceId: string
-  parentWorkspaceId: string
 }
 
 /**

@@ -1,12 +1,12 @@
-import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
-import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
-import { withAllowlistRows } from '@/ee/access-control/utils/integration-allowlist-rows'
 import {
   type AccessRequestCatalog,
   type AccessRequestTarget,
   getAccessRequestTargetKey,
   type PermissionGroupAccessState,
-} from '@/ee/access-requests/lib/targets'
+} from '@/lib/access-requests/targets'
+import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
+import { withAllowlistRows } from '@/ee/access-control/utils/integration-allowlist-rows'
 
 /** Changes only the selected row; parent changes preserve every child's saved choice. */
 export function withPermissionGroupAccessState(

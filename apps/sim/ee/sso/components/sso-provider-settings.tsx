@@ -25,6 +25,7 @@ import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type { SsoProviderView, SsoRegistrationBody } from '@/lib/api/contracts/auth'
+import { SSO_TRUSTED_PROVIDERS } from '@/lib/auth/sso/constants'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { REDACTED_MARKER } from '@/lib/core/security/redaction'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -32,7 +33,6 @@ import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { SettingRow } from '@/ee/components/setting-row'
-import { SSO_TRUSTED_PROVIDERS } from '@/ee/sso/constants'
 import { useConfigureSSO } from '@/ee/sso/hooks/sso'
 
 const logger = createLogger('SSO')

@@ -586,10 +586,10 @@
   "apps/sim/ee/access-control/components/group-detail.test.tsx": {
     "TS2345": 1
   },
-  "apps/sim/ee/access-control/hooks/permission-groups.test.tsx": {
+  "apps/sim/hooks/queries/permission-groups.test.tsx": {
     "TS2741": 3
   },
-  "apps/sim/ee/access-requests/lib/catalog.test.ts": {
+  "apps/sim/lib/access-requests/catalog.test.ts": {
     "TS2345": 1,
     "TS2740": 17
   },
@@ -647,9 +647,6 @@
   "apps/sim/ee/slack-search/application/identity.test.ts": {
     "TS2352": 1
   },
-  "apps/sim/ee/slack-search/application/ingress.test.ts": {
-    "TS2352": 1
-  },
   "apps/sim/ee/slack-search/application/installations.test.ts": {
     "TS2352": 2
   },
@@ -661,9 +658,6 @@
   },
   "apps/sim/ee/slack-search/application/stop.test.ts": {
     "TS2352": 2
-  },
-  "apps/sim/ee/slack-search/lib/shared-app.test.ts": {
-    "TS2339": 1
   },
   "apps/sim/ee/sso/components/sso-settings.test.tsx": {
     "TS2339": 2
@@ -864,7 +858,7 @@
   "apps/sim/lib/api/server/routes/definition.test.ts": {
     "TS2741": 1
   },
-  "apps/sim/lib/api/server/routes/scim-route.test.ts": {
+  "apps/sim/ee/scim/lib/scim-route.test.ts": {
     "TS2322": 2
   },
   "apps/sim/lib/api/server/routes/v2-body-lifecycle-route.test.ts": {
@@ -1804,6 +1798,12 @@
   },
   "apps/sim/lib/skills/access.test.ts": {
     "TS2367": 1
+  },
+  "apps/sim/lib/slack-search/application/ingress.test.ts": {
+    "TS2352": 1
+  },
+  "apps/sim/lib/slack-search/shared-app.test.ts": {
+    "TS2339": 1
   },
   "apps/sim/lib/table/api/route-policies.test.ts": {
     "TS18047": 2

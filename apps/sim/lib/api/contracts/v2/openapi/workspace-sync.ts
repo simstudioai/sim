@@ -29,8 +29,8 @@ import {
 import { defineOpenApiRoute } from '@/lib/api/openapi/types'
 import { selectorOperations } from '@/lib/selectors/application/operations'
 import { workflowOperations } from '@/lib/workflows/application/operations'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
 import { workspaceOperations } from '@/lib/workspaces/operations/operations'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
 
 const FORKING_REQUIREMENT =
   'Billing-enabled deployments require Enterprise. Billing-disabled deployments require forking to be enabled by deployment feature configuration, such as `FORKING_ENABLED`.'

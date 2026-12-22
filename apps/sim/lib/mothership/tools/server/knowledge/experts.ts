@@ -13,7 +13,6 @@ import {
   messageForCopilotKnowledgeError,
 } from '@/lib/mothership/application/execute-knowledge-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
-import { searchExperts } from '@/ee/sim-search/application/experts'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 
 const logger = createLogger('SearchExpertsTool')
@@ -49,6 +48,7 @@ export const searchExpertsServerTool: BaseServerTool = {
           success: false,
           message: 'Expert search arguments contain protected content. Rephrase them.',
         }
+      const { searchExperts } = await import('@/ee/sim-search/application/experts')
       const data = await executeCopilotOrganizationKnowledgeUseCase(context, searchExperts, {
         ...input.data,
         organizationId: context.organizationId,

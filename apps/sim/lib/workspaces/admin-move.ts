@@ -26,6 +26,8 @@ import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, asc, count, eq, gt, ilike, inArray, isNotNull, lte, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
+import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/lib/access-requests/constants'
+import { cancelPendingAccessRequestsTx } from '@/lib/access-requests/filing'
 import { clearDepartedUnlimitedOverridesTx } from '@/lib/billing/organizations/member-limits'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { countMemberSeats, invitationUsesSeat } from '@/lib/billing/organizations/seat-usage'
@@ -76,8 +78,6 @@ import {
 } from '@/lib/workspaces/invitation-migration-plan'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
-import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/ee/access-requests/lib/constants'
-import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const logger = createLogger('AdminWorkspaceMove')
 

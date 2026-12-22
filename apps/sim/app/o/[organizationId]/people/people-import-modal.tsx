@@ -34,8 +34,8 @@ import {
   readPeopleSheet,
 } from '@/app/o/[organizationId]/people/read-people-sheet'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { useScimConnection } from '@/ee/scim/hooks/scim'
 import { useImportPeople } from '@/hooks/queries/people'
+import { useScimConnection } from '@/hooks/queries/scim'
 
 const ACCEPTED_FILES = '.csv,.tsv,.xlsx,.xls'
 const TEMPLATE_CSV =

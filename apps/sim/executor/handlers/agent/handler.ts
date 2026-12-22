@@ -37,6 +37,11 @@ import {
   widenAutoRouting,
 } from '@/lib/model-router/resolve'
 import {
+  assertPermissionsAllowed,
+  validateBlockType,
+  validateModelProvider,
+} from '@/lib/permission-groups/permission-check'
+import {
   getContentType,
   getFileExtension,
   MODEL_SUPPORTED_IMAGE_MIME_TYPES,
@@ -60,11 +65,6 @@ import { getAllBlocks, getBlock } from '@/blocks'
 import { assembleCustomBlockInputMapping, isCustomBlockType } from '@/blocks/custom/build-config'
 import type { BlockOutput } from '@/blocks/types'
 import { normalizeFileInput } from '@/blocks/utils'
-import {
-  assertPermissionsAllowed,
-  validateBlockType,
-  validateModelProvider,
-} from '@/ee/access-control/utils/permission-check'
 import {
   AGENT,
   BlockType,

@@ -40,6 +40,8 @@ import { createLogger } from '@sim/logger'
 import { Command } from 'cmdk'
 import { useParams, useRouter } from 'next/navigation'
 import { createPortal } from 'react-dom'
+import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
+import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
 import { supportsAtomicBrowserPanelOcclusion } from '@/lib/browser-agent/transport'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
@@ -89,8 +91,6 @@ import {
   CMDK_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
-import { useWorkspaceAccessRequestFeatures } from '@/ee/access-requests/components/permission-access-boundary'
-import { useKnowledgeConnectorAccess } from '@/ee/access-requests/components/use-knowledge-connector-access'
 import { useFolderMap } from '@/hooks/queries/folders'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useTablesList } from '@/hooks/queries/tables'
@@ -1420,9 +1420,9 @@ function SearchDialog({
    * ranking agrees with has committed.
    */
   useEffect(() => {
-    // Late results must not replace the row the user has already chosen.
-    if (!movedSelection.current)
-      inputRef.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    // Late results must not replace a row the user has already chosen, while it is still listed.
+    if (movedSelection.current && listRef.current?.querySelector('[aria-selected="true"]')) return
+    inputRef.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
   }, [selectionKey])
 
   return createPortal(

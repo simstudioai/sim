@@ -24,11 +24,11 @@ import { mcpService } from '@/lib/mcp/service'
 import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
 import type { McpTool, McpToolCall, McpToolResult, McpToolSchema } from '@/lib/mcp/types'
 import { createMcpToolId } from '@/lib/mcp/utils'
-import { recordPermissionGroupRefusal } from '@/lib/tool-execution/refusal-audit'
 import {
   assertPermissionsAllowed,
   McpToolsNotAllowedError,
-} from '@/ee/access-control/utils/permission-check'
+} from '@/lib/permission-groups/permission-check'
+import { recordPermissionGroupRefusal } from '@/lib/tool-execution/refusal-audit'
 import type { ResolvedSecretTraceProvenanceV1 } from '@/executor/utils/resolved-secret-trace-registry'
 
 const logger = createLogger('McpToolExecution')

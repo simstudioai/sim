@@ -6220,20 +6220,6 @@ export const copilotMessages = pgTable(
     userCreatedAtIdx: index('copilot_messages_user_created_at_idx')
       .on(table.createdAt, table.chatId, table.messageId)
       .where(sql`${table.role} = 'user' AND ${table.deletedAt} IS NULL`),
-    /**
-     * A person's search of their own chats: `chat_id` leads (btree_gin), so matching terms meet
-     * the searcher's chats inside the index rather than across every chat. The text is capped
-     * because Postgres refuses a tsvector over 1 MB, which would fail the message write; reads
-     * prefer `display_content` so neither the build nor a recheck detoasts full tool params.
-     * Readers repeat this expression verbatim (`lib/mothership/chat/search.ts`).
-     */
-    textSearchIdx: index('copilot_messages_text_search_idx')
-      .using(
-        'gin',
-        table.chatId,
-        sql`to_tsvector('simple'::regconfig, left(coalesce(${table.displayContent}, ${table.content}) ->> 'content', 100000))`
-      )
-      .where(sql`${table.deletedAt} IS NULL`),
   })
 )
 
@@ -8786,7 +8772,6 @@ export const pendingCredentialDraft = pgTable(
  * at most one non-default group lists a workspace. Named people get more through
  * `access_grant`, never through a group.
  */
-// contract-pending(after the release that stops declaring it is deployed): drop permission_group.membership_mode — groups have no members and nothing reads it; v0.9.87 still names it when it inserts or returns a group, so dropping it now would break that release mid-rollout
 export const permissionGroup = pgTable(
   'permission_group',
   {
@@ -10855,7 +10840,6 @@ export const scimGroupMember = pgTable(
  * A group may carry several mappings: one or more workspaces and the
  * organization admin role are independent targets.
  */
-// contract-pending(after the release that stops declaring them is deployed): drop scim_group_mapping.permission_group_id and scim_group_mapping.source — permission groups are no longer a mapping target and nothing reads either; v0.9.87 still names both when it inserts a mapping, so dropping them now would break that release mid-rollout
 export const scimGroupMapping = pgTable(
   'scim_group_mapping',
   {

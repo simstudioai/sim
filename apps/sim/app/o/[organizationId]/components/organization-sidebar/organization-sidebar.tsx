@@ -2,7 +2,7 @@
 
 import { type ComponentProps, memo, useRef, useState } from 'react'
 import { Chip, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
-import { PanelLeft } from '@sim/emcn/icons'
+import { PanelLeft, Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { usePathname } from 'next/navigation'
 import { isMacPlatform } from '@/lib/core/utils/platform'
@@ -111,6 +111,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
 
   const isMac = isMacPlatform()
   const isSearchOpen = useSearchModalStore((state) => state.isOpen)
+  const openSearch = useSearchModalStore((state) => state.open)
   const canSearchChats = mothershipAvailable && (canBuild || searchAccess.memberScoped)
   const canUseHome = mothershipAvailable && canBuild
   const navItems = buildOrganizationNavItems(organization.id, {
@@ -232,9 +233,23 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                 'flex h-[30px] items-center gap-[1px] overflow-hidden max-md:hidden',
                 isCollapsed
                   ? 'w-0 opacity-0'
-                  : 'w-[32px] [[data-sim-desktop-title-bar=inset]_&]:w-0'
+                  : 'w-[65px] [[data-sim-desktop-title-bar=inset]_&]:w-[32px]'
               )}
             >
+              <SidebarTooltip
+                label='Quick search'
+                enabled={!isCollapsed}
+                side='bottom'
+                shortcut={isMac ? '⌘K' : 'Ctrl+K'}
+              >
+                <Chip
+                  leftIcon={Search}
+                  aria-label='Quick search'
+                  onClick={() => openSearch()}
+                  tabIndex={isCollapsed ? -1 : undefined}
+                  className={DRAG_EXEMPT_CLASS}
+                />
+              </SidebarTooltip>
               <SidebarTooltip
                 label='Collapse sidebar'
                 enabled={!isCollapsed}

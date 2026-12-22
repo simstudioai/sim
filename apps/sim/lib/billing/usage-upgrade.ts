@@ -184,15 +184,17 @@ export function formatUsageUpgradeTag(payload: UsageUpgradeTagPayload): string {
 }
 
 /**
- * Whether an answer ends with the upgrade card, as a run stopped at its usage limit does. An answer
- * that only mentions the tag does not: the card must be complete and last.
+ * The message of the upgrade card an answer ends with, as a run stopped at its usage limit ends,
+ * whether or not it wrote text first. An answer that only mentions the tag has none: the card must
+ * be complete and last.
  */
-export function endsWithUsageUpgradeTag(content: string): boolean {
+export function usageUpgradeMessage(content: string): string | undefined {
   const [, card] = content.trimEnd().match(/<usage_upgrade>([^<]*)<\/usage_upgrade>$/) ?? []
-  if (!card) return false
+  if (!card) return undefined
   try {
-    return typeof toRecord(JSON.parse(card)).message === 'string'
+    const { message } = toRecord(JSON.parse(card))
+    return typeof message === 'string' ? message : undefined
   } catch {
-    return false
+    return undefined
   }
 }

@@ -4,6 +4,8 @@ import { invitation, member, permissions, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm'
+import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/lib/access-requests/constants'
+import { cancelPendingAccessRequestsTx } from '@/lib/access-requests/filing'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import { clearDepartedUnlimitedOverridesTx } from '@/lib/billing/organizations/member-limits'
@@ -21,8 +23,6 @@ import { invalidateWorkspaceTableLimitsCache } from '@/lib/table/billing'
 import { revokeSearchOnlyMemberAccessTx } from '@/lib/workspaces/access/workspace-access'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { getOrganizationOwnerId, WORKSPACE_MODE } from '@/lib/workspaces/policy'
-import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/ee/access-requests/lib/constants'
-import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const logger = createLogger('OrganizationWorkspaces')
 

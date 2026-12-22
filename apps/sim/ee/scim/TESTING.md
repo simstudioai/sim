@@ -108,7 +108,7 @@ The focused PostgreSQL suite is part of the integration layer and reads the same
 
 ```sh
 TEST_DATABASE_URL="$SCIM_E2E_DATABASE_URL" \
-  bun run --cwd apps/sim test --mode integration ee/scim/lib/managed-membership.integration.ts
+  bun run --cwd apps/sim test --mode integration lib/scim/managed-membership.integration.ts
 ```
 
 Integration mode refuses to start without that variable. The suites execute
@@ -196,7 +196,7 @@ Focused unit tests remain useful for malformed payload variants and policy
 branches that do not belong in a local HTTP scenario:
 
 ```sh
-bun run --cwd apps/sim test ee/scim lib/api/server/routes/scim-route.test.ts
+bun run --cwd apps/sim test ee/scim lib/scim
 ```
 
 The SCIM suite exercises directory sync through its authenticated cron and admin routes. Set the same `CRON_SECRET` on the test runner and app.

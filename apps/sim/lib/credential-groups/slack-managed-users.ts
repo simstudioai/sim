@@ -46,12 +46,12 @@ import { SLACK_CUSTOM_BOT_PROVIDER_ID, SLACK_CUSTOM_BOT_SECRET_TYPE } from '@/li
 import {
   ensureSharedSlackAppRow,
   resolveSlackAppCredentials,
-} from '@/ee/slack-search/lib/app-configuration'
+} from '@/lib/slack-search/app-configuration'
 import {
   readSharedSlackSearchApp,
   requireSlackSearchAppAvailable,
-} from '@/ee/slack-search/lib/shared-app'
-import { getSharedSlackSearchAppConfiguration } from '@/ee/slack-search/lib/shared-app-env'
+} from '@/lib/slack-search/shared-app'
+import { getSharedSlackSearchAppConfiguration } from '@/lib/slack-search/shared-app-env'
 
 const logger = createLogger('SlackManagedUsers')
 const SLACK_MANAGED_USERS_ATTEMPT_TTL_MS = 10 * 60 * 1000

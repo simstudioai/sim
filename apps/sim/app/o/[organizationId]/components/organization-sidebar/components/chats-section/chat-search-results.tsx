@@ -58,15 +58,6 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>, onFocusInput: () => voi
   else rows[event.key === 'ArrowDown' ? Math.min(index + 1, rows.length - 1) : index - 1]?.focus()
 }
 
-export function useChatMatches(organizationId: string, query: string) {
-  const search = useOrganizationChatSearch(organizationId, query)
-  const top = search.data?.pages[0]?.topMatches ?? []
-  const topIds = new Set(top.map((chat) => chat.id))
-  const recent =
-    search.data?.pages.flatMap((page) => page.chats.filter((chat) => !topIds.has(chat.id))) ?? []
-  return { search, top, recent }
-}
-
 interface ChatSearchResultsProps {
   organizationId: string
   query: string
@@ -80,14 +71,14 @@ export function ChatSearchResults({
   pathname,
   onFocusInput,
 }: ChatSearchResultsProps) {
-  const { search, top, recent } = useChatMatches(organizationId, query)
-  const hasMatches = top.length > 0 || recent.length > 0
+  const search = useOrganizationChatSearch(organizationId, query)
+  const matches = search.data?.pages.flatMap((page) => page.chats) ?? []
 
-  if (search.isError && !hasMatches) {
+  if (search.isError && matches.length === 0) {
     return <div className={STATUS_ROW_CLASS}>Search failed. Try again.</div>
   }
   if (search.isPending) return <div className={STATUS_ROW_CLASS}>Searching…</div>
-  if (!hasMatches && !search.hasNextPage) {
+  if (matches.length === 0 && !search.hasNextPage) {
     return <div className={STATUS_ROW_CLASS}>No chats found</div>
   }
 
@@ -117,10 +108,7 @@ export function ChatSearchResults({
       className={cn(SIDEBAR_ITEM_GAP_CLASS, 'flex flex-col')}
       onKeyDown={(event) => moveFocus(event, onFocusInput)}
     >
-      {top.length > 0 && <h3 className={STATUS_ROW_CLASS}>Top matches</h3>}
-      {top.map(renderMatch)}
-      {top.length > 0 && recent.length > 0 && <h3 className={STATUS_ROW_CLASS}>Recent</h3>}
-      {recent.map(renderMatch)}
+      {matches.map(renderMatch)}
       {search.hasNextPage && (
         <Chip
           fullWidth
@@ -128,7 +116,11 @@ export function ChatSearchResults({
           disabled={search.isFetchingNextPage}
           onClick={() => void search.fetchNextPage()}
         >
-          {search.isFetchingNextPage ? 'Loading…' : 'More results'}
+          {search.isFetchingNextPage
+            ? 'Loading…'
+            : search.isFetchNextPageError
+              ? 'Failed to load. Try again.'
+              : 'More results'}
         </Chip>
       )}
     </div>

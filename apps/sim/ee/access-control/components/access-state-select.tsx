@@ -1,5 +1,5 @@
 import { ChipDropdown } from '@sim/emcn'
-import type { PermissionGroupAccessState } from '@/ee/access-requests/lib/targets'
+import type { PermissionGroupAccessState } from '@/lib/access-requests/targets'
 
 const ACCESS_OPTIONS = [
   { value: 'allowed', label: 'Allowed' },

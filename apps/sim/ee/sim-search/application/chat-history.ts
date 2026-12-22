@@ -20,7 +20,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { listMyChatHistoryOperation } from '@/lib/knowledge/application/chat-operations'
-import { stripInteractiveCards } from '@/lib/mothership/chat/answer-text'
+import { readableAnswerText } from '@/lib/mothership/chat/answer-text'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { listedChats } from '@/lib/mothership/chat/listing'
 import { openableConversationModes } from '@/lib/mothership/chat/openable-modes'
@@ -144,16 +144,8 @@ function resolveWindow(input: ListMyChatHistoryInput): { from: Date; to: Date } 
   return { from: start, to }
 }
 
-/** Answer text as a reader sees it: no interactive cards, citation tags or runs of whitespace. */
 function answerExcerpt(content: string | null): string | undefined {
-  if (!content) return undefined
-  const text = stripInteractiveCards(content)
-    // The read is a prefix, so a thinking section can end past it; what follows its opening tag
-    // is hidden text, never the answer.
-    .replace(/<thinking>(?![\s\S]*<\/thinking>)[\s\S]*$/, '')
-    .replace(/<source>[\s\S]*?<\/source>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
+  const text = content && readableAnswerText(content)
   return text ? truncateAtCodePoint(text, ANSWER_EXCERPT_MAX_CHARS) : undefined
 }
 

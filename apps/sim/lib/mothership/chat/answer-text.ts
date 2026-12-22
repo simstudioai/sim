@@ -11,7 +11,7 @@ const CLOSED_CARD = new RegExp(
 const UNCLOSED_CARD = new RegExp(
   `<(${CARD_TAGS})>(?![\\s\\S]*</\\1>)\\s*(?:\\{\\s*"|\\[\\s*[{"])[\\s\\S]*$`
 )
-const CLOSED_SOURCE = new RegExp(`<source>(?:${JSON_STRING}|[^"<])*</source>`, 'g')
+const THINKING = /<thinking>[\s\S]*?<\/thinking>/g
 /** Every tag whose text leaves the answer, or becomes a link, once the tag is closed. */
 const REWRITTEN_TAGS = [...CARD_TAGS.split('|'), 'thinking', 'source']
 const REWRITTEN_TAG = new RegExp(`<(${REWRITTEN_TAGS.join('|')})>`, 'g')
@@ -25,33 +25,15 @@ function isJsonPayload(body: string): boolean {
   }
 }
 
-/** Keep prose only outside the outermost reasoning block, including when the read ends mid-block. */
-function stripReasoning(text: string): string {
-  let depth = 0
-  let start = 0
-  const parts: string[] = []
-  for (const { index, 0: tag } of text.matchAll(/<\/?thinking>/g)) {
-    if (tag === '<thinking>') {
-      if (depth === 0) parts.push(text.slice(start, index))
-      depth++
-    } else if (depth > 0) {
-      depth--
-      if (depth === 0) start = index + tag.length
-    }
-  }
-  if (depth === 0) parts.push(text.slice(start))
-  return parts.join('')
-}
-
 /**
  * Removes interactive Chat cards so a text-only surface receives only the answer prose. A tag
  * pair whose body is not a JSON payload is prose that happens to look like a card, and stays.
  */
 export function stripInteractiveCards(content: string): string {
-  const prose = content.replace(CLOSED_CARD, (card, _tag: string, body: string) =>
-    isJsonPayload(body) ? '' : card
-  )
-  return stripReasoning(prose).replace(UNCLOSED_CARD, '')
+  return content
+    .replace(CLOSED_CARD, (card, _tag: string, body: string) => (isJsonPayload(body) ? '' : card))
+    .replace(THINKING, '')
+    .replace(UNCLOSED_CARD, '')
 }
 
 /**
@@ -78,9 +60,18 @@ export function settledAnswerPrefix(content: string): string {
     : content
 }
 
-/** Strip complete payloads before checking for a tag cut off by the indexed text limit. */
-export function searchableAnswerText(content: string): string {
-  const prose = stripInteractiveCards(content).replace(CLOSED_SOURCE, ' ')
-  const unfinishedSource = prose.indexOf('<source>')
-  return settledAnswerPrefix(unfinishedSource < 0 ? prose : prose.slice(0, unfinishedSource))
+/** Reasoning or a citation payload left open, as when only the start of a message is read. */
+const UNCLOSED_HIDDEN = /<thinking>[\s\S]*$|<source>\s*(?:[[{][\s\S]*)?$/
+const SOURCE = /<source>[\s\S]*?<\/source>/g
+
+/**
+ * An answer, or the start of one, on one line as its reader sees it: no interactive cards,
+ * reasoning, citation tags or runs of whitespace.
+ */
+export function readableAnswerText(content: string): string {
+  return stripInteractiveCards(content)
+    .replace(SOURCE, '')
+    .replace(UNCLOSED_HIDDEN, '')
+    .replace(/\s+/g, ' ')
+    .trim()
 }

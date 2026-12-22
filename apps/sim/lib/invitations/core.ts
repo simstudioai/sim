@@ -26,6 +26,14 @@ import {
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, asc, eq, inArray, sql, type SQLWrapper } from 'drizzle-orm'
+import { fileWorkspaceMembershipRequestTx } from '@/lib/access-requests/application/membership-requests'
+import { closeSatisfiedMembershipRequestTx } from '@/lib/access-requests/filing'
+import {
+  invitationNeedsApproval,
+  lockInvitationApprovalGroups,
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/lib/access-requests/invitation-approval'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
@@ -62,14 +70,6 @@ import {
 } from '@/lib/workspaces/organization-workspaces'
 import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
 import { getInvitePlanCategoryForUser } from '@/lib/workspaces/policy'
-import { fileWorkspaceMembershipRequestTx } from '@/ee/access-requests/lib/application/membership-requests'
-import { closeSatisfiedMembershipRequestTx } from '@/ee/access-requests/lib/filing'
-import {
-  invitationNeedsApproval,
-  lockInvitationApprovalGroups,
-  needsInvitationApproval,
-  readInvitationApproval,
-} from '@/ee/access-requests/lib/invitation-approval'
 
 const logger = createLogger('InvitationCore')
 

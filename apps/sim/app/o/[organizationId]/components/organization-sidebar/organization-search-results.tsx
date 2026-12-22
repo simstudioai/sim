@@ -8,7 +8,6 @@ import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   chatSearchHref,
   ChatSearchSnippet,
-  useChatMatches,
 } from '@/app/o/[organizationId]/components/organization-sidebar/components/chats-section/chat-search-results'
 import { useOrganizationChats } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { useOrganizationWorkspaces } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-workspaces'
@@ -26,6 +25,7 @@ import {
   GROUP_HEADING_CLASSNAME,
   scoreSectionItems,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
+import { useOrganizationChatSearch } from '@/hooks/queries/mothership-chats'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
@@ -54,17 +54,21 @@ export function OrganizationSearchResults({
     organizationId,
     canSearchChats && !query
   )
-  const { search, top, recent } = useChatMatches(
+  /** Blank while typing, so Enter never opens a match for an earlier query. */
+  const search = useOrganizationChatSearch(
     organizationId,
     canSearchChats && query === debounced ? query : ''
   )
   const waiting = canSearchChats && (query ? search.isPending : loadingChats)
   const hasMoreChats = canSearchChats && Boolean(query) && search.hasNextPage
   const failed = canSearchChats && query && search.isError
+  const results = search.data?.pages.flatMap((page) => page.chats) ?? []
+  /** Stays after the last page: the palette jumps to its top when the selected row unmounts. */
+  const showMoreRow = hasMoreChats || (search.data?.pages.length ?? 0) > 1
   const matches = !canSearchChats
     ? []
     : query
-      ? [...top, ...recent].map((match) => ({
+      ? results.map((match) => ({
           id: match.id,
           name: match.title ?? 'New chat',
           href: chatSearchHref(organizationId, match),
@@ -95,12 +99,12 @@ export function OrganizationSearchResults({
         (workspaceResults.length > 0 ||
           pageResults.length > 0 ||
           matches.length > 0 ||
-          hasMoreChats) && (
+          showMoreRow) && (
           <div role='status' className='px-2 py-1 text-small text-[var(--text-muted)]'>
             {feedback}
           </div>
         )}
-      {(matches.length > 0 || hasMoreChats) && (
+      {(matches.length > 0 || showMoreRow) && (
         <Command.Group heading='Chats' className={GROUP_HEADING_CLASSNAME}>
           {matches.map((chat) => (
             <MemoizedTaskItem
@@ -112,15 +116,19 @@ export function OrganizationSearchResults({
               {chat.snippet && <ChatSearchSnippet snippet={chat.snippet} />}
             </MemoizedTaskItem>
           ))}
-          {hasMoreChats && (
+          {showMoreRow && (
             <Command.Item
               className={COMMAND_ITEM_CLASSNAME}
               value='more-chats'
               onSelect={() => {
-                if (!search.isFetchingNextPage) void search.fetchNextPage()
+                if (hasMoreChats && !search.isFetchingNextPage) void search.fetchNextPage()
               }}
             >
-              {search.isFetchingNextPage ? 'Loading…' : 'More chats'}
+              {search.isFetchingNextPage
+                ? 'Loading…'
+                : hasMoreChats
+                  ? 'More chats'
+                  : 'No more chats'}
             </Command.Item>
           )}
         </Command.Group>

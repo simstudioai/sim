@@ -7,6 +7,7 @@ import {
   resolveAutoModel,
   SIM_AUTO_SYSTEM_PREAMBLE,
 } from '@/lib/model-router/resolve'
+import { validateModelProvider } from '@/lib/permission-groups/permission-check'
 import {
   findMetricProblems,
   isTypedMetric,
@@ -14,7 +15,6 @@ import {
   readTypedMetric,
 } from '@/lib/workflows/evaluator-metrics'
 import type { BlockOutput } from '@/blocks/types'
-import { validateModelProvider } from '@/ee/access-control/utils/permission-check'
 import { BlockType, DEFAULTS, EVALUATOR } from '@/executor/constants'
 import {
   buildChatEvaluation,
