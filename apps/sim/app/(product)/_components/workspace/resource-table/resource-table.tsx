@@ -16,7 +16,6 @@ import { Icon } from '@sim/emcn/icon'
 import { ContextMenu, Menu, type MenuAction } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { escapeRegExp } from '@sim/utils/string'
-import { ListEnd } from '@/app/(product)/_components/workspace/list-end/list-end'
 import styles from '@/app/(product)/_components/workspace/resource-table/resource-table.module.css'
 import type { ResourceDrag } from '@/app/(product)/_components/workspace/resource-table/use-resource-drag'
 import type { ResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
@@ -34,10 +33,13 @@ export interface ResourceColumn {
   label: string
   /** Counts and sizes read against the trailing edge in tabular figures. */
   numeric?: boolean
-  /** The first to go as the list narrows. */
-  optional?: boolean
-  /** Still shown at the narrowest width, where every other column gives way to the name. */
-  narrow?: boolean
+  /** A short state, such as a document's processing status, held at a status column's width. */
+  status?: boolean
+  /**
+   * Its place in the order the list drops columns as it narrows, 1 first (DataTable's
+   * `dropOrder`). A column without one stays beside the name at every width.
+   */
+  dropOrder?: number
 }
 
 /** A folder or a resource. Folders open in place; resources navigate. */
@@ -153,11 +155,11 @@ export function ResourceTable({
   const selectedCount = bulkCount ?? selected?.size ?? 0
   const overLimit = bulkLimit !== undefined && selectedCount > bulkLimit
   const limitReason = overLimit ? `Select ${bulkLimit} or fewer` : undefined
-  // Most destructive first (L585): a bulk Delete leads the selection's commands.
+  // As in a row's menu, a bulk Delete comes last.
   const destructive = (action: MenuAction) =>
     Number(!action.children && Boolean(action.destructive))
   const orderedBulk = [...(bulkActions ?? [])].sort(
-    (left, right) => destructive(right) - destructive(left)
+    (left, right) => destructive(left) - destructive(right)
   )
 
   const tableColumns: TableColumn[] = [
@@ -166,8 +168,10 @@ export function ResourceTable({
       (column): TableColumn => ({
         key: column.id,
         label: column.label,
-        kind: column.numeric ? 'number' : 'text',
-        showFrom: column.narrow ? undefined : column.optional ? 'wide' : 'compact',
+        kind: column.numeric ? 'number' : column.status ? 'status' : 'text',
+        // Every column after the name holds one width, so only the name gives as the list narrows.
+        width: column.numeric || column.status ? undefined : 'compact',
+        dropOrder: column.dropOrder,
       })
     ),
   ]
@@ -225,7 +229,6 @@ export function ResourceTable({
   })
 
   const hasMoreInMemory = rows.length > shownCount
-  const quietPaging = !pending && (hasMoreInMemory || loadMore?.hasMore)
 
   const content = (
     <div
@@ -248,6 +251,13 @@ export function ResourceTable({
         search={search}
         toolbarEnd={controls}
         rowActions={Boolean(rowActions)}
+        loadMore={
+          pending
+            ? undefined
+            : hasMoreInMemory
+              ? { hasMore: true, onLoadMore: () => setRevealed((count) => count + PAGE_SIZE) }
+              : loadMore
+        }
         columns={tableColumns}
         rows={tableRows}
         selection={
@@ -293,16 +303,6 @@ export function ResourceTable({
             : undefined
         }
       />
-      {quietPaging && (
-        <ListEnd
-          hasMore
-          onLoadMore={
-            hasMoreInMemory
-              ? () => setRevealed((count) => count + PAGE_SIZE)
-              : (loadMore?.onLoadMore ?? (() => {}))
-          }
-        />
-      )}
       {drag && <div ref={drag.ghost} className={styles.ghost} aria-hidden='true' />}
     </div>
   )

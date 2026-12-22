@@ -62,6 +62,7 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 | 2026-12-21 | An open file is as immersive as a table (the design owner: "the files are current not immersive and they need to be a bit nicer and cohesive with the platform. Take a look at tables"): it sits flush with one scroller and space after its end, and no preview draws a second line of controls. Pages, zoom and a workbook's sheets move to the left of the page's control bar, at the size and gap of a table's Filter and Sort |
 | 2026-12-21 | Markdown gets a visible way in (the design owner: "custom buttons to do the things that are only visible once the user hits / … add that in the top right and its a menu dropdown"): Insert, in the control bar, lists every `/` command with its glyph and adds the block after the one holding the caret, so nothing written changes kind. A code block's Wrap toggle becomes a checked Wrap text row in the block's "…" menu, beside Delete |
 | 2026-12-21 | Two file layouts wait on the design owner: Markdown in a centered reading column (built) or on the page's text edge, and document pages on the plain page (built) or on a tinted canvas |
+| 2026-12-21 | Buttons run as menus do, quietest on the left and the most notable or most destructive on the right (the design owner: "Most destructive or most notable action on the right and then things on the left of it"). This replaces the left-to-right order of L453, L465 and L586, in control bars, details headers, row buttons and selection commands |
 
 ## Phase 1 — Repo cleanup (brief L25–66)
 
@@ -177,7 +178,7 @@ One component replaces `Button`, `IconButton`, `Chip` and `ControlRow` (L121–1
 - `size`: `sm` · `default` · `lg`. Icon and text sizes follow the size; callers never size icons.
 - `width`: `wrap` (content width, fixed max) · `full` (fills the row; `default` only).
 - `iconLeft` (an icon, a provider mark, or `sim` for the logo case), `iconRight`.
-- `href` makes it a link; `selected` marks the current page; `disabled` shows only the not-allowed cursor (no opacity, except a disabled primary send or submit); `disabledReason` explains it in the shared tooltip.
+- `href` makes it a link; `selected` marks the current page; `disabled` shows only the not-allowed cursor (no opacity, except a disabled primary send or submit, or the solid red confirm in its place); `disabledReason` explains it in the shared tooltip.
 - `options`: menu entries; a "…" button replaces the right edge on hover and opens the shared menu, and a right click opens the same menu.
 - `indicator`: `pinned` · `loading` · `unread` in the same slot; priority options-on-hover > loading/unread > pinned > none.
 - `onRemove`: the left icon becomes a × on hover (recents, attachments); `removeAt: 'end'` keeps the × at the right edge, always visible (panel tabs).

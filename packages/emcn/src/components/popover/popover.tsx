@@ -74,6 +74,8 @@ export function Popover({
             // Under the sidebar's 8px inset: Base UI flips alignment at its padding plus 1px, so
             // an 8px padding would flip a menu anchored to the sidebar's edge to the other side.
             collisionPadding={registry.insetPopup}
+            // A panel is wide enough that flipping would land it over the sidebar, so it slides.
+            collisionAvoidance={presentation === 'panel' ? { align: 'shift' } : undefined}
             positionMethod='fixed'
           >
             <BasePopover.Popup

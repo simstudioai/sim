@@ -374,18 +374,6 @@ export function MembersPanel({ organization }: MembersPanelProps) {
                   rowLabel: (row) => String(row.values.person ?? ''),
                   actions: (
                     <>
-                      <Button
-                        variant='destructive'
-                        disabled={removalBlocked !== undefined}
-                        disabledReason={removalBlocked}
-                        onClick={() =>
-                          removingMembers.length
-                            ? setRemoval(removingMembers)
-                            : setRemoving(selected)
-                        }
-                      >
-                        Remove access
-                      </Button>
                       <Menu
                         label={workspace ? 'Change access' : 'Change role'}
                         icon={null}
@@ -401,6 +389,18 @@ export function MembersPanel({ organization }: MembersPanelProps) {
                           onSelect: () => void changeSelected(value),
                         }))}
                       />
+                      <Button
+                        variant='destructive'
+                        disabled={removalBlocked !== undefined}
+                        disabledReason={removalBlocked}
+                        onClick={() =>
+                          removingMembers.length
+                            ? setRemoval(removingMembers)
+                            : setRemoving(selected)
+                        }
+                      >
+                        Remove access
+                      </Button>
                     </>
                   ),
                 }

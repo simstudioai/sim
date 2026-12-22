@@ -303,6 +303,12 @@ function SourceSettingsForm({
             : 'Pause search'
           : action.text
       }${action.disabled && action.tooltip ? ` (${action.tooltip})` : ''}`,
+      icon:
+        action.id === 'delete'
+          ? ('trash' as const)
+          : connector.status === 'paused'
+            ? ('eye' as const)
+            : ('eye-off' as const),
       disabled: action.disabled,
       destructive: action.id === 'delete',
       separatorBefore: action.id === 'delete',

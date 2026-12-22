@@ -326,8 +326,8 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
         toolbarEnd={inviteControl}
         columns={[
           { key: 'person', label: 'Name', kind: 'text', primary: true, width: 'regular' },
-          { key: 'email', label: 'Email', kind: 'text', showFrom: 'compact' },
-          { key: 'role', label: 'Access', kind: 'status', width: 'compact' },
+          { key: 'email', label: 'Email', kind: 'text', dropOrder: 1 },
+          { key: 'role', label: 'Access', kind: 'status' },
         ]}
         selection={
           canManage
@@ -337,14 +337,6 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
                 rowLabel: (row) => String(row.values.person ?? ''),
                 actions: (
                   <>
-                    <Button
-                      variant='destructive'
-                      disabled={removalBlocked !== undefined}
-                      disabledReason={removalBlocked}
-                      onClick={() => setRemoving(selected)}
-                    >
-                      Remove access
-                    </Button>
                     <Menu
                       label='Change access'
                       icon={null}
@@ -357,6 +349,14 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
                         onSelect: () => changeAccess(value),
                       }))}
                     />
+                    <Button
+                      variant='destructive'
+                      disabled={removalBlocked !== undefined}
+                      disabledReason={removalBlocked}
+                      onClick={() => setRemoving(selected)}
+                    >
+                      Remove access
+                    </Button>
                   </>
                 ),
               }

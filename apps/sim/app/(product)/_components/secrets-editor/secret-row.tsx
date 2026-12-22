@@ -26,13 +26,16 @@ function secretRowActions({
   onDelete?: () => void
 }): MenuAction[] {
   return [
-    ...(onViewDetails ? [{ id: 'details', label: 'View details', onSelect: onViewDetails }] : []),
-    { id: 'copy', label: 'Copy name', onSelect: () => copySecretName(name) },
+    ...(onViewDetails
+      ? [{ id: 'details', label: 'View details', icon: 'I075' as const, onSelect: onViewDetails }]
+      : []),
+    { id: 'copy', label: 'Copy name', icon: 'I006' as const, onSelect: () => copySecretName(name) },
     ...(onDelete
       ? [
           {
             id: 'delete',
             label: 'Delete',
+            icon: 'trash' as const,
             destructive: true,
             separatorBefore: true,
             onSelect: onDelete,

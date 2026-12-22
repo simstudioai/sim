@@ -6,7 +6,6 @@ import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
-import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, StatusText } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
@@ -89,9 +88,9 @@ const SORT_FIELD = { index: 'chunkIndex', tokens: 'tokenCount', status: 'enabled
 
 /** The list's lanes after the content: index, tokens on the trailing edge, and whether it is searchable. */
 const CHUNK_COLUMNS: readonly ResourceColumn[] = [
-  { id: 'index', label: 'Index' },
-  { id: 'tokens', label: 'Tokens', numeric: true },
-  { id: 'status', label: 'Status', narrow: true },
+  { id: 'index', label: 'Index', numeric: true, dropOrder: 1 },
+  { id: 'tokens', label: 'Tokens', numeric: true, dropOrder: 2 },
+  { id: 'status', label: 'Status', status: true },
 ]
 
 /**
@@ -607,8 +606,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
     </ControlBar>
   )
 
-  const listViewport = useRef<HTMLDivElement | null>(null)
-  const listColumn = useScrollEdges<HTMLDivElement>('vertical', { viewport: listViewport })
+  const listColumn = useRef<HTMLDivElement>(null)
   const processing =
     !document || completed
       ? undefined
@@ -674,7 +672,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
     ) : null
   else
     content = (
-      <div ref={listColumn} className={styles.list} role='region' aria-label='Chunks'>
+      <div ref={listColumn} className={styles.list}>
         {chunkError ? (
           <FailureNotice
             title={list.error ? 'Couldn’t load chunks' : 'Search failed'}
@@ -684,6 +682,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
           />
         ) : (
           <ResourceTable
+            bounded
             label='Chunks'
             nameLabel='Content'
             columns={CHUNK_COLUMNS}
@@ -754,7 +753,9 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
               pageCount={totalPages}
               onPageChange={(next) => {
                 selection.clear()
-                listViewport.current?.scrollTo({ top: 0 })
+                listColumn.current
+                  ?.querySelector('[data-scroll-axis="vertical"]')
+                  ?.scrollTo({ top: 0 })
                 void goToPage(next)
               }}
             />

@@ -129,18 +129,6 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
       <SectionStack>
         {header(
           <>
-            {canRemoveSlackSetup && (
-              <Button
-                variant='destructive'
-                disabled={accounts.isFetching}
-                onClick={() => {
-                  connections.resetSlackRemoval()
-                  setRemovingSlackAccounts(true)
-                }}
-              >
-                Remove app setup
-              </Button>
-            )}
             {approved ? (
               (needsSlackSetup ||
                 (connectorAllowed &&
@@ -173,6 +161,18 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
                   </Button>
                 </span>
               </Tooltip>
+            )}
+            {canRemoveSlackSetup && (
+              <Button
+                variant='destructive'
+                disabled={accounts.isFetching}
+                onClick={() => {
+                  connections.resetSlackRemoval()
+                  setRemovingSlackAccounts(true)
+                }}
+              >
+                Remove app setup
+              </Button>
             )}
           </>
         )}

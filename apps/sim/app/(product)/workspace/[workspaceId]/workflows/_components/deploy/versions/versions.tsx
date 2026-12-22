@@ -38,7 +38,7 @@ function versionState(version: DeploymentVersion) {
 const COLUMNS = [
   { key: 'version', label: 'Version', kind: 'text', primary: true },
   { key: 'status', label: 'Status', kind: 'status', width: 'compact' },
-  { key: 'deployedBy', label: 'Deployed by', kind: 'text', showFrom: 'compact' },
+  { key: 'deployedBy', label: 'Deployed by', kind: 'text', dropOrder: 1 },
   { key: 'deployed', label: 'Deployed', kind: 'text' },
 ] as const
 

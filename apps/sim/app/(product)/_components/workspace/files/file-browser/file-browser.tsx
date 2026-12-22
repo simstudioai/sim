@@ -117,15 +117,15 @@ const EMPTY_FILES: WorkspaceFileRecord[] = []
 const EMPTY_FOLDERS: WorkspaceFileFolderApi[] = []
 
 const COLUMNS: readonly ResourceColumn[] = [
-  { id: 'size', label: 'Size', numeric: true },
-  { id: 'type', label: 'Type', optional: true },
-  { id: 'created', label: 'Created', optional: true },
-  { id: 'owner', label: 'Owner', optional: true },
-  { id: 'updated', label: 'Last updated', narrow: true },
+  { id: 'size', label: 'Size', numeric: true, dropOrder: 5 },
+  { id: 'type', label: 'Type', dropOrder: 3 },
+  { id: 'created', label: 'Created', dropOrder: 1 },
+  { id: 'owner', label: 'Owner', dropOrder: 2 },
+  { id: 'updated', label: 'Last updated', dropOrder: 6 },
 ]
 const SEARCH_COLUMNS: readonly ResourceColumn[] = [
   ...COLUMNS,
-  { id: 'location', label: 'Location', optional: true },
+  { id: 'location', label: 'Location', dropOrder: 4 },
 ]
 const SORTS = [
   { id: 'name', label: 'Name' },

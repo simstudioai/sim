@@ -95,14 +95,14 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
                       </Button>
                     ) : (
                       <>
-                        <Button variant='destructive' onClick={() => setRevoking(person)}>
-                          Revoke
-                        </Button>
                         {person.remindable && (
                           <Button onClick={() => void actions.resend(person.id, person.emailed)}>
                             {person.emailed ? 'Send reminder' : 'Send email'}
                           </Button>
                         )}
+                        <Button variant='destructive' onClick={() => setRevoking(person)}>
+                          Revoke
+                        </Button>
                       </>
                     )}
                   </>

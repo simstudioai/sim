@@ -34,15 +34,15 @@ const VIEW = parseAsStringLiteral(MEETING_VIEWS.map(({ id }) => id))
   .withOptions({ history: 'push', clearOnDefault: true })
 
 const TITLE = { key: 'title', label: 'Title', kind: 'text', primary: true } as const
-const SUMMARY = { key: 'summary', label: 'Summary', kind: 'text', showFrom: 'wide' } as const
-const STATUS = { key: 'status', label: 'Status', kind: 'status', showFrom: 'compact' } as const
+const SUMMARY = { key: 'summary', label: 'Summary', kind: 'text', dropOrder: 1 } as const
+const STATUS = { key: 'status', label: 'Status', kind: 'status', dropOrder: 4 } as const
 const DATE = { key: 'date', label: 'Date', kind: 'text', width: 'compact' } as const
 const LENGTH = {
   key: 'length',
   label: 'Length',
   kind: 'text',
   width: 'compact',
-  showFrom: 'compact',
+  dropOrder: 3,
 } as const
 
 const COLUMNS = {
@@ -50,7 +50,7 @@ const COLUMNS = {
   shared: [
     TITLE,
     SUMMARY,
-    { key: 'owner', label: 'Owner', kind: 'text', showFrom: 'compact' },
+    { key: 'owner', label: 'Owner', kind: 'text', dropOrder: 2 },
     STATUS,
     DATE,
     LENGTH,
@@ -84,20 +84,30 @@ export function MeetingsPage({ organizationId }: MeetingsPageProps) {
   const deleted = view === 'deleted'
 
   const rowActions = (meeting: MeetingListItem): MenuAction[] => {
-    if (deleted) return [{ id: 'restore', label: 'Restore', onSelect: () => restore(meeting.id) }]
+    if (deleted)
+      return [
+        {
+          id: 'restore',
+          label: 'Restore',
+          icon: 'I055',
+          onSelect: () => restore(meeting.id),
+        },
+      ]
     const href = meetingPaths(scope, meeting.id).meeting
     const actions: MenuAction[] = [
-      { id: 'open', label: 'Open', href },
       {
         id: 'copy-link',
         label: 'Copy link',
+        icon: 'I006',
         onSelect: () => void copy(`${window.location.origin}${href}`),
       },
+      { id: 'open', label: 'Open', icon: 'I030', href },
     ]
     if (canDeleteListed(view, meeting))
       actions.push({
         id: 'delete',
         label: 'Delete',
+        icon: 'trash',
         destructive: true,
         separatorBefore: true,
         onSelect: () => setDeleting(meeting),

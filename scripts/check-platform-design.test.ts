@@ -1640,7 +1640,7 @@ it('fails [duplicate-token] where one category names a value twice in every them
   }
 }, 30_000)
 
-it('fails [disabled-opacity] where a disabled control dims, and passes a dimming primary control', () => {
+it('fails [disabled-opacity] where a disabled control dims, and passes a dimming primary or solid red control', () => {
   const { root, put, run } = productFixture()
   const page = 'app/(product)/o/[organizationId]/home/_components/digest/digest.module.css'
   try {
@@ -1666,11 +1666,18 @@ it('fails [disabled-opacity] where a disabled control dims, and passes a dimming
 .series[data-dimmed] {
   opacity: var(--opacity-disabled);
 }
+.confirm[data-variant="destructive"][data-solid]:disabled {
+  opacity: var(--opacity-disabled);
+}
+.remove[data-variant="destructive"]:disabled {
+  opacity: var(--opacity-disabled);
+}
 `
     )
     const result = run()
-    for (const line of [2, 5]) expect(result.output).toContain(`${page}:${line} [disabled-opacity]`)
-    for (const line of [8, 11]) expect(result.output).not.toContain(`${page}:${line} [`)
+    for (const line of [2, 5, 17])
+      expect(result.output).toContain(`${page}:${line} [disabled-opacity]`)
+    for (const line of [8, 11, 14]) expect(result.output).not.toContain(`${page}:${line} [`)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

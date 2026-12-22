@@ -13,8 +13,8 @@ import { useAuthorizedAppsList } from '@/app/(product)/_lib/data/account'
 const TITLE = 'Authorized apps'
 const COLUMNS = [
   { key: 'name', label: 'App', kind: 'text' },
-  { key: 'access', label: 'Access', kind: 'text', showFrom: 'compact' },
-  { key: 'authorized', label: 'Authorized', kind: 'text', showFrom: 'wide' },
+  { key: 'access', label: 'Access', kind: 'text', dropOrder: 2 },
+  { key: 'authorized', label: 'Authorized', kind: 'text', dropOrder: 1 },
 ] as const
 
 /**
@@ -66,6 +66,7 @@ export function AuthorizedApps() {
                   {
                     id: 'revoke',
                     label: 'Revoke',
+                    icon: 'I105',
                     destructive: true,
                     onSelect: () => setRevoking({ id: app.id, name: app.name }),
                   },

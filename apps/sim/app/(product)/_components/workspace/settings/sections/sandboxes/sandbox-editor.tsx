@@ -238,13 +238,6 @@ export function SandboxEditor({
         {canAdmin &&
           (sandbox ? (
             <>
-              <Button
-                variant='destructive'
-                disabled={deleteSandbox.isPending}
-                onClick={() => setConfirmingDelete(true)}
-              >
-                Delete
-              </Button>
               <SettingsSaveBar
                 dirty={dirty}
                 saving={saving}
@@ -252,6 +245,13 @@ export function SandboxEditor({
                 onSave={() => void save()}
                 onDiscard={discard}
               />
+              <Button
+                variant='destructive'
+                disabled={deleteSandbox.isPending}
+                onClick={() => setConfirmingDelete(true)}
+              >
+                Delete
+              </Button>
             </>
           ) : (
             <Button disabled={saving || draft.name.trim().length === 0} onClick={() => void save()}>

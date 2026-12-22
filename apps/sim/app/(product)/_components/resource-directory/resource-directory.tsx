@@ -84,7 +84,7 @@ interface DirectorySubjectProps {
   leading: ReactNode
   title: string
   detail?: string
-  /** Buttons on the right, most destructive first and friendliest last (L451–453). */
+  /** Buttons on the right, a destructive one last (L451). */
   actions?: ReactNode
 }
 

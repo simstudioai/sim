@@ -289,11 +289,6 @@ export function PolicyDetail({
             : 'Overrides the organization defaults for the selected workspaces'
         }
       >
-        {canRemove && (
-          <Button variant='destructive' onClick={() => setConfirmingRemove(true)}>
-            Remove override
-          </Button>
-        )}
         {isNew ? (
           <AddOverride
             dirty={dirty}
@@ -314,6 +309,11 @@ export function PolicyDetail({
             onSave={onSave}
             onDiscard={onDiscard}
           />
+        )}
+        {canRemove && (
+          <Button variant='destructive' onClick={() => setConfirmingRemove(true)}>
+            Remove override
+          </Button>
         )}
       </DetailHeader>
       <FormFieldset disabled={isSaving}>

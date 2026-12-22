@@ -89,15 +89,6 @@ export function ShareMeeting({ organizationId, meeting, open, onOpenChange }: Sh
               detail={emailFailed ? 'Shared, but the email didn’t send' : person.email}
               actions={
                 <>
-                  <Button
-                    variant='destructive'
-                    size='sm'
-                    aria-label={`Remove ${person.name}`}
-                    disabled={sharing.removingId === person.userId}
-                    onClick={() => sharing.remove(person.userId)}
-                  >
-                    {sharing.removingId === person.userId ? 'Removing…' : 'Remove'}
-                  </Button>
                   {emailFailed && (
                     <>
                       <Button size='sm' onClick={() => copyLink(person.userId)}>
@@ -112,6 +103,15 @@ export function ShareMeeting({ organizationId, meeting, open, onOpenChange }: Sh
                       </Button>
                     </>
                   )}
+                  <Button
+                    variant='destructive'
+                    size='sm'
+                    aria-label={`Remove ${person.name}`}
+                    disabled={sharing.removingId === person.userId}
+                    onClick={() => sharing.remove(person.userId)}
+                  >
+                    {sharing.removingId === person.userId ? 'Removing…' : 'Remove'}
+                  </Button>
                 </>
               }
             />

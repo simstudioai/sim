@@ -6,10 +6,10 @@ import { DataTable } from '@sim/emcn/data-display'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { DateRangePicker } from '@sim/emcn/picker/date-picker'
+import type { LoadMoreState } from '@sim/emcn/scroll-area/use-load-more'
 import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
 import { FilterMenu } from '@/app/(product)/_components/filter-menu/filter-menu'
-import { ListEnd, type ListEndProps } from '@/app/(product)/_components/workspace/list-end/list-end'
 import styles from '@/app/(product)/_components/workspace/logs/run-list/run-list.module.css'
 import {
   RUN_STATUS_LABEL,
@@ -53,11 +53,10 @@ const SORT_LABEL: Record<(typeof RUN_SORTS)[number], string> = {
 const COLUMNS = [
   { key: 'workflow', label: 'Workflow', kind: 'text', primary: true },
   { key: 'status', label: 'Status', kind: 'status' },
-  { key: 'trigger', label: 'Trigger', kind: 'text', showFrom: 'wide' },
-  { key: 'duration', label: 'Duration', kind: 'number', showFrom: 'compact' },
-  // Wide enough for its caption, which is longer than a number column's values.
-  { key: 'cu', label: 'Compute Units', kind: 'number', showFrom: 'wide', share: '11%' },
-  { key: 'started', label: 'Started', kind: 'number' },
+  { key: 'trigger', label: 'Trigger', kind: 'text', width: 'compact', dropOrder: 1 },
+  { key: 'duration', label: 'Duration', kind: 'number', dropOrder: 3 },
+  { key: 'cu', label: 'Compute Units', kind: 'number', dropOrder: 2 },
+  { key: 'started', label: 'Started', kind: 'number', dropOrder: 4 },
 ] as const
 
 const COLUMNS_WITHOUT_COST = COLUMNS.filter((column) => column.key !== 'cu')
@@ -87,7 +86,7 @@ interface RunListProps {
   workflows: readonly RunFilterOption[]
   folders?: readonly RunFilterOption[]
   /** Reading further down the list; the page refreshes itself, so new runs join on their own. */
-  more: ListEndProps
+  more: LoadMoreState
   /** Told the index of the last run in view as the reader scrolls, so a refresh can keep their place. */
   onRowsInView?: (lastIndex: number) => void
   /** A row's commands on its ellipsis and right-click; without them a row has no menu. */
@@ -183,11 +182,11 @@ export function RunList({
 
   const selectedRun = runs.find((run) => run.id === selectedIds[0])
   const selectedActions = selectedRun && rowActions?.(selectedRun)
-  /** A toolbar runs from the most destructive on the left, so Stop leads (L586). */
+  /** As in the row's menu, what ends the run comes last. */
   const toolbarActions = [
-    selectedActions?.stop,
-    selectedActions?.retry,
     selectedActions?.openWorkflow,
+    selectedActions?.retry,
+    selectedActions?.stop,
   ].filter((action) => action !== undefined)
 
   const filters = (
@@ -296,6 +295,16 @@ export function RunList({
         empty={read?.status === 'pending' ? '' : filtered ? 'No matching runs' : 'No runs yet'}
         toolbarEnd={controls}
         virtualized={{ keepRowId: revealedRun, onRowsInView }}
+        // The next page loads without a loading line, so its state only holds the request back.
+        loadMore={
+          read?.status === 'pending'
+            ? undefined
+            : {
+                hasMore: more.hasMore && !more.loading,
+                error: more.error,
+                onLoadMore: more.onLoadMore,
+              }
+        }
         rowActions={Boolean(rowActions)}
         columns={costHidden ? COLUMNS_WITHOUT_COST : COLUMNS}
         selection={
@@ -347,14 +356,6 @@ export function RunList({
           menu: rowActions ? { label: 'Run actions', actions: () => rowMenu(run) } : undefined,
         }))}
       />
-      {read?.status !== 'pending' && (
-        <ListEnd
-          hasMore={more.hasMore}
-          onLoadMore={more.onLoadMore}
-          loading={more.loading}
-          error={more.error}
-        />
-      )}
     </WorkspaceTabPage>
   )
 }

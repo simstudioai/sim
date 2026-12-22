@@ -98,15 +98,15 @@ const EMPTY_TABLES: TableDefinition[] = []
 const EMPTY_FOLDERS: ResourceFolder[] = []
 
 const COLUMNS: readonly ResourceColumn[] = [
-  { id: 'columns', label: 'Columns', numeric: true, optional: true },
-  { id: 'rows', label: 'Rows', numeric: true },
-  { id: 'created', label: 'Created', optional: true },
-  { id: 'owner', label: 'Owner', optional: true },
-  { id: 'updated', label: 'Last updated', narrow: true },
+  { id: 'columns', label: 'Columns', numeric: true, dropOrder: 3 },
+  { id: 'rows', label: 'Rows', numeric: true, dropOrder: 5 },
+  { id: 'created', label: 'Created', dropOrder: 1 },
+  { id: 'owner', label: 'Owner', dropOrder: 2 },
+  { id: 'updated', label: 'Last updated', dropOrder: 6 },
 ]
 const SEARCH_COLUMNS: readonly ResourceColumn[] = [
   ...COLUMNS,
-  { id: 'location', label: 'Location', optional: true },
+  { id: 'location', label: 'Location', dropOrder: 4 },
 ]
 const SORTS = [
   { id: 'name', label: 'Name' },

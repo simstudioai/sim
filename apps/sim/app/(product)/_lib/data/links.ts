@@ -232,11 +232,13 @@ export function useSourceLinkAction(
     return {
       id: 'sim-link',
       label: `Copy sim/${existing.name}`,
+      icon: 'I006',
       onSelect: () => void copyLink(existing.name, `Copied sim/${existing.name}`),
     }
   return {
     id: 'sim-link',
     label: 'Create link',
+    icon: 'I074',
     disabled: isPending,
     onSelect: () => onCreate({ url: source.url, name: suggestSimLinkName(source.title) }),
   }

@@ -125,6 +125,14 @@
   min-inline-size: 0;
   margin-inline-start: auto;
 }
+/* A subject row's last button ends its text, not its hover surface, on the trailing text edge, as a
+ * control bar's does. A tag shows its own edge, and a popup's rows share its inset, so both keep it. */
+.row[data-read-only]:has(> .actions):not(
+    :has(> .actions > [data-intent]:last-child),
+    [data-material="floating"] *
+  ) {
+  padding-inline-end: 0;
+}
 /* The "…" sits over the row's end, outside its target; the row keeps room for it (L121). */
 .entry[data-options] > .row {
   padding-inline-end: calc(var(--size-control) + var(--padding-control));

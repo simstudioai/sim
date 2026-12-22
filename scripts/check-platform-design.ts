@@ -841,13 +841,13 @@ function checkCss(file: string, sheet: postcss.Root) {
       parent.selectors.some(
         (selector) =>
           /:disabled\b|\[(?:data|aria)-disabled\b/.test(selector) &&
-          !selector.includes('[data-variant="primary"]')
+          !/\[data-variant="primary"\]|\[data-variant="destructive"\]\[data-solid\]/.test(selector)
       )
     )
       report(
         'disabled-opacity',
         location,
-        'A disabled control changes only its cursor; only a primary send or submit dims'
+        'A disabled control changes only its cursor; only a primary send or submit, or a solid red confirm, dims'
       )
   })
   if (broadTokens) return

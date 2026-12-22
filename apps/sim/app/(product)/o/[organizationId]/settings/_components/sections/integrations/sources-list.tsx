@@ -88,9 +88,6 @@ export function SourcesList({
           detail={row.description}
           actions={
             <>
-              <Button variant='destructive' disabled={row.removeDisabled} onClick={remove}>
-                Remove source
-              </Button>
               {row.more.map((action) =>
                 action.href !== undefined ? (
                   <Button key={action.label} href={action.href}>
@@ -102,6 +99,9 @@ export function SourcesList({
                   </Button>
                 )
               )}
+              <Button variant='destructive' disabled={row.removeDisabled} onClick={remove}>
+                Remove source
+              </Button>
             </>
           }
         />
@@ -115,6 +115,7 @@ export function SourcesList({
           {
             id: 'remove',
             label: 'Remove source',
+            icon: 'I105',
             destructive: true,
             separatorBefore: row.more.length > 0,
             disabled: row.removeDisabled,

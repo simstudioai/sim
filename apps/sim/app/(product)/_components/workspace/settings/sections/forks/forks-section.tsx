@@ -140,6 +140,7 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
   const disconnectAction = (node: { id: string; name: string }) => ({
     id: 'disconnect',
     label: 'Disconnect',
+    icon: 'I105' as const,
     destructive: true,
     onSelect: () => setConfirmUnlink({ id: node.id, name: node.name }),
   })
@@ -220,6 +221,7 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
                           {
                             id: 'open',
                             label: 'Open workspace',
+                            icon: 'I030' as const,
                             onSelect: () => openWorkspace(parent.id),
                             disabled: !parent.viewerAccessible,
                             disabledReason: parent.viewerAccessible ? undefined : NO_ACCESS_REASON,

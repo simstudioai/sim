@@ -7,7 +7,7 @@ interface ProviderHeadingProps {
   description: string
   providerId?: string
   icon?: ComponentType<{ className?: string }>
-  /** Buttons on the row's right, most destructive first (L451–453). */
+  /** Buttons on the row's right, a destructive one last (L451). */
   actions?: ReactNode
 }
 

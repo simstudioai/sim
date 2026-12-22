@@ -61,7 +61,14 @@ export function SourceRow({ row, onOpen, onSummarize, onLeave }: SourceRowProps)
     connectorType: row.connectorType,
   })
   const summarize: MenuAction[] = onSummarize
-    ? [{ id: 'summarize', label: 'Summarize', onSelect: () => onSummarize(row) }]
+    ? [
+        {
+          id: 'summarize',
+          label: 'Summarize',
+          icon: 'I073',
+          onSelect: () => onSummarize(row),
+        },
+      ]
     : []
   const actions = row.unavailable ? null : url ? (
     <LinkActions
@@ -72,6 +79,7 @@ export function SourceRow({ row, onOpen, onSummarize, onLeave }: SourceRowProps)
         {
           id: 'copy',
           label: 'Copy link',
+          icon: 'I006',
           onSelect: () =>
             void copy(url).then((copied) => {
               if (!copied) toast.error('Failed to copy link')

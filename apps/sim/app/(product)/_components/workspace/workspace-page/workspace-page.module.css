@@ -40,6 +40,9 @@
   min-block-size: 0;
   padding-block-end: 0;
 }
+.page[data-bounded] > .body {
+  min-block-size: 0;
+}
 .fillContent {
   display: flex;
   flex: 1;

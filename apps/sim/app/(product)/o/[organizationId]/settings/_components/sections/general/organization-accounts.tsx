@@ -11,7 +11,7 @@ import { usePersonalAccountsList } from '@/app/(product)/_lib/data/account'
 
 const COLUMNS = [
   { key: 'name', label: 'Account', kind: 'text' },
-  { key: 'service', label: 'Service', kind: 'text', showFrom: 'compact' },
+  { key: 'service', label: 'Service', kind: 'text', dropOrder: 1 },
   { key: 'status', label: 'Status', kind: 'status' },
 ] as const
 
@@ -67,6 +67,7 @@ export function OrganizationAccounts() {
                   {
                     id: 'disconnect',
                     label: 'Disconnect',
+                    icon: 'I105',
                     destructive: true,
                     onSelect: () => setPending(account),
                   },

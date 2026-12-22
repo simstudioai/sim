@@ -30,7 +30,7 @@ const COLUMNS = [
   { key: 'name', label: 'Enterprise', kind: 'text' },
   { key: 'validations', label: 'Validations', kind: 'number' },
   { key: 'expires', label: 'Expiration', kind: 'text' },
-  { key: 'created', label: 'Created (UTC)', kind: 'text', showFrom: 'compact' },
+  { key: 'created', label: 'Created (UTC)', kind: 'text', dropOrder: 1 },
 ] as const
 const EMPTY_DRAFT: LicenseDraft = { name: '', approvalReference: '', expirationDate: null }
 

@@ -147,12 +147,14 @@ export function FileAccess({ workspaceId, file, canEdit }: FileAccessProps) {
                     ? {
                         id: 'unshare',
                         label: 'Unshare',
+                        icon: 'I105',
                         destructive: true,
                         onSelect: () => setRemoving([row]),
                       }
                     : {
                         id: 'remove',
                         label: 'Remove',
+                        icon: 'I105',
                         destructive: true,
                         disabled: rows.length <= 1,
                         disabledReason: LAST_ENTRY_REASON,
