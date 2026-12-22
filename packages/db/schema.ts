@@ -9067,14 +9067,9 @@ export const knowledgeConnector = pgTable(
     /**
      * The credential used to index content. In members mode it is optional:
      * NULL indexes the union of members' listings; a dedicated credential
-     * indexes content while members only establish document visibility. Not yet a
-     * foreign key: rows written before the `credential` table existed may
-     * still hold a raw `account.id`, which script migration 0011 remaps.
-     * contract-pending(after 0011 has run in production): add the reference to
-     * `credential.id` with ON DELETE SET NULL and remove the raw account-id
-     * fallback in lib/oauth/credential-service.ts.
+     * indexes content while members only establish document visibility.
      */
-    credentialId: text('credential_id'),
+    credentialId: text('credential_id').references(() => credential.id, { onDelete: 'set null' }),
     encryptedApiKey: text('encrypted_api_key'),
     sourceConfig: json('source_config').notNull(),
     syncMode: text('sync_mode').notNull().default('full'),
