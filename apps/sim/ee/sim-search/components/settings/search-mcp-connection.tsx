@@ -261,19 +261,17 @@ export function SearchMcpConnection({ endpoint, allowedApps }: SearchMcpConnecti
   return (
     <>
       <ChipModalField type='custom' title='App' flush>
-        <div className='w-[240px] shrink-0'>
-          <ChipDropdown
-            value={client}
-            onChange={(value) => {
-              const next = clients.find((item) => item.value === value)
-              if (next) setSelected(next.value)
-            }}
-            options={clients.map(({ value, label }) => ({ value, label }))}
-            aria-label={`MCP app: ${option.label}`}
-            align='start'
-            fullWidth
-          />
-        </div>
+        <ChipDropdown
+          value={client}
+          onChange={(value) => {
+            const next = clients.find((item) => item.value === value)
+            if (next) setSelected(next.value)
+          }}
+          options={clients.map(({ value, label }) => ({ value, label }))}
+          aria-label={`MCP app: ${option.label}`}
+          align='start'
+          fullWidth
+        />
       </ChipModalField>
       {!configuration ? (
         <ChipModalField

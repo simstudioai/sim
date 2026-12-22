@@ -44,7 +44,6 @@ function HourField({ id, title, hint, value, onChange }: HourFieldProps) {
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder='No limit'
-        className='w-[220px]'
       />
       <p className='text-caption text-[var(--text-muted)]'>{hint}</p>
     </div>

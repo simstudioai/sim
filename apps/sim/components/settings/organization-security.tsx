@@ -92,17 +92,16 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
   const [showEnableConfirm, setShowEnableConfirm] = useState(false)
 
   if (!data) {
+    if (!error) return null
     return (
       <SettingsSection label='Two-factor authentication'>
-        {error ? (
-          <SettingsQueryErrorState
-            error={error}
-            fallback='Failed to load the two-factor requirement'
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
-            variant='inline'
-          />
-        ) : null}
+        <SettingsQueryErrorState
+          error={error}
+          fallback='Failed to load the two-factor requirement'
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+          variant='inline'
+        />
       </SettingsSection>
     )
   }
@@ -184,10 +183,11 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
 
 function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySettingsProps) {
   const { data, error, isPending, isFetching, refetch } = useOrganizationNetwork(organizationId)
+  if (isPending) return null
 
   return (
     <SettingsSection label='Outbound IP addresses'>
-      {isPending ? null : error || data?.mode === 'unavailable' ? (
+      {error || data?.mode === 'unavailable' ? (
         <SettingsQueryErrorState
           error={error}
           fallback='Could not load network settings'
@@ -196,7 +196,7 @@ function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySett
           variant='inline'
         />
       ) : data?.mode === 'gateway' && data.publicIps.length > 0 ? (
-        <div className='flex flex-col gap-3'>
+        <div className='flex flex-col gap-2'>
           <p className='text-caption text-[var(--text-muted)]'>
             Allowlist every address below for supported HTTPS connections.
           </p>

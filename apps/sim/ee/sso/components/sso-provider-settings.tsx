@@ -759,7 +759,7 @@ export function SsoProviderSettings({
                     { label: 'SAML', value: 'saml' },
                   ]}
                   placeholder='Select provider type'
-                  matchTriggerWidth={false}
+                  fullWidth
                 />
               </SettingRow>
 

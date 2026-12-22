@@ -688,8 +688,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: Lock,
     unified: {
       id: 'security',
-      description:
-        'Require two-factor authentication, manage session policies, and view outbound IP addresses.',
+      description: 'Set sign-in rules and see outbound IP addresses.',
       group: 'organization',
       order: 8,
       requiresHosted: true,
