@@ -29,6 +29,21 @@ vi.hoisted(() => {
   })
 })
 const service = vi.hoisted(() => ({ url: '' }))
+/** The organization that blocks personal connections, as its default permission group can. */
+const personal = vi.hoisted(() => ({ blocks: undefined as string | undefined }))
+vi.mock('@/lib/permission-groups/resolve.server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/permission-groups/resolve.server')>()
+  const { DEFAULT_PERMISSION_GROUP_CONFIG } = await import('@/lib/permission-groups/fields')
+  return {
+    ...actual,
+    getUserPermissionConfigForOrganization: async (
+      ...args: Parameters<typeof actual.getUserPermissionConfigForOrganization>
+    ) =>
+      args[0] === personal.blocks
+        ? { ...DEFAULT_PERMISSION_GROUP_CONFIG, disablePersonalCredentials: true }
+        : actual.getUserPermissionConfigForOrganization(...args),
+  }
+})
 vi.mock('@/lib/mothership/server/agent-url', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mothership/server/agent-url')>()),
   getMothershipBaseURL: async () => service.url,
@@ -66,6 +81,7 @@ import {
 } from '@/lib/mothership/sources/accounts'
 import { listSourceAccounts, setSourceAccount } from '@/lib/mothership/sources/application/accounts'
 import { FakeConfluence } from '@/lib/mothership/sources/confluence.test-helpers'
+import { enqueueSourceDelivery } from '@/lib/mothership/sources/delivery'
 import { SOURCE_DELIVERY_EVENT } from '@/lib/mothership/sources/delivery-event'
 import { FakeDrive } from '@/lib/mothership/sources/drive.test-helpers'
 import {
@@ -1081,6 +1097,60 @@ describe('refreshing one document', () => {
     })
     await refresh()
     expect(memory.readableBy(mine.token)).toEqual({})
+  })
+})
+
+describe('an organization that blocks personal connections', () => {
+  afterEach(() => {
+    personal.blocks = undefined
+  })
+
+  it('has nothing read again with its accounts', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(mine)
+    await refresh()
+    const [row] = await db
+      .select()
+      .from(assistantSourceItem)
+      .where(eq(assistantSourceItem.externalId, issue.id))
+    await makeItemReadAgain(row.id)
+    const reads = linear.readsBy.length
+    personal.blocks = organizationId
+    await refresh()
+    expect(linear.readsBy).toHaveLength(reads)
+  })
+
+  it('has no places sent for its accounts', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    await list(mine)
+    const sent = memory.requests.length
+    personal.blocks = organizationId
+    await db.transaction((tx) =>
+      enqueueSourceDelivery(tx, { kind: 'places', accountId: mine.accountId, runId: 'again' })
+    )
+    await deliverEvents()
+    expect(memory.requests).toHaveLength(sent)
+  })
+
+  it('has its accounts withdrawn by the sweep, and what they found taken back', async () => {
+    const mine = await bind(ada, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [mine.credentialId] })
+    linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(mine)
+    await refresh()
+    expect(Object.keys(memory.readableBy(mine.token))).toHaveLength(1)
+    personal.blocks = organizationId
+    await sweepAccounts(Date.now() + 60_000)
+    await deliverEvents()
+    expect(memory.readableBy(mine.token)).toEqual({})
+    const accounts = await db
+      .select()
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.organizationId, organizationId))
+    expect(accounts.filter(({ status }) => status === 'active')).toEqual([])
   })
 })
 

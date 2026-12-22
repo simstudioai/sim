@@ -11,7 +11,7 @@ import { and, asc, eq, gt, inArray, isNull, lt, ne, or, type SQL, sql } from 'dr
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { sortAccessTokens } from '@/lib/knowledge/access/tokens'
 import type { SourceItem } from '@/lib/mothership/generated/memory-sources'
-import { isSourcesEnabled } from '@/lib/mothership/sources/availability'
+import { isSourcesEnabled, mayCrawlPersonalAccounts } from '@/lib/mothership/sources/availability'
 import { partsOf, withoutSecrets } from '@/lib/mothership/sources/content'
 import {
   deliverSourceItems,
@@ -170,7 +170,11 @@ async function refreshSourceItems(
 ): Promise<number> {
   const provider = sourceProvider(scope.provider)
   const { organizationId } = scope
-  if (!provider || !(await isSourcesEnabled(organizationId))) {
+  if (
+    !provider ||
+    !(await isSourcesEnabled(organizationId)) ||
+    !(await mayCrawlPersonalAccounts(organizationId))
+  ) {
     await postponeSource(scope, new Date(Date.now() + HOUR_MS))
     return 0
   }

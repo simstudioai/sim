@@ -26,7 +26,7 @@ import { isMemoryEraseOutstanding } from '@/lib/mothership/memories/outstanding-
 import { mothershipRequestHeaders } from '@/lib/mothership/request/headers'
 import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
-import { isSourcesEnabled } from '@/lib/mothership/sources/availability'
+import { isSourcesEnabled, mayCrawlPersonalAccounts } from '@/lib/mothership/sources/availability'
 import { withoutSecrets } from '@/lib/mothership/sources/content'
 import { SOURCE_DELIVERY_EVENT } from '@/lib/mothership/sources/delivery-event'
 
@@ -200,7 +200,11 @@ async function deliverPlaces(
     .where(eq(assistantSourceAccount.id, accountId))
   if (!account?.userId || account.status !== 'active') return
   const { organizationId, provider, userId, accountToken } = account
-  if (!(await isSourcesEnabled(organizationId))) return
+  if (
+    !(await isSourcesEnabled(organizationId)) ||
+    !(await mayCrawlPersonalAccounts(organizationId))
+  )
+    return
   const baseUrl = stripTrailingSlashes(await getMothershipBaseURL())
   if (
     await db.transaction((tx) => isMemoryEraseOutstanding(tx, { organizationId, userId }, baseUrl))

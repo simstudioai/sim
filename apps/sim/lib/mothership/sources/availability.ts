@@ -1,6 +1,8 @@
 import { env } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { isFeatureEnabled, isFeatureKnownEnabled } from '@/lib/core/config/feature-flags'
+import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
+import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 
 /** Whether this deployment has an assistant service to keep sources for at all. */
 export const canHaveSources = (): boolean => isHosted && Boolean(env.COPILOT_API_KEY)
@@ -22,4 +24,13 @@ export async function isSourcesKnownEnabled(organizationId: string): Promise<boo
     canHaveSources() &&
     (await isFeatureKnownEnabled('assistant-document-memory', { orgId: organizationId })) === true
   )
+}
+
+/**
+ * Whether an organization lets the crawler use its members' own connections at all: one that
+ * blocks personal connections does so for everyone, so none of its accounts may be used.
+ */
+export async function mayCrawlPersonalAccounts(organizationId: string): Promise<boolean> {
+  const config = await getUserPermissionConfigForOrganization(organizationId, null)
+  return !capabilityDeniedBy('credentials.personal', config)
 }

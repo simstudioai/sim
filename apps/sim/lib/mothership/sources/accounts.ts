@@ -22,7 +22,11 @@ import { LIVE_ENROLLMENT_STATUSES } from '@/lib/credential-groups/credentials'
 import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/organization-managed'
 import type { DbOrTx } from '@/lib/db/types'
 import { NO_TENANT_SEGMENT, subjectToken } from '@/lib/knowledge/access/tokens'
-import { canHaveSources, isSourcesKnownEnabled } from '@/lib/mothership/sources/availability'
+import {
+  canHaveSources,
+  isSourcesKnownEnabled,
+  mayCrawlPersonalAccounts,
+} from '@/lib/mothership/sources/availability'
 import { enqueueSourceDelivery, isForgetPending } from '@/lib/mothership/sources/delivery'
 import { dropObservations } from '@/lib/mothership/sources/items'
 import {
@@ -244,6 +248,49 @@ export async function sweepAccounts(stopAt: number): Promise<number> {
   if (orphans.length)
     logger.info('Withdrew accounts that are no longer connected', { count: orphans.length })
 
+  /** An organization that blocks personal connections has none of its accounts used, at once. */
+  const organizations = await db
+    .select({ organizationId: assistantSourceAccount.organizationId })
+    .from(assistantSourceAccount)
+    .where(notInArray(assistantSourceAccount.status, ENDED))
+    .groupBy(assistantSourceAccount.organizationId)
+    .orderBy(sql`random()`)
+    .limit(SWEEP_LIMIT)
+  let blocked = 0
+  for (const { organizationId } of organizations) {
+    if (Date.now() > stopAt) break
+    /** One organization that cannot be looked at now holds up none of the others, nor the sweep. */
+    const isAllowed = await mayCrawlPersonalAccounts(organizationId).catch((error: unknown) => {
+      logger.warn('Could not tell whether an organization blocks personal connections', {
+        organizationId,
+        error: getErrorMessage(error),
+      })
+      return true
+    })
+    if (isAllowed) continue
+    const accounts = await db
+      .select({
+        id: assistantSourceAccount.id,
+        organizationId: assistantSourceAccount.organizationId,
+        provider: assistantSourceAccount.provider,
+        accountToken: assistantSourceAccount.accountToken,
+      })
+      .from(assistantSourceAccount)
+      .where(
+        and(
+          eq(assistantSourceAccount.organizationId, organizationId),
+          notInArray(assistantSourceAccount.status, ENDED)
+        )
+      )
+    for (const account of accounts)
+      await db.transaction((tx) => withdrawAccount(tx, account, 'withdrawn'))
+    blocked += accounts.length
+  }
+  if (blocked)
+    logger.info('Withdrew accounts of organizations that block personal connections', {
+      count: blocked,
+    })
+
   const leftovers = await db
     .select({ id: assistantSourceAccount.id })
     .from(assistantSourceAccount)
@@ -259,7 +306,7 @@ export async function sweepAccounts(stopAt: number): Promise<number> {
     )
     .limit(SWEEP_LIMIT)
   for (const { id } of leftovers) if (!(await clearObservations(id, stopAt))) break
-  return orphans.length
+  return orphans.length + blocked
 }
 
 /**
