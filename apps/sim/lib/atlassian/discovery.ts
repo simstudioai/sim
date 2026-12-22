@@ -209,8 +209,10 @@ export async function listAtlassianSiteHosts(
   if (!Array.isArray(resources) || !resources.every(isAccessibleResource)) {
     throw new Error(`Invalid ${product} accessible-resources response`)
   }
-  const ofProduct = resources.filter((resource) =>
-    resource.scopes?.some((scope) => scope.includes(product.toLowerCase()))
+  const ofProduct = resources.filter(
+    ({ scopes }) =>
+      Array.isArray(scopes) &&
+      scopes.some((scope) => typeof scope === 'string' && scope.includes(product.toLowerCase()))
   )
   return [...new Set(ofProduct.map(({ url }) => new URL(normalizeAtlassianSiteUrl(url)).hostname))]
 }
