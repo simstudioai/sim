@@ -346,6 +346,11 @@ describe('migration safety audit', () => {
       'pg_type',
     ],
     [
+      'CREATE TYPE in the ELSE branch of an existence check',
+      "DO $$ BEGIN\n  IF to_regclass('jobs') IS NULL THEN\n    IF true THEN\n      RAISE NOTICE 'no jobs';\n    END IF;\n  ELSE\n    CREATE TYPE \"job_kind\" AS ENUM ('a');\n  END IF;\nEND $$;",
+      'pg_type',
+    ],
+    [
       'ADD CONSTRAINT after dropping the same name on another table',
       'ALTER TABLE "runs" DROP CONSTRAINT IF EXISTS "kind_check";--> statement-breakpoint\nALTER TABLE "jobs" ADD CONSTRAINT "kind_check" CHECK ("kind" <> \'\') NOT VALID;',
       'pg_constraint',
