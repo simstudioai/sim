@@ -33,12 +33,14 @@ export function CredentialDetailLayout({
     <div className='flex h-full flex-col bg-[var(--bg)]'>
       <div className={cn(PAGE_HEADER_BAR, 'justify-between')}>
         {back}
-        {actions ? <div className={HEADER_ACTION_CLUSTER}>{actions}</div> : null}
+        {actions ? <div className={cn(HEADER_ACTION_CLUSTER, 'gap-0.5')}>{actions}</div> : null}
       </div>
-      <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-6'>
-        <div className='mx-auto flex w-full max-w-[48rem] flex-col gap-7 pb-6'>
+      <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-12'>
+        <div className='mx-auto flex w-full max-w-[81rem] flex-col gap-8 pb-[54px]'>
           {/* Same element, class and column position the settings shell gives its page title. */}
-          {title ? <h1 className='text-lg text-[var(--text-body)]'>{title}</h1> : null}
+          {title ? (
+            <h1 className='text-lg font-medium text-[var(--text-primary)]'>{title}</h1>
+          ) : null}
           {children}
         </div>
       </div>

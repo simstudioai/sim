@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip, cn } from '@sim/emcn'
+import { Chip } from '@sim/emcn'
 import { ArrowRight } from '@sim/emcn/icons'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 
@@ -14,11 +14,6 @@ interface SettingsUpgradeNoticeProps {
    * the reason without a button that would only dead-end them.
    */
   canUpgrade?: boolean
-  /**
-   * Tightens the vertical rhythm for a modal, where the full-height centering a
-   * settings page wants would leave the dialog mostly empty.
-   */
-  compact?: boolean
 }
 
 /**
@@ -32,24 +27,17 @@ export function SettingsUpgradeNotice({
   title,
   description,
   canUpgrade = false,
-  compact = false,
 }: SettingsUpgradeNoticeProps) {
   const { navigateToSettings } = useSettingsNavigation()
 
   return (
-    <div
-      className={cn('flex flex-col items-center justify-center gap-4', compact ? 'py-10' : 'py-20')}
-    >
-      <div className='text-center'>
-        <h3 className='text-md text-[var(--text-primary)]'>{title}</h3>
-        <p className='mt-1.5 text-sm text-[var(--text-muted)]'>{description}</p>
+    <div className='flex flex-col items-start gap-3'>
+      <div>
+        <h3 className='text-sm text-[var(--text-primary)]'>{title}</h3>
+        <p className='mt-0.5 text-sm text-[var(--text-muted)]'>{description}</p>
       </div>
       {canUpgrade && (
-        <Chip
-          variant='primary'
-          rightIcon={ArrowRight}
-          onClick={() => navigateToSettings({ section: 'billing' })}
-        >
+        <Chip rightIcon={ArrowRight} onClick={() => navigateToSettings({ section: 'billing' })}>
           Upgrade to Max
         </Chip>
       )}
