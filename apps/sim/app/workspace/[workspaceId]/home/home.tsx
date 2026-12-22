@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { cn, pageHeadingClassName, toast } from '@sim/emcn'
+import { cn, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
@@ -403,16 +403,15 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
           </div>
         )}
         {showEmptyState ? (
-          <div className='h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto'>
-            {/* Asymmetric padding biases the group up so the full cluster (heading + input + suggestions) sits at the optical center */}
-            <div className='flex min-h-full flex-col items-center justify-center px-3 pt-14 pb-8 md:px-6 md:pt-[2vh] md:pb-[22vh]'>
-              <h1 className={cn(pageHeadingClassName, 'mb-7 max-w-chat')}>
+          <div className='h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto px-3 pt-14 pb-8 md:px-12 md:py-[54px]'>
+            <div className='mx-auto flex w-full max-w-[81rem] flex-col'>
+              <h1 className='mb-8 text-2xl font-medium tracking-[-0.02em] text-[var(--text-primary)]'>
                 What should we get done{firstName ? `, ${firstName}` : ''}?
               </h1>
               <ChatPlanNotice />
               <div
                 ref={initialViewInputRef}
-                className='relative w-full max-w-chat'
+                className='relative w-full *:max-w-none'
                 onFocus={prefetchMothershipChat}
                 onPointerEnter={prefetchMothershipChat}
               >
@@ -436,14 +435,11 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
                     onStopGeneration={handleStopGeneration}
                   />
                 </ChatSurfaceProvider>
-                {/* Anchored out of flow so expanding/collapsing never shifts the centered input */}
-                <div className='relative md:absolute md:inset-x-0 md:top-full'>
-                  <SuggestedActions
-                    onSelectPrompt={(prompt) =>
-                      initialViewUserInputRef.current?.populatePrompt(prompt)
-                    }
-                  />
-                </div>
+                <SuggestedActions
+                  onSelectPrompt={(prompt) =>
+                    initialViewUserInputRef.current?.populatePrompt(prompt)
+                  }
+                />
               </div>
             </div>
           </div>

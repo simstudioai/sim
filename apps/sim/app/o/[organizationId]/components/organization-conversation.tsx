@@ -550,7 +550,7 @@ function OrganizationConversationContent({
       ) : compact ? (
         <>
           <div className='flex flex-1 items-center justify-center px-5'>
-            <h1 className='text-lg'>How can I help?</h1>
+            <h1 className='text-lg font-medium tracking-[-0.02em]'>How can I help?</h1>
           </div>
           <ComposerScrollArea className='px-3 pb-3'>{composer}</ComposerScrollArea>
         </>
@@ -565,16 +565,14 @@ function OrganizationConversationContent({
           }
         >
           {composer}
-          <div className='relative md:absolute md:inset-x-0 md:top-full'>
-            {requestMode !== 'assistant' ? (
-              <SuggestedActions
-                organizationId={organization.id}
-                onSelectPrompt={(prompt) => setDraft(mentionifyIntegrations(prompt))}
-              />
-            ) : (
-              !embedded && <GetStarted />
-            )}
-          </div>
+          {requestMode !== 'assistant' ? (
+            <SuggestedActions
+              organizationId={organization.id}
+              onSelectPrompt={(prompt) => setDraft(mentionifyIntegrations(prompt))}
+            />
+          ) : (
+            !embedded && <GetStarted />
+          )}
         </OrganizationLanding>
       )}
     </div>
