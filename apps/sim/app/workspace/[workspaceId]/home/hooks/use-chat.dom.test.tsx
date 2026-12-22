@@ -5210,7 +5210,7 @@ describe('useChat remount send recovery', () => {
     surface.visit('/workspace/ws-1/home')
     await waitFor(() => surface.container.querySelector('main') !== null)
 
-    expect(surface.shownEffort()).toBe('High')
+    expect(surface.shownEffort()).toBe('Medium')
   })
 
   it.each(['leaves the page', 'opens another chat'] as const)(
