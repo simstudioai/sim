@@ -122,7 +122,6 @@ import {
   classifyListing,
   classifySuspectListing,
   ConnectorDeletedException,
-  ConnectorSyncCapacityError,
   countLiveConnectorDocuments,
   createSyncRunState,
   keepsRecordedDocCount,
@@ -137,6 +136,7 @@ import { getRetryAfterMs } from '@/lib/knowledge/documents/utils'
 import { isWorkspaceRetired } from '@/lib/workspaces/retirement/state'
 import { getConnectorRequiredScopes } from '@/connectors/auth'
 import { CONNECTOR_REGISTRY } from '@/connectors/registry.server'
+import { ConnectorSyncCapacityError } from '@/connectors/source-error'
 import type {
   AccessibleScopePage,
   ConnectorConfig,
