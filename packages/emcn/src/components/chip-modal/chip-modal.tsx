@@ -366,7 +366,7 @@ const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
             disabled={closeDisabled || dismissDisabled}
             className='-mr-1'
           >
-            <X className='size-[14px]' />
+            <X className='size-4' />
             <span className='sr-only'>{closeAriaLabel}</span>
           </Button>
         </div>
@@ -1003,7 +1003,7 @@ function ChipModalPasswordControl({
             onClick={() => setRevealed((current) => !current)}
             aria-label={revealed ? 'Hide password' : 'Show password'}
           >
-            {revealed ? <EyeOff className='size-[14px]' /> : <Eye className='size-[14px]' />}
+            {revealed ? <EyeOff className='size-4' /> : <Eye className='size-4' />}
           </Button>
         ) : undefined
       }

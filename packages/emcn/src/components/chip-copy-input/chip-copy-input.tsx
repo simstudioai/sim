@@ -22,7 +22,8 @@ import { Check, Duplicate } from '../../icons'
 import { cn } from '../../lib/cn'
 import { Button } from '../button/button'
 import { ChipInput, type ChipInputProps } from '../chip-input/chip-input'
-import { Tooltip } from '../tooltip/tooltip'
+import { overflowTextFadeClass } from '../overflow-text/overflow-text'
+import { Tooltip, useIsOverflowing } from '../tooltip/tooltip'
 
 export interface ChipCopyInputProps extends Omit<
   ChipInputProps,
@@ -37,17 +38,33 @@ export interface ChipCopyInputProps extends Omit<
   copyLabel?: string
 }
 
-/** Forwards its ref to the inner `<input>`, exactly like {@link ChipInput}. */
+/**
+ * Forwards its ref to the inner `<input>`, exactly like {@link ChipInput}. A value too long for
+ * the field fades at its trailing edge instead of cutting off.
+ */
 export const ChipCopyInput = React.forwardRef<HTMLInputElement, ChipCopyInputProps>(
   ({ value, copyLabel = 'Copy', inputClassName, ...props }, ref) => {
     const { copied, copy } = useCopyToClipboard()
+    const { ref: measureRef, isOverflowing } = useIsOverflowing<HTMLInputElement>(value)
+    const inputRef = React.useCallback(
+      (node: HTMLInputElement | null) => {
+        measureRef(node)
+        if (typeof ref === 'function') ref(node)
+        else if (ref) ref.current = node
+      },
+      [measureRef, ref]
+    )
 
     return (
       <ChipInput
-        ref={ref}
+        ref={inputRef}
         readOnly
         value={value}
-        inputClassName={cn('cursor-default', inputClassName)}
+        inputClassName={cn(
+          'cursor-default',
+          isOverflowing && overflowTextFadeClass,
+          inputClassName
+        )}
         endAdornment={
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
@@ -58,7 +75,7 @@ export const ChipCopyInput = React.forwardRef<HTMLInputElement, ChipCopyInputPro
                 onClick={() => copy(value)}
                 aria-label={copyLabel}
               >
-                {copied ? <Check className='size-[13px]' /> : <Duplicate className='size-[13px]' />}
+                {copied ? <Check className='size-4' /> : <Duplicate className='size-4' />}
               </Button>
             </Tooltip.Trigger>
             <Tooltip.Content>{copied ? 'Copied!' : copyLabel}</Tooltip.Content>

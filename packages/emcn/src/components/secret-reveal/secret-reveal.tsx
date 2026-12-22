@@ -63,7 +63,7 @@ export function SecretReveal({ value, className, redacted = false }: SecretRevea
       </code>
       {!isHidden && (
         <Button variant='ghost' size='icon-sm' className='shrink-0' onClick={handleCopy}>
-          {copied ? <Check className='size-[14px]' /> : <Duplicate className='size-[14px]' />}
+          {copied ? <Check className='size-4' /> : <Duplicate className='size-4' />}
           <span className='sr-only'>Copy to clipboard</span>
         </Button>
       )}

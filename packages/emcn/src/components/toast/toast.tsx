@@ -451,7 +451,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
               size='icon-sm'
               className='max-md:pointer-coarse:size-11'
             >
-              <X className='size-[16px]' />
+              <X className='size-4' />
             </Button>
           </div>
         </div>

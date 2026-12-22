@@ -81,7 +81,13 @@ export function ActivityRow({
   const interactive = !readOnly && !disabled
   const content = (
     <>
-      <span className={cn('flex min-w-0 flex-1 items-start gap-2', readOnly && 'basis-60')}>
+      <span
+        className={cn(
+          'flex min-w-0 flex-1 items-start gap-2',
+          (textMetadata != null || actions != null) && 'pr-2',
+          readOnly && 'basis-60'
+        )}
+      >
         {leading != null && (
           <span className='flex h-5 min-w-4 shrink-0 items-center justify-center text-[var(--text-icon)] [&>img]:size-4 [&>svg]:size-4'>
             {leading}

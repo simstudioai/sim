@@ -499,7 +499,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
               onClose?.(tab.id)
             }}
           >
-            <X className='size-[14px]' />
+            <X className='size-4' />
           </Button>
         </RowActions>
       )}
