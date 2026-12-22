@@ -1,7 +1,7 @@
 import { cva } from 'class-variance-authority'
 import { cn } from '../../lib/cn'
 import { chipVariants } from './chip'
-import { chipFilledFillTokens, chipGeometryClass } from './chrome'
+import { chipBorderShadowRing, chipFilledFillTokens, chipGeometryClass } from './chrome'
 
 /** Shared 30px chip geometry for segmented controls, including their inset. */
 export const segmentedControlVariants = cva(
@@ -25,7 +25,7 @@ const itemVariants = cva(
     variants: {
       size: { default: '', compact: 'px-1.5 text-xs' },
       active: {
-        true: 'bg-[var(--surface-2)] text-[var(--text-body)] dark:bg-[var(--surface-6)] hover-hover:bg-[var(--surface-2)] dark:hover-hover:bg-[var(--surface-6)]',
+        true: `bg-[var(--surface-2)] text-[var(--text-body)] ${chipBorderShadowRing} dark:bg-[var(--surface-6)] hover-hover:bg-[var(--surface-2)] dark:hover-hover:bg-[var(--surface-6)]`,
         false:
           'text-[var(--text-muted)] hover-hover:bg-transparent hover-hover:text-[var(--text-body)]',
       },
