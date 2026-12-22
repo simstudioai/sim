@@ -8,9 +8,9 @@ import {
   ChipDropdown,
   ChipInput,
   ChipTextarea,
-  cn,
   Code,
   Label,
+  Spinner,
   Table,
   TableBody,
   TableCell,
@@ -740,7 +740,7 @@ export default function ResumeExecutionPage({
                 className='gap-1.5 px-2.5'
                 aria-label='Refresh execution details'
               >
-                <RefreshCw className={cn('size-[14px]', refreshingExecution && 'animate-spin')} />
+                {refreshingExecution ? <Spinner /> : <RefreshCw className='size-[14px]' />}
                 Refresh
               </Button>
             </Tooltip.Trigger>

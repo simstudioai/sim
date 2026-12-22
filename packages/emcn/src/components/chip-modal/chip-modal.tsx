@@ -39,7 +39,7 @@
 'use client'
 
 import * as React from 'react'
-import { Eye, EyeOff, Loader, X } from '../../icons'
+import { Eye, EyeOff, X } from '../../icons'
 import { cn } from '../../lib/cn'
 import { Button } from '../button/button'
 import { ChipCopyInput } from '../chip-copy-input/chip-copy-input'
@@ -54,6 +54,7 @@ import { Label } from '../label/label'
 import { focusFirstTextInputIn, isElementVisible } from '../modal/auto-focus'
 import { Modal, ModalContent, useModalDismissDisabled } from '../modal/modal'
 import { OverflowText } from '../overflow-text/overflow-text'
+import { Spinner } from '../spinner/spinner'
 import { Tooltip } from '../tooltip/tooltip'
 
 /**
@@ -1135,7 +1136,7 @@ function ChipModalFileControl({
           event.target.value = ''
         }}
       />
-      {loading ? <Loader animate className='size-[14px] text-[var(--text-tertiary)]' /> : null}
+      {loading ? <Spinner /> : null}
       <OverflowText
         label={isDragging ? 'Drop files here' : label}
         focusTarget='nearest-interactive'

@@ -8,9 +8,10 @@ import {
   type ChipDropdownOption,
   ChipInput,
   ChipModalField,
+  Spinner,
   Wizard,
 } from '@sim/emcn'
-import { Loader, Plus, Trash } from '@sim/emcn/icons'
+import { Plus, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -638,7 +639,7 @@ function StepDone({ searchOnly, pending, created, error, onRetry }: StepDoneProp
   if (pending) {
     return (
       <div className='flex flex-col items-center gap-3 py-10 text-center'>
-        <Loader className='size-6 animate-spin text-[var(--text-muted)]' />
+        <Spinner />
         <p className='text-sm text-[var(--text-secondary)]'>Connecting your bot...</p>
       </div>
     )

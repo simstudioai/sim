@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Chip, Loader, toast } from '@sim/emcn'
+import { Chip, Spinner, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   type ParsedSkill,
@@ -39,7 +39,7 @@ export function SkillImportButton({ onImport, disabled = false }: SkillImportBut
   return (
     <>
       <Chip onClick={() => inputRef.current?.click()} disabled={disabled || importing}>
-        {importing ? <Loader className='size-[14px]' animate /> : 'Import'}
+        {importing ? <Spinner /> : 'Import'}
       </Chip>
       <input
         ref={inputRef}

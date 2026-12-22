@@ -6,6 +6,7 @@ import {
   OverflowText,
   PlayOutline,
   Skeleton,
+  Spinner,
   TabStripAction,
   toast,
   Tooltip,
@@ -15,7 +16,6 @@ import {
   FileX,
   Folder as FolderIcon,
   Library,
-  Loader,
   Send,
   Square,
   SquareArrowUpRight,
@@ -93,7 +93,7 @@ const Workflow = lazy(() => import('@/app/workspace/[workspaceId]/w/[workflowId]
 
 const WORKFLOW_LOADING = (
   <div role='status' className='flex h-full items-center justify-center'>
-    <Loader animate className='size-4 text-[var(--text-icon)]' />
+    <Spinner />
     <span className='sr-only'>Loading workflow</span>
   </div>
 )

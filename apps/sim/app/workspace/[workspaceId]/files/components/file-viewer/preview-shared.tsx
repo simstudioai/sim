@@ -1,8 +1,7 @@
 'use client'
 
 import { Component, type ErrorInfo, memo, type ReactNode } from 'react'
-import { cn } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
+import { cn, Spinner } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { isApiClientError } from '@/lib/api/client/errors'
@@ -191,9 +190,7 @@ export const TRANSPARENCY_GRID =
   'bg-[image:repeating-conic-gradient(var(--surface-7)_0_25%,var(--surface-2)_0_50%)] bg-[length:16px_16px]'
 
 /** Canonical content-area loading spinner, matching the rest of the app. */
-const PREVIEW_LOADING_SPINNER = (
-  <Loader className='size-[20px] text-[var(--text-secondary)]' animate />
-)
+const PREVIEW_LOADING_SPINNER = <Spinner />
 
 /**
  * Canonical loading overlay for previews that render into a `--surface-1`

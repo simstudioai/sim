@@ -2,8 +2,8 @@
 
 import type React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { cn, toast, useToast } from '@sim/emcn'
-import { Loader, TableX } from '@sim/emcn/icons'
+import { cn, Spinner, toast, useToast } from '@sim/emcn'
+import { TableX } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import type { TableCellSelection } from '@sim/realtime-protocol/table-presence'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -5071,10 +5071,7 @@ export function TableGrid({
                           <tr>
                             <td colSpan={displayColumns.length + 1} className='h-[35px] p-0'>
                               <div className='flex items-center justify-center'>
-                                <Loader
-                                  animate
-                                  className='size-[14px] shrink-0 text-[var(--text-tertiary)]'
-                                />
+                                <Spinner />
                               </div>
                             </td>
                           </tr>

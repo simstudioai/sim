@@ -13,7 +13,6 @@ import {
   FolderPlus,
   Home,
   Library,
-  Loader,
   OverflowText,
   RowActions,
   rowActionsGroupClass,
@@ -1713,7 +1712,7 @@ export const Sidebar = memo(function Sidebar({
                                       disabled={!canEdit}
                                     >
                                       {isImporting || isCreatingFolder ? (
-                                        <Loader className='size-[14px]' animate />
+                                        <Spinner />
                                       ) : (
                                         <MoreHorizontal className='size-[14px]' />
                                       )}

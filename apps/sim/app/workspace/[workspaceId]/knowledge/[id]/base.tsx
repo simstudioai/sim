@@ -19,6 +19,7 @@ import {
   cn,
   FloatingTooltip,
   isTextClipped,
+  Spinner,
   Tooltip,
   useFloatingTooltip,
 } from '@sim/emcn'
@@ -27,7 +28,6 @@ import {
   Database,
   DatabaseX,
   Download,
-  Loader,
   Pencil,
   Plus,
   TagIcon,
@@ -159,10 +159,6 @@ interface KnowledgeBaseProps {
   workspaceId?: string
 }
 
-const AnimatedLoader = ({ className }: { className?: string }) => (
-  <Loader className={className} animate />
-)
-
 const getStatusBadge = (doc: DocumentData) => {
   switch (getDocumentIndexingStatus(doc)) {
     case 'pending':
@@ -173,7 +169,7 @@ const getStatusBadge = (doc: DocumentData) => {
       )
     case 'processing':
       return (
-        <Badge variant='purple' size='sm' icon={AnimatedLoader}>
+        <Badge variant='purple' size='sm' icon={Spinner}>
           Processing
         </Badge>
       )
@@ -1106,7 +1102,7 @@ export function KnowledgeBase({
               leftAdornment={
                 <span className='relative flex size-[14px] shrink-0 items-center justify-center'>
                   {syncInFlight ? (
-                    <Loader className='size-[14px]' animate />
+                    <Spinner />
                   ) : (
                     ConnectorIcon && <BrandIcon icon={ConnectorIcon} className='size-[14px]' />
                   )}

@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from 'react'
 import { Chip, ChipConfirmModal, toast } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
+import { LoadingStatus } from '@/components/ui'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { MEETING_MIN_SPEECH_MS } from '@/lib/meetings/constants'
 import { summaryMarkdown } from '@/lib/meetings/summary/page'
@@ -10,7 +11,6 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
 import { SummaryMarkdown } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-markdown'
 import { SummaryWritingGraphic } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-writing-graphic'
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { hasSpeech, useMeetingTranscript, useRetryMeetingSummary } from '@/hooks/queries/meetings'
 
 /** What the owner is told about why the summary failed, when it is theirs to have fixed. */

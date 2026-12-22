@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
-import { LineChart, Loader } from '@sim/emcn'
+import { LineChart, Spinner } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import {
   DashboardSegmentsContext,
@@ -418,7 +418,7 @@ function DashboardInner({ stats, isLoading, error, searchQuery }: DashboardProps
                 />
               ) : (
                 <div className='flex h-[166px] items-center justify-center'>
-                  <Loader className='size-[16px] text-[var(--text-secondary)]' animate />
+                  <Spinner />
                 </div>
               )}
             </div>
@@ -443,7 +443,7 @@ function DashboardInner({ stats, isLoading, error, searchQuery }: DashboardProps
                 />
               ) : (
                 <div className='flex h-[166px] items-center justify-center'>
-                  <Loader className='size-[16px] text-[var(--text-secondary)]' animate />
+                  <Spinner />
                 </div>
               )}
             </div>
@@ -468,7 +468,7 @@ function DashboardInner({ stats, isLoading, error, searchQuery }: DashboardProps
                 />
               ) : (
                 <div className='flex h-[166px] items-center justify-center'>
-                  <Loader className='size-[16px] text-[var(--text-secondary)]' animate />
+                  <Spinner />
                 </div>
               )}
             </div>

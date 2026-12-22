@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, ChipInput, Loader, Tooltip, useCopyToClipboard } from '@sim/emcn'
+import { Button, ChipInput, Spinner, Tooltip, useCopyToClipboard } from '@sim/emcn'
 import { Check, Clipboard, Eye, EyeOff, RefreshCw } from '@sim/emcn/icons'
 import { generatePassword } from '@/lib/core/security/encryption'
 
@@ -144,7 +144,7 @@ export function GeneratedPasswordInput({
                 iconPadding='md'
               >
                 {isFetchingCurrent ? (
-                  <Loader className='size-3' animate />
+                  <Spinner />
                 ) : showPassword ? (
                   <EyeOff className='size-3' />
                 ) : (

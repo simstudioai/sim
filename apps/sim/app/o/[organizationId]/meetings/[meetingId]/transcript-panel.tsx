@@ -5,6 +5,7 @@ import { Button, ChipInput, cn, toast, writeTextToClipboard } from '@sim/emcn'
 import { Duplicate, Search, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { EmptyState } from '@/components/empty-state/empty-state'
+import { LoadingStatus } from '@/components/ui'
 import type { Meeting, TranscriptLine } from '@/lib/api/contracts/meetings'
 import {
   type LiveTranscript,
@@ -21,7 +22,6 @@ import {
   type Voices,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript'
 import { TranscriptList } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-list'
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { isInProgress, useMeetingTranscript } from '@/hooks/queries/meetings'
 import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'

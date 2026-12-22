@@ -6,9 +6,10 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
   ProgressItem,
+  Spinner,
   toast,
 } from '@sim/emcn'
-import { CircleAlert, CircleCheck, Loader } from '@sim/emcn/icons'
+import { CircleAlert, CircleCheck } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { cancelTableImport, downloadExportResult } from '@/hooks/queries/tables'
 import { useImportTrayStore } from '@/stores/table/import-tray/store'
@@ -67,7 +68,7 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
         <Chip
           leftAdornment={
             anyRunning ? (
-              <Loader animate className='size-[14px] text-[var(--text-icon)]' />
+              <Spinner />
             ) : anyFailed ? (
               <CircleAlert className='size-[14px] text-[var(--text-error)]' />
             ) : (

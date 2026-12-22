@@ -10,8 +10,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  Spinner,
 } from '@sim/emcn'
-import { CircleAlert, CircleCheck, Download, File, Loader } from '@sim/emcn/icons'
+import { CircleAlert, CircleCheck, Download, File } from '@sim/emcn/icons'
 import {
   loadBrowserDownloads,
   onBrowserDownloadsState,
@@ -138,7 +139,7 @@ export function BrowserDownloads({ scopeId, open, requestOpen, onClose }: Browse
           onClick={() => setHasUnviewedCompletion(false)}
         >
           {hasActiveDownloads ? (
-            <Loader animate className='size-4 text-[var(--text-icon)]' />
+            <Spinner />
           ) : completionAnimationVersion > 0 ? (
             <CircleCheck
               key={completionAnimationVersion}
@@ -182,7 +183,7 @@ export function BrowserDownloads({ scopeId, open, requestOpen, onClose }: Browse
               }}
             >
               {download.state === 'progressing' ? (
-                <Loader animate />
+                <Spinner />
               ) : download.state === 'completed' ? (
                 <File />
               ) : (

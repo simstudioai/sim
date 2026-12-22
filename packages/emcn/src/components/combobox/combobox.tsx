@@ -17,13 +17,14 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { MENU_STYLES } from '#menu-styles'
-import { Check, ChevronDown, Loader, Search } from '../../icons'
+import { Check, ChevronDown, Search } from '../../icons'
 import { cn } from '../../lib/cn'
 import { Button } from '../button/button'
 import { chipActiveSurfaceClass, chipHoverSurfaceClass } from '../chip/chrome'
 import { Input } from '../input/input'
 import { OverflowText } from '../overflow-text/overflow-text'
 import { Popover, PopoverAnchor, PopoverContent, PopoverScrollArea } from '../popover/popover'
+import { Spinner } from '../spinner/spinner'
 
 const comboboxVariants = cva(
   'flex w-full rounded-md border border-[var(--border)] bg-[var(--surface-5)] px-2 font-sans text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 max-md:pointer-coarse:min-h-11',
@@ -771,9 +772,7 @@ const Combobox = memo(
               continuationAction()
             }}
           >
-            {isLoadingContinuation && (
-              <Loader className='mr-2 size-[16px] text-[var(--text-icon)]' animate />
-            )}
+            {isLoadingContinuation && <Spinner className='mr-2' />}
             {isLoadingContinuation
               ? continuationLoadingLabel
               : error
@@ -1057,7 +1056,7 @@ const Combobox = memo(
                 <div ref={dropdownRef} role='listbox' id={listboxId}>
                   {isLoading ? (
                     <div className='flex items-center justify-center py-3.5'>
-                      <Loader className='size-[16px] text-[var(--text-muted)]' animate />
+                      <Spinner />
                       <span className='ml-2 text-caption text-[var(--text-muted)]'>
                         Loading options...
                       </span>

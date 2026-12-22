@@ -9,9 +9,9 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
+import { LoadingStatus } from '@/components/ui'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { formatEventTime } from '@/app/o/[organizationId]/meetings/format'
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import {
   RESOURCE_LIST_STACK,

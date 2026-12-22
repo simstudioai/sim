@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { Loader } from '@sim/emcn'
+import { Spinner } from '@sim/emcn'
 import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 import { ShortInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/short-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
@@ -83,7 +83,7 @@ export function WorkflowInputMapper({
   if (isLoading) {
     return (
       <div className='flex items-center justify-center rounded-md border border-dashed border-[var(--border-1)] bg-[var(--surface-3)] p-8'>
-        <Loader className='size-5 text-[var(--text-muted)]' animate />
+        <Spinner />
       </div>
     )
   }

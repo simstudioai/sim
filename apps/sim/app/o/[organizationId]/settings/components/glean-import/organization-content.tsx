@@ -1,8 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipLink, Label } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
+import { Chip, ChipLink, Label, Spinner } from '@sim/emcn'
 import type { GleanOrganizationImport } from '@/lib/api/contracts/glean-import'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { AddLinksModal } from '@/app/o/[organizationId]/settings/components/glean-import/add-links-modal'
@@ -90,7 +89,7 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
           className='flex items-center gap-2 text-caption text-[var(--text-muted)]'
           role='status'
         >
-          <Loader animate className='size-[14px]' />
+          <Spinner />
           Adding links
         </span>
       )

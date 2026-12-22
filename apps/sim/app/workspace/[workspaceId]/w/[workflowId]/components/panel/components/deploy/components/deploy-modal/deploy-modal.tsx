@@ -4,14 +4,12 @@ import { useEffect, useId, useRef, useState } from 'react'
 import {
   Badge,
   ChipConfirmModal,
-  chipContentIconClass,
   ChipModal,
   ChipModalBody,
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
-  cn,
-  Loader,
+  Spinner,
   toast,
   Tooltip,
 } from '@sim/emcn'
@@ -876,9 +874,7 @@ function GeneralFooter({
     </div>
   )
   const deployActionLoading = isSubmitting || isDeploymentSettling
-  const deployLoader = deployActionLoading ? (
-    <Loader className={cn(chipContentIconClass, 'text-current')} animate />
-  ) : null
+  const deployLoader = deployActionLoading ? <Spinner className='text-current' /> : null
 
   if (!isDeployed) {
     return (

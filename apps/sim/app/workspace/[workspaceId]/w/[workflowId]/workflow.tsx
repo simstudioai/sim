@@ -15,7 +15,7 @@ import {
   useReactFlow,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { cn, toast, useToast } from '@sim/emcn'
+import { cn, Spinner, toast, useToast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { omit } from '@sim/utils/object'
@@ -5066,16 +5066,7 @@ const WorkflowContent = React.memo(
                       }}
                     />
                   ) : (
-                    <div
-                      className='size-[18px] animate-spin rounded-full'
-                      style={{
-                        background:
-                          'conic-gradient(from 0deg, hsl(var(--muted-foreground)) 0deg 120deg, transparent 120deg 180deg, hsl(var(--muted-foreground)) 180deg 300deg, transparent 300deg 360deg)',
-                        mask: 'radial-gradient(farthest-side, transparent calc(100% - 1.5px), black calc(100% - 1.5px))',
-                        WebkitMask:
-                          'radial-gradient(farthest-side, transparent calc(100% - 1.5px), black calc(100% - 1.5px))',
-                      }}
-                    />
+                    <Spinner />
                   )}
                 </div>
               )}
