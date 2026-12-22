@@ -8772,7 +8772,6 @@ export const pendingCredentialDraft = pgTable(
  * at most one non-default group lists a workspace. Named people get more through
  * `access_grant`, never through a group.
  */
-// contract-pending(after the release that stops declaring it is deployed): drop permission_group.membership_mode — groups have no members and nothing reads it; v0.9.87 still names it when it inserts or returns a group, so dropping it now would break that release mid-rollout
 export const permissionGroup = pgTable(
   'permission_group',
   {
@@ -10841,7 +10840,6 @@ export const scimGroupMember = pgTable(
  * A group may carry several mappings: one or more workspaces and the
  * organization admin role are independent targets.
  */
-// contract-pending(after the release that stops declaring them is deployed): drop scim_group_mapping.permission_group_id and scim_group_mapping.source — permission groups are no longer a mapping target and nothing reads either; v0.9.87 still names both when it inserts a mapping, so dropping them now would break that release mid-rollout
 export const scimGroupMapping = pgTable(
   'scim_group_mapping',
   {
