@@ -52,10 +52,7 @@ import {
   revokeLegacyOwnerClaimState,
 } from '@/lib/billing/issued-subscriptions/offers/legacy-claim-state'
 import { formatSponsorshipDate } from '@/lib/billing/sponsorships/dates'
-import {
-  assertSponsorshipIssueEnabled,
-  parseSponsorshipEnd,
-} from '@/lib/billing/sponsorships/stripe-terms'
+import { parseSponsorshipEnd } from '@/lib/billing/sponsorships/stripe-terms'
 import {
   enqueueOutboxEvent,
   enqueueOutboxEvents,
@@ -353,9 +350,6 @@ export async function issueSubscriptionOffers(params: {
     if (existing) assertSameOffer(existing, terms)
     else toCreate.push({ index, terms })
   })
-  if (toCreate.some(({ terms }) => terms.kind === 'sponsored')) {
-    await assertSponsorshipIssueEnabled()
-  }
 
   const normalized = toCreate.map(({ index, terms }) => {
     try {

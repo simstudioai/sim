@@ -2,7 +2,6 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { NoWorkspaceAccessError } from '@/lib/core/application'
 import { env } from '@/lib/core/config/env'
-import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import {
   findAbandonedRecoverableRuns,
@@ -101,7 +100,6 @@ export async function takeOverAbandonedRuns(): Promise<void> {
   if (running) return
   running = true
   try {
-    if (await isFeatureEnabled('mothership-abandoned-run-takeover-disabled')) return
     for (const run of await findAbandonedRecoverableRuns(TAKEOVER_BATCH_SIZE)) {
       if (shutdown.signal.aborted) return
       await takeOver(run).catch((error) =>
