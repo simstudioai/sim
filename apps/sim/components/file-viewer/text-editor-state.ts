@@ -188,6 +188,41 @@ function syncUnversionedTextEditorContentState(
   return state
 }
 
+/**
+ * A newer version that leaves this reader nothing to choose: the file already holds the draft (its
+ * own save arriving by another route), or a refused save only met a newer copy of the text the draft
+ * started from. Null when the versions really differ.
+ */
+function settleWithFetchedVersion(
+  state: TextEditorContentState,
+  { fetchedContent, fetchedVersion, streamingContent }: SyncTextEditorContentStateOptions
+): TextEditorContentState | null {
+  if (
+    state.phase !== 'ready' ||
+    streamingContent !== undefined ||
+    fetchedContent === undefined ||
+    fetchedVersion === undefined
+  )
+    return null
+  const holdsDraft = fetchedContent === state.content && fetchedContent !== state.savedContent
+  const holdsDraftBase =
+    state.conflict !== undefined &&
+    state.conflict.version === undefined &&
+    state.savedVersion !== undefined &&
+    fetchedContent === state.savedContent &&
+    Date.parse(fetchedVersion) > Date.parse(state.savedVersion)
+  if (!holdsDraft && !holdsDraftBase) return null
+  return {
+    phase: 'ready',
+    content: state.content,
+    savedContent: fetchedContent,
+    savedVersion: fetchedVersion,
+    acceptedBaselineContent: fetchedContent,
+    lastStreamedContent: null,
+    hasBaseline: true,
+  }
+}
+
 /** Keeps local drafts and their original compare-and-swap token when remote bytes advance. */
 export function syncTextEditorContentState(
   state: TextEditorContentState,
@@ -203,6 +238,12 @@ export function syncTextEditorContentState(
     : options
   const { fetchedContent, fetchedVersion, streamingContent } = currentOptions
 
+  const settled = settleWithFetchedVersion(state, currentOptions)
+  if (settled) return settled
+
+  /** Bytes are immutable at a version, so the saved version's own bytes are never a remote change. */
+  const isSavedVersion = fetchedVersion !== undefined && fetchedVersion === state.savedVersion
+
   if (state.conflict) {
     const conflict =
       streamingContent !== undefined
@@ -211,7 +252,8 @@ export function syncTextEditorContentState(
     if (
       fetchedContent === undefined ||
       fetchedVersion === undefined ||
-      fetchedVersion === conflict.version
+      fetchedVersion === conflict.version ||
+      isSavedVersion
     )
       return conflict === state.conflict ? state : { ...state, conflict }
     return { ...state, conflict: { ...conflict, version: fetchedVersion } }
@@ -221,7 +263,7 @@ export function syncTextEditorContentState(
     state.phase === 'ready' &&
     state.content !== state.savedContent &&
     (streamingContent !== undefined ||
-      (fetchedContent !== undefined && fetchedContent !== state.savedContent))
+      (fetchedContent !== undefined && fetchedContent !== state.savedContent && !isSavedVersion))
   )
     return {
       ...state,

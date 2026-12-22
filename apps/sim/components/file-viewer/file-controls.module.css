@@ -1,0 +1,4 @@
+/* The slot adds no box, so a file's controls sit in the host's bar at its own gap. */
+.slot {
+  display: contents;
+}

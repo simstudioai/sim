@@ -1,9 +1,12 @@
 /**
  * @vitest-environment jsdom
  */
+
 import { act, createRef } from 'react'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SaveConflict } from '@/components/file-viewer/types'
 import { useEditableFileContent } from '@/components/file-viewer/use-editable-file-content'
 import { ApiClientError } from '@/lib/api/client/errors'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
@@ -44,6 +47,7 @@ const FILE: WorkspaceFileRecord = {
   contentUpdatedAt: new Date(V1),
 }
 let latest: ReturnType<typeof useEditableFileContent>
+let conflict: SaveConflict | null = null
 let root: Root
 let container: HTMLDivElement
 let file = FILE
@@ -59,8 +63,16 @@ function Probe() {
     discardRef,
     streamingContent,
     isAgentEditing,
+    onSaveConflictChange: reportConflict,
   })
   return null
+}
+function reportConflict(next: SaveConflict | null) {
+  conflict = next
+}
+async function discardDraft() {
+  if (!conflict) throw new Error('No conflict to resolve')
+  await conflict.discardDraft()
 }
 async function render() {
   await act(async () => root.render(<Probe />))
@@ -94,7 +106,7 @@ afterEach(async () => {
 
 describe('versioned solo-file editing', () => {
   it('keeps a stream conflict and trailing draft when an earlier save finishes during the stream', async () => {
-    const pending = Promise.withResolvers<{ success: boolean; file: WorkspaceFileRecord }>()
+    const pending = createDeferred<{ success: boolean; file: WorkspaceFileRecord }>()
     mocks.save.mockReturnValueOnce(pending.promise)
     await render()
     await edit('first draft')
@@ -110,7 +122,7 @@ describe('versioned solo-file editing', () => {
       await saving
     })
     expect(latest.content).toBe('trailing draft')
-    expect(latest.hasConflict).toBe(true)
+    expect(conflict).not.toBeNull()
     expect(latest.isStreamInteractionLocked).toBe(true)
     await act(async () => root.unmount())
     root = createRoot(container)
@@ -142,7 +154,7 @@ describe('versioned solo-file editing', () => {
     streamingContent = 'agent partial'
     await render()
     expect(latest.content).toBe('local unsaved')
-    expect(latest.hasConflict).toBe(true)
+    expect(conflict).not.toBeNull()
     expect(latest.isStreamInteractionLocked).toBe(true)
     await advance()
     expect(mocks.save).not.toHaveBeenCalled()
@@ -151,7 +163,7 @@ describe('versioned solo-file editing', () => {
       savedContent: 'original',
     })
     await act(async () => {
-      await expect(latest.reloadLatestContent()).rejects.toThrow('Wait for the agent edit')
+      await expect(discardDraft()).rejects.toThrow('Wait for the agent edit')
     })
     expect(mocks.reload).not.toHaveBeenCalled()
     file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
@@ -159,12 +171,12 @@ describe('versioned solo-file editing', () => {
     streamingContent = undefined
     await render()
     expect(latest.content).toBe('local unsaved')
-    expect(latest.hasConflict).toBe(true)
+    expect(conflict).not.toBeNull()
     expect(latest.isStreamInteractionLocked).toBe(false)
     mocks.reload.mockResolvedValueOnce({ content: 'agent final', file })
-    await act(async () => latest.reloadLatestContent())
+    await act(async () => discardDraft())
     expect(latest.content).toBe('agent final')
-    expect(latest.hasConflict).toBe(false)
+    expect(conflict).toBeNull()
   })
 
   it('sends the original content version even when metadata advances before bytes arrive', async () => {
@@ -186,9 +198,8 @@ describe('versioned solo-file editing', () => {
     mocks.query.content = 'remote'
     await render()
     expect(latest.content).toBe('local')
-    expect(latest.hasConflict).toBe(true)
+    expect(conflict).not.toBeNull()
     expect(latest.isDirty).toBe(true)
-    expect(latest.saveStatus).toBe('error')
     await edit('local continuing')
     await advance()
     await act(async () => latest.saveImmediately())
@@ -206,7 +217,7 @@ describe('versioned solo-file editing', () => {
     await render()
     await edit('local')
     await act(async () => latest.saveImmediately())
-    expect(latest.hasConflict).toBe(true)
+    expect(conflict).not.toBeNull()
     await edit('local newer')
     await advance(5000)
     await act(async () => latest.saveImmediately())
@@ -220,7 +231,7 @@ describe('versioned solo-file editing', () => {
   })
 
   it('keeps an unversioned remote conflict paused after an in-flight save succeeds', async () => {
-    const pending = Promise.withResolvers<{ success: boolean; file: WorkspaceFileRecord }>()
+    const pending = createDeferred<{ success: boolean; file: WorkspaceFileRecord }>()
     mocks.save.mockReturnValueOnce(pending.promise)
     await render()
     await edit('local saved')
@@ -232,27 +243,27 @@ describe('versioned solo-file editing', () => {
     file = { ...FILE, key: 'unknown-version', contentUpdatedAt: null }
     mocks.query.content = 'remote'
     await render()
-    expect(latest.hasConflict).toBe(true)
+    expect(conflict).not.toBeNull()
     await act(async () => {
       pending.resolve({ success: true, file: { ...FILE, contentUpdatedAt: new Date(V2) } })
       await saving
     })
-    expect(latest.hasConflict).toBe(true)
+    expect(conflict).not.toBeNull()
     expect(latest.content).toBe('local trailing')
     await advance()
     await act(async () => latest.saveImmediately())
     expect(mocks.save).toHaveBeenCalledTimes(1)
     file = { ...FILE, key: 'immutable-v3', contentUpdatedAt: new Date(V3) }
     mocks.reload.mockResolvedValueOnce({ content: 'latest remote', file })
-    await act(async () => latest.reloadLatestContent())
-    expect(latest.hasConflict).toBe(false)
+    await act(async () => discardDraft())
+    expect(conflict).toBeNull()
     await edit('resolved')
     await act(async () => latest.saveImmediately())
     expect(mocks.save).toHaveBeenLastCalledWith(expect.objectContaining({ expectedUpdatedAt: V3 }))
   })
 
   it('uses the successful response token for trailing edits before the file-list refetch', async () => {
-    const pending = Promise.withResolvers<{ success: boolean; file: WorkspaceFileRecord }>()
+    const pending = createDeferred<{ success: boolean; file: WorkspaceFileRecord }>()
     mocks.save.mockReturnValueOnce(pending.promise)
     await render()
     await edit('first')
@@ -281,17 +292,17 @@ describe('versioned solo-file editing', () => {
     await render()
     mocks.reload.mockRejectedValueOnce(new Error('offline'))
     await act(async () => {
-      await expect(latest.reloadLatestContent()).rejects.toThrow('offline')
+      await expect(discardDraft()).rejects.toThrow('offline')
     })
     expect(latest.content).toBe('local')
-    expect(latest.hasConflict).toBe(true)
+    expect(conflict).not.toBeNull()
     mocks.reload.mockResolvedValueOnce({
       content: 'latest remote',
       file: { ...FILE, key: 'immutable-v3', contentUpdatedAt: new Date(V3) },
     })
-    await act(async () => latest.reloadLatestContent())
+    await act(async () => discardDraft())
     expect(latest.content).toBe('latest remote')
-    expect(latest.hasConflict).toBe(false)
+    expect(conflict).toBeNull()
     expect(latest.isDirty).toBe(false)
     expect(latest.acceptedBaselineContent).toBe('latest remote')
     await edit('resolved')
@@ -300,7 +311,7 @@ describe('versioned solo-file editing', () => {
   })
 
   it('does not undo a deliberate reload when an older save acknowledgement arrives afterward', async () => {
-    const pending = Promise.withResolvers<{ success: boolean; file: WorkspaceFileRecord }>()
+    const pending = createDeferred<{ success: boolean; file: WorkspaceFileRecord }>()
     mocks.save.mockReturnValueOnce(pending.promise)
     await render()
     await edit('local saved')
@@ -311,9 +322,9 @@ describe('versioned solo-file editing', () => {
     file = { ...FILE, key: 'immutable-v3', contentUpdatedAt: new Date(V3) }
     mocks.query.content = 'latest remote'
     await render()
-    expect(latest.hasConflict).toBe(true)
+    expect(conflict).not.toBeNull()
     mocks.reload.mockResolvedValueOnce({ content: 'latest remote', file })
-    await act(async () => latest.reloadLatestContent())
+    await act(async () => discardDraft())
     await act(async () => {
       pending.resolve({ success: true, file: { ...FILE, contentUpdatedAt: new Date(V2) } })
       await saving
@@ -333,11 +344,11 @@ describe('versioned solo-file editing', () => {
     file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
     mocks.query.content = 'remote'
     await render()
-    const pending = Promise.withResolvers<{ content: string; file: WorkspaceFileRecord }>()
+    const pending = createDeferred<{ content: string; file: WorkspaceFileRecord }>()
     mocks.reload.mockReturnValueOnce(pending.promise)
     let reloading: Promise<void> | undefined
     act(() => {
-      reloading = latest.reloadLatestContent()
+      reloading = discardDraft()
     })
     await edit('local newer')
     await act(async () => {
@@ -345,11 +356,11 @@ describe('versioned solo-file editing', () => {
       await expect(reloading).rejects.toThrow('Your draft changed')
     })
     expect(latest.content).toBe('local newer')
-    expect(latest.hasConflict).toBe(true)
+    expect(conflict).not.toBeNull()
   })
 
   it('does not re-enter conflict when a rejected older save arrives after explicit reload', async () => {
-    const pending = Promise.withResolvers<{ success: boolean; file: WorkspaceFileRecord }>()
+    const pending = createDeferred<{ success: boolean; file: WorkspaceFileRecord }>()
     mocks.save.mockReturnValueOnce(pending.promise)
     await render()
     await edit('local')
@@ -361,16 +372,134 @@ describe('versioned solo-file editing', () => {
     mocks.query.content = 'latest remote'
     await render()
     mocks.reload.mockResolvedValueOnce({ content: 'latest remote', file })
-    await act(async () => latest.reloadLatestContent())
+    await act(async () => discardDraft())
     await act(async () => {
       pending.reject(new ApiClientError({ status: 409, message: 'File changed', body: {} }))
       await saving
     })
     expect(latest.content).toBe('latest remote')
-    expect(latest.hasConflict).toBe(false)
+    expect(conflict).toBeNull()
     expect(latest.isDirty).toBe(false)
     await edit('resolved')
     await act(async () => latest.saveImmediately())
     expect(mocks.save).toHaveBeenLastCalledWith(expect.objectContaining({ expectedUpdatedAt: V3 }))
+  })
+
+  describe('a file only its own reader changed', () => {
+    it('opens clean when the stored draft already reached the file', async () => {
+      mocks.readDraft.mockResolvedValue({ content: 'original', savedContent: 'before the save' })
+      await render()
+      await advance(0)
+      expect(conflict).toBeNull()
+      expect(latest.isDirty).toBe(false)
+      expect(mocks.deleteDraft).toHaveBeenCalled()
+    })
+
+    it('restores a draft typed while the save that reached the file was in flight', async () => {
+      mocks.readDraft.mockResolvedValue({
+        content: 'original and more',
+        savedContent: 'before the save',
+        submittedContent: 'original',
+      })
+      await render()
+      await advance(0)
+      expect(conflict).toBeNull()
+      expect(latest.content).toBe('original and more')
+      expect(latest.isDirty).toBe(true)
+    })
+
+    it('stores the draft against the latest save when typing outlives it', async () => {
+      const pending = createDeferred<{ success: boolean; file: WorkspaceFileRecord }>()
+      mocks.save.mockReturnValueOnce(pending.promise)
+      await render()
+      await edit('first')
+      let saving: Promise<void> | undefined
+      act(() => {
+        saving = latest.saveImmediately()
+      })
+      await edit('first and more')
+      await advance(400)
+      await act(async () => {
+        pending.resolve({ success: true, file: { ...FILE, contentUpdatedAt: new Date(V2) } })
+        await saving
+      })
+      await advance(400)
+      expect(mocks.writeDraft).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.objectContaining({ content: 'first and more', savedContent: 'first' })
+      )
+    })
+
+    it('settles when the save it flushed on leaving arrives after the draft is restored', async () => {
+      mocks.readDraft.mockResolvedValue({ content: 'my edit', savedContent: 'original' })
+      await render()
+      await advance(0)
+      expect(latest.content).toBe('my edit')
+      file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+      mocks.query.content = 'my edit'
+      await render()
+      expect(conflict).toBeNull()
+      expect(latest.isDirty).toBe(false)
+    })
+
+    it('settles a refused save once the file turns out to hold the same text', async () => {
+      mocks.save.mockRejectedValueOnce(
+        new ApiClientError({ status: 409, message: 'File changed', body: {} })
+      )
+      await render()
+      await edit('my edit')
+      await act(async () => latest.saveImmediately())
+      expect(conflict).not.toBeNull()
+      file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+      mocks.query.content = 'my edit'
+      await render()
+      await advance(5000)
+      expect(conflict).toBeNull()
+      expect(latest.isDirty).toBe(false)
+      expect(latest.saveStatus).toBe('idle')
+      expect(mocks.save).toHaveBeenCalledTimes(1)
+    })
+
+    it('saves again when a refused save only met a newer version of the text it started from', async () => {
+      mocks.save.mockRejectedValueOnce(
+        new ApiClientError({ status: 409, message: 'File changed', body: {} })
+      )
+      await render()
+      await edit('my edit')
+      await act(async () => latest.saveImmediately())
+      expect(conflict).not.toBeNull()
+      file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+      await render()
+      expect(conflict).toBeNull()
+      await advance(5000)
+      expect(mocks.save).toHaveBeenLastCalledWith(
+        expect.objectContaining({ content: 'my edit', expectedUpdatedAt: V2 })
+      )
+    })
+
+    it('keeps typing when the saved bytes come back in their normalized form', async () => {
+      await render()
+      await edit('* item')
+      await act(async () => latest.saveImmediately())
+      await edit('* item two')
+      file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+      mocks.query.content = '- item'
+      await render()
+      expect(conflict).toBeNull()
+      expect(latest.content).toBe('* item two')
+    })
+  })
+
+  it('keeps a recovered draft in conflict when the newer file is written again unchanged', async () => {
+    mocks.readDraft.mockResolvedValue({ content: 'my draft', savedContent: 'long gone' })
+    await render()
+    await advance(0)
+    expect(conflict).not.toBeNull()
+    file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+    await render()
+    await advance(5000)
+    expect(conflict).not.toBeNull()
+    expect(latest.content).toBe('my draft')
+    expect(mocks.save).not.toHaveBeenCalled()
   })
 })

@@ -532,9 +532,6 @@
   "apps/sim/components/file-viewer/rich-markdown-editor/paste-admission.test.ts": {
     "TS2684": 1
   },
-  "apps/sim/components/file-viewer/use-editable-file-conflicts.test.tsx": {
-    "TS2550": 6
-  },
   "apps/sim/components/mothership-chat/message-content/message-content.test.ts": {
     "TS18048": 1
   },

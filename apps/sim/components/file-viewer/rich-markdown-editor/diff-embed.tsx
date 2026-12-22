@@ -436,7 +436,7 @@ export function DiffEmbed({ source, wrapLines }: DiffEmbedProps) {
   const newSide = useDiffSource(workspaceId, comparison ? (diff?.newSource ?? null) : null)
   if (!diff)
     return (
-      <div className={styles.notice} role='alert' data-type='T052'>
+      <div className={styles.notice} data-type='T052'>
         {parsed.error}
       </div>
     )

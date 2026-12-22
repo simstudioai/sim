@@ -1,9 +1,16 @@
+interface ToastAction {
+  label: string
+  onClick: () => void
+}
+
 /** The legacy toast's options; each toaster honours what it can draw. */
 interface ToastOptions {
   description?: string
   /** A stable id: raising it again replaces this notice instead of stacking another. */
   noticeId?: string
-  action?: { label: string; onClick: () => void }
+  action?: ToastAction
+  /** A lesser action set before `action`. Taking it settles nothing, so the notice stays up. */
+  secondaryAction?: ToastAction
   onDismiss?: () => void
   onUserDismiss?: () => void
   duration?: number

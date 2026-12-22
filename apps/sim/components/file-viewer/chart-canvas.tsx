@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { EChartsType } from 'echarts'
 import styles from '@/components/file-viewer/chart-canvas.module.css'
+import { PreviewError } from '@/components/file-viewer/preview-shared'
 import { tokenColors } from '@/components/file-viewer/resolve-colors'
 import { useResolvedTheme } from '@/components/file-viewer/use-resolved-theme'
 import { applyChartAnnotations, type ChartAnnotations } from '@/lib/charts/annotations'
@@ -225,9 +226,9 @@ export function ChartCanvas({
     <div className={styles.frame} data-sized={height === null ? undefined : ''}>
       <div ref={containerRef} role='img' aria-label={label} className={styles.canvas} />
       {error && (
-        <p className={styles.error} role='alert' data-type='T052'>
-          {error}
-        </p>
+        <div className={styles.error}>
+          <PreviewError label='chart' error={error} />
+        </div>
       )}
     </div>
   )

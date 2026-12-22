@@ -303,6 +303,14 @@ export function handRole(node: ts.Node): string | undefined {
   if (value && ts.isStringLiteralLike(value) && OWNED_ROLES.has(value.text)) return value.text
 }
 
+/** An `InlineNotice`, which sits in the page wherever it is rendered. */
+export function isInlineNotice(node: ts.Node): boolean {
+  return (
+    (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+    node.tagName.getText() === 'InlineNotice'
+  )
+}
+
 /** Elements whose `title` is their accessible name, not a hover tooltip. */
 const TITLED_EMBEDS = new Set(['iframe', 'frame', 'object', 'embed'])
 

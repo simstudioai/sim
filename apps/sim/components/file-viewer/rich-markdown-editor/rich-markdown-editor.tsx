@@ -3,7 +3,6 @@
 import {
   type MutableRefObject,
   memo,
-  type ReactNode,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -12,7 +11,7 @@ import {
   useState,
 } from 'react'
 import { Button } from '@sim/emcn/button'
-import { InlineNotice } from '@sim/emcn/status'
+import { FailureNotice } from '@sim/emcn/status'
 import { FILE_DOC_SEED } from '@sim/realtime-protocol/file-doc'
 import { PASTE_LIMITS, PASTE_RENDER_THRESHOLDS, utf8ByteLength } from '@sim/utils/paste'
 import type { Extensions, JSONContent, Range } from '@tiptap/core'
@@ -21,7 +20,7 @@ import type { Editor } from '@tiptap/react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { useRouter } from 'next/navigation'
 import { useReportFileDocPeers } from '@/components/file-viewer/collaboration/file-doc-room'
-import { FileSaveConflict } from '@/components/file-viewer/file-save-conflict'
+import { FileControls } from '@/components/file-viewer/file-controls'
 import { PreviewError } from '@/components/file-viewer/preview-shared'
 import { EditorBubbleMenu } from '@/components/file-viewer/rich-markdown-editor/bubble-menu'
 import {
@@ -229,6 +228,7 @@ function RichMarkdownSurface({
   autoFocus,
   onDirtyChange,
   onSaveStatusChange,
+  onSaveConflictChange,
   saveRef,
   downloadSourceRef,
   discardRef,
@@ -289,10 +289,6 @@ function RichMarkdownSurface({
     hasContentError,
     contentError,
     saveImmediately,
-    hasConflict,
-    isReloading,
-    reloadLatestContent,
-    downloadDraft,
     acceptedBaselineContent,
   } = useEditableFileContent({
     file,
@@ -302,6 +298,7 @@ function RichMarkdownSurface({
     isAgentEditing,
     onDirtyChange,
     onSaveStatusChange,
+    onSaveConflictChange,
     saveRef,
     discardRef,
     normalizeBaseline: normalizeMarkdownContent,
@@ -341,15 +338,6 @@ function RichMarkdownSurface({
       onDeriveTitleFromHeading={onDeriveTitleFromHeading}
       enableFind={enableFind}
       onEditSource={onEditSource}
-      conflict={
-        hasConflict ? (
-          <FileSaveConflict
-            isReloading={isReloading}
-            reloadLatestContent={reloadLatestContent}
-            downloadDraft={downloadDraft}
-          />
-        ) : null
-      }
     />
   )
   return editor
@@ -383,11 +371,29 @@ interface LoadedRichMarkdownEditorProps {
   onDeriveTitleFromHeading?: (fileId: string, headingText: string) => void
   enableFind: boolean
   onEditSource: () => void
-  /** The save-conflict notice, shown above the document. */
-  conflict: ReactNode
 }
 
 type CollaborationStatus = 'connecting' | 'ready' | 'reconnecting' | 'fatal'
+
+/** How long a dropped live session may take to come back before the reader hears of it. */
+const RECONNECT_NOTICE_DELAY_MS = 3000
+
+/** A live session that has not come back; a short network blip says nothing. */
+function ReconnectingNotice() {
+  const [overdue, setOverdue] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setOverdue(true), RECONNECT_NOTICE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  if (!overdue) return null
+  return (
+    <FailureNotice
+      intent='warning'
+      title='Reconnecting to live editing'
+      message='You can edit this document again once it reconnects.'
+    />
+  )
+}
 
 interface SettledContent {
   frontmatter: string
@@ -432,7 +438,6 @@ function LoadedRichMarkdownEditor({
   onDeriveTitleFromHeading,
   enableFind,
   onEditSource,
-  conflict,
 }: LoadedRichMarkdownEditorProps) {
   /** An editor mounted mid-stream starts empty and follows the stream until it settles. */
   const [streamingAtMount] = useState(isStreaming)
@@ -1202,7 +1207,6 @@ function LoadedRichMarkdownEditor({
     (collabStatus === 'connecting' ||
       (collabStatus !== 'ready' &&
         collaboration?.doc.getMap(FILE_DOC_SEED.configMap).get(FILE_DOC_SEED.flag) !== true))
-  const showReconnecting = collaborationEnabled && collabStatus === 'reconnecting'
   const collabFailure =
     collaborationEnabled && collabStatus === 'fatal'
       ? (collaboration?.provider?.joinError ?? null)
@@ -1248,31 +1252,22 @@ function LoadedRichMarkdownEditor({
   const needsSource = canEdit && !isStreaming && settled?.verdict === false
   return (
     <div className={styles.root}>
-      {(conflict || needsSource || showReconnecting || collabFailure) && (
-        <div className={styles.notices}>
-          {conflict}
-          {needsSource && (
-            <InlineNotice
-              message='Edit this document as source because of its size or content.'
-              action={
-                <Button size='sm' onClick={onEditSource}>
-                  Edit source
-                </Button>
-              }
-            />
-          )}
-          {showReconnecting && <InlineNotice message='Reconnecting…' />}
-          {collabFailure && (
-            <InlineNotice
-              intent='warning'
-              message={
-                collabFailure.code === 'ACCESS_REVOKED' || collabFailure.code === 'ACCESS_DENIED'
-                  ? 'You no longer have edit access to this document.'
-                  : 'Live editing is unavailable.'
-              }
-            />
-          )}
-        </div>
+      {needsSource && (
+        <FileControls side='end'>
+          <Button onClick={onEditSource}>Edit source</Button>
+        </FileControls>
+      )}
+      {collaborationEnabled && collabStatus === 'reconnecting' && <ReconnectingNotice />}
+      {collabFailure && (
+        <FailureNotice
+          intent='warning'
+          title='Live editing unavailable'
+          message={
+            collabFailure.code === 'ACCESS_REVOKED' || collabFailure.code === 'ACCESS_DENIED'
+              ? 'You no longer have edit access to this document.'
+              : 'Reload the page to keep editing this document.'
+          }
+        />
       )}
       {find.isOpen && (
         <div className={styles.findFrame}>

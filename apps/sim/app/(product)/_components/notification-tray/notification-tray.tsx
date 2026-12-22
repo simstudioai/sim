@@ -16,6 +16,8 @@ import { plural } from '@/app/(product)/_lib/shared/plural'
 
 type Notice = Omit<ShellNotice, 'href'> & {
   onAction?: () => void
+  /** A lesser action set before the notice's own; taking it settles nothing, so the notice stays. */
+  secondaryAction?: { label: string; onClick: () => void }
   /**
    * Runs when the reader closes the notice or takes its action, as the legacy toaster does, so a
    * notice that stands for a pending request cancels it rather than leaving it waiting unseen.
@@ -92,7 +94,7 @@ function useToastNotices() {
   useEffect(
     () =>
       connectToastSink({
-        show({ message, description, action, noticeId, onUserDismiss }) {
+        show({ message, description, action, secondaryAction, noticeId, onUserDismiss }) {
           const id = noticeId ?? generateId()
           notify({
             id,
@@ -100,6 +102,7 @@ function useToastNotices() {
             description,
             action: action?.label,
             onAction: action?.onClick,
+            secondaryAction,
             onUserDismiss,
           })
           return id
@@ -185,7 +188,12 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
                   />
                 </span>
                 {item.action && (
-                  <div className={styles.action}>
+                  <div className={styles.actions}>
+                    {'secondaryAction' in item && item.secondaryAction && (
+                      <Button variant='outline' size='sm' onClick={item.secondaryAction.onClick}>
+                        {item.secondaryAction.label}
+                      </Button>
+                    )}
                     <Button
                       variant='outline'
                       size='sm'

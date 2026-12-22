@@ -331,6 +331,8 @@ const platformHostModules: ReasonedAllowlist = {
     'The one file viewer, which the public share page also renders',
   'components/file-viewer/collaboration/file-doc-room':
     "The file viewer's collaborative document room",
+  'components/file-viewer/file-controls':
+    "The slots a file page's control bar gives the open file's own controls",
   'components/file-viewer/types': "The file viewer's public types",
   'components/file-viewer/rich-markdown-editor/rich-markdown-field':
     'The markdown editor field the file viewer and workflow notes use',

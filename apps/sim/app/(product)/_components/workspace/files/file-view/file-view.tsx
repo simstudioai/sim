@@ -15,6 +15,7 @@ import {
   FileDocAvatars,
   FileDocRoomProvider,
 } from '@/components/file-viewer/collaboration/file-doc-room'
+import { FileControlsProvider, FileControlsSlot } from '@/components/file-viewer/file-controls'
 import {
   FileViewer,
   isCsvStreamOnly,
@@ -28,6 +29,7 @@ import { toast } from '@/lib/toast/sink'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { FileAccess } from '@/app/(product)/_components/workspace/files/file-access/file-access'
 import styles from '@/app/(product)/_components/workspace/files/file-view/file-view.module.css'
+import { useSaveConflict } from '@/app/(product)/_components/workspace/files/file-view/use-save-conflict'
 import { ShareModal } from '@/app/(product)/_components/workspace/files/share-modal/share-modal'
 import { folderTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
@@ -174,12 +176,13 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [save])
 
-  const fileName = file?.name
+  const fileName = file?.name ?? 'file'
+  const { onSaveConflictChange, draftActions, discardDialog } = useSaveConflict(fileId, fileName)
   const handleSaveStatusChange = useCallback(
     (status: SaveStatus, retry?: () => Promise<void>) => {
       setSaveStatus(status)
       if (status === 'error') {
-        toast.error(`Failed to save "${fileName ?? 'file'}"`, {
+        toast.error(`Failed to save "${fileName}"`, {
           action: { label: 'Retry', onClick: () => void retry?.() },
         })
       }
@@ -217,6 +220,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
       autoFocus={composing}
       onDirtyChange={setIsDirty}
       onSaveStatusChange={handleSaveStatusChange}
+      onSaveConflictChange={onSaveConflictChange}
       saveRef={saveRef}
       downloadSourceRef={downloadSourceRef}
       discardRef={discardRef}
@@ -254,6 +258,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
           copied ? toast.success('Copied link to clipboard') : toast.error('Failed to copy')
         ),
     },
+    ...draftActions,
     ...(access.canEdit
       ? [
           {
@@ -261,7 +266,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
             label: 'Delete',
             icon: 'trash' as const,
             destructive: true,
-            separatorBefore: true,
+            separatorBefore: draftActions.length === 0,
             onSelect: () => setDialog('delete'),
           },
         ]
@@ -303,41 +308,44 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
 
   return (
     <FileDocRoomProvider>
-      <WorkspaceRecordPage
-        trail={trail}
-        controls={
-          <ControlBar>
-            <FileDocAvatars />
-            <Menu label='File options' icon='I108' triggerSize='default' actions={fileActions} />
-            {!embedded && (
-              <Button selected={accessOpen} onClick={() => setAccessOpen(!accessOpen)}>
-                Access
+      <FileControlsProvider>
+        <WorkspaceRecordPage
+          trail={trail}
+          controls={
+            <ControlBar>
+              <FileDocAvatars />
+              <Menu label='File options' icon='I108' triggerSize='default' actions={fileActions} />
+              {!embedded && (
+                <Button selected={accessOpen} onClick={() => setAccessOpen(!accessOpen)}>
+                  Access
+                </Button>
+              )}
+              {canShare && <Button onClick={() => setDialog('share')}>Invite</Button>}
+              <Button iconLeft='I049' onClick={() => void download()}>
+                Download
               </Button>
+              {modeButton}
+              <FileControlsSlot side='end' />
+            </ControlBar>
+          }
+          layout='fill'
+          read={read}
+        >
+          <div className={styles.workspace}>
+            <div className={styles.viewer}>{viewer}</div>
+            {accessOpen && file && (
+              <SidePanel
+                title='Access'
+                width='rail'
+                storageKey='file-access'
+                onClose={() => setAccessOpen(false)}
+              >
+                <FileAccess workspaceId={workspaceId} file={file} canEdit={access.canEdit} />
+              </SidePanel>
             )}
-            {canShare && <Button onClick={() => setDialog('share')}>Invite</Button>}
-            <Button iconLeft='I049' onClick={() => void download()}>
-              Download
-            </Button>
-            {modeButton}
-          </ControlBar>
-        }
-        layout='fill'
-        read={read}
-      >
-        <div className={styles.workspace}>
-          <div className={styles.viewer}>{viewer}</div>
-          {accessOpen && file && (
-            <SidePanel
-              title='Access'
-              width='rail'
-              storageKey='file-access'
-              onClose={() => setAccessOpen(false)}
-            >
-              <FileAccess workspaceId={workspaceId} file={file} canEdit={access.canEdit} />
-            </SidePanel>
-          )}
-        </div>
-      </WorkspaceRecordPage>
+          </div>
+        </WorkspaceRecordPage>
+      </FileControlsProvider>
       <RenameDialog
         target={file && dialog === 'rename' ? file : null}
         noun='file'
@@ -354,6 +362,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
           initialShare={file.share ?? null}
         />
       )}
+      {discardDialog}
       <AlertDialog
         target={dialog === 'delete' ? file : null}
         onClose={() => setDialog(null)}

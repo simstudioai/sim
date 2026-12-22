@@ -16,7 +16,6 @@ import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
 import { formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import dynamic from 'next/dynamic'
 import { CodeEditor, type CodeEditorHandle } from '@/components/file-viewer/code-editor/code-editor'
-import { FileSaveConflict } from '@/components/file-viewer/file-save-conflict'
 import { PreviewError } from '@/components/file-viewer/preview-shared'
 import { resolvePreviewType } from '@/components/file-viewer/preview-type'
 import styles from '@/components/file-viewer/text-editor.module.css'
@@ -97,6 +96,7 @@ export function TextEditor({
   autoFocus,
   onDirtyChange,
   onSaveStatusChange,
+  onSaveConflictChange,
   onSaveError,
   saveRef,
   downloadSourceRef,
@@ -123,10 +123,6 @@ export function TextEditor({
     hasContentError,
     contentError,
     saveImmediately,
-    hasConflict,
-    isReloading,
-    reloadLatestContent,
-    downloadDraft,
   } = useEditableFileContent({
     file,
     workspaceId,
@@ -135,6 +131,7 @@ export function TextEditor({
     isAgentEditing,
     onDirtyChange,
     onSaveStatusChange,
+    onSaveConflictChange,
     onSaveError,
     saveRef,
     discardRef,
@@ -364,13 +361,6 @@ export function TextEditor({
 
   return (
     <div className={styles.editor}>
-      {hasConflict && (
-        <FileSaveConflict
-          isReloading={isReloading}
-          reloadLatestContent={reloadLatestContent}
-          downloadDraft={downloadDraft}
-        />
-      )}
       <div ref={containerRef} className={styles.panes} data-resizing={resizing || undefined}>
         {showEditor && (
           <div

@@ -18,8 +18,7 @@
 .error {
   position: absolute;
   inset: 0;
+  display: flex;
   overflow: auto;
-  padding: var(--spacing-16);
-  background: var(--ui-reading);
-  color: var(--control-danger);
+  background: var(--color-background);
 }

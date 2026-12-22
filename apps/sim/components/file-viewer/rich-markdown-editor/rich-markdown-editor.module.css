@@ -16,12 +16,6 @@
   max-inline-size: calc(100% - var(--spacing-16));
 }
 
-.notices {
-  display: grid;
-  gap: var(--ui-list-gap);
-  padding-block-end: var(--spacing-12);
-}
-
 .scroller {
   position: relative;
   display: flex;
