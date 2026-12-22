@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
  */
 describe('queries through an ended transaction', () => {
   let client: Sql
+  let gate: Sql
   let db: ReturnType<typeof drizzle>
 
   beforeEach(async () => {
@@ -20,12 +21,13 @@ describe('queries through an ended transaction', () => {
       describe_unsafe: false,
       onnotice: () => undefined,
     })
+    gate = postgres(readTestDatabaseUrl(), { max: 1, onnotice: () => undefined })
     db = drizzle(client)
     await db.execute(sql`CREATE TEMP TABLE written (n int)`)
   })
 
   afterEach(async () => {
-    await client.end({ timeout: 1 })
+    await Promise.all([client.end({ timeout: 1 }), gate.end({ timeout: 1 })])
   })
 
   /** Runs a query now and settles with its error, or `'ran'`. */
@@ -132,5 +134,45 @@ describe('queries through an ended transaction', () => {
 
     expect(refused).toMatchObject({ cause: { code: 'UNSAFE_TRANSACTION' } })
     await expect(written()).resolves.toEqual([2])
+  })
+
+  it('rejects a query queued behind a running one when the connection drops', async () => {
+    let running: Promise<unknown> | undefined
+    let queued: Promise<unknown> | undefined
+    const transaction = outcome(
+      db.transaction(async (tx) => {
+        const [row] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+        running = outcome(tx.execute(sql`SELECT pg_sleep(${5})`))
+        queued = outcome(tx.execute(sql`SELECT ${'queued'}::text`))
+        await gate`SELECT pg_terminate_backend(${Number(row?.pid)})`
+        await running
+      })
+    )
+
+    expect(await transaction).toBeInstanceOf(Error)
+    expect(await running).toBeInstanceOf(Error)
+    expect(await queued).toBeInstanceOf(Error)
+  })
+
+  it('keeps the error of a savepoint that fails while its transaction is rolling back', async () => {
+    let savepoint: Promise<unknown> | undefined
+    const transaction = db.transaction(async (tx) => {
+      let savepointOpened = () => {}
+      const opened = new Promise<void>((resolve) => {
+        savepointOpened = resolve
+      })
+      const failing = opened.then(() => tx.execute(sql`SELECT 1 / 0`).then(() => undefined))
+      savepoint = outcome(
+        tx.transaction(async () => {
+          savepointOpened()
+          await afterFailure(failing)
+          throw new Error('the savepoint failed')
+        })
+      )
+      await Promise.all([failing, savepoint])
+    })
+
+    await expect(transaction).rejects.toThrow()
+    expect(await savepoint).toMatchObject({ message: 'the savepoint failed' })
   })
 })

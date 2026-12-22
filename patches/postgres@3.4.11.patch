@@ -59,10 +59,10 @@ index f4ee205eea..db872e9a7b 100644
  
      if (query)
 diff --git a/cf/src/index.js b/cf/src/index.js
-index c6ad64f7d9..e2343994b6 100644
+index c6ad64f7d9..ff092417f3 100644
 --- a/cf/src/index.js
 +++ b/cf/src/index.js
-@@ -238,45 +238,55 @@ function Postgres(a, b) {
+@@ -238,45 +238,59 @@ function Postgres(a, b) {
      let savepoints = 0
        , connection
        , prepare = null
@@ -75,16 +75,21 @@ index c6ad64f7d9..e2343994b6 100644
 -        new Promise((_, reject) => connection.onclose = reject)
 +        new Promise((_, reject) => connection.onclose = e => (closed = true, reject(e)))
        ])
-     } catch (error) {
-       throw error
+-    } catch (error) {
+-      throw error
++    } finally {
++      // Whatever is still queued would wait forever on a connection the transaction no longer has.
++      while (queries.length)
++        queries.shift().reject(closed
++          ? Errors.connection('CONNECTION_CLOSED', options)
++          : Errors.generic('UNSAFE_TRANSACTION', 'The transaction has ended'))
      }
  
 -    async function scope(c, fn, name) {
 +    async function scope(c, fn, name, parentEnded = () => false) {
        const sql = Sql(handler)
 +      // Closes the scope, so it outlives the scope's sql, which refuses queries once fn settles.
-+      // A savepoint's must not outlive its transaction, whose connection may serve another by then.
-+      const end = Sql(q => parentEnded() ? q.reject(scopeEnded()) : send(q))
++      const end = Sql(send)
        sql.savepoint = savepoint
        sql.prepare = x => prepare = x.replace(/[^a-z0-9$-_. ]/gi)
        let uncaughtError
@@ -106,10 +111,12 @@ index c6ad64f7d9..e2343994b6 100644
          if (uncaughtError)
            throw uncaughtError
        } catch (e) {
-+        ended = true
-         await (name
+-        await (name
 -          ? sql`rollback to ${ sql(name) }`
 -          : sql`rollback`
++        ended = true
++        // A savepoint whose transaction has ended is rolled back with it, so it keeps its own error.
++        parentEnded() || await (name
 +          ? end`rollback to ${ sql(name) }`
 +          : end`rollback`
          )
@@ -125,7 +132,7 @@ index c6ad64f7d9..e2343994b6 100644
        }
  
        return result
-@@ -286,11 +296,25 @@ function Postgres(a, b) {
+@@ -286,11 +300,25 @@ function Postgres(a, b) {
            return savepoint(sql => sql.apply(sql, arguments))
  
          arguments.length === 1 && (fn = name, name = null)
@@ -152,7 +159,7 @@ index c6ad64f7d9..e2343994b6 100644
          c.queue === full
            ? queries.push(q)
            : c.execute(q) || move(c, full)
-@@ -459,6 +483,7 @@ function parseOptions(a, b) {
+@@ -459,6 +487,7 @@ function parseOptions(a, b) {
      prepare         : true,
      debug           : false,
      fetch_types     : true,
@@ -221,10 +228,10 @@ index ed8e9a8e8c..ffb39a66ef 100644
  
      if (query)
 diff --git a/cjs/src/index.js b/cjs/src/index.js
-index d331a4b912..15bc7b7800 100644
+index d331a4b912..5f4f00a20d 100644
 --- a/cjs/src/index.js
 +++ b/cjs/src/index.js
-@@ -237,45 +237,55 @@ function Postgres(a, b) {
+@@ -237,45 +237,59 @@ function Postgres(a, b) {
      let savepoints = 0
        , connection
        , prepare = null
@@ -237,16 +244,21 @@ index d331a4b912..15bc7b7800 100644
 -        new Promise((_, reject) => connection.onclose = reject)
 +        new Promise((_, reject) => connection.onclose = e => (closed = true, reject(e)))
        ])
-     } catch (error) {
-       throw error
+-    } catch (error) {
+-      throw error
++    } finally {
++      // Whatever is still queued would wait forever on a connection the transaction no longer has.
++      while (queries.length)
++        queries.shift().reject(closed
++          ? Errors.connection('CONNECTION_CLOSED', options)
++          : Errors.generic('UNSAFE_TRANSACTION', 'The transaction has ended'))
      }
  
 -    async function scope(c, fn, name) {
 +    async function scope(c, fn, name, parentEnded = () => false) {
        const sql = Sql(handler)
 +      // Closes the scope, so it outlives the scope's sql, which refuses queries once fn settles.
-+      // A savepoint's must not outlive its transaction, whose connection may serve another by then.
-+      const end = Sql(q => parentEnded() ? q.reject(scopeEnded()) : send(q))
++      const end = Sql(send)
        sql.savepoint = savepoint
        sql.prepare = x => prepare = x.replace(/[^a-z0-9$-_. ]/gi)
        let uncaughtError
@@ -268,10 +280,12 @@ index d331a4b912..15bc7b7800 100644
          if (uncaughtError)
            throw uncaughtError
        } catch (e) {
-+        ended = true
-         await (name
+-        await (name
 -          ? sql`rollback to ${ sql(name) }`
 -          : sql`rollback`
++        ended = true
++        // A savepoint whose transaction has ended is rolled back with it, so it keeps its own error.
++        parentEnded() || await (name
 +          ? end`rollback to ${ sql(name) }`
 +          : end`rollback`
          )
@@ -287,7 +301,7 @@ index d331a4b912..15bc7b7800 100644
        }
  
        return result
-@@ -285,11 +295,25 @@ function Postgres(a, b) {
+@@ -285,11 +299,25 @@ function Postgres(a, b) {
            return savepoint(sql => sql.apply(sql, arguments))
  
          arguments.length === 1 && (fn = name, name = null)
@@ -314,7 +328,7 @@ index d331a4b912..15bc7b7800 100644
          c.queue === full
            ? queries.push(q)
            : c.execute(q) || move(c, full)
-@@ -458,6 +482,7 @@ function parseOptions(a, b) {
+@@ -458,6 +486,7 @@ function parseOptions(a, b) {
      prepare         : true,
      debug           : false,
      fetch_types     : true,
@@ -383,10 +397,10 @@ index bceefe8627..5f038b3793 100644
  
      if (query)
 diff --git a/src/index.js b/src/index.js
-index 734c595ad6..471d8d5150 100644
+index 734c595ad6..fe04a6cf36 100644
 --- a/src/index.js
 +++ b/src/index.js
-@@ -237,45 +237,55 @@ function Postgres(a, b) {
+@@ -237,45 +237,59 @@ function Postgres(a, b) {
      let savepoints = 0
        , connection
        , prepare = null
@@ -399,16 +413,21 @@ index 734c595ad6..471d8d5150 100644
 -        new Promise((_, reject) => connection.onclose = reject)
 +        new Promise((_, reject) => connection.onclose = e => (closed = true, reject(e)))
        ])
-     } catch (error) {
-       throw error
+-    } catch (error) {
+-      throw error
++    } finally {
++      // Whatever is still queued would wait forever on a connection the transaction no longer has.
++      while (queries.length)
++        queries.shift().reject(closed
++          ? Errors.connection('CONNECTION_CLOSED', options)
++          : Errors.generic('UNSAFE_TRANSACTION', 'The transaction has ended'))
      }
  
 -    async function scope(c, fn, name) {
 +    async function scope(c, fn, name, parentEnded = () => false) {
        const sql = Sql(handler)
 +      // Closes the scope, so it outlives the scope's sql, which refuses queries once fn settles.
-+      // A savepoint's must not outlive its transaction, whose connection may serve another by then.
-+      const end = Sql(q => parentEnded() ? q.reject(scopeEnded()) : send(q))
++      const end = Sql(send)
        sql.savepoint = savepoint
        sql.prepare = x => prepare = x.replace(/[^a-z0-9$-_. ]/gi)
        let uncaughtError
@@ -430,10 +449,12 @@ index 734c595ad6..471d8d5150 100644
          if (uncaughtError)
            throw uncaughtError
        } catch (e) {
-+        ended = true
-         await (name
+-        await (name
 -          ? sql`rollback to ${ sql(name) }`
 -          : sql`rollback`
++        ended = true
++        // A savepoint whose transaction has ended is rolled back with it, so it keeps its own error.
++        parentEnded() || await (name
 +          ? end`rollback to ${ sql(name) }`
 +          : end`rollback`
          )
@@ -449,7 +470,7 @@ index 734c595ad6..471d8d5150 100644
        }
  
        return result
-@@ -285,11 +295,25 @@ function Postgres(a, b) {
+@@ -285,11 +299,25 @@ function Postgres(a, b) {
            return savepoint(sql => sql.apply(sql, arguments))
  
          arguments.length === 1 && (fn = name, name = null)
@@ -476,7 +497,7 @@ index 734c595ad6..471d8d5150 100644
          c.queue === full
            ? queries.push(q)
            : c.execute(q) || move(c, full)
-@@ -458,6 +482,7 @@ function parseOptions(a, b) {
+@@ -458,6 +486,7 @@ function parseOptions(a, b) {
      prepare         : true,
      debug           : false,
      fetch_types     : true,
