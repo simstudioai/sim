@@ -103,7 +103,7 @@ export function getIntegrationMatcher(): IntegrationMatcher {
  * that should chip must opt in here. Idempotent: names already prefixed with
  * `@` are left untouched.
  */
-export function mentionifyIntegrations(text: string): string {
+function mentionifyIntegrations(text: string): string {
   const { regex } = getIntegrationMatcher()
   if (!regex || !text) return text
   return text.replace(regex, (match: string, _name: string, offset: number) =>

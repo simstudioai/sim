@@ -111,11 +111,16 @@ async function expectSameStats(where: SQL | undefined, countHandledErrors = fals
 
   expect(canonical(after)).toEqual(canonical(before))
 
-  const options = { maxWorkflows: MAX_STATS_WORKFLOWS, includeHandledErrors: countHandledErrors }
+  const options = {
+    maxWorkflows: MAX_STATS_WORKFLOWS,
+    includeEmpty: true,
+    includeHandledErrors: countHandledErrors,
+  }
   const expected = buildDashboardStats(canonical(before), WINDOW, SEGMENT_COUNT, options)
   expect(buildDashboardStats(canonical(after), WINDOW, SEGMENT_COUNT, options)).toEqual(expected)
-  expect(buildDashboardStats(canonical(after), WINDOW, SEGMENT_COUNT)).toEqual(
-    buildDashboardStats(canonical(before), WINDOW, SEGMENT_COUNT)
+  const everyWorkflow = { maxWorkflows: Number.POSITIVE_INFINITY, includeEmpty: true }
+  expect(buildDashboardStats(canonical(after), WINDOW, SEGMENT_COUNT, everyWorkflow)).toEqual(
+    buildDashboardStats(canonical(before), WINDOW, SEGMENT_COUNT, everyWorkflow)
   )
   return { before, after }
 }
@@ -254,7 +259,7 @@ describe('log stats segments', () => {
       canonical(after),
       WINDOW,
       SEGMENT_COUNT,
-      { maxWorkflows: MAX_STATS_WORKFLOWS }
+      { maxWorkflows: MAX_STATS_WORKFLOWS, includeEmpty: true }
     )
 
     expect(workflowsTruncated).toBe(true)
