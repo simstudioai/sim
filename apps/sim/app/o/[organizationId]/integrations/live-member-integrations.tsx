@@ -24,7 +24,10 @@ import {
 import { CredentialDetailLayout } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { READING_FRAME_CLASS } from '@/app/workspace/[workspaceId]/components/resource/reading-column'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import { IntegrationCategoryFilter } from '@/app/workspace/[workspaceId]/integrations/components/integration-category-filter'
+import {
+  integrationCategoryFilter,
+  integrationCategoryOptions,
+} from '@/app/workspace/[workspaceId]/integrations/components/integration-category-filter'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
 import { ALL_CATEGORY } from '@/app/workspace/[workspaceId]/integrations/search-params'
 import { BrandIcon } from '@/blocks/brand-icon'
@@ -154,15 +157,15 @@ export function LiveMemberIntegrations({
     )
   }
   const query = search.trim().toLowerCase()
-  const categoryOptions = [
-    ALL_CATEGORY,
-    ...[
-      ...new Set(entries.flatMap((entry) => (entry.category === null ? [] : [entry.category]))),
-    ].sort((a, b) => a.localeCompare(b)),
-  ]
+  const categoryOptions = integrationCategoryOptions(entries.map((entry) => entry.category))
   /** A category no app here files under, or a stale link to one, falls back to All. */
   const selectedCategory = categoryOptions.includes(category) ? category : ALL_CATEGORY
   const isAllCategories = selectedCategory === ALL_CATEGORY
+  const categoryFilter = integrationCategoryFilter({
+    categories: categoryOptions,
+    value: selectedCategory,
+    onChange: onCategoryChange,
+  })
   const visible = entries.filter(
     (entry) =>
       (isAllCategories || entry.category === selectedCategory) &&
@@ -223,15 +226,10 @@ export function LiveMemberIntegrations({
             value: navigationSearch,
             onChange: onSearchChange,
             onClearAll: onClearFilters,
-            placeholder: 'Search connections…',
+            placeholder: 'Search integrations…',
           }}
-          asideEnd={
-            <IntegrationCategoryFilter
-              categories={categoryOptions}
-              value={selectedCategory}
-              onChange={onCategoryChange}
-            />
-          }
+          filter={categoryFilter.filter}
+          filterTags={categoryFilter.filterTags}
           trailing={action}
         />
       </div>
