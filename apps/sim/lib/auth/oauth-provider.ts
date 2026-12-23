@@ -79,7 +79,7 @@ export const OAUTH_ACCESS_TOKEN_TTL_SECONDS = 60 * 60
 export const OAUTH_REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60
 export const OAUTH_TOKEN_FAMILY_MAX_LIFETIME_SECONDS = 90 * 24 * 60 * 60
 /** Bounds replay evidence for one login even if a client refreshes excessively. */
-export const OAUTH_TOKEN_FAMILY_MAX_GENERATION = 1_000
+export const OAUTH_TOKEN_FAMILY_MAX_GENERATION = 10_000
 /** How long an authorization code stays redeemable — the plugin's default. */
 export const OAUTH_CODE_TTL_SECONDS = 10 * 60
 export type OAuthApiScope =

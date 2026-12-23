@@ -335,6 +335,42 @@ describe('OAuth login lifetime', () => {
     expect(loginEnds).not.toHaveBeenCalled()
   })
 
+  it('keeps an hourly refresher signed in past 1,000 refreshes, until its 90 days run out', async () => {
+    const hourlyFor90Days = 2_160
+    queueGrant(
+      null,
+      ['api:read', 'offline_access'],
+      { expiresAt: daysAhead(20), generation: hourlyFor90Days - 1 },
+      {
+        createdAt: daysAgo(80),
+        expiresAt: daysAhead(20),
+        currentGeneration: hourlyFor90Days - 1,
+      }
+    )
+
+    const result = await rotate()
+
+    expect(result.success).toBe(true)
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({ currentGeneration: hourlyFor90Days })
+    )
+    expect(loginEnds).not.toHaveBeenCalled()
+  })
+
+  it('ends a login at 10,000 refreshes', async () => {
+    queueGrant(
+      null,
+      ['api:read', 'offline_access'],
+      { expiresAt: daysAhead(20), generation: 10_000 },
+      { createdAt: daysAgo(10), expiresAt: daysAhead(20), currentGeneration: 10_000 }
+    )
+
+    const result = await rotate()
+
+    expect(result).toMatchObject({ success: false, reason: 'rotation_limit' })
+    expect(dbChainMockFns.values).not.toHaveBeenCalled()
+  })
+
   it('treats an old generation that outlived its own expiry as reuse while the login is live', async () => {
     queueGrant(
       null,
