@@ -27,7 +27,7 @@ export type OAuthLoginEndReason =
  * has committed, with the count of family rows that delete returned, so a
  * rolled-back delete leaves no line. Carries no token, user or organization.
  */
-export function logOAuthLoginsEnded(reason: OAuthLoginEndReason, families = 1): void {
+export function logOAuthLoginsEnded(reason: OAuthLoginEndReason, families: number): void {
   if (families === 0) return
   logger.info('OAuth token family ended', { reason, families })
 }
