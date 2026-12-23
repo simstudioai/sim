@@ -3,12 +3,16 @@
 import { useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
+import { ResourceLoadError } from '@/components/resource-states'
 import { type SecretRowAccess, SecretsEditor } from '@/components/secrets/secrets-editor'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useWorkspaceCredentials } from '@/hooks/queries/credentials'
 import {
@@ -65,9 +69,8 @@ export function SecretsManager() {
     [personal, workspace].find(isBlockingQueryError) ??
     [personal, workspace, credentialsQuery].find((query) => query.error)
   const loadError = failedRead && (
-    <SettingsQueryErrorState
-      error={failedRead.error}
-      fallback="Couldn't load secrets"
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(failedRead.error, "Couldn't load secrets")}
       isRetrying={personal.isFetching || workspace.isFetching || credentialsQuery.isFetching}
       onRetry={() => {
         if (personal.error) void personal.refetch()

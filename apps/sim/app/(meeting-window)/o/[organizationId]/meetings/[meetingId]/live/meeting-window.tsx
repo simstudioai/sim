@@ -22,9 +22,9 @@ import { formatElapsed } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { PublicPageHeader, PublicPageTitle } from '@/components/public-page'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingWindow } from '@/lib/desktop/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -437,11 +437,7 @@ export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps)
       {recording && <RecordingNotice recording={recording} meetings={bridge.meetings} />}
       {query.error && !refused && (
         <div className='px-4'>
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(query.error, "Couldn't load this meeting")}
-            onRetry={() => void query.refetch()}
-            isRetrying={query.isFetching}
-          />
+          <QueryLoadError query={query} fallback="Couldn't load this meeting" />
         </div>
       )}
       {meeting ? (

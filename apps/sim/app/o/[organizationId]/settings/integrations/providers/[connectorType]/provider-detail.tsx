@@ -5,10 +5,15 @@ import { ActivityRow, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import { getSearchConnectionLabels } from '@/lib/knowledge/connectors/connection-labels'
 import { getConnectorAccessAvailability } from '@/lib/knowledge/connectors/search-connectors'
 import {
@@ -25,7 +30,6 @@ import { OrganizationSlackAccountSetup } from '@/app/o/[organizationId]/settings
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { SearchSourceSetup } from '@/ee/sim-search/components/integrations/search-source-setup'
@@ -152,12 +156,7 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
   if (overviewBlocked)
     return (
       <SettingsPanel {...panel}>
-        <SettingsQueryErrorState
-          error={overview.error}
-          fallback="Couldn't load integration"
-          isRetrying={overview.isFetching}
-          onRetry={() => void overview.refetch()}
-        />
+        <QueryLoadError query={overview} fallback="Couldn't load integration" />
       </SettingsPanel>
     )
   if (overview.isPending) return <SettingsPanel {...panel} />
@@ -169,37 +168,22 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
     ) ?? []
   const renderSources = () => (
     <SettingsPanel {...panel} actions={actions}>
-      {overview.error && (
-        <SettingsQueryErrorState
-          error={overview.error}
-          fallback="Couldn't load integration"
-          isRetrying={overview.isFetching}
-          onRetry={() => void overview.refetch()}
-        />
-      )}
+      {overview.error && <QueryLoadError query={overview} fallback="Couldn't load integration" />}
       {availability.integrationAvailabilityError && (
-        <SettingsQueryErrorState
-          error={availability.integrationAvailabilityError}
-          fallback="Couldn't load connection availability"
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(
+            availability.integrationAvailabilityError,
+            "Couldn't load connection availability"
+          )}
           isRetrying={availability.isIntegrationAvailabilityFetching}
           onRetry={() => void availability.refetchIntegrationAvailability()}
         />
       )}
       {connectorType === 'slack' && accounts.isError && (
-        <SettingsQueryErrorState
-          error={accounts.error}
-          fallback="Couldn't load account connections"
-          isRetrying={accounts.isFetching}
-          onRetry={() => void accounts.refetch()}
-        />
+        <QueryLoadError query={accounts} fallback="Couldn't load account connections" />
       )}
       {sources.error && (sourcesBlocked || !sources.isFetchNextPageError) && (
-        <SettingsQueryErrorState
-          error={sources.error}
-          fallback="Couldn't load connections"
-          isRetrying={sources.isFetching}
-          onRetry={() => void sources.refetch()}
-        />
+        <QueryLoadError query={sources} fallback="Couldn't load connections" />
       )}
       {!sources.isPending &&
         !sourcesBlocked &&

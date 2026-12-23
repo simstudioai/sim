@@ -5,6 +5,7 @@ import { ChipModalField, EmptyLine, toast } from '@sim/emcn'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import {
@@ -23,7 +24,6 @@ import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { allowlistDenies } from '@/lib/permission-groups/capabilities'
 import { SourceSetupModal } from '@/app/o/[organizationId]/settings/components/integrations/source-setup-modal'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
 import { usePrepareSearchSource, useSearchIndex } from '@/hooks/queries/kb/connectors'
@@ -269,19 +269,16 @@ export function SearchSourceSetup({
     >
       {failedQuery ? (
         <ChipModalField type='custom' title='Source setup'>
-          <SettingsQueryErrorState
-            error={failedQuery.error}
-            fallback="Couldn't load source setup"
-            isRetrying={failedQuery.isFetching}
-            onRetry={() => void failedQuery.refetch()}
-          />
+          <QueryLoadError query={failedQuery} fallback="Couldn't load source setup" />
         </ChipModalField>
       ) : integrationAvailabilityError ? (
         <ChipModalField type='custom' title='Connection availability'>
-          <SettingsQueryErrorState
-            error={integrationAvailabilityError}
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(
+              integrationAvailabilityError,
+              "Couldn't load connection availability"
+            )}
             isRetrying={isIntegrationAvailabilityFetching}
-            fallback="Couldn't load connection availability"
             onRetry={() => void refetchIntegrationAvailability()}
           />
         </ChipModalField>
@@ -296,9 +293,8 @@ export function SearchSourceSetup({
           {!selectedAvailable ? (
             <EmptyLine>Not available in this {scope.kind}</EmptyLine>
           ) : prepare.error ? (
-            <SettingsQueryErrorState
-              error={prepare.error}
-              fallback="Couldn't prepare source setup"
+            <ResourceLoadError
+              message={getUserFacingErrorMessage(prepare.error, "Couldn't prepare source setup")}
               isRetrying={preparing}
               onRetry={() => {
                 if (!canPrepareSelected || !selectedAccessMode || !userId || preparing) return

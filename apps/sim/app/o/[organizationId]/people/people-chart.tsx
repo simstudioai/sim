@@ -21,9 +21,9 @@ import {
 import { ChevronLeft, ChevronRight, Search } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage, isApiClientError, readableData } from '@/lib/api/client/errors'
+import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import { CHART_REPORTS_PAGE_SIZE } from '@/lib/api/contracts/people'
 import { ChartCanvas } from '@/app/o/[organizationId]/people/chart-canvas'
 import { ChartEmptyState } from '@/app/o/[organizationId]/people/chart-empty-state'
@@ -185,11 +185,7 @@ export function PeopleChart({ organizationId }: PeopleChartProps) {
         }
       />
       {chart.error && !notFound && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(chart.error, "Couldn't load the org chart")}
-          onRetry={() => void chart.refetch()}
-          isRetrying={chart.isFetching}
-        />
+        <QueryLoadError query={chart} fallback="Couldn't load the org chart" />
       )}
       {branch && unconnected ? (
         <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>

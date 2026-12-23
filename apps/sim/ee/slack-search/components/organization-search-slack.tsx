@@ -5,6 +5,7 @@ import { ActivityRow, Badge, ChipConfirmModal, useToast } from '@sim/emcn'
 import { Plus, RefreshCw, Unlink } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { SlackIcon } from '@/components/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -15,7 +16,6 @@ import {
 } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SlackSearchSetupWizard } from '@/ee/slack-search/components/slack-search-setup-wizard'
 import {
   useConfigureSlackSearch,
@@ -79,12 +79,7 @@ export function OrganizationSearchSlack() {
       }
     >
       {installations.error && (
-        <SettingsQueryErrorState
-          error={installations.error}
-          fallback="Couldn't load Slack connections"
-          isRetrying={installations.isFetching}
-          onRetry={() => void installations.refetch()}
-        />
+        <QueryLoadError query={installations} fallback="Couldn't load Slack connections" />
       )}
       {!installationsData ? null : (
         <SettingsList title='Connection' empty='No Slack workspace connected yet'>

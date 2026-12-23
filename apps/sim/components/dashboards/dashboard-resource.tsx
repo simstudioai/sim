@@ -3,9 +3,9 @@
 import { EmptyLine } from '@sim/emcn'
 import { DashboardFeatureGate } from '@/components/dashboards/dashboard-feature-gate'
 import { DashboardPreview } from '@/components/dashboards/dashboard-preview'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { useWorkspaceFilesRoom } from '@/app/workspace/[workspaceId]/files/hooks/use-workspace-files-room'
 import { useWorkspaceDashboard } from '@/hooks/queries/dashboards'
@@ -30,13 +30,7 @@ function EnabledDashboardResource({ workspaceId }: DashboardResourceProps) {
   const dashboard = data?.dashboard ?? null
   return (
     <Resource>
-      {query.error && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(query.error, "Couldn't load dashboard")}
-          isRetrying={query.isFetching}
-          onRetry={() => void query.refetch()}
-        />
-      )}
+      {query.error && <QueryLoadError query={query} fallback="Couldn't load dashboard" />}
       {query.isPending ? (
         <LoadingStatus>Loading dashboard…</LoadingStatus>
       ) : !data ? null : dashboard && data.content !== null ? (

@@ -16,6 +16,7 @@ import { createLogger } from '@sim/logger'
 import { formatDateTime } from '@sim/utils/formatting'
 import { isRecordLike } from '@sim/utils/object'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { AuditLogPage } from '@/lib/api/contracts/audit-logs'
@@ -27,7 +28,6 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
 import { DateRangeFilter } from '@/app/workspace/[workspaceId]/settings/components/date-range-filter'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useOrganizationWorkspace } from '@/ee/access-control/hooks/permission-groups'
@@ -550,20 +550,13 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
       }}
     >
       {error && (loadBlocked || !isFetchNextPageError) && (
-        <SettingsQueryErrorState
-          error={error}
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
           fallback="Couldn't load audit logs"
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
         />
       )}
       {loadBlocked ? null : isWorkspaceScopeUnavailable ? (
-        <SettingsQueryErrorState
-          error={scopedWorkspaceQuery.error}
-          fallback="Couldn't load that workspace"
-          isRetrying={scopedWorkspaceQuery.isFetching}
-          onRetry={() => void scopedWorkspaceQuery.refetch()}
-        />
+        <QueryLoadError query={scopedWorkspaceQuery} fallback="Couldn't load that workspace" />
       ) : isLoading || isWorkspaceScopePending ? null : (
         <SettingsSection label='Activity'>
           <ActivityLog

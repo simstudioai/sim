@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { Badge, Chip, cn, EmptyLine, RowActionsMenu, toast } from '@sim/emcn'
 import Link from 'next/link'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ChangelogRelease } from '@/lib/api/contracts/changelog'
 import { ReleaseWorkflows } from '@/app/workspace/[workspaceId]/changelog/components/release-workflows/release-workflows'
@@ -81,13 +81,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
             ))}
         </div>
 
-        {file.error && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(file.error, "Couldn't load release notes")}
-            isRetrying={file.isFetching}
-            onRetry={() => void file.refetch()}
-          />
-        )}
+        {file.error && <QueryLoadError query={file} fallback="Couldn't load release notes" />}
         {isBlockingQueryError(file) ? null : file.data === null ? (
           <EmptyLine>File not found</EmptyLine>
         ) : file.data ? (

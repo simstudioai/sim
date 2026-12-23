@@ -13,9 +13,9 @@ import {
 import { EChartsView } from '@/components/charts/echarts-view'
 import { TimeSeriesChart } from '@/components/charts/time-series-chart'
 import { useDashboardInteractions } from '@/components/dashboards/dashboard-interactions'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { QueryTableAnalyticsResponse } from '@/lib/api/contracts/table-analytics'
 import type { ChartAnnotations, ChartHighlight } from '@/lib/charts/annotations'
 import { buildChartRenderOption, horizontalBarChartHeight } from '@/lib/charts/option'
@@ -200,12 +200,7 @@ export function DashboardPanel({
         style={!timeSeries && barChartHeight !== null ? { height: barChartHeight } : undefined}
       >
         {query.isError && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(query.error, "Couldn't load this chart")}
-            isRetrying={query.isFetching}
-            onRetry={() => void query.refetch()}
-            inline
-          />
+          <QueryLoadError query={query} fallback="Couldn't load this chart" inline />
         )}
         {query.isPending
           ? !('stat' in block) && (

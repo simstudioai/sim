@@ -1,13 +1,13 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
 import { SecretsEditor } from '@/components/secrets/secrets-editor'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { readableData } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SecretSourceMode } from '@/lib/organization-secrets/validation'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useOrganizationSecrets,
   useSaveOrganizationSecrets,
@@ -32,12 +32,7 @@ export function OrganizationSecretsEditor({ mode, backHref }: OrganizationSecret
   }
   const data = readableData(secrets)
   const errorState = secrets.error && (
-    <SettingsQueryErrorState
-      error={secrets.error}
-      fallback="Couldn't load secrets"
-      isRetrying={secrets.isFetching}
-      onRetry={() => void secrets.refetch()}
-    />
+    <QueryLoadError query={secrets} fallback="Couldn't load secrets" />
   )
   if (!data)
     return (

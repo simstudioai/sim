@@ -22,7 +22,12 @@ import { Plus, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'
 import { getDocumentIcon } from '@/components/icons/document-icons'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import type { TagUsageData } from '@/lib/api/contracts/knowledge'
 import {
   FIELD_TYPE_LABELS,
@@ -30,7 +35,6 @@ import {
   SUPPORTED_FIELD_TYPES,
   TAG_SLOT_CONFIG,
 } from '@/lib/knowledge/constants'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   EMPTY_TAG_DEFINITIONS,
   type TagDefinition,
@@ -116,9 +120,11 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
   const refetchTagUsage = tagUsageQuery.refetch
   const tagUsage = readableData(tagUsageQuery)
   const tagUsageError = tagUsageQuery.isError && (
-    <SettingsQueryErrorState
-      error={tagUsageQuery.error}
-      fallback="Couldn't load which documents use these tags"
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(
+        tagUsageQuery.error,
+        "Couldn't load which documents use these tags"
+      )}
       isRetrying={tagUsageQuery.isFetching}
       onRetry={() => void refetchTagUsage()}
     />
@@ -251,12 +257,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
           <div className='px-2'>
             <div className='flex flex-col gap-2'>
               {tagDefinitionsQuery.isError ? (
-                <SettingsQueryErrorState
-                  error={tagDefinitionsQuery.error}
-                  fallback="Couldn't load tags"
-                  isRetrying={tagDefinitionsQuery.isFetching}
-                  onRetry={() => void tagDefinitionsQuery.refetch()}
-                />
+                <QueryLoadError query={tagDefinitionsQuery} fallback="Couldn't load tags" />
               ) : (
                 tagDefinitionsQuery.isSuccess &&
                 kbTagDefinitions.length === 0 &&

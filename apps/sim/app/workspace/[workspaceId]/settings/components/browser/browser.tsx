@@ -7,12 +7,12 @@ import { Chip, ChipConfirmModal, OverflowText, Switch, toast } from '@sim/emcn'
 import { FolderOpen, KeySquare, Trash } from '@sim/emcn/icons'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
+import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { getDesktopBridge } from '@/lib/desktop'
 import { PasswordsView } from '@/app/workspace/[workspaceId]/settings/components/browser/components/passwords-view/passwords-view'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
 
@@ -139,9 +139,8 @@ export function Browser() {
     return (
       <SettingsPanel>
         {loadFailed && (
-          <SettingsQueryErrorState
-            error={null}
-            fallback="Couldn't load browser settings"
+          <ResourceLoadError
+            message="Couldn't load browser settings"
             isRetrying={false}
             onRetry={() => {
               setLoadFailed(false)

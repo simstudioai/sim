@@ -18,6 +18,7 @@ import { formatDate } from '@sim/utils/formatting'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
 import {
   getOrganizationSettingsHref,
   isOrganizationSettingsSectionAvailable,
@@ -41,7 +42,6 @@ import { ManageCreditsModal } from '@/app/workspace/[workspaceId]/settings/compo
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   MemberRemovalDialog,
@@ -81,12 +81,7 @@ export function OrganizationMemberDetail({ userId }: OrganizationMemberDetailPro
         {isApiClientError(query.error) && query.error.status === 404 ? (
           <EmptyLine>Member not found</EmptyLine>
         ) : query.error ? (
-          <SettingsQueryErrorState
-            error={query.error}
-            fallback="Couldn't load member"
-            isRetrying={query.isFetching}
-            onRetry={() => void query.refetch()}
-          />
+          <QueryLoadError query={query} fallback="Couldn't load member" />
         ) : null}
       </SettingsPanel>
     )
@@ -374,12 +369,7 @@ function PersonalGrants({ organizationId, userId, accessHref }: PersonalGrantsPr
   const blocked = isBlockingQueryError(grants)
   const rows = blocked ? undefined : grants.data
   const loadError = grants.isError && (
-    <SettingsQueryErrorState
-      error={grants.error}
-      fallback="Couldn't load personal grants"
-      isRetrying={grants.isFetching}
-      onRetry={() => void grants.refetch()}
-    />
+    <QueryLoadError query={grants} fallback="Couldn't load personal grants" />
   )
   return (
     <>

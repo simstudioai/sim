@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { ChipLink, EmptyLine } from '@sim/emcn'
 import { Eye } from '@sim/emcn/icons'
 import { formatCount, formatDateTime } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsActionChip } from '@/components/settings/settings-header'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { SecretUsageEntryPayload, SecretUsageScope } from '@/lib/api/contracts'
@@ -14,7 +15,6 @@ import {
   ActivityLog,
   type ActivityLogEntry,
 } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSecretUsage } from '@/hooks/queries/credentials'
 
 /**
@@ -102,12 +102,7 @@ export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsage
   )
 
   const loadError = isError && (
-    <SettingsQueryErrorState
-      error={error}
-      fallback="Couldn't load usage"
-      isRetrying={isFetching}
-      onRetry={() => void refetch()}
-    />
+    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load usage" />
   )
 
   if (isBlockingQueryError(usage)) return loadError

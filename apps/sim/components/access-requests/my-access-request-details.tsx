@@ -12,9 +12,9 @@ import {
 } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { AccessRequestScope } from '@/lib/api/contracts/access-requests'
 import { useCancelAccessRequest, useMyAccessRequests } from '@/hooks/queries/access-requests'
 
@@ -46,11 +46,7 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
         {details.isPending && <LoadingStatus>Loading request…</LoadingStatus>}
         {details.isError && (
           <ChipModalField type='custom' title="Couldn't load request">
-            <ResourceLoadError
-              message={getUserFacingErrorMessage(details.error, "Couldn't load request")}
-              isRetrying={details.isFetching}
-              onRetry={() => void details.refetch()}
-            />
+            <QueryLoadError query={details} fallback="Couldn't load request" />
           </ChipModalField>
         )}
         {request && (

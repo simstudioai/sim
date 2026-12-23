@@ -12,6 +12,7 @@ import {
 import { Clock, Share } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -30,7 +31,6 @@ import {
   SettingsField,
   SettingsRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SecretReferencesPanel } from '@/app/workspace/[workspaceId]/settings/secrets/[credentialId]/components/secret-references-panel'
 import { SecretUsagePanel } from '@/app/workspace/[workspaceId]/settings/secrets/[credentialId]/components/secret-usage-panel'
 import {
@@ -173,11 +173,9 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
       errorStatus === 403 ? (
         <EmptyLine>You do not have access to this secret</EmptyLine>
       ) : (
-        <SettingsQueryErrorState
-          error={error}
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
           fallback="Couldn't load this secret"
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
         />
       )
     ) : null

@@ -18,6 +18,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
+import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { MyInvitation } from '@/lib/api/contracts/invitations'
 import { describeInvitationAcceptance } from '@/lib/invitations/acceptance-notice'
@@ -26,7 +27,6 @@ import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { InvitationDisclosure } from '@/app/invite/components/invitation-disclosure'
 import { InvitationWorkspaceAccess } from '@/app/invite/components/invitation-workspace-access'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useAcceptMyInvitation,
   useDeclineMyInvitation,
@@ -124,12 +124,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
       <ChipModalHeader onClose={() => onOpenChange(false)}>Invitations</ChipModalHeader>
       <ChipModalBody>
         {invitationsQuery.isError && (
-          <SettingsQueryErrorState
-            error={invitationsQuery.error}
-            fallback="Couldn't load invitations"
-            isRetrying={invitationsQuery.isFetching}
-            onRetry={() => void invitationsQuery.refetch()}
-          />
+          <QueryLoadError query={invitationsQuery} fallback="Couldn't load invitations" />
         )}
         {invitationsBlocked || invitationsQuery.isPending ? null : invitations.length === 0 ? (
           <EmptyLine>No pending invitations</EmptyLine>

@@ -13,6 +13,7 @@ import {
 } from '@sim/emcn'
 import { ArrowDown, ArrowUp, Ban, Circle, Key, LogIn, ShieldCheck, Upload } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
@@ -31,7 +32,6 @@ import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/mem
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type AdminUser,
@@ -318,14 +318,7 @@ export function Admin() {
   const isSearching = searchQuery.length > 0
   const listedUsers = isSearching ? (searchedUsers ?? []) : (recentUsers ?? [])
 
-  const usersError = (
-    <SettingsQueryErrorState
-      error={usersQuery.error}
-      fallback="Couldn't load users"
-      isRetrying={usersQuery.isFetching}
-      onRetry={() => void usersQuery.refetch()}
-    />
-  )
+  const usersError = <QueryLoadError query={usersQuery} fallback="Couldn't load users" />
 
   return (
     <SettingsPanel

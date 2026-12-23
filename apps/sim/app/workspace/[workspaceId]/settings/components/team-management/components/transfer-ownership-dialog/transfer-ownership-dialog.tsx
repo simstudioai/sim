@@ -16,11 +16,11 @@ import {
   OverflowText,
   SearchField,
 } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   type RosterMember,
   useOrganizationMemberUsageLimit,
@@ -142,12 +142,7 @@ export function TransferOwnershipDialog({
     >
       <div className='flex flex-col gap-4'>
         {everyone.error && (everyoneBlocked || !everyone.isFetchNextPageError) && (
-          <SettingsQueryErrorState
-            error={everyone.error}
-            fallback="Couldn't load members"
-            isRetrying={everyone.isFetching}
-            onRetry={() => void everyone.refetch()}
-          />
+          <QueryLoadError query={everyone} fallback="Couldn't load members" />
         )}
         {isLoadingMembers || !everyoneData ? null : !hasCandidates ? (
           <ChipModalDescription>
@@ -193,12 +188,7 @@ export function TransferOwnershipDialog({
 
             <div className='flex max-h-80 flex-col gap-0.5 overflow-y-auto'>
               {searched.error && (searchedBlocked || !searched.isFetchNextPageError) && (
-                <SettingsQueryErrorState
-                  error={searched.error}
-                  fallback="Couldn't load members"
-                  isRetrying={searched.isFetching}
-                  onRetry={() => void searched.refetch()}
-                />
+                <QueryLoadError query={searched} fallback="Couldn't load members" />
               )}
               {searchedBlocked ? null : candidates.length === 0 && !searched.hasNextPage ? (
                 isSearching ? (

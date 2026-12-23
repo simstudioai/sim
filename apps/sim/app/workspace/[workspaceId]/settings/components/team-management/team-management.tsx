@@ -6,8 +6,13 @@ import { ArrowLeftRight, LogOut, UserPlus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
+import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -15,7 +20,6 @@ import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
 import { SeatsSection } from '@/app/workspace/[workspaceId]/settings/components/seats-section'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   MemberRemovalDialog,
   type MemberRemovalTarget,
@@ -216,9 +220,8 @@ export function TeamManagement({
     if (isLoading && !isOrganizationFetchedAfterMount) return null
     return (
       <SettingsPanel>
-        <SettingsQueryErrorState
-          error={orgError}
-          fallback="Couldn't load organization"
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(orgError, "Couldn't load organization")}
           isRetrying={isOrganizationFetching}
           onRetry={() => void refetchOrganization()}
         />
@@ -273,17 +276,18 @@ export function TeamManagement({
         ]}
       >
         {orgError && (
-          <SettingsQueryErrorState
-            error={orgError}
-            fallback="Couldn't load organization"
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(orgError, "Couldn't load organization")}
             isRetrying={isOrganizationFetching}
             onRetry={() => void refetchOrganization()}
           />
         )}
         {billingEnabled && adminOrOwner && organizationBillingError && (
-          <SettingsQueryErrorState
-            error={organizationBillingError}
-            fallback="Couldn't load seat information"
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(
+              organizationBillingError,
+              "Couldn't load seat information"
+            )}
             isRetrying={isOrganizationBillingFetching}
             onRetry={() => void refetchOrganizationBilling()}
           />
@@ -307,9 +311,8 @@ export function TeamManagement({
           ))}
 
         {rosterError && (rosterBlocked || !rosterQuery.isFetchNextPageError) && (
-          <SettingsQueryErrorState
-            error={rosterError}
-            fallback="Couldn't load organization members"
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(rosterError, "Couldn't load organization members")}
             isRetrying={isRosterFetching}
             onRetry={() => void refetchRoster()}
           />

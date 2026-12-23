@@ -5,6 +5,7 @@ import { Download } from '@sim/emcn/icons'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
@@ -19,7 +20,6 @@ import { ActivityLog } from '@/app/workspace/[workspaceId]/settings/components/a
 import { DateRangeFilter } from '@/app/workspace/[workspaceId]/settings/components/date-range-filter'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUsageLogs } from '@/hooks/queries/usage-logs'
 
@@ -146,11 +146,9 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
       </SettingsSection>
 
       {error && (loadBlocked || !isFetchNextPageError) && (
-        <SettingsQueryErrorState
-          error={error}
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
           fallback="Couldn't load credit usage"
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
         />
       )}
       {isLoading || loadBlocked ? null : (

@@ -10,7 +10,7 @@ import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/
 import { RequestAccessAction } from '@/components/access-requests/request-access-action'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
@@ -83,11 +83,7 @@ export function IntegrationBlockDetail({ integration, workspaceId }: Integration
   }
 
   const accessRequestsError = access === 'requestable' && accessRequests.error && (
-    <ResourceLoadError
-      message={getUserFacingErrorMessage(accessRequests.error, "Couldn't check access")}
-      isRetrying={accessRequests.isFetching}
-      onRetry={() => void accessRequests.refetch()}
-    />
+    <QueryLoadError query={accessRequests} fallback="Couldn't check access" />
   )
   const accessRequestsData = readableData(accessRequests)
 
@@ -380,14 +376,7 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
         />
 
         {credentialsQuery.error && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(
-              credentialsQuery.error,
-              "Couldn't load connected accounts"
-            )}
-            isRetrying={credentialsQuery.isFetching}
-            onRetry={() => void credentialsQuery.refetch()}
-          />
+          <QueryLoadError query={credentialsQuery} fallback="Couldn't load connected accounts" />
         )}
 
         {connectedCredentials.length > 0 && (

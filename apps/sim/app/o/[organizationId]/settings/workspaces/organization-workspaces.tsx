@@ -5,9 +5,10 @@ import { ActivityRow, Badge, ChipConfirmModal, ChipDropdown, cn, EmptyLine } fro
 import { formatDate } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
+import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   ORGANIZATION_WORKSPACE_KIND_LABELS,
   type OrganizationWorkspaceDirectoryEntry,
@@ -29,7 +30,6 @@ import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actio
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useArchiveOrganizationWorkspace,
   useOrganizationWorkspaceDirectory,
@@ -185,9 +185,8 @@ function WorkspaceDirectory({ organizationId, onOpenReport }: WorkspaceDirectory
         {group === 'inactive' && <InactiveReportToggle organizationId={organizationId} />}
 
         {loadBlocked ? (
-          <SettingsQueryErrorState
-            error={error}
-            fallback="Couldn't load workspaces"
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(error, "Couldn't load workspaces")}
             isRetrying={directory.isFetching}
             onRetry={() => void directory.refetch()}
           />
@@ -196,9 +195,8 @@ function WorkspaceDirectory({ organizationId, onOpenReport }: WorkspaceDirectory
         ) : (
           <>
             {error && !isFetchNextPageError && (
-              <SettingsQueryErrorState
-                error={error}
-                fallback="Couldn't refresh workspaces"
+              <ResourceLoadError
+                message={getUserFacingErrorMessage(error, "Couldn't refresh workspaces")}
                 isRetrying={directory.isFetching}
                 onRetry={() => void directory.refetch()}
               />

@@ -17,7 +17,7 @@ import { formatCount } from '@sim/utils/formatting'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
-import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { TableDefinition } from '@/lib/table'
@@ -40,7 +40,6 @@ import {
   folderLocationLabel,
   folderRow,
   folderRowId,
-  FoldersLoadError,
   isSearchingResources,
   nextUntitledFolderName,
   parseFolderedRowId,
@@ -1412,7 +1411,9 @@ function TablesContent() {
             onRetry={() => void refetch()}
           />
         )}
-        <FoldersLoadError read={foldersRead} />
+        {foldersRead.error ? (
+          <QueryLoadError query={foldersRead} fallback="Couldn't load folders" />
+        ) : null}
         <Resource.Table
           virtualized
           columns={isSearching ? SEARCH_COLUMNS : COLUMNS}

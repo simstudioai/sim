@@ -16,9 +16,10 @@ import {
 import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
+import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { readableData } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import {
   groupIdParam,
   groupSearchParam,
@@ -29,7 +30,6 @@ import {
   groupTabUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { GroupDetail } from '@/ee/access-control/components/group-detail'
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
@@ -156,13 +156,13 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
   ]
 
   const groupsErrorState = groupsError ? (
-    <SettingsQueryErrorState
-      error={groupsError}
-      fallback={
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(
+        groupsError,
         permissionGroupsData === undefined
           ? "Couldn't load permission groups"
           : "Couldn't refresh permission groups"
-      }
+      )}
       isRetrying={groupsFetching}
       onRetry={() => void refetchGroups()}
     />

@@ -3,11 +3,11 @@
 import type { LocalFilesystemMount, LocalFilesystemRequest } from '@sim/desktop-bridge'
 import { ActivityRow, Chip, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
 import { deleteAction, openAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useAllowedFolderAction, useAllowedFolders } from '@/hooks/queries/desktop-local-folders'
 
 /** The folders Sim may read on this computer: add one, show one in the file manager, or forget it. */
@@ -49,11 +49,9 @@ export function LocalFolders() {
       }
       status={
         error ? (
-          <SettingsQueryErrorState
-            error={error}
+          <QueryLoadError
+            query={{ error, isFetching, refetch }}
             fallback="Couldn't load allowed folders"
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
           />
         ) : undefined
       }

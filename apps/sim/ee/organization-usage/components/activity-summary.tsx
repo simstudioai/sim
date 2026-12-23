@@ -11,9 +11,9 @@ import {
   DashboardMetric,
   formatChartLatency,
 } from '@sim/emcn'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { OrganizationActivitySummary } from '@/lib/api/contracts/organization-activity'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   USAGE_CHAT_COLOR,
@@ -133,9 +133,8 @@ export function ActivitySummary({
   return (
     <div className={cn('flex flex-col gap-5', USAGE_PALETTE_CLASS)}>
       {Boolean(error) && !loadBlocked && (
-        <SettingsQueryErrorState
-          error={error}
-          fallback="Couldn't load activity"
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(error, "Couldn't load activity")}
           isRetrying={isRetrying}
           onRetry={onRetry}
         />

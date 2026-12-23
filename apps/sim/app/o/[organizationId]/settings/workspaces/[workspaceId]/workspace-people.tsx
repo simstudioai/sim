@@ -5,6 +5,7 @@ import { Badge, ChipConfirmModal, EmptyLine } from '@sim/emcn'
 import { ArrowUpRight, UserPlus } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
@@ -25,7 +26,6 @@ import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/mem
 import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   InvitationGrantControl,
   useOrganizationInvitationActions,
@@ -86,12 +86,7 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
         {notFound ? (
           <EmptyLine>Workspace not found</EmptyLine>
         ) : roster.error ? (
-          <SettingsQueryErrorState
-            error={roster.error}
-            fallback="Couldn't load workspace"
-            isRetrying={roster.isFetching}
-            onRetry={() => void roster.refetch()}
-          />
+          <QueryLoadError query={roster} fallback="Couldn't load workspace" />
         ) : null}
       </SettingsPanel>
     )
@@ -124,14 +119,7 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
   return (
     <>
       <SettingsPanel back={back} title={workspaceName} search={peopleSearch} actions={actions}>
-        {roster.error && (
-          <SettingsQueryErrorState
-            error={roster.error}
-            fallback="Couldn't load workspace"
-            isRetrying={roster.isFetching}
-            onRetry={() => void roster.refetch()}
-          />
-        )}
+        {roster.error && <QueryLoadError query={roster} fallback="Couldn't load workspace" />}
         {canManageBudget && (
           <WorkspaceBudgetSection organizationId={organizationId} workspaceId={workspaceId} />
         )}

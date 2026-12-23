@@ -1,9 +1,9 @@
 'use client'
 
 import { Switch, toast } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useInactiveWorkspaceReport,
@@ -20,12 +20,7 @@ export function InactiveReportToggle({ organizationId }: InactiveReportTogglePro
   const update = useSetInactiveWorkspaceReport()
   const data = readableData(report)
   const loadError = report.error && (
-    <SettingsQueryErrorState
-      error={report.error}
-      fallback="Couldn't load the report setting"
-      isRetrying={report.isFetching}
-      onRetry={() => void report.refetch()}
-    />
+    <QueryLoadError query={report} fallback="Couldn't load the report setting" />
   )
   if (!data) return loadError
 

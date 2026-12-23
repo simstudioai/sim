@@ -3,6 +3,7 @@
 import { ChipDropdown, ChipLink, ChipSwitch, EmptyLine, Info, SearchField, toast } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type {
@@ -16,7 +17,6 @@ import {
   CredentialDetailHeading,
   CredentialDetailLayout,
 } from '@/app/workspace/[workspaceId]/components/credential-detail'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { BrandIcon } from '@/blocks/brand-icon'
 import {
@@ -95,14 +95,7 @@ export function AccountToolPermissionsContent({
 
   return (
     <>
-      {query.error && (
-        <SettingsQueryErrorState
-          error={query.error}
-          fallback="Couldn't load tool permissions"
-          isRetrying={query.isFetching}
-          onRetry={() => void query.refetch()}
-        />
-      )}
+      {query.error && <QueryLoadError query={query} fallback="Couldn't load tool permissions" />}
       {!data ? (
         !query.error && showHeading && <LoadingStatus>Loading tool permissions…</LoadingStatus>
       ) : (

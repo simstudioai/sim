@@ -2,7 +2,8 @@
 
 import { useCallback } from 'react'
 import { Chip, Spinner } from '@sim/emcn'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
+import { ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 
 interface SettingsListPaginationProps {
@@ -38,9 +39,8 @@ export function SettingsListPagination({
   return (
     <div ref={sentinelRef}>
       {isFetchNextPageError ? (
-        <SettingsQueryErrorState
-          error={error}
-          fallback={fallback}
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(error, fallback)}
           isRetrying={isFetchingNextPage}
           onRetry={loadNextPage}
           inline

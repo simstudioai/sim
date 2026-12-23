@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { DashboardResource } from '@/components/dashboards/dashboard-resource'
 import { EmptyState } from '@/components/empty-state/empty-state'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import {
   getUserFacingErrorMessage,
@@ -771,11 +771,7 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
 
   const loadError =
     canonicalQuery.isError && !isNotFoundRead(canonicalQuery) ? (
-      <ResourceLoadError
-        message={getUserFacingErrorMessage(canonicalQuery.error, "Couldn't load workflow")}
-        isRetrying={canonicalQuery.isFetching}
-        onRetry={() => void canonicalQuery.refetch()}
-      />
+      <QueryLoadError query={canonicalQuery} fallback="Couldn't load workflow" />
     ) : null
 
   if (!canonical) return loadError ?? <EmptyState title='Workflow not found' />
@@ -913,11 +909,7 @@ export function EmbeddedProjectFile({ projectId, fileId }: EmbeddedProjectFilePr
 
   const loadError =
     projectFileQuery.isError && !isNotFoundRead(projectFileQuery) ? (
-      <ResourceLoadError
-        message={getUserFacingErrorMessage(projectFileQuery.error, "Couldn't load file")}
-        isRetrying={projectFileQuery.isFetching}
-        onRetry={() => void projectFileQuery.refetch()}
-      />
+      <QueryLoadError query={projectFileQuery} fallback="Couldn't load file" />
     ) : null
 
   if (!file) return loadError ?? FILE_NOT_FOUND
@@ -957,20 +949,8 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
 
   const loadErrors = (
     <>
-      {folders.error && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(folders.error, "Couldn't load folders")}
-          isRetrying={folders.isFetching}
-          onRetry={() => void folders.refetch()}
-        />
-      )}
-      {workflows.error && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(workflows.error, "Couldn't load workflows")}
-          isRetrying={workflows.isFetching}
-          onRetry={() => void workflows.refetch()}
-        />
-      )}
+      {folders.error && <QueryLoadError query={folders} fallback="Couldn't load folders" />}
+      {workflows.error && <QueryLoadError query={workflows} fallback="Couldn't load workflows" />}
     </>
   )
 

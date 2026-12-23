@@ -14,6 +14,7 @@ import {
   Switch,
   toast,
 } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { OrganizationConnectionRequestPolicyState } from '@/lib/api/contracts/organization-accounts'
 import {
@@ -25,7 +26,6 @@ import {
   storedConnectionRequestPolicySchema,
 } from '@/lib/credential-groups/connection-request-policy'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useOrganizationConnectionRequestPolicy,
@@ -73,12 +73,7 @@ export function OrganizationConnectionRequests({
   const data = readableData(state)
 
   const errorState = state.error && (
-    <SettingsQueryErrorState
-      error={state.error}
-      fallback="Couldn't load connection requests"
-      isRetrying={state.isFetching}
-      onRetry={() => void state.refetch()}
-    />
+    <QueryLoadError query={state} fallback="Couldn't load connection requests" />
   )
   if (!data) return errorState
   const { policy, revision, inEffect } = data

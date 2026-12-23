@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { AgentSkillsIcon } from '@/components/icons'
-import { ResourceNoResults } from '@/components/resource-states'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
 import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
@@ -15,7 +15,6 @@ import { READING_OPTIONS_CLASS } from '@/app/workspace/[workspaceId]/components/
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   skillIdParam,
   skillIdUrlKeys,
@@ -118,11 +117,9 @@ export function Skills() {
         </div>
         <div className='flex flex-col gap-8'>
           {error && (
-            <SettingsQueryErrorState
-              error={error}
+            <QueryLoadError
+              query={{ error, isFetching, refetch }}
               fallback="Couldn't load skills"
-              isRetrying={isFetching}
-              onRetry={() => void refetch()}
             />
           )}
           {!data ? null : filteredSkills.length > 0 ? (

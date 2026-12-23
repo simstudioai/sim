@@ -31,7 +31,7 @@ import { formatCount, formatDuration } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
-import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { SettingsActionChip } from '@/components/settings/settings-header'
 import {
   getUserFacingErrorMessage,
@@ -745,11 +745,7 @@ export default function Logs() {
   const sidebarOverlay = (
     <>
       {effectiveSidebarOpen && selectedDetailQuery.error && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(selectedDetailQuery.error, "Couldn't load the log")}
-          isRetrying={selectedDetailQuery.isFetching}
-          onRetry={() => void selectedDetailQuery.refetch()}
-        />
+        <QueryLoadError query={selectedDetailQuery} fallback="Couldn't load the log" />
       )}
       <LogDetails
         log={selectedLog}
@@ -803,11 +799,7 @@ export default function Logs() {
   })
 
   const logsLoadError = logsQuery.error && (logsBlocked || !logsQuery.isFetchNextPageError) && (
-    <ResourceLoadError
-      message={getUserFacingErrorMessage(logsQuery.error, "Couldn't load logs")}
-      isRetrying={logsQuery.isFetching}
-      onRetry={() => void logsQuery.refetch()}
-    />
+    <QueryLoadError query={logsQuery} fallback="Couldn't load logs" />
   )
 
   const workflowsData = useMemo<WorkflowData[]>(

@@ -10,7 +10,8 @@ import {
   type ComboboxOption,
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
-import { readableData } from '@/lib/api/client/errors'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
@@ -44,7 +45,6 @@ import type {
   ConfigFieldMap,
   ConfigFieldValue,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-config-fields'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { getConnectorCredentialService, isConnectorCredentialTypeAllowed } from '@/connectors/auth'
 import { GitHubInstallationConnectionField } from '@/connectors/github/installation-connection-field'
 import {
@@ -281,18 +281,12 @@ export function ConnectorSettingsFields({
       )}
       {availability.error && (
         <ChipModalField type='custom' title='Connection options'>
-          <SettingsQueryErrorState
-            error={availability.error}
-            isRetrying={availability.isFetching}
-            fallback="Couldn't load connection options"
-            onRetry={() => void availability.refetch()}
-          />
+          <QueryLoadError query={availability} fallback="Couldn't load connection options" />
         </ChipModalField>
       )}
       {!isGitHubInstallationSource && credentialsError && (
-        <SettingsQueryErrorState
-          error={credentialsError}
-          fallback="Couldn't load accounts"
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(credentialsError, "Couldn't load accounts")}
           isRetrying={credentialsFetching}
           onRetry={() => void refetchCredentials()}
         />

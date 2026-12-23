@@ -19,8 +19,8 @@ import {
 } from '@sim/emcn'
 import { formatDuration, formatRelativeTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
-import { ResourceLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { QueryLoadError } from '@/components/resource-states'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
 import { workflowEditorPath } from '@/app/workspace/[workspaceId]/logs/utils'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -133,11 +133,7 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
             </div>
           )}
           {viewedRunId && selected.error && (
-            <ResourceLoadError
-              message={getUserFacingErrorMessage(selected.error, "Couldn't load this run")}
-              isRetrying={selected.isFetching}
-              onRetry={() => void selected.refetch()}
-            />
+            <QueryLoadError query={selected} fallback="Couldn't load this run" />
           )}
           {!(viewedRunId && selectedBlocked) && (
             <Freshness run={run} loading={Boolean(viewedRunId) && selected.isPending} />

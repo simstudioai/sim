@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react'
 import { Badge, Chip, ChipCopyInput, ChipDropdown, EmptyLine, Switch, toast } from '@sim/emcn'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
+import { QueryLoadError } from '@/components/resource-states'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type {
@@ -18,7 +19,6 @@ import {
   SettingsField,
   SettingsRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { GroupMappings } from '@/ee/scim/components/group-mappings'
 import {
@@ -63,11 +63,9 @@ function ActivityList({ organizationId, active, actions }: ActivityListProps) {
   return (
     <SettingsSection label='Recent requests' action={actions}>
       {error && (
-        <SettingsQueryErrorState
-          error={error}
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
           fallback="Couldn't load directory activity"
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
         />
       )}
       {entries && (
@@ -303,11 +301,9 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
   if (!available || isLoading) return null
 
   const errorState = error && (
-    <SettingsQueryErrorState
-      error={error}
+    <QueryLoadError
+      query={{ error, isFetching, refetch }}
       fallback="Couldn't load directory provisioning settings"
-      isRetrying={isFetching}
-      onRetry={() => void refetch()}
     />
   )
 

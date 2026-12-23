@@ -11,9 +11,9 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { formatEventTime } from '@/app/o/[organizationId]/meetings/format'
 import { useLinkCalendarEvent, useMeetingCalendarEvents } from '@/hooks/queries/meetings'
@@ -113,13 +113,7 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
       <ChipModalHeader onClose={onClose}>{TITLE}</ChipModalHeader>
       <ChipModalBody>
         <div className='flex min-h-40 flex-col px-2'>
-          {nearby.error && (
-            <ResourceLoadError
-              message={getUserFacingErrorMessage(nearby.error, "Couldn't load nearby events")}
-              onRetry={() => void nearby.refetch()}
-              isRetrying={nearby.isFetching}
-            />
-          )}
+          {nearby.error && <QueryLoadError query={nearby} fallback="Couldn't load nearby events" />}
           {content()}
         </div>
         <ChipModalError>{link.error?.message}</ChipModalError>

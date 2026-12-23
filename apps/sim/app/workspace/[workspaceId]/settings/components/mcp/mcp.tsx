@@ -16,6 +16,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { McpIcon } from '@/components/icons'
+import { ResourceLoadError } from '@/components/resource-states'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
@@ -41,7 +42,6 @@ import {
   SettingsRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useMcpOauthPopup } from '@/hooks/mcp/use-mcp-oauth-popup'
@@ -462,17 +462,18 @@ export function MCP() {
         }
       >
         {listError && (
-          <SettingsQueryErrorState
-            error={listError}
-            fallback="Couldn't load MCP servers"
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(listError, "Couldn't load MCP servers")}
             isRetrying={serversFetching}
             onRetry={() => void refetchServers()}
           />
         )}
         {storedToolsQuery.error && (
-          <SettingsQueryErrorState
-            error={storedToolsQuery.error}
-            fallback="Couldn't load which workflows use these tools"
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(
+              storedToolsQuery.error,
+              "Couldn't load which workflows use these tools"
+            )}
             isRetrying={storedToolsQuery.isFetching}
             onRetry={() => void refetchStoredTools()}
           />
@@ -662,9 +663,8 @@ export function MCP() {
         }
       >
         {listError && (
-          <SettingsQueryErrorState
-            error={listError}
-            fallback="Couldn't load MCP servers"
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(listError, "Couldn't load MCP servers")}
             isRetrying={serversFetching}
             onRetry={() => void refetchServers()}
           />

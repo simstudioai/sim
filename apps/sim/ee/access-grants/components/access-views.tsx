@@ -18,12 +18,12 @@ import {
   TableRow,
 } from '@sim/emcn'
 import { Users } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { describeEnd } from '@/lib/access-grants/end-date'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
@@ -138,14 +138,7 @@ export function MemberAccess({
           onWorkspaceChange={onWorkspaceChange}
         />
       </div>
-      {access.isError && (
-        <SettingsQueryErrorState
-          error={access.error}
-          fallback="Couldn't load access"
-          isRetrying={access.isFetching}
-          onRetry={() => void access.refetch()}
-        />
-      )}
+      {access.isError && <QueryLoadError query={access} fallback="Couldn't load access" />}
       {!data ? null : (
         <>
           <SettingsSection label='Permission group'>
@@ -196,12 +189,7 @@ export function MemberAccess({
             ))}
           </SettingsList>
           {personalGrants.isError && (
-            <SettingsQueryErrorState
-              error={personalGrants.error}
-              fallback="Couldn't load personal grants"
-              isRetrying={personalGrants.isFetching}
-              onRetry={() => void personalGrants.refetch()}
-            />
+            <QueryLoadError query={personalGrants} fallback="Couldn't load personal grants" />
           )}
           {personalGrantsBlocked || personalGrants.isPending
             ? null
@@ -304,14 +292,7 @@ export function ItemHolders({
           onWorkspaceChange={onWorkspaceChange}
         />
       </div>
-      {holders.isError && (
-        <SettingsQueryErrorState
-          error={holders.error}
-          fallback="Couldn't load who has this"
-          isRetrying={holders.isFetching}
-          onRetry={() => void holders.refetch()}
-        />
-      )}
+      {holders.isError && <QueryLoadError query={holders} fallback="Couldn't load who has this" />}
       {!data ? null : (
         <>
           <SettingsSection label='Permission groups'>

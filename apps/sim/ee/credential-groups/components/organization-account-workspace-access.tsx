@@ -4,12 +4,12 @@ import { useState } from 'react'
 import { ActivityRow, EmptyLine, toast } from '@sim/emcn'
 import { Plus, Workspaces } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { OrganizationAccountWorkspaceAccess as WorkspaceAccess } from '@/lib/api/contracts/organization-accounts'
 import { ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT } from '@/lib/credential-groups/limits'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { OrganizationConnectionRequests } from '@/ee/credential-groups/components/organization-connection-requests'
 import { OrganizationWorkspaceGrantModal } from '@/ee/credential-groups/components/organization-workspace-grant-modal'
 import { credentialGroupWorkspaceSearchParam } from '@/ee/credential-groups/search-params'
@@ -40,12 +40,7 @@ export function OrganizationAccountWorkspaceAccess({
   const search = { value: searchTerm, onChange: setSearchTerm, placeholder: 'Search workspaces…' }
   const data = readableData(access)
   const errorState = access.error && (
-    <SettingsQueryErrorState
-      error={access.error}
-      fallback="Couldn't load workspace access"
-      isRetrying={access.isFetching}
-      onRetry={() => void access.refetch()}
-    />
+    <QueryLoadError query={access} fallback="Couldn't load workspace access" />
   )
   if (data)
     return (

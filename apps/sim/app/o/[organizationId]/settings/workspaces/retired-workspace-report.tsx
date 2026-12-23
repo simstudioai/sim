@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ActivityRow, Badge, Checkbox, ChipConfirmModal, ChipTabs, EmptyLine } from '@sim/emcn'
 import { ArrowLeftRight, FolderInput } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
 import {
@@ -25,7 +26,6 @@ import { TransferWorkspaceModal } from '@/app/o/[organizationId]/settings/worksp
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useDeleteRetiredWorkspace,
   useRetiredWorkspaceItems,
@@ -205,12 +205,7 @@ export function RetiredWorkspaceReport({
         }
       >
         {report.error && !notFound && (
-          <SettingsQueryErrorState
-            error={report.error}
-            fallback="Couldn't load the workspace"
-            isRetrying={report.isFetching}
-            onRetry={() => void report.refetch()}
-          />
+          <QueryLoadError query={report} fallback="Couldn't load the workspace" />
         )}
         {notFound ? (
           <EmptyLine>Report not found</EmptyLine>
@@ -225,20 +220,16 @@ export function RetiredWorkspaceReport({
               options={KIND_OPTIONS}
             />
             {itemsBlocked ? (
-              <SettingsQueryErrorState
-                error={error}
+              <QueryLoadError
+                query={{ error, isFetching, refetch }}
                 fallback="Couldn't load items"
-                isRetrying={isFetching}
-                onRetry={() => void refetch()}
               />
             ) : isPending ? null : (
               <>
                 {error && !isFetchNextPageError && (
-                  <SettingsQueryErrorState
-                    error={error}
+                  <QueryLoadError
+                    query={{ error, isFetching, refetch }}
                     fallback="Couldn't refresh items"
-                    isRetrying={isFetching}
-                    onRetry={() => void refetch()}
                   />
                 )}
                 <SettingsList

@@ -2,6 +2,7 @@
 
 import { ActivityRow, EmptyLine, SearchField } from '@sim/emcn'
 import { Ban, RefreshCw, Undo } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ConnectorDocumentFilter } from '@/lib/api/contracts/knowledge/connectors'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
@@ -9,7 +10,6 @@ import { openLinkAction } from '@/app/workspace/[workspaceId]/components/row-act
 import { ConnectorDocumentStatusFilter } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-documents/connector-document-status-filter'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useConnectorDocuments,
   useExcludeConnectorDocument,
@@ -89,12 +89,7 @@ export function ConnectorDocuments({
         )}
         <div className='flex flex-col gap-0.5'>
           {query.isError && (blocked || !query.isFetchNextPageError) && (
-            <SettingsQueryErrorState
-              error={query.error}
-              isRetrying={query.isFetching}
-              onRetry={() => query.refetch()}
-              fallback="Couldn't load documents"
-            />
+            <QueryLoadError query={query} fallback="Couldn't load documents" />
           )}
           {blocked || isLoading ? null : visibleDocumentCount === 0 ? (
             <EmptyLine>

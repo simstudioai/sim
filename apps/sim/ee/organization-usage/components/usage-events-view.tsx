@@ -3,6 +3,7 @@
 import { Badge, cn, EmptyLine } from '@sim/emcn'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
@@ -15,7 +16,6 @@ import {
 } from '@/lib/billing/usage-sources'
 import { ActivityLog } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import { useOrganizationUsageEvents } from '@/hooks/queries/organization-usage'
@@ -65,11 +65,9 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
       title='Usage events'
     >
       {error && (loadBlocked || !isFetchNextPageError) && (
-        <SettingsQueryErrorState
-          error={error}
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
           fallback="Couldn't load usage events"
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
         />
       )}
       {isLoading || loadBlocked ? null : (

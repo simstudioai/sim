@@ -1,11 +1,11 @@
 'use client'
 
 import { Switch, toast } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { UpdateMeetingSettingsBody } from '@/lib/api/contracts/meeting-settings'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useMeetingSettings, useUpdateMeetingSettings } from '@/hooks/queries/meeting-settings'
 
@@ -32,11 +32,9 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
   return (
     <SettingsPanel>
       {error && (
-        <SettingsQueryErrorState
-          error={error}
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
           fallback="Couldn't load meeting settings"
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
         />
       )}
       {settings && (

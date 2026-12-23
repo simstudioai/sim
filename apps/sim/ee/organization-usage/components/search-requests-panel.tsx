@@ -12,9 +12,9 @@ import {
   TableHeader,
   TableRow,
 } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
 import type { SearchRequestGrouping } from '@/lib/billing/search-requests/types'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import { useOrganizationSearchRequests } from '@/hooks/queries/organization-usage'
@@ -73,11 +73,9 @@ export function SearchRequestsPanel({ organizationId }: SearchRequestsPanelProps
           aria-label='Group search requests by'
         />
         {isError && (
-          <SettingsQueryErrorState
-            error={error}
+          <QueryLoadError
+            query={{ error, isFetching, refetch }}
             fallback="Couldn't load Search requests"
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
           />
         )}
         {!data ? null : data.rows.length === 0 ? (

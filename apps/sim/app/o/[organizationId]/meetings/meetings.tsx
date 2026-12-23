@@ -7,7 +7,7 @@ import { formatDay } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { MeetingListItem } from '@/lib/api/contracts/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -204,11 +204,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
         actions={[action]}
       />
       {meetings.error && (loadBlocked || !meetings.isFetchNextPageError) && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(meetings.error, "Couldn't load meetings")}
-          onRetry={() => void meetings.refetch()}
-          isRetrying={meetings.isFetching}
-        />
+        <QueryLoadError query={meetings} fallback="Couldn't load meetings" />
       )}
       <Resource.Table
         key={view}

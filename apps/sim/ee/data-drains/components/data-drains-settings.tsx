@@ -3,6 +3,7 @@
 import { ActivityRow, Badge, EmptyLine } from '@sim/emcn'
 import { Database, Plus } from '@sim/emcn/icons'
 import { formatDay } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
@@ -10,7 +11,6 @@ import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ListedDataDrain } from '@/lib/api/contracts/data-drains'
 import { dataDrainIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { DataDrainCreate } from '@/ee/data-drains/components/data-drain-create'
 import { DataDrainDetail } from '@/ee/data-drains/components/data-drain-detail'
@@ -91,12 +91,7 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
   }
 
   const loadError = error && (
-    <SettingsQueryErrorState
-      error={error}
-      fallback="Couldn't load data drains"
-      isRetrying={isFetching}
-      onRetry={() => void refetch()}
-    />
+    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load data drains" />
   )
 
   return (

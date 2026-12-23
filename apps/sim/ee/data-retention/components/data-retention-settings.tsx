@@ -19,6 +19,7 @@ import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { CustomPatternsEditor } from '@/components/pii/custom-patterns-editor'
+import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
@@ -44,7 +45,6 @@ import {
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   MAX_RETENTION_DAYS,
@@ -1093,20 +1093,13 @@ export function DataRetentionSettings({ organizationId: orgId }: DataRetentionSe
   const errorState = (
     <>
       {error && (
-        <SettingsQueryErrorState
-          error={error}
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
           fallback="Couldn't load data retention settings"
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
         />
       )}
       {workspaces.error && (
-        <SettingsQueryErrorState
-          error={workspaces.error}
-          fallback="Couldn't load workspaces"
-          isRetrying={workspaces.isFetching}
-          onRetry={() => void workspaces.refetch()}
-        />
+        <QueryLoadError query={workspaces} fallback="Couldn't load workspaces" />
       )}
     </>
   )

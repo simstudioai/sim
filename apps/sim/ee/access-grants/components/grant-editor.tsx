@@ -25,6 +25,7 @@ import { Calendar, Plus, Users } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { EndDateField } from '@/components/access-grants/end-date-field'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
@@ -42,7 +43,6 @@ import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/compo
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
@@ -144,9 +144,8 @@ export function GrantEditor({ organizationId, grantId, ...props }: GrantEditorPr
 
   if (!grantId) return <GrantForm organizationId={organizationId} grant={null} {...props} />
   const loadError = (grant.isError || workspaces.isError) && (
-    <SettingsQueryErrorState
-      error={grant.error ?? workspaces.error}
-      fallback="Couldn't load grant"
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(grant.error ?? workspaces.error, "Couldn't load grant")}
       isRetrying={grant.isFetching || workspaces.isFetching}
       onRetry={() => void (grant.isError ? grant.refetch() : workspaces.refetch())}
     />
@@ -654,12 +653,7 @@ function GrantForm({
             />
           )}
           {grantMembers.isError && (grantMembersBlocked || !grantMembers.isFetchNextPageError) && (
-            <SettingsQueryErrorState
-              error={grantMembers.error}
-              fallback="Couldn't load people"
-              isRetrying={grantMembers.isFetching}
-              onRetry={() => void grantMembers.refetch()}
-            />
+            <QueryLoadError query={grantMembers} fallback="Couldn't load people" />
           )}
           {grantMembersBlocked ? null : grant && grantMembers.isPending ? null : people.length ===
             0 ? (

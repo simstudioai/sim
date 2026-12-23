@@ -8,7 +8,7 @@ import { createLogger } from '@sim/logger'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
-import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { MAX_KNOWLEDGE_BATCH_ITEMS } from '@/lib/knowledge/constants'
@@ -31,7 +31,6 @@ import {
   folderLocationLabel,
   folderRow,
   folderRowId,
-  FoldersLoadError,
   isSearchingResources,
   nextUntitledFolderName,
   parseFolderedRowId,
@@ -1533,7 +1532,9 @@ function KnowledgeContent() {
             onRetry={() => void refetch()}
           />
         )}
-        <FoldersLoadError read={foldersRead} />
+        {foldersRead.error ? (
+          <QueryLoadError query={foldersRead} fallback="Couldn't load folders" />
+        ) : null}
         <Resource.Table
           virtualized
           columns={isSearching ? SEARCH_COLUMNS : COLUMNS}

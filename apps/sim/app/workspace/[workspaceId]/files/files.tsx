@@ -29,7 +29,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { getDocumentIcon } from '@/components/icons/document-icons'
-import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import {
@@ -71,7 +71,6 @@ import {
   folderedResourceListHref,
   folderLocationLabel,
   folderRowId,
-  FoldersLoadError,
   isSearchingResources,
   parseFolderedRowId,
   parseMoveOptionValue,
@@ -2167,11 +2166,7 @@ function FilesContent() {
   }
 
   const fileLoadError = selectedFileRecord.error && (
-    <ResourceLoadError
-      message={getUserFacingErrorMessage(selectedFileRecord.error, "Couldn't load this file")}
-      isRetrying={selectedFileRecord.isFetching}
-      onRetry={() => void selectedFileRecord.refetch()}
-    />
+    <QueryLoadError query={selectedFileRecord} fallback="Couldn't load this file" />
   )
 
   if (routedFile === 'failed') {
@@ -2366,7 +2361,9 @@ function FilesContent() {
           }
         />
         {displayRows.length > 0 && fileListLoadError}
-        <FoldersLoadError read={foldersQuery} />
+        {foldersQuery.error ? (
+          <QueryLoadError query={foldersQuery} fallback="Couldn't load folders" />
+        ) : null}
       </Resource>
 
       <FilesListContextMenu

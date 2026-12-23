@@ -19,10 +19,10 @@ import {
   SearchField,
   useScrollEdges,
 } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useOrganizationRoster } from '@/hooks/queries/organization'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
@@ -164,12 +164,7 @@ export function AddMembersModal({
                 {...scrollFadeAttributes(scrollEdges)}
               >
                 {roster.isError && (rosterFailed || !roster.isFetchNextPageError) && (
-                  <SettingsQueryErrorState
-                    error={roster.error}
-                    fallback="Couldn't load members"
-                    isRetrying={roster.isFetching}
-                    onRetry={() => void roster.refetch()}
-                  />
+                  <QueryLoadError query={roster} fallback="Couldn't load members" />
                 )}
                 {rosterFailed || roster.isPending || waiting ? null : filteredMembers.length ===
                     0 && !roster.hasNextPage ? (

@@ -1,9 +1,13 @@
 'use client'
 
 import { activityListClass, CheckboxRow, OverflowText } from '@sim/emcn'
-import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
+import { ResourceLoadError } from '@/components/resource-states'
+import {
+  getUserFacingErrorMessage,
+  isApiClientError,
+  isBlockingQueryError,
+} from '@/lib/api/client/errors'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useProjects } from '@/hooks/queries/projects'
 
@@ -43,9 +47,8 @@ export function ProjectIssueRestrictions({
         its Issues
       </p>
       {projects.error && (projectsBlocked || !projects.isFetchNextPageError) && (
-        <SettingsQueryErrorState
-          error={projects.error}
-          fallback="Couldn't load projects"
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(projects.error, "Couldn't load projects")}
           isRetrying={projects.isRefetching}
           onRetry={() => void projects.refetch()}
         />

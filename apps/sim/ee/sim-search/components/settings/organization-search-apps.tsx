@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { ActivityRow, ChipConfirmModal, OverflowText, toast } from '@sim/emcn'
 import { formatRelativeTime } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import {
   ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS,
@@ -12,7 +13,6 @@ import {
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useOrganizationSearchApps,
   useRevokeOrganizationSearchApp,
@@ -85,14 +85,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
 
   return (
     <>
-      {apps.error && (
-        <SettingsQueryErrorState
-          error={apps.error}
-          fallback="Couldn't load connected apps"
-          isRetrying={apps.isFetching}
-          onRetry={() => void apps.refetch()}
-        />
-      )}
+      {apps.error && <QueryLoadError query={apps} fallback="Couldn't load connected apps" />}
       {!data ? null : (
         <>
           <SettingsList title='Connected apps' empty='No connected apps yet'>

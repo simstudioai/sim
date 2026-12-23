@@ -5,8 +5,8 @@ import { Avatar, ChipConfirmModal, toast, writeTextToClipboard } from '@sim/emcn
 import { Link } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useQueryStates } from 'nuqs'
-import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { SimLink } from '@/lib/api/contracts/sim-links'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SIM_FOR_CHROME_URL } from '@/lib/navigation/browser-extension'
@@ -177,11 +177,7 @@ export function SimLinks({ organizationId }: SimLinksProps) {
       />
       <Resource.Options search={searchConfig} sort={sortConfig} />
       {links.error && (loadBlocked || !links.isFetchNextPageError) && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(links.error, "Couldn't load links")}
-          onRetry={() => void links.refetch()}
-          isRetrying={links.isFetching}
-        />
+        <QueryLoadError query={links} fallback="Couldn't load links" />
       )}
       <Resource.Table
         columns={SIM_LINK_COLUMNS}

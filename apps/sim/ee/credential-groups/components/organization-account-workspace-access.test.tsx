@@ -98,8 +98,8 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-list', () =>
     </section>
   ),
 }))
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-query-error', () => ({
-  SettingsQueryErrorState: ({ error }: { error: Error }) => <div>{error.message}</div>,
+vi.mock('@/components/resource-states', () => ({
+  QueryLoadError: ({ query }: { query: { error: Error } }) => <div>{query.error.message}</div>,
 }))
 vi.mock(
   '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section',

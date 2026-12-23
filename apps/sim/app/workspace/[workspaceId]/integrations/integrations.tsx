@@ -10,8 +10,8 @@ import {
   useWorkspaceAccessRequestFeatures,
 } from '@/components/access-requests/permission-access-boundary'
 import { RequestAccessModal } from '@/components/access-requests/request-access-action'
-import { ResourceNoResults } from '@/components/resource-states'
-import { readableData } from '@/lib/api/client/errors'
+import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import {
   blockTypeToIconMap,
   formatIntegrationType,
@@ -35,7 +35,6 @@ import {
   integrationsParsers,
   integrationsUrlKeys,
 } from '@/app/workspace/[workspaceId]/integrations/search-params'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { useWorkspaceCredentials, type WorkspaceCredential } from '@/hooks/queries/credentials'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
@@ -444,18 +443,19 @@ function IntegrationsContent() {
           )}
 
           {credentialsError && (
-            <SettingsQueryErrorState
-              error={credentialsError}
-              fallback="Couldn't load connected accounts"
+            <ResourceLoadError
+              message={getUserFacingErrorMessage(
+                credentialsError,
+                "Couldn't load connected accounts"
+              )}
               isRetrying={isCredentialsFetching}
               onRetry={() => void refetchCredentials()}
             />
           )}
 
           {availabilityError && (
-            <SettingsQueryErrorState
-              error={availabilityError}
-              fallback="Couldn't load integrations"
+            <ResourceLoadError
+              message={getUserFacingErrorMessage(availabilityError, "Couldn't load integrations")}
               isRetrying={isAvailabilityFetching}
               onRetry={() => void refetchAvailability()}
             />

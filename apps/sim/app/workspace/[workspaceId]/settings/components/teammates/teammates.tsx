@@ -11,9 +11,10 @@ import {
   workspaceRoleLockReason,
   type WorkspaceRoleSource,
 } from '@/components/permissions'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { readableData } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { WorkspacePermission } from '@/lib/api/contracts/workspaces'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -22,7 +23,6 @@ import { copyLinkAction, deleteAction } from '@/app/workspace/[workspaceId]/comp
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
 import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useWorkspaceInvitationActions,
   WORKSPACE_ROLE_OPTIONS,
@@ -226,20 +226,14 @@ export function Teammates() {
       >
         <CurrentWorkspaceBudget workspaceId={workspaceId} />
         {permissionsError && (
-          <SettingsQueryErrorState
-            error={permissionsError}
-            fallback="Couldn't load teammates"
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(permissionsError, "Couldn't load teammates")}
             isRetrying={permissionsFetching}
             onRetry={() => void refetchPermissions()}
           />
         )}
         {invitationsQuery.error && (
-          <SettingsQueryErrorState
-            error={invitationsQuery.error}
-            fallback="Couldn't load teammates"
-            isRetrying={invitationsQuery.isFetching}
-            onRetry={() => void invitationsQuery.refetch()}
-          />
+          <QueryLoadError query={invitationsQuery} fallback="Couldn't load teammates" />
         )}
         {permissionsLoading || !permissions ? null : showNoResults && searchTerm.trim() ? (
           <EmptyLine>No matching teammates</EmptyLine>

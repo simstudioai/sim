@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Badge, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
 import { Mail, Plus, Send } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type {
@@ -15,7 +16,6 @@ import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/mem
 import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { OrganizationAccountInviteModal } from '@/ee/credential-groups/components/organization-account-invite-modal'
 import { OrganizationPersonConnections } from '@/ee/credential-groups/components/organization-person-connections'
 import {
@@ -130,12 +130,7 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
       }
     >
       {people.error && (peopleBlocked || !people.isFetchNextPageError) && (
-        <SettingsQueryErrorState
-          error={people.error}
-          fallback="Couldn't load people"
-          isRetrying={people.isFetching}
-          onRetry={() => void people.refetch()}
-        />
+        <QueryLoadError query={people} fallback="Couldn't load people" />
       )}
       {peopleData && (
         <>

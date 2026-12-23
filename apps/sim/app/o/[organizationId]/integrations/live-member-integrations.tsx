@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { activityListClass, ActivityRow, ChipLink, EmptyLine } from '@sim/emcn'
 import { ArrowLeft, Integration } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { memberIntegrationEntries } from '@/lib/credential-groups/member-integrations'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -22,7 +23,6 @@ import { CredentialDetailLayout } from '@/app/workspace/[workspaceId]/components
 import { READING_FRAME_CLASS } from '@/app/workspace/[workspaceId]/components/resource/reading-column'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
@@ -63,32 +63,17 @@ export function LiveMemberIntegrations({
   const entries = accounts ? memberIntegrationEntries(accounts, policyList) : []
   const selected = entries.find((entry) => entry.id === integration)
   const inventoryError = inventory.error && (
-    <SettingsQueryErrorState
-      error={inventory.error}
-      fallback="Couldn't load your connections"
-      isRetrying={inventory.isFetching}
-      onRetry={() => void inventory.refetch()}
-    />
+    <QueryLoadError query={inventory} fallback="Couldn't load your connections" />
   )
   const status = isBlockingQueryError(inventory) ? inventoryError : null
   const errors = (
     <>
       {!status && inventoryError}
       {policies.error && (
-        <SettingsQueryErrorState
-          error={policies.error}
-          fallback="Couldn't load Search connections"
-          isRetrying={policies.isFetching}
-          onRetry={() => void policies.refetch()}
-        />
+        <QueryLoadError query={policies} fallback="Couldn't load Search connections" />
       )}
       {secrets.error && (
-        <SettingsQueryErrorState
-          error={secrets.error}
-          fallback="Couldn't load secret connections"
-          isRetrying={secrets.isFetching}
-          onRetry={() => void secrets.refetch()}
-        />
+        <QueryLoadError query={secrets} fallback="Couldn't load secret connections" />
       )}
     </>
   )

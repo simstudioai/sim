@@ -11,9 +11,9 @@ import {
   cn,
   formatChartCompactNumber,
 } from '@sim/emcn'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { OrganizationUsageOverview } from '@/lib/api/contracts/organization-usage'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   USAGE_PALETTE_CLASS,
   USAGE_SOURCE_CATEGORIES,
@@ -117,9 +117,8 @@ export function UsageCredits({
       className={cn('flex flex-col gap-4', USAGE_PALETTE_CLASS, isPlaceholderData && 'opacity-50')}
     >
       {Boolean(error) && !loadBlocked && (
-        <SettingsQueryErrorState
-          error={error}
-          fallback="Couldn't load credits"
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(error, "Couldn't load credits")}
           isRetrying={isRetrying}
           onRetry={onRetry}
         />

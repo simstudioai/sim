@@ -13,6 +13,7 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryState } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
@@ -43,7 +44,6 @@ import {
   groupTabUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { AgentDefault } from '@/ee/access-control/components/agent-default'
 import { OAuthAppAllowlist } from '@/ee/access-control/components/oauth-app-allowlist'
@@ -712,11 +712,9 @@ export function GroupDetail({
         )}
 
         {configTab === 'providers' && blacklistedProviders.isError && (
-          <SettingsQueryErrorState
-            error={blacklistedProviders.error}
+          <QueryLoadError
+            query={blacklistedProviders}
             fallback="Couldn't load provider availability"
-            isRetrying={blacklistedProviders.isFetching}
-            onRetry={() => void blacklistedProviders.refetch()}
           />
         )}
         {configTab === 'providers' &&

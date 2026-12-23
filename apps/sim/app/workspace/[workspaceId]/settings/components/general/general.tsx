@@ -21,6 +21,7 @@ import { createLogger } from '@sim/logger'
 import { getBrowserTimezone, getTimezoneOptions } from '@sim/utils/timezone'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
+import { ResourceLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
@@ -38,7 +39,6 @@ import {
   timezonePreferenceFromPickerValue,
 } from '@/app/workspace/[workspaceId]/settings/components/general/timezone-picker'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useProfilePictureUpload } from '@/app/workspace/[workspaceId]/settings/hooks/use-profile-picture-upload'
 import { useGeneralSettings, useUpdateGeneralSetting } from '@/hooks/queries/general-settings'
@@ -277,9 +277,8 @@ export function General() {
 
   const loadError = profileQuery.error ?? settingsQuery.error
   const loadNotice = loadError ? (
-    <SettingsQueryErrorState
-      error={loadError}
-      fallback="Couldn't load preferences"
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(loadError, "Couldn't load preferences")}
       isRetrying={profileQuery.isFetching || settingsQuery.isFetching}
       onRetry={() => {
         if (profileQuery.error) void profileQuery.refetch()

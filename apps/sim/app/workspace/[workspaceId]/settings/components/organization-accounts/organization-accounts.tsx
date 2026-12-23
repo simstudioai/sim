@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { ActivityRow, ChipConfirmModal, toast } from '@sim/emcn'
 import { Unlink } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { PersonalOrganizationAccount } from '@/lib/api/contracts/organization-accounts'
@@ -15,7 +16,6 @@ import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useDisconnectPersonalOrganizationAccount,
   usePersonalOrganizationAccounts,
@@ -83,12 +83,7 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
     <>
       <SettingsPanel back={{ onSelect: onBack }} title='Organization accounts'>
         {accounts.error && (loadBlocked || !accounts.isFetchNextPageError) && (
-          <SettingsQueryErrorState
-            error={accounts.error}
-            fallback={LOAD_ERROR}
-            isRetrying={accounts.isFetching}
-            onRetry={() => void accounts.refetch()}
-          />
+          <QueryLoadError query={accounts} fallback={LOAD_ERROR} />
         )}
         {accounts.isPending || !data ? null : list.length === 0 ? (
           <SettingsList title='Connections' empty='No connections yet' />

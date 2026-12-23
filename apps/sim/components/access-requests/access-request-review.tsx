@@ -20,11 +20,11 @@ import { EndDateField } from '@/components/access-grants/end-date-field'
 import { PolicyChanges } from '@/components/access-requests/policy-changes'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
 import { PERMISSION_OPTIONS } from '@/components/permissions'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import { hasEnded } from '@/lib/access-grants/end-date'
 import type { AccessRequestApplyOutcome } from '@/lib/access-requests/schemas'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { useAccessRequestPreview, useResolveAccessRequest } from '@/hooks/queries/access-requests'
 import { useOrganizationWorkspacesByIds } from '@/hooks/queries/permission-groups'
 
@@ -144,11 +144,7 @@ export function AccessRequestReview({
         {preview.isPending && <LoadingStatus>Loading preview…</LoadingStatus>}
         {preview.isError && (
           <ChipModalField type='custom' title="Couldn't load preview">
-            <ResourceLoadError
-              message={getUserFacingErrorMessage(preview.error, "Couldn't load preview")}
-              isRetrying={preview.isFetching}
-              onRetry={() => void preview.refetch()}
-            />
+            <QueryLoadError query={preview} fallback="Couldn't load preview" />
           </ChipModalField>
         )}
         {data && (

@@ -21,6 +21,7 @@ import {
   TableRow,
   useScrollEdges,
 } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   ADOPTION_MAX_PAGE,
@@ -32,7 +33,6 @@ import {
 } from '@/lib/api/contracts/organization-adoption'
 import { formatDateShort } from '@/lib/core/utils/date-display'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { formatPercent } from '@/ee/organization-usage/components/activity-summary'
 import { USAGE_CHAT_COLOR, USAGE_PALETTE_CLASS } from '@/ee/organization-usage/constants'
@@ -142,12 +142,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
         <SettingsSection label='Adoption'>
           <div className={cn('flex flex-col gap-5', USAGE_PALETTE_CLASS)}>
             {summary.error && !summaryBlocked && (
-              <SettingsQueryErrorState
-                error={summary.error}
-                fallback="Couldn't load adoption"
-                isRetrying={summary.isFetching}
-                onRetry={() => void summary.refetch()}
-              />
+              <QueryLoadError query={summary} fallback="Couldn't load adoption" />
             )}
             <div className='grid grid-cols-[repeat(auto-fit,minmax(min(100px,100%),1fr))] gap-4'>
               {metrics.map((metric) => (
@@ -221,12 +216,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
             aria-label='Sort members by'
           />
           {members.error && (membersBlocked || !members.isFetchNextPageError) && (
-            <SettingsQueryErrorState
-              error={members.error}
-              fallback="Couldn't load members"
-              isRetrying={members.isFetching}
-              onRetry={() => void members.refetch()}
-            />
+            <QueryLoadError query={members} fallback="Couldn't load members" />
           )}
           {!memberRows ? null : memberRows.length === 0 ? (
             <EmptyLine>No active members in this period</EmptyLine>
@@ -262,12 +252,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
             aria-label='Break adoption down by'
           />
           {breakdown.isError && (
-            <SettingsQueryErrorState
-              error={breakdown.error}
-              fallback="Couldn't load the breakdown"
-              isRetrying={breakdown.isFetching}
-              onRetry={() => void breakdown.refetch()}
-            />
+            <QueryLoadError query={breakdown} fallback="Couldn't load the breakdown" />
           )}
           {isBlockingQueryError(breakdown) || !breakdown.data ? null : breakdown.data.rows
               .length === 0 ? (

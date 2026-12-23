@@ -5,6 +5,7 @@ import { ActivityRow, Avatar, Chip, ChipLink, EmptyLine } from '@sim/emcn'
 import { ArrowLeft, Pencil, Settings, Users } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
 import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { PersonSummary } from '@/lib/api/contracts/people'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -18,7 +19,6 @@ import {
 } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { usePerson } from '@/hooks/queries/people'
 
 const SOURCE_NAMES = {
@@ -130,12 +130,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
       }
     >
       {query.error && !notFound && (
-        <SettingsQueryErrorState
-          error={query.error}
-          fallback="Couldn't load this person"
-          isRetrying={query.isFetching}
-          onRetry={() => void query.refetch()}
-        />
+        <QueryLoadError query={query} fallback="Couldn't load this person" />
       )}
       {!data ? (
         notFound && <EmptyLine>Member not found</EmptyLine>

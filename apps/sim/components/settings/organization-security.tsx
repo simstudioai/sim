@@ -4,12 +4,12 @@ import { useState } from 'react'
 import { ChipConfirmModal, ChipCopyInput, EmptyLine, Switch, toast } from '@sim/emcn'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import dynamic from 'next/dynamic'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { OrganizationTwoFactorPolicy } from '@/lib/api/contracts/organization'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useOrganizationSummary } from '@/hooks/queries/organization'
 import { useOrganizationNetwork } from '@/hooks/queries/organization-network'
@@ -88,11 +88,9 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
 
   if (!data) {
     return error ? (
-      <SettingsQueryErrorState
-        error={error}
+      <QueryLoadError
+        query={{ error, isFetching, refetch }}
         fallback="Couldn't load the two-factor requirement"
-        isRetrying={isFetching}
-        onRetry={() => void refetch()}
       />
     ) : null
   }
@@ -178,11 +176,9 @@ function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySett
   const { error, isPending, isFetching, refetch } = network
   if (isPending) return null
   const loadError = (
-    <SettingsQueryErrorState
-      error={error}
+    <QueryLoadError
+      query={{ error, isFetching, refetch }}
       fallback="Couldn't load network settings"
-      isRetrying={isFetching}
-      onRetry={() => void refetch()}
     />
   )
   const data = readableData(network)

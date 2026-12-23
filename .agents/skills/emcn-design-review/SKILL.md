@@ -44,7 +44,7 @@ Check every list row against `sim-styling.md` → "Row actions":
 
 ## Shared states
 
-Loading, empty, no-results and failure each have one form: nothing until the first read settles (`LoadingStatus` for a whole view, `Spinner` in a pending control), `EmptyLine` through the list's `empty`, `ResourceNoResults`, and `ResourceLoadError` (`SettingsQueryErrorState` in settings; a notification in the shell, a band in a dialog). Flag a skeleton, a `Loading…` line, a centred or illustrated empty box, an action inside an empty line, a hand-rolled error notice, an empty line under a failed read, or a section that paints its header before its data.
+Loading, empty, no-results and failure each have one form: nothing until the first read settles (`LoadingStatus` for a whole view, `Spinner` in a pending control), `EmptyLine` through the list's `empty`, `ResourceNoResults`, and `QueryLoadError` for a failed read (`ResourceLoadError` underneath; a notification in the shell, a band in a dialog). Flag a skeleton, a `Loading…` line, a centred or illustrated empty box, an action inside an empty line, a hand-rolled error notice, an empty line under a failed read, or a section that paints its header before its data.
 
 ## Settings shell
 
