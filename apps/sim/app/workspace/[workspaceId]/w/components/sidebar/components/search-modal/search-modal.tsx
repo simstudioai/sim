@@ -15,7 +15,6 @@ import {
 import {
   Button,
   cn,
-  Library,
   Spinner,
   toast,
   useNativeSurfaceOcclusionReady,
@@ -51,7 +50,6 @@ import {
 import { createLogger } from '@sim/logger'
 import { Command, useCommandState } from 'cmdk'
 import { useParams, useRouter } from 'next/navigation'
-import { useQueryState } from 'nuqs'
 import { createPortal } from 'react-dom'
 import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
 import { supportsAtomicBrowserPanelOcclusion } from '@/lib/browser-agent/transport'
@@ -66,7 +64,6 @@ import { toSearchToken } from '@/lib/search/tokens'
 import { parseWorkspaceFileFolderDisplayPath } from '@/lib/workspace-files/folder-display-path'
 import { copyRecordId, copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useCanOpenFileShare } from '@/app/workspace/[workspaceId]/files/components/share-modal/share-access'
-import { logsViewParam } from '@/app/workspace/[workspaceId]/logs/search-params'
 import { useInvokeGlobalCommand } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { MemoizedActionItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-items'
 import { SearchEntryGroup } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/search-groups'
@@ -162,7 +159,7 @@ function SearchModalContent({
   integrations = [],
   connectedAccounts = [],
   destinations = [],
-  pageContext: routeContext = null,
+  pageContext = null,
   hasEditRole = false,
   hasAdminRole = false,
   editPausedReason,
@@ -173,10 +170,6 @@ function SearchModalContent({
   const params = useParams()
   const router = useRouter()
   const deployment = useDeploymentShape()
-  /** The sidebar knows the route; the Logs page's view is in its URL, read only while open. */
-  const [logsView] = useQueryState(logsViewParam.key, logsViewParam.parser)
-  const pageContext =
-    routeContext === 'logs' && logsView === 'dashboard' ? 'logsDashboard' : routeContext
   const workspaceId = params.workspaceId as string
   const currentWorkflowId = params.workflowId as string | undefined
   const { navigateToSettings } = useSettingsNavigation()
@@ -642,7 +635,7 @@ function SearchModalContent({
         }
       )
     }
-    if (pageContext === 'logs' || pageContext === 'logsDashboard') {
+    if (pageContext === 'logs') {
       list.push({
         id: 'logs-refresh',
         name: 'Refresh',
@@ -651,25 +644,6 @@ function SearchModalContent({
         context: pageContext,
         run: invoke('logs-refresh'),
       })
-      list.push(
-        pageContext === 'logs'
-          ? {
-              id: 'logs-show-dashboard',
-              name: 'Switch to Dashboard',
-              keywords: 'charts stats overview',
-              icon: Library,
-              context: 'logs',
-              run: invoke('logs-show-dashboard'),
-            }
-          : {
-              id: 'logs-show-logs',
-              name: 'Switch to Logs',
-              keywords: 'list executions runs',
-              icon: Library,
-              context: 'logsDashboard',
-              run: invoke('logs-show-logs'),
-            }
-      )
     }
     return list.filter(({ allowed, context }) => {
       const module = MODULE_BY_CONTEXT[context]

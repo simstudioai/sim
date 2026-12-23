@@ -17,10 +17,10 @@ Use barrel exports (`index.ts`) when a folder has 3+ exports. Import from barrel
 
 ```typescript
 // ✓ Good
-import { Dashboard, LogDetails } from '@/app/workspace/[workspaceId]/logs/components'
+import { LogDetails, LogRowContextMenu } from '@/app/workspace/[workspaceId]/logs/components'
 
 // ✗ Bad
-import { Dashboard } from '@/app/workspace/[workspaceId]/logs/components/dashboard/dashboard'
+import { LogDetails } from '@/app/workspace/[workspaceId]/logs/components/log-details/log-details'
 ```
 
 ## Code-splitting through barrels

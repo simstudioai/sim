@@ -9,9 +9,3 @@ export const LOG_COLUMNS: readonly ResourceColumn[] = [
   { id: 'cost', header: 'Cost', align: 'end', dropOrder: 2 },
   { id: 'date', header: 'Started', widthMultiplier: 1.5, align: 'end', dropOrder: 4 },
 ]
-
-/** The Logs and Dashboard views under the page title. */
-export const LOGS_VIEWS = [
-  { value: 'logs', label: 'Logs' },
-  { value: 'dashboard', label: 'Dashboard' },
-] as const
