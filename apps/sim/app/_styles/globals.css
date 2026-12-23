@@ -176,11 +176,11 @@
 
   /**
    * The chat transcript: the thread column the messages and the docked composer
-   * share (800px), and the widest a single message bubble grows (640px).
+   * share (800px), and the widest a sent message grows (544px, a readable line, not the thread's width).
    * `max-w-thread`, `max-w-message`.
    */
   --container-thread: 50rem;
-  --container-message: 40rem;
+  --container-message: 34rem;
 
   /**
    * The reading column (768px) for catalog pages that read as a list (Integrations, Skills
