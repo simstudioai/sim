@@ -65,6 +65,8 @@ describe('getBedrockInferenceProfileId', () => {
     ['amazon.nova-lite-v1:0', 'ca-central-1', 'ca'],
     ['anthropic.claude-opus-5-5', 'ca-central-1', 'us'],
     ['openai.gpt-6.2-sol', 'ca-central-1', 'us'],
+    ['anthropic.claude-sonnet-5-6', 'ap-south-1', 'in'],
+    ['anthropic.claude-haiku-4-5-20251001-v1:0', 'ap-south-2', 'in'],
     ['anthropic.claude-sonnet-5-5', 'us-east-1', 'us'],
   ])('routes %s in %s through its %s profile', (model, region, prefix) => {
     expect(getBedrockInferenceProfileId(`bedrock/${model}`, region)).toBe(`${prefix}.${model}`)
