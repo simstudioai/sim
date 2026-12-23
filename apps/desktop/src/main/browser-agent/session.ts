@@ -124,7 +124,8 @@ export interface BrowserAppSession {
 let browserAppSession: BrowserAppSession | undefined
 const configuredDownloadSessions = new WeakSet<Session>()
 const configuredPasskeySessions = new WeakSet<Session>()
-const routedNavigations = new WeakMap<WebContents, AgentTab>()
+/** The tab each source's last cross-session load moved to, and that load's URL. */
+const routedNavigations = new WeakMap<WebContents, { target: AgentTab; url: string }>()
 
 class SessionError extends Error {}
 
@@ -2483,7 +2484,8 @@ export function recordPageLoadFailure(
   issue: Extract<BrowserPageIssue, { kind: 'load-error' }>
 ): void {
   noteMainFrameNavigation(contents, null)
-  if ((issue.code === -2 || issue.code === -3) && routedNavigations.has(contents)) return
+  // Routing cancels the source's load, which Electron reports as ERR_BLOCKED_BY_CLIENT.
+  if (routedNavigations.get(contents)?.url === issue.url) return
   const tab = tabForContents(contents)
   if (!tab) return
   tab.pageIssue = explainRefusedNavigation(contents, issue)
@@ -3973,7 +3975,7 @@ export function tabForNavigation(
   }
   const target =
     (options.agentOwned ?? agentOwnsPopupFrom(contents)) ? addAutomationTab(url) : addTab(url)
-  routedNavigations.set(contents, target)
+  routedNavigations.set(contents, { target, url })
   agentSecrets.carryInAddress(contents, target.view.webContents, url)
   return target.view.webContents
 }
@@ -3982,7 +3984,7 @@ export function tabForNavigation(
 export function navigationTarget(contents: WebContents): WebContents {
   let current = contents
   for (let count = 0; count < 20; count++) {
-    const target = routedNavigations.get(current)
+    const target = routedNavigations.get(current)?.target
     if (!target || isViewClosed(target.view)) return current
     current = target.view.webContents
   }

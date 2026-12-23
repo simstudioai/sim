@@ -1151,6 +1151,38 @@ test.describe('browser tools', () => {
     expect(back).toMatchObject({ url: `${origin}/private-chat` })
   })
 
+  test('leaves no error page behind when a website redirects into Sim', async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { origin, site } = toolsSite
+    await tools.run('browser_open_url', { url: `${site}/landing` })
+    const { tabs } = (await tools.run('browser_list_tabs')) as {
+      tabs: { tabId: string; url: string }[]
+    }
+    const source = tabs.find((tab) => tab.url === `${site}/landing`)
+    if (!source) throw new Error(`No tab at ${site}/landing`)
+    await tools.inPage(`${site}/landing`, "location.href = '/enter-sim'")
+    await expect.poll(() => tools.pollPage(`${origin}/private-chat`, 'true')).toBe(true)
+    await tools.shell.evaluate(
+      ({ tabId }) => {
+        const page = globalThis as DesktopBridge & { sourceIssue?: string | null }
+        page.simDesktop.browserAgent.onPageState((state) => {
+          if (state.tabId === tabId) page.sourceIssue = state.issue?.kind ?? null
+        })
+      },
+      { tabId: source.tabId }
+    )
+    await selectTabInPanel(tools, source.tabId)
+    await expect
+      .poll(() =>
+        tools.shell.evaluate(
+          () => (globalThis as DesktopBridge & { sourceIssue?: string | null }).sourceIssue
+        )
+      )
+      .toBeNull()
+  })
+
   test('sign-out clears authenticated browser pages with the desktop session', async ({
     tools,
     toolsSite,
