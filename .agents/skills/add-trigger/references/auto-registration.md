@@ -39,7 +39,7 @@ export const {service}Handler: WebhookProviderHandler = {
       const config = getProviderConfig(ctx.webhook)
       const { apiKey, externalId } = config as { apiKey?: string; externalId?: string }
       if (!apiKey || !externalId) throw new Error('Missing {Service} webhook deletion details')
-      const res = await outboundFetch(`https://api.{service}.com/webhooks/${externalId}`, {
+      const res = await outboundFetch(`https://api.{service}.com/webhooks/${encodeURIComponent(externalId)}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${apiKey}` },
       })
