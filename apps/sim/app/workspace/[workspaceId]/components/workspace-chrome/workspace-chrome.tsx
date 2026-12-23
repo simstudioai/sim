@@ -37,10 +37,25 @@ const CHAT_PATH = /\/(?:search\/)?chat\/[^/]+$|^\/workspace\/[^/]+\/home$/
 
 const TITLE_SUFFIX = ' | Sim'
 
+/** Watches the `<title>` element alone, re-attaching when the head swaps it for another. */
 function subscribeToDocumentTitle(onChange: () => void) {
-  const observer = new MutationObserver(onChange)
-  observer.observe(document.head, { childList: true, subtree: true, characterData: true })
-  return () => observer.disconnect()
+  const titleObserver = new MutationObserver(onChange)
+  let observed: HTMLTitleElement | null = null
+  const attach = () => {
+    const title = document.head.querySelector('title')
+    if (title === observed) return
+    titleObserver.disconnect()
+    observed = title
+    if (title) titleObserver.observe(title, { childList: true, subtree: true, characterData: true })
+    onChange()
+  }
+  const headObserver = new MutationObserver(attach)
+  headObserver.observe(document.head, { childList: true })
+  attach()
+  return () => {
+    headObserver.disconnect()
+    titleObserver.disconnect()
+  }
 }
 
 function readPageTitle() {
@@ -48,9 +63,10 @@ function readPageTitle() {
   return title.endsWith(TITLE_SUFFIX) ? title.slice(0, -TITLE_SUFFIX.length) : title
 }
 
-/** The page's own title (its metadata, less the site suffix), for the phone header. */
-function usePageTitle() {
-  return useSyncExternalStore(subscribeToDocumentTitle, readPageTitle, () => '')
+/** The page's own title (its metadata, less the site suffix), mounted only in the phone header. */
+function PageTitle() {
+  const title = useSyncExternalStore(subscribeToDocumentTitle, readPageTitle, () => '')
+  return <span className='min-w-0 truncate text-sm text-[var(--text-primary)]'>{title}</span>
 }
 
 /**
@@ -192,7 +208,6 @@ export function WorkspaceChrome({
   initialSidebarCollapsed = false,
 }: WorkspaceChromeProps) {
   const pathname = usePathname()
-  const pageTitle = usePageTitle()
   const isFullscreen = isFullscreenPath(pathname)
   const isMobile = useIsMobile()
   const isTablet = useIsTablet()
@@ -394,9 +409,7 @@ export function WorkspaceChrome({
             aria-controls={navigationId}
             onClick={handleSidebarToggle}
           />
-          {!mobileNavigationOpen && !onChat && (
-            <span className='min-w-0 truncate text-sm text-[var(--text-primary)]'>{pageTitle}</span>
-          )}
+          {(isMobile || isTablet) && !mobileNavigationOpen && !onChat && <PageTitle />}
         </div>
       )}
       <div
