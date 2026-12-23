@@ -86,6 +86,12 @@ const popupsFixture = (
   });
 </script>`
 
+/** A provider's consent page; Allow redirects back into Sim. */
+const CONSENT_FIXTURE = `<!doctype html><title>Consent fixture</title><a href="/consent-granted">Allow</a>`
+
+/** Sim's connect callback, which closes the window the flow ran in. */
+const CONNECTED_FIXTURE = '<!doctype html><title>Connected</title><script>window.close()</script>'
+
 const echoPage = (method: string | undefined, body: string) =>
   `<!doctype html><title>${method} ${body}</title>`
 
@@ -267,6 +273,20 @@ const test = base.extend<{ tools: BrowserTools }, { toolsSite: ToolsSite }>({
             return reply(302, { Location: `${fixture.site}/landing` })
           case '/enter-sim':
             return reply(302, { Location: `${fixture.origin}/private-chat` })
+          case '/sign-in':
+            return reply(302, { Location: `${fixture.site}/consent` })
+          case '/consent':
+            return reply(200, { 'Content-Type': 'text/html' }, CONSENT_FIXTURE)
+          case '/script-consent':
+            return reply(
+              200,
+              { 'Content-Type': 'text/html' },
+              `<!doctype html><title>Consent fixture</title><button onclick="location.href = '${fixture.origin}/connected?code=c&state=s'">Allow</button>`
+            )
+          case '/consent-granted':
+            return reply(302, { Location: `${fixture.origin}/connected` })
+          case '/connected':
+            return reply(200, { 'Content-Type': 'text/html' }, CONNECTED_FIXTURE)
           case '/api/auth/get-session':
             return reply(
               200,
@@ -1149,6 +1169,156 @@ test.describe('browser tools', () => {
     ).toBe(false)
     const back = await tools.run('browser_open_url', { url: `${site}/enter-sim` })
     expect(back).toMatchObject({ url: `${origin}/private-chat` })
+  })
+
+  test('keeps the page and history of a tab whose redirect into Sim opens in a new tab', async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { origin, site } = toolsSite
+    await tools.run('browser_open_url', { url: `${site}/landing` })
+    const before = await tools.tabs()
+    const source = before.tabs.find((tab) => tab.url === `${site}/landing`)
+    if (!source) throw new Error(`No tab at ${site}/landing`)
+    await tools.inPage(`${site}/landing`, "location.href = '/enter-sim'")
+    await expect.poll(() => tools.pollPage(`${origin}/private-chat`, 'true')).toBe(true)
+    await tools.shell.evaluate(
+      ({ tabId }) => {
+        const page = globalThis as DesktopBridge & { sourceIssue?: string | null }
+        page.simDesktop.browserAgent.onPageState((state) => {
+          if (state.tabId === tabId) page.sourceIssue = state.issue?.kind ?? null
+        })
+      },
+      { tabId: source.tabId }
+    )
+    await selectTabInPanel(tools, source.tabId)
+    await expect
+      .poll(() =>
+        tools.shell.evaluate(
+          () => (globalThis as DesktopBridge & { sourceIssue?: string | null }).sourceIssue
+        )
+      )
+      .toBeNull()
+    const after = await tools.tabs()
+    expect(after.tabs).toHaveLength(before.tabs.length + 1)
+    expect(after.tabs.find((tab) => tab.tabId === source.tabId)?.url).toBe(`${site}/landing`)
+    expect(
+      await tools.app.evaluate(({ webContents }, url) => {
+        const page = webContents.getAllWebContents().find((contents) => contents.getURL() === url)
+        return (
+          page && {
+            length: page.navigationHistory.length(),
+            index: page.navigationHistory.getActiveIndex(),
+          }
+        )
+      }, `${site}/landing`)
+    ).toEqual({ length: 1, index: 0 })
+  })
+
+  test('returns a sign-in that bounces through another site to the Sim page that opened it', async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { origin, site } = toolsSite
+    const flows = [
+      {
+        openerUrl: `${origin}/home`,
+        start: `void window.open('${origin}/sign-in', 'auth', 'width=400,height=400')`,
+      },
+      {
+        openerUrl: `${origin}/popups?next=${encodeURIComponent(`${site}/consent`)}`,
+        start: 'signIn()',
+      },
+      { openerUrl: `${origin}/workspace`, start: "location.href = '/sign-in'" },
+      {
+        openerUrl: `${origin}/form`,
+        start: `void window.open('${site}/consent', 'auth', 'width=400,height=400')`,
+      },
+      {
+        openerUrl: `${origin}/click`,
+        start: `void window.open('${site}/script-consent', 'auth', 'width=400,height=400')`,
+        consent: `${site}/script-consent`,
+        allow: "document.querySelector('button').click()",
+      },
+    ]
+    for (const {
+      openerUrl,
+      start,
+      consent = `${site}/consent`,
+      allow = "document.querySelector('a').click()",
+    } of flows) {
+      await tools.run('browser_open_url', { url: openerUrl })
+      const before = await tools.tabs()
+      const opener = before.tabs.find((tab) => tab.url === openerUrl)
+      if (!opener) throw new Error(`No tab at ${openerUrl}`)
+      await selectTabInPanel(tools, opener.tabId)
+      await tools.inPage(openerUrl, start)
+      await expect.poll(() => tools.pollPage(consent, 'true')).toBe(true)
+      expect((await tools.tabs()).tabs).toHaveLength(before.tabs.length + 1)
+
+      await tools.inPage(consent, allow)
+      await expect.poll(async () => (await tools.tabs()).tabs.length).toBe(before.tabs.length)
+      const after = await tools.tabs()
+      expect(after.activeTabId).toBe(opener.tabId)
+      expect(after.tabs.find((tab) => tab.tabId === opener.tabId)).toMatchObject({ url: openerUrl })
+      expect(after.tabs.find((tab) => tab.tabId === opener.tabId)?.issue).toBeUndefined()
+      expect(await pageUrls(tools)).not.toContain(consent)
+    }
+  })
+
+  test('keeps the history of a site tab whose link leads back into Sim', async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { origin, site } = toolsSite
+    await tools.run('browser_open_url', { url: `${origin}/workspace` })
+    await tools.inPage(`${origin}/workspace`, `location.href = '${site}/landing'`)
+    await expect.poll(() => tools.pollPage(`${site}/landing`, 'true')).toBe(true)
+    await tools.inPage(`${site}/landing`, "location.href = '/other'")
+    await expect.poll(() => tools.pollPage(`${site}/other`, 'true')).toBe(true)
+    const before = (await tools.tabs()).tabs.length
+
+    await tools.inPage(`${site}/other`, `location.href = '${origin}/private-chat'`)
+    await expect.poll(() => tools.pollPage(`${origin}/private-chat`, 'true')).toBe(true)
+    expect((await tools.tabs()).tabs).toHaveLength(before + 1)
+    expect(
+      await tools.app.evaluate(({ webContents }, url) => {
+        const page = webContents.getAllWebContents().find((contents) => contents.getURL() === url)
+        return page?.navigationHistory.getAllEntries().map((entry) => entry.url)
+      }, `${site}/other`)
+    ).toEqual([`${site}/landing`, `${site}/other`])
+  })
+
+  test('follows a first page that redirects into Sim in the same tab', async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { origin, site } = toolsSite
+    const result = await tools.run('browser_open_url', { url: `${site}/enter-sim` })
+    expect(result).toMatchObject({ url: `${origin}/private-chat` })
+    expect((await tools.tabs()).tabs).toHaveLength(1)
+  })
+
+  test('opens a Sim link from chat in one tab, also when it redirects there', async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { origin, site } = toolsSite
+    for (const url of [`${origin}/private-chat`, `${site}/enter-sim`]) {
+      const before = await tools.tabs()
+      // Opening a page needs a recent trusted input event in Sim, as a real click gives.
+      await tools.shell.mouse.click(24, 24)
+      const opened = await tools.shell.evaluate(
+        ({ url, scope }) =>
+          (globalThis as DesktopBridge).simDesktop.browserAgent.openUrl?.(url, scope),
+        { url, scope: tools.scope }
+      )
+      const activeTabId = opened?.activeTabId
+      await expect
+        .poll(async () => (await tools.tabs()).tabs.find((tab) => tab.tabId === activeTabId)?.url)
+        .toBe(`${origin}/private-chat`)
+      expect((await tools.tabs()).tabs).toHaveLength(before.tabs.length + 1)
+    }
   })
 
   test('sign-out clears authenticated browser pages with the desktop session', async ({

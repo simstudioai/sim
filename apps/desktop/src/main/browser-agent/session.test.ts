@@ -3017,13 +3017,6 @@ describe('first-party browser sessions', () => {
     expect(original.close).not.toHaveBeenCalled()
     expect(session.navigationTarget(original)).toBe(destination)
     expect(session.automationTab()?.view.webContents).toBe(destination)
-    session.recordPageLoadFailure(original, {
-      kind: 'load-error',
-      code: -2,
-      description: 'ERR_FAILED',
-      url: 'https://example.com/',
-    })
-    expect(session.pageIssueForContents(original)).toBeUndefined()
     expect(routeAgentNavigation(original, `${origin}/home`)).toBe(false)
     expect(session.navigationTarget(original)).toBe(original)
   })

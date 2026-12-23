@@ -1358,7 +1358,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
           return { scopeId: '', tabs: [], activeTabId: null }
         }
         return withBrowserScope(scope, () => {
-          const tab = addTab()
+          const tab = addTab(destination)
           if (tab.view.webContents.isDestroyed()) {
             return peekTabsState()
           }
@@ -1818,7 +1818,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         )
         if (!tabOpen) {
           withBrowserScope(scopeId, () => {
-            const tab = addTab()
+            const tab = addTab(handoff.url)
             void tab.view.webContents.loadURL(handoff.url).catch(() => {})
             focusPageForUser(tab.view.webContents)
           })

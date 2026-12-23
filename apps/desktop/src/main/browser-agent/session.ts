@@ -124,6 +124,7 @@ export interface BrowserAppSession {
 let browserAppSession: BrowserAppSession | undefined
 const configuredDownloadSessions = new WeakSet<Session>()
 const configuredPasskeySessions = new WeakSet<Session>()
+/** The tab each source's last cross-session load moved to; its own tab when it moved in place. */
 const routedNavigations = new WeakMap<WebContents, AgentTab>()
 
 class SessionError extends Error {}
@@ -182,6 +183,11 @@ export interface AgentTab {
   openerTabId?: string
   /** Closing this tab while active shows its opener, until the user switches tabs (as in Chrome). */
   returnToOpenerOnClose?: boolean
+  /**
+   * A sign-in hop: a crossing or popup window from Sim put this tab on another site, so a sign-in
+   * return into Sim replaces it in place instead of leaving it behind.
+   */
+  routeHop?: boolean
   /** A user action asked for this page to take focus once it is on screen. */
   pendingUserFocus?: boolean
   /** The panel hid this page while it held focus; it takes focus back if nothing else did. */
@@ -2483,7 +2489,6 @@ export function recordPageLoadFailure(
   issue: Extract<BrowserPageIssue, { kind: 'load-error' }>
 ): void {
   noteMainFrameNavigation(contents, null)
-  if ((issue.code === -2 || issue.code === -3) && routedNavigations.has(contents)) return
   const tab = tabForContents(contents)
   if (!tab) return
   tab.pageIssue = explainRefusedNavigation(contents, issue)
@@ -2886,11 +2891,12 @@ function openTabWithUrl(
     background = false,
     referrer,
   }: { agentOwned: boolean; background?: boolean; referrer?: Referrer }
-): void {
-  if (!parseHttpUrl(url)) return
+): AgentTab | undefined {
+  if (!parseHttpUrl(url)) return undefined
   try {
     const tab = openLinkTab(opener, url, { agentOwned, background })
     void tab.view.webContents.loadURL(url, { httpReferrer: referrer }).catch(() => {})
+    return tab
   } catch (error) {
     logger.warn('Could not open a link in a new browser tab', {
       error: getErrorMessage(error),
@@ -2997,6 +3003,14 @@ function initializeTabView(
     configureBrowserDownloads(contents.session)
     configureBrowserPasskeys(contents.session)
   } else configureAgentPartition(contents.session)
+  // A sign-in comes back to Sim through a redirect or an authorization response; a link does not.
+  let redirectedTo: string | undefined
+  contents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
+    if (isMainFrame && !isSameDocument) redirectedTo = undefined
+  })
+  contents.on('did-redirect-navigation', ({ isMainFrame, url }) => {
+    if (isMainFrame) redirectedTo = url
+  })
   const routeNavigation = (url: string, method: string): boolean => {
     if (!/^https?:\/\//i.test(url) || !browserAppSession) return false
     const wantsAppSession = isAppOrigin(url, browserAppSession.origin)
@@ -3007,12 +3021,9 @@ function initializeTabView(
     /** Never turn a form POST or a method-preserving redirect into a GET in another session. */
     if (method !== 'GET') return true
     try {
-      return withBrowserScope(scopeId, () => {
-        const target = tabForNavigation(contents, url, { reuseBlank: false })
-        if (target === contents) return false
-        void target.loadURL(url).catch(() => {})
-        return true
-      })
+      return withBrowserScope(scopeId, () =>
+        routeToOtherSession(contents, url, url === redirectedTo || isAuthorizationResponse(url))
+      )
     } catch (error) {
       logger.warn('Could not route browser navigation to its session', {
         error: getErrorMessage(error),
@@ -3160,11 +3171,18 @@ function initializeTabView(
         return { action: 'deny' }
       }
       if (!adopt) {
-        openTabWithUrl(contents, details.url, {
+        const tab = openTabWithUrl(contents, details.url, {
           agentOwned,
           background,
           referrer: details.referrer,
         })
+        // A Sim page's popup window onto another site is a sign-in window, as an adopted one is.
+        const opener = tabForContents(contents)
+        if (tab && opener && appOrigin && details.disposition === 'new-window') {
+          tab.openerTabId = opener.id
+          tab.returnToOpenerOnClose = true
+          tab.routeHop = true
+        }
         return { action: 'deny' }
       }
       return {
@@ -3905,15 +3923,19 @@ function unloadTab(tab: AgentTab): void {
   events?.onTabsChanged()
 }
 
-/** Gives a tab a fresh view in the session `url` belongs to and closes its old page. */
-function replaceTabView(tab: AgentTab, url: string): WebContentsView {
+/**
+ * Gives a tab a fresh view in the session `url` belongs to and closes its old page, a turn later
+ * when the old page's own request is still on the stack.
+ */
+function replaceTabView(tab: AgentTab, url: string, closeLater = false): WebContentsView {
   const previous = tab.view
   const view = createTabView(url)
   if (tab.muted) view.webContents.setAudioMuted(true)
   detachIfAttached(previous)
   tab.view = view
   agentSecrets.moveUserEntries(previous.webContents, view.webContents)
-  previous.webContents.close()
+  if (closeLater) setImmediate(() => previous.webContents.close())
+  else previous.webContents.close()
   return view
 }
 
@@ -3951,34 +3973,87 @@ export async function waitForPendingTabRestore(tab: AgentTab): Promise<boolean> 
   return pending ? await pending.ready : true
 }
 
+/** Whether a page committed in `contents`, so a user could come back to it. */
+function hasCommittedPage(contents: WebContents): boolean {
+  const url = contents.getURL()
+  return url !== '' && url !== 'about:blank'
+}
+
+/** Gives a tab the view of the session `url` belongs to, keeping its id, opener and place. */
+function moveTabToSession(tab: AgentTab, url: string, closeLater = false): WebContents {
+  const view = replaceTabView(tab, url, closeLater)
+  applyAutomationTabPolicy()
+  layout()
+  events?.onActiveTabChanged(view.webContents)
+  return view.webContents
+}
+
+/** Opens `url` in a tab of its own session that returns to `source` when closed, as a popup does. */
+function openRoutedTab(source: AgentTab, url: string, agentOwned: boolean): AgentTab {
+  const contents = source.view.webContents
+  const target = agentOwned ? addAutomationTab(url) : addTab(url)
+  target.openerTabId = source.id
+  target.returnToOpenerOnClose = true
+  routedNavigations.set(contents, target)
+  agentSecrets.carryInAddress(contents, target.view.webContents, url)
+  return target
+}
+
+/** An OAuth authorization response (RFC 6749 §4.1.2), which some providers return by script. */
+function isAuthorizationResponse(url: string): boolean {
+  const params = parseHttpUrl(url)?.searchParams
+  return Boolean(params?.has('state') && (params.has('code') || params.has('error')))
+}
+
 /**
- * A session boundary opens a separate tab, preserving the source's native history.
- * A blank tab can adopt the target session before its first navigation instead.
+ * Takes a GET that crosses the session boundary out of `contents`, loading it in the other
+ * session. A tab with nothing to come back to (no page yet, or a sign-in hop returning to Sim)
+ * changes session in place, keeping its id and opener, so a flow that bounces between Sim and a
+ * provider leaves no tab behind. Any other tab keeps its page and history and
+ * opens the URL in a tab that returns to it when closed. Stopping the source ends its load as a
+ * plain abort: refusing the request instead would commit an error entry at the URL that moved.
+ */
+function routeToOtherSession(contents: WebContents, url: string, signInReturn: boolean): boolean {
+  const tab = tabForContents(contents)
+  if (!tab) return false
+  const leavingSim = Boolean(agentAppOrigin(contents))
+  if (hasCommittedPage(contents) && !(tab.routeHop && signInReturn)) {
+    const target = openRoutedTab(tab, url, agentOwnsPopupFrom(contents))
+    target.routeHop = leavingSim
+    contents.stop()
+    void target.view.webContents.loadURL(url).catch(() => {})
+    return true
+  }
+  contents.stop()
+  clearPendingRestore(tab)
+  discardPendingTabRestore(tab)
+  routedNavigations.set(contents, tab)
+  const target = moveTabToSession(tab, url, true)
+  // A Sim popup heading to another site is a sign-in window; a blank tab of the user's own is not.
+  tab.routeHop = leavingSim && (tab.routeHop || Boolean(tab.openerTabId))
+  void target.loadURL(url).catch(() => {})
+  return true
+}
+
+/**
+ * The tab an explicit navigation to `url` from `contents` belongs in. A tab with no page yet
+ * changes session in place; any other keeps its page and history and opens `url` in a new tab.
  */
 export function tabForNavigation(
   contents: WebContents,
   url: string,
-  options: { agentOwned?: boolean; reuseBlank?: boolean } = {}
+  options: { agentOwned?: boolean } = {}
 ): WebContents {
   const tab = tabForContents(contents)
   if (!tab || !browserAppSession) return contents
   const wantsAppSession = isAppOrigin(url, browserAppSession.origin)
   if (wantsAppSession === Boolean(agentAppOrigin(contents))) return contents
-  if (options.reuseBlank !== false && (!contents.getURL() || contents.getURL() === 'about:blank')) {
-    const view = replaceTabView(tab, url)
-    applyAutomationTabPolicy()
-    layout()
-    events?.onActiveTabChanged(view.webContents)
-    return view.webContents
-  }
-  const target =
-    (options.agentOwned ?? agentOwnsPopupFrom(contents)) ? addAutomationTab(url) : addTab(url)
-  routedNavigations.set(contents, target)
-  agentSecrets.carryInAddress(contents, target.view.webContents, url)
-  return target.view.webContents
+  if (!hasCommittedPage(contents)) return moveTabToSession(tab, url)
+  return openRoutedTab(tab, url, options.agentOwned ?? agentOwnsPopupFrom(contents)).view
+    .webContents
 }
 
-/** Follows an intercepted redirect without treating its cancelled source load as a failure. */
+/** The contents a routed load continued in, so a caller waits for that page instead. */
 export function navigationTarget(contents: WebContents): WebContents {
   let current = contents
   for (let count = 0; count < 20; count++) {
@@ -3994,6 +4069,7 @@ export function prepareExplicitNavigation(contents: WebContents): void {
   routedNavigations.delete(contents)
   const tab = tabForContents(contents)
   if (!tab) return
+  tab.routeHop = undefined
   clearPendingRestore(tab)
   discardPendingTabRestore(tab)
 }
