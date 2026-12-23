@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { CodeViewFileItem, SupportedLanguages } from '@pierre/diffs'
+import { type CodeViewFileItem, DIFFS_TAG_NAME, type SupportedLanguages } from '@pierre/diffs'
 import {
   type EditCompletionDecision,
   type Editor,
@@ -155,6 +155,8 @@ export interface CodeEditorHandle {
   replaceSelection(text: string): void
   selectAll(): void
   focus(): void
+  /** Opens the editor's own search, as its shortcut does, whether or not the editor has focus. */
+  openFind(): void
 }
 
 interface CodeEditorProps {
@@ -235,6 +237,22 @@ function differingSpan(
 function endOf(text: string): Position {
   const lines = text.split('\n')
   return { line: lines.length - 1, character: lines.at(-1)?.length ?? 0 }
+}
+
+/** The find shortcut on a Mac and elsewhere; the editor answers the one its platform uses. */
+const FIND_SHORTCUTS: readonly KeyboardEventInit[] = [{ metaKey: true }, { ctrlKey: true }]
+
+/** Pierre opens its search from its own shortcut alone, so this presses it on the editor's text. */
+function pressFindShortcut(scroller: HTMLElement | null) {
+  const target = scroller
+    ?.querySelector(DIFFS_TAG_NAME)
+    ?.shadowRoot?.querySelector('[contenteditable="true"]')
+  if (!target) return
+  for (const modifier of FIND_SHORTCUTS) {
+    const press = new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', ...modifier })
+    if (resolveEditorCommandFromKeyboardEvent(press) === 'openSearchPanel')
+      target.dispatchEvent(press)
+  }
 }
 
 /** Whether an event belongs to a form field inside the editor, such as the search box. */
@@ -386,6 +404,7 @@ export function CodeEditor({
         ])
       },
       focus: () => editorRef.current?.focus({ preventScroll: true }),
+      openFind: () => pressFindShortcut(scrollerRef.current),
     }),
     [editorText]
   )

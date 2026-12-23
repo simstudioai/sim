@@ -1,0 +1,72 @@
+import { forEachSearchOccurrence } from '@sim/utils/string'
+
+/** How a surface's rendered text reads to find. */
+export interface FindTextShape {
+  /** Elements whose content find skips. */
+  excluded: string
+  /** Elements whose text stands apart from the text before and after them. */
+  block: string
+  /** Elements that stand in for content, so a match never joins the text on either side. */
+  boundary: string
+}
+
+/** Stands in for a boundary element in the searched text. */
+const BOUNDARY = '\uffff'
+
+/**
+ * Finds `query` (case- and whitespace-insensitive) in the text rendered under `root`, as DOM ranges
+ * that can span inline formatting but never two blocks. Reads the nodes without rewriting them, so
+ * React-owned or library-owned markup stays untouched. Keeps the first `limit` occurrences.
+ */
+export function findTextRanges(
+  root: Element,
+  query: string,
+  { excluded, block, boundary }: FindTextShape,
+  limit: number
+): Range[] {
+  const nodes: { node: Text; start: number; offset: number; length: number }[] = []
+  let text = ''
+  let previousBlock: Element | null = null
+  function visit(node: Node) {
+    if (node instanceof Element) {
+      if (node.matches(boundary)) {
+        text += BOUNDARY
+        return
+      }
+      if (node.matches(excluded)) return
+      if (node.tagName === 'BR') {
+        text += '\n'
+        return
+      }
+    }
+    if (node instanceof Text) {
+      const parentBlock = node.parentElement?.closest(block) ?? null
+      if (!parentBlock && !node.data.trim()) return
+      const offset = node.previousSibling?.nodeName === 'BR' && node.data.startsWith('\n') ? 1 : 0
+      if (nodes.length && parentBlock !== previousBlock) text += '\n'
+      previousBlock = parentBlock
+      nodes.push({ node, start: text.length, offset, length: node.length - offset })
+      text += node.data.slice(offset)
+      return
+    }
+    for (const child of node.childNodes) visit(child)
+  }
+  visit(root)
+  const ranges: Range[] = []
+  let nodeIndex = 0
+  forEachSearchOccurrence(text, query, (start, end) => {
+    if (ranges.length >= limit) return
+    while (nodeIndex + 1 < nodes.length && nodes[nodeIndex + 1].start <= start) nodeIndex++
+    const first = nodes[nodeIndex]
+    let endIndex = nodeIndex
+    while (endIndex + 1 < nodes.length && nodes[endIndex + 1].start < end) endIndex++
+    const last = nodes[endIndex]
+    if (!first || !last || start >= first.start + first.length || end > last.start + last.length)
+      return
+    const range = document.createRange()
+    range.setStart(first.node, start - first.start + first.offset)
+    range.setEnd(last.node, end - last.start + last.offset)
+    ranges.push(range)
+  })
+  return ranges
+}

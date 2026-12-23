@@ -13,7 +13,11 @@ import {
 import { forEachSearchOccurrence } from '@sim/utils/string'
 import type { Virtualizer } from '@tanstack/react-virtual'
 import { LRUCache } from 'lru-cache'
-import { useFindShortcut } from '@/app/workspace/[workspaceId]/components/find-bar'
+import {
+  findTextRanges,
+  type FindTextShape,
+  useFindShortcut,
+} from '@/app/workspace/[workspaceId]/components/find-bar'
 import { getOrchestratorMessageTextSegments } from '@/app/workspace/[workspaceId]/home/components/message-content'
 import { sanitizeChatDisplayContent } from '@/app/workspace/[workspaceId]/home/components/message-content/components/chat-content/chat-sanitize'
 import { parseSpecialTags } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
@@ -25,12 +29,17 @@ import type { ChatMessage } from '@/app/workspace/[workspaceId]/home/types'
  * Most matches a search keeps, counted back from the newest message: older history loads in
  * ahead of what is on screen, and a limit counted from the oldest would push the matches the
  * user is reading out of the list as it arrives. Within a message the first occurrences are
- * kept, the ones `findRanges` highlights.
+ * kept, the ones `findTextRanges` highlights.
  */
 const MATCH_LIMIT = 500
 const EXCLUDED_CONTENT =
   'button, [aria-hidden="true"], [data-agent-group], [data-chat-activity], [data-interaction-card], [data-chat-find-ignore], [data-footnote-ref], [data-footnotes]'
-const TEXT_BLOCK = 'p, h1, h2, h3, h4, h5, h6, pre, li, td, th'
+/** Message text as find reads it, without mounting the entire transcript. */
+const CHAT_TEXT: FindTextShape = {
+  excluded: EXCLUDED_CONTENT,
+  block: 'p, h1, h2, h3, h4, h5, h6, pre, li, td, th',
+  boundary: 'img, [data-chat-find-boundary]',
+}
 
 /** A find match by the message it is in and its occurrence there. */
 interface ChatFindMatchIdentity {
@@ -68,55 +77,6 @@ function getMessageSearchText(message: ChatMessage, cache: LRUCache<string, stri
       return text
     })
     .join('\uffff')
-}
-
-/** Finds text without rewriting React-owned message nodes or mounting the entire transcript. */
-function findRanges(root: Element, query: string): Range[] {
-  const nodes: { node: Text; start: number; offset: number; length: number }[] = []
-  let text = ''
-  let previousBlock: Element | null = null
-  function visit(node: Node) {
-    if (node instanceof Element) {
-      if (node.matches('img, [data-chat-find-boundary]')) {
-        text += '\uffff'
-        return
-      }
-      if (node.matches(EXCLUDED_CONTENT)) return
-      if (node.tagName === 'BR') {
-        text += '\n'
-        return
-      }
-    }
-    if (node instanceof Text) {
-      const block = node.parentElement?.closest(TEXT_BLOCK) ?? null
-      if (!block && !node.data.trim()) return
-      const offset = node.previousSibling?.nodeName === 'BR' && node.data.startsWith('\n') ? 1 : 0
-      if (nodes.length && block !== previousBlock) text += '\n'
-      previousBlock = block
-      nodes.push({ node, start: text.length, offset, length: node.length - offset })
-      text += node.data.slice(offset)
-      return
-    }
-    for (const child of node.childNodes) visit(child)
-  }
-  visit(root)
-  const ranges: Range[] = []
-  let nodeIndex = 0
-  forEachSearchOccurrence(text, query, (start, end) => {
-    if (ranges.length >= MATCH_LIMIT) return
-    while (nodeIndex + 1 < nodes.length && nodes[nodeIndex + 1].start <= start) nodeIndex++
-    const first = nodes[nodeIndex]
-    let endIndex = nodeIndex
-    while (endIndex + 1 < nodes.length && nodes[endIndex + 1].start < end) endIndex++
-    const last = nodes[endIndex]
-    if (!first || !last || start >= first.start + first.length || end > last.start + last.length)
-      return
-    const range = document.createRange()
-    range.setStart(first.node, start - first.start + first.offset)
-    range.setEnd(last.node, end - last.start + last.offset)
-    ranges.push(range)
-  })
-  return ranges
 }
 
 export function useChatFind({
@@ -262,7 +222,7 @@ export function useChatFind({
       for (const row of scroller.querySelectorAll<HTMLElement>('[data-index]')) {
         const ranges = Array.from(row.querySelectorAll('[data-chat-find-content]'))
           .filter((root) => !root.closest(EXCLUDED_CONTENT))
-          .flatMap((root) => findRanges(root, term))
+          .flatMap((root) => findTextRanges(root, term, CHAT_TEXT, MATCH_LIMIT))
         for (const range of ranges) matches?.add(range)
         if (Number(row.dataset.index) !== messageIndex) continue
         const range = ranges[occurrence ?? 0]

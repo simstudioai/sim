@@ -33,6 +33,10 @@ import {
   resolvePreviewType,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
 import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
+import {
+  FindButton,
+  useCodeFind,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-find'
 import { PreviewPanel } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-panel'
 import {
   FILE_LOAD_FAILED,
@@ -78,6 +82,8 @@ interface TextEditorProps {
   isAgentEditing?: boolean
   disableStreamingAutoScroll: boolean
   previewContextKey?: string
+  /** Whether the open source claims Cmd/Ctrl+F. */
+  enableFind?: boolean
 }
 
 export const TextEditor = memo(function TextEditor({
@@ -98,6 +104,7 @@ export const TextEditor = memo(function TextEditor({
   isAgentEditing,
   disableStreamingAutoScroll,
   previewContextKey,
+  enableFind = false,
 }: TextEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<CodeEditorHandle>(null)
@@ -335,6 +342,7 @@ export const TextEditor = memo(function TextEditor({
   const showEditor = effectiveMode !== 'preview'
   const showPreviewPane = effectiveMode !== 'editor'
   const language = sourceLanguage(file)
+  const openFind = useCodeFind(enableFind && showEditor, editorRef, containerRef)
 
   if (isContentLoading) return <PreviewLoadingFrame className='flex flex-1 flex-col' />
 
@@ -356,6 +364,7 @@ export const TextEditor = memo(function TextEditor({
           downloadDraft={downloadDraft}
         />
       )}
+      {enableFind && showEditor && <FindButton onOpen={openFind} />}
       <div
         ref={containerRef}
         className={cn(
