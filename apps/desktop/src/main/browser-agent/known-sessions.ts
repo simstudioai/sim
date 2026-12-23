@@ -2,6 +2,7 @@ import { isIP } from 'node:net'
 import type {
   BrowserKnownSession,
   BrowserKnownSessionsState,
+  BrowserRecentSitesState,
   BrowserSessionEvidence,
 } from '@sim/browser-protocol'
 import { isSameOrSubdomain } from '@/main/browser-import/site-scope'
@@ -9,6 +10,7 @@ import type { BrowserKnownSiteSetting, ConfigStore, DesktopSettings } from '@/ma
 
 const MAX_STORED_SITES = 100
 const MAX_EXPOSED_SESSIONS = 20
+const MAX_RECENT_SITES = 8
 const SITE_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000
 const VISIT_WRITE_INTERVAL_MS = 60 * 60 * 1000
 
@@ -179,13 +181,27 @@ export class BrowserKnownSessionRegistry {
     return this.config.flush()
   }
 
-  list(cookieSignals: BrowserCookieSignal[]): BrowserKnownSessionsState {
-    const now = this.now()
+  /** Reads the stored trail, rewriting it when sanitizing dropped or normalized entries. */
+  private readRecords(): BrowserKnownSiteSetting[] {
     const stored = this.config.get('browserKnownSites')
-    const records = sanitizeRecords(stored, now)
+    const records = sanitizeRecords(stored, this.now())
     if (!recordsEqual(stored, records)) {
       this.config.set('browserKnownSites', records)
     }
+    return records
+  }
+
+  /** Recently visited hostnames, newest first, without any session evidence. */
+  recentSites(): BrowserRecentSitesState {
+    return {
+      sites: this.readRecords()
+        .slice(0, MAX_RECENT_SITES)
+        .map(({ hostname, lastVisitedAt }) => ({ hostname, lastVisitedAt })),
+    }
+  }
+
+  list(cookieSignals: BrowserCookieSignal[]): BrowserKnownSessionsState {
+    const records = this.readRecords()
 
     const sessions: BrowserKnownSession[] = []
     for (const record of records) {

@@ -10,6 +10,7 @@ import type {
   BrowserPanelBounds,
   BrowserPanelSnapshot,
   BrowserPanelSnapshotEncoding,
+  BrowserRecentSitesState,
   BrowserTabsState,
   BrowserTheme,
   BrowserToolName,
@@ -392,6 +393,8 @@ const api: SimDesktopApi = {
       ipcRenderer.invoke('browser-agent:get-tabs-state', scopeId),
     getKnownSessions: (): Promise<BrowserKnownSessionsState> =>
       ipcRenderer.invoke('browser-agent:get-known-sessions'),
+    getRecentSites: (): Promise<BrowserRecentSitesState> =>
+      ipcRenderer.invoke('browser-agent:get-recent-sites'),
     getSearchSuggestions: (query: string): Promise<string[]> =>
       ipcRenderer.invoke('browser-agent:search-suggestions', query),
     clearBrowsingData: (kinds?: readonly BrowserDataKind[]): Promise<BrowserKnownSessionsState> =>
