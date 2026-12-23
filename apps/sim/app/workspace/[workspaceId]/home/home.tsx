@@ -78,6 +78,12 @@ const OrganizationHomeCustomize = dynamic(
   () => loadOrganizationHomeSections().then((m) => m.OrganizationHomeCustomize),
   { loading: () => null }
 )
+/** Home's sections outside an organization: Recents and recently visited, none of org Home's parts. */
+const HomeSections = dynamic(
+  () =>
+    import('@/app/o/[organizationId]/home/components/home-sections').then((m) => m.HomeSections),
+  { loading: () => null }
+)
 
 interface OrganizationPartProps {
   context: Promise<OrganizationSurfaceContext | null>
@@ -87,7 +93,12 @@ function OrganizationSections({
   context,
   workspaceId,
 }: OrganizationPartProps & { workspaceId: string }) {
-  return <WorkspaceHomeSections context={use(context)} workspaceId={workspaceId} />
+  const resolved = use(context)
+  return resolved ? (
+    <WorkspaceHomeSections context={resolved} workspaceId={workspaceId} />
+  ) : (
+    <HomeSections workspaceId={workspaceId} />
+  )
 }
 
 function OrganizationCustomize({ context }: OrganizationPartProps) {
@@ -497,7 +508,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
                 <OrganizationSections context={organizationContext} workspaceId={workspaceId} />
               </Suspense>
             ) : (
-              <WorkspaceHomeSections context={null} workspaceId={workspaceId} />
+              <HomeSections workspaceId={workspaceId} />
             )}
           </OrganizationLanding>
         ) : (
