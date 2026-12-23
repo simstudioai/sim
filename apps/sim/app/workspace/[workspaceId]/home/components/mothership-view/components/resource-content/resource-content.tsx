@@ -129,10 +129,9 @@ interface ResourceContentProps {
   previewContextKey?: string
   onNotFound?: (resourceId: string) => void
   /**
-   * Whether this resource is the one on screen. Only the persistent panels
-   * (browser, terminal) read it — to stand down document-wide observers while
-   * hidden — so it defaults to visible for every other resource, which is only
-   * ever rendered when active.
+   * Whether this resource is on screen. The persistent panels (browser,
+   * terminal) stand down document-wide observers while hidden, and a file gives
+   * up Cmd/Ctrl+F while the panel is collapsed. Defaults to visible.
    */
   visible?: boolean
   /** Registers the active browser's targeted renderer-overlay handshake. */
@@ -342,6 +341,7 @@ export const ResourceContent = memo(function ResourceContent({
           streamOperation={previewSession?.operation}
           disableStreamingAutoScroll={disableStreamingAutoScroll}
           previewContextKey={previewContextKey}
+          enableFind={visible}
         />
       )
 
@@ -817,6 +817,7 @@ interface EmbeddedFileProps {
   streamOperation?: string
   disableStreamingAutoScroll?: boolean
   previewContextKey?: string
+  enableFind: boolean
 }
 
 function EmbeddedFile({
@@ -831,6 +832,7 @@ function EmbeddedFile({
   streamOperation,
   disableStreamingAutoScroll = false,
   previewContextKey,
+  enableFind,
 }: EmbeddedFileProps) {
   const { canEdit } = useUserPermissionsContext()
   const { file, isResolving, error, retry } = useEmbeddedWorkspaceFile(
@@ -878,7 +880,7 @@ function EmbeddedFile({
         disableStreamingAutoScroll={disableStreamingAutoScroll}
         previewContextKey={previewContextKey}
         collaborative={!isUpload}
-        enableFind
+        enableFind={enableFind}
       />
     </div>
   )
@@ -887,13 +889,15 @@ function EmbeddedFile({
 interface EmbeddedProjectFileProps {
   projectId: string
   fileId: string
+  /** Whether the file claims Cmd/Ctrl+F: off while the panel holding it is collapsed. */
+  enableFind: boolean
 }
 
 /**
  * Read-only view of a Project-owned file. Bytes come through the Project file routes, so the viewer
  * never addresses a workspace with a Project id; editing stays on the Project surface.
  */
-export function EmbeddedProjectFile({ projectId, fileId }: EmbeddedProjectFileProps) {
+export function EmbeddedProjectFile({ projectId, fileId, enableFind }: EmbeddedProjectFileProps) {
   const projectFileQuery = useProjectFile(projectId, fileId)
   const projectFile = readableData(projectFileQuery)
   const contentSource = useMemo(
@@ -924,7 +928,7 @@ export function EmbeddedProjectFile({ projectId, fileId }: EmbeddedProjectFilePr
         contentSource={contentSource}
         canEdit={false}
         readOnly
-        enableFind
+        enableFind={enableFind}
       />
     </div>
   )

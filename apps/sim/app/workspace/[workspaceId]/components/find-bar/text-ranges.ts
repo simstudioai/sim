@@ -10,7 +10,10 @@ export interface FindTextShape {
   boundary: string
 }
 
-/** Stands in for a boundary element in the searched text. */
+/**
+ * Stands in for a boundary element, and separates blocks, in the searched text. Not whitespace,
+ * which search folds together, so no query can match across it.
+ */
 const BOUNDARY = '\uffff'
 
 /**
@@ -43,7 +46,7 @@ export function findTextRanges(
       const parentBlock = node.parentElement?.closest(block) ?? null
       if (!parentBlock && !node.data.trim()) return
       const offset = node.previousSibling?.nodeName === 'BR' && node.data.startsWith('\n') ? 1 : 0
-      if (nodes.length && parentBlock !== previousBlock) text += '\n'
+      if (nodes.length && parentBlock !== previousBlock) text += BOUNDARY
       previousBlock = parentBlock
       nodes.push({ node, start: text.length, offset, length: node.length - offset })
       text += node.data.slice(offset)
