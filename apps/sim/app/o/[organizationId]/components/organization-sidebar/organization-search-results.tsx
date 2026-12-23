@@ -315,7 +315,7 @@ export function OrganizationSearchResults({
           <div role='status' className='px-3 py-2 text-sm text-[var(--text-muted)]'>
             Couldn't load some results
           </div>
-          <MemoizedPageItem value='retry' name='Try again' icon={RefreshCw} onSelect={selectRow} />
+          <MemoizedPageItem value='retry' name='Retry' icon={RefreshCw} onSelect={selectRow} />
         </>
       ) : (
         waiting &&
