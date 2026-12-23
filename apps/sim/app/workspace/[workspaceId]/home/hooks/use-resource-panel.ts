@@ -2,8 +2,6 @@
 
 import {
   type Dispatch,
-  type KeyboardEvent,
-  type PointerEvent,
   type SetStateAction,
   useCallback,
   useEffect,
@@ -12,7 +10,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { PanelResizerKey } from '@sim/emcn'
 import { useQueryState, useQueryStates } from 'nuqs'
 import {
   getChatResourceSelectionId,
@@ -23,7 +20,6 @@ import {
   shouldActivateResourceEvent,
   type useChat,
 } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
-import { useMothershipResize } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-resize'
 import {
   resolveResourceEventPresentation,
   resolveResourceSelectionUpdate,
@@ -34,10 +30,9 @@ import {
   tableDetailUrlKeys,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/search-params'
 import { isMobileViewport, useIsMobile } from '@/hooks/use-is-mobile'
-import { MOTHERSHIP_WIDTH } from '@/stores/constants'
 
-/** Narrowest chat area that holds the conversation and the panel at their own minimum widths. */
-const SIDE_BY_SIDE_MIN_WIDTH = MOTHERSHIP_WIDTH.CHAT_MIN + MOTHERSHIP_WIDTH.MIN
+/** Narrowest chat area whose halves still hold a readable conversation and resource side by side. */
+const SIDE_BY_SIDE_MIN_WIDTH = 760
 
 interface ResourcePanelControllerOptions {
   /**
@@ -242,8 +237,7 @@ export function useChatResourcePanel(
     | 'removeResource'
     | 'setActiveResourceId'
   >,
-  controller: ReturnType<typeof useResourcePanelController>,
-  userId?: string
+  controller: ReturnType<typeof useResourcePanelController>
 ) {
   const {
     desktopScopeId,
@@ -271,8 +265,8 @@ export function useChatResourcePanel(
     panelFitsRef,
     onDesktopTabEvent,
   } = controller
-  const { mothershipRef, handleResizePointerDown, handleResizeStep, handleResizeFocus } =
-    useMothershipResize(desktopScopeId, { userId, collapsed: isResourceCollapsed })
+  /** Whether the open panel takes the whole chat area; every open starts at half. */
+  const [isResourceExpanded, setResourceExpanded] = useState(false)
   effectiveActiveResourceIdRef.current = activeResourceId
   const resourceAttentionChatIdRef = useRef(resolvedChatId)
 
@@ -280,7 +274,13 @@ export function useChatResourcePanel(
     setResourceCollapseOwnedByUser(true)
     resourceSelectionOwnedByUserRef.current = true
     setResourceCollapsed(true)
+    setResourceExpanded(false)
   }, [setResourceCollapsed, setResourceCollapseOwnedByUser])
+
+  const toggleResourceExpanded = useCallback(() => {
+    resourceSelectionOwnedByUserRef.current = true
+    setResourceExpanded((expanded) => !expanded)
+  }, [])
 
   const clearResourceActivity = useCallback((resourceId: string) => {
     setResourceActivityIds((current) => {
@@ -342,22 +342,6 @@ export function useChatResourcePanel(
     [addResource, showResourceFromUser]
   )
 
-  const handleResourceResizePointerDown = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      resourceSelectionOwnedByUserRef.current = true
-      handleResizePointerDown(event)
-    },
-    [handleResizePointerDown]
-  )
-
-  const handleResourceResizeStep = useCallback(
-    (key: PanelResizerKey, event: KeyboardEvent<HTMLDivElement>) => {
-      handleResizeStep(key, event)
-      resourceSelectionOwnedByUserRef.current = true
-    },
-    [handleResizeStep]
-  )
-
   const handleResourceInteraction = useCallback(() => {
     resourceSelectionOwnedByUserRef.current = true
   }, [])
@@ -374,6 +358,7 @@ export function useChatResourcePanel(
       setResourceCollapsed(true)
     }
     if (!resolvedChatId || (previousChatId && previousChatId !== resolvedChatId)) {
+      setResourceExpanded(false)
       setResourceCollapseOwnedByUser(false)
       resourceSelectionOwnedByUserRef.current = false
       setResourceActivityIds(new Set())
@@ -412,6 +397,7 @@ export function useChatResourcePanel(
   useEffect(() => {
     if (resources.length === 0 && !isResourceCollapsedRef.current) {
       setResourceCollapsed(true)
+      setResourceExpanded(false)
     }
   }, [resources, setResourceCollapsed])
 
@@ -432,14 +418,12 @@ export function useChatResourcePanel(
       panelFits &&
       isResourceCollapsed,
     desktopTabResourceOptions,
-    mothershipRef,
+    isResourceExpanded: !isResourceCollapsed && isResourceExpanded,
+    toggleResourceExpanded,
     collapseResource,
     expandResource,
     selectResourceFromUser,
     addResourceFromUser,
-    handleResourceResizePointerDown,
-    handleResourceResizeStep,
-    handleResourceResizeFocus: handleResizeFocus,
     handleResourceInteraction,
     prepareResourceViewForAgentTurn,
   }

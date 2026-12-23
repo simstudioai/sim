@@ -18,14 +18,16 @@ export const RESOURCE_HEADER_CLASSES = {
    * this panel keep their own geometry.
    *
    * The strip draws no bottom rule (`dividers={false}`), so its box is exactly
-   * the controls height the overlaid toggle centres in. The 32px band is the
-   * panel tab's height, centred in the 48px header (Paper's panel header) with the toggle on one row.
+   * the header height the chat's opener centres in. The 32px band is the panel
+   * tab's height, centred in the 48px header (Paper's panel header), with the
+   * panel's expand and close ending the row. Its start follows
+   * `--resource-panel-inline-start` where an expanded panel sets it.
    *
    * The strip sizes tabs from the available width, including the space taken
    * by header actions, and scrolls once every tab reaches its minimum width.
    */
   stripGeometry:
-    '[--tab-strip-height:var(--resource-header-controls-height)] [--tab-strip-band:32px] [--tab-strip-inline-start:var(--resource-header-end-inset)] [--tab-strip-inline-end:var(--resource-header-fixed-reserve)] [--tab-strip-max-tab-width:240px]',
+    '[--tab-strip-height:var(--resource-header-controls-height)] [--tab-strip-band:32px] [--tab-strip-inline-start:var(--resource-panel-inline-start,var(--resource-header-end-inset))] [--tab-strip-inline-end:var(--resource-header-end-inset)] [--tab-strip-max-tab-width:240px]',
   /**
    * Centred, matching the `floating` strip: its tabs and controls sit centred in
    * the header band rather than hanging from the top, so an overlaid control has
@@ -36,6 +38,6 @@ export const RESOURCE_HEADER_CLASSES = {
   content:
     'flex h-[var(--resource-header-controls-height)] shrink-0 items-center gap-1 pl-4 pr-[var(--resource-header-fixed-reserve)] max-lg:pl-[var(--mobile-navigation-reserve,1rem)]',
   endPosition: 'right-[var(--resource-header-end-inset)]',
-  /** Sits at the end reserve, clear of the collapse toggle's hit target on every pointer. */
+  /** Sits at the end reserve, clear of the panel opener's hit target on every pointer. */
   adjacentEndPosition: 'right-[var(--resource-header-fixed-reserve)]',
 } as const

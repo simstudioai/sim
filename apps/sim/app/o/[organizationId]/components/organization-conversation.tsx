@@ -267,7 +267,7 @@ function OrganizationConversationContent({
       />
     ) : undefined
   const assistantSearchLevel = 'fast'
-  const panel = useChatResourcePanel(chat, controller, userId)
+  const panel = useChatResourcePanel(chat, controller)
   const addResource = panel.addResourceFromUser
   /** Restore an explicitly selected results tab before the first turn; closing it clears the URL. */
   useEffect(() => {

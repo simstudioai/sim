@@ -817,7 +817,7 @@ async function exerciseViewport(
         await visit(page, `chat/${chatId}`)
         await expect(
           page.getByRole('button', {
-            name: /^(Expand resource view|Collapse resource view|Back)$/,
+            name: /^(Open resource view(, .*)?|Close resource view|Back)$/,
           })
         ).toBeVisible()
         const backToChat = page.getByRole('button', { name: 'Back', exact: true })
@@ -850,8 +850,8 @@ async function exerciseViewport(
           await composer.press('Enter')
           await expect(composer).toHaveValue('Keep this draft\n')
         }
-        const expand = page.getByRole('button', { name: 'Expand resource view', exact: true })
-        if (await expand.isVisible()) await expand.click()
+        const open = page.getByRole('button', { name: /^Open resource view/ })
+        if (await open.isVisible()) await open.click()
         const resource = page.locator('[data-mothership-panel]')
         await expectContained(page, resource)
         await expect(resource.locator(`[data-row-id="${tableRowId}"][data-col="0"]`)).toBeVisible({
@@ -879,46 +879,14 @@ async function exerciseViewport(
             composerBounds.x + composerBounds.width <= resourceBounds.x,
             'Wide screens must retain side-by-side chat and resources'
           )
-          try {
-            if (viewport.name === 'tablet') {
-              await page.setViewportSize({ width: 768, height: viewport.height })
-            }
-            const divider = page.getByRole('separator', {
-              name: 'Resize resource view',
-              exact: true,
-            })
-            for (const key of ['Home', 'End']) {
-              await divider.press(key)
-              await expect(async () => {
-                const measurement = await divider.evaluate((element) => {
-                  const panel = document.querySelector('[data-mothership-panel]')
-                  if (!panel) throw new Error('Resource panel is unavailable')
-                  return {
-                    width: panel.getBoundingClientRect().width,
-                    min: Number.parseFloat(element.getAttribute('aria-valuemin') ?? ''),
-                    now: Number.parseFloat(element.getAttribute('aria-valuenow') ?? ''),
-                    max: Number.parseFloat(element.getAttribute('aria-valuemax') ?? ''),
-                  }
-                })
-                const { width, min, now, max } = measurement
-                assert(
-                  min <= now && now <= max,
-                  `The panel width must stay within its accessible range: ${JSON.stringify(measurement)}`
-                )
-                assert(
-                  Math.abs(now - width) <= 1,
-                  `The resize value must describe the visible panel: ${JSON.stringify(measurement)}`
-                )
-              }).toPass({ timeout: 20_000 })
-              await expectContained(page, composer)
-              await expectNoOverflow(page)
-            }
-          } finally {
-            if (viewport.name === 'tablet') {
-              await page.setViewportSize({ width: viewport.width, height: viewport.height })
-            }
-          }
-          await page.getByRole('button', { name: 'Collapse resource view', exact: true }).click()
+          const expand = page.getByRole('button', { name: 'Expand resource view', exact: true })
+          await expand.click()
+          await expect(composer).toBeHidden()
+          await expectContained(page, resource)
+          await expectNoOverflow(page)
+          await page.getByRole('button', { name: 'Restore split view', exact: true }).click()
+          await expectContained(page, composer)
+          await page.getByRole('button', { name: 'Close resource view', exact: true }).click()
         }
         await expect(composer).toHaveValue(
           viewport.width < 768 ? 'Keep this draft\n' : 'Keep this draft'

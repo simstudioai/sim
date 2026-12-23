@@ -127,9 +127,9 @@ import {
 import { useContinueSignIn } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/use-continue-sign-in'
 import { ResourceZoomMenuItems } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/resource-zoom-menu-items'
 import { useDebounce } from '@/hooks/use-debounce'
+import { isMobileViewport } from '@/hooks/use-is-mobile'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
-import { MOTHERSHIP_WIDTH } from '@/stores/constants'
 import type { ChatContext } from '@/stores/panel'
 
 /** Ties the omnibox to its listbox for assistive tech. */
@@ -362,20 +362,16 @@ const PANEL_HEARTBEAT_INTERVAL_MS = 1_000
  * re-derive the rect during a live window resize instead of holding one that is
  * a frame stale (which shows as a gap along the panel's left edge).
  *
- * Only the width rule has to cross the bridge: a divider drag pins an inline px
- * width on the panel, otherwise its `w-1/2` class halves the viewport. The shell
- * works the rest out from the rect reported alongside this.
+ * Only the width rule has to cross the bridge: the panel is half the chat area,
+ * or all of it when expanded or on a phone. The shell works the fixed chrome
+ * beside it out from the rect reported alongside this.
  */
 function describeAnchor(panel: HTMLElement | null): BrowserPanelAnchor | null {
   const viewportWidth = window.innerWidth
   const viewportHeight = window.innerHeight
   if (viewportWidth <= 0 || viewportHeight <= 0) return null
-  const pinned = panel?.style.width.endsWith('px') ?? false
-  return {
-    viewportWidth,
-    viewportHeight,
-    widthRatio: pinned ? 0 : MOTHERSHIP_WIDTH.DEFAULT_RATIO,
-  }
+  const full = panel?.dataset.expanded !== undefined || isMobileViewport()
+  return { viewportWidth, viewportHeight, widthRatio: full ? 1 : 0.5 }
 }
 
 interface BrowserSessionProps {
@@ -798,11 +794,11 @@ export function BrowserSession({
   const closeFind = useCallback(() => setFindOpen(false), [])
 
   // Keep the embedded view glued to the host rect without forcing layout on
-  // every animation frame. ResizeObserver covers panel drags/transitions and
+  // every animation frame. ResizeObserver covers panel size changes and
   // reports synchronously — its callbacks run post-layout, so the measure is
   // free and the bounds reach the main process within the same frame as the
   // layout change (deferring to the next rAF made the native view trail a
-  // live panel drag by a full frame). Viewport resize and captured scroll
+  // panel resize by a full frame). Viewport resize and captured scroll
   // fire pre-layout, so those defer to rAF for a clean measure. A one-second
   // heartbeat renews the main-process visibility lease while the window is
   // visible; a hidden window releases it at once and reclaims it when shown.
@@ -824,7 +820,7 @@ export function BrowserSession({
       return
     }
     // Resolved once: the panel is a stable ancestor for this effect's lifetime,
-    // and only its inline width changes.
+    // and only its width changes.
     const panel = host.closest<HTMLElement>('[data-mothership-panel]')
 
     let rafId: number | null = null
@@ -1152,7 +1148,7 @@ export function BrowserSession({
       {/* In a narrow panel the address would shrink to a few characters, so the toolbar tightens,
           drops the address's search icon, and leaves Ask about this page to the menu. */}
       <div className='@container/browser-toolbar relative shrink-0 border-b border-[var(--border)] bg-[var(--bg)]'>
-        <div className='flex min-h-12 items-center gap-2 px-3 @max-sm/browser-toolbar:gap-1 @max-sm/browser-toolbar:px-1.5'>
+        <div className='flex min-h-12 items-center gap-0.5 px-3 @max-sm/browser-toolbar:px-1.5'>
           <Button
             type='button'
             variant='quiet'
@@ -1564,11 +1560,8 @@ export function BrowserSession({
         )}
         <BrowserLoadingBar loading={Boolean(pageState?.loading)} />
       </div>
-      {/* Host area: the real page is overlaid exactly on this rect, clear of the divider handle. */}
-      <div
-        ref={hostRef}
-        className='relative ml-[var(--chat-panel-native-inset,0px)] flex-1 overflow-hidden bg-[var(--bg)]'
-      >
+      {/* Host area: the real page is overlaid exactly on this rect. */}
+      <div ref={hostRef} className='relative flex-1 overflow-hidden bg-[var(--bg)]'>
         {panelSnapshot &&
           (snapshotLayer === 'modal' || !activeTabId || panelSnapshot.tabId === activeTabId) && (
             <BrowserPanelSnapshotImage

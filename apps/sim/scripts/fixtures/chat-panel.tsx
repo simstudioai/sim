@@ -1,113 +1,85 @@
-import { lazy, StrictMode, Suspense, useRef, useState } from 'react'
+import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   activateBrowserScope,
-  migrateBrowserScope,
   openUrlInNewBrowserTab,
   reportBrowserPanelBounds,
 } from '@/lib/browser-agent/transport'
 import {
   ChatPanelContent,
+  ChatPanelControls,
   ChatPanelLayout,
 } from '@/app/workspace/[workspaceId]/home/components/chat-panel-layout'
-import { useMothershipResize } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-resize'
-import { useChatPanelStore } from '@/stores/chat-panel/store'
 
-const LazyContent = lazy(async () => ({ default: ChatPanelContent }))
+const SCOPE = 'chat-panel-fixture'
 
-interface ChatFixtureProps {
-  chatId: string
-  userId: string
-}
-
-function ChatFixture({ chatId, userId }: ChatFixtureProps) {
-  const browserHost = useRef<HTMLDivElement>(null)
+/**
+ * The resource panel's two sizes beside a chat column, with a native browser page laid over the
+ * panel's body the way the browser session lays it, so the desktop spec can check the page follows
+ * every size change.
+ */
+function ChatPanelFixture() {
+  const host = useRef<HTMLDivElement>(null)
   const [collapsed, setCollapsed] = useState(false)
-  const panel = useMothershipResize(chatId, { userId, collapsed })
-  const startBrowser = async () => {
-    await activateBrowserScope(chatId)
-    await openUrlInNewBrowserTab(
-      `${location.origin.replace('127.0.0.1', 'localhost')}/page`,
-      chatId
-    )
-    const rect = browserHost.current?.getBoundingClientRect()
-    if (rect)
+  const [expanded, setExpanded] = useState(false)
+  const [browsing, setBrowsing] = useState(false)
+
+  useEffect(() => {
+    const element = host.current
+    if (!browsing || !element) return
+    const report = () => {
+      const { x, y, width, height } = element.getBoundingClientRect()
       reportBrowserPanelBounds(
-        { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+        width > 0 && height > 0 ? { x, y, width, height } : null,
         null,
-        chatId
+        SCOPE
       )
+    }
+    report()
+    const observer = new ResizeObserver(report)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [browsing])
+
+  const startBrowser = async () => {
+    await activateBrowserScope(SCOPE)
+    await openUrlInNewBrowserTab(`${location.origin.replace('127.0.0.1', 'localhost')}/page`, SCOPE)
+    setBrowsing(true)
   }
+  const close = () => {
+    setCollapsed(true)
+    setExpanded(false)
+  }
+
   return (
-    <ChatPanelLayout
-      collapsed={collapsed}
-      label='resource view'
-      onToggle={() => setCollapsed(!collapsed)}
-      onResize={panel.handleResizePointerDown}
-      onResizeStep={panel.handleResizeStep}
-      onResizeFocus={panel.handleResizeFocus}
-      panel={
-        <Suspense fallback={null}>
-          <LazyContent ref={panel.mothershipRef} collapsed={collapsed}>
-            <div ref={browserHost} className='m-4 flex-1'>
+    <div className='h-[600px]'>
+      <ChatPanelLayout
+        collapsed={collapsed}
+        expanded={expanded}
+        label='resource view'
+        onOpen={() => setCollapsed(false)}
+        panel={
+          <ChatPanelContent collapsed={collapsed} expanded={expanded}>
+            <div className='flex h-12 items-center justify-end px-2'>
+              <ChatPanelControls
+                label='resource view'
+                expanded={expanded}
+                onToggleExpanded={() => setExpanded(!expanded)}
+                onClose={close}
+              />
+            </div>
+            <div ref={host} className='flex-1'>
               Resource
             </div>
-          </LazyContent>
-        </Suspense>
-      }
-    >
-      <div className='min-w-[min(480px,100%)] flex-1'>
-        Chat
-        <button onClick={() => void startBrowser()}>Start browser</button>
-      </div>
-    </ChatPanelLayout>
-  )
-}
-
-interface ChatPanelFixtureProps {
-  [key: string]: never
-}
-
-function ChatPanelFixture(_props: ChatPanelFixtureProps) {
-  const [chatId, setChatId] = useState('workspace-chat-a')
-  const [userId, setUserId] = useState('user-a')
-  const [settings, setSettings] = useState(false)
-  const [narrow, setNarrow] = useState(false)
-  return (
-    <>
-      <nav className='flex h-[40px] gap-4'>
-        {[
-          'workspace-chat-a',
-          'workspace-chat-b',
-          'organization-chat-a',
-          'pending:chat',
-          'pending:native',
-          'assigned-chat',
-        ].map((id) => (
-          <button key={id} onClick={() => setChatId(id)}>
-            {id}
-          </button>
-        ))}
-        <button
-          disabled={chatId === 'assigned-chat'}
-          onClick={async () => {
-            useChatPanelStore.getState().migrate(chatId, 'assigned-chat')
-            await migrateBrowserScope(chatId, 'assigned-chat')
-            setChatId('assigned-chat')
-          }}
-        >
-          Assign chat ID
-        </button>
-        <button onClick={() => setSettings(!settings)}>{settings ? 'Back' : 'Settings'}</button>
-        <button onClick={() => setNarrow(!narrow)}>Resize container</button>
-        <button onClick={() => setUserId(userId === 'user-a' ? 'user-b' : 'user-a')}>
-          Switch account
-        </button>
-      </nav>
-      <div className='h-[600px]' style={{ width: narrow ? 1000 : '100%' }}>
-        {!settings && <ChatFixture chatId={chatId} userId={userId} />}
-      </div>
-    </>
+          </ChatPanelContent>
+        }
+      >
+        <section aria-label='Chat' className='min-w-0 flex-1'>
+          Chat
+          <button onClick={() => void startBrowser()}>Start browser</button>
+        </section>
+      </ChatPanelLayout>
+    </div>
   )
 }
 

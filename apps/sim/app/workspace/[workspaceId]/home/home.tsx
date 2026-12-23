@@ -191,7 +191,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
     getCurrentRequestId,
   } = chat
   useChatErrorToast({ error })
-  const panel = useChatResourcePanel(chat, controller, userId)
+  const panel = useChatResourcePanel(chat, controller)
   const {
     isResourceCollapsed,
     skipResourceTransition,
@@ -440,9 +440,9 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
             className={cn(
               'z-10',
               RESOURCE_HEADER_CLASSES.overlay,
-              // Collapsed, the expand toggle overlays this corner, so the chip
-              // yields the fixed reserve; open, the toggle lives in the panel's
-              // corner and the chip takes the standard end inset itself.
+              // Collapsed, the panel's opener overlays this corner, so the chip
+              // yields the fixed reserve; open, the panel ends its own tab row
+              // and the chip takes the standard end inset itself.
               isResourceCollapsed
                 ? RESOURCE_HEADER_CLASSES.adjacentEndPosition
                 : RESOURCE_HEADER_CLASSES.endPosition,

@@ -236,13 +236,16 @@ interface ResourceTabsProps {
   actions?: ReactNode
   onRequestAddResourceOpen?: (open: () => void) => void
   onAddResourceClose?: () => Promise<void>
+  /** The panel's own commands, which always close the row. */
+  panelControls?: ReactNode
 }
 
 /**
  * The resource panel's tab strip: the shared {@link TabStrip} plus the three
  * things only this surface has — a multi-tab selection that drags into the chat
  * as context, an add control that is a resource picker rather than a plain
- * button, and the active resource's own actions trailing the row. Everything
+ * button, and the active resource's own actions trailing the row before the
+ * panel's expand and close. Everything
  * else — fixed tab widths, clipped-title tooltips, the scroll-edge fades,
  * keyboard navigation, drag reordering — comes from the strip, which is the same
  * component the browser and terminal panels nested inside this one use.
@@ -261,6 +264,7 @@ export function ResourceTabs({
   actions,
   onRequestAddResourceOpen,
   onAddResourceClose,
+  panelControls,
 }: ResourceTabsProps) {
   const PreviewModeIcon = PREVIEW_MODE_ICONS[previewMode ?? 'split']
   const nameLookup = useResourceNameLookup(workspaceId, resources)
@@ -632,15 +636,12 @@ export function ResourceTabs({
             />
           ) : undefined
         }
-        // A bare fragment is always truthy, so the empty case has to be `null` or
-        // the strip renders an empty trailing cluster.
         endActions={
-          actions || previewToggle ? (
-            <>
-              {actions}
-              {previewToggle}
-            </>
-          ) : null
+          <>
+            {actions}
+            {previewToggle}
+            {panelControls}
+          </>
         }
       />
     </>

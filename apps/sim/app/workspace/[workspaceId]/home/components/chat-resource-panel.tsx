@@ -26,7 +26,7 @@ interface ChatResourcePanelProps {
   onSummarize?: (message: string, filters: WorkspaceSearchFilters) => void
 }
 
-/** Shared resizable resource chrome for workspace and organization chat. */
+/** Shared resource panel chrome for workspace and organization chat. */
 export function ChatResourcePanel({
   workspaceId,
   organizationId,
@@ -52,17 +52,15 @@ export function ChatResourcePanel({
   } = chat
   const {
     isResourceCollapsed,
+    isResourceExpanded,
+    toggleResourceExpanded,
     skipResourceTransition,
     resourceActivityIds,
     selectResourceFromUser,
     addResourceFromUser,
     collapseResource,
     expandResource,
-    mothershipRef,
     chatAreaRef,
-    handleResourceResizePointerDown,
-    handleResourceResizeStep,
-    handleResourceResizeFocus,
     handleResourceInteraction,
   } = panel
   const summarize = useCallback(
@@ -77,24 +75,20 @@ export function ChatResourcePanel({
       ref={chatAreaRef}
       header={header}
       collapsed={isResourceCollapsed}
+      expanded={isResourceExpanded}
       empty={resources.length === 0}
       label='resource view'
       activityCount={resourceActivityIds.size}
-      onToggle={isResourceCollapsed ? expandResource : collapseResource}
-      onResize={handleResourceResizePointerDown}
-      onResizeStep={handleResourceResizeStep}
-      onResizeFocus={handleResourceResizeFocus}
+      onOpen={expandResource}
       panel={
         <MothershipResourcesProvider
           selectResource={selectResourceFromUser}
           addResource={addResourceFromUser}
           removeResource={removeResource}
           reorderResources={reorderResources}
-          collapseResource={collapseResource}
         >
           <Suspense fallback={null}>
             <MothershipView
-              ref={mothershipRef}
               workspaceId={workspaceId}
               organizationId={organizationId}
               allowBuildControls={allowBuildControls}
@@ -105,6 +99,9 @@ export function ChatResourcePanel({
               activeResourceId={activeResourceId}
               activityResourceIds={resourceActivityIds}
               isCollapsed={isResourceCollapsed}
+              isExpanded={isResourceExpanded}
+              onToggleExpanded={toggleResourceExpanded}
+              onClose={collapseResource}
               previewSession={previewSession}
               isAgentResponding={isSending}
               onSummarize={summarize}

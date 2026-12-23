@@ -3539,7 +3539,6 @@
   "apps/sim/serializer/saved-credentials.test.ts": 2.17,
   "apps/sim/serializer/viewer-scoped-defaults.test.ts": 0.41,
   "apps/sim/stores/browser-session/store.test.ts": 0.04,
-  "apps/sim/stores/chat-panel/store.test.ts": 0.31,
   "apps/sim/stores/chat/store.test.ts": 0.33,
   "apps/sim/stores/connector-setup/store.test.ts": 0.38,
   "apps/sim/stores/copilot-terminal/store.test.ts": 0.04,
