@@ -7244,8 +7244,8 @@ export const oauthTokenFamily = pgTable(
     consentIdIdx: index('oauth_token_family_consent_id_idx').on(table.consentId),
     expiresAtIdx: index('oauth_token_family_expires_at_idx').on(table.expiresAt),
     generationCheck: check(
-      'oauth_token_family_generation_check',
-      sql`${table.currentGeneration} BETWEEN 0 AND 1000`
+      'oauth_token_family_generation_max_check',
+      sql`${table.currentGeneration} BETWEEN 0 AND 10000`
     ),
   })
 )
@@ -7286,8 +7286,8 @@ export const oauthRefreshToken = pgTable(
       table.generation
     ),
     generationCheck: check(
-      'oauth_refresh_token_generation_check',
-      sql`${table.generation} BETWEEN 0 AND 1000`
+      'oauth_refresh_token_generation_max_check',
+      sql`${table.generation} BETWEEN 0 AND 10000`
     ),
     searchResourceCheck: check(
       'oauth_refresh_token_search_resource_check',

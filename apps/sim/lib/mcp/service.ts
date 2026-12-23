@@ -32,7 +32,7 @@ import {
   McpOauthRedirectRequired,
   SimMcpOauthProvider,
 } from '@/lib/mcp/oauth'
-import type { McpOauthCredentials } from '@/lib/mcp/oauth/coordinated-fetch'
+import type { McpOauthCredentials, McpOauthSession } from '@/lib/mcp/oauth/coordinated-fetch'
 import { findMissingMcpConfigEnvVars, resolveMcpConfigEnvVars } from '@/lib/mcp/resolve-config'
 import { createMcpCacheAdapter, type McpCacheStorageAdapter } from '@/lib/mcp/storage'
 import {
@@ -495,7 +495,7 @@ class McpService {
 
   private async createManagedOauthClient(
     config: McpServerConfig,
-    auth: OAuthClientProvider | McpOauthCredentials,
+    auth: OAuthClientProvider | McpOauthCredentials | McpOauthSession,
     signal?: AbortSignal
   ): Promise<McpClient> {
     if (config.authType !== 'oauth' || !config.url) {
@@ -518,20 +518,25 @@ class McpService {
         maxToolExecutionsPerHour: 1000,
         allowedOrigins: [new URL(config.url).origin],
       },
-      ...('loadProvider' in auth
-        ? { oauthCredentials: { ...auth, initialProvider: await auth.loadProvider() } }
-        : { authProvider: auth }),
+      ...('initialProvider' in auth
+        ? { oauthCredentials: auth }
+        : 'loadProvider' in auth
+          ? { oauthCredentials: { ...auth, initialProvider: await auth.loadProvider() } }
+          : { authProvider: auth }),
       resolvedIP: resolvedIP ?? undefined,
     })
     await client.connect({ signal })
     return client
   }
 
-  /** An operation owns this unpooled client and must disconnect it in its finalizer. */
+  /**
+   * An operation owns this unpooled client and must disconnect it in its finalizer. It connects
+   * with the caller's already-loaded grant; `loadProvider` reloads it only after a challenge.
+   */
   async openManagedMcpSession(
     serverId: string,
     scope: ResourceScope,
-    auth: McpOauthCredentials,
+    auth: McpOauthSession,
     signal: AbortSignal
   ): Promise<Pick<McpClient, 'listTools' | 'callTool' | 'disconnect'>> {
     const config = await this.getServerConfig(serverId, scope)

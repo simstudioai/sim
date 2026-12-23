@@ -127,6 +127,7 @@ import {
   MAX_LOGIN_NAME_LENGTH,
   MAX_SECRET_VALUE_LENGTH,
 } from '@/shared/browser-credentials'
+import { isPageKey } from '@/shared/page-keys'
 import { type DesktopFeatures, desktopFeatures } from '@/shared/platform-features'
 
 const logger = createLogger('DesktopIpc')
@@ -370,6 +371,11 @@ export interface IpcDeps {
   allowHttpLocalhost: () => boolean
   /** False while local account-data persistence is unavailable or teardown must be retried. */
   accountDataAvailable: () => boolean
+  /**
+   * Whether the built-in browser's profile may be used; a promise while the
+   * account signed in is checked against its owner. See `BrowserProfileGate`.
+   */
+  browserProfileReady: () => true | Promise<boolean>
   /** Whether a frame URL is one of the bundled pages allowed to control the shell. */
   isLocalPageUrl: (url: string) => boolean
   retryLoad: (sender: WebContents) => void
@@ -470,6 +476,11 @@ interface ChannelSpecBase {
   /** Requires a recent trusted input event for every call, or only selected argument shapes. */
   needsUserActivation?: boolean | ((args: readonly unknown[]) => boolean)
   /**
+   * Whether a call opens, loads, reads or fills from the built-in browser's profile, so it waits
+   * for the profile's owner to be settled; every `browser-` channel does unless it says otherwise.
+   */
+  usesBrowserProfile?: false | ((args: readonly unknown[]) => boolean)
+  /**
    * Why this channel's `gate` or `requires` deviates from the rest of its
    * name family. Required by `check:desktop-ipc` for any channel that does,
    * so a new channel cannot quietly opt out of its family's surface toggle.
@@ -501,12 +512,14 @@ function isLocalPageSender(
 }
 
 /**
- * Compared by parsed origin, not `startsWith`. This is the renderer-to-main
- * boundary, and prefix matching admits lookalike hosts — see the warning on
- * {@link isAppOrigin}.
+ * A Sim window on the app origin. Compared by parsed origin, not `startsWith`:
+ * this is the renderer-to-main boundary, and prefix matching admits lookalike
+ * hosts — see the warning on {@link isAppOrigin}. A browser tab showing a Sim
+ * page shares the origin but not the trust: it runs only the browser preload,
+ * so its renderer has no business on these channels.
  */
 function isAppOriginSender(event: IpcMainEvent | IpcMainInvokeEvent, appOrigin: string): boolean {
-  return isAppOrigin(event.senderFrame?.url ?? '', appOrigin)
+  return isAppOrigin(event.senderFrame?.url ?? '', appOrigin) && !isAgentWebContents(event.sender)
 }
 
 function localFilesystemRequestNeedsUserActivation(request: unknown): boolean {
@@ -1285,6 +1298,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:cancel-tool': {
       kind: 'invoke',
+      usesBrowserProfile: false,
       gate: 'app-origin',
       requires: 'browser',
       passSender: true,
@@ -1304,6 +1318,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:cancel-active-tool': {
       kind: 'invoke',
+      usesBrowserProfile: false,
       gate: 'app-origin',
       requires: 'browser',
       passSender: true,
@@ -1358,7 +1373,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
           return { scopeId: '', tabs: [], activeTabId: null }
         }
         return withBrowserScope(scope, () => {
-          const tab = addTab()
+          const tab = addTab(destination)
           if (tab.view.webContents.isDestroyed()) {
             return peekTabsState()
           }
@@ -1601,6 +1616,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:set-panel-bounds': {
       kind: 'send',
+      // Hiding shows nothing; showing restores the panel's saved tabs.
+      usesBrowserProfile: ([bounds]) => bounds !== null,
       gate: 'app-origin',
       requires: 'browser',
       passSender: true,
@@ -1648,6 +1665,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:set-panel-focused': {
       kind: 'send',
+      usesBrowserProfile: false,
       gate: 'app-origin',
       requires: 'browser',
       passSender: true,
@@ -1660,6 +1678,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:add-page-to-chat-subscribed': {
       kind: 'send',
+      usesBrowserProfile: false,
       gate: 'app-origin',
       deviationReason:
         'the renderer announces itself once, possibly before the browser is turned on; recording it does nothing until a browser page asks',
@@ -1668,6 +1687,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:set-theme': {
       kind: 'send',
+      usesBrowserProfile: false,
       gate: 'app-origin',
       requires: 'browser',
       handler: (theme) => {
@@ -1698,6 +1718,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:stop-find': {
       kind: 'send',
+      usesBrowserProfile: false,
       gate: 'app-origin',
       requires: 'browser',
       passSender: true,
@@ -1818,7 +1839,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         )
         if (!tabOpen) {
           withBrowserScope(scopeId, () => {
-            const tab = addTab()
+            const tab = addTab(handoff.url)
             void tab.view.webContents.loadURL(handoff.url).catch(() => {})
             focusPageForUser(tab.view.webContents)
           })
@@ -1969,7 +1990,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         fillCoordinator()?.notePasswordTyped(sender as WebContents, { origin, fieldId, password })
       },
     },
-    // The browser preload's word on whether the page kept the user's find or ask-about-page key.
+    // The browser preload's word on whether the page kept the user's page key (see isPageKey).
     // Main acts on it only while that keypress is pending, so a page can at most decline it.
     'browser-agent:page-key': {
       kind: 'send',
@@ -1979,7 +2000,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       requires: 'browser',
       passSender: true,
       handler: (sender, key, handled) => {
-        if ((key === 'f' || key === 'e') && typeof handled === 'boolean') {
+        if (isPageKey(key) && typeof handled === 'boolean') {
           notePageKeyFromPage(sender as WebContents, key, handled)
         }
       },
@@ -2610,20 +2631,37 @@ export function registerIpcHandlers(deps: IpcDeps): void {
 
   const features = desktopFeatures(deps.platform ?? process.platform, deps.osVersion)
 
+  const usesBrowserProfile = (channel: string, spec: ChannelSpec, args: readonly unknown[]) =>
+    spec.usesBrowserProfile === undefined
+      ? channel.startsWith('browser-')
+      : spec.usesBrowserProfile !== false && spec.usesBrowserProfile(args)
+  const browserProfileReady = (channel: string, spec: ChannelSpec, args: readonly unknown[]) =>
+    usesBrowserProfile(channel, spec, args) ? deps.browserProfileReady() : true
+  /**
+   * How many calls each sender got past the gate on a channel that only sometimes waits, so one
+   * held there (a show) cannot land after its own later one that went straight through (a hide).
+   * Per sender: the panel itself decides between windows, and refuses a hide from one that does not
+   * hold it. One count per sender, not per channel, while panel bounds are the only such channel.
+   */
+  const passedGate = new WeakMap<WebContents, number>()
+
   for (const [channel, spec] of Object.entries(channels)) {
     if (spec.platformFeature && !features[spec.platformFeature]) continue
     if (spec.kind === 'invoke') {
       ipcMain.handle(channel, async (event, ...args) => {
+        // The click belongs to the moment the call arrived, not to after the profile check.
+        if (
+          requiresUserActivation(spec.needsUserActivation, args) &&
+          !senderHasUserGesture(event)
+        ) {
+          return spec.denied
+        }
+        const ready = browserProfileReady(channel, spec, args)
+        if (ready !== true && !(await ready)) return spec.denied
         if (
           !senderAllowed(event, spec.gate) ||
           !featureAllowed(spec.requires) ||
           !accountDataAllowed(spec)
-        ) {
-          return spec.denied
-        }
-        if (
-          requiresUserActivation(spec.needsUserActivation, args) &&
-          !senderHasUserGesture(event)
         ) {
           return spec.denied
         }
@@ -2851,20 +2889,38 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       })
     } else {
       ipcMain.on(channel, (event, ...args) => {
-        if (
-          !senderAllowed(event, spec.gate) ||
-          !featureAllowed(spec.requires) ||
-          !accountDataAllowed(spec)
-        ) {
-          return
-        }
+        // The click belongs to the moment the message arrived; the rest can change while it waits.
         if (
           requiresUserActivation(spec.needsUserActivation, args) &&
           !senderHasUserGesture(event)
         ) {
           return
         }
-        spec.handler(...(spec.passSender ? [event.sender, ...args] : args))
+        const handle = () => {
+          if (
+            !senderAllowed(event, spec.gate) ||
+            !featureAllowed(spec.requires) ||
+            !accountDataAllowed(spec)
+          ) {
+            return
+          }
+          spec.handler(...(spec.passSender ? [event.sender, ...args] : args))
+        }
+        const passedAtArrival = passedGate.get(event.sender) ?? 0
+        const sometimesWaits = typeof spec.usesBrowserProfile === 'function'
+        const ready = browserProfileReady(channel, spec, args)
+        if (ready === true) {
+          if (sometimesWaits) passedGate.set(event.sender, passedAtArrival + 1)
+          handle()
+          return
+        }
+        // Held in arrival order until the profile's owner is settled, then checked as if it had
+        // just arrived, and dropped if the profile stays shut or a later call went past it.
+        void ready.then((open) => {
+          if (!open || event.sender.isDestroyed()) return
+          if (sometimesWaits && (passedGate.get(event.sender) ?? 0) !== passedAtArrival) return
+          handle()
+        })
       })
     }
   }

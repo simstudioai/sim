@@ -17,7 +17,7 @@ import type {
   BrowserPanelBounds,
   BrowserSitePermissionRequest,
 } from '@sim/browser-protocol'
-import { googleSearchUrl, isBrowserTheme } from '@sim/browser-protocol'
+import { isBrowserTheme } from '@sim/browser-protocol'
 import type { BrowserAddToChatPayload, DesktopAppearanceTheme } from '@sim/desktop-bridge'
 import {
   Button,
@@ -121,6 +121,7 @@ import {
   moveActiveIndex,
   type OmniboxSuggestion,
   omniboxSuggestionKey,
+  resolveUrlBarInput,
   type UrlSuggestion,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/url-suggestions'
 import { useContinueSignIn } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/use-continue-sign-in'
@@ -204,21 +205,6 @@ export function browserSelectionContext({
  * body rect for the overlay to track) and browser chrome (URL bar,
  * back/forward, reload) driven by page-state pushes.
  */
-/**
- * Omnibox-style resolution for the URL bar: explicit schemes pass through,
- * host-looking input becomes a URL (http:// for localhost/IPs since local dev
- * servers rarely speak TLS, https:// otherwise), and everything else runs as
- * a Google search — like any browser's address bar.
- */
-function resolveUrlBarInput(raw: string): string {
-  const input = raw.trim()
-  if (/^https?:\/\//i.test(input)) return input
-  if (isSearchQueryInput(input)) return googleSearchUrl(input)
-  const isLocal =
-    /^(localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|0\.0\.0\.0|\[::1?\])(:\d+)?([/?#]|$)/i.test(input)
-  return `${isLocal ? 'http' : 'https'}://${input}`
-}
-
 /** Selects after keyboard or programmatic focus has settled. */
 function selectFocusedOmniboxOnNextFrame(input: HTMLInputElement): number {
   return requestAnimationFrame(() => {
@@ -547,6 +533,7 @@ export function BrowserSession({
   )
   /** Whether the find bar is docked above the page. */
   const [findOpen, setFindOpen] = useState(false)
+  const [lastFindQuery, setLastFindQuery] = useState('')
   const {
     activeOverlay,
     snapshot: panelSnapshot,
@@ -782,14 +769,14 @@ export function BrowserSession({
   /**
    * Opens the find bar, or re-selects it when it is already open — pressing
    * Mod+F twice in Chrome selects the existing query so the next keystroke
-   * replaces it.
+   * replaces it. A bar that opens selects its query itself, before paint.
    */
   const openFind = useCallback(() => {
     setFindOpen(true)
-    requestAnimationFrame(() => {
-      findInputRef.current?.focus()
-      findInputRef.current?.select()
-    })
+    const input = findInputRef.current
+    if (!input) return
+    input.focus()
+    input.select()
   }, [])
 
   /** Every toolbar menu action closes the overlay first, then runs. */
@@ -1586,7 +1573,13 @@ export function BrowserSession({
         {/* Docked under the toolbar, like the notices, so the address keeps its width. */}
         {findOpen && (
           <div className='flex justify-end border-t border-[var(--border)] px-2.5 py-1.5'>
-            <BrowserFindBar inputRef={findInputRef} onClose={closeFind} scopeId={scopeId} />
+            <BrowserFindBar
+              inputRef={findInputRef}
+              initialQuery={lastFindQuery}
+              onQueryKept={setLastFindQuery}
+              onClose={closeFind}
+              scopeId={scopeId}
+            />
           </div>
         )}
         {themeNoticeVersion > 0 && (

@@ -1,5 +1,5 @@
 import { createDeferred, flushMacrotask } from '@sim/testing'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { readLucidMcp, searchLucidMcp } from '@/lib/knowledge/live/lucid-mcp'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
@@ -137,6 +137,47 @@ describe('searchLucidMcp', () => {
       SEARCH_IDS[3],
     ])
     expect(page.partial).toBe(true)
+  })
+
+  describe('coverage', () => {
+    const ELEVEN_IDS = Array.from(
+      { length: 11 },
+      (_, n) => `0b6a3f0e-5a52-4c55-9d8c-6d2f2a1b9c${String(n + 30)}`
+    )
+    const search = (ids: string[], filters?: { startDate?: string; endDate?: string }) =>
+      searchLucidMcp(
+        searchClient(ids, () => undefined),
+        { query: 'roadmap', limit: 10, scopes: [], filters }
+      )
+
+    it('reports more candidates than were read as more results, not a coverage gap', async () => {
+      const page = await search(ELEVEN_IDS)
+      expect(page.documents).toHaveLength(10)
+      expect(page.hasMore).toBe(true)
+      expect(page.partial).toBe(false)
+    })
+
+    it('treats a start date as complete, since Lucid applies it to the search itself', async () => {
+      const client = searchClient(ELEVEN_IDS, () => undefined)
+      const call = vi.spyOn(client, 'call')
+      const page = await searchLucidMcp(client, {
+        query: 'roadmap',
+        limit: 10,
+        scopes: [],
+        filters: { startDate: '2026-09-01T00:00:00Z' },
+      })
+      expect(call).toHaveBeenCalledWith(
+        'search',
+        expect.objectContaining({ last_modified_after: expect.any(String) })
+      )
+      expect(page.hasMore).toBe(true)
+      expect(page.partial).toBe(false)
+    })
+
+    it('reports an end date checked only on a capped candidate list as a coverage gap', async () => {
+      const page = await search(ELEVEN_IDS, { endDate: '2026-12-01T00:00:00Z' })
+      expect(page.partial).toBe(true)
+    })
   })
 
   it('reports a provider rate limit instead of a partial page', async () => {

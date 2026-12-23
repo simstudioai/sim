@@ -163,6 +163,8 @@ export interface NativeRequestOptions {
   service?: NativeService
   /** Cancels this request alongside the client's own signal. */
   signal?: AbortSignal
+  /** Milliseconds to wait for the response headers and each body chunk; defaults to ten seconds. */
+  timeoutMs?: number
 }
 
 export interface NativeClient {

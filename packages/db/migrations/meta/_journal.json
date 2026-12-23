@@ -3802,6 +3802,13 @@
       "when": 1797961898419,
       "tag": "0543_audit_log_organization_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 544,
+      "version": "7",
+      "when": 1798010017617,
+      "tag": "0544_oauth_rotation_cap",
+      "breakpoints": true
     }
   ]
 }

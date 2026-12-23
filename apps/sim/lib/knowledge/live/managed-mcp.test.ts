@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { createManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import { managedMcpPayload } from '@/lib/knowledge/live/managed-mcp-payload'
+import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 
 vi.mock('@/lib/mcp/service', () => mcpServiceMock)
 const runtime = (grantedAt = 0) => ({
@@ -218,5 +219,36 @@ describe('managed search MCP tool list', () => {
       status: 'reconnect',
     })
     expect(callTool).toHaveBeenCalledOnce()
+  })
+})
+
+/** SIM-2005 failure modes: a connect loads the grant twice; a challenge reuses a stale grant. */
+describe('managed search MCP connect', () => {
+  afterEach(() => mcpServiceMockFns.mockOpenManagedMcpSession.mockReset())
+
+  it('connects with the grant it loaded and reloads it only for a challenge', async () => {
+    mockLoadRuntime.mockReset()
+    mockLoadRuntime.mockImplementation(async () => runtime())
+    vi.mocked(createManagedMcpAuthProvider).mockImplementation(
+      async (grant) => ({ grant }) as never
+    )
+    mcpServiceMockFns.mockOpenManagedMcpSession.mockResolvedValue({
+      listTools: vi.fn(async () => []),
+      callTool: vi.fn(),
+      disconnect: vi.fn(async () => {}),
+    })
+    await createManagedSearchMcpClient(
+      { organizationId: 'organization' },
+      'user',
+      'credential',
+      'lucid',
+      new AbortController().signal
+    )
+    expect(mockLoadRuntime).toHaveBeenCalledOnce()
+    const auth = mcpServiceMockFns.mockOpenManagedMcpSession.mock.calls[0]?.[2]
+    expect(auth.initialProvider).toEqual({ grant: await mockLoadRuntime.mock.results[0]?.value })
+    mockLoadRuntime.mockImplementation(async () => runtime(1))
+    await expect(auth.loadProvider()).rejects.toMatchObject({ status: 'reconnect' })
+    expect(mockLoadRuntime).toHaveBeenCalledTimes(2)
   })
 })

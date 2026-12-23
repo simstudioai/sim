@@ -1,6 +1,7 @@
 {
   "title": "Vertex AI",
   "pages": [
+    "gemini-helium",
     "gemini-4-neon",
     "gemini-4-hydrogen",
     "gemini-4-carbon",
@@ -23,6 +24,7 @@
     "gemini-decision-2"
   ],
   "labels": {
+    "gemini-helium": "Gemini Helium",
     "gemini-4-neon": "Gemini 4 Neon",
     "gemini-4-hydrogen": "Gemini 4 Hydrogen",
     "gemini-4-carbon": "Gemini 4 Carbon",

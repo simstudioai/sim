@@ -80,6 +80,12 @@ export class NativeRefusal extends NativeSearchError {
 
 /** Provider requests one native search may make, including discovery and verification. */
 export const NATIVE_SEARCH_REQUEST_BUDGET = 30
+/**
+ * Response timeout for a request whose body the provider renders before it responds, such as a
+ * Google Docs export or a Confluence page view: a large document can take longer than ten seconds
+ * to start, and the read's own deadline already bounds the wait.
+ */
+export const NATIVE_DOCUMENT_BODY_TIMEOUT_MS = 15_000
 /** Decoded bytes allowed in any native provider response, including file downloads. */
 export const NATIVE_RESPONSE_MAX_BYTES = 4 * 1024 * 1024
 
@@ -170,7 +176,7 @@ export function createNativeClient(input: {
           method: options?.body ? 'POST' : 'GET',
           ...(options?.body ? { body: JSON.stringify(options.body) } : {}),
           signal,
-          timeout: 10_000,
+          timeout: options?.timeoutMs ?? 10_000,
           maxResponseBytes: NATIVE_RESPONSE_MAX_BYTES,
           maxRedirects: service?.maxRedirects ?? 0,
           ...(service?.maxRedirects
@@ -270,10 +276,8 @@ export function createNativeClient(input: {
     },
     async bytes(path, query, options) {
       try {
-        return await request(
-          path,
-          { query, service: options?.service, signal: options?.signal },
-          async (response) => Buffer.from(await response.arrayBuffer())
+        return await request(path, { ...options, query }, async (response) =>
+          Buffer.from(await response.arrayBuffer())
         )
       } catch (error) {
         input.signal.throwIfAborted()
@@ -281,11 +285,7 @@ export function createNativeClient(input: {
       }
     },
     async text(path, query, options) {
-      return request(
-        path,
-        { query, service: options?.service, signal: options?.signal },
-        (response) => response.text()
-      )
+      return request(path, { ...options, query }, (response) => response.text())
     },
   })
 }

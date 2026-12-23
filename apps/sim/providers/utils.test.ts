@@ -1942,6 +1942,7 @@ describe('isGemini3OrLaterModel', () => {
     'vertex/google/gemini-3.8-flash',
     'vertex/publishers/google/models/gemini-3.8-flash',
     'vertex/projects/test-project/locations/global/publishers/google/models/gemini-3.8-flash',
+    'vertex/gemini-helium',
   ])('recognizes the Gemini family in %s', (model) => {
     expect(isGemini3OrLaterModel(model)).toBe(true)
   })

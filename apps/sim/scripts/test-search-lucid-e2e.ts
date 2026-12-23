@@ -423,15 +423,19 @@ try {
       )
     })
   }
-  await check('Capped title search discloses coverage without inventing a cursor', async () => {
-    mode = 'search-cap'
-    const page = await search()
-    assert.equal(page.documents.length, 10)
-    assert.equal(page.partial, true)
-    assert.equal(page.hasMore, true)
-    assert.equal(page.nextCursor, undefined)
-    assert(calls <= 12)
-  })
+  await check(
+    'Capped title search reports more results, not a coverage gap, without inventing a cursor',
+    async () => {
+      mode = 'search-cap'
+      const page = await search()
+      assert.equal(page.documents.length, 10)
+      assert.equal(page.partial, false)
+      assert.equal(page.hasMore, true)
+      assert.match(page.message ?? '', /narrow the title query/)
+      assert.equal(page.nextCursor, undefined)
+      assert(calls <= 12)
+    }
+  )
   await check('Unsupported cursor and oversized terms fail before a provider request', async () => {
     await assert.rejects(() => search(''), /requires search terms/)
     await assert.rejects(() => search('x'.repeat(401)), /400/)

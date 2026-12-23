@@ -28,5 +28,8 @@ describe('buildBedrockUsageCost', () => {
     ]) {
       expect(costFor(profile)).toEqual(base)
     }
+    expect(costFor('bedrock/in.anthropic.claude-sonnet-5-6')).toEqual(
+      costFor('bedrock/anthropic.claude-sonnet-5-6')
+    )
   })
 })

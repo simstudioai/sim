@@ -21,6 +21,7 @@ const TINKER_BASE_URL = 'https://tinker.thinkingmachines.dev/services/tinker-pro
 const TINKER_MODELS: Record<string, string> = {
   'thinkingmachines/inkling': 'thinkingmachines/Inkling',
   'thinkingmachines/inkling-small': 'thinkingmachines/Inkling-Small',
+  'thinkingmachines/inkling-2-mini': 'thinkingmachines/Inkling-2-Mini',
   'thinkingmachines/inkling-2-small': 'thinkingmachines/Inkling-2-Small',
 }
 

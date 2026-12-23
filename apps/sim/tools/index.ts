@@ -26,6 +26,7 @@ import {
 } from '@/lib/core/errors/database-query-error'
 import {
   classifyFailure,
+  failureLogLevel,
   inheritFailureMarks,
   logFailureOnce,
   markFailureKind,
@@ -2245,7 +2246,7 @@ async function executeToolImplementation(
     let refreshCredential: ((signal: AbortSignal) => Promise<void>) | undefined
     // Set only by the credential resolution below, never from tool params.
     let authorizedServiceAccountCredential: AuthorizedServiceAccountCredential | undefined
-    let connectionMissesScopes = false
+    let connectionMissingScopes: string[] = []
     if (contextParams.credential) {
       logger.info('Resolving tool access token', { requestId, toolId: normalizedToolId })
       try {
@@ -2332,7 +2333,7 @@ async function executeToolImplementation(
             data.credentialType === 'service_account' && credentialTool.oauth
               ? { credentialId, service: credentialTool.oauth.provider }
               : undefined
-          connectionMissesScopes = Boolean(data.missingScopes?.length)
+          connectionMissingScopes = data.missingScopes ?? []
           for (const paramId of credentialTool.oauth?.authoritativeParams ?? []) {
             contextParams[paramId] = undefined
           }
@@ -2411,7 +2412,7 @@ async function executeToolImplementation(
       } catch (error: any) {
         // A revoked credential is the user's to reconnect; the resolver already logged it.
         if (!(error instanceof CredentialRevokedError)) {
-          logger.error(`Error fetching access token for ${toolId}:`, {
+          logger[failureLogLevel(error)](`Error fetching access token for ${toolId}:`, {
             requestId,
             error: toError(error).message,
           })
@@ -2649,7 +2650,8 @@ async function executeToolImplementation(
             requestId
           )
         }
-        if (connectionMissesScopes) await explainMissingScopes(error, tool)
+        if (connectionMissingScopes.length > 0)
+          await explainMissingScopes(error, tool, connectionMissingScopes)
         throw error
       })
 
@@ -2756,7 +2758,8 @@ async function executeToolImplementation(
               requestId
             )
           }
-          if (connectionMissesScopes) await explainMissingScopes(error, tool)
+          if (connectionMissingScopes.length > 0)
+            await explainMissingScopes(error, tool, connectionMissingScopes)
           throw error
         })
 
@@ -3484,17 +3487,23 @@ async function explainExpiredServiceAccountToken(
 }
 
 /**
- * Makes a 401 or 403 for a connection that lacks a scope the tool needs ask for a reconnect. The
- * error is edited in place, so it keeps the provider's status and body and its log attribution.
- * Any other failure is left unchanged.
+ * Makes a 401 or 403 for a connection that lacks scopes the tool needs name them and ask for a
+ * reconnect. The error is edited in place, so it keeps the provider's status and body and its log
+ * attribution. Any other failure is left unchanged.
  */
-async function explainMissingScopes(error: unknown, tool: ToolDefinition): Promise<void> {
+async function explainMissingScopes(
+  error: unknown,
+  tool: ToolDefinition,
+  missingScopes: string[]
+): Promise<void> {
   if (!(error instanceof Error) || !('status' in error) || !tool.oauth) return
   if (error.status !== 401 && error.status !== 403) return
   const { getServiceConfigByProviderId } = await import('@/lib/oauth/utils')
   const { provider } = tool.oauth
   const name = getServiceConfigByProviderId(provider)?.name ?? provider
-  error.message = `This ${name} account was connected without a permission this action needs. Reconnect ${name} to grant it, or ask your admin if your organization blocks it. ${name} answered: ${error.message}`
+  const one = missingScopes.length === 1
+  const them = one ? 'it' : 'them'
+  error.message = `This ${name} account was connected without ${one ? 'a permission' : 'permissions'} this action needs: ${missingScopes.join(', ')}. Reconnect ${name} to grant ${them}, or ask your admin if your organization blocks ${them}. ${name} answered: ${error.message}`
 }
 
 /**

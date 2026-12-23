@@ -44,6 +44,7 @@ vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/credentials/queries', () => ({
   getWorkspaceCredential: hoisted.getWorkspaceCredential,
   getCredentialById: hoisted.getCredentialById,
+  withConnectionState: async (row: object) => row,
 }))
 vi.mock('@/lib/credentials/access', () => credentialsAccessMock)
 vi.mock('@/lib/credentials/orchestration', () => ({

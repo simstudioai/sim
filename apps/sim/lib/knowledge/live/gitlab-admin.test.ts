@@ -33,6 +33,8 @@ const mocks = vi.hoisted(() => ({
   grants: vi.fn(),
   metadata: vi.fn(),
   granting: vi.fn(),
+  imported: vi.fn(),
+  granted: vi.fn(),
 }))
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 vi.mock('@/lib/knowledge/access/scope', () => knowledgeAccessScopeMock)
@@ -42,6 +44,8 @@ vi.mock('@/connectors/gitlab/permission-config/repository', async (importOrigina
 }))
 vi.mock('@/lib/knowledge/connectors/permission-store', () => ({
   connectorsGrantingSubject: mocks.granting,
+  countConnectorMetadataItems: mocks.imported,
+  countGrantedCollections: mocks.granted,
   hasConnectorPermissionGrant: mocks.grant,
   readConnectorPermissionGrants: mocks.grants,
   readConnectorPermissionMetadata: mocks.metadata,
@@ -513,8 +517,125 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     expect(mocks.search).toHaveBeenCalled()
     expect(mocks.search.mock.calls.map(([, , scope]) => groupScope(scope))).not.toContain(7)
   })
-  const groupSearch = async () =>
-    (await session(groupConfig)).search({ query: 'atlas', limit: 10, scopes: [] })
+  describe('code searches of groups under one top-level group', () => {
+    /** Each source's imported group; every test uses its own host and sources, so no refusal carries over. */
+    const imported = new Map<string, { id: number; path: string; host: string }>()
+    /** Whether each group code search sent `exclude_forks`, by group ID; every host here refuses it. */
+    const sent = new Map<number, boolean[]>()
+    beforeEach(async () => {
+      imported.clear()
+      sent.clear()
+      const { searchGitLab } = await vi.importActual<typeof import('@/lib/knowledge/live/gitlab')>(
+        '@/lib/knowledge/live/gitlab'
+      )
+      mocks.search.mockImplementation(searchGitLab)
+      mocks.metadata.mockImplementation(async ([id]: string[]) => {
+        const group = imported.get(id)
+        if (!group) return []
+        return [
+          {
+            revision: 3,
+            metadata: {
+              mode: 'csv',
+              userMapping: summary,
+              projectPermissions: summary,
+              host: group.host,
+              group: { id: group.id, path: group.path, includeSubgroups: false },
+              projects: [{ id: 42, path: `${group.path}/repo` }],
+            },
+          },
+        ]
+      })
+      client.json.mockImplementation(
+        async (path: string, options?: { query?: Record<string, string> }) => {
+          const searched = /^\/api\/v4\/groups\/(\d+)\/search$/.exec(path)
+          if (searched) {
+            const groupId = Number(searched[1])
+            const forks = options?.query?.exclude_forks !== undefined
+            sent.set(groupId, [...(sent.get(groupId) ?? []), forks])
+            if (forks) throw new NativeSearchError('unavailable', 'Rejected (400).', undefined, 400)
+            return []
+          }
+          const group = [...imported.values()].find(({ id }) => path === `/api/v4/groups/${id}`)
+          if (group) return { id: group.id, full_path: group.path }
+          return path === '/api/v4/user' ? tokenUser : project
+        }
+      )
+    })
+    /** Searches one group source's code and returns whether each of its group's searches sent the fork option. */
+    const searchCode = async (
+      sourceId: string,
+      group: { id: number; path: string },
+      host: string,
+      owner: { organizationId?: string } = { organizationId: 'org' }
+    ) => {
+      imported.set(sourceId, { ...group, host })
+      await (
+        await createAdminGitLabSession({
+          owner,
+          userId: 'reader',
+          source: { id: sourceId, config: { ...groupConfig, host, group: group.path } },
+          token: 'admin-token',
+          client,
+          signal: AbortSignal.timeout(5000),
+        })
+      ).search({
+        query: 'atlas',
+        limit: 10,
+        scopes: [],
+        native: { provider: 'gitlab', query: 'atlas', kind: 'code' },
+      })
+      return sent.get(group.id)
+    }
+
+    it('leaves out the fork option for another subgroup once one under the same top-level group refused it', async () => {
+      expect(await searchCode('source-a', { id: 7, path: 'Team/a' }, 'one.example.com')).toEqual([
+        true,
+        false,
+      ])
+      expect(await searchCode('source-b', { id: 8, path: 'team/b' }, 'one.example.com')).toEqual([
+        false,
+      ])
+    })
+    it('still asks for a group under another top-level group', async () => {
+      await searchCode('source-c', { id: 7, path: 'team/a' }, 'two.example.com')
+      expect(await searchCode('source-d', { id: 8, path: 'ops/a' }, 'two.example.com')).toEqual([
+        true,
+        false,
+      ])
+    })
+    it('still asks for another owner’s group on a host of the same name', async () => {
+      await searchCode('source-e', { id: 7, path: 'team/a' }, 'three.example.com')
+      expect(
+        await searchCode('source-f', { id: 8, path: 'team/b' }, 'three.example.com', {
+          organizationId: 'other-org',
+        })
+      ).toEqual([true, false])
+    })
+    it('remembers a refusal only for the source when the owner is unknown', async () => {
+      await searchCode('source-g', { id: 7, path: 'team/a' }, 'four.example.com', {})
+      expect(
+        await searchCode('source-h', { id: 8, path: 'team/b' }, 'four.example.com', {})
+      ).toEqual([true, false])
+    })
+  })
+  const groupSearch = async (config: Record<string, unknown> = groupConfig) =>
+    (await session(config)).search({ query: 'atlas', limit: 10, scopes: [] })
+  let imports = 100
+  /** A fresh import of the group, since a group found moved is remembered per import. */
+  const reimport = async (group: { path: string } = { path: 'team' }) => {
+    const [listed] = await mocks.metadata()
+    mocks.metadata.mockResolvedValue([
+      {
+        revision: (imports += 1),
+        metadata: {
+          ...listed.metadata,
+          group: { ...listed.metadata.group, path: group.path },
+          projects: [{ id: 42, path: `${group.path}/repo` }],
+        },
+      },
+    ])
+  }
   const kindOf = (input: unknown) => (input as { native: { kind: string } }).native.kind
   const hit = (kind: string) => ({ documents: [{ id: `${kind}-1`, container: '42', kind }] })
   describe('opening a project for a read', () => {
@@ -554,6 +675,7 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       expect(client.json).not.toHaveBeenCalled()
     })
     it('still refuses reads, searches and activity once GitLab has moved the group', async () => {
+      mocks.search.mockResolvedValue(hit('issues'))
       client.json.mockImplementation(async (path: string) =>
         path === '/api/v4/groups/7'
           ? { id: 7, full_path: 'elsewhere' }
@@ -575,9 +697,12 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
             scopes: [],
           }),
       ]
-      for (const operation of operations)
+      for (const operation of operations) {
+        await reimport()
         await expect(session(groupConfig).then(operation)).rejects.toThrow('refresh')
-      expect(mocks.search).not.toHaveBeenCalled()
+      }
+      // The search ran alongside the check, and the check's refusal replaced what it found.
+      expect(mocks.search).toHaveBeenCalled()
     })
     it('fetches an issue once for the check before a read, the read, and the check after it', async () => {
       const { readGitLab } = await vi.importActual<typeof import('@/lib/knowledge/live/gitlab')>(
@@ -665,6 +790,7 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       expect(groupChecks()).toHaveLength(1)
     })
     it('still refuses a project the group holds once GitLab has moved the group', async () => {
+      await reimport()
       client.json.mockImplementation(async (path: string) =>
         path === '/api/v4/groups/7' ? { id: 7, full_path: 'elsewhere' } : project
       )
@@ -678,6 +804,136 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       const absent = await named('team/other')
       expect(denied.result).toEqual(absent.result)
       expect(mocks.search).not.toHaveBeenCalled()
+    })
+  })
+  describe('a group search alongside its group check', () => {
+    const moved = { id: 7, full_path: 'elsewhere' }
+    /** Answers the group check with `group`, and every other request as usual. */
+    const groupAnswers = (group: () => Promise<unknown>) =>
+      client.json.mockImplementation(async (path: string) =>
+        path === '/api/v4/groups/7' ? group() : path === '/api/v4/user' ? tokenUser : project
+      )
+    const groupRequests = () =>
+      client.json.mock.calls.filter(([path]) => path === '/api/v4/groups/7')
+    it('starts the searches before GitLab answers the group check', async () => {
+      const answer = createDeferred<void>()
+      groupAnswers(async () => {
+        await answer.promise
+        return { id: 7, full_path: 'team' }
+      })
+      mocks.search.mockImplementation(async (_client, input) => hit(kindOf(input)))
+      const searching = groupSearch()
+      await flushMacrotask()
+      expect(groupRequests()).toHaveLength(1)
+      expect(mocks.search).toHaveBeenCalled()
+      answer.resolve()
+      expect((await searching).documents.length).toBeGreaterThan(0)
+    })
+    it.each([
+      [
+        'is rate limited',
+        () =>
+          mocks.search.mockRejectedValue(
+            new NativeSearchError('rate_limited', 'Slow down', 30, 429)
+          ),
+      ],
+      ['finds results', () => mocks.search.mockImplementation(async (_c, i) => hit(kindOf(i)))],
+    ])('refuses a moved group the same way when its search %s', async (_case, searches) => {
+      await reimport()
+      const answer = createDeferred<void>()
+      groupAnswers(async () => {
+        await answer.promise
+        return moved
+      })
+      searches()
+      const searching = groupSearch()
+      searching.catch(() => {})
+      await flushMacrotask()
+      expect(mocks.search).toHaveBeenCalled()
+      answer.resolve()
+      await expect(searching).rejects.toMatchObject({ refusal: 'group_moved' })
+    })
+    it('holds a search that fails before the group check, and reports it once the check passes', async () => {
+      const answer = createDeferred<void>()
+      groupAnswers(async () => {
+        await answer.promise
+        return { id: 7, full_path: 'team' }
+      })
+      const limited = new NativeSearchError('rate_limited', 'Slow down', 30, 429)
+      mocks.search.mockRejectedValue(limited)
+      let settled = false
+      const searching = groupSearch()
+      searching.then(
+        () => {
+          settled = true
+        },
+        () => {
+          settled = true
+        }
+      )
+      await flushMacrotask()
+      expect(settled).toBe(false)
+      answer.resolve()
+      await expect(searching).rejects.toBe(limited)
+    })
+    it('cancels the searches still waiting on GitLab once the group check fails', async () => {
+      await reimport()
+      const answer = createDeferred<void>()
+      const searches: AbortSignal[] = []
+      client.json.mockImplementation(async (path: string, options?: { signal?: AbortSignal }) => {
+        if (path === '/api/v4/groups/7') {
+          await answer.promise
+          return moved
+        }
+        const signal = options?.signal
+        if (!signal) return path === '/api/v4/user' ? tokenUser : project
+        searches.push(signal)
+        return new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(signal.reason))
+        )
+      })
+      mocks.search.mockImplementation(async (scoped) => {
+        await scoped.json('/api/v4/groups/7/search', { query: {} })
+        return { documents: [] }
+      })
+      const searching = groupSearch()
+      searching.catch(() => {})
+      await flushMacrotask()
+      expect(searches.length).toBeGreaterThan(0)
+      expect(searches.some((signal) => signal.aborted)).toBe(false)
+      answer.resolve()
+      await expect(searching).rejects.toMatchObject({ refusal: 'group_moved' })
+      expect(searches.every((signal) => signal.aborted)).toBe(true)
+    })
+    it('refuses a moved group’s next searches without asking GitLab, until it is imported again', async () => {
+      await reimport()
+      groupAnswers(async () => moved)
+      await expect(groupSearch()).rejects.toMatchObject({ refusal: 'group_moved' })
+      client.json.mockClear()
+      mocks.search.mockClear()
+
+      await expect(groupSearch()).rejects.toMatchObject({ refusal: 'group_moved' })
+      expect(client.json).not.toHaveBeenCalled()
+      expect(mocks.search).not.toHaveBeenCalled()
+
+      await reimport({ path: 'elsewhere' })
+      mocks.search.mockImplementation(async (_client, input) => hit(kindOf(input)))
+      const page = await groupSearch({ ...groupConfig, group: 'elsewhere' })
+      expect(page.documents.length).toBeGreaterThan(0)
+    })
+    it('answers a failed group check with its own error, and asks GitLab again next time', async () => {
+      await reimport()
+      const failure = new NativeSearchError('unavailable', 'GitLab failed', undefined, 500)
+      groupAnswers(async () => {
+        throw failure
+      })
+      mocks.search.mockRejectedValue(new NativeSearchError('rate_limited', 'Slow down', 30, 429))
+      await expect(groupSearch()).rejects.toBe(failure)
+
+      groupAnswers(async () => ({ id: 7, full_path: 'team' }))
+      mocks.search.mockImplementation(async (_client, input) => hit(kindOf(input)))
+      expect((await groupSearch()).documents.length).toBeGreaterThan(0)
+      expect(groupRequests()).toHaveLength(2)
     })
   })
   it('says it does not search a collection the group source does not serve', async () => {
@@ -1315,6 +1571,8 @@ describe('GitLab group sources searched together', () => {
         }))
       )
       mocks.granting.mockImplementation(async (ids: string[]) => new Set(ids))
+      mocks.imported.mockImplementation(async (ids: string[]) => new Map(ids.map((id) => [id, 10])))
+      mocks.granted.mockImplementation(async (ids: string[]) => ids.length * 10)
     })
     it('lists CSV group sources sharing a host, token and settings as one account', async () => {
       featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
@@ -1369,6 +1627,77 @@ describe('GitLab group sources searched together', () => {
         ])
       )
     })
+    it.each([
+      { granted: 999, combined: false },
+      { granted: 1000, combined: true },
+    ])(
+      'combines sources granting the viewer $granted of the host’s 10,000 imported projects: $combined',
+      async ({ granted, combined }) => {
+        featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
+        const ids = shared().map(({ id }) => id)
+        mocks.granting.mockResolvedValue(new Set(ids))
+        mocks.imported.mockResolvedValue(
+          new Map([...ids.map((id): [string, number] => [id, 200]), ['source-big', 8800]])
+        )
+        mocks.granted.mockResolvedValue(granted)
+
+        const accounts = await list([
+          ...shared(),
+          { ...groupSource('source-big'), token: 'token-a' },
+        ])
+
+        expect(accounts.map(({ id, memberAccountIds }) => [id, memberAccountIds])).toEqual(
+          combined
+            ? [['gitlab-source:source-a', ids.map((id) => `gitlab-source:${id}`)]]
+            : ids.map((id) => [`gitlab-source:${id}`, undefined])
+        )
+      }
+    )
+    it('counts a project granted through several overlapping groups once toward the viewer’s share', async () => {
+      featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
+      const ids = shared().map(({ id }) => id)
+      mocks.granting.mockResolvedValue(new Set(ids))
+      mocks.imported.mockResolvedValue(
+        new Map([...ids.map((id): [string, number] => [id, 100]), ['source-big', 4400]])
+      )
+      mocks.granted.mockResolvedValue(100)
+
+      const accounts = await list([...shared(), { ...groupSource('source-big'), token: 'token-a' }])
+
+      expect(mocks.granted.mock.calls).toEqual([[ids, own]])
+      expect(accounts.map(({ id, memberAccountIds }) => [id, memberAccountIds])).toEqual(
+        ids.map((id) => [`gitlab-source:${id}`, undefined])
+      )
+    })
+    it('lists each source alone while any group source on the host has no known catalog size', async () => {
+      featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
+      const ids = shared().map(({ id }) => id)
+      mocks.granting.mockResolvedValue(new Set(ids))
+      mocks.imported.mockResolvedValue(new Map(ids.map((id): [string, number] => [id, 200])))
+      mocks.granted.mockResolvedValue(1000)
+
+      const accounts = await list([...shared(), { ...groupSource('source-big'), token: 'token-a' }])
+
+      expect(accounts.map(({ id, memberAccountIds }) => [id, memberAccountIds])).toEqual(
+        ids.map((id) => [`gitlab-source:${id}`, undefined])
+      )
+    })
+    it.each([0, 10])(
+      'lists each source alone when the host’s snapshots report no imported projects, granting the viewer %i each',
+      async (granted) => {
+        featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
+        mocks.imported.mockImplementation(
+          async (ids: string[]) => new Map(ids.map((id) => [id, 0]))
+        )
+        mocks.granted.mockImplementation(async (ids: string[]) => ids.length * granted)
+
+        const accounts = await list(shared())
+
+        expect(accounts.map(({ id, memberAccountIds }) => [id, memberAccountIds])).toEqual(
+          shared().map(({ id }) => [`gitlab-source:${id}`, undefined])
+        )
+      }
+    )
     it('lists every source as its own account when the organization does not search them together', async () => {
       const accounts = await list(rows())
 

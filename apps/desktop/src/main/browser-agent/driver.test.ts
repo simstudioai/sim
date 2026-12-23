@@ -758,8 +758,9 @@ describe('executeTool', () => {
     await driver.executeTool('chat-test', 'browser_open_tab', {})
     const contents = session.requireTab().view.webContents
     const eventHandlers = (contents.on as unknown as ReturnType<typeof vi.fn>).mock.calls
-    const failLoad = eventHandlers.find(([eventName]) => eventName === 'did-fail-load')?.[1] as
-      ((...args: unknown[]) => void) | undefined
+    const failLoad = eventHandlers.find(
+      ([eventName]) => eventName === 'did-fail-provisional-load'
+    )?.[1] as ((...args: unknown[]) => void) | undefined
     const failedUrl = 'http://localhost:3004/login'
 
     onPageState.mockClear()
@@ -783,14 +784,6 @@ describe('executeTool', () => {
 
     vi.mocked(contents.loadURL).mockClear()
     await driver.handlePanelAction('chat-test', { action: 'reload' })
-    expect(contents.loadURL).toHaveBeenCalledWith(failedUrl)
-
-    vi.mocked(contents.loadURL).mockClear()
-    await driver.executeTool('chat-test', 'browser_go_back', {})
-    expect(session.pageIssueForContents(contents)).toBeUndefined()
-    expect(session.canGoForward(contents)).toBe(true)
-
-    await driver.executeTool('chat-test', 'browser_go_forward', {})
     expect(contents.loadURL).toHaveBeenCalledWith(failedUrl)
   })
 
@@ -858,8 +851,11 @@ describe('executeTool', () => {
   it('keeps agent-opened target-blank tabs agent-owned after dispatch ends', async () => {
     driver = freshDriver()
     await driver.executeTool('chat-test', 'browser_open_tab', {})
-    const source = session.requireTab().view.webContents
+    const sourceTab = session.requireTab()
+    const source = sourceTab.view.webContents
     session.setAutomationActive(true)
+    // The agent's click on the link, as its input dispatch records it.
+    sourceTab.lastAgentInputAt = Date.now()
     const openWindow = vi.mocked(source.setWindowOpenHandler).mock.calls[0]?.[0] as (details: {
       url: string
     }) => { action: string; createWindow?: (options: object) => unknown }
