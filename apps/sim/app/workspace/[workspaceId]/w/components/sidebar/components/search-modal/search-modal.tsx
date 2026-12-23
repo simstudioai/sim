@@ -65,6 +65,7 @@ import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/ca
 import { captureEvent } from '@/lib/posthog/client'
 import { toSearchToken } from '@/lib/search/tokens'
 import { parseWorkspaceFileFolderDisplayPath } from '@/lib/workspace-files/folder-display-path'
+import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useCanOpenFileShare } from '@/app/workspace/[workspaceId]/files/components/share-modal/share-access'
 import { logsViewParam } from '@/app/workspace/[workspaceId]/logs/search-params'
 import { useInvokeGlobalCommand } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
@@ -324,11 +325,7 @@ function SearchModalContent({
               keywords: 'identifier clipboard',
               icon: Duplicate,
               context,
-              run: () => {
-                writeTextToClipboard(recordId)
-                  .then(() => toast.success('ID copied'))
-                  .catch(() => toast.error("Couldn't copy ID"))
-              },
+              run: () => copyRecordId(recordId),
             },
           ]
         : []

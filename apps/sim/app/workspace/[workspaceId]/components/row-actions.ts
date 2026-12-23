@@ -3,7 +3,7 @@
  * label, its one mark and its `kind`, so `MenuActionItems` puts it in the one order.
  */
 
-import type { MenuAction, MenuCommand } from '@sim/emcn'
+import { type MenuAction, type MenuCommand, toast, writeTextToClipboard } from '@sim/emcn'
 import {
   ArrowUpRight,
   Ban,
@@ -51,12 +51,12 @@ export function pinAction(onSelect: Select, pinned: boolean): MenuCommand {
 
 /** Open, or another open verb (`Open workflow`, `Open source`), for a row a click doesn't open. */
 export function openAction(onSelect: Select, label = 'Open', state?: ActionState): MenuCommand {
-  return { id: label, kind: 'open', label, icon: ArrowUpRight, onSelect, ...state }
+  return { id: `open:${label}`, kind: 'open', label, icon: ArrowUpRight, onSelect, ...state }
 }
 
 /** Open as a link (`Open workspace`, `Open secrets`): a path in place, an absolute URL in a new tab. */
 export function openLinkAction(href: string, label = 'Open', state?: ActionState): MenuAction {
-  return { id: label, kind: 'open', label, icon: ArrowUpRight, href, ...state }
+  return { id: `open:${label}`, kind: 'open', label, icon: ArrowUpRight, href, ...state }
 }
 
 export function openInNewTabAction(onSelect: Select): MenuCommand {
@@ -72,9 +72,17 @@ export function copyLinkAction(
   return { id: 'copy-link', kind: 'copy-link', label, icon: Link, onSelect, ...state }
 }
 
+/** Copies a record's ID and toasts the outcome: what every Copy ID command runs. */
+export function copyRecordId(id: string): void {
+  writeTextToClipboard(id).then(
+    () => toast.success('ID copied'),
+    () => toast.error("Couldn't copy ID")
+  )
+}
+
 /** Copy ID, or another copied value (`Copy content`, `Copy name`). */
 export function copyIdAction(onSelect: Select, label = 'Copy ID'): MenuCommand {
-  return { id: label, kind: 'copy-id', label, icon: Duplicate, onSelect }
+  return { id: `copy-id:${label}`, kind: 'copy-id', label, icon: Duplicate, onSelect }
 }
 
 /** Export, or another export verb (`Export CSV`). */
@@ -120,7 +128,7 @@ export function renameAction(onSelect: Select, state?: ActionState): MenuCommand
 
 /** Edit, or another edit verb (`Edit cell`), in Rename's slot. */
 export function editAction(onSelect: Select, state?: ActionState, label = 'Edit'): MenuCommand {
-  return { id: label, kind: 'rename', label, icon: Pencil, onSelect, ...state }
+  return { id: `rename:${label}`, kind: 'rename', label, icon: Pencil, onSelect, ...state }
 }
 
 export function tagsAction(onSelect: Select, state?: ActionState): MenuCommand {
