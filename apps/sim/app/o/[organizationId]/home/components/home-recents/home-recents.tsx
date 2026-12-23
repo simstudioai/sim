@@ -37,9 +37,12 @@ import { useRemoveSearchHistorySources, useSearchHistory } from '@/hooks/queries
 const RECENTS_LIMIT = 10
 const RECENT_CLASS = 'max-w-60 shrink-0'
 
+/** A source as the history returns it: when it was last opened. */
+type VisitedSource = ViewedSearchSource & { viewedAt: string }
+
 /** One chip's sources: the newest, and every address that reads the same from the same place. */
 interface RecentSource {
-  source: ViewedSearchSource
+  source: VisitedSource
   label: string
   urls: string[]
 }
@@ -48,7 +51,7 @@ interface RecentSource {
  * The history keeps sources newest first, one per address. Sources that would read the same from
  * the same place, such as several messages in one channel, are one chip at its latest visit.
  */
-function groupSources(sources: readonly ViewedSearchSource[]): RecentSource[] {
+function groupSources(sources: readonly VisitedSource[]): RecentSource[] {
   const groups = new Map<string, RecentSource>()
   for (const source of sources) {
     const label = sourceLabel(source)

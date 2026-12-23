@@ -339,6 +339,8 @@ function SidePanel({ origin }: SidePanelProps) {
         applyTheme()
       } else if (parsed.data.type === 'signed-in') {
         void chrome.runtime.sendMessage(VISIT_SHORT_HOSTS_MESSAGE).catch(() => undefined)
+      } else if (!('sessionId' in parsed.data)) {
+        return
       } else if (parsed.data.type === 'ready') {
         void connect(parsed.data.sessionId)
       } else if (parsed.data.sessionId !== sessionRef.current) {
@@ -360,7 +362,10 @@ function SidePanel({ origin }: SidePanelProps) {
         else if (parsed.data.action === 'microphone-settings')
           void chrome.tabs.create({ url: 'chrome://settings/content/microphone' })
         else void capture(parsed.data.action === 'capture-page' ? 'page' : 'selection')
-      } else if (pendingRef.current?.id === parsed.data.snapshotId) {
+      } else if (
+        parsed.data.type === 'context-received' &&
+        pendingRef.current?.id === parsed.data.snapshotId
+      ) {
         pendingRef.current = null
         setStatus('')
         deliverFocus()

@@ -35,6 +35,7 @@
   "apps/sim/app/api/organizations/[id]/scim/reconcile/route.ts": ["scim"],
   "apps/sim/app/api/organizations/[id]/scim/route.ts": ["scim"],
   "apps/sim/app/api/organizations/[id]/search/history/route.ts": ["sim-search"],
+  "apps/sim/app/api/organizations/[id]/search/history/sources/route.ts": ["sim-search"],
   "apps/sim/app/api/organizations/[id]/search/opens/route.ts": ["sim-search"],
   "apps/sim/app/api/organizations/[id]/usage/activity/breakdown/route.ts": ["organization-usage"],
   "apps/sim/app/api/organizations/[id]/usage/activity/summary/route.ts": ["organization-usage"],

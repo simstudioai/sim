@@ -578,13 +578,14 @@ async function run() {
           const dialogBox = await modal.boundingBox()
           assert(dialogBox && dialogBox.x >= 0 && dialogBox.x + dialogBox.width <= 391)
           assert.equal(record((await chart()).manager).email, bobEmail)
-          await expect(page.getByText('Principal Engineer', { exact: true })).toBeAttached()
+          const details = page.getByLabel('Person details', { exact: true })
+          await expect(details.getByText('Principal Engineer', { exact: true })).toBeAttached()
           await patch(token, `/Users/${aliceId}`, [
             { op: 'replace', path: 'title', value: 'Staff Platform Engineer' },
           ])
           await tick()
           await page.clock.fastForward(STATUS_REFRESH_MS)
-          await expect(page.getByText('Staff Platform Engineer', { exact: true })).toBeAttached({
+          await expect(details.getByText('Staff Platform Engineer', { exact: true })).toBeAttached({
             timeout: 60_000,
           })
           await modal.getByRole('button', { name: 'Disconnect', exact: true }).click()

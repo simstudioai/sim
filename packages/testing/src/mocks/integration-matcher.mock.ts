@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 
 /**
  * Static mock module for `@/blocks/integration-matcher` that knows no integrations, so tests never
- * load the block registry: the matcher has no regex.
+ * load the block registry: the matcher has no regex, so curated prompts are stored unchanged.
  *
  * @example
  * ```ts
