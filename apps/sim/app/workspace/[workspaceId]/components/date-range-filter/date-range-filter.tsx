@@ -48,7 +48,7 @@ export function DateRangeFilter({
   return (
     <div className='flex shrink-0 items-center gap-2'>
       <ChipDropdown
-        aria-label='Period'
+        aria-label='Time range'
         variant={variant}
         options={options}
         value={picking ? customValue : value}

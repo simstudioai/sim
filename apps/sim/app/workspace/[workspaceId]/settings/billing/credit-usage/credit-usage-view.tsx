@@ -115,7 +115,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
       title='Credit usage'
     >
       <SettingsSection label='Summary'>
-        <SettingsRow label='Period'>
+        <SettingsRow label='Time range'>
           <DateRangeFilter
             options={PERIOD_OPTIONS}
             customValue='custom'
