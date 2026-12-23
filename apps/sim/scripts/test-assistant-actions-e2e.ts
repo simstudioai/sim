@@ -759,11 +759,9 @@ try {
       await sql`update organization_search_integration set approved = false where organization_id = ${organizationId} and connector_type = 'coda'`
       try {
         await page.goto(detailUrl)
-        await expect(
-          page.getByText('This integration is no longer available', { exact: true })
-        ).toBeVisible()
+        await expect(page.getByText('Integration not found', { exact: true })).toBeVisible()
         await expect(connect).toHaveCount(0)
-        await page.getByRole('link', { name: 'Connect', exact: true }).first().click()
+        await page.getByRole('link', { name: 'Back', exact: true }).click()
         await expect(page).toHaveURL((url) => !url.searchParams.has('integration'))
         await expect(page.getByRole('link', { name: /^Fireflies\b/ })).toBeVisible()
         await expect(page.getByRole('link', { name: /^Coda\b/ })).toHaveCount(0)
