@@ -1655,7 +1655,8 @@ export function Table({
               onSetDefault={handleSetDefaultView}
               onDelete={handleDeleteView}
               onNewView={handleNewView}
-              canEdit={userPermissions.canEdit}
+              canEdit={userPermissions.hasEditRole}
+              editPausedReason={userPermissions.editPausedReason}
             />
           ) : (
             VIEWS_MENU_PLACEHOLDER
@@ -1734,8 +1735,9 @@ export function Table({
         confirmDeleteColumnsSinkRef={confirmDeleteColumnsSinkRef}
         pushTableRenameUndoSinkRef={pushTableRenameUndoSinkRef}
       />
-      {userPermissions.canEdit && (
+      {userPermissions.hasEditRole && (
         <TableActionBar
+          runPausedReason={userPermissions.editPausedReason}
           selectedCellCount={
             selection.selectedRunScope
               ? selection.selectedRunScope.groupIds.length * selection.selectedRunScope.rowCount

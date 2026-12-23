@@ -29,6 +29,8 @@ interface ColumnDropdownProps {
   onPickEnrichment: () => void
   /** A schema lock disables the action and explains why on hover or focus. */
   blocked: boolean
+  /** Editing is paused (the connection is down): the action stays, disabled with it. */
+  pausedReason?: string
 }
 
 interface ColumnTypeMenuItemProps {
@@ -80,30 +82,32 @@ export function ColumnDropdown({
   onPickWorkflow,
   onPickEnrichment,
   blocked,
+  pausedReason,
 }: ColumnDropdownProps) {
   const Icon = blocked ? Lock : Plus
+  const blockedReason = blocked ? LOCK_TOOLTIPS.schema : pausedReason
   const triggerButton = (
     <button
       type='button'
       className={cn(
         'flex h-5 items-center gap-2',
         focusRingClass,
-        blocked ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'
+        blockedReason ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'
       )}
       disabled={disabled}
-      aria-disabled={blocked || undefined}
+      aria-disabled={blockedReason ? true : undefined}
     >
       <Icon className='size-3.5 shrink-0 text-[var(--text-icon)]' />
       <span className='text-control text-[var(--text-primary)]'>New column</span>
     </button>
   )
 
-  if (blocked) {
+  if (blockedReason) {
     return (
       <th className={CELL_HEADER}>
         <Tooltip.Root>
           <Tooltip.Trigger asChild>{triggerButton}</Tooltip.Trigger>
-          <Tooltip.Content>{LOCK_TOOLTIPS.schema}</Tooltip.Content>
+          <Tooltip.Content>{blockedReason}</Tooltip.Content>
         </Tooltip.Root>
       </th>
     )

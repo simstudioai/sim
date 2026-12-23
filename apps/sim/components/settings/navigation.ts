@@ -1141,6 +1141,17 @@ export interface WorkspaceMutationCapabilities {
   canEdit: boolean
 }
 
+/**
+ * The viewer's role, whatever the connection: a settings command shows on it and, while the
+ * connection pauses editing, stays disabled with `editPausedReason` rather than disappearing.
+ */
+export function workspaceRoleCapabilities(permissions: {
+  hasEditRole: boolean
+  hasAdminRole: boolean
+}): WorkspaceMutationCapabilities {
+  return { canEdit: permissions.hasEditRole, canAdmin: permissions.hasAdminRole }
+}
+
 export function canMutateWorkspaceSettingsSection(
   section: WorkspaceSettingsSection,
   capabilities: WorkspaceMutationCapabilities

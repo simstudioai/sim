@@ -60,12 +60,16 @@ export const SelectAllCheckbox = React.memo(function SelectAllCheckbox({
 
 interface AddRowButtonProps {
   onClick: () => void
+  /** A table lock blocks inserts: the button shows the lock and explains it. */
   blockedReason?: string
+  /** Editing is paused (the connection is down): the button stays, disabled with it. */
+  pausedReason?: string
 }
 
 export const AddRowButton = React.memo(function AddRowButton({
   onClick,
   blockedReason,
+  pausedReason,
 }: AddRowButtonProps) {
   const Icon = blockedReason ? Lock : Plus
   return (
@@ -74,8 +78,8 @@ export const AddRowButton = React.memo(function AddRowButton({
         variant='ghost'
         size='sm'
         className='h-5 gap-2 p-0 text-[var(--text-primary)]'
-        disabled={Boolean(blockedReason)}
-        disabledReason={blockedReason}
+        disabled={Boolean(blockedReason ?? pausedReason)}
+        disabledReason={blockedReason ?? pausedReason}
         onClick={onClick}
       >
         <Icon className='size-3.5 shrink-0 text-[var(--text-icon)]' />

@@ -28,7 +28,10 @@ import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { McpIcon } from '@/components/icons'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
@@ -78,6 +81,8 @@ const SERVER_TABS = [
 
 interface ServerDetailViewProps {
   canManage: boolean
+  /** Why managing is paused (the connection is down): the commands stay, disabled with it. */
+  pausedReason?: string
   canChangeVisibility: boolean
   workspaceId: string
   serverId: string
@@ -101,6 +106,7 @@ const MCP_CLIENT_OPTIONS: { value: McpClientType; label: string }[] = [
 
 function ServerDetailView({
   canManage,
+  pausedReason,
   canChangeVisibility,
   workspaceId,
   serverId,
@@ -410,26 +416,32 @@ function ServerDetailView({
         actions={
           canManage
             ? [
-                editAction(handleOpenEditServer),
+                editAction(handleOpenEditServer, {
+                  disabled: Boolean(pausedReason),
+                  disabledReason: pausedReason,
+                }),
                 {
                   label: 'Add workflow',
                   icon: Plus,
                   variant: 'primary',
                   onSelect: () => setShowAddWorkflow(true),
-                  disabled: !canAddWorkflow,
-                  disabledReason: canAddWorkflow
-                    ? undefined
-                    : isLoadingWorkflows
-                      ? 'Workflows are loading'
-                      : deployedWorkflows.length > 0
-                        ? 'All deployed workflows have been added to this server'
-                        : 'Deploy a workflow first',
+                  disabled: !canAddWorkflow || Boolean(pausedReason),
+                  disabledReason: pausedReason
+                    ? pausedReason
+                    : canAddWorkflow
+                      ? undefined
+                      : isLoadingWorkflows
+                        ? 'Workflows are loading'
+                        : deployedWorkflows.length > 0
+                          ? 'All deployed workflows have been added to this server'
+                          : 'Deploy a workflow first',
                 },
                 ...(onDelete
                   ? [
                       deleteAction(onDelete, {
                         label: isDeleting ? 'Deleting…' : 'Delete',
-                        disabled: isDeleting,
+                        disabled: isDeleting || Boolean(pausedReason),
+                        disabledReason: pausedReason,
                       }),
                     ]
                   : []),
@@ -482,7 +494,8 @@ function ServerDetailView({
                       actions={[
                         deleteAction(() => setToolToDelete(tool), {
                           label: 'Remove',
-                          disabled: deleteToolMutation.isPending,
+                          disabled: deleteToolMutation.isPending || Boolean(pausedReason),
+                          disabledReason: pausedReason,
                         }),
                       ]}
                     />
@@ -573,6 +586,7 @@ function ServerDetailView({
                               , or{' '}
                               <button
                                 type='button'
+                                disabled={Boolean(pausedReason)}
                                 onClick={() => setShowCreateApiKeyModal(true)}
                                 className='underline hover-hover:text-[var(--text-primary)]'
                               >
@@ -871,7 +885,11 @@ export function WorkflowMcpServers() {
   const params = useParams()
   const workspaceId = params.workspaceId as string
   const workspacePermissions = useUserPermissionsContext()
-  const canAdmin = canMutateWorkspaceSettingsSection('workflow-mcp-servers', workspacePermissions)
+  const canAdmin = canMutateWorkspaceSettingsSection(
+    'workflow-mcp-servers',
+    workspaceRoleCapabilities(workspacePermissions)
+  )
+  const { editPausedReason } = workspacePermissions
 
   const serversQuery = useWorkflowMcpServers(workspaceId)
   const { isLoading, isFetching, error, refetch } = serversQuery
@@ -960,6 +978,7 @@ export function WorkflowMcpServers() {
       <>
         <ServerDetailView
           canManage={canAdmin}
+          pausedReason={editPausedReason}
           canChangeVisibility={workspacePermissions.canAdmin}
           workspaceId={workspaceId}
           serverId={selectedServerId}
@@ -982,6 +1001,8 @@ export function WorkflowMcpServers() {
             label: 'New server',
             icon: Plus,
             variant: 'primary',
+            disabled: Boolean(editPausedReason),
+            disabledReason: editPausedReason,
             onSelect: () => setShowAddModal(true),
           },
         ]

@@ -55,7 +55,15 @@ export function BYOKProviderKeysModal({
               ? `${key.baseUrl} · ${key.maskedKey || 'No API key'}`
               : key.maskedKey
             const actions = capabilities.delete ? (
-              <SettingsRowActions subject={name} actions={[deleteAction(() => onDeleteKey(key))]} />
+              <SettingsRowActions
+                subject={name}
+                actions={[
+                  deleteAction(() => onDeleteKey(key), {
+                    disabled: Boolean(capabilities.pausedReason),
+                    disabledReason: capabilities.pausedReason,
+                  }),
+                ]}
+              />
             ) : undefined
             return capabilities.update ? (
               <ActivityRow
@@ -82,7 +90,8 @@ export function BYOKProviderKeysModal({
           primaryAction={{
             label: 'Add key',
             onClick: onAddKey,
-            disabled: atCapacity,
+            disabled: atCapacity || Boolean(capabilities.pausedReason),
+            disabledReason: capabilities.pausedReason,
           }}
         />
       )}

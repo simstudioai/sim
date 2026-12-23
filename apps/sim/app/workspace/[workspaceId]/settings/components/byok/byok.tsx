@@ -56,7 +56,10 @@ import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import {
   getUserFacingErrorMessage,
@@ -435,7 +438,10 @@ export function BYOK() {
   const workspacePermissions = useUserPermissionsContext()
   const { hosted } = useDeploymentShape()
   const { isModelProviderAllowed, isLoading: isPermissionLoading } = usePermissionConfig()
-  const canManageWorkspace = canMutateWorkspaceSettingsSection('byok', workspacePermissions)
+  const canManageWorkspace = canMutateWorkspaceSettingsSection(
+    'byok',
+    workspaceRoleCapabilities(workspacePermissions)
+  )
   const hostOrganizationId = hostContext.hostOrganizationId
   const canSelectOrganization = Boolean(
     hosted && hostOrganizationId && hostContext.viewer.isHostOrganizationAdmin
@@ -491,6 +497,7 @@ export function BYOK() {
         add: canManageWorkspace,
         update: canManageWorkspace,
         delete: canManageWorkspace,
+        pausedReason: workspacePermissions.editPausedReason,
       }
 
   const keysByProvider = useMemo(() => {

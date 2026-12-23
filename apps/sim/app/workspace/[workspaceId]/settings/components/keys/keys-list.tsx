@@ -14,6 +14,8 @@ interface KeyListItem extends KeyDates {
   tags?: readonly string[]
   /** False for a viewer who may never revoke the key, which drops its Revoke. */
   canRevoke?: boolean
+  /** Why revoking is paused (the connection is down): Revoke stays, disabled with it. */
+  revokePausedReason?: string
 }
 
 interface KeysListProps<T extends KeyListItem> {
@@ -60,6 +62,7 @@ export function KeysList<T extends KeyListItem>({
             lastUsed={key.lastUsed}
             expiresAt={key.expiresAt}
             onRevoke={key.canRevoke === false ? undefined : () => setRevoking(key)}
+            revokeDisabledReason={key.revokePausedReason}
           />
         ))}
       </SettingsList>

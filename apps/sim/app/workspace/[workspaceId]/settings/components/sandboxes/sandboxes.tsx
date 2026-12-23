@@ -6,7 +6,10 @@ import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { CodeIcon } from '@/components/icons'
 import { QueryLoadError } from '@/components/resource-states'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
@@ -63,6 +66,11 @@ export function Sandboxes() {
 
   const permissions = useUserPermissionsContext()
   const canAdmin = canMutateWorkspaceSettingsSection('sandboxes', permissions)
+  const hasAdminRole = canMutateWorkspaceSettingsSection(
+    'sandboxes',
+    workspaceRoleCapabilities(permissions)
+  )
+  const { editPausedReason } = permissions
 
   const [draft, setDraft] = useState<SandboxDraft | null>(null)
   const [dependencyIssues, setDependencyIssues] = useState<SandboxDependencyIssue[]>([])
@@ -245,7 +253,7 @@ export function Sandboxes() {
       <SettingsPanel>
         {loadError}
         <SettingsSection label='Plan'>
-          <SettingsUpgradeNotice title={SANDBOX_UPGRADE_TITLE} canUpgrade={canAdmin} />
+          <SettingsUpgradeNotice title={SANDBOX_UPGRADE_TITLE} canUpgrade={hasAdminRole} />
         </SettingsSection>
       </SettingsPanel>
     )
@@ -260,21 +268,23 @@ export function Sandboxes() {
           title={isCreating ? 'New sandbox' : (selected?.name ?? 'Sandbox')}
           back={{ onSelect: () => guard.guardBack(closeEditor) }}
           actions={[
-            ...(canAdmin
+            ...(hasAdminRole
               ? saveDiscardActions({
                   dirty: isDirty,
                   saving,
                   onSave: () => void handleSave(),
                   onDiscard: discardDraft,
-                  saveDisabled: current.name.trim().length === 0,
+                  saveDisabled: current.name.trim().length === 0 || Boolean(editPausedReason),
+                  saveTooltip: editPausedReason,
                   creating: isCreating,
                 })
               : []),
-            ...(selected && canAdmin
+            ...(selected && hasAdminRole
               ? [
                   deleteAction(() => setShowDeleteConfirm(true), {
                     label: deleteSandbox.isPending ? 'Deleting…' : 'Delete',
-                    disabled: deleteSandbox.isPending,
+                    disabled: deleteSandbox.isPending || Boolean(editPausedReason),
+                    disabledReason: editPausedReason,
                   }),
                 ]
               : []),
@@ -292,7 +302,7 @@ export function Sandboxes() {
                 <SandboxStatus
                   sandbox={selected}
                   strategy={strategy}
-                  onRetry={canAdmin ? () => void handleRetry() : undefined}
+                  onRetry={hasAdminRole ? () => void handleRetry() : undefined}
                   retrying={updateSandbox.isPending}
                   retryDisabled={!canRetry}
                 />
@@ -322,12 +332,14 @@ export function Sandboxes() {
     <SettingsPanel
       search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search sandboxes…' }}
       actions={
-        canAdmin
+        hasAdminRole
           ? [
               {
                 label: 'New sandbox',
                 icon: Plus,
                 variant: 'primary' as const,
+                disabled: Boolean(editPausedReason),
+                disabledReason: editPausedReason,
                 onSelect: subview.create,
               },
             ]

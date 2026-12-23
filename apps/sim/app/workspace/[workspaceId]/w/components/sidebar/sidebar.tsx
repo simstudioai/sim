@@ -412,7 +412,7 @@ export const Sidebar = memo(function Sidebar({
   const hostContext = useWorkspaceHostContext()
   const { workspace: routeWorkspace } = hostContext
   const { chatEnabled } = useDeploymentShape()
-  const { canAdmin, canEdit, hasEditRole, editPausedReason } = useUserPermissionsContext()
+  const { canEdit, hasEditRole, hasAdminRole, editPausedReason } = useUserPermissionsContext()
   const { config: permissionConfig, integrationAvailability } = usePermissionConfig()
   useSearchData()
   const { getAccess: getIntegrationAccess } = useIntegrationAccess(workspaceId)
@@ -727,10 +727,11 @@ export const Sidebar = memo(function Sidebar({
           icon: chatEnabled ? Home : Plus,
           href: chatEnabled ? `/workspace/${workspaceId}/home` : undefined,
           onClick: chatEnabled ? undefined : createWorkflow,
+          disabledReason: chatEnabled ? undefined : editPausedReason,
           // Creation navigates optimistically, so a read-only member would land
           // on a workflow the server declined to create.
           hidden:
-            (!chatEnabled && !canEdit) ||
+            (!chatEnabled && !hasEditRole) ||
             (chatEnabled &&
               permissionConfig.hideCopilot &&
               !requestableFeatureKeys.has('hideCopilot')),
@@ -771,7 +772,8 @@ export const Sidebar = memo(function Sidebar({
     [
       workspaceId,
       createWorkflow,
-      canEdit,
+      hasEditRole,
+      editPausedReason,
       permissionConfig.hideIntegrationsTab,
       permissionConfig.hideCopilot,
       permissionConfig.hideFilesTab,
@@ -1873,9 +1875,9 @@ export const Sidebar = memo(function Sidebar({
         connectedAccounts={searchModalConnectedAccounts}
         destinations={searchModalDestinations}
         pageContext={searchModalPageContext}
-        canEdit={canEdit}
-        canRun={hasEditRole}
-        canAdmin={canAdmin}
+        hasEditRole={hasEditRole}
+        hasAdminRole={hasAdminRole}
+        editPaused={Boolean(editPausedReason)}
         onCreateWorkflow={handleCreateWorkflow}
         onCreateFolder={handleCreateFolder}
         onImportWorkflow={handleImportWorkflow}

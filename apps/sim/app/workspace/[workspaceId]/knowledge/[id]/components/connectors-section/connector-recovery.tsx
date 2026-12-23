@@ -24,6 +24,8 @@ interface ConnectorRecoveryProps {
   isSearchIndex?: boolean
   canEdit: boolean
   disabled?: boolean
+  /** Why editing is paused: the recovery commands stay, disabled with it. */
+  disabledReason?: string
   onEdit?: () => void
 }
 
@@ -33,9 +35,11 @@ export function ConnectorRecovery({
   knowledgeBaseId,
   isSearchIndex = false,
   canEdit,
-  disabled = false,
+  disabled: disabledProp = false,
+  disabledReason,
   onEdit,
 }: ConnectorRecoveryProps) {
+  const disabled = disabledProp || Boolean(disabledReason)
   const { isCapabilityAllowed } = usePermissionConfig()
   // Without a credential to reauthorize, reconnecting connects a new personal account.
   const canReconnect =
@@ -127,12 +131,13 @@ export function ConnectorRecovery({
           }
           actions={
             canEdit && requiresAccountSettings && onEdit ? (
-              <Chip disabled={disabled} onClick={onEdit}>
+              <Chip disabled={disabled} disabledReason={disabledReason} onClick={onEdit}>
                 Settings
               </Chip>
             ) : canEdit && canReconnect && !requiresAccountSettings && serviceId && providerId ? (
               <Chip
                 disabled={disabled || Boolean(connector.credentialId && !selectedCredential)}
+                disabledReason={disabledReason}
                 onClick={openReconnect}
               >
                 Reconnect
@@ -147,7 +152,7 @@ export function ConnectorRecovery({
           title='Additional permissions required'
           actions={
             canEdit ? (
-              <Chip disabled={disabled} onClick={openReconnect}>
+              <Chip disabled={disabled} disabledReason={disabledReason} onClick={openReconnect}>
                 Update access
               </Chip>
             ) : undefined

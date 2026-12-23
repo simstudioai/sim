@@ -10,6 +10,7 @@ import { ResourceLoadError } from '@/components/resource-states'
 import {
   canMutateWorkspaceSettingsSection,
   getAccountSettingsHref,
+  workspaceRoleCapabilities,
 } from '@/components/settings/navigation'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -73,7 +74,7 @@ export function ApiKeys({ scope }: ApiKeysProps) {
   const canManageWorkspaceKeys =
     isWorkspaceScope &&
     !workspaceKeysDenied &&
-    canMutateWorkspaceSettingsSection('api-keys', workspacePermissions)
+    canMutateWorkspaceSettingsSection('api-keys', workspaceRoleCapabilities(workspacePermissions))
 
   const apiKeysQuery = useApiKeys(workspaceId, scope, {
     enabled: !isWorkspaceScope || (!permissionConfigQuery.isLoading && !workspaceKeysDenied),
@@ -140,6 +141,10 @@ export function ApiKeys({ scope }: ApiKeysProps) {
             label: 'New API key',
             icon: Plus,
             variant: 'primary',
+            ...(isWorkspaceScope && {
+              disabled: Boolean(workspacePermissions.editPausedReason),
+              disabledReason: workspacePermissions.editPausedReason,
+            }),
             onSelect: () => setIsCreateDialogOpen(true),
           },
         ]
@@ -175,6 +180,9 @@ export function ApiKeys({ scope }: ApiKeysProps) {
               ...key,
               tags: apiKeyTags(key),
               canRevoke: !isWorkspaceScope || canManageWorkspaceKeys,
+              revokePausedReason: isWorkspaceScope
+                ? workspacePermissions.editPausedReason
+                : undefined,
             }))}
             onRevoke={revokeKey}
           />

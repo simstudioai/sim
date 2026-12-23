@@ -71,8 +71,10 @@ export interface BlockMenuProps {
   runPausedReason?: string
   /** Whether a selected block, or its container, is locked: the edit rows show, disabled. */
   disableEdit?: boolean
-  /** Whether the viewer can edit the workflow; without it the edit rows are left out. */
+  /** Whether the viewer's role can edit the workflow; without it the edit rows are left out. */
   userCanEdit?: boolean
+  /** Why the edit rows are paused while the connection is down; they stay, disabled with it. */
+  editPausedReason?: string
   isExecuting?: boolean
   /** Whether the selected block is a trigger (has no incoming edges) */
   isPositionalTrigger?: boolean
@@ -113,6 +115,7 @@ export function BlockMenu({
   runPausedReason,
   disableEdit = false,
   userCanEdit = true,
+  editPausedReason,
   isExecuting = false,
   isPositionalTrigger = false,
   onToggleLocked,
@@ -149,7 +152,10 @@ export function BlockMenu({
   const toggleLockedLabel = allLocked ? 'Unlock' : allUnlocked ? 'Lock' : 'Toggle lock'
   const showRunActions = canRun && isSingleBlock && !allNoteBlocks && !isInsideSubflow
 
-  const editState = { disabled: disableEdit, disabledReason: LOCKED_REASON }
+  const editState = {
+    disabled: disableEdit || Boolean(editPausedReason),
+    disabledReason: editPausedReason ?? LOCKED_REASON,
+  }
 
   const run = (action: () => void) => () => {
     action()
@@ -175,7 +181,8 @@ export function BlockMenu({
           label: 'Paste',
           icon: Clipboard,
           shortcut: formatShortcut('V'),
-          disabled: !hasClipboard,
+          disabled: !hasClipboard || Boolean(editPausedReason),
+          disabledReason: editPausedReason,
           onSelect: run(onPaste),
         },
         userCanEdit &&
@@ -189,8 +196,10 @@ export function BlockMenu({
           !allNoteBlocks && {
             label: toggleEnabledLabel,
             icon: allEnabled ? Ban : Circle,
-            disabled: disableEdit || hasBlockWithDisabledParent,
-            disabledReason: hasBlockWithDisabledParent ? 'Parent is disabled' : LOCKED_REASON,
+            disabled: disableEdit || hasBlockWithDisabledParent || Boolean(editPausedReason),
+            disabledReason:
+              editPausedReason ??
+              (hasBlockWithDisabledParent ? 'Parent is disabled' : LOCKED_REASON),
             separatorBefore: true,
             onSelect: run(onToggleEnabled),
           },
@@ -206,8 +215,9 @@ export function BlockMenu({
           onToggleLocked && {
             label: toggleLockedLabel,
             icon: allLocked ? Unlock : Lock,
-            disabled: hasBlockWithLockedParent,
-            disabledReason: hasBlockWithLockedParent ? 'Parent is locked' : undefined,
+            disabled: hasBlockWithLockedParent || Boolean(editPausedReason),
+            disabledReason:
+              editPausedReason ?? (hasBlockWithLockedParent ? 'Parent is locked' : undefined),
             separatorBefore: !userCanEdit || (allNoteBlocks && !canRemoveFromSubflow),
             onSelect: run(onToggleLocked),
           },

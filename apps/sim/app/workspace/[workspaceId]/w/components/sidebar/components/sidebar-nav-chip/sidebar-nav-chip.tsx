@@ -12,6 +12,8 @@ export interface SidebarNavItemData {
   href?: string
   onClick?: () => void
   restricted?: boolean
+  /** Why an `onClick` item can't run right now (editing paused); shown on the disabled chip. */
+  disabledReason?: string
   /** Extra path prefixes that should also mark this item as active (e.g. sibling tabs). */
   additionalActivePaths?: string[]
 }
@@ -90,6 +92,8 @@ export const SidebarNavChip = forwardRef<HTMLElement, SidebarNavChipProps>(funct
       active={active}
       fullWidth
       className={chipClassName}
+      disabled={Boolean(item.disabledReason)}
+      disabledReason={item.disabledReason}
       {...props}
       onClick={item.onClick}
     >

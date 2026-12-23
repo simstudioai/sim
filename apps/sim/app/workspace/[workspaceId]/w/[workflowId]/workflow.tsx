@@ -732,6 +732,11 @@ const WorkflowContent = React.memo(
       }
       return userPermissions
     }, [userPermissions, currentWorkflow.isSnapshotView, workflowReadOnly])
+    /** The viewer's role on this canvas: menus show their edit rows on it, disabled while paused. */
+    const roleCanEdit =
+      userPermissions.hasEditRole && !currentWorkflow.isSnapshotView && !workflowReadOnly
+    const roleCanAdmin =
+      userPermissions.hasAdminRole && !currentWorkflow.isSnapshotView && !workflowReadOnly
     const {
       collaborativeBatchAddEdges,
       collaborativeBatchRemoveEdges,
@@ -5213,14 +5218,15 @@ const WorkflowContent = React.memo(
                         runFromBlockReason={runFromBlockState.reason}
                         runPausedReason={userPermissions.editPausedReason}
                         disableEdit={contextMenuBlocks.some((b) => b.locked || b.isParentLocked)}
-                        userCanEdit={effectivePermissions.canEdit}
+                        userCanEdit={roleCanEdit}
+                        editPausedReason={userPermissions.editPausedReason}
                         isExecuting={isExecuting}
                         isPositionalTrigger={
                           contextMenuBlocks.length === 1 &&
                           isPositionalTriggerBlock(contextMenuBlocks[0], edges)
                         }
                         onToggleLocked={handleContextToggleLocked}
-                        canAdmin={effectivePermissions.canAdmin && !workflowReadOnly}
+                        canAdmin={roleCanAdmin}
                       />
 
                       <CanvasMenu
@@ -5241,7 +5247,8 @@ const WorkflowContent = React.memo(
                         isVariablesOpen={isVariablesOpen}
                         isChatOpen={isChatOpen}
                         hasClipboard={hasClipboard()}
-                        canEdit={effectivePermissions.canEdit}
+                        canEdit={roleCanEdit}
+                        editPausedReason={userPermissions.editPausedReason}
                         canRun={userPermissions.hasEditRole}
                         runPausedReason={userPermissions.editPausedReason}
                         canUndo={canUndo}
@@ -5249,7 +5256,7 @@ const WorkflowContent = React.memo(
                         hasLockedBlocks={hasLockedBlocks}
                         onToggleWorkflowLock={handleToggleWorkflowLock}
                         allBlocksLocked={allBlocksLocked}
-                        canAdmin={effectivePermissions.canAdmin && !workflowReadOnly}
+                        canAdmin={roleCanAdmin}
                         hasBlocks={hasBlocks}
                       />
                     </>

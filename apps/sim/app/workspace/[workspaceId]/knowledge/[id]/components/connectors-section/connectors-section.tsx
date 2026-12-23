@@ -33,7 +33,10 @@ interface ConnectorsSectionProps {
   isLoading: boolean
   /** The connector lists failed to load. */
   loadFailed?: boolean
+  /** The viewer's role can edit: the connection commands show on it. */
   canEdit: boolean
+  /** Why editing is paused (the connection is down): the commands stay, disabled with it. */
+  editPausedReason?: string
   className?: string
 }
 
@@ -56,6 +59,7 @@ export function ConnectorsSection({
   isLoading,
   loadFailed = false,
   canEdit,
+  editPausedReason,
   className,
 }: ConnectorsSectionProps) {
   const scope = explicitScope ?? resourceScopeFromOwner({ workspaceId })
@@ -75,6 +79,7 @@ export function ConnectorsSection({
               scope={scope}
               knowledgeBaseId={knowledgeBaseId}
               canEdit={canEdit}
+              editPausedReason={editPausedReason}
               isSearchIndex={isSearchIndex}
               onEdit={() => setEditingConnector(connector)}
             />
@@ -85,6 +90,7 @@ export function ConnectorsSection({
         connectors={restorableConnectors}
         knowledgeBaseId={knowledgeBaseId}
         canEdit={canEdit}
+        editPausedReason={editPausedReason}
       />
       {editingConnector && (
         <EditConnectorModal
@@ -105,6 +111,7 @@ interface ConnectorCardProps {
   scope: ResourceScope
   knowledgeBaseId: string
   canEdit: boolean
+  editPausedReason?: string
   isSearchIndex: boolean
   onEdit: () => void
 }
@@ -114,11 +121,18 @@ function ConnectorCard({
   scope,
   knowledgeBaseId,
   canEdit,
+  editPausedReason,
   isSearchIndex,
   onEdit,
 }: ConnectorCardProps) {
   const actionsTriggerRef = useRef<HTMLButtonElement>(null)
-  const actions = useConnectorActions({ connector, knowledgeBaseId, canEdit, onEdit })
+  const actions = useConnectorActions({
+    connector,
+    knowledgeBaseId,
+    canEdit,
+    pausedReason: editPausedReason,
+    onEdit,
+  })
   const historyId = useId()
   const [expanded, setExpanded] = useState(false)
   const connectorDef = CONNECTOR_META_REGISTRY[connector.connectorType]
@@ -193,6 +207,7 @@ function ConnectorCard({
         knowledgeBaseId={knowledgeBaseId}
         isSearchIndex={isSearchIndex}
         canEdit={canEdit}
+        disabledReason={editPausedReason}
         onEdit={onEdit}
       />
       <ConnectorActionFeedback state={actions} />

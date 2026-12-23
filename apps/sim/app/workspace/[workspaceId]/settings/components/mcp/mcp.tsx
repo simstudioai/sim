@@ -8,7 +8,10 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { McpIcon } from '@/components/icons'
 import { ResourceLoadError } from '@/components/resource-states'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -173,7 +176,13 @@ export function MCP() {
   const params = useParams()
   const workspaceId = params.workspaceId as string
   const workspacePermissions = useUserPermissionsContext()
-  const canEdit = canMutateWorkspaceSettingsSection('mcp', workspacePermissions)
+  const canEdit = canMutateWorkspaceSettingsSection(
+    'mcp',
+    workspaceRoleCapabilities(workspacePermissions)
+  )
+  const canEditNow = canMutateWorkspaceSettingsSection('mcp', workspacePermissions)
+  const { editPausedReason } = workspacePermissions
+  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
   const subview = useSettingsSubview({ idParam: mcpServerIdParam.key })
   const selectedServerId = subview.id
   const [searchTerm, setSearchTerm] = useSettingsSearch()
@@ -228,9 +237,9 @@ export function MCP() {
     if (didDeepLinkRefreshRef.current) return
     if (!initialServerIdRef.current) return
     didDeepLinkRefreshRef.current = true
-    if (canEdit) forceRefreshTools(workspaceId)
+    if (canEditNow) forceRefreshTools(workspaceId)
     refetchStoredTools()
-  }, [canEdit, workspaceId, forceRefreshTools, refetchStoredTools])
+  }, [canEditNow, workspaceId, forceRefreshTools, refetchStoredTools])
 
   const handleRemoveServer = (serverId: string) => {
     setServerToDeleteId(serverId)
@@ -275,7 +284,7 @@ export function MCP() {
 
   const handleViewDetails = (serverId: string) => {
     subview.open(serverId)
-    if (canEdit) forceRefreshTools(workspaceId)
+    if (canEditNow) forceRefreshTools(workspaceId)
     refetchStoredTools()
   }
 
@@ -440,12 +449,14 @@ export function MCP() {
                   icon: RefreshCw,
                   textTone: refreshAction.textTone,
                   onSelect: () => handleRefreshServer(server.id),
-                  disabled: refreshAction.disabled,
+                  disabled: refreshAction.disabled || paused.disabled,
+                  disabledReason: editPausedReason,
                 },
-                editAction(() => setEditingServerId(server.id)),
+                editAction(() => setEditingServerId(server.id), paused),
                 deleteAction(() => handleRemoveServer(server.id), {
                   label: deletingServers.has(server.id) ? 'Deleting…' : 'Delete',
-                  disabled: deletingServers.has(server.id),
+                  disabled: deletingServers.has(server.id) || paused.disabled,
+                  disabledReason: editPausedReason,
                 }),
               ]
             : []
@@ -509,6 +520,7 @@ export function MCP() {
               <SettingsRow label='Authentication'>
                 <Chip
                   variant='border-shadow'
+                  {...paused}
                   onClick={async () => {
                     await startOauthForServer(server.id)
                   }}
@@ -646,6 +658,7 @@ export function MCP() {
                   label: 'Add server',
                   icon: Plus,
                   variant: 'primary',
+                  ...paused,
                   onSelect: () => setShowAddModal(true),
                 },
               ]
