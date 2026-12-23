@@ -1957,8 +1957,12 @@ final class Driver {
             snapshots.removeValue(forKey: bundle)
             return result
         } catch let error as ComputerError {
-            // Input that reached the app may have changed it, so only an untouched app keeps its references.
-            if inputDispatched { snapshots.removeValue(forKey: bundle); throw error }
+            // Input that reached the app may have changed it, so only an untouched app keeps its references. A later
+            // step that sent nothing, such as the click standing in for a refused open, cannot make the action unstarted.
+            if inputDispatched {
+                snapshots.removeValue(forKey: bundle)
+                throw error.dispatchState == "not_started" ? ComputerError(error.code, error.message + " The app may already have acted on this request, and this snapshot is gone: observe the app before retrying.") : error
+            }
             // Nothing landed, so the cursor must not suggest it did.
             cursor.hide()
             // Only a malformed or unsupported request leaves the observation itself usable.
