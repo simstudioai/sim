@@ -117,7 +117,6 @@
   "apps/sim/app/api/knowledge/slack/onboarding/route.test.ts": 0.4,
   "apps/sim/app/api/knowledge/utils.test.ts": 0.49,
   "apps/sim/app/api/logs/export/route.test.ts": 0.19,
-  "apps/sim/app/api/logs/stats/route.test.ts": 0.22,
   "apps/sim/app/api/mcp/capability-declarations.test.ts": 0.52,
   "apps/sim/app/api/mcp/discover/route.test.ts": 0.12,
   "apps/sim/app/api/mcp/events/route.test.ts": 0.26,

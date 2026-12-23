@@ -91,7 +91,6 @@ describe('resolveLogStatsWindow', () => {
     expect(resolved.segmentMs).toBe(60 * 60 * 1000)
   })
 
-  /** The dashboard schema has no `startDate <= endDate` refinement, so a crossed pair reaches here. */
   it('keeps a crossed requested pair from producing a non-positive bucket width', () => {
     const resolved = resolveLogStatsWindow({ minTime: null, maxTime: null }, 6, {
       requestedStart: new Date('2026-01-07T00:00:00.000Z'),

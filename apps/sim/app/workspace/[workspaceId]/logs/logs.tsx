@@ -13,7 +13,6 @@ import {
   Chip,
   ChipCombobox,
   ChipDropdown,
-  ChipTabs,
   cn,
   type ComboboxOption,
   Library,
@@ -58,7 +57,7 @@ import {
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { getLogsRefreshAction } from '@/app/workspace/[workspaceId]/logs/components/log-refresh-action'
-import { LOG_COLUMNS, LOGS_VIEWS } from '@/app/workspace/[workspaceId]/logs/constants'
+import { LOG_COLUMNS } from '@/app/workspace/[workspaceId]/logs/constants'
 import { useLogFilters } from '@/app/workspace/[workspaceId]/logs/hooks/use-log-filters'
 import { useSearchState } from '@/app/workspace/[workspaceId]/logs/hooks/use-search-state'
 import {
@@ -68,7 +67,6 @@ import {
   logDetailsTabUrlKeys,
   logFilterUrlKeys,
   logSortParams,
-  logsViewParam,
 } from '@/app/workspace/[workspaceId]/logs/search-params'
 import type { Suggestion } from '@/app/workspace/[workspaceId]/logs/types'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
@@ -78,7 +76,6 @@ import { useFolderMap, useFolders } from '@/hooks/queries/folders'
 import {
   prefetchLogDetail,
   useCancelExecution,
-  useDashboardStats,
   useLogByExecutionId,
   useLogPanelDetail,
   useLogSnapshotUpdates,
@@ -91,7 +88,7 @@ import { useDebounce } from '@/hooks/use-debounce'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useUrlSort } from '@/hooks/use-url-sort'
 import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
-import { Dashboard, LogDetails, LogRowContextMenu } from './components'
+import { LogDetails, LogRowContextMenu } from './components'
 import {
   getDisplayStatus,
   getLogWorkflowLabel,
@@ -105,7 +102,6 @@ import {
 } from './utils'
 
 const LOGS_PER_PAGE = 50 as const
-const LIVE_REFRESH_INTERVAL_MS = 10_000 as const
 /**
  * How long a row stepped to by keyboard stays selected before its detail is read, so stepping
  * through rows reads only the row the user stops on.
@@ -233,12 +229,6 @@ export default function Logs() {
     setTriggers,
   } = useLogFilters()
 
-  const [viewMode, setViewMode] = useQueryState(logsViewParam.key, {
-    ...logsViewParam.parser,
-    ...logFilterUrlKeys,
-  })
-  const isDashboardView = viewMode === 'dashboard'
-
   const [{ selectedLogId, isSidebarOpen, isStepping }, dispatch] = useReducer(logSelectionReducer, {
     selectedLogId: null,
     isSidebarOpen: false,
@@ -273,7 +263,7 @@ export default function Logs() {
   const isSidebarOpenRef = useRef(false)
   const shouldScrollIntoViewRef = useRef(false)
   const resourceTableRef = useRef<ResourceTableHandle>(null)
-  const activeViewRefetchRef = useRef<() => Promise<unknown>>(async () => {})
+  const logsRefetchRef = useRef<() => Promise<unknown>>(async () => {})
   const activeLogRefetchRef = useRef<() => void>(() => {})
   const activeLogTabRef = useRef<string>('overview')
   const logsQueryRef = useRef({ isFetching: false, hasNextPage: false, fetchNextPage: () => {} })
@@ -333,48 +323,22 @@ export default function Logs() {
     ]
   )
 
-  const logsQuery = useLogsSnapshot(workspaceId, logFilters, {
-    enabled: !isDashboardView || isSidebarOpen,
-  })
+  const logsQuery = useLogsSnapshot(workspaceId, logFilters)
   const logsBlocked = isBlockingQueryError(logsQuery)
   const logsData = logsBlocked ? undefined : logsQuery.data
   const newLogsQuery = useNewLogCount(
     workspaceId,
     logFilters,
-    logsQuery.isPlaceholderData ? undefined : logsQuery.data?.pages[0]?.snapshotAt,
-    { enabled: !isDashboardView }
+    logsQuery.isPlaceholderData ? undefined : logsQuery.data?.pages[0]?.snapshotAt
   )
   const newLogCount = newLogsQuery.data ?? 0
   const hasChangedPage = logsQuery.data?.pages.some((page) => page.snapshotChanged) === true
   const snapshotUpdatesQuery = useLogSnapshotUpdates(
     workspaceId,
     logsQuery.isPlaceholderData ? undefined : logsQuery.data?.pages[0],
-    { enabled: !isDashboardView && newLogCount === 0 && !hasChangedPage }
+    { enabled: newLogCount === 0 && !hasChangedPage }
   )
   const hasSnapshotUpdates = snapshotUpdatesQuery.data || hasChangedPage
-
-  const dashboardFilters = useMemo(
-    () => ({
-      timeRange,
-      startDate,
-      endDate,
-      level,
-      workflowIds,
-      folderIds,
-      triggers,
-      searchQuery: debouncedSearchQuery,
-    }),
-    [timeRange, startDate, endDate, level, workflowIds, folderIds, triggers, debouncedSearchQuery]
-  )
-
-  const dashboardStatsQuery = useDashboardStats(workspaceId, dashboardFilters, {
-    enabled: isDashboardView,
-    refetchInterval: LIVE_REFRESH_INTERVAL_MS,
-  })
-  const { refetch: refetchDashboardStats } = dashboardStatsQuery
-  const retryDashboardStats = useCallback(() => {
-    void refetchDashboardStats()
-  }, [refetchDashboardStats])
 
   const logs = useMemo(() => {
     return logsData?.pages?.flatMap((page) => page.logs) ?? []
@@ -411,11 +375,7 @@ export default function Logs() {
   selectedLogIndexRef.current = selectedLogIndex
   selectedLogIdRef.current = selectedLogId
   isSidebarOpenRef.current = isSidebarOpen
-  activeViewRefetchRef.current = () =>
-    Promise.all([
-      ...(isDashboardView ? [dashboardStatsQuery.refetch({ throwOnError: true })] : []),
-      ...(!isDashboardView || isSidebarOpen ? [logsQuery.refetch({ throwOnError: true })] : []),
-    ])
+  logsRefetchRef.current = () => logsQuery.refetch({ throwOnError: true })
   activeLogRefetchRef.current = selectedDetailQuery.refetch
   logsQueryRef.current = {
     isFetching: logsQuery.isFetching,
@@ -611,7 +571,7 @@ export default function Logs() {
     }
     setIsRefreshing(true)
     try {
-      await activeViewRefetchRef.current()
+      await logsRefetchRef.current()
     } catch (error) {
       toastError("Couldn't refresh logs", error)
     } finally {
@@ -619,11 +579,7 @@ export default function Logs() {
     }
   }, [])
 
-  useRegisterGlobalCommands(() => [
-    { id: 'logs-refresh', handler: () => handleRefresh() },
-    { id: 'logs-show-dashboard', handler: () => setViewMode('dashboard') },
-    { id: 'logs-show-logs', handler: () => setViewMode('logs') },
-  ])
+  useRegisterGlobalCommands(() => [{ id: 'logs-refresh', handler: () => handleRefresh() }])
 
   const loadMoreLogs = useCallback(() => {
     const { isFetching, hasNextPage, fetchNextPage } = logsQueryRef.current
@@ -1003,8 +959,8 @@ export default function Logs() {
   )
 
   const refreshAction = getLogsRefreshAction({
-    newLogCount: isDashboardView ? 0 : newLogCount,
-    hasUpdates: !isDashboardView && hasSnapshotUpdates,
+    newLogCount,
+    hasUpdates: hasSnapshotUpdates,
     isRefreshing,
     onRefresh: handleRefresh,
   })
@@ -1012,18 +968,7 @@ export default function Logs() {
   return (
     <>
       <Resource>
-        <Resource.Header
-          icon={Library}
-          title='Logs'
-          tabs={
-            <ChipTabs
-              aria-label='Logs view'
-              value={viewMode}
-              options={LOGS_VIEWS}
-              onChange={setViewMode}
-            />
-          }
-        />
+        <Resource.Header icon={Library} title='Logs' />
         <Resource.Options
           search={searchConfig}
           aside={<LogsScopeControls />}
@@ -1039,52 +984,36 @@ export default function Logs() {
           }}
           filterTags={panelFilterTags}
         />
-        {isDashboardView ? (
-          <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden'>
-            <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 md:px-page-inline'>
-              <Dashboard
-                stats={dashboardStatsQuery.data}
-                isLoading={dashboardStatsQuery.isLoading}
-                error={dashboardStatsQuery.error}
-                onRetry={retryDashboardStats}
-                isRetrying={dashboardStatsQuery.isFetching}
-                searchQuery={debouncedSearchQuery}
+        <Resource.Table
+          apiRef={resourceTableRef}
+          virtualized
+          columns={canViewCost ? LOG_COLUMNS : LOG_COLUMNS_WITHOUT_COST}
+          rows={rows}
+          emptyState={
+            !logsData ? (
+              logsLoadError || undefined
+            ) : listState === 'empty' ? (
+              'No logs yet'
+            ) : listState === 'no-results' ? (
+              <ResourceNoResults
+                noun='logs'
+                search={debouncedSearchQuery}
+                filterCount={filterCount}
+                onClear={handleClearAllFilters}
               />
-            </div>
-            {sidebarOverlay}
-          </div>
-        ) : (
-          <Resource.Table
-            apiRef={resourceTableRef}
-            virtualized
-            columns={canViewCost ? LOG_COLUMNS : LOG_COLUMNS_WITHOUT_COST}
-            rows={rows}
-            emptyState={
-              !logsData ? (
-                logsLoadError || undefined
-              ) : listState === 'empty' ? (
-                'No logs yet'
-              ) : listState === 'no-results' ? (
-                <ResourceNoResults
-                  noun='logs'
-                  search={debouncedSearchQuery}
-                  filterCount={filterCount}
-                  onClear={handleClearAllFilters}
-                />
-              ) : undefined
-            }
-            selectedRowId={selectedLogId}
-            onRowClick={handleLogClick}
-            onRowHover={handleLogHover}
-            onRowContextMenu={handleLogContextMenu}
-            onLoadMore={loadMoreLogs}
-            hasMore={Boolean(logsData) && (logsQuery.hasNextPage ?? false)}
-            isLoadingMore={logsQuery.isFetchingNextPage}
-            loadMoreFailed={logsQuery.isFetchNextPageError}
-            overlay={sidebarOverlay}
-          />
-        )}
-        {!isDashboardView && logsData && logsLoadError}
+            ) : undefined
+          }
+          selectedRowId={selectedLogId}
+          onRowClick={handleLogClick}
+          onRowHover={handleLogHover}
+          onRowContextMenu={handleLogContextMenu}
+          onLoadMore={loadMoreLogs}
+          hasMore={Boolean(logsData) && (logsQuery.hasNextPage ?? false)}
+          isLoadingMore={logsQuery.isFetchingNextPage}
+          loadMoreFailed={logsQuery.isFetchNextPageError}
+          overlay={sidebarOverlay}
+        />
+        {logsData && logsLoadError}
       </Resource>
 
       <LogRowContextMenu

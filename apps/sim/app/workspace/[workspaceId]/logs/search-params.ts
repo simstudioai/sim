@@ -1,6 +1,5 @@
 import { createParser, parseAsArrayOf, parseAsString, parseAsStringLiteral } from 'nuqs/server'
 import { createSortParams } from '@/lib/url-state'
-import { LOGS_VIEWS } from '@/app/workspace/[workspaceId]/logs/constants'
 import type { LogSortBy } from '@/hooks/queries/logs'
 import {
   CORE_TRIGGER_TYPES,
@@ -195,14 +194,4 @@ export const logDetailsTabParam = {
 export const logDetailsTabUrlKeys = {
   history: 'replace',
   clearOnDefault: true,
-} as const
-
-/**
- * The page's view, the runs list or the dashboard, so a link or a reload lands on the same one.
- * Written with {@link logFilterUrlKeys}: switching views replaces history and `logs` leaves the
- * URL clean.
- */
-export const logsViewParam = {
-  key: 'view',
-  parser: parseAsStringLiteral(LOGS_VIEWS.map((view) => view.value)).withDefault('logs'),
 } as const

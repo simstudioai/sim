@@ -66,21 +66,21 @@ const logDetailReadQuerySchema = logDetailQuerySchema.extend({
 })
 
 /**
- * Largest number of time buckets the dashboard stats read will build.
+ * Largest number of time buckets the log stats read will build.
  *
  * The bound is load-bearing, not cosmetic. `segmentCount` reaches
  * `buildDashboardStats` as the length of two densely materialized arrays — one
  * per workflow, one for the workspace aggregate — so an unbounded value
  * allocates without limit: `1e9` is a genuine 500. The lower bound is the
  * quieter half — `0` does not throw, it makes `segmentMs` `Infinity` and every
- * segment array empty, which serializes as `null` and hands the dashboard a
+ * segment array empty, which serializes as `null` and hands the caller a
  * shaped response with nothing in it. Both were reachable from the query
  * string.
  */
 export const MAX_STATS_SEGMENT_COUNT = 500
 
 /**
- * Largest number of per-workflow series the dashboard stats read will return.
+ * Largest number of per-workflow series the log stats read will return.
  *
  * `workflows` carries one entry per workflow that ran in the window, each with
  * `segmentCount` segments, so the response grows with the workspace rather than
@@ -89,16 +89,6 @@ export const MAX_STATS_SEGMENT_COUNT = 500
  * so the totals stay exact — and the truncation is reported rather than silent.
  */
 export const MAX_STATS_WORKFLOWS = 200
-
-export const statsQueryParamsSchema = logFilterQuerySchema.extend({
-  segmentCount: z.coerce
-    .number()
-    .int('segmentCount must be a whole number')
-    .min(1, 'segmentCount must be at least 1')
-    .max(MAX_STATS_SEGMENT_COUNT, `segmentCount cannot exceed ${MAX_STATS_SEGMENT_COUNT}`)
-    .optional()
-    .default(72),
-})
 
 const workflowSummarySchema = z
   .object({
@@ -460,16 +450,6 @@ export const getLogByExecutionIdContract = defineRouteContract({
     schema: z.object({
       data: workflowLogDetailSchema,
     }),
-  },
-})
-
-export const getDashboardStatsContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/logs/stats',
-  query: statsQueryParamsSchema,
-  response: {
-    mode: 'json',
-    schema: dashboardStatsResponseSchema,
   },
 })
 

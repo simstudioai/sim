@@ -1,5 +1,5 @@
 import React, { type ComponentType, type SVGProps } from 'react'
-import { cn, formatChartLatency } from '@sim/emcn'
+import { cn } from '@sim/emcn'
 import {
   Blimp,
   Box,
@@ -238,19 +238,6 @@ export function parseDuration(log: LogWithDuration): number | null {
   }
 
   return Number.isFinite(durationCandidate) ? durationCandidate : null
-}
-
-/**
- * Format latency value for display in dashboard UI.
- *
- * Delegates so the axis ticks and the surrounding table can never disagree about
- * what a duration reads as.
- *
- * @param ms - Latency in milliseconds (number)
- * @returns Formatted latency string
- */
-export function formatLatency(ms: number): string {
-  return formatChartLatency(ms)
 }
 
 /** A log time as the compact `MMM d HH:mm:ss` stamp and as a relative time. */

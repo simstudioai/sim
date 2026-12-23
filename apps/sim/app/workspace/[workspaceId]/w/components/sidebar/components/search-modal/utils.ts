@@ -107,7 +107,6 @@ export type PageActionContext =
   | 'knowledge'
   | 'knowledgeBase'
   | 'logs'
-  | 'logsDashboard'
 
 /** Where an {@link ActionItem} (a verb) is available. */
 type ActionContext = 'global' | PageActionContext
@@ -153,7 +152,6 @@ export const PAGE_CONTEXT_HOISTED_SECTION: Partial<Record<PageActionContext, Sea
   knowledge: 'knowledgeBases',
   knowledgeBase: 'knowledgeBases',
   logs: 'logs',
-  logsDashboard: 'logs',
 }
 
 /** Presentation group for an action without changing its stable result identity. */

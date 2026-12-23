@@ -1,7 +1,7 @@
 import type { DashboardStatsResponse, SegmentStats, WorkflowStats } from '@/lib/api/contracts/logs'
 import type { LogStatsBounds, LogStatsSegmentRow } from '@/lib/logs/stats-queries'
 
-/** Narrowest segment the dashboard will bucket into, so a short window is not sliced into sub-minute noise. */
+/** Narrowest segment the stats read will bucket into, so a short window is not sliced into sub-minute noise. */
 const MIN_SEGMENT_MS = 60_000
 
 /** The time window the segments cover, and how wide each one is. */
@@ -35,7 +35,7 @@ function usableBound(bound: Date | undefined): Date | undefined {
  *
  * An omitted edge still falls back to the rows that exist — the oldest matching
  * run on the left, and on the right the later of the newest matching run and
- * `now`, so a live dashboard's right edge is the present rather than the last
+ * `now`, so a live window's right edge is the present rather than the last
  * thing that happened.
  *
  * A workspace with no matching runs still has to answer with a window, because
@@ -64,11 +64,7 @@ export function resolveLogStatsWindow(
     endTime = requestedEnd ?? new Date(Math.max(new Date(bounds.maxTime).getTime(), now.getTime()))
   }
 
-  /**
-   * A crossed pair reaches here from the first-party dashboard, whose query
-   * schema carries no `startDate <= endDate` refinement, so the floor is what
-   * keeps `segmentMs` positive instead of zero or negative.
-   */
+  /** The floor keeps `segmentMs` positive should a crossed pair ever reach here. */
   const totalMs = Math.max(1, endTime.getTime() - startTime.getTime())
   return {
     startTime,
@@ -86,12 +82,12 @@ export interface BuildDashboardStatsOptions {
   includeHandledErrors?: boolean
   /**
    * Largest number of per-workflow series to return. Omitted means every
-   * workflow, which is what the first-party dashboard reads.
+   * workflow.
    */
   maxWorkflows?: number
   /**
-   * Whether buckets with no runs are materialized. Defaults to `true`, the
-   * dense series the first-party dashboard charts. `false` publishes only the
+   * Whether buckets with no runs are materialized. Defaults to `true`, a
+   * dense series. `false` publishes only the
    * buckets that hold at least one run — never more than `segmentCount` of
    * them — so a handful of runs on a wide window is a handful of entries rather
    * than `segmentCount` near-identical zero rows. The totals, `segmentMs`, and
@@ -108,7 +104,7 @@ export interface DashboardStatsResult {
 }
 
 /**
- * Folds grouped `(workflow, segment)` counts into the dashboard's per-workflow
+ * Folds grouped `(workflow, segment)` counts into per-workflow
  * series and the workspace aggregate.
  *
  * Pure by construction — no database, no authorization — so the bucketing,

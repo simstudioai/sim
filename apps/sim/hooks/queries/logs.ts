@@ -13,8 +13,6 @@ import {
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
-  type DashboardStatsResponse,
-  getDashboardStatsContract,
   getLogByExecutionIdContract,
   getLogDetailContract,
   listLogsContract,
@@ -22,7 +20,6 @@ import {
   type WorkflowLogDetail,
   type WorkflowLogRow,
   type WorkflowLogSummary,
-  type WorkflowStats,
 } from '@/lib/api/contracts/logs'
 import { cancelWorkflowExecutionContract } from '@/lib/api/contracts/workflows'
 import { getEndDateFromTimeRange, getStartDateFromTimeRange } from '@/lib/logs/filters'
@@ -30,8 +27,6 @@ import { parseQuery, queryToApiParams } from '@/lib/logs/query-parser'
 import { isLiveWorkflowExecutionStatus } from '@/lib/logs/types'
 import { prefetchQueryOnIntent } from '@/hooks/queries/utils/prefetch-query-on-intent'
 import type { TimeRange } from '@/stores/logs/filters/types'
-
-export type { DashboardStatsResponse, WorkflowStats }
 
 export type LogSortBy = 'date' | 'duration' | 'cost' | 'status'
 type LogSortOrder = 'asc' | 'desc'
@@ -42,7 +37,6 @@ export const NEW_LOG_COUNT_STALE_TIME = 10 * 1000
 const LOG_SNAPSHOT_UPDATES_STALE_TIME = 60 * 1000
 const LOG_DETAIL_STALE_TIME = 30 * 1000
 const LOG_BY_EXECUTION_STALE_TIME = 30 * 1000
-const LOG_DASHBOARD_STATS_STALE_TIME = 30 * 1000
 const CANCELLATION_POLL_INTERVAL_MS = 750
 const CANCELLATION_POLL_ATTEMPTS = 20
 
@@ -77,9 +71,6 @@ export const logKeys = {
   byExecutionAll: () => [...logKeys.all, 'byExecution'] as const,
   byExecution: (workspaceId: string | undefined, executionId: string | undefined) =>
     [...logKeys.byExecutionAll(), workspaceId ?? '', executionId ?? ''] as const,
-  stats: () => [...logKeys.all, 'stats'] as const,
-  stat: (workspaceId: string | undefined, filters: object) =>
-    [...logKeys.stats(), workspaceId ?? '', filters] as const,
 }
 
 export interface LogFilters {
@@ -597,43 +588,6 @@ export function prefetchLogDetail(queryClient: QueryClient, logId: string, works
   })
 }
 
-async function fetchDashboardStats(
-  workspaceId: string,
-  filters: Omit<LogFilters, 'limit' | 'sortBy' | 'sortOrder'>,
-  signal?: AbortSignal
-): Promise<DashboardStatsResponse> {
-  const params = new URLSearchParams()
-  applyFilterParams(params, filters)
-
-  return requestJson(getDashboardStatsContract, {
-    query: {
-      workspaceId,
-      ...Object.fromEntries(params.entries()),
-    },
-    signal,
-  })
-}
-
-interface UseDashboardStatsOptions {
-  enabled?: boolean
-  refetchInterval?: number | false
-}
-
-export function useDashboardStats(
-  workspaceId: string | undefined,
-  filters: Omit<LogFilters, 'limit' | 'sortBy' | 'sortOrder'>,
-  options?: UseDashboardStatsOptions
-) {
-  return useQuery({
-    queryKey: logKeys.stat(workspaceId, filters),
-    queryFn: ({ signal }) => fetchDashboardStats(workspaceId as string, filters, signal),
-    enabled: Boolean(workspaceId) && (options?.enabled ?? true),
-    refetchInterval: options?.refetchInterval ?? false,
-    staleTime: LOG_DASHBOARD_STATS_STALE_TIME,
-    placeholderData: keepPreviousData,
-  })
-}
-
 export function useCancelExecution(workspaceId: string) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -718,7 +672,6 @@ export function useCancelExecution(workspaceId: string) {
       queryClient.invalidateQueries({ queryKey: logKeys.lists() })
       queryClient.invalidateQueries({ queryKey: logKeys.details() })
       queryClient.invalidateQueries({ queryKey: logKeys.byExecutionAll() })
-      queryClient.invalidateQueries({ queryKey: logKeys.stats() })
     },
   })
 }
@@ -758,7 +711,6 @@ export function useRetryExecution() {
       queryClient.invalidateQueries({ queryKey: logKeys.lists() })
       queryClient.invalidateQueries({ queryKey: logKeys.details() })
       queryClient.invalidateQueries({ queryKey: logKeys.byExecutionAll() })
-      queryClient.invalidateQueries({ queryKey: logKeys.stats() })
     },
   })
 }
