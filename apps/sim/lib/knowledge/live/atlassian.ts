@@ -3,6 +3,7 @@ import { collaboratorNames, oldestInstant } from '@/lib/knowledge/live/activity-
 import { dateSortDirection, nativeText } from '@/lib/knowledge/live/dates'
 import {
   array,
+  NATIVE_DOCUMENT_BODY_TIMEOUT_MS,
   NativeSearchError,
   object,
   segment,
@@ -1114,7 +1115,10 @@ async function readConfluence(
     contentKind = 'page'
   }
   const content = (type: string) =>
-    client.json(`${api}/${type}/${segment(contentId)}`, { query: { 'body-format': 'view' } })
+    client.json(`${api}/${type}/${segment(contentId)}`, {
+      query: { 'body-format': 'view' },
+      timeoutMs: NATIVE_DOCUMENT_BODY_TIMEOUT_MS,
+    })
   /** A reference issued before kinds were recorded may name a blog post; its page read is a 404. */
   const row = object(
     kind === undefined

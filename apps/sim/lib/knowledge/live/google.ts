@@ -8,6 +8,7 @@ import { readDiscussionSection } from '@/lib/knowledge/live/discussion'
 import { driveDownloadExtension, readDriveFileContent } from '@/lib/knowledge/live/drive-content'
 import {
   array,
+  NATIVE_DOCUMENT_BODY_TIMEOUT_MS,
   NativeSearchError,
   object,
   segment,
@@ -299,9 +300,11 @@ async function readDriveBody(
     document.kind === 'application/vnd.google-apps.document' ||
     document.kind === 'application/vnd.google-apps.presentation'
   ) {
-    return client.text(`/drive/v3/files/${segment(id)}/export`, {
-      mimeType: 'text/plain',
-    })
+    return client.text(
+      `/drive/v3/files/${segment(id)}/export`,
+      { mimeType: 'text/plain' },
+      { timeoutMs: NATIVE_DOCUMENT_BODY_TIMEOUT_MS }
+    )
   }
   if (document.kind === 'application/vnd.google-apps.spreadsheet') {
     const metadata = object(
