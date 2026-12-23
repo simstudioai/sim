@@ -17,7 +17,6 @@ import {
   toast,
   Trash,
   Upload,
-  useCopyToClipboard,
 } from '@sim/emcn'
 import { Download, Share } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -103,7 +102,7 @@ import {
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
-import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { copyRecordId, copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
 import { DeleteConfirmModal } from '@/app/workspace/[workspaceId]/files/components/delete-confirm-modal'
 import { FileRowContextMenu } from '@/app/workspace/[workspaceId]/files/components/file-row-context-menu'
@@ -331,7 +330,6 @@ function FilesContent() {
   )
   const { isCapabilityAllowed } = usePermissionConfig()
   const canDownloadArchive = isCapabilityAllowed('files.bulk_download')
-  const { copy: copyToClipboard } = useCopyToClipboard()
 
   // Joined for the live file tree: a `workspace-files-changed` broadcast invalidates the
   // browser. "Who's in this file" comes from the file-doc room (see FileDocRoomProvider),
@@ -1530,15 +1528,13 @@ function FilesContent() {
   const handleContextMenuCopyLink = useCallback(() => {
     const item = contextMenuItemRef.current
     if (item?.kind === 'file') {
-      void copyToClipboard(
-        `${window.location.origin}/workspace/${workspaceId}/files/${item.file.id}`
-      ).then((copied) => {
-        if (copied) toast.success('Link copied')
-        else toast.error("Couldn't copy link")
-      })
+      void copyWithToast(
+        `${window.location.origin}/workspace/${workspaceId}/files/${item.file.id}`,
+        'link'
+      )
     }
     closeContextMenu()
-  }, [closeContextMenu, copyToClipboard, workspaceId])
+  }, [closeContextMenu, workspaceId])
 
   const handleContextMenuRename = useCallback(() => {
     const item = contextMenuItemRef.current

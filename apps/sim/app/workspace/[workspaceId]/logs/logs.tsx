@@ -24,7 +24,6 @@ import {
   PopoverAnchor,
   PopoverContent,
   toast,
-  useCopyToClipboard,
 } from '@sim/emcn'
 import { Workflow } from '@sim/emcn/icons'
 import { formatCount, formatDuration } from '@sim/utils/formatting'
@@ -63,6 +62,7 @@ import {
   type ResourceTableHandle,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { getLogsRefreshAction } from '@/app/workspace/[workspaceId]/logs/components/log-refresh-action'
 import { LOG_COLUMNS, LOGS_VIEWS } from '@/app/workspace/[workspaceId]/logs/constants'
 import { useLogFilters } from '@/app/workspace/[workspaceId]/logs/hooks/use-log-filters'
@@ -222,7 +222,6 @@ function getTriggerIcon(
 export default function Logs() {
   const params = useParams()
   const router = useRouter()
-  const { copy: copyToClipboard } = useCopyToClipboard()
   const workspaceId = params.workspaceId as string
 
   const {
@@ -541,11 +540,8 @@ export default function Logs() {
   const handleCopyLink = useCallback(() => {
     if (!contextMenuLog?.executionId) return
     const url = `${window.location.origin}/workspace/${workspaceId}/logs?executionId=${contextMenuLog.executionId}`
-    void copyToClipboard(url).then((copied) => {
-      if (copied) toast.success('Link copied')
-      else toast.error("Couldn't copy link")
-    })
-  }, [contextMenuLog, workspaceId, copyToClipboard])
+    void copyWithToast(url, 'link')
+  }, [contextMenuLog, workspaceId])
 
   const handleOpenWorkflow = useCallback(() => {
     const wfId = contextMenuLog ? resolveLogWorkflowId(contextMenuLog) : null

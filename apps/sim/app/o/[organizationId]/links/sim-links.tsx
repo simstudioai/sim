@@ -1,9 +1,8 @@
 'use client'
 
 import { type MouseEvent, useCallback, useMemo, useState } from 'react'
-import { Avatar, ChipConfirmModal, toast, writeTextToClipboard } from '@sim/emcn'
+import { Avatar, ChipConfirmModal } from '@sim/emcn'
 import { Link } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
@@ -36,13 +35,12 @@ import {
   Resource,
   type ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useDeleteSimLink, useSimLinks } from '@/hooks/queries/sim-links'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useUrlSort } from '@/hooks/use-url-sort'
-
-const logger = createLogger('SimLinks')
 
 const SORT_OPTIONS = [
   { id: 'name', label: 'Name' },
@@ -60,13 +58,7 @@ function openLink(name: string) {
 }
 
 async function copyLink(name: string) {
-  try {
-    await writeTextToClipboard(simLinkUrl(window.location.origin, name))
-    toast.success('Link copied')
-  } catch (error) {
-    logger.error('Failed to copy Sim link', { error })
-    toast.error("Couldn't copy link")
-  }
+  await copyWithToast(simLinkUrl(window.location.origin, name), 'link')
 }
 
 interface SimLinksProps {

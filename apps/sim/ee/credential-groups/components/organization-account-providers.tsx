@@ -1,14 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  ActivityRow,
-  Badge,
-  ChipConfirmModal,
-  EmptyLine,
-  toast,
-  writeTextToClipboard,
-} from '@sim/emcn'
+import { ActivityRow, Badge, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
 import { Plus, RefreshCw } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
@@ -27,7 +20,11 @@ import {
   getCredentialGroupProviderId,
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
-import { copyLinkAction, deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import {
+  copyLinkAction,
+  copyWithToast,
+  deleteAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   credentialGroupProviderSearchParam,
   credentialGroupProviderSearchUrlKeys,
@@ -57,11 +54,9 @@ import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
  * signs in and only reaches their own enrollment.
  */
 function copyConnectLink(publicId: string, provider: CredentialGroupProvider) {
-  void writeTextToClipboard(
-    buildCredentialGroupConnectUrl({ publicId, provider: getCredentialGroupProviderId(provider) })
-  ).then(
-    () => toast.success('Link copied'),
-    () => toast.error("Couldn't copy link")
+  void copyWithToast(
+    buildCredentialGroupConnectUrl({ publicId, provider: getCredentialGroupProviderId(provider) }),
+    'link'
   )
 }
 

@@ -17,10 +17,8 @@ import {
   cn,
   Library,
   Spinner,
-  toast,
   useNativeSurfaceOcclusionReady,
   useOverlayPresence,
-  writeTextToClipboard,
 } from '@sim/emcn'
 import {
   Columns3,
@@ -65,7 +63,7 @@ import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/ca
 import { captureEvent } from '@/lib/posthog/client'
 import { toSearchToken } from '@/lib/search/tokens'
 import { parseWorkspaceFileFolderDisplayPath } from '@/lib/workspace-files/folder-display-path'
-import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { copyRecordId, copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useCanOpenFileShare } from '@/app/workspace/[workspaceId]/files/components/share-modal/share-access'
 import { logsViewParam } from '@/app/workspace/[workspaceId]/logs/search-params'
 import { useInvokeGlobalCommand } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
@@ -369,14 +367,7 @@ function SearchModalContent({
         exactQueries: ['copy'],
         icon: Link,
         context: 'workflow',
-        run: () => {
-          writeTextToClipboard(window.location.href)
-            .then(() => toast.success('Link copied'))
-            .catch((error) => {
-              logger.error('Failed to copy workflow link to clipboard', { error })
-              toast.error("Couldn't copy link")
-            })
-        },
+        run: () => void copyWithToast(window.location.href, 'link'),
       },
       ...copyIdItem('workflow', currentWorkflowId)
     )
