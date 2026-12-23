@@ -32,7 +32,7 @@ const accessGrantItemKeySchema = z
   .min(1)
   .max(1024)
   .describe(
-    'An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`.'
+    'An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`. `api:search`, `oauth_app:` and `search_source:` items need a grant that applies everywhere.'
   )
 
 const endsAtInputSchema = z.iso.datetime({ offset: true })
@@ -273,6 +273,12 @@ export const effectiveAccessSchema = z.object({
           .enum(['group', 'grant', 'none'])
           .describe(
             '`grant` when a grant changed it, `group` when the group decided it, `none` when no group governs.'
+          ),
+        groupName: z
+          .string()
+          .nullable()
+          .describe(
+            'The permission group the setting is read from; null when none governs it. An organization-level setting, such as `allowedSearchSources`, is always read from the default group.'
           ),
         grants: z.array(grantSourceSchema).describe('The grants that changed it.'),
       })

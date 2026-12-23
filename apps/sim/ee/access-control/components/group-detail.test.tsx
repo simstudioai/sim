@@ -197,12 +197,14 @@ describe('saving a group another admin changed meanwhile', () => {
     client.setQueryData(allowedProvidersKeys.blacklisted(), { blacklistedProviders: [] })
     let stored = { ...group.config, allowedSearchSources: ['jira'] }
     const sent: Record<string, unknown>[] = []
+    const bases: Record<string, unknown>[] = []
     vi.stubGlobal(
       'fetch',
       vi.fn(async (_url: string, init?: RequestInit) => {
         if (init?.method !== 'PUT') return jsonResponse({ error: 'Not stubbed' }, 503)
-        const { config } = JSON.parse(String(init.body))
+        const { config, configBase } = JSON.parse(String(init.body))
         sent.push(config)
+        bases.push(configBase)
         stored = { ...stored, ...config }
         const { workspaces, creatorName, creatorEmail, ...row } = group
         return jsonResponse({
@@ -224,6 +226,9 @@ describe('saving a group another admin changed meanwhile', () => {
     setProviderState('openai', 'Allowed')
     await save()
     expect(sent).toHaveLength(2)
+    /** Each save names what its edits started from, so the server can refuse a stale one. */
+    expect(bases[0]).toEqual({ allowedModelProviders: group.config.allowedModelProviders })
+    expect(bases[1]).toEqual(sent[0])
     expect(stored.allowedSearchSources).toEqual(['jira'])
   })
 })

@@ -11,6 +11,8 @@ import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   parsePermissionGroupConfig,
   type PermissionGroupConfig,
+  type PermissionGroupConfigKey,
+  sameSetting,
 } from '@/lib/permission-groups/fields'
 import { resolveAvailableAgentDefaultModel } from '@/lib/permission-groups/model-access.server'
 import {
@@ -29,8 +31,31 @@ export interface PermissionGroupChanges {
   name?: string
   description?: string | null
   config?: Partial<PermissionGroupConfig>
+  /** What the settings in `config` were when the edit began; the save is refused if one moved. */
+  configBase?: Partial<PermissionGroupConfig>
   isDefault?: boolean
   workspaceIds?: string[]
+}
+
+/**
+ * Refuses an edit made from a value someone else has since replaced. A list is saved whole, so
+ * writing one edited from an older copy would undo the other change.
+ */
+function assertConfigUnmoved(
+  stored: PermissionGroupConfig,
+  { config = {}, configBase = {} }: PermissionGroupChanges
+) {
+  const moved = (Object.keys(configBase) as PermissionGroupConfigKey[]).some(
+    (key) =>
+      key in config &&
+      !sameSetting(stored[key], configBase[key]) &&
+      !sameSetting(stored[key], config[key])
+  )
+  if (moved)
+    throw new OrchestrationError(
+      'conflict',
+      'Someone else changed these settings after you opened this page. Reload it, then make your change again.'
+    )
 }
 
 export async function requirePermissionGroup(
@@ -248,6 +273,8 @@ export async function updatePermissionGroupRecord(
       tx
     )
     const group = await requirePermissionGroup(organizationId, groupId, tx)
+    const storedConfig = parsePermissionGroupConfig(group.config)
+    assertConfigUnmoved(storedConfig, updates)
     if (updates.name !== undefined)
       await assertAvailableName(organizationId, updates.name, tx, groupId)
     const isDefault = updates.isDefault ?? group.isDefault
@@ -271,9 +298,7 @@ export async function updatePermissionGroupRecord(
     if (scopeProvided) await assertWorkspacesUnclaimed(organizationId, groupId, workspaceIds, tx)
     const now = new Date()
     if (updates.isDefault === true) await demoteDefault(organizationId, now, tx)
-    const config = updates.config
-      ? { ...parsePermissionGroupConfig(group.config), ...updates.config }
-      : parsePermissionGroupConfig(group.config)
+    const config = { ...storedConfig, ...updates.config }
     validateAgentDefault(config)
     const [updated] = await tx
       .update(permissionGroup)
@@ -302,7 +327,7 @@ export async function updatePermissionGroupRecord(
       group: { ...updated, config: parsePermissionGroupConfig(updated.config), workspaceIds },
       previous: {
         ...group,
-        config: parsePermissionGroupConfig(group.config),
+        config: storedConfig,
         workspaceIds: previousWorkspaceIds,
       },
     }

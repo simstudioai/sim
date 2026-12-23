@@ -19802,12 +19802,12 @@
             "name": "item",
             "in": "query",
             "required": true,
-            "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`.",
+            "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`. `api:search`, `oauth_app:` and `search_source:` items need a grant that applies everywhere.",
             "schema": {
               "type": "string",
               "minLength": 1,
               "maxLength": 1024,
-              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`."
+              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`. `api:search`, `oauth_app:` and `search_source:` items need a grant that applies everywhere."
             }
           },
           {
@@ -20014,6 +20014,7 @@
                             "key": "allowSearchApi",
                             "value": true,
                             "source": "grant",
+                            "groupName": "Basic Access",
                             "grants": [
                               {
                                 "grantId": "grant-123",
@@ -43292,7 +43293,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1024,
-              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`."
+              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`. `api:search`, `oauth_app:` and `search_source:` items need a grant that applies everywhere."
             },
             "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own."
           },
@@ -43511,7 +43512,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1024,
-              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`."
+              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`. `api:search`, `oauth_app:` and `search_source:` items need a grant that applies everywhere."
             },
             "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own."
           },
@@ -44268,6 +44269,17 @@
                   "enum": ["group", "grant", "none"],
                   "description": "`grant` when a grant changed it, `group` when the group decided it, `none` when no group governs."
                 },
+                "groupName": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The permission group the setting is read from; null when none governs it. An organization-level setting, such as `allowedSearchSources`, is always read from the default group."
+                },
                 "grants": {
                   "type": "array",
                   "items": {
@@ -44312,7 +44324,7 @@
                   "description": "The grants that changed it."
                 }
               },
-              "required": ["key", "value", "source", "grants"],
+              "required": ["key", "value", "source", "groupName", "grants"],
               "additionalProperties": false
             },
             "description": "Every setting, with its value and what decided it."
@@ -44421,6 +44433,7 @@
                   "key": "allowSearchApi",
                   "value": true,
                   "source": "grant",
+                  "groupName": "Basic Access",
                   "grants": [
                     {
                       "grantId": "grant-123",

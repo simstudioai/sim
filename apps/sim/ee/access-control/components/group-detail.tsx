@@ -34,7 +34,7 @@ import {
   PLATFORM_CATEGORY_ORDER,
   PLATFORM_FEATURES,
 } from '@/lib/permission-groups/features'
-import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { type PermissionGroupConfig, sameSetting } from '@/lib/permission-groups/fields'
 import { resolveAgentDefaultModel } from '@/lib/permission-groups/model-access'
 import {
   groupSearchParam,
@@ -127,13 +127,6 @@ function StatusFilterChip({ value, onChange }: StatusFilterChipProps) {
       className='w-[140px] shrink-0 max-sm:min-w-0 max-sm:flex-1'
     />
   )
-}
-
-function sameSetting(before: unknown, after: unknown) {
-  if (!Array.isArray(before) || !Array.isArray(after)) return before === after
-  const members = new Set(before)
-  const others = new Set(after)
-  return members.size === others.size && [...members].every((member) => others.has(member))
 }
 
 /** The settings of `after` that differ from `before`. A list's order does not count. */
@@ -488,7 +481,10 @@ export function GroupDetail({
       const result = await updatePermissionGroup.mutateAsync({
         id: viewingGroup.id,
         organizationId,
-        ...(hasConfigChanges && { config: changedConfig }),
+        ...(hasConfigChanges && {
+          config: changedConfig,
+          configBase: changedSettings(editingConfig, viewingGroup.config),
+        }),
         ...(nameChanged && { name: trimmedName }),
         ...(descriptionChanged && { description: trimmedDescription || null }),
       })
@@ -922,7 +918,7 @@ export function GroupDetail({
                     Sim Search sources
                     <Info label='About Sim Search sources'>
                       Everyone can use a checked source once it is added in Sources. Any other
-                      source needs a grant.
+                      source needs a grant that applies everywhere.
                     </Info>
                   </span>
                 }

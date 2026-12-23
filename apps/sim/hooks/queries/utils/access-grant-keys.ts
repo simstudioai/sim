@@ -41,8 +41,9 @@ export const accessGrantKeys = {
 }
 
 /**
- * Refreshes the effective-access and item-holder views, which Search sources the viewer can use,
- * and the results and documents read through them. Anything that moves what a person can use moves them: a grant, a permission group's config,
+ * Refreshes the effective-access and item-holder views and which Search sources the viewer can use,
+ * and drops the results and documents read through them, so none outlives access the viewer lost.
+ * Anything that moves what a person can use moves them: a grant, a permission group's config,
  * members or workspaces, or organization membership.
  */
 export function invalidateAccessViews(queryClient: QueryClient) {
@@ -51,8 +52,8 @@ export function invalidateAccessViews(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: searchIntegrationKeys.lists() })
   void queryClient.invalidateQueries({ queryKey: searchSourceKeys.lists() })
   void queryClient.invalidateQueries({ queryKey: personalSearchIntegrationKeys.lists() })
-  void queryClient.invalidateQueries({ queryKey: knowledgeKeys.searches() })
-  void queryClient.invalidateQueries({ queryKey: knowledgeKeys.details() })
+  void queryClient.resetQueries({ queryKey: knowledgeKeys.searches() })
+  void queryClient.resetQueries({ queryKey: knowledgeKeys.details() })
 }
 
 /** Whether `queryKey` starts with `prefix`, for keeping a placeholder within one scope. */

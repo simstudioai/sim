@@ -9010,6 +9010,7 @@ type GetMemberEffectiveAccessResponseRef0 = {
       | 'allowedSearchSources'
     value: boolean | Array<string> | string | null
     source: 'group' | 'grant' | 'none'
+    groupName: string | null
     grants: Array<{
       grantId: string
       grantName: string
@@ -28107,7 +28108,7 @@ export const V2_OPERATIONS = {
         kind: 'string',
         required: true,
         describe:
-          'An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`.',
+          'An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`. `api:search`, `oauth_app:` and `search_source:` items need a grant that applies everywhere.',
       },
       workspaceId: {
         kind: 'string',

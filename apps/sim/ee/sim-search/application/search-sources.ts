@@ -108,7 +108,7 @@ export const listSearchSources = defineAuthorizedKnowledgeUseCase({
     if (candidates.length === 0) return { sources: [], nextCursor: null }
     const scanned = candidates.slice(0, SEARCH_SOURCE_CANDIDATE_PAGE_SIZE)
 
-    const { organizationId } = context
+    const organizationId = context.organizationId ?? context.workspaceOrganizationId
     const [availability, access, isAdmin] = await Promise.all([
       resolveKnowledgeAccessAvailability(context),
       organizationId ? listSearchSourceAccess(organizationId, searchViewer(principal)) : null,

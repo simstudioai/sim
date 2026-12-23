@@ -11,6 +11,8 @@ import {
 import type { DbOrTx } from '@/lib/db/types'
 import {
   type AccessGrantItemOutcome,
+  type ApplicableAccessGrantItem,
+  type AppliedAccessGrants,
   applyAccessGrants,
 } from '@/lib/permission-groups/access-grants'
 import { accessGrantAppliesAt } from '@/lib/permission-groups/access-grants.server'
@@ -21,6 +23,7 @@ import {
 } from '@/lib/permission-groups/access-items'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
+  isOrganizationLevelKey,
   type PermissionGroupConfig,
   type PermissionGroupConfigKey,
 } from '@/lib/permission-groups/fields'
@@ -44,8 +47,10 @@ interface EffectiveAccessGrantSource {
 interface EffectiveAccessSetting {
   key: PermissionGroupConfigKey
   value: PermissionGroupConfig[PermissionGroupConfigKey]
-  /** `grant` when a grant changed it, `group` when the governing group decided it, else `none`. */
+  /** `grant` when a grant changed it, `group` when a group decided it, else `none`. */
   source: 'group' | 'grant' | 'none'
+  /** The group the setting is read from: the default group for an organization-level one. */
+  groupName: string | null
   grants: EffectiveAccessGrantSource[]
 }
 
@@ -73,8 +78,9 @@ export interface MemberEffectiveAccess extends EffectiveAccess {
 /**
  * Every setting a member has at a place, and what decided it: the governing group (in a workspace,
  * the group `resolveWorkspaceGroup` picks; outside one, the default group), or each grant that
- * lifted part of it, with the grant's reason and end date. The same resolution the gates run, for
- * an organization permission groups govern.
+ * lifted part of it, with the grant's reason and end date. An organization-level setting is read
+ * from the default group in a workspace too. The same resolution the gates run, for an
+ * organization permission groups govern.
  */
 export async function readEffectiveAccess(
   organizationId: string,
@@ -82,12 +88,19 @@ export async function readEffectiveAccess(
   workspaceId: string | null,
   executor: DbOrTx = db
 ): Promise<EffectiveAccess> {
-  const [group, items] = await loadGroupAndGrants(userId, organizationId, workspaceId, executor)
-  const applied = applyAccessGrants(group?.config ?? null, items)
-  const config = mergeEnvAllowlist(applied.config)
+  const [[group, items], defaultGroup] = await Promise.all([
+    loadGroupAndGrants(userId, organizationId, workspaceId, executor),
+    workspaceId ? resolveDefaultGroup(organizationId, executor) : null,
+  ])
+  const place = resolvePlace(group, items)
+  /** A grant limited to workspaces cannot hold an organization-level item, so none is lifted here. */
+  const organization = workspaceId ? resolvePlace(defaultGroup, items) : place
   /** The deployment's `ALLOWED_INTEGRATIONS` still applies after a grant, as at the gates. */
-  const outcomes = applied.outcomes.map(({ item, outcome }) => {
+  const outcomes = items.map((item, index) => {
     const parsed = parseAccessItemKey(item.targetKey)
+    const { config, outcomes } =
+      parsed && isOrganizationLevelKey(accessItemConfigKey(parsed)) ? organization : place
+    const { outcome } = outcomes[index]
     return outcome === 'lifted' && config && parsed && isAccessItemRestricted(parsed, config)
       ? { item, outcome: 'deployment_restricted' as const }
       : { item, outcome }
@@ -118,16 +131,33 @@ export async function readEffectiveAccess(
       : null,
     grants: [...grants.values()],
     settings: settingsOf(
-      config ?? DEFAULT_PERMISSION_GROUP_CONFIG,
-      group ? 'group' : 'none',
+      (key) => (isOrganizationLevelKey(key) ? organization : place),
       lifted.map(({ item }) => item)
     ),
   }
 }
 
+/** One group's config with a person's grant items applied, and how each item fared, in order. */
+interface ResolvedPlace {
+  groupName: string | null
+  config: PermissionGroupConfig | null
+  outcomes: AppliedAccessGrants['outcomes']
+}
+
+function resolvePlace(
+  group: ResolvedPermissionGroup | null,
+  items: readonly ApplicableAccessGrantItem[]
+): ResolvedPlace {
+  const applied = applyAccessGrants(group?.config ?? null, items)
+  return {
+    groupName: group?.groupName ?? null,
+    config: mergeEnvAllowlist(applied.config),
+    outcomes: applied.outcomes,
+  }
+}
+
 function settingsOf(
-  config: PermissionGroupConfig,
-  base: 'group' | 'none',
+  placeOf: (key: PermissionGroupConfigKey) => ResolvedPlace,
   lifted: readonly {
     grantId: string
     grantName: string
@@ -153,12 +183,14 @@ function settingsOf(
     byGrant.set(item.grantId, source)
     sourcesByKey.set(configKey, byGrant)
   }
-  return (Object.keys(config) as PermissionGroupConfigKey[]).map((key) => {
+  return (Object.keys(DEFAULT_PERMISSION_GROUP_CONFIG) as PermissionGroupConfigKey[]).map((key) => {
+    const { config, groupName } = placeOf(key)
     const grants = [...(sourcesByKey.get(key)?.values() ?? [])]
     return {
       key,
-      value: config[key],
-      source: grants.length > 0 ? 'grant' : base,
+      value: (config ?? DEFAULT_PERMISSION_GROUP_CONFIG)[key],
+      source: grants.length > 0 ? 'grant' : groupName === null ? 'none' : 'group',
+      groupName,
       grants,
     }
   })
@@ -195,7 +227,8 @@ export interface AccessItemHolders {
 /**
  * Who has an item at a place, and why: the state the group governing the place gives it, and
  * every live grant holding it that applies there, with its people. Outside a workspace only the
- * default group and grants that apply everywhere count. `grants` comes from the caller, which
+ * default group and grants that apply everywhere count, as they do anywhere for an item that takes
+ * effect across the organization. `grants` comes from the caller, which
  * reads the organization's grants once.
  */
 export async function readAccessItemHolders(
@@ -221,9 +254,10 @@ export async function readAccessItemHolders(
 ): Promise<AccessItemHolders> {
   const item = parseAccessItemKey(itemKey)
   if (!item) return { item: itemKey, groups: [], grants: [], personalGrantsTruncated }
-  const governing = workspaceId
-    ? await resolveWorkspaceGroup(organizationId, workspaceId, executor)
-    : await resolveDefaultGroup(organizationId, executor)
+  const governing =
+    workspaceId && !isOrganizationLevelKey(accessItemConfigKey(item))
+      ? await resolveWorkspaceGroup(organizationId, workspaceId, executor)
+      : await resolveDefaultGroup(organizationId, executor)
   const groups = governing ? [governing] : []
   const applying = grantsHoldingItem.filter(
     (grant) =>

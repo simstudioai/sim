@@ -14,6 +14,8 @@ import {
   member,
   organizationSearchIntegration,
   permissionGroup,
+  permissionGroupWorkspace,
+  permissions,
   resourcePolicy,
   user,
   workspace,
@@ -40,7 +42,12 @@ vi.hoisted(() => {
   })
 })
 
-import { createAccessGrant, deleteAccessGrant } from '@/lib/access-grants/application/use-cases'
+import {
+  createAccessGrant,
+  deleteAccessGrant,
+  listAccessItemHolders,
+  readMemberEffectiveAccess,
+} from '@/lib/access-grants/application/use-cases'
 import { requireAssistantToolAccess } from '@/lib/assistant-actions/catalog'
 import {
   groupId,
@@ -60,10 +67,13 @@ import {
 } from '@/lib/knowledge/live/accounts'
 import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
+import { updatePermissionGroup } from '@/lib/permission-groups/application/use-cases'
+import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import {
   approveSearchIntegration,
   listSearchIntegrations,
 } from '@/ee/sim-search/application/search-integrations'
+import { listSearchSources } from '@/ee/sim-search/application/search-sources'
 
 registerToolPermissionsFixture()
 
@@ -296,6 +306,125 @@ describe('Search source audience', () => {
     const list = await defaultList()
     expect(list).not.toContain('jira')
     expect(list).not.toContain('google_drive')
+  })
+
+  it('lists a withheld source as not approved to a member inside a workspace', async () => {
+    const baseId = generateId()
+    await db.insert(knowledgeBase).values({
+      id: baseId,
+      userId: adminId,
+      workspaceId,
+      name: 'Workspace search index',
+      isSearchIndex: true,
+    })
+    try {
+      await db.insert(knowledgeConnector).values({
+        id: generateId(),
+        knowledgeBaseId: baseId,
+        connectorType: 'jira',
+        sourceConfig: {},
+        accessMode: 'admin',
+      })
+      const approvedFor = async (principal: SessionPrincipal) =>
+        (
+          await listSearchSources.execute({
+            principal,
+            input: {
+              workspaceId,
+              cursorRoute: { method: 'GET', path: '/api/knowledge/sim-search/sources' },
+            },
+          })
+        ).sources.map((source) => source.approved)
+
+      await db.insert(permissions).values({
+        id: generateId(),
+        userId: memberId,
+        entityType: 'workspace',
+        entityId: workspaceId,
+        permissionType: 'read',
+      })
+      await setAudience('jira', 'everyone')
+      expect(await approvedFor(memberSession)).toEqual([true])
+      await setAudience('jira', 'granted')
+      expect(await approvedFor(memberSession)).toEqual([false])
+      expect(await approvedFor(admin)).toEqual([true])
+    } finally {
+      await db.delete(knowledgeBase).where(eq(knowledgeBase.id, baseId))
+      await db.delete(permissions).where(eq(permissions.userId, memberId))
+    }
+  })
+
+  it('refuses a group save whose source list was edited from an older one', async () => {
+    const withoutSlack = LIVE_SEARCH_PROVIDER_IDS.filter((id) => id !== 'slack')
+    const save = (
+      base: PermissionGroupConfig['allowedSearchSources'],
+      allowedSearchSources: PermissionGroupConfig['allowedSearchSources']
+    ) =>
+      updatePermissionGroup.execute({
+        principal: admin,
+        input: {
+          organizationId,
+          groupId: defaultGroupId,
+          changes: {
+            config: { allowedSearchSources },
+            configBase: { allowedSearchSources: base },
+          },
+        },
+      })
+    await setAudience('jira', 'granted')
+
+    await expect(save(null, withoutSlack)).rejects.toMatchObject({ code: 'conflict' })
+    expect(await defaultList()).toEqual(LIVE_SEARCH_PROVIDER_IDS.filter((id) => id !== 'jira'))
+
+    /** The same list in another order is not a change. */
+    const current = LIVE_SEARCH_PROVIDER_IDS.filter((id) => id !== 'jira').reverse()
+    const next = withoutSlack.filter((id) => id !== 'jira')
+    await save(current, next)
+    expect(await defaultList()).toEqual(next)
+  })
+
+  it('reports the default group’s source list inside a workspace another group governs', async () => {
+    await setAudience('jira', 'granted')
+    const groupId = generateId()
+    await db.insert(permissionGroup).values({
+      id: groupId,
+      organizationId,
+      name: 'Workspace group',
+      createdBy: adminId,
+      isDefault: false,
+      config: {},
+    })
+    await db
+      .insert(permissionGroupWorkspace)
+      .values({ id: generateId(), permissionGroupId: groupId, organizationId, workspaceId })
+    const readAccess = () =>
+      readMemberEffectiveAccess.execute({
+        principal: admin,
+        input: { organizationId, userId: memberId, workspaceId },
+      })
+    const readSetting = async (key: string) =>
+      (await readAccess()).settings.find((setting) => setting.key === key)
+
+    const withheld = await readSetting('allowedSearchSources')
+    expect(withheld).toMatchObject({ source: 'group', groupName: 'Everyone' })
+    expect(withheld?.value).not.toContain('jira')
+    expect(await readSetting('hideTablesTab')).toMatchObject({ groupName: 'Workspace group' })
+    const holders = await listAccessItemHolders.execute({
+      principal: admin,
+      input: { organizationId, item: 'search_source:jira', workspaceId },
+    })
+    expect(holders.groups).toMatchObject([
+      { permissionGroupId: defaultGroupId, state: 'requestable' },
+    ])
+
+    const { id: grantId } = await grant()
+    expect(await readSetting('allowedSearchSources')).toMatchObject({ source: 'grant' })
+    expect((await readAccess()).grants).toMatchObject([
+      {
+        grantId,
+        items: expect.arrayContaining([{ key: 'search_source:jira', outcome: 'lifted' }]),
+      },
+    ])
   })
 
   it('does not turn a source back on when its audience is changed from a stale page', async () => {

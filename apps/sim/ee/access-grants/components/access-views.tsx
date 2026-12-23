@@ -274,7 +274,7 @@ export function MemberAccess({
                           ))}
                         </span>
                       ) : setting.source === 'group' ? (
-                        (data.group?.groupName ?? 'Group')
+                        (setting.groupName ?? 'Group')
                       ) : (
                         'Platform default'
                       )}

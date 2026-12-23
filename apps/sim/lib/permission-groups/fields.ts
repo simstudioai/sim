@@ -640,6 +640,31 @@ export const PERMISSION_GROUP_FIELDS = {
 export type PermissionGroupFields = typeof PERMISSION_GROUP_FIELDS
 export type PermissionGroupConfigKey = keyof PermissionGroupFields
 
+const ORGANIZATION_LEVEL_KEYS: ReadonlySet<PermissionGroupConfigKey> = new Set([
+  'allowedOAuthApps',
+  'allowSearchApi',
+  'allowedSearchSources',
+])
+
+/**
+ * Whether only the default group and grants that apply everywhere decide `key`, inside a workspace
+ * too. Features declare it as their `scope`; no other kind of field has one.
+ */
+export function isOrganizationLevelKey(key: PermissionGroupConfigKey): boolean {
+  const field = PERMISSION_GROUP_FIELDS[key]
+  return 'feature' in field
+    ? field.feature.scope === 'organization'
+    : ORGANIZATION_LEVEL_KEYS.has(key)
+}
+
+/** Whether two values of one setting are the same. A list's order does not count. */
+export function sameSetting(before: unknown, after: unknown): boolean {
+  if (!Array.isArray(before) || !Array.isArray(after)) return before === after
+  const members = new Set(before)
+  const others = new Set(after)
+  return members.size === others.size && [...members].every((member) => others.has(member))
+}
+
 export type PermissionGroupRestrictionKey = {
   [K in PermissionGroupConfigKey]: PermissionGroupFields[K]['enforcement'] extends
     'default' | 'request' | 'grant'
