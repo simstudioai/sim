@@ -5,7 +5,11 @@ import {
   type CredentialActorContext,
   requireOrdinaryCredentialType,
 } from '@/lib/credentials/access'
-import type { CredentialRow, VisibleWorkspaceCredential } from '@/lib/credentials/queries'
+import type {
+  CredentialRow,
+  CredentialWithConnectionState,
+  VisibleWorkspaceCredential,
+} from '@/lib/credentials/queries'
 import { getMissingConnectionScopes } from '@/lib/oauth/utils'
 
 type PublicCredentialSource =
@@ -74,7 +78,7 @@ function savedTokenExpiresAt(row: CredentialRow | VisibleWorkspaceCredential): D
 
 /** Serializes credential metadata for the internal workspace surface. */
 export function toWorkspaceCredential(
-  row: (CredentialRow & { grantedScope?: string | null }) | VisibleWorkspaceCredential,
+  row: CredentialRow | CredentialWithConnectionState | VisibleWorkspaceCredential,
   access?: CredentialActorContext
 ): WorkspaceCredential {
   if (!row.workspaceId && !(row.type === 'personal_token' && row.organizationId))

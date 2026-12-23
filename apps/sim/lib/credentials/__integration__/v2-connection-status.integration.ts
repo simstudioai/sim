@@ -1,7 +1,8 @@
 /**
  * The v2 credential list says when a connection stopped working, as the internal list does: an
  * OAuth connection whose refresh was revoked reports `needsReconnect`, and a service account's
- * saved token reports when it `expiresAt`. A working connection carries neither.
+ * saved token reports when it `expiresAt`. A working connection carries neither. Renaming a
+ * revoked connection still reports it.
  */
 
 import { db } from '@sim/db'
@@ -14,6 +15,7 @@ import {
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { updateWorkspaceCredentialUseCase } from '@/lib/credentials/application/crud'
 import { listWorkspaceCredentials } from '@/lib/credentials/application/list-workspace-credentials'
 import { toV2Credential } from '@/lib/credentials/application/presentation'
 
@@ -111,5 +113,18 @@ describe('connection status on the v2 credential list', () => {
       [credentials.working]: { needsReconnect: undefined, expiresAt: undefined },
       [credentials.expiring]: { needsReconnect: undefined, expiresAt: expiresAt.toISOString() },
     })
+  })
+
+  it('still reports it after a rename', async () => {
+    const { credential: renamed, access } = await updateWorkspaceCredentialUseCase.execute({
+      principal: createSessionPrincipal({ userId }),
+      input: { credentialId: credentials.revoked, displayName: 'Renamed Gmail' },
+    })
+    const presented = toV2Credential({
+      ...renamed,
+      hasServiceAccountKey: false,
+      role: access.isAdmin ? 'admin' : 'member',
+    })
+    expect(presented).toMatchObject({ displayName: 'Renamed Gmail', needsReconnect: true })
   })
 })

@@ -32,9 +32,9 @@ import {
 import {
   type CredentialRow,
   findWorkspaceCredentialLookup,
-  getAccountGrantedScope,
   listVisibleWorkspaceCredentials,
   type VisibleWorkspaceCredential,
+  withConnectionState,
   type WorkspaceCredentialLookup,
 } from '@/lib/credentials/queries'
 import { getServiceAccountGatingBlockType } from '@/lib/credentials/service-account-provider-ids'
@@ -307,12 +307,10 @@ export const getWorkspaceCredentialUseCase = defineAuthorizedCredentialUseCase({
   resolveContext: ({ input }: { input: GetWorkspaceCredentialInput }) =>
     resolveCredentialApplicationContext(input),
   async execute({ context }) {
-    const { credential } = context
-    const grantedScope =
-      credential.type === 'oauth' && credential.accountId
-        ? await getAccountGrantedScope(credential.accountId)
-        : null
-    return { credential: { ...credential, grantedScope }, access: requireCredentialAccess(context) }
+    return {
+      credential: await withConnectionState(context.credential),
+      access: requireCredentialAccess(context),
+    }
   },
 })
 
@@ -371,7 +369,7 @@ export const updateWorkspaceCredentialUseCase = defineAuthorizedCredentialUseCas
       throw new Error('Updated credential is no longer visible to its administrator')
     }
     return {
-      credential: access.credential,
+      credential: await withConnectionState(access.credential),
       access,
       previousDisplayName: context.credential.displayName,
       updatedFields: result.updatedFields ?? [],
