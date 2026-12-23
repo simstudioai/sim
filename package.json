@@ -171,6 +171,7 @@
     "@xmldom/xmldom": "0.8.15",
     "axios": "1.20.0",
     "body-parser": "2.4.0",
+    "cross-spawn": "7.1.2",
     "deepmerge-ts": "8.0.0",
     "dompurify": "3.5.0",
     "engine.io": "6.6.13",
