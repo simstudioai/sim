@@ -22,5 +22,5 @@ interface MeetingStatusProps {
 export function MeetingStatus({ status }: MeetingStatusProps) {
   if (status === 'ready') return null
   const { textClass, label } = STATUS[status]
-  return <span className={cn('shrink-0 text-sm whitespace-nowrap', textClass)}>{label}</span>
+  return <span className={cn('shrink-0 whitespace-nowrap', textClass)}>{label}</span>
 }
