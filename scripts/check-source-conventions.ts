@@ -65,6 +65,10 @@
  *   `orgWorkspaces.filter(…)`), so it sends one request per workspace. The rule keys on the list's
  *   name, so a picked subset named that way counts too; a hoisted array, or a workspace-id list
  *   named otherwise, is left to review.
+ * - `inline-props` (`.claude/rules/sim-components.md`, `sim-hooks.md` "Props interface required"):
+ *   an `apps/sim` component (a PascalCase function in a `.tsx` file) or hook (`use*`) types its
+ *   first parameter with an inline object type (`({ id }: { id: string })`) instead of a named
+ *   `…Props` interface or type. Review bots flag every new one, so it fails here first.
  *
  * Existing hits are counted per rule and file in `scripts/check-source-conventions.baseline.json`.
  * A file whose count rises, or that gains its first hit, fails. A count that drops also fails until
@@ -96,6 +100,7 @@ const RULES = [
   'non-barrel-reexport',
   'route-audit',
   'workspace-query-fanout',
+  'inline-props',
 ] as const
 
 export type Rule = (typeof RULES)[number]
@@ -140,6 +145,8 @@ const HOW_TO_FIX: Record<Rule, string> = {
     'Record the audit from the application use case the route calls: its `projectAudit` returns the entries from the committed result (`migrate-application-operation` skill). Surface adapters never record semantic audit (CLAUDE.md "Application Operation Boundary").',
   'workspace-query-fanout':
     'Read across workspaces with one org-scoped request, or fetch only the picked workspace on intent (.claude/rules/sim-react-performance.md "One request per org, not per workspace").',
+  'inline-props':
+    'Declare the props as a named interface beside the component or hook (`interface RowProps { … }`, then `function Row({ id }: RowProps)`) (.claude/rules/sim-components.md, sim-hooks.md).',
 }
 
 const HTTP_VERBS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
@@ -995,6 +1002,58 @@ function findWorkspaceQueryFanouts(file: string, program: Node): Violation[] {
   return violations
 }
 
+const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/
+const HOOK_NAME = /^use[A-Z0-9]/
+const COMPONENT_WRAPPERS = new Set(['memo', 'forwardRef'])
+
+/** `memo(fn)` and `forwardRef(fn)` hold the component itself. */
+function wrappedComponent(init: Node | undefined): Node | undefined {
+  if (!init || !isCallExpression(init)) return init
+  const callee = unwrap(init.callee as Node)
+  const name = callee && boundName(callee)
+  return name && COMPONENT_WRAPPERS.has(name) ? unwrap((init.arguments as Node[])[0]) : init
+}
+
+/** A component or hook whose first parameter is typed with an inline object type literal. */
+function findInlineProps(file: string, program: Node): Violation[] {
+  const component = file.endsWith('.tsx')
+  const violations: Violation[] = []
+  const seen = new Set<Node>()
+  const check = (name: string | undefined, fn: Node | undefined) => {
+    if (!name || !fn || seen.has(fn)) return
+    if (!(HOOK_NAME.test(name) || (component && COMPONENT_NAME.test(name)))) return
+    if (
+      !['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(fn.type)
+    ) {
+      return
+    }
+    const param = (fn.params as Node[])[0]
+    const first = param?.type === 'AssignmentPattern' ? (param.left as Node) : param
+    const annotation = (first?.typeAnnotation as Node | undefined)?.typeAnnotation as
+      Node | undefined
+    seen.add(fn)
+    if (annotation?.type === 'TSTypeLiteral') {
+      violations.push({ rule: 'inline-props', file, line: lineOf(first), detail: name })
+    }
+  }
+  walk(program, (node) => {
+    if (node.type === 'ExportDefaultDeclaration' && component) {
+      // An anonymous default export is still the file's component.
+      const declaration = node.declaration as Node
+      const name = ((declaration.id as Node | null | undefined)?.name as string) ?? 'Default'
+      check(name, wrappedComponent(unwrap(declaration)))
+    } else if (node.type === 'VariableDeclarator' && (node.id as Node).type === 'Identifier') {
+      check((node.id as Node).name as string, wrappedComponent(unwrap(node.init as Node)))
+    } else if (
+      (node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression') &&
+      node.id
+    ) {
+      check((node.id as Node).name as string, node)
+    }
+  })
+  return violations
+}
+
 /** Unit, integration and live tests, plus fixtures: they bind real boundaries on purpose. */
 function isTestFile(file: string): boolean {
   return /\.(?:test|spec|integration)\.tsx?$/.test(file) || file.includes('/__fixtures__/')
@@ -1026,6 +1085,8 @@ export function findViolations(file: string, source: string): Violation[] {
     inSim && !test && !isBarrel(file) && /\bexport\s*(?:type\s*)?(?:\*|\{)/.test(source)
   const wantsRouteAudit = isApi && source.includes('recordAudit')
   const wantsFanout = inSim && !test && /\buse(?:Suspense)?Queries\b/.test(source)
+  const wantsInlineProps =
+    inSim && !test && /\b(?:function|const)\s+(?:use)?[A-Z]|export\s+default\b/.test(source)
   if (!(
     wantsRelative ||
     wantsTextSize ||
@@ -1037,7 +1098,8 @@ export function findViolations(file: string, source: string): Violation[] {
     wantsV2Response ||
     wantsReExport ||
     wantsRouteAudit ||
-    wantsFanout
+    wantsFanout ||
+    wantsInlineProps
   )) {
     return []
   }
@@ -1055,6 +1117,7 @@ export function findViolations(file: string, source: string): Violation[] {
     ...(wantsReExport ? findNonBarrelReExports(file, program) : []),
     ...(wantsRouteAudit ? findRouteAudits(file, program) : []),
     ...(wantsFanout ? findWorkspaceQueryFanouts(file, program) : []),
+    ...(wantsInlineProps ? findInlineProps(file, program) : []),
   ]
 }
 
