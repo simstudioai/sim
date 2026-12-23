@@ -305,6 +305,19 @@ export async function legacySummary(testCase: Case, timezone: string) {
   return summarizeActivityDays(await readActivityDays(scope, timezone), timestamps, bucket)
 }
 
+/**
+ * Waits for every read, so none outlives the test that started it, then reports the first failure
+ * in case order.
+ */
+async function settleInOrder<T>(reads: Promise<T>[]): Promise<T[]> {
+  const values: T[] = []
+  for (const result of await Promise.allSettled(reads)) {
+    if (result.status === 'rejected') throw result.reason
+    values.push(result.value)
+  }
+  return values
+}
+
 /** Every case in each zone, in the order assertions report them. */
 function zonedCases(timezones: string[]) {
   return timezones.flatMap((timezone) =>
@@ -314,10 +327,10 @@ function zonedCases(timezones: string[]) {
 
 /**
  * Asserts the served summary equals the legacy summary for every case in each zone. The reads run
- * concurrently; the assertions run afterwards, in case order.
+ * concurrently; the assertions run once all have settled, in case order.
  */
 export async function expectSummariesMatch(timezones: string[], expectation: Expectation = {}) {
-  const compared = await Promise.all(
+  const compared = await settleInOrder(
     zonedCases(timezones).map(async ({ testCase, timezone }) => ({
       label: `${testCase.name} in ${timezone}`,
       served: await servedSummary(testCase, timezone, expectation),
@@ -329,13 +342,13 @@ export async function expectSummariesMatch(timezones: string[], expectation: Exp
 
 /**
  * Asserts every breakdown page, for each dimension and sort, matches the legacy read for every case
- * in each zone. Cases read concurrently; the assertions run afterwards, in case order.
+ * in each zone. Cases read concurrently; the assertions run once all have settled, in case order.
  */
 export async function expectBreakdownsMatch(
   timezones: string[],
   { served: mustServe = true }: Expectation = {}
 ) {
-  const compared = await Promise.all(
+  const compared = await settleInOrder(
     zonedCases(timezones).map(async ({ testCase, timezone }) => {
       const scope = scopeOf(testCase)
       const pages: { label: string; legacy: unknown; rollup: unknown }[] = []
