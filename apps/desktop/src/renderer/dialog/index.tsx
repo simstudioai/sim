@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  ChipModalBody,
   ChipModalDescription,
   ChipModalFooter,
   ChipModalHeader,
@@ -40,13 +41,19 @@ function ShellDialog({ configuration }: ShellDialogProps) {
     >
       <ChipModalHeader
         onClose={close}
-        className='pb-6 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]'
-        description={
-          text ? <ChipModalDescription id='dialog-message'>{text}</ChipModalDescription> : null
-        }
+        className={cn(
+          !text && 'pb-6',
+          '[-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]'
+        )}
       >
         <span id='dialog-title'>{configuration.title}</span>
       </ChipModalHeader>
+      {/* The body, not the header, so a message taller than the window's cap scrolls. */}
+      {text ? (
+        <ChipModalBody className='pt-1.5'>
+          <ChipModalDescription id='dialog-message'>{text}</ChipModalDescription>
+        </ChipModalBody>
+      ) : null}
       <ChipModalFooter
         defaultAction={defaultId === primaryId ? 'primary' : 'dismiss'}
         {...(buttons.length > 1
