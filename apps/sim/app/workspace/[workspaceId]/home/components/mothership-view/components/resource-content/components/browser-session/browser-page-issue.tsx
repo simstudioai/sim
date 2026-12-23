@@ -86,8 +86,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
     return {
       headline: "This site can't provide a secure connection",
       detail:
-        code === 'ERR_SSL_VERSION_OR_CIPHER_MISMATCH' ||
-        code === 'ERR_SSL_OBSOLETE_VERSION_OR_CIPHER'
+        code === 'ERR_SSL_VERSION_OR_CIPHER_MISMATCH' || code === 'ERR_SSL_OBSOLETE_CIPHER'
           ? `${hostname} uses an unsupported security protocol.`
           : `${hostname} sent an invalid response.`,
       suggestions: ['Checking the address', 'Contacting the site administrator'],

@@ -1746,9 +1746,13 @@ function waitForLoadComplete(
       if (settled) return
       settled = true
       cleanup()
+      // The tab's recorder ran first and explained a refusal Sim made itself.
+      const issue = session.pageIssueForContents(contents)
       reject(
         new ToolError(
-          `The page failed to load (${String(errorDescription || errorCode).slice(0, 300)}).`
+          issue?.kind === 'load-error'
+            ? loadErrorMessage(issue)
+            : `The page failed to load (${String(errorDescription || errorCode).slice(0, 300)}).`
         )
       )
     }
@@ -1856,6 +1860,12 @@ async function loadAgentCheckedUrlAndGetResult(
   }
   const beforeUrl = contents.getURL()
   let loadCompleted = false
+  let committed = false
+  const noteCommit = () => {
+    committed = true
+  }
+  const loading = contents
+  loading.on('did-navigate', noteCommit)
   try {
     await contents.loadURL(url)
     loadCompleted = true
@@ -1875,6 +1885,10 @@ async function loadAgentCheckedUrlAndGetResult(
     ) {
       throw new ToolError(loadErrorMessage(issue))
     }
+    // A document committed, so its body was cut short and the page stands, even at the same URL.
+    if (!routineAbort && committed && session.navigationTarget(contents) === contents) {
+      return await navigationResult(contents, Promise.resolve())
+    }
     // Redirect/client-abort races can reject the initiating promise even
     // though a replacement navigation committed. Accept only concrete URL
     // progress; an unchanged URL is a real failure, not a successful load.
@@ -1885,6 +1899,8 @@ async function loadAgentCheckedUrlAndGetResult(
     if (!contents.getURL() || contents.getURL() === beforeUrl) {
       throw new ToolError(`The navigation was aborted (${getErrorMessage(error)}).`)
     }
+  } finally {
+    loading.removeListener('did-navigate', noteCommit)
   }
   return await navigationResult(
     contents,

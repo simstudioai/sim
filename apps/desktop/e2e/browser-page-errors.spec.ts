@@ -36,6 +36,11 @@ store.subscribe(state => { globalThis.pageState = state.sessions[scope]?.pageSta
         response.destroy()
         return
       }
+      if (url.pathname === '/to-private') {
+        response.writeHead(302, { Location: 'http://10.0.0.1/' })
+        response.end()
+        return
+      }
       if (url.pathname === '/truncated') {
         // The page commits and renders, then its body is cut short.
         response.writeHead(200, { 'Content-Type': 'text/html' })
@@ -55,7 +60,7 @@ store.subscribe(state => { globalThis.pageState = state.sessions[scope]?.pageSta
     const issue = async () => (await pageState())?.issue ?? null
     const navigate = (url: string) => panelAction(shell, SCOPE, { action: 'navigate', url })
     const agent = (
-      tool: 'browser_go_back' | 'browser_navigate',
+      tool: 'browser_go_back' | 'browser_go_forward' | 'browser_navigate',
       args: Record<string, unknown> = {}
     ) =>
       shell.evaluate(
@@ -74,6 +79,11 @@ store.subscribe(state => { globalThis.pageState = state.sessions[scope]?.pageSta
         ok: true,
         result: { url: `${site}/truncated` },
       })
+      // Again at the URL already shown: the page commits without the address changing.
+      expect(await agent('browser_navigate', { url: `${site}/truncated` })).toMatchObject({
+        ok: true,
+        result: { url: `${site}/truncated` },
+      })
       expect(await agent('browser_navigate', { url: `${site}/first` })).toMatchObject({ ok: true })
       expect(await agent('browser_navigate', { url: `${site}/broken` })).toMatchObject({
         ok: false,
@@ -82,6 +92,15 @@ store.subscribe(state => { globalThis.pageState = state.sessions[scope]?.pageSta
         ok: true,
         result: { url: `${site}/first` },
       })
+    })
+
+    await test.step('the agent hears why Sim refused a page, directly and through history', async () => {
+      const privateNetwork = { ok: false, error: expect.stringContaining('private or internal') }
+      expect(await agent('browser_navigate', { url: `${site}/to-private` })).toMatchObject(
+        privateNetwork
+      )
+      expect(await agent('browser_go_back')).toMatchObject({ ok: true })
+      expect(await agent('browser_go_forward')).toMatchObject(privateNetwork)
     })
 
     await test.step('a host that does not resolve reads as not found, not as a blocked network', async () => {
