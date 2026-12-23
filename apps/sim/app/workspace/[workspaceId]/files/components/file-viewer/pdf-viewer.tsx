@@ -6,6 +6,7 @@
  */
 import '@/lib/core/utils/browser-polyfills'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { cn } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import {
   Document as ReactPdfDocument,
@@ -16,6 +17,11 @@ import {
 } from 'react-pdf'
 import { PdfPageCollector } from '@/lib/file-parsers/pdf-layout'
 import { readItemGeometry } from '@/lib/file-parsers/pdf-lines'
+import {
+  DOCUMENT_FIND_HIGHLIGHT_CLASS,
+  FileFindBar,
+  useDocumentFind,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-find'
 import {
   PDF_PAGE_WIDTH,
   PdfPage,
@@ -74,9 +80,15 @@ interface PdfViewerCoreProps {
   /** The document's bytes. The viewer serves one document: remount it for another. */
   buffer: ArrayBuffer
   filename: string
+  /** Whether this document claims Cmd/Ctrl+F. */
+  enableFind: boolean
 }
 
-export const PdfViewerCore = memo(function PdfViewerCore({ buffer, filename }: PdfViewerCoreProps) {
+export const PdfViewerCore = memo(function PdfViewerCore({
+  buffer,
+  filename,
+  enableFind,
+}: PdfViewerCoreProps) {
   const [pdf, setPdf] = useState<LoadedPdf | null>(null)
   /** `null` until every page's size is known; a page that cannot be read holds `null`. */
   const [pages, setPages] = useState<(LoadedPdfPage | null)[] | null>(null)
@@ -92,6 +104,7 @@ export const PdfViewerCore = memo(function PdfViewerCore({ buffer, filename }: P
     pageCount,
     contentWidth: PDF_PAGE_WIDTH,
   })
+  const find = useDocumentFind(enableFind && pageCount > 0, contentRef, scrollRef)
   /** The first scale applies at once; the debounced one starts from before the panel was measured. */
   const drawnScale = useDebounce(scale, REDRAW_DELAY_MS) || scale
 
@@ -144,63 +157,69 @@ export const PdfViewerCore = memo(function PdfViewerCore({ buffer, filename }: P
 
   return (
     <div className='flex flex-1 flex-col overflow-hidden'>
-      {pageCount > 0 && <PreviewToolbar {...toolbar} />}
+      {pageCount > 0 && <PreviewToolbar onFind={enableFind ? find.open : undefined} {...toolbar} />}
 
-      <div
-        ref={scrollRef}
-        className='relative flex-1 [scrollbar-gutter:stable] overflow-auto bg-[var(--surface-1)]'
-      >
-        {!pages && !loadError && !passwordRequest && PREVIEW_LOADING_OVERLAY}
-        {loadError && (
-          <div className='absolute inset-0 flex'>
-            <PreviewError label='PDF' error={previewFailureReason(loadError)} />
-          </div>
-        )}
-        {passwordRequest && (
-          <div className='absolute inset-0 flex items-center justify-center p-6'>
-            <PdfPasswordForm
-              isIncorrect={passwordRequest.isIncorrect}
-              onSubmit={passwordRequest.submit}
-            />
-          </div>
-        )}
-        {/* The padding `usePagedView` measures from. */}
-        <div className='mx-auto w-max p-6'>
-          <div ref={contentRef} className='relative'>
-            <ReactPdfDocument
-              file={file}
-              loading={null}
-              error={null}
-              externalLinkTarget='_blank'
-              onItemClick={handleInternalLink}
-              onPassword={(submit, reason) =>
-                setPasswordRequest({
-                  isIncorrect: reason === PasswordResponses.INCORRECT_PASSWORD,
-                  submit: (password) => {
-                    setPasswordRequest(null)
-                    submit(password)
-                  },
-                })
-              }
-              onLoadSuccess={setPdf}
-              onLoadError={(error) => {
-                logger.error('PDF load failed', { error: error.message })
-                setLoadError(error)
-              }}
-            >
-              {pages?.map((page, index) => (
-                <PdfPage
-                  key={index}
-                  number={index + 1}
-                  aspectRatio={pageAspectRatio(page)}
-                  text={pageTexts[index]}
-                  scale={drawnScale}
-                  scrollRef={scrollRef}
-                  onPutAway={releasePage}
-                  label={`${filename} page ${index + 1}`}
-                />
-              ))}
-            </ReactPdfDocument>
+      <div className='relative flex min-h-0 flex-1 flex-col'>
+        <FileFindBar find={find} />
+        <div
+          ref={scrollRef}
+          className={cn(
+            'relative flex-1 [scrollbar-gutter:stable] overflow-auto bg-[var(--surface-1)]',
+            DOCUMENT_FIND_HIGHLIGHT_CLASS
+          )}
+        >
+          {!pages && !loadError && !passwordRequest && PREVIEW_LOADING_OVERLAY}
+          {loadError && (
+            <div className='absolute inset-0 flex'>
+              <PreviewError label='PDF' error={previewFailureReason(loadError)} />
+            </div>
+          )}
+          {passwordRequest && (
+            <div className='absolute inset-0 flex items-center justify-center p-6'>
+              <PdfPasswordForm
+                isIncorrect={passwordRequest.isIncorrect}
+                onSubmit={passwordRequest.submit}
+              />
+            </div>
+          )}
+          {/* The padding `usePagedView` measures from. */}
+          <div className='mx-auto w-max p-6'>
+            <div ref={contentRef} className='relative'>
+              <ReactPdfDocument
+                file={file}
+                loading={null}
+                error={null}
+                externalLinkTarget='_blank'
+                onItemClick={handleInternalLink}
+                onPassword={(submit, reason) =>
+                  setPasswordRequest({
+                    isIncorrect: reason === PasswordResponses.INCORRECT_PASSWORD,
+                    submit: (password) => {
+                      setPasswordRequest(null)
+                      submit(password)
+                    },
+                  })
+                }
+                onLoadSuccess={setPdf}
+                onLoadError={(error) => {
+                  logger.error('PDF load failed', { error: error.message })
+                  setLoadError(error)
+                }}
+              >
+                {pages?.map((page, index) => (
+                  <PdfPage
+                    key={index}
+                    number={index + 1}
+                    aspectRatio={pageAspectRatio(page)}
+                    text={pageTexts[index]}
+                    scale={drawnScale}
+                    scrollRef={scrollRef}
+                    onPutAway={releasePage}
+                    label={`${filename} page ${index + 1}`}
+                  />
+                ))}
+              </ReactPdfDocument>
+            </div>
           </div>
         </div>
       </div>

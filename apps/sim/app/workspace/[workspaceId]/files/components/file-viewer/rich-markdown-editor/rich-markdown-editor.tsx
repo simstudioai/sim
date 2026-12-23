@@ -26,8 +26,11 @@ import {
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
 import { type FileTextEncoding, restoreByteOrderMark } from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
-import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar/find-bar'
 import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
+import {
+  FileFindBar,
+  FindButton,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-find'
 import {
   FILE_LOAD_FAILED,
   PreviewError,
@@ -1382,7 +1385,8 @@ export function LoadedRichMarkdownEditor({
    * "No results" for text the user can see. Declining the shortcut hands it back to the browser, whose
    * native find reads the rendered placeholder correctly; it becomes ours once the seed lands.
    */
-  const find = useMarkdownFind({ editor, enabled: enableFind && !showPlaceholder })
+  const surfaceRef = useRef<HTMLDivElement>(null)
+  const find = useMarkdownFind({ editor, enabled: enableFind && !showPlaceholder, surfaceRef })
   const replaceControls = useMemo(
     () =>
       isEditable
@@ -1409,7 +1413,8 @@ export function LoadedRichMarkdownEditor({
   return (
     // The find bar is a sibling of the scroller, not a child: pinned inside `containerRef` it would
     // scroll away with the document the moment stepping moved the view.
-    <div className='relative flex min-h-0 flex-1 flex-col'>
+    <div ref={surfaceRef} className='relative flex min-h-0 flex-1 flex-col'>
+      {enableFind && !showPlaceholder && <FindButton onOpen={find.open} />}
       {canEdit && !isStreaming && settled?.verdict === false && onEditSource && (
         <div
           role='status'
@@ -1425,22 +1430,7 @@ export function LoadedRichMarkdownEditor({
           failure={collaboration?.provider?.joinError ?? null}
         />
       )}
-      {find.isOpen && (
-        <FindBar
-          ariaLabel='Find in document'
-          query={find.query}
-          onQueryChange={find.setQuery}
-          onNext={find.next}
-          onPrev={find.prev}
-          onClose={find.close}
-          count={find.count}
-          currentIndex={find.currentIndex}
-          truncated={find.truncated}
-          isLoading={false}
-          inputRef={find.inputRef}
-          replace={replaceControls}
-        />
-      )}
+      <FileFindBar find={find} replace={replaceControls} />
       <div
         ref={containerRef}
         className={cn('relative flex flex-1 flex-col overflow-y-auto', isEditable && 'cursor-text')}

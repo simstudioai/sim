@@ -6,6 +6,7 @@ import {
   FileControls,
   useFileControlsHosted,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
+import { FindChip } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-find'
 
 interface PreviewNavigationControls {
   current: number
@@ -27,17 +28,21 @@ interface PreviewZoomControls {
 }
 
 interface PreviewToolbarProps {
+  /** Opens the file's find, as Cmd/Ctrl+F does. */
+  onFind?: () => void
   navigation?: PreviewNavigationControls
   zoom?: PreviewZoomControls
   className?: string
 }
 
-/** The file's page and zoom controls: in the host's bar when it has one, else a line of their own. */
-export function PreviewToolbar({ navigation, zoom, className }: PreviewToolbarProps) {
+/** The file's find, page and zoom controls: in the host's bar when it has one, else a line of their own. */
+export function PreviewToolbar({ onFind, navigation, zoom, className }: PreviewToolbarProps) {
   const hosted = useFileControlsHosted()
+  const find = onFind && <FindChip onOpen={onFind} />
   if (hosted) {
     return (
       <FileControls>
+        {find}
         {navigation && <PreviewNavigationControls {...navigation} />}
         {zoom && <PreviewZoomControls {...zoom} />}
       </FileControls>
@@ -51,6 +56,7 @@ export function PreviewToolbar({ navigation, zoom, className }: PreviewToolbarPr
       )}
     >
       <div className='flex items-center gap-1'>
+        {find}
         {navigation && <PreviewNavigationControls {...navigation} />}
       </div>
       <div className='flex items-center gap-1 max-md:ml-auto'>

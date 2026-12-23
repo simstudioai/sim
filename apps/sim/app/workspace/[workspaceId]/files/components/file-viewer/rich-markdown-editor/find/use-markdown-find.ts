@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from '@sim/emcn'
 import type { Editor } from '@tiptap/react'
 import { useFindShortcut } from '@/app/workspace/[workspaceId]/components'
+import { focusFindInput } from '@/app/workspace/[workspaceId]/components/find-bar/use-find-shortcut'
+import type { FindController } from '@/app/workspace/[workspaceId]/components/find-bar/use-text-find'
 import {
   ACTIVE_MATCH_CLASS,
   getFindTally,
@@ -14,22 +16,12 @@ import {
   stepFindMatch,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/find/find-extension'
 
-/** What the surface hands `FindBar`, plus the open state the shortcut drives. */
-export interface MarkdownFindController {
-  isOpen: boolean
-  query: string
-  count: number
-  currentIndex: number
-  truncated: boolean
-  inputRef: React.RefObject<HTMLInputElement | null>
+/** The shared find controller, plus replace, which only an editable document has. */
+export interface MarkdownFindController extends FindController {
   replacement: string
-  setQuery: (query: string) => void
   setReplacement: (replacement: string) => void
-  next: () => void
-  prev: () => void
   replaceCurrent: () => void
   replaceAll: () => void
-  close: () => void
 }
 
 /** The only three values the bar renders, mirrored out of the plugin. */
@@ -55,6 +47,8 @@ interface UseMarkdownFindOptions {
    * {@link useFindShortcut} for how the surfaces arbitrate.
    */
   enabled: boolean
+  /** Holds the document and its find bar: a press while it is hidden, or from a field outside it, is not its own. */
+  surfaceRef: React.RefObject<HTMLElement | null>
 }
 
 /**
@@ -70,6 +64,7 @@ interface UseMarkdownFindOptions {
 export function useMarkdownFind({
   editor,
   enabled,
+  surfaceRef,
 }: UseMarkdownFindOptions): MarkdownFindController {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQueryState] = useState('')
@@ -190,8 +185,12 @@ export function useMarkdownFind({
     })
   }, [])
 
-  const open = useCallback(() => setIsOpen(true), [])
-  useFindShortcut({ enabled, inputRef, onOpen: open })
+  const show = useCallback(() => setIsOpen(true), [])
+  useFindShortcut({ enabled, inputRef, surfaceRef, onOpen: show })
+  const open = useCallback(() => {
+    show()
+    focusFindInput(inputRef)
+  }, [show])
 
   return {
     isOpen,
@@ -200,7 +199,9 @@ export function useMarkdownFind({
     count: tally.count,
     currentIndex: tally.currentIndex,
     truncated: tally.truncated,
+    isStale: false,
     inputRef,
+    open,
     setQuery,
     setReplacement,
     next,
