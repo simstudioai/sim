@@ -3028,18 +3028,21 @@ describe('first-party browser sessions', () => {
     expect(session.navigationTarget(original)).toBe(original)
   })
 
-  it('still shows a later refusal in a tab whose earlier load was routed away', () => {
+  it('excuses only the cancelled load of a tab whose navigation was routed away', () => {
     const session = initialize()
     const original = session.addAutomationTab(`${origin}/home`).view.webContents
     vi.mocked(original.getURL).mockReturnValue(`${origin}/home`)
-    expect(routeAgentNavigation(original, 'https://example.com/')).toBe(true)
-    expect(routeAgentNavigation(original, 'https://example.com/form', 'POST')).toBe(true)
-    session.recordPageLoadFailure(original, {
+    const blocked = {
       kind: 'load-error',
       code: -20,
       description: 'ERR_BLOCKED_BY_CLIENT',
-      url: 'https://example.com/form',
-    })
+      url: 'https://example.com/',
+    } as const
+    expect(routeAgentNavigation(original, 'https://example.com/')).toBe(true)
+    session.recordPageLoadFailure(original, blocked)
+    expect(session.pageIssueForContents(original)).toBeUndefined()
+    expect(routeAgentNavigation(original, 'https://example.com/', 'POST')).toBe(true)
+    session.recordPageLoadFailure(original, blocked)
     expect(session.pageIssueForContents(original)).toMatchObject({ kind: 'load-error' })
   })
 
