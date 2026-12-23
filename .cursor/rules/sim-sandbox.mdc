@@ -10,9 +10,10 @@ globs: ["apps/sim/lib/execution/isolated-vm-worker.cjs","apps/sim/lib/execution/
 The isolated-vm worker child process at
 `apps/sim/lib/execution/isolated-vm-worker.cjs` runs untrusted user code inside
 V8 isolates, so the process is a trust boundary: a V8 escape owns whatever the
-process can reach. With only `isolated-vm` and tenant-scoped brokers, an escape
-leaks one tenant's data; with a Stripe key or a DB connection, it leaks the
-service.
+process can reach. A worker runs many executions at once, from any tenant, so
+even with only `isolated-vm` and tenant-scoped brokers an escape can reach every
+execution the worker holds at that moment; with a Stripe key or a DB connection,
+it leaks the whole service.
 
 ## Hard rules
 
