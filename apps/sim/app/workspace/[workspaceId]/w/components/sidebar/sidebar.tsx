@@ -1248,6 +1248,7 @@ export const Sidebar = memo(function Sidebar({
   const workflowsPrimaryAction = {
     label: 'New workflow',
     onSelect: handleCreateWorkflow,
+    disabledReason: editPausedReason,
   }
 
   const handleCloseChatDeleteModal = useCallback(() => setIsChatDeleteModalOpen(false), [])
@@ -1548,10 +1549,16 @@ export const Sidebar = memo(function Sidebar({
                       collapse={sectionCollapse('Workflows')}
                       className={cn(SIDEBAR_SECTION_GAP_CLASS, 'workflows-section relative')}
                       actions={
-                        isCollapsed || !canEdit ? undefined : (
+                        isCollapsed || !hasEditRole ? undefined : (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button aria-label='Add workflows' variant='quiet' size='icon-sm'>
+                              <Button
+                                aria-label='Add workflows'
+                                variant='quiet'
+                                size='icon-sm'
+                                disabled={Boolean(editPausedReason)}
+                                disabledReason={editPausedReason}
+                              >
                                 {isCreatingWorkflow || isImporting || isCreatingFolder ? (
                                   <Spinner />
                                 ) : (
@@ -1596,7 +1603,7 @@ export const Sidebar = memo(function Sidebar({
                             hover={workflowsHover}
                             ariaLabel='Workflows'
                             isEditing={!!workflowFlyoutRename.editingId}
-                            primaryAction={canEdit ? workflowsPrimaryAction : undefined}
+                            primaryAction={hasEditRole ? workflowsPrimaryAction : undefined}
                           >
                             {workflowsLoading &&
                             regularWorkflows.length === 0 ? null : workflowsFailed ||
@@ -1675,9 +1682,10 @@ export const Sidebar = memo(function Sidebar({
                               isLoading={isLoading}
                               canReorder={canEdit}
                               scrollContainerRef={scrollContainerRef}
-                              onCreateWorkflow={canEdit ? handleCreateWorkflow : undefined}
-                              onCreateFolder={canEdit ? handleCreateFolder : undefined}
+                              onCreateWorkflow={hasEditRole ? handleCreateWorkflow : undefined}
+                              onCreateFolder={hasEditRole ? handleCreateFolder : undefined}
                               disableCreate={isCreatingWorkflow || isCreatingFolder}
+                              editPausedReason={editPausedReason}
                             />
                           )}
                         </div>
@@ -1835,9 +1843,10 @@ export const Sidebar = memo(function Sidebar({
                   }
                   showPin={!isMultiChatContextMenu && !!activeChatContextMenuItem}
                   isPinned={!!activeChatContextMenuItem?.isPinned}
-                  showRename={canEdit && !isMultiChatContextMenu}
+                  showRename={hasEditRole && !isMultiChatContextMenu}
                   showDuplicate={false}
-                  showDelete={canEdit}
+                  showDelete={hasEditRole}
+                  editPausedReason={editPausedReason}
                   selectedCount={contextMenuSelectionRef.current.chatIds.length}
                 />
 

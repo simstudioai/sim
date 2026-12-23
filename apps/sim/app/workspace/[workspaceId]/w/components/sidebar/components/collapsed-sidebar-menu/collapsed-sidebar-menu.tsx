@@ -10,6 +10,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  MenuActionItems,
   MenuLoadingRow,
   OverflowText,
   Tooltip,
@@ -192,6 +193,8 @@ type CollapsedSidebarMenuProps = {
   primaryAction?: {
     label: string
     onSelect: () => void
+    /** Set while the connection pauses editing: the action stays, disabled with this reason. */
+    disabledReason?: string
   }
 } & (
   | { icon: React.ReactNode; ariaLabel?: string; navLink?: never }
@@ -305,10 +308,17 @@ export function CollapsedSidebarMenu({
       >
         {primaryAction && (
           <>
-            <DropdownMenuItem onSelect={primaryAction.onSelect}>
-              <Plus />
-              {primaryAction.label}
-            </DropdownMenuItem>
+            <MenuActionItems
+              actions={[
+                {
+                  label: primaryAction.label,
+                  icon: Plus,
+                  onSelect: primaryAction.onSelect,
+                  disabled: Boolean(primaryAction.disabledReason),
+                  disabledReason: primaryAction.disabledReason,
+                },
+              ]}
+            />
             <DropdownMenuSeparator />
           </>
         )}

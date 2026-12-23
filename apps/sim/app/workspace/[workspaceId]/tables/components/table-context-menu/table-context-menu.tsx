@@ -28,6 +28,8 @@ interface TableContextMenuProps {
   /** Files the table under another folder; the value is a folder id or the root sentinel. */
   onMove?: (optionValue: string) => void
   moveOptions?: MoveOptionNode[]
+  /** Set while the connection pauses editing: the edit commands stay, disabled with this reason. */
+  editPausedReason?: string
   selectedCount: number
 }
 
@@ -45,9 +47,11 @@ export function TableContextMenu({
   onExportCsv,
   onMove,
   moveOptions,
+  editPausedReason,
   selectedCount,
 }: TableContextMenuProps) {
   const single = selectedCount <= 1
+  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
   return (
     <PositionedMenu
       open={isOpen}
@@ -63,11 +67,12 @@ export function TableContextMenu({
             label: 'Import CSV',
             icon: Upload,
             onSelect: onImportCsv,
+            ...paused,
           },
         single && onExportCsv && exportAction(onExportCsv, { label: 'Export CSV' }),
-        single && onRename && renameAction(onRename),
-        moveToAction(moveOptions, onMove, { count: selectedCount }),
-        onDelete && deleteAction(onDelete, { count: selectedCount }),
+        single && onRename && renameAction(onRename, paused),
+        moveToAction(moveOptions, onMove, { count: selectedCount, ...paused }),
+        onDelete && deleteAction(onDelete, { count: selectedCount, ...paused }),
       ]}
     />
   )

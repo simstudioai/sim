@@ -31,7 +31,10 @@ interface FileRowContextMenuProps {
   /** Pin state of the right-clicked row, driving the Pin/Unpin label. */
   pinned: boolean
   moveOptions?: MoveOptionNode[]
+  /** The role allows editing: shows Share, Rename, Move and Delete. */
   canEdit: boolean
+  /** Set while the connection pauses editing: those commands stay, disabled with this reason. */
+  editPausedReason?: string
   selectedCount: number
 }
 
@@ -51,9 +54,11 @@ export const FileRowContextMenu = memo(function FileRowContextMenu({
   pinned,
   moveOptions,
   canEdit,
+  editPausedReason,
   selectedCount,
 }: FileRowContextMenuProps) {
   const single = selectedCount <= 1
+  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
   return (
     <PositionedMenu
       open={isOpen}
@@ -65,10 +70,10 @@ export const FileRowContextMenu = memo(function FileRowContextMenu({
         single && onCopyLink && copyLinkAction(onCopyLink),
         single && copyIdAction(onCopyId),
         onDownload && downloadAction(onDownload, { count: selectedCount }),
-        canEdit && single && onShare && shareAction(onShare),
-        canEdit && single && renameAction(onRename),
-        canEdit && moveToAction(moveOptions, onMove, { count: selectedCount }),
-        canEdit && deleteAction(onDelete, { count: selectedCount }),
+        canEdit && single && onShare && shareAction(onShare, paused),
+        canEdit && single && renameAction(onRename, paused),
+        canEdit && moveToAction(moveOptions, onMove, { count: selectedCount, ...paused }),
+        canEdit && deleteAction(onDelete, { count: selectedCount, ...paused }),
       ]}
     />
   )

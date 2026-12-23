@@ -38,6 +38,8 @@ interface DocumentContextMenuProps {
   enabledCount?: number
   disabledCount?: number
   hasExactToggleCount?: boolean
+  /** Set while the connection pauses editing: the edit commands stay, disabled with this reason. */
+  editPausedReason?: string
 }
 
 /**
@@ -66,6 +68,7 @@ export function DocumentContextMenu({
   enabledCount = 0,
   disabledCount = 0,
   hasExactToggleCount = true,
+  editPausedReason,
 }: DocumentContextMenuProps) {
   const toggleLabel = selectionToggleActionLabel({
     selectedCount,
@@ -76,6 +79,7 @@ export function DocumentContextMenu({
   })
 
   const single = selectedCount <= 1
+  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
 
   if (!hasDocument && !onAddDocument) return null
 
@@ -90,19 +94,25 @@ export function DocumentContextMenu({
               single && onOpenInNewTab && openInNewTabAction(onOpenInNewTab),
               single && onOpenSource && openAction(onOpenSource, 'Open source'),
               single && onCopyId && copyIdAction(onCopyId),
-              single && onRename && renameAction(onRename),
+              single && onRename && renameAction(onRename, paused),
               single && onViewTags && tagsAction(onViewTags),
               onToggleEnabled &&
                 toggleEnabledAction(toggleLabel, onToggleEnabled, {
-                  disabled: isProcessing || isPending,
-                  disabledReason: PROCESSING_REASON,
+                  disabled: paused.disabled || isProcessing || isPending,
+                  disabledReason: editPausedReason ?? PROCESSING_REASON,
                 }),
-              single && onRetry && { label: 'Retry indexing', icon: RefreshCw, onSelect: onRetry },
+              single &&
+                onRetry && {
+                  label: 'Retry indexing',
+                  icon: RefreshCw,
+                  onSelect: onRetry,
+                  ...paused,
+                },
               onDelete &&
                 deleteAction(onDelete, {
                   count: selectedCount,
-                  disabled: isProcessing,
-                  disabledReason: PROCESSING_REASON,
+                  disabled: paused.disabled || isProcessing,
+                  disabledReason: editPausedReason ?? PROCESSING_REASON,
                 }),
             ]
           : [
@@ -110,6 +120,7 @@ export function DocumentContextMenu({
                 label: 'Upload documents',
                 icon: Upload,
                 onSelect: onAddDocument,
+                ...paused,
               },
             ]
       }

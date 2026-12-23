@@ -282,7 +282,7 @@ export function KnowledgeBase({
   const { isCapabilityAllowed } = usePermissionConfig()
   const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
     scope: { kind: 'workspace', workspaceId },
-    enabled: userPermissions.canEdit,
+    enabled: userPermissions.hasEditRole,
   })
   const canUploadDocuments = isCapabilityAllowed('knowledge.upload')
 
@@ -434,6 +434,15 @@ export function KnowledgeBase({
     refresh: refreshKnowledgeBase,
   } = useKnowledgeBase(id)
   const canDeleteBase = canDeleteKnowledgeBase(knowledgeBase, userPermissions)
+  const showDeleteBase = canDeleteKnowledgeBase(knowledgeBase, {
+    canEdit: userPermissions.hasEditRole,
+    canAdmin: userPermissions.hasAdminRole,
+  })
+  const { editPausedReason } = userPermissions
+  const editPaused = useMemo(
+    () => ({ disabled: Boolean(editPausedReason), disabledReason: editPausedReason }),
+    [editPausedReason]
+  )
 
   const connectorsQuery = useConnectorList(id)
   const restorableConnectorsQuery = useRestorableConnectorList(id)
@@ -929,17 +938,23 @@ export function KnowledgeBase({
 
   const trailActions: SettingsAction[] = useMemo(
     () => [
-      ...(userPermissions.canEdit
+      ...(userPermissions.hasEditRole
         ? [
             {
               label: 'Rename',
               icon: Pencil,
               onSelect: () => kbRename.startRename(id, knowledgeBaseName),
+              ...editPaused,
             },
-            { label: 'Tags', icon: TagIcon, onSelect: () => setShowTagsModal(true) },
+            {
+              label: 'Tags',
+              icon: TagIcon,
+              onSelect: () => setShowTagsModal(true),
+              ...editPaused,
+            },
           ]
         : []),
-      ...(canDeleteBase
+      ...(showDeleteBase
         ? [
             {
               id: 'delete',
@@ -947,30 +962,40 @@ export function KnowledgeBase({
               icon: Trash,
               variant: 'destructive' as const,
               onSelect: () => setShowDeleteDialog(true),
+              ...editPaused,
             },
           ]
         : []),
     ],
-    [userPermissions.canEdit, kbRename.startRename, id, knowledgeBaseName, canDeleteBase]
+    [
+      userPermissions.hasEditRole,
+      editPaused,
+      kbRename.startRename,
+      id,
+      knowledgeBaseName,
+      showDeleteBase,
+    ]
   )
 
   const headerActions: SettingsAction[] = useMemo(
     () => [
-      ...(canAddConnector && userPermissions.canEdit && knowledgeBase
+      ...(canAddConnector && userPermissions.hasEditRole && knowledgeBase
         ? [
             {
               label: 'Add source',
               icon: Plus,
               onSelect: () => setShowAddConnectorModal(true),
+              ...editPaused,
             },
           ]
         : []),
-      ...(canUploadDocuments && userPermissions.canEdit && knowledgeBase
+      ...(canUploadDocuments && userPermissions.hasEditRole && knowledgeBase
         ? [
             {
               label: 'Upload documents',
               icon: Upload,
               onSelect: handleAddDocuments,
+              ...editPaused,
             },
           ]
         : []),
@@ -978,7 +1003,8 @@ export function KnowledgeBase({
     [
       canUploadDocuments,
       canAddConnector,
-      userPermissions.canEdit,
+      userPermissions.hasEditRole,
+      editPaused,
       knowledgeBase,
       setShowAddConnectorModal,
       handleAddDocuments,
@@ -1478,12 +1504,12 @@ export function KnowledgeBase({
             : undefined
         }
         onRename={
-          contextMenuDocument && userPermissions.canEdit
+          contextMenuDocument && userPermissions.hasEditRole
             ? () => handleRenameDocument(contextMenuDocument)
             : undefined
         }
         onToggleEnabled={
-          contextMenuDocument && userPermissions.canEdit
+          contextMenuDocument && userPermissions.hasEditRole
             ? selectedDocumentCount > 1
               ? () => {
                   if (disabledCount > 0) {
@@ -1496,7 +1522,7 @@ export function KnowledgeBase({
             : undefined
         }
         onViewTags={
-          contextMenuDocument && selectedDocumentCount === 1 && userPermissions.canEdit
+          contextMenuDocument && selectedDocumentCount === 1 && userPermissions.hasEditRole
             ? () => handleViewDocumentTags(contextMenuDocument)
             : undefined
         }
@@ -1504,18 +1530,21 @@ export function KnowledgeBase({
           contextMenuDocument &&
           contextMenuStatus === 'failed' &&
           selectedDocumentCount === 1 &&
-          userPermissions.canEdit
+          userPermissions.hasEditRole
             ? () => handleRetryDocument(contextMenuDocument.id)
             : undefined
         }
         onDelete={
-          contextMenuDocument && userPermissions.canEdit
+          contextMenuDocument && userPermissions.hasEditRole
             ? selectedDocumentCount > 1
               ? handleBulkDelete
               : () => handleDeleteDocument(contextMenuDocument.id)
             : undefined
         }
-        onAddDocument={canUploadDocuments ? handleAddDocuments : undefined}
+        onAddDocument={
+          canUploadDocuments && userPermissions.hasEditRole ? handleAddDocuments : undefined
+        }
+        editPausedReason={editPausedReason}
         isProcessing={contextMenuStatus === 'processing'}
         isPending={contextMenuStatus === 'pending'}
       />

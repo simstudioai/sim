@@ -42,6 +42,8 @@ interface WorkflowListProps {
   onCreateWorkflow?: () => void
   onCreateFolder?: () => void
   disableCreate?: boolean
+  /** Set while the connection pauses editing: the empty-area items stay, disabled with this reason. */
+  editPausedReason?: string
 }
 
 const DropIndicatorLine = memo(function DropIndicatorLine({
@@ -77,6 +79,7 @@ export const WorkflowList = memo(function WorkflowList({
   onCreateWorkflow,
   onCreateFolder,
   disableCreate = false,
+  editPausedReason,
 }: WorkflowListProps) {
   const { isLoading: foldersLoading } = useFolders(workspaceId)
   const { data: folderMap = {} } = useFolderMap(workspaceId)
@@ -350,18 +353,18 @@ export const WorkflowList = memo(function WorkflowList({
   const activeWorkflowIdRef = useRef(workflowId)
   activeWorkflowIdRef.current = workflowId
 
-  const getMoveOptions = useCallback(
-    (excludeFolderIds: readonly string[]) => {
-      const folders = Object.values(folderMap)
-      return buildMoveOptionsExcludingSubtrees({
-        folders,
-        rootLabel: 'Workflows',
-        excludeFolderIds,
-        descendantsByFolderId: buildDescendantIndex(folders),
-      })
-    },
-    [folderMap]
-  )
+  /** Read through a ref so a folder change doesn't re-render every row through the list context. */
+  const folderMapRef = useRef(folderMap)
+  folderMapRef.current = folderMap
+  const getMoveOptions = useCallback((excludeFolderIds: readonly string[]) => {
+    const folders = Object.values(folderMapRef.current)
+    return buildMoveOptionsExcludingSubtrees({
+      folders,
+      rootLabel: 'Workflows',
+      excludeFolderIds,
+      descendantsByFolderId: buildDescendantIndex(folders),
+    })
+  }, [])
 
   const listContextValue = useSidebarListContextValue({
     isAnyDragActive: isDragging,
@@ -632,6 +635,7 @@ export const WorkflowList = memo(function WorkflowList({
           onCreateFolder={onCreateFolder}
           disableCreateWorkflow={disableCreate}
           disableCreateFolder={disableCreate}
+          editPausedReason={editPausedReason}
         />
       )}
     </SidebarListContext.Provider>

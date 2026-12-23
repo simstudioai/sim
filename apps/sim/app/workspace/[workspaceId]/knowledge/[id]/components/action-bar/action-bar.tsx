@@ -36,8 +36,8 @@ export function ActionBar({
   onSelectAll,
   onClearSelectAll,
 }: ActionBarProps) {
-  const userPermissions = useUserPermissionsContext()
-  const canEdit = userPermissions.canEdit
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
+  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
   const showSelectAllOption =
     isAllPageSelected && !isAllSelected && totalCount > selectedCount && onSelectAll
   const count = isAllSelected ? totalCount : selectedCount
@@ -83,14 +83,15 @@ export function ActionBar({
         </>
       }
       actions={[
-        ...(disabledCount > 0 && onEnable && canEdit
-          ? [{ id: 'enable', icon: Circle, label: 'Enable', onClick: onEnable }]
+        ...(disabledCount > 0 && onEnable && hasEditRole
+          ? [{ id: 'enable', icon: Circle, label: 'Enable', onClick: onEnable, ...paused }]
           : []),
-        ...(enabledCount > 0 && onDisable && canEdit
-          ? [{ id: 'disable', icon: Ban, label: 'Disable', onClick: onDisable }]
+        ...(enabledCount > 0 && onDisable && hasEditRole
+          ? [{ id: 'disable', icon: Ban, label: 'Disable', onClick: onDisable, ...paused }]
           : []),
       ]}
-      onDelete={canEdit ? onDelete : undefined}
+      onDelete={hasEditRole ? onDelete : undefined}
+      editPausedReason={editPausedReason}
     />
   )
 }

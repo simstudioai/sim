@@ -83,7 +83,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
   const createWorkflowMutation = useCreateWorkflow()
   const createWorkflowMutate = createWorkflowMutation.mutate
   const createFolderMutation = useCreateFolder()
-  const userPermissions = useUserPermissionsContext()
+  const { hasEditRole, hasAdminRole, editPausedReason } = useUserPermissionsContext()
   const selectedFolders = useFolderStore((state) => state.selectedFolders)
   const isSelected = selectedFolders.has(folder.id)
 
@@ -529,6 +529,15 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     return workflowIds.length > 0 || hasWorkflows
   }, [isContextMenuOpen, hasWorkflows])
 
+  /** Built only while the menu is open, from the selection captured when it opened. */
+  const moveOptions = useMemo(
+    () =>
+      isContextMenuOpen && hasEditRole
+        ? getMoveOptions(capturedSelectionRef.current?.folderIds ?? [])
+        : undefined,
+    [isContextMenuOpen, hasEditRole, getMoveOptions]
+  )
+
   return (
     <>
       <div
@@ -624,17 +633,13 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         onDuplicate={handleDuplicate}
         onExport={handleExport}
         onDelete={handleOpenDeleteModal}
-        onMove={userPermissions.canEdit && !dragDisabled ? handleMove : undefined}
-        moveOptions={
-          isContextMenuOpen && userPermissions.canEdit && !dragDisabled
-            ? getMoveOptions(capturedSelectionRef.current?.folderIds ?? [])
-            : undefined
-        }
+        onMove={hasEditRole ? handleMove : undefined}
+        moveOptions={moveOptions}
         disableMove={effectiveLocked}
-        showCreate={userPermissions.canEdit && !isMixedSelection && selectedFolders.size <= 1}
-        showCreateFolder={userPermissions.canEdit && !isMixedSelection && selectedFolders.size <= 1}
-        showRename={userPermissions.canEdit && !isMixedSelection && selectedFolders.size <= 1}
-        showDuplicate={userPermissions.canEdit}
+        showCreate={hasEditRole && !isMixedSelection && selectedFolders.size <= 1}
+        showCreateFolder={hasEditRole && !isMixedSelection && selectedFolders.size <= 1}
+        showRename={hasEditRole && !isMixedSelection && selectedFolders.size <= 1}
+        showDuplicate={hasEditRole}
         duplicateLockReason={
           canDuplicateSelection ? undefined : 'Unlock the containing folder to duplicate'
         }
@@ -644,10 +649,18 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         disableCreateFolder={effectiveLocked || createFolderMutation.isPending}
         disableDuplicate={isDuplicatingSelection || !hasExportableContent || !canDuplicateSelection}
         disableExport={isExporting || !hasExportableContent}
-        showDelete={userPermissions.canEdit}
+        showDelete={hasEditRole}
         disableDelete={effectiveLocked || !canDeleteSelection}
+        deleteDisabledReason={
+          effectiveLocked
+            ? 'Unlock to delete'
+            : canDeleteSelection
+              ? undefined
+              : 'A workspace keeps at least one workflow'
+        }
+        editPausedReason={editPausedReason}
         onToggleLock={handleToggleLock}
-        showLock={userPermissions.canAdmin && !isMixedSelection && selectedFolders.size <= 1}
+        showLock={hasAdminRole && !isMixedSelection && selectedFolders.size <= 1}
         disableLock={inheritedFolderLocked}
         isLocked={effectiveLocked}
         selectedCount={contextMenuSelectedCount}
