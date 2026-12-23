@@ -6,7 +6,7 @@ import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { CreateKeyModal, KeysList } from '@/app/workspace/[workspaceId]/settings/components/keys'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
@@ -25,7 +25,7 @@ const logger = createLogger('CopilotSettings')
 export function Copilot() {
   const copilotKeys = useCopilotKeys()
   const { error, isFetching, refetch } = copilotKeys
-  const data = isBlockingQueryError(copilotKeys) ? undefined : copilotKeys.data
+  const data = readableData(copilotKeys)
   const keys = useMemo(
     () => (data ?? []).map((key) => ({ ...key, name: key.name || 'Unnamed key' })),
     [data]

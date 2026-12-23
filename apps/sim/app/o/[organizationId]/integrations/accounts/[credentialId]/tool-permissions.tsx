@@ -4,7 +4,7 @@ import { ChipDropdown, ChipLink, ChipSwitch, EmptyLine, Info, SearchField, toast
 import { ArrowLeft } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type {
   AssistantToolPermissionsResponse,
   UpdateAssistantToolPermissionsBody,
@@ -76,7 +76,7 @@ export function AccountToolPermissionsContent({
   const setSearch = useDebouncedSearchSetter((value, options) =>
     setParams({ tools: value }, options)
   )
-  const data = isBlockingQueryError(query) ? undefined : query.data
+  const data = readableData(query)
   const display = data
     ? resolveCredentialDisplay({ ...data.account, type: 'managed_oauth' })
     : undefined

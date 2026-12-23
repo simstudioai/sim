@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { ActivityRow, ChipConfirmModal, OverflowText, toast } from '@sim/emcn'
 import { formatRelativeTime } from '@sim/utils/formatting'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import {
   ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS,
   ORGANIZATION_SEARCH_APP_CLIENTS_MAX,
@@ -67,7 +67,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
   // A snapshot, so a refetch can't change what the open dialog promises.
   const [pending, setPending] = useState<OrganizationSearchApp | null>(null)
 
-  const data = isBlockingQueryError(apps) ? undefined : apps.data
+  const data = readableData(apps)
 
   const confirmRevoke = () => {
     if (!pending) return

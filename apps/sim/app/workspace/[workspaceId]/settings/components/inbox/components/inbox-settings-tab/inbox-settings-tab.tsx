@@ -18,7 +18,7 @@ import {
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
@@ -54,7 +54,7 @@ export function InboxSettingsTab() {
     isFetching: sendersFetching,
     refetch: refetchSenders,
   } = senders
-  const sendersData = isBlockingQueryError(senders) ? undefined : senders.data
+  const sendersData = readableData(senders)
   const updateAddress = useUpdateInboxAddress()
   const updateSecretPolicy = useUpdateInboxSecretPolicy()
   const addSender = useAddInboxSender()

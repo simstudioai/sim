@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { ChipLink, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { ResourceLoadError } from '@/components/resource-states'
-import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
+import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import ExtensionLoading from '@/app/extension/loading'
 import { ExtensionSessionExpired } from '@/app/extension/providers'
 import { useWorkspacesQuery } from '@/hooks/queries/workspace'
@@ -19,7 +19,7 @@ export function ExtensionWorkspaces({ openInApp }: ExtensionWorkspacesProps) {
   const { isPending, isFetching, error, refetch } = workspacesQuery
   if (isApiClientError(error) && error.status === 401) return <ExtensionSessionExpired />
   if (isPending) return <ExtensionLoading />
-  const workspaces = isBlockingQueryError(workspacesQuery) ? undefined : workspacesQuery.data
+  const workspaces = readableData(workspacesQuery)
   return (
     <main
       ref={setScrollElement}

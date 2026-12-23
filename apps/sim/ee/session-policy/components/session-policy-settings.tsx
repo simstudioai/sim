@@ -6,7 +6,7 @@ import { LogOut } from '@sim/emcn/icons'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import {
   MAX_SESSION_POLICY_HOURS,
   MIN_IDLE_TIMEOUT_HOURS,
@@ -204,7 +204,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
 export function SessionPolicySettings({ organizationId }: SessionPolicySettingsProps) {
   const policy = useOrganizationSessionPolicy(organizationId)
   const { error, isLoading, isFetching, refetch } = policy
-  const data = isBlockingQueryError(policy) ? undefined : policy.data
+  const data = readableData(policy)
 
   if (isLoading) {
     return (

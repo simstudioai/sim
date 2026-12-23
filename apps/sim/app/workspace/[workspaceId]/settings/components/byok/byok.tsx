@@ -57,7 +57,7 @@ import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { type BYOKProviderId, maxByokKeysForProvider } from '@/lib/api/contracts/byok-keys'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SITE_URL } from '@/lib/core/utils/urls'
@@ -461,12 +461,8 @@ export function BYOK() {
   const activeQuery = isOrganizationScope ? organizationKeys : workspaceKeys
   const keysBlocked = isBlockingQueryError(activeQuery)
   const activeQueryData = keysBlocked ? undefined : activeQuery.data
-  const organizationKeysData = isBlockingQueryError(organizationKeys)
-    ? undefined
-    : organizationKeys.data
-  const inheritedStatusData = isBlockingQueryError(inheritedStatus)
-    ? undefined
-    : inheritedStatus.data
+  const organizationKeysData = readableData(organizationKeys)
+  const inheritedStatusData = readableData(inheritedStatus)
   const activeKeys = activeQueryData?.keys
   const isLoading = isOrganizationScope
     ? organizationKeys.isLoading

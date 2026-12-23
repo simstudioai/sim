@@ -24,7 +24,7 @@ import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { ResourceLoadError } from '@/components/resource-states'
 import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { CredentialWorkflowUsage } from '@/lib/api/contracts/credentials'
 import { writeOAuthReturnContext } from '@/lib/credentials/client-state'
 import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
@@ -131,8 +131,7 @@ export function ConnectedCredentialDetail({
     isFetching: isCredentialsFetching,
     refetch: refetchCredentials,
   } = credentialsQuery
-  const credentials =
-    (isBlockingQueryError(credentialsQuery) ? undefined : credentialsQuery.data) ?? []
+  const credentials = readableData(credentialsQuery) ?? []
 
   const { data: oauthConnections = [] } = useOAuthConnections()
   const connectOAuthService = useConnectOAuthService()

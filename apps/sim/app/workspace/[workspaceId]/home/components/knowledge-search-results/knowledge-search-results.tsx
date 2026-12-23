@@ -5,7 +5,7 @@ import { ChipLink, cn, focusRingOutsetClass } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import { ActivityStatus } from '@/components/ui/activity-status'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { useSession } from '@/lib/auth/client'
 import { type ResourceScope, resourceScopeKey } from '@/lib/core/resource-scope'
@@ -110,7 +110,7 @@ function LiveSearchResults({
     }
   )
   const { isPending, isFetching, isError, refetch } = search
-  const data = isBlockingQueryError(search) ? undefined : search.data
+  const data = readableData(search)
   useEffect(() => {
     onSearchChange?.({
       scope,

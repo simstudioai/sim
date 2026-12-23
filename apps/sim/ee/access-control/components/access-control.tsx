@@ -18,7 +18,7 @@ import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import {
   groupIdParam,
   groupSearchParam,
@@ -55,7 +55,7 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
     isFetching: groupsFetching,
     refetch: refetchGroups,
   } = groupsQuery
-  const permissionGroupsData = isBlockingQueryError(groupsQuery) ? undefined : groupsQuery.data
+  const permissionGroupsData = readableData(groupsQuery)
   const permissionGroups = permissionGroupsData?.groups ?? []
 
   const canManage = isOrganizationAdmin && !!organizationId

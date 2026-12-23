@@ -5,7 +5,7 @@ import { DashboardFeatureGate } from '@/components/dashboards/dashboard-feature-
 import { DashboardPreview } from '@/components/dashboards/dashboard-preview'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { useWorkspaceFilesRoom } from '@/app/workspace/[workspaceId]/files/hooks/use-workspace-files-room'
 import { useWorkspaceDashboard } from '@/hooks/queries/dashboards'
@@ -26,7 +26,7 @@ export function DashboardResource(props: DashboardResourceProps) {
 function EnabledDashboardResource({ workspaceId }: DashboardResourceProps) {
   useWorkspaceFilesRoom(workspaceId)
   const query = useWorkspaceDashboard(workspaceId)
-  const data = isBlockingQueryError(query) ? undefined : query.data
+  const data = readableData(query)
   const dashboard = data?.dashboard ?? null
   return (
     <Resource>

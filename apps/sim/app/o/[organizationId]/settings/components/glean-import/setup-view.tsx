@@ -5,7 +5,7 @@ import { Chip, ChipConfirmModal, ChipDropdown, Switch, toast } from '@sim/emcn'
 import { CircleAlert } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type {
   GleanImportSettings,
   UpdateGleanImportSettingsBody,
@@ -40,7 +40,7 @@ interface SetupViewProps {
 export function SetupView({ organizationId, tabs, onOpenOwnImport }: SetupViewProps) {
   const query = useGleanImportSettings(organizationId)
   const organizationImport = useGleanOrganizationImport(organizationId)
-  const settings = isBlockingQueryError(query) ? undefined : query.data
+  const settings = readableData(query)
   if (settings) {
     return (
       <LoadedSetup

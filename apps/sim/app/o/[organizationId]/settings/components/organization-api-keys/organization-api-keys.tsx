@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { EmptyLine, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import {
   CreateOrganizationApiKeyModal,
   ORGANIZATION_API_KEY_SCOPE_LABELS,
@@ -23,7 +23,7 @@ interface OrganizationApiKeysProps {
 
 export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps) {
   const keys = useOrganizationApiKeys(organizationId)
-  const data = isBlockingQueryError(keys) ? undefined : keys.data
+  const data = readableData(keys)
   const deleteKey = useDeleteOrganizationApiKey()
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useSettingsSearch()

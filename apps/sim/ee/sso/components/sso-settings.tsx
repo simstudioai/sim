@@ -5,7 +5,7 @@ import { ChipConfirmModal, ChipTabs, EmptyLine, toast } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
   ssoSettingsParsers,
@@ -47,9 +47,9 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
   const createProvider = providerView.creating
   const { billingEnabled, features } = useDeploymentShape()
   const billing = useOrganizationPlanSeats(organizationId, { enabled: billingEnabled })
-  const billingData = isBlockingQueryError(billing) ? undefined : billing.data
+  const billingData = readableData(billing)
   const providers = useSSOProviders({ organizationId })
-  const providersData = isBlockingQueryError(providers) ? undefined : providers.data
+  const providersData = readableData(providers)
   const provisioningAvailable = features.scim
   const tab = requestedTab === 'provisioning' && !provisioningAvailable ? 'sign-in' : requestedTab
   const providerList = providersData?.providers ?? []

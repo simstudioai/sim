@@ -11,7 +11,7 @@ import {
 } from '@/components/access-requests/permission-access-boundary'
 import { RequestAccessModal } from '@/components/access-requests/request-access-action'
 import { ResourceNoResults } from '@/components/resource-states'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import {
   blockTypeToIconMap,
   formatIntegrationType,
@@ -206,8 +206,7 @@ function IntegrationsContent() {
     isFetching: isCredentialsFetching,
     refetch: refetchCredentials,
   } = credentialsQuery
-  const credentials =
-    (isBlockingQueryError(credentialsQuery) ? undefined : credentialsQuery.data) ?? []
+  const credentials = readableData(credentialsQuery) ?? []
 
   useScrollRestoration(scrollContainerRef, { ready: !credentialsLoading })
 

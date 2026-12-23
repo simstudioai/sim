@@ -14,7 +14,7 @@ import { formatDate } from '@sim/utils/formatting'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { AccessRequestScope } from '@/lib/api/contracts/access-requests'
 import { useCancelAccessRequest, useMyAccessRequests } from '@/hooks/queries/access-requests'
 
@@ -27,7 +27,7 @@ interface MyAccessRequestDetailsProps {
 export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRequestDetailsProps) {
   const details = useMyAccessRequests(scope, requestId)
   const cancelRequest = useCancelAccessRequest()
-  const data = isBlockingQueryError(details) ? undefined : details.data
+  const data = readableData(details)
   const request = data?.requests[0]
   const title = request ? `${request.targetLabel} request` : 'Access request'
 

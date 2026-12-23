@@ -15,7 +15,7 @@ import {
 } from '@sim/emcn'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { PeopleSyncConfig, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { countLabel } from '@/lib/core/utils/count-label'
@@ -188,7 +188,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
   const [mode, setMode] = useState<PeopleSyncConfig['source'] | 'disconnect' | 'warnings' | null>(
     null
   )
-  const status = isBlockingQueryError(query) ? undefined : query.data
+  const status = readableData(query)
   const sync = status?.sync ?? null
   const activeMode = status ? mode : null
   const goBack = () => {

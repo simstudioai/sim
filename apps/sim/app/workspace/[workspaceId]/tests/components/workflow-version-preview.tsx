@@ -3,7 +3,7 @@
 import { useId } from 'react'
 import { ChipModal, ChipModalBody, ChipModalHeader } from '@sim/emcn'
 import { ResourceLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { Preview } from '@/app/workspace/[workspaceId]/w/components/preview'
 import { useDeploymentVersionState } from '@/hooks/queries/workflows'
 
@@ -24,7 +24,7 @@ export function WorkflowVersionPreview({
   const descriptionId = useId()
   const versionQuery = useDeploymentVersionState(workflowId, version)
   const { error } = versionQuery
-  const workflowState = isBlockingQueryError(versionQuery) ? undefined : versionQuery.data
+  const workflowState = readableData(versionQuery)
   return (
     <ChipModal
       open

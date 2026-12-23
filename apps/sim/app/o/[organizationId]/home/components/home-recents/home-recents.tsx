@@ -16,7 +16,7 @@ import {
 import { Clock } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { ResourceLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
 import {
   organizationHomeParsers,
@@ -88,7 +88,7 @@ export function HomeRecents({ onSearch }: HomeRecentsProps) {
   const edges = useScrollEdges(rowRef, { axis: 'x' })
   if (!searchAccess.memberScoped || history.isPending) return null
   // A refused revalidation may mean access was revoked, so cached private history is dropped too.
-  const data = isBlockingQueryError(history) ? undefined : history.data
+  const data = readableData(history)
   const recents: Recent[] = [
     ...(data?.sources ?? []).map(({ viewedAt, ...source }): Recent => ({
       kind: 'source',

@@ -4,7 +4,7 @@ import { ChipTabs, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { OrganizationAccountPeople } from '@/ee/credential-groups/components/organization-account-people'
 import { OrganizationAccountProviders } from '@/ee/credential-groups/components/organization-account-providers'
@@ -25,7 +25,7 @@ export function OrganizationConnectedAccounts({
   const accounts = useOrganizationAccounts(organizationId)
   const ensure = useEnsureOrganizationAccounts()
   const [{ tab }, setView] = useQueryStates(credentialGroupsParsers)
-  const data = isBlockingQueryError(accounts) ? undefined : accounts.data
+  const data = readableData(accounts)
   const error = accounts.error ?? ensure.error
   const errorState = error && (
     <SettingsQueryErrorState

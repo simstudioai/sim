@@ -6,7 +6,7 @@ import { Plus, Settings, ShieldCheck, Users } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
 import { assistantAccountOptions } from '@/lib/credential-groups/member-integrations'
 import { hasSlackSearchUserScopes } from '@/lib/credential-groups/slack-managed-user-scopes'
@@ -60,9 +60,9 @@ export function LiveSearchSettings() {
   const policies = useSearchIntegrations(organization.id)
   const secrets = useOrganizationSecretSource(organization.id)
   const accounts = useOrganizationAccounts(viewer.isAdmin ? organization.id : undefined)
-  const accountsData = isBlockingQueryError(accounts) ? undefined : accounts.data
-  const policiesData = isBlockingQueryError(policies) ? undefined : policies.data
-  const secretsData = isBlockingQueryError(secrets) ? undefined : secrets.data
+  const accountsData = readableData(accounts)
+  const policiesData = readableData(policies)
+  const secretsData = readableData(secrets)
   const update = useUpdateSearchIntegration()
   const availability = usePermissionConfig()
   const router = useRouter()

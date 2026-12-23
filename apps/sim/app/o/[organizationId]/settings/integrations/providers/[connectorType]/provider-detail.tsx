@@ -8,7 +8,7 @@ import { useQueryState, useQueryStates } from 'nuqs'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { getSearchConnectionLabels } from '@/lib/knowledge/connectors/connection-labels'
 import { getConnectorAccessAvailability } from '@/lib/knowledge/connectors/search-connectors'
 import {
@@ -71,7 +71,7 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
   const overviewBlocked = isBlockingQueryError(overview)
   const sourcesBlocked = isBlockingQueryError(sources)
   const sourcesData = sourcesBlocked ? undefined : sources.data
-  const accountsData = isBlockingQueryError(accounts) ? undefined : accounts.data
+  const accountsData = readableData(accounts)
   const provider = (overviewBlocked ? undefined : overview.data)?.find(
     (item) => item.connectorType === connectorType
   )

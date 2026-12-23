@@ -26,7 +26,7 @@ import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { ResourceLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
@@ -388,7 +388,7 @@ export function MeetingPage({ organizationId, meetingId }: MeetingPageProps) {
     if (previous !== undefined && phase !== undefined && phase !== previous) void refetch()
   }, [phase, refetch])
   const refused = isRefused(query.error)
-  const meeting = isBlockingQueryError(query) ? undefined : query.data
+  const meeting = readableData(query)
   const loadError = query.error && (
     <ResourceLoadError
       message={getUserFacingErrorMessage(query.error, "Couldn't load this meeting")}

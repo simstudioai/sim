@@ -65,6 +65,14 @@ export function isBlockingQueryError(query: QueryErrorState): boolean {
   )
 }
 
+/**
+ * The query's data for rendering: `undefined` once {@link isBlockingQueryError} says the view must
+ * clear (nothing loaded, or the server refused the read), otherwise the data, cached or fresh.
+ */
+export function readableData<Q extends QueryErrorState>(query: Q): Q['data'] | undefined {
+  return isBlockingQueryError(query) ? undefined : query.data
+}
+
 /** A real 404, or a read that succeeded with no record: the only cases that may say "not found". */
 export function isNotFoundRead(query: QueryErrorState & { isSuccess: boolean }): boolean {
   return (

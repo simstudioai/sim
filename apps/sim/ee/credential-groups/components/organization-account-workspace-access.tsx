@@ -5,7 +5,7 @@ import { ActivityRow, EmptyLine, toast } from '@sim/emcn'
 import { Plus, Workspaces } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { OrganizationAccountWorkspaceAccess as WorkspaceAccess } from '@/lib/api/contracts/organization-accounts'
 import { ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT } from '@/lib/credential-groups/limits'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
@@ -38,7 +38,7 @@ export function OrganizationAccountWorkspaceAccess({
   })
   const setSearchTerm = useDebouncedSearchSetter(setSearchParam)
   const search = { value: searchTerm, onChange: setSearchTerm, placeholder: 'Search workspaces…' }
-  const data = isBlockingQueryError(access) ? undefined : access.data
+  const data = readableData(access)
   const errorState = access.error && (
     <SettingsQueryErrorState
       error={access.error}

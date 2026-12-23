@@ -13,7 +13,7 @@ import {
 import { ArrowUpRight } from '@sim/emcn/icons'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { PeopleSyncIssuePreview, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { countLabel } from '@/lib/core/utils/count-label'
 import {
@@ -117,7 +117,7 @@ export function DirectorySyncWarnings({
   onClose,
 }: DirectorySyncWarningsProps) {
   const query = usePeopleSyncIssues(organizationId)
-  const issues = isBlockingQueryError(query) ? undefined : query.data
+  const issues = readableData(query)
   const exportIssues = useExportPeopleSyncIssues(organizationId)
   const counts = sync.issueCounts
   const total = counts.resolved + counts.kept + counts.skipped + counts.changed

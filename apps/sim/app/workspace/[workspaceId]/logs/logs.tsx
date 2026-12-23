@@ -33,7 +33,11 @@ import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import { SettingsActionChip } from '@/components/settings/settings-header'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import type { WorkflowLogRow, WorkflowLogSummary } from '@/lib/api/contracts/logs'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { getContextMenuPosition } from '@/lib/core/utils/context-menu'
@@ -385,9 +389,7 @@ export default function Logs() {
 
   const selectedLogIndex = selectedLogId ? logs.findIndex((l) => l.id === selectedLogId) : -1
   const selectedLogFromList = selectedLogIndex >= 0 ? logs[selectedLogIndex] : null
-  const selectedDetail = isBlockingQueryError(selectedDetailQuery)
-    ? undefined
-    : selectedDetailQuery.data
+  const selectedDetail = readableData(selectedDetailQuery)
   const selectedLog = selectedDetail ?? selectedLogFromList ?? null
 
   const hoverPrefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)

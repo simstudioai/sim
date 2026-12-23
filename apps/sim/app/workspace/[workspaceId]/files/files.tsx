@@ -32,7 +32,11 @@ import { getDocumentIcon } from '@/components/icons/document-icons'
 import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui/loading-status'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import { useLimitUpgradeToast } from '@/lib/billing/client'
 import { captureEvent } from '@/lib/posthog/client'
 import {
@@ -514,9 +518,7 @@ function FilesContent() {
   const selectedFileRecord = useWorkspaceFileRecord(workspaceId, fileIdFromRoute ?? '', {
     enabled: fileIdFromRoute !== null,
   })
-  const selectedFileData = isBlockingQueryError(selectedFileRecord)
-    ? undefined
-    : selectedFileRecord.data
+  const selectedFileData = readableData(selectedFileRecord)
   const selectedFile = fileIdFromRoute ? selectedFileData : null
   const canShareSelected = useCanOpenFileShare(workspaceId, selectedFile?.id)
   const routedFile = fileIdFromRoute

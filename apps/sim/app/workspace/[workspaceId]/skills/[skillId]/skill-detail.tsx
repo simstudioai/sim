@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation'
 import { AddPeopleModal } from '@/components/permissions'
 import { ResourceLoadError } from '@/components/resource-states'
 import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import {
   CredentialDetailHeading,
   CredentialDetailLayout,
@@ -56,7 +56,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
     isFetching: isSkillsFetching,
     refetch: refetchSkills,
   } = skillsQuery
-  const skills = (isBlockingQueryError(skillsQuery) ? undefined : skillsQuery.data) ?? []
+  const skills = readableData(skillsQuery) ?? []
   // `keepPreviousData` carries the old cache entry across a workspace-id change,
   // so another workspace's list can read as success with no match — treat that as
   // loading so the detail never flashes "Skill not found"

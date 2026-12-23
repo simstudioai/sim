@@ -6,7 +6,7 @@ import { X } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { useSession } from '@/lib/auth/client'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
@@ -212,7 +212,7 @@ function AskChat({ organizationId, meeting, chatId, onLineSelect, onAnswer }: As
 export function Ask(props: AskProps) {
   const { organizationId, meeting } = props
   const chat = useMeetingChat(organizationId, meeting.id)
-  const chatId = isBlockingQueryError(chat) ? undefined : chat.data
+  const chatId = readableData(chat)
   return (
     <>
       {chat.error && (

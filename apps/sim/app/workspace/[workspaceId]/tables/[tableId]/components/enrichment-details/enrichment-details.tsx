@@ -5,7 +5,7 @@ import { Badge, Button, ChipSwitch, cn, DetailsPanel, EmptyLine, X } from '@sim/
 import { formatDuration } from '@sim/utils/formatting'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { formatDayTime } from '@/lib/core/utils/date-display'
 import type { EnrichmentProviderOutcome, EnrichmentRunDetail } from '@/lib/table'
 import {
@@ -136,7 +136,7 @@ function EnrichmentDetailsContent({
     enabled: isOpen,
   })
   const { isLoading, error, isFetching, refetch } = detailQuery
-  const detail = isBlockingQueryError(detailQuery) ? undefined : detailQuery.data
+  const detail = readableData(detailQuery)
 
   const matchedLabel = detail?.matchedProvider
     ? (detail.providers.find((p) => p.id === detail.matchedProvider)?.label ??

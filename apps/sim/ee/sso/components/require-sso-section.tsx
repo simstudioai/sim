@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ChipConfirmModal, Switch, toast } from '@sim/emcn'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { OrganizationSsoPolicy } from '@/lib/api/contracts/organization'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
@@ -36,7 +36,7 @@ interface RequireSsoSectionProps {
 export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
   const policy = useOrganizationSsoPolicy(organizationId)
   const { error, isFetching, refetch } = policy
-  const data = isBlockingQueryError(policy) ? undefined : policy.data
+  const data = readableData(policy)
   const updatePolicy = useUpdateOrganizationSsoPolicy()
   const [showEnableConfirm, setShowEnableConfirm] = useState(false)
 

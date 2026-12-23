@@ -14,11 +14,7 @@ import {
   Switch,
   toast,
 } from '@sim/emcn'
-import {
-  getUserFacingErrorMessage,
-  isApiClientError,
-  isBlockingQueryError,
-} from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { OrganizationConnectionRequestPolicyState } from '@/lib/api/contracts/organization-accounts'
 import {
   CONNECTION_REQUEST_DAILY_LIMIT_DEFAULT,
@@ -74,7 +70,7 @@ export function OrganizationConnectionRequests({
   const [editor, setEditor] = useState<{ enabled: boolean } | null>(null)
   const toggleId = useId()
 
-  const data = isBlockingQueryError(state) ? undefined : state.data
+  const data = readableData(state)
 
   const errorState = state.error && (
     <SettingsQueryErrorState

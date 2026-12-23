@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import {
   InboxEnableToggle,
@@ -38,7 +38,7 @@ export function Inbox() {
 
   const inboxConfig = useInboxConfig(workspaceId)
   const { isLoading, error, isFetching, refetch } = inboxConfig
-  const config = isBlockingQueryError(inboxConfig) ? undefined : inboxConfig.data
+  const config = readableData(inboxConfig)
   const [{ status: statusFilter, search: searchTerm }, setInboxFilters] = useQueryStates(
     inboxTaskParsers,
     inboxTaskUrlKeys

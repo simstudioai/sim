@@ -5,7 +5,7 @@ import { Plus } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
@@ -117,7 +117,7 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
   }
 
   const query = searchTerm.trim().toLowerCase()
-  const loadedGrants = isBlockingQueryError(grants) ? undefined : grants.data
+  const loadedGrants = readableData(grants)
   const matching = (loadedGrants ?? []).filter(
     (grant) =>
       grant.name.toLowerCase().includes(query) || grant.reason.toLowerCase().includes(query)

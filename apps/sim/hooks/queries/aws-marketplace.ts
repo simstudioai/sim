@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput } from '@/lib/api/contracts'
 import {
@@ -83,7 +83,7 @@ export function useAwsMarketplaceBilling(organizationId: string | null) {
     void refetch()
   }, [refetch])
   // A refused re-read drops the cached answer, so plan changes gate again until it resolves.
-  const licenseList = isBlockingQueryError(licenses) ? undefined : licenses.data
+  const licenseList = readableData(licenses)
   return {
     isResolved: licenseList !== undefined,
     isError: licenses.isError,

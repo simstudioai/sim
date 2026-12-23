@@ -12,7 +12,7 @@ import {
 } from '@sim/emcn'
 import { PERMISSION_OPTIONS } from '@/components/permissions'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type {
   ScimGroupMappingBody,
   ScimGroupMappingView,
@@ -143,7 +143,7 @@ interface GroupMappingsProps {
 export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
   const mappings = useScimGroupMappings(organizationId, active)
   const { isLoading, error, isFetching, refetch } = mappings
-  const groups = isBlockingQueryError(mappings) ? undefined : mappings.data
+  const groups = readableData(mappings)
   const deleteMapping = useDeleteScimGroupMapping()
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null)
   const pendingRemove = groups

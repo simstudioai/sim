@@ -3,7 +3,7 @@
 import type { LocalFilesystemMount, LocalFilesystemRequest } from '@sim/desktop-bridge'
 import { ActivityRow, Chip, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { deleteAction, openAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
@@ -14,7 +14,7 @@ import { useAllowedFolderAction, useAllowedFolders } from '@/hooks/queries/deskt
 export function LocalFolders() {
   const foldersQuery = useAllowedFolders()
   const { error, isFetching, refetch } = foldersQuery
-  const folders = isBlockingQueryError(foldersQuery) ? undefined : foldersQuery.data
+  const folders = readableData(foldersQuery)
   const action = useAllowedFolderAction()
   const pending = action.isPending
 

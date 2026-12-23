@@ -8,7 +8,12 @@ import type { SettingsAction, SettingsBackAction } from '@/components/settings/s
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { isApiClientError, isBlockingQueryError, isRefusedReadError } from '@/lib/api/client/errors'
+import {
+  isApiClientError,
+  isBlockingQueryError,
+  isRefusedReadError,
+  readableData,
+} from '@/lib/api/client/errors'
 import type { ConnectorData, ConnectorDetailData } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
@@ -161,7 +166,7 @@ function SourceDetailContent({ connector, scope, backHref, queryError }: SourceD
         />
       </SettingsPanel>
     )
-  const integrationsData = isBlockingQueryError(integrations) ? undefined : integrations.data
+  const integrationsData = readableData(integrations)
   const integrationFeedback = (
     <>
       {queryError}

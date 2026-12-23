@@ -20,7 +20,7 @@ import {
 import { Users } from '@sim/emcn/icons'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { describeEnd } from '@/lib/access-grants/end-date'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
@@ -107,7 +107,7 @@ export function MemberAccess({
   const { catalog } = useAccessItemCatalog()
   const personalGrants = useAccessGrants(organizationId, userId)
   const [search, setSearch] = useSettingsSearch()
-  const data = isBlockingQueryError(access) ? undefined : access.data
+  const data = readableData(access)
   const member = data?.member
   const query = search.trim().toLowerCase()
   /** Personal grants that do not apply here, which the grants above leave out. */
@@ -290,7 +290,7 @@ export function ItemHolders({
   const holders = useAccessItemHolders(organizationId, item, workspaceId, LISTED_PEOPLE + 1)
   const { catalog, blacklistedProviders } = useAccessItemCatalog()
   const label = describeGrantItem(item, catalog).label
-  const data = isBlockingQueryError(holders) ? undefined : holders.data
+  const data = readableData(holders)
 
   return (
     <SettingsPanel

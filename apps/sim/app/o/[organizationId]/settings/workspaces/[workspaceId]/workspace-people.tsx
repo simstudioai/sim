@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation'
 import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
-import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
+import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import type {
   OrganizationRoster,
   RosterMember,
@@ -77,7 +77,7 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
   }
 
   const peopleSearch = { value: search, onChange: setSearch, placeholder: 'Search people…' }
-  const rosterData = isBlockingQueryError(roster) ? undefined : roster.data
+  const rosterData = readableData(roster)
 
   if (!rosterData) {
     const notFound = isApiClientError(roster.error) && roster.error.status === 404

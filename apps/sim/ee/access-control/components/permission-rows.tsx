@@ -16,7 +16,7 @@ import {
 import { ChevronDown } from '@sim/emcn/icons'
 import { CohereIcon, FalIcon } from '@/components/icons'
 import type { AccessRequestTarget, PermissionGroupAccessState } from '@/lib/access-requests/targets'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { PermissionGroupPlatformFeature } from '@/lib/permission-groups/features'
 import type { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
@@ -275,7 +275,7 @@ interface DynamicProviderModelsProps extends PermissionEditorControls {
 function DynamicProviderModels({ provider, workspaceId, ...controls }: DynamicProviderModelsProps) {
   const models = useProviderModels(provider, workspaceId)
   const { isPending, error, isFetching, refetch } = models
-  const data = isBlockingQueryError(models) ? undefined : models.data
+  const data = readableData(models)
   const items = useMemo(() => (data?.models ?? []).map((id) => ({ id, label: id })), [data?.models])
   const errorState = error && (
     <SettingsQueryErrorState

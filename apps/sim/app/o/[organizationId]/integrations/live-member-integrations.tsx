@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { activityListClass, ActivityRow, ChipLink, EmptyLine } from '@sim/emcn'
 import { ArrowLeft, Integration } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { memberIntegrationEntries } from '@/lib/credential-groups/member-integrations'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { IntegrationDetail } from '@/app/o/[organizationId]/integrations/integration-detail'
@@ -57,9 +57,9 @@ export function LiveMemberIntegrations({
       integration: selected,
       account: selectedAccount,
     })
-  const accounts = isBlockingQueryError(inventory) ? undefined : inventory.data
-  const policyList = isBlockingQueryError(policies) ? undefined : policies.data
-  const secretSource = isBlockingQueryError(secrets) ? undefined : secrets.data?.source
+  const accounts = readableData(inventory)
+  const policyList = readableData(policies)
+  const secretSource = readableData(secrets)?.source
   const entries = accounts ? memberIntegrationEntries(accounts, policyList) : []
   const selected = entries.find((entry) => entry.id === integration)
   const inventoryError = inventory.error && (

@@ -10,7 +10,7 @@ import {
   type ComboboxOption,
   Tooltip,
 } from '@sim/emcn'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { supportsConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
@@ -108,7 +108,7 @@ export function ConnectorAccessField({
   const accountsQuery = useSourceAccounts(
     canAdmin && provider && value.accessMode === 'members' ? scope : undefined
   )
-  const accountsData = isBlockingQueryError(accountsQuery) ? undefined : accountsQuery.data
+  const accountsData = readableData(accountsQuery)
   const accounts = accountsData?.credentialGroup
   const showSlackSetup =
     canAdmin && value.accessMode === 'members' && connectorConfig.id === 'slack'

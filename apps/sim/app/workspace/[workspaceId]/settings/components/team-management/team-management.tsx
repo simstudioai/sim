@@ -7,7 +7,7 @@ import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -65,7 +65,7 @@ export function TeamManagement({
     isFetching: isOrganizationFetching,
     refetch: refetchOrganization,
   } = organizationQuery
-  const organization = isBlockingQueryError(organizationQuery) ? undefined : organizationQuery.data
+  const organization = readableData(organizationQuery)
 
   const rosterQuery = useOrganizationRoster(
     organizationId,
@@ -109,9 +109,7 @@ export function TeamManagement({
   const organizationBillingQuery = useOrganizationPlanSeats(organizationId, {
     enabled: billingEnabled && adminOrOwner,
   })
-  const organizationBillingData = isBlockingQueryError(organizationBillingQuery)
-    ? undefined
-    : organizationBillingQuery.data
+  const organizationBillingData = readableData(organizationBillingQuery)
   const {
     isLoading: isOrgBillingLoading,
     error: organizationBillingError,
