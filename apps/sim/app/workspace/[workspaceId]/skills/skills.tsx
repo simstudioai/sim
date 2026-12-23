@@ -13,7 +13,7 @@ import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resour
 import { READING_OPTIONS_CLASS } from '@/app/workspace/[workspaceId]/components/resource/reading-column'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
-import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import {
   skillIdParam,
   skillIdUrlKeys,
@@ -22,7 +22,6 @@ import {
 } from '@/app/workspace/[workspaceId]/skills/search-params'
 import { useSkills } from '@/hooks/queries/skills'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
-import { useUserPermissions } from '@/hooks/use-user-permissions'
 
 const SKILLS_LABEL = 'Skills'
 
@@ -36,9 +35,7 @@ export function Skills() {
   const { error, isFetching, refetch } = skillsQuery
   const data = readableData(skillsQuery)
   const skills = data ?? []
-  // The host context, not the socket-aware permissions provider: skills save over HTTP, and the
-  // provider would pull the realtime client into this page.
-  const { canEdit } = useUserPermissions(useWorkspaceHostContext().viewer.permission)
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
 
   const [searchTerm, setSearchTermParam] = useQueryState(skillSearchParam.key, {
     ...skillSearchParam.parser,
@@ -87,14 +84,15 @@ export function Skills() {
             inset={false}
             search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search skills…' }}
             actions={
-              canEdit
+              hasEditRole
                 ? [
                     {
                       id: 'add',
                       label: 'New skill',
                       icon: Plus,
                       onSelect: () => router.push(`${skillsHref}/new`),
-                      disabled: !data,
+                      disabled: !data || Boolean(editPausedReason),
+                      disabledReason: editPausedReason,
                     },
                   ]
                 : []

@@ -255,16 +255,21 @@ interface RowActionsMenuProps {
   /** Accessible label for the trigger, e.g. `Actions for Deploy key`. */
   label: string
   actions: MenuActions
+  /**
+   * Runs as the closed menu hands focus back. A Rename that edits a name in place starts here,
+   * after the menu has let go of focus, and calls `event.preventDefault()` so its field keeps it.
+   */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 /** The one trailing `⋯` menu: {@link RowActionsTrigger} over {@link MenuActionItems}, end-aligned. */
-export function RowActionsMenu({ label, actions }: RowActionsMenuProps) {
+export function RowActionsMenu({ label, actions, onCloseAutoFocus }: RowActionsMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <RowActionsTrigger aria-label={label} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' width='menu'>
+      <DropdownMenuContent align='end' width='menu' onCloseAutoFocus={onCloseAutoFocus}>
         <MenuActionItems actions={actions} />
       </DropdownMenuContent>
     </DropdownMenu>

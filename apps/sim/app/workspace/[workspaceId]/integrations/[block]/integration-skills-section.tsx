@@ -7,12 +7,11 @@ import { AgentSkillsIcon } from '@/components/icons'
 import { toastError } from '@/lib/api/client/error-toast'
 import { captureEvent } from '@/lib/posthog/client'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
-import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { isSkillNameConflictError } from '@/app/workspace/[workspaceId]/skills/components/utils'
 import type { SuggestedSkill } from '@/blocks/types'
 import { useCreateSkill, useSkills } from '@/hooks/queries/skills'
 import { usePostHog } from '@/hooks/use-posthog'
-import { useUserPermissions } from '@/hooks/use-user-permissions'
 
 interface IntegrationSkillsSectionProps {
   skills: readonly SuggestedSkill[]
@@ -25,12 +24,21 @@ interface SkillRowProps {
   added: boolean
   pending: boolean
   disabled: boolean
+  disabledReason?: string
   /** Readers can't create skills, so they see only the Added state. */
   canAdd: boolean
   onAdd: () => void
 }
 
-function SkillRow({ skill, added, pending, disabled, canAdd, onAdd }: SkillRowProps) {
+function SkillRow({
+  skill,
+  added,
+  pending,
+  disabled,
+  disabledReason,
+  canAdd,
+  onAdd,
+}: SkillRowProps) {
   return (
     <ActivityRow
       readOnly
@@ -47,6 +55,7 @@ function SkillRow({ skill, added, pending, disabled, canAdd, onAdd }: SkillRowPr
             leftIcon={Plus}
             onClick={onAdd}
             disabled={disabled}
+            disabledReason={disabledReason}
             aria-label={`${pending ? 'Adding' : 'Add'} ${skill.name}`}
           >
             {pending ? 'Adding…' : 'Add'}
@@ -69,8 +78,7 @@ export function IntegrationSkillsSection({
   integrationType,
 }: IntegrationSkillsSectionProps) {
   const posthog = usePostHog()
-  // The host context, as on the Skills page: creating a skill needs write access.
-  const { canEdit } = useUserPermissions(useWorkspaceHostContext().viewer.permission)
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   const { data: existingSkills = [], isPending, isPlaceholderData } = useSkills(workspaceId)
   const createSkill = useCreateSkill()
   const skillsReady = !isPending && !isPlaceholderData
@@ -122,8 +130,9 @@ export function IntegrationSkillsSection({
           skill={skill}
           added={skillsReady && existingNames.has(skill.name)}
           pending={pendingNames.has(skill.name)}
-          disabled={pendingNames.has(skill.name) || !skillsReady}
-          canAdd={canEdit}
+          disabled={pendingNames.has(skill.name) || !skillsReady || Boolean(editPausedReason)}
+          disabledReason={editPausedReason}
+          canAdd={hasEditRole}
           onAdd={() => handleAdd(skill, index)}
         />
       ))}

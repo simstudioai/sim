@@ -1,4 +1,4 @@
-import { type SettingsAction, SettingsActionChips } from '@/components/settings/settings-header'
+import type { SettingsAction } from '@/components/settings/settings-header'
 
 export interface SaveDiscardActionsConfig {
   dirty: boolean
@@ -42,13 +42,4 @@ export function saveDiscardActions({
       disabledReason: saveTooltip,
     },
   ]
-}
-
-/**
- * {@link saveDiscardActions} rendered as chips, for surfaces whose header takes
- * a `ReactNode` (`CredentialDetailLayout`) instead of the settings shell's
- * action data. Both stacks derive their chips from the one rule above.
- */
-export function SaveDiscardChips(config: SaveDiscardActionsConfig) {
-  return <SettingsActionChips actions={saveDiscardActions(config)} />
 }

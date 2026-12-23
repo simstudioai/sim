@@ -4,8 +4,8 @@ import { ChipTabs } from '@sim/emcn'
 import { noop } from '@sim/utils/helpers'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { DetailsHeader } from '@/components/details-header/details-header'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { DetailsHeader } from '@/app/o/[organizationId]/components/details-header'
 import {
   MEETING_TABS,
   meetingParsers,

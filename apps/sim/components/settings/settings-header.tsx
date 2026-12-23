@@ -237,11 +237,11 @@ export function SettingsActionChip({
 
 /**
  * Renders a {@link SettingsAction} list as chips using each action's own
- * handlers. This is the data path for headers that take a `ReactNode`
- * (`CredentialDetailLayout`) — reach for it instead of hand-rolling `Chip`s, so
- * those surfaces keep the same chrome as the settings shell. The shell itself
- * maps through {@link SettingsActionChip} directly, since it must route every
- * handler through a ref to avoid stale closures.
+ * handlers, in the one header order. A details page's subject row
+ * (`DetailsHeader`) renders its commands through it, so they keep the settings
+ * shell's chrome. The shell itself maps through {@link SettingsActionChip}
+ * directly, since it must route every handler through a ref to avoid stale
+ * closures.
  */
 export function SettingsActionChips({ actions }: { actions: SettingsAction[] }) {
   return (

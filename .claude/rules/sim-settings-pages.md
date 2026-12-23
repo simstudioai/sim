@@ -6,7 +6,8 @@ paths:
   - "apps/sim/app/account/settings/**"
   - "apps/sim/app/selfhost/settings/**"
   - "apps/sim/app/workspace/*/{integrations,skills,upgrade}/**"
-  - "apps/sim/app/workspace/*/components/{resource-tile,credential-detail}/**"
+  - "apps/sim/app/workspace/*/components/credential-detail/**"
+  - "apps/sim/components/details-header/**"
   - "apps/sim/components/{settings,permissions}/**"
   - "apps/sim/ee/**/components/**"
 ---
@@ -112,7 +113,6 @@ Type follows `sim-styling.md` → "Type, spacing, radii, shadows"; on a settings
 - **Empty**: a list's `empty` line; a page-wide one is emcn `EmptyLine`.
 - **`QueryLoadError`** (`@/components/resource-states`: `query`, `fallback`, `inline`) renders `ResourceLoadError` for a failed read and retries by refetching it: a notification in the shell, a band in a dialog. Pass the query itself (a React Query result fits as `{ error, isFetching, refetch }`); a failure that is not one query's read (a combined error, a custom retry) uses `ResourceLoadError` with `getUserFacingErrorMessage`. Render it whenever the read failed, and never with the list's `empty` line. Read the data through `readableData(query)` (`@/lib/api/client/errors`), which returns `undefined` only when `isBlockingQueryError(query)` (nothing loaded, or the server refused with 401/403/404); use `isBlockingQueryError` itself only where the branch needs the boolean. Through any other background failure keep cached content, mounted editors and drafts.
 - **`SettingsListPagination`** (`…/components/settings-list-pagination`): loads the next page as the list's end scrolls near, on a spinner, with the error and `Try again` on failure (a focus-only `Load more` keeps it keyboard-reachable). Pass the infinite query's `hasNextPage`, `isFetchingNextPage`, `isFetchNextPageError`, `error`, `fetchNextPage` and a `fallback`.
-- **`ResourceTile`** / `RESOURCE_TILE_BASE` + `RESOURCE_TILE_PLAIN` (`app/workspace/[workspaceId]/components/resource-tile`): the 36px tile, for a detail heading only.
 
 ## Header actions
 
@@ -125,7 +125,7 @@ Actions read quietest first, destructive last: `[secondary] → Discard → Save
 Every editable settings surface uses this one stack; never hand-roll a Save chip, a `beforeunload`, or an unsaved-changes dialog.
 
 - **`saveDiscardActions(config)`** (`@/components/settings/save-discard-actions`) returns Discard + Save as `SettingsAction[]`. Save always renders, disabled until there is something to save; Discard appears only when dirty. Config: `dirty`, `saving`, `onSave`, `onDiscard`, `saveDisabled?`, `saveTooltip?`, `creating?` (the Create / Creating… pair).
-- **`<SaveDiscardChips {...config} />`** (same module) is the same rule as chips, for `CredentialDetailLayout` headers (skills, secrets, connected credentials), which take a `ReactNode` because their back control is a real `<ChipLink href>` and some actions own a file input. Every other chip in those headers is `SettingsAction` data through `<SettingsActionChips>` (`@/components/settings/settings-header`). Put `<SaveDiscardChips>` last.
+- A details page outside settings (a skill, a connected credential) spreads `saveDiscardActions` into its `DetailsHeader` subject's `actions` beside its other commands; the header orders them (`sim-styling.md` → Details page).
 - **`useSettingsUnsavedGuard({ isDirty, navigationBlocked, onDiscard })`** (`@/components/settings/use-settings-unsaved-guard`) registers a draft with the root `SettingsNavigationGuard`, which owns the discard dialog, link interception, browser Back/Forward and refresh protection. Call it unconditionally, before any early return. `onDiscard` resets the draft; `navigationBlocked` covers pending saves and uploads. Skill create and detail pages still use `useUnsavedChangesGuard` with their own dialog.
 - A detail's Back calls `guard.guardBack(close)`; any other transition that drops a draft (switching an editor's environment) calls `requestLeave` (`useSettingsDirtyStore`) first.
 
