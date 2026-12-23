@@ -21,11 +21,14 @@ import {
   Trash,
   Unlock,
 } from '@sim/emcn/icons'
+import { createLogger } from '@sim/logger'
 import {
   moveDestinationActions,
   type MoveOptionNode,
 } from '@/app/workspace/[workspaceId]/components/folders/move-options'
 import { selectionActionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+
+const logger = createLogger('RowActions')
 
 interface ActionState {
   disabled?: boolean
@@ -72,14 +75,25 @@ export function copyLinkAction(
   return { id: 'copy-link', kind: 'copy-link', label, icon: Link, onSelect, ...state }
 }
 
+/**
+ * Copies `value` and toasts the outcome in the one copy shape: `ID copied` / `Couldn't copy ID`
+ * for `what = 'ID'`, `Link copied` / `Couldn't copy link` for `'link'`. Resolves whether it worked.
+ */
+export async function copyWithToast(value: string, what: string): Promise<boolean> {
+  try {
+    await writeTextToClipboard(value)
+  } catch (error) {
+    logger.warn('Copy to clipboard failed', { what, error })
+    toast.error(`Couldn't copy ${what}`)
+    return false
+  }
+  toast.success(`${what.charAt(0).toUpperCase()}${what.slice(1)} copied`)
+  return true
+}
+
 /** Copies a record's ID and toasts the outcome: what every Copy ID command runs. */
 export function copyRecordId(id: string): void {
-  const failed = () => toast.error("Couldn't copy ID")
-  try {
-    writeTextToClipboard(id).then(() => toast.success('ID copied'), failed)
-  } catch {
-    failed()
-  }
+  void copyWithToast(id, 'ID')
 }
 
 /** Copy ID, or another copied value (`Copy content`, `Copy name`). */

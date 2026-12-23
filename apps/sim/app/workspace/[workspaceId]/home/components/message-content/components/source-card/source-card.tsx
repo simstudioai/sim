@@ -11,8 +11,6 @@ import {
   focusRingOutsetClass,
   OverflowText,
   PositionedMenu,
-  toast,
-  writeTextToClipboard,
 } from '@sim/emcn'
 import { ArrowUpRight, Link as LinkIcon, Sparkles } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
@@ -22,6 +20,7 @@ import {
   useSimLinkOrganizationId,
 } from '@/app/o/[organizationId]/links/sim-link-organization-provider'
 import { SimLinkMenuItem } from '@/app/o/[organizationId]/links/sim-link-shortcut'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   SourceIcon,
   sourceLabel,
@@ -94,16 +93,7 @@ function SourceMenu({ source, onSummarize, position, onClose, returnFocusTo }: S
         <ArrowUpRight />
         Open in new tab
       </DropdownMenuItem>
-      <DropdownMenuItem
-        onSelect={async () => {
-          try {
-            await writeTextToClipboard(source.url)
-            toast.success('Link copied')
-          } catch {
-            toast.error("Couldn't copy link")
-          }
-        }}
-      >
+      <DropdownMenuItem onSelect={() => void copyWithToast(source.url, 'link')}>
         <LinkIcon />
         Copy link
       </DropdownMenuItem>

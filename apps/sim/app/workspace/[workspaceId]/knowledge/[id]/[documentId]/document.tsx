@@ -1,15 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import {
-  Chip,
-  ChipConfirmModal,
-  chipContentLabelClass,
-  ChipDropdown,
-  cn,
-  toast,
-  useCopyToClipboard,
-} from '@sim/emcn'
+import { Chip, ChipConfirmModal, chipContentLabelClass, ChipDropdown, cn } from '@sim/emcn'
 import { ChevronDown, ChevronUp, FileText, Pencil, Plus, TagIcon, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { truncate } from '@sim/utils/string'
@@ -50,6 +42,7 @@ import {
   Resource,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
 import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
 import {
@@ -917,8 +910,6 @@ export function Document({
     ]
   )
 
-  const { copy: copyToClipboard } = useCopyToClipboard()
-
   const cannotAddChunk = documentData?.processingStatus === 'failed' || isConnectorDocument
 
   /** A new chunk is the only empty-space action, so anyone who can't add one gets no menu. */
@@ -1427,12 +1418,7 @@ export function Document({
         }
         onCopyContent={
           contextMenuChunk
-            ? () => {
-                void copyToClipboard(contextMenuChunk.content).then((copied) => {
-                  if (copied) toast.success('Content copied')
-                  else toast.error("Couldn't copy content")
-                })
-              }
+            ? () => void copyWithToast(contextMenuChunk.content, 'content')
             : undefined
         }
         onToggleEnabled={

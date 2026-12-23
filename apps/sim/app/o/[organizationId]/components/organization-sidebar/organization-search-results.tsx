@@ -1,9 +1,8 @@
 'use client'
 
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
-import { Chip, chipIconSlotClass, Spinner, toast, writeTextToClipboard } from '@sim/emcn'
+import { Chip, chipIconSlotClass, Spinner } from '@sim/emcn'
 import { HelpCircle, Link, RefreshCw, Settings, Sparkles } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
 import { Command } from 'cmdk'
 import { useRouter } from 'next/navigation'
 import { CHAT_SEARCH_QUERY_MAX_LENGTH } from '@/lib/api/contracts/mothership-chats'
@@ -18,6 +17,7 @@ import {
 } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { useOrganizationWorkspaces } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-workspaces'
 import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   groupResultsByDocument,
   toSource,
@@ -43,8 +43,6 @@ import { useOrganizationChatSearch } from '@/hooks/queries/mothership-chats'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
-
-const logger = createLogger('OrganizationSearchResults')
 
 const RECENT_CHAT_LIMIT = 8
 const SEARCH_RESULT_LIMIT = 20
@@ -189,12 +187,7 @@ export function OrganizationSearchResults({
     useSettingsDirtyStore.getState().requestLeave(() => router.push(href))
   }
   const copyLink = (row: SearchRow) => {
-    writeTextToClipboard(row.source.url)
-      .then(() => toast.success('Link copied'))
-      .catch((error) => {
-        logger.error('Failed to copy search link', { error })
-        toast.error("Couldn't copy link")
-      })
+    void copyWithToast(row.source.url, 'link')
   }
   /** A new Assistant turn bound to this one document: on Home when it is open, else on arrival. */
   const summarize = (row: SearchRow) => {
