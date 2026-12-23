@@ -34,9 +34,10 @@ it leaks the whole service.
 
 2. **Host-side brokers own all credentialed work**. The worker can only access
    resources through `ivm.Reference` / `ivm.Callback` bridges back to the host
-   process. The brokers live in `apps/sim/lib/execution/sandbox/brokers/`
-   (`workspaceFileBroker`, `simApiBroker`); adding one requires co-reviewing
-   this file.
+   process. The brokers are `workspaceFileBroker` and `simApiBroker` in
+   `apps/sim/lib/execution/sandbox/brokers/`, and `workflowTestBrokers` in
+   `apps/sim/lib/workflow-tests/brokers.ts`; adding or changing one requires
+   co-reviewing this file.
 
 3. **Host-side brokers must scope every resource access to a single tenant**.
    The `SandboxBrokerContext` carries `workspaceId` when the run has one. Any new broker that
