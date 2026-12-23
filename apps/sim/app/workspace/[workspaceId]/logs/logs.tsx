@@ -71,7 +71,6 @@ import {
 import type { Suggestion } from '@/app/workspace/[workspaceId]/logs/types'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import { getBlockDisplay } from '@/blocks/display'
 import { useFolderMap, useFolders } from '@/hooks/queries/folders'
 import {
   prefetchLogDetail,
@@ -87,11 +86,11 @@ import { useWorkflowMap, useWorkflows } from '@/hooks/queries/workflows'
 import { useDebounce } from '@/hooks/use-debounce'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useUrlSort } from '@/hooks/use-url-sort'
-import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
 import { LogDetails, LogRowContextMenu } from './components'
 import {
   getDisplayStatus,
   getLogWorkflowLabel,
+  getTriggerIcon,
   type LogStatus,
   parseDuration,
   resolveLogWorkflowId,
@@ -188,20 +187,6 @@ function getColorIcon(color: string): React.ComponentType<{ className?: string }
 
 function WorkflowOptionIcon({ className }: { className?: string }) {
   return <Workflow className={cn(className, 'shrink-0 text-[var(--text-icon)]')} />
-}
-
-function getTriggerIcon(
-  triggerType: string
-): React.ComponentType<{ className?: string }> | undefined {
-  if ((CORE_TRIGGER_TYPES as readonly string[]).includes(triggerType)) return undefined
-  const block = getBlockDisplay(triggerType)
-  if (!block?.icon) return undefined
-  const BlockIcon = block.icon
-  const TriggerIcon = ({ className }: { className?: string }) => (
-    <BlockIcon className={cn(className, 'shrink-0')} style={{ width: 12, height: 12 }} />
-  )
-  TriggerIcon.displayName = `TriggerIcon(${triggerType})`
-  return TriggerIcon
 }
 
 /**

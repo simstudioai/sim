@@ -17,10 +17,40 @@ import {
   VALUELESS_OPS,
 } from '@/lib/table/query-builder/converters'
 
-const SINGLE_SELECT_COMPARISON_OPERATORS = COMPARISON_OPERATORS.filter((o) =>
+/** The notation each operator's option leads with, then its words. */
+const OPERATOR_GLYPHS: Record<(typeof COMPARISON_OPERATORS)[number]['value'], string> = {
+  eq: '=',
+  ne: '≠',
+  contains: '∋',
+  ncontains: '∌',
+  startsWith: '⊏',
+  endsWith: '⊐',
+  gt: '>',
+  gte: '≥',
+  lt: '<',
+  lte: '≤',
+  in: '∈',
+  nin: '∉',
+  isEmpty: '∅',
+  isNotEmpty: '∃',
+}
+
+const OPERATOR_OPTIONS = COMPARISON_OPERATORS.map((operator) => ({
+  value: operator.value,
+  label: operator.label,
+  iconElement: (
+    <span
+      aria-hidden
+      className='flex size-4 shrink-0 items-center justify-center text-[var(--text-icon)]'
+    >
+      {OPERATOR_GLYPHS[operator.value]}
+    </span>
+  ),
+}))
+const SINGLE_SELECT_OPERATOR_OPTIONS = OPERATOR_OPTIONS.filter((o) =>
   SINGLE_SELECT_FILTER_OPERATORS.has(o.value)
 )
-const MULTI_SELECT_COMPARISON_OPERATORS = COMPARISON_OPERATORS.filter((o) =>
+const MULTI_SELECT_OPERATOR_OPTIONS = OPERATOR_OPTIONS.filter((o) =>
   MULTI_SELECT_FILTER_OPERATORS.has(o.value)
 )
 
@@ -300,10 +330,10 @@ const FilterRuleRow = memo(function FilterRuleRow({
   const selectedColumn = columnById.get(rule.column)
   const isSelect = selectedColumn?.type === 'select'
   const operatorOptions = !isSelect
-    ? COMPARISON_OPERATORS
+    ? OPERATOR_OPTIONS
     : selectedColumn?.multiple
-      ? MULTI_SELECT_COMPARISON_OPERATORS
-      : SINGLE_SELECT_COMPARISON_OPERATORS
+      ? MULTI_SELECT_OPERATOR_OPTIONS
+      : SINGLE_SELECT_OPERATOR_OPTIONS
 
   // A stale id (option since deleted) stays selectable so the rule still shows.
   const selectValueOptions = isSelect
