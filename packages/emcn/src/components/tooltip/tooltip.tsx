@@ -71,13 +71,21 @@ interface PointerSnapshot {
  * onto the element that should reveal the tooltip on hover or focus.
  */
 export interface FloatingTooltipHandlers {
-  onPointerEnter: (event: React.PointerEvent<HTMLElement>) => void
-  onPointerMove: (event: React.PointerEvent<HTMLElement>) => void
+  onPointerEnter: (event: TooltipPointerEvent) => void
+  onPointerMove: (event: TooltipPointerEvent) => void
   onPointerLeave: () => void
-  onPointerDown: (event: React.PointerEvent<HTMLElement>) => void
-  onFocus: (event: React.FocusEvent<HTMLElement>) => void
+  onPointerDown: (event: TooltipPointerEvent) => void
+  onFocus: (event: TooltipFocusEvent) => void
   onBlur: () => void
 }
+
+/** The parts of a pointer event the tooltip reads, so a control can replay one after it mounts. */
+type TooltipPointerEvent = Pick<
+  React.PointerEvent<HTMLElement>,
+  'pointerType' | 'clientX' | 'clientY' | 'currentTarget'
+>
+
+type TooltipFocusEvent = Pick<React.FocusEvent<HTMLElement>, 'currentTarget'>
 
 const HIDDEN_STATE: FloatingTooltipState = {
   visible: false,
@@ -634,17 +642,21 @@ type ControlTooltipProps<E extends HTMLElement> = Pick<
 function ControlTooltipBubble({
   label,
   controller,
+  replay,
 }: {
   label: string
   controller: React.RefObject<FloatingTooltipHandlers | null>
+  replay: React.RefObject<((handlers: FloatingTooltipHandlers) => void) | null>
 }) {
   const { state, handlers } = useFloatingTooltip(isCollapsed)
   React.useLayoutEffect(() => {
     controller.current = handlers
+    replay.current?.(handlers)
+    replay.current = null
     return () => {
       controller.current = null
     }
-  }, [controller, handlers])
+  }, [controller, handlers, replay])
   return <FloatingTooltip label={label} state={state} />
 }
 
@@ -652,8 +664,8 @@ function ControlTooltipBubble({
  * The tooltip a `Button` or `Chip` shows for itself: an icon-only control's name, or why a
  * disabled one is unavailable (`describes`, which also wires `aria-describedby` to the reason).
  * Skipped under a caller's `Tooltip.Trigger`, whose tooltip says more. Merge `triggerProps` onto
- * the control and render `tooltip` as its last child; the bubble paints nothing until hover or
- * keyboard focus.
+ * the control and render `tooltip` as its last child. The bubble and its state machine mount on
+ * the control's first hover or focus, which they then replay, so a list of rows pays for none.
  */
 export function useControlTooltip<E extends HTMLElement>(
   label: string | undefined,
@@ -661,9 +673,37 @@ export function useControlTooltip<E extends HTMLElement>(
   props: ControlTooltipProps<E>
 ): { triggerProps: ControlTooltipProps<E>; tooltip: React.ReactNode } {
   const ownedByTrigger = TOOLTIP_TRIGGER_ATTRIBUTE in props
+  const [armed, setArmed] = React.useState(false)
   const controller = React.useRef<FloatingTooltipHandlers | null>(null)
+  const replay = React.useRef<((handlers: FloatingTooltipHandlers) => void) | null>(null)
   const descriptionId = React.useId()
   if (!label || ownedByTrigger) return { triggerProps: props, tooltip: null }
+
+  /** Hands the gesture to the mounted bubble, or mounts it and replays the gesture once it has. */
+  const forward = (run: (handlers: FloatingTooltipHandlers) => void) => {
+    if (controller.current) {
+      run(controller.current)
+      return
+    }
+    replay.current = run
+    setArmed(true)
+  }
+  const forwardPointer =
+    (pick: (handlers: FloatingTooltipHandlers) => FloatingTooltipHandlers['onPointerEnter']) =>
+    (event: React.PointerEvent<E>) => {
+      if (!controller.current && event.pointerType === 'touch') return
+      const snapshot: TooltipPointerEvent = {
+        pointerType: event.pointerType,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        currentTarget: event.currentTarget,
+      }
+      forward((handlers) => pick(handlers)(snapshot))
+    }
+  const cancelReplay = (run: (handlers: FloatingTooltipHandlers) => void) => {
+    replay.current = null
+    if (controller.current) run(controller.current)
+  }
 
   const describedBy = describes
     ? [props['aria-describedby'], descriptionId].filter(Boolean).join(' ')
@@ -671,21 +711,26 @@ export function useControlTooltip<E extends HTMLElement>(
   return {
     triggerProps: {
       'aria-describedby': describedBy,
-      onPointerEnter: composeHandlers(props.onPointerEnter, (event) =>
-        controller.current?.onPointerEnter(event)
+      onPointerEnter: composeHandlers(
+        props.onPointerEnter,
+        forwardPointer((handlers) => handlers.onPointerEnter)
       ),
-      onPointerMove: composeHandlers(props.onPointerMove, (event) =>
-        controller.current?.onPointerMove(event)
+      onPointerMove: composeHandlers(
+        props.onPointerMove,
+        forwardPointer((handlers) => handlers.onPointerMove)
       ),
       onPointerLeave: composeHandlers(props.onPointerLeave, () =>
-        controller.current?.onPointerLeave()
+        cancelReplay((handlers) => handlers.onPointerLeave())
       ),
       onPointerDown: (event) => {
         props.onPointerDown?.(event)
-        controller.current?.onPointerDown(event)
+        cancelReplay((handlers) => handlers.onPointerDown(event))
       },
-      onFocus: composeHandlers(props.onFocus, (event) => controller.current?.onFocus(event)),
-      onBlur: composeHandlers(props.onBlur, () => controller.current?.onBlur()),
+      onFocus: composeHandlers(props.onFocus, (event) => {
+        const target = event.currentTarget
+        forward((handlers) => handlers.onFocus({ currentTarget: target }))
+      }),
+      onBlur: composeHandlers(props.onBlur, () => cancelReplay((handlers) => handlers.onBlur())),
     },
     tooltip: (
       <>
@@ -694,7 +739,7 @@ export function useControlTooltip<E extends HTMLElement>(
             {label}
           </span>
         )}
-        <ControlTooltipBubble label={label} controller={controller} />
+        {armed && <ControlTooltipBubble label={label} controller={controller} replay={replay} />}
       </>
     ),
   }
