@@ -26,7 +26,7 @@ interface DateRangeFilterProps {
 }
 
 /**
- * The one date filter for every settings log: a preset period, and for a custom range a
+ * The one date filter for every log: a preset period, and for a custom range a
  * `ChipDatePicker` holding its dates. Choosing "Custom range" opens the calendar; the range is
  * handed back only on Apply, so cancelling leaves the previous period in place.
  */
