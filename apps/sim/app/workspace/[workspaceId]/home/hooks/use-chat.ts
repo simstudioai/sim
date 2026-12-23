@@ -682,8 +682,6 @@ export interface UseChatOptions {
   onChatIdResolved?: (chatId: string) => void
   /** Intent for new turns; persisted chat intent remains authoritative on reload. */
   requestMode?: ChatRequestMode
-  /** Build the admitted conversation URL from the owning surface's current view state. */
-  getChatUrl?: (chatId: string) => string
   /** The in-app page the desktop app opens from a finished turn's notification. Default: the chat's. */
   notificationRoute?: string
   onResourceEvent?: ResourceEventHandler
@@ -735,7 +733,6 @@ export function getMothershipUseChatOptions(
     | 'activeResourceState'
     | 'onRequestStarted'
     | 'requestMode'
-    | 'getChatUrl'
     | 'notificationRoute'
   > = {}
 ): UseChatOptions {
@@ -808,8 +805,6 @@ export function useChat(
   const [activeResourceId, setActiveResourceId] =
     options?.activeResourceState ?? internalActiveResourceState
   const onResourceEventRef = useRef(options?.onResourceEvent)
-  const getChatUrlRef = useRef(options?.getChatUrl)
-  getChatUrlRef.current = options?.getChatUrl
   const revealedSimKeysRef = useRef<RevealedSimKeysByMessage | null>(null)
   const revealedSimKeys = (revealedSimKeysRef.current ??= new Map())
   onResourceEventRef.current = options?.onResourceEvent
@@ -1468,12 +1463,11 @@ export function useChat(
           window.history.replaceState(
             null,
             '',
-            getChatUrlRef.current?.(chatId) ??
-              chatUrl(
-                organizationId ? { organizationId } : workspaceId!,
-                chatId,
-                requestModeRef.current
-              )
+            chatUrl(
+              organizationId ? { organizationId } : workspaceId!,
+              chatId,
+              requestModeRef.current
+            )
           )
         }
       }
