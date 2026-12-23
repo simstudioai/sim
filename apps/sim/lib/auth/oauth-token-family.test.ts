@@ -1,5 +1,12 @@
-import { dbChainMockFns, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
+import {
+  dbChainMock,
+  dbChainMockFns,
+  queueTableRows,
+  resetDbChainMock,
+  schemaMock,
+} from '@sim/testing'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import {
   organizationMembershipMock,
   organizationMembershipMockFns,
@@ -7,7 +14,7 @@ import {
 import { permissionGroupLocksMock } from '@sim/testing/mocks/permission-group-locks.mock'
 import { permissionGroupsResolveMock } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { resetUrlsMock, urlsMockFns } from '@sim/testing/mocks/urls.mock'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
@@ -26,11 +33,14 @@ afterAll(resetUrlsMock)
 const resource = 'https://sim.example/api/mcp/search/organizations/one'
 const credentials = { clientId: 'search-client', method: 'none' as const }
 const scopes = ['search:read', 'offline_access']
+const DAY_MS = 86_400_000
+const loginEnds = getMockLogger('OAuthTokenFamily').info
 
 function queueGrant(
   target: string | null,
   grantedScopes = scopes,
-  presented: { revoked?: Date; expiresAt?: Date } = {}
+  presented: { revoked?: Date; expiresAt?: Date; generation?: number } = {},
+  login: { createdAt?: Date; expiresAt?: Date; currentGeneration?: number } = {}
 ) {
   const client = {
     ...credentials,
@@ -72,7 +82,9 @@ function queueGrant(
       sessionId: token.sessionId,
       referenceId: token.referenceId,
       currentGeneration: 0,
+      createdAt: new Date(),
       expiresAt: token.expiresAt,
+      ...login,
     },
   ])
   dbChainMockFns.returning.mockResolvedValueOnce([{ id: token.id }])
@@ -224,6 +236,11 @@ describe('OAuth refresh token reuse', () => {
       })
 
       expect(result).toMatchObject({ success: false, error: 'invalid_grant', reason })
+      expect(dbChainMockFns.delete).toHaveBeenCalledTimes(1)
+      expect(loginEnds).toHaveBeenCalledExactlyOnceWith('OAuth token family ended', {
+        reason,
+        families: 1,
+      })
       expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(recorded)
       if (recorded) {
         expect(auditMockFns.mockRecordAudit).toHaveBeenCalledWith(
@@ -236,4 +253,108 @@ describe('OAuth refresh token reuse', () => {
       }
     }
   )
+})
+
+describe('OAuth login lifetime', () => {
+  const now = new Date('2026-12-22T12:00:00Z')
+  const daysAgo = (days: number) => new Date(now.getTime() - days * DAY_MS)
+  const daysAhead = (days: number) => new Date(now.getTime() + days * DAY_MS)
+
+  beforeEach(() => {
+    resetDbChainMock()
+    auditMockFns.mockRecordAudit.mockClear()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(now)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function rotate() {
+    return rotateOAuthRefreshToken({ credentials, refreshToken: 'sim_ort_original' })
+  }
+
+  it.each([
+    { case: 'in use since 10 days ago', signedIn: 10, stored: 20, expected: daysAhead(30) },
+    { case: 'near its 90-day cap', signedIn: 89, stored: 0.5, expected: daysAhead(1) },
+  ])('slides a login $case to the earlier of 30 more days and its cap', async (grant) => {
+    queueGrant(
+      null,
+      ['api:read', 'offline_access'],
+      { expiresAt: daysAhead(grant.stored) },
+      { createdAt: daysAgo(grant.signedIn), expiresAt: daysAhead(grant.stored) }
+    )
+
+    const result = await rotate()
+
+    expect(result.success).toBe(true)
+    expect(dbChainMockFns.set).toHaveBeenCalledWith({
+      currentGeneration: 1,
+      expiresAt: grant.expected,
+    })
+    expect(dbChainMockFns.values).toHaveBeenCalledWith(
+      expect.objectContaining({ generation: 1, expiresAt: grant.expected })
+    )
+    expect(loginEnds).not.toHaveBeenCalled()
+  })
+
+  it('refuses a login past its 90-day cap as expired even if its stored expiry is later', async () => {
+    queueGrant(
+      null,
+      ['api:read', 'offline_access'],
+      { expiresAt: daysAhead(20) },
+      { createdAt: daysAgo(91), expiresAt: daysAhead(20) }
+    )
+
+    const result = await rotate()
+
+    expect(result).toMatchObject({ success: false, error: 'invalid_grant', reason: 'expired' })
+    expect(dbChainMockFns.delete).toHaveBeenCalledTimes(1)
+    expect(dbChainMockFns.values).not.toHaveBeenCalled()
+    expect(loginEnds).toHaveBeenCalledExactlyOnceWith('OAuth token family ended', {
+      reason: 'expired',
+      families: 1,
+    })
+  })
+
+  it('logs no ended login when the refusal deletes the login but the transaction rolls back', async () => {
+    queueGrant(
+      null,
+      ['api:read', 'offline_access'],
+      { expiresAt: daysAhead(20) },
+      { createdAt: daysAgo(91), expiresAt: daysAhead(20) }
+    )
+    dbChainMockFns.transaction.mockImplementationOnce(async (run: (tx: unknown) => unknown) => {
+      await run(dbChainMock.db)
+      throw new Error('commit failed')
+    })
+
+    await expect(rotate()).rejects.toThrow('commit failed')
+
+    expect(dbChainMockFns.delete).toHaveBeenCalledTimes(1)
+    expect(loginEnds).not.toHaveBeenCalled()
+  })
+
+  it('treats an old generation that outlived its own expiry as reuse while the login is live', async () => {
+    queueGrant(
+      null,
+      ['api:read', 'offline_access'],
+      { revoked: daysAgo(40), expiresAt: daysAgo(10), generation: 0 },
+      { createdAt: daysAgo(40), expiresAt: daysAhead(25), currentGeneration: 3 }
+    )
+    queueTableRows(schemaMock.user, [{ id: 'user-1', name: 'Owner', email: 'owner@example.com' }])
+    queueTableRows(schemaMock.member, [])
+
+    const result = await rotate()
+
+    expect(result).toMatchObject({ success: false, reason: 'token_reused' })
+    expect(dbChainMockFns.delete).toHaveBeenCalledTimes(1)
+    expect(auditMockFns.mockRecordAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'auth.refresh_token_reused' })
+    )
+    expect(loginEnds).toHaveBeenCalledExactlyOnceWith('OAuth token family ended', {
+      reason: 'token_reused',
+      families: 1,
+    })
+  })
 })

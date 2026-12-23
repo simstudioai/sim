@@ -71,11 +71,13 @@ export function narrowRegistrationOAuthScopes(scope: string): string | null {
 }
 
 /**
- * Lifetimes in seconds. An hour bounds copied access tokens; refresh families
- * have a fixed thirty-day lifetime.
+ * Lifetimes in seconds. An hour bounds copied access tokens. A refresh family
+ * lives thirty days past its latest rotation, so a login in use stays signed
+ * in, but never past ninety days from the original sign-in.
  */
 export const OAUTH_ACCESS_TOKEN_TTL_SECONDS = 60 * 60
 export const OAUTH_REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60
+export const OAUTH_TOKEN_FAMILY_MAX_LIFETIME_SECONDS = 90 * 24 * 60 * 60
 /** Bounds replay evidence for one login even if a client refreshes excessively. */
 export const OAUTH_TOKEN_FAMILY_MAX_GENERATION = 1_000
 /** How long an authorization code stays redeemable — the plugin's default. */

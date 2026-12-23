@@ -284,7 +284,7 @@ For Compose, use `docker compose logs simstudio`.
 
 Sim also acts as an OAuth 2.0 authorization server, using authorization code with PKCE. It supports API authorization rather than OpenID Connect identity: it does not issue ID tokens. See [CLI authentication](/cli/authentication).
 
-Access tokens are opaque and last one hour. Refresh tokens rotate on use, and each login has a fixed thirty-day lifetime that refresh does not extend. Validation checks current grants: revoking access under **Settings → General → Authorized apps** stops the app on its next request.
+Access tokens are opaque and last one hour. Refresh tokens rotate on use. Each refresh keeps the login active for another 30 days, up to 90 days from sign-in. A login also ends after 1,000 refreshes, so a client that refreshes very often signs in again sooner. Validation checks current grants: revoking access under **Settings → General → Authorized apps** stops the app on its next request.
 
 `DISABLE_AUTH=true` disables OAuth sign-in and discovery because these require a real member session.
 

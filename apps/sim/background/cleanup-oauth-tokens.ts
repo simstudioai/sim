@@ -9,6 +9,7 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, asc, inArray, lt } from 'drizzle-orm'
+import { logOAuthLoginsEnded } from '@/lib/auth/oauth-login-end'
 
 const logger = createLogger('CleanupOAuthTokens')
 
@@ -50,7 +51,7 @@ async function deleteExpiredFamilyBatch(
   staleFamilies: StaleFamilyCandidate[],
   cutoff: Date
 ): Promise<number> {
-  return db.transaction(async (tx) => {
+  const deletedFamilies = await db.transaction(async (tx) => {
     const userIds = [...new Set(staleFamilies.map((family) => family.userId))]
     const sessionIds = [
       ...new Set(
@@ -110,6 +111,8 @@ async function deleteExpiredFamilyBatch(
       .returning({ id: oauthTokenFamily.id })
     return deleted.length
   })
+  logOAuthLoginsEnded('expired', deletedFamilies)
+  return deletedFamilies
 }
 
 /**
