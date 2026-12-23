@@ -6,6 +6,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
   toast,
 } from '@sim/emcn'
@@ -111,6 +112,7 @@ export function CustomizeHomeMenu({ choices }: CustomizeHomeMenuProps) {
         <Chip leftIcon={MoreHorizontal} iconOnly aria-label='Customize Home' />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' width='menu'>
+        <DropdownMenuLabel>Customize Home</DropdownMenuLabel>
         {choices.available.map((widget) => (
           <DropdownMenuCheckboxItem
             key={widget}

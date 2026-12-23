@@ -70,7 +70,13 @@ export function PersonCard({
               leftIcon={ArrowUpRight}
               aria-label='Open profile'
             />
-            <Chip iconOnly size='sm' leftIcon={X} aria-label='Close' onClick={onClose} />
+            <Chip
+              iconOnly
+              size='sm'
+              leftIcon={X}
+              aria-label={`Close ${person.name}'s details`}
+              onClick={onClose}
+            />
           </div>
           <CardBody
             key={person.memberId}
