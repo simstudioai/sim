@@ -860,7 +860,7 @@ const groupCursorSchema = z
      * The rows each collection's GitLab page holds, when a combined search asks for more than its
      * share; its page numbers count pages of this size. Absent, they count shares.
      */
-    fetchSize: z.number().int().min(1).max(100).optional(),
+    fetchSize: z.number().int().min(2).max(COMBINED_MAX_FETCH).optional(),
     positions: z
       .array(
         z
@@ -1449,7 +1449,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         cursor.revision !== revision ||
         cursor.pageSize !== search.limit ||
         cursorShare > cursor.pageSize ||
-        (cursorFetch !== undefined && (!combined || person || cursorFetch < cursorShare)) ||
+        (cursorFetch !== undefined && (!combined || person || cursorFetch <= cursorShare)) ||
         cursor.positions.some(
           (position) =>
             position?.skip !== undefined &&
@@ -1468,16 +1468,13 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         )
     } else {
       const collectionPageSize = Math.max(1, Math.floor(search.limit / kinds.length))
+      const fetchSize = Math.min(COMBINED_MAX_FETCH, collectionPageSize * COMBINED_OVERFETCH)
       cursor = {
         revision,
         pageSize: search.limit,
         collectionPageSize,
         // A person search merges several listings, whose cursor cannot stop partway through a page.
-        ...(combined && !person
-          ? {
-              fetchSize: Math.min(COMBINED_MAX_FETCH, collectionPageSize * COMBINED_OVERFETCH),
-            }
-          : {}),
+        ...(combined && !person && fetchSize > collectionPageSize ? { fetchSize } : {}),
         kinds,
         nextKind: 0,
         capped: false,

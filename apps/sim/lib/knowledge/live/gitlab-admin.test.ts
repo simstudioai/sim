@@ -5,7 +5,7 @@ import {
   knowledgeAccessScopeMockFns,
 } from '@sim/testing/mocks/knowledge-access-scope.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { groupToken } from '@/lib/knowledge/access/tokens'
 import {
   createAdminGitLabSession,
@@ -1887,6 +1887,30 @@ describe('GitLab group sources searched together', () => {
 
         expect(issueSearches()).toEqual([expect.objectContaining({ per_page: '40', page: '1' })])
       })
+      it('reads a page already larger than the ceiling as before, and continues it', async () => {
+        const firstPage = issuePages['1']
+        issuePages['1'] = Array.from({ length: 50 }, (_, row): [number, number] => [42, 200 + row])
+        onTestFinished(() => {
+          issuePages['1'] = firstPage
+        })
+        const single = {
+          ...issues,
+          limit: 50,
+          native: { provider: 'gitlab' as const, query: 'atlas', kind: 'issues' as const },
+        }
+        const page = await (await combined()).search(single)
+        await (
+          await combined()
+        ).search({
+          ...single,
+          native: { ...single.native, cursor: page.nextCursor },
+        })
+
+        expect(issueSearches().map(({ page, per_page }) => [page, per_page])).toEqual([
+          ['1', '50'],
+          ['2', '50'],
+        ])
+      })
       it('continues where the page stopped in GitLab’s rows, skipping and repeating none', async () => {
         const current = await combined()
         const pages = []
@@ -1908,7 +1932,7 @@ describe('GitLab group sources searched together', () => {
         ])
       })
       it.each([
-        ['asks for fewer rows than its share', { fetchSize: 1 }],
+        ['asks for no more rows than its share', { fetchSize: 2, positionSkip: undefined }],
         ['skips past the rows it asked for', { positionSkip: 20 }],
         ['skips rows of a page it read in full', { fetchSize: undefined, positionSkip: 1 }],
       ])('refuses a continuation that %s', async (_case, change) => {
