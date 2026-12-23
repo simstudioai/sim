@@ -55,7 +55,8 @@ export function ExtensionWorkspace({ workspaceId }: ExtensionWorkspaceProps) {
       </main>
     )
   }
-  if (data.deployment?.chatEnabled === false) return <ExtensionNotice title='Chat is not enabled' />
+  if (data.deployment?.chatEnabled === false)
+    return <ExtensionNotice title='Chat is not enabled' loadError={loadError} />
   return (
     <WorkspaceHostProvider workspaceId={workspaceId} initialContext={data}>
       <WorkspacePermissionsProvider workspaceId={workspaceId}>
