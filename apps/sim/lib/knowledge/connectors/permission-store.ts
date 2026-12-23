@@ -7,7 +7,7 @@ import {
   knowledgeConnectorPermissionImportReaders,
   knowledgeConnectorPermissionSnapshot,
 } from '@sim/db/schema'
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, countDistinct, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { unionAll } from 'drizzle-orm/pg-core'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
@@ -116,6 +116,20 @@ export async function connectorsGrantingSubject(
   return granted
 }
 
+/** How many collections of each connector among `connectorIds` grant the reader's subject. */
+export async function countConnectorPermissionGrants(
+  connectorIds: readonly string[],
+  subjectToken: string
+): Promise<Map<string, number>> {
+  const table = activeConnectorPermissionGrants()
+  const rows = await db
+    .select({ connectorId: table.connectorId, granted: countDistinct(table.groupKey) })
+    .from(table)
+    .where(and(eq(table.subjectToken, subjectToken), inArray(table.connectorId, [...connectorIds])))
+    .groupBy(table.connectorId)
+  return new Map(rows.map((row) => [row.connectorId, row.granted]))
+}
+
 /** Returns grants only for the bounded, canonical collections requested by the authorized caller. */
 export async function readConnectorPermissionGrants(
   connectorId: string,
@@ -181,6 +195,22 @@ export async function readConnectorPermissionMetadata(
     )
   }
   return result
+}
+
+/** The length of one array field of each connector's snapshot metadata, without returning it. */
+export async function countConnectorMetadataItems(
+  connectorIds: readonly string[],
+  field: string
+): Promise<Map<string, number>> {
+  const table = knowledgeConnectorPermissionSnapshot
+  const rows = await db
+    .select({
+      connectorId: table.connectorId,
+      items: sql<number>`coalesce(jsonb_array_length(${table.metadata} -> ${field}::text), 0)`,
+    })
+    .from(table)
+    .where(inArray(table.connectorId, [...connectorIds]))
+  return new Map(rows.map((row) => [row.connectorId, Number(row.items)]))
 }
 
 /** The caller holds the connector row lock and commits configuration, credentials and grants together. */
