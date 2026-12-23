@@ -78,8 +78,8 @@ vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/ask-panel', () => ({
 }))
 vi.mock('@/app/workspace/[workspaceId]/components/resource/resource', () => ({
   Resource: Object.assign(({ children }: { children: React.ReactNode }) => children, {
-    Header: ({ actions }: { actions: SettingsAction[] }) =>
-      actions.map(({ label, active, onSelect }) => (
+    Header: ({ trailActions = [] }: { trailActions?: SettingsAction[] }) =>
+      trailActions.map(({ label, active, onSelect }) => (
         <button key={label} type='button' aria-pressed={active} onClick={onSelect}>
           {label}
         </button>
