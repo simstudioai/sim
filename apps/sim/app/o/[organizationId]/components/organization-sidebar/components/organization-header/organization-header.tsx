@@ -44,8 +44,8 @@ interface OrganizationHeaderProps {
 
 /**
  * The top-left organization chip. Expanded, it names the organization and opens
- * its card — the mark at tile size, the name, how many people belong, and the way
- * into its settings; collapsed, it becomes the rail's expand control, swapping
+ * its card — the mark at tile size, the name, how many people belong, an outlined Invite,
+ * and Settings; collapsed, it becomes the rail's expand control, swapping
  * the mark for a panel glyph on hover exactly as the workspace header does. The
  * mark is the organization's uploaded logo or its initial on the neutral tile.
  * Admins change the logo and rename the organization from the card.
@@ -257,7 +257,7 @@ export function OrganizationHeader({
             </div>
             {canInviteMembers && (
               <DropdownMenuItem
-                className='h-6 shrink-0 self-center px-2'
+                className='h-6 shrink-0 self-center border border-[var(--border-control)] px-2 shadow-subtle'
                 onSelect={() => setIsInviteModalOpen(true)}
               >
                 <UserPlus />
@@ -268,7 +268,7 @@ export function OrganizationHeader({
           <DropdownMenuItem asChild>
             <SettingsGuardedLink href={getOrganizationSettingsHref(organization.id, 'members')}>
               <Settings />
-              Organization settings
+              Settings
             </SettingsGuardedLink>
           </DropdownMenuItem>
         </DropdownMenuContent>
