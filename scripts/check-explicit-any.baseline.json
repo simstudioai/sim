@@ -1636,7 +1636,6 @@
     "apps/sim/scripts/test-search-zoom-e2e.ts": 4,
     "apps/sim/serializer/index.test.ts": 2,
     "apps/sim/serializer/mcp-operations.test.ts": 1,
-    "apps/sim/stores/chat-panel/store.test.ts": 1,
     "apps/sim/stores/undo-redo/store.ts": 1,
     "apps/sim/stores/workflows/utils.test.ts": 6,
     "apps/sim/stores/workflows/workflow/utils.ts": 1,

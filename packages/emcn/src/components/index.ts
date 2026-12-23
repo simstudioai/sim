@@ -121,12 +121,7 @@ export {
 } from './overflow-text/overflow-text'
 export { pageHeadingClassName } from './page-heading/page-heading'
 export { POPOVER_ANIMATION_CLASSES } from './popover/animation'
-export {
-  PanelResizer,
-  type PanelResizerKey,
-  type PanelResizerProps,
-  stepPanelSize,
-} from './panel-resizer/panel-resizer'
+export { PanelResizer, type PanelResizerKey, stepPanelSize } from './panel-resizer/panel-resizer'
 export {
   Popover,
   PopoverAnchor,

@@ -174,6 +174,7 @@ export function ChatPanelContent({
       onPointerDownCapture={onInteraction}
       onKeyDownCapture={onInteraction}
       inert={collapsed}
+      aria-hidden={collapsed || undefined}
       className={cn(
         'relative z-10 flex h-full flex-none flex-col overflow-hidden border-[var(--border)] bg-[var(--bg)] transition-[width,border-width] duration-200 [transition-timing-function:cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none max-md:absolute max-md:inset-0 max-md:w-full! max-md:border-l-0 max-md:transition-none',
         collapsed

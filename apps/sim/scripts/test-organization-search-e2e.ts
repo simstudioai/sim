@@ -664,14 +664,14 @@ try {
           navigation.getByRole('button', { name: 'Search', exact: true })
         ).toHaveAttribute('aria-current', 'page')
         releaseAdmission.resolve()
+        await expect.poll(() => createdChatIds.length).toBe(1)
+        // Admitted while hidden, the chat leaves the shown Search view's URL alone.
         await expect(page).toHaveURL(
           (url) =>
-            url.pathname === `${root}/search/chat/${createdChatIds[0]}` &&
-            url.searchParams.get('mode') === 'search'
+            url.pathname === `${root}/home` &&
+            url.searchParams.get('mode') !== 'assistant' &&
+            url.searchParams.get('updated') === '7d'
         )
-        assert.equal(new URL(page.url()).searchParams.get('q'), 'Launch')
-        assert.equal(new URL(page.url()).searchParams.get('source'), 'slack')
-        assert.equal(new URL(page.url()).searchParams.get('updated'), '7d')
         await expect(
           page.getByText('Deterministic assistant response 1.', { exact: true })
         ).not.toBeVisible()
@@ -679,6 +679,15 @@ try {
         await expect(
           page.getByText('Deterministic assistant response 1.', { exact: true })
         ).toBeVisible()
+        // Shown again, the chat takes the URL with the Search filters it was started under.
+        await expect(page).toHaveURL(
+          (url) =>
+            url.pathname === `${root}/search/chat/${createdChatIds[0]}` &&
+            url.searchParams.get('mode') === 'assistant'
+        )
+        assert.equal(new URL(page.url()).searchParams.get('q'), 'Launch')
+        assert.equal(new URL(page.url()).searchParams.get('source'), 'slack')
+        assert.equal(new URL(page.url()).searchParams.get('updated'), '7d')
         await composer.fill('An unsent follow-up')
         await page.getByRole('button', { name: 'New chat', exact: true }).click()
         await expect(page).toHaveURL(`${baseUrl.origin}${root}/home?mode=assistant`)
@@ -791,10 +800,13 @@ try {
               ).toHaveAttribute('aria-current', 'page')
             }
             admission.resolve()
-            await expect(page).toHaveURL(
-              (url) =>
-                url.pathname === `${root}/search/chat/${createdChatIds.at(-1)}` &&
-                url.searchParams.get('mode') === selectedMode
+            await expect.poll(() => createdChatIds.length).toBe(requestNumber)
+            // Assistant shown takes the admitted chat's URL; Search shown keeps its own.
+            await expect(page).toHaveURL((url) =>
+              selectedMode === 'assistant'
+                ? url.pathname === `${root}/search/chat/${createdChatIds.at(-1)}` &&
+                  url.searchParams.get('mode') === 'assistant'
+                : url.pathname === `${root}/home` && url.searchParams.get('mode') === 'search'
             )
             assert.equal(new URL(page.url()).searchParams.get('source'), 'slack')
           } finally {
