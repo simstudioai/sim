@@ -11,11 +11,11 @@ import {
   Duplicate,
   PositionedMenu,
   Search as SearchIcon,
-  useCopyToClipboard,
 } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { createPortal } from 'react-dom'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useCodeViewerFeatures } from '@/hooks/use-code-viewer'
 
 interface SearchableCodeViewerProps {
@@ -31,7 +31,6 @@ interface SearchableCodeViewerProps {
  */
 export function SearchableCodeViewer({ code, className }: SearchableCodeViewerProps) {
   const contentRef = useRef<HTMLDivElement>(null)
-  const { copy } = useCopyToClipboard()
   const [isContextMenuOpen, setIsContextMenuOpen] = useState(false)
   const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 })
 
@@ -57,7 +56,7 @@ export function SearchableCodeViewer({ code, className }: SearchableCodeViewerPr
   }
 
   function handleCopy() {
-    copy(code)
+    void copyWithToast(code, 'output')
     setIsContextMenuOpen(false)
   }
 
