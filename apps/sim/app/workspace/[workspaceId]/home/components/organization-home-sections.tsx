@@ -39,16 +39,14 @@ function CustomizeMenu() {
 }
 
 interface WorkspaceHomeSectionsProps extends SectionsProps {
-  /** The workspace's organization, or null when the viewer is not its member. */
-  context: OrganizationSurfaceContext | null
+  context: OrganizationSurfaceContext
 }
 
 /**
- * Home's sections under workspace Home's composer: the workspace's chats in Recents, and for the
- * organization's members its Get started, Search documents and widgets too.
+ * Home's sections under workspace Home's composer for the organization's members: its Get started,
+ * Recents with the workspace's chats, and widgets.
  */
 export function WorkspaceHomeSections({ context, workspaceId }: WorkspaceHomeSectionsProps) {
-  if (!context) return <HomeSections workspaceId={workspaceId} />
   return (
     <OrganizationScope context={context}>
       <OrganizationSections workspaceId={workspaceId} />
