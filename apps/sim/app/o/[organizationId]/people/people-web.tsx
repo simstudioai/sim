@@ -1,8 +1,11 @@
 'use client'
 
 import {
+  memo,
   type Ref,
+  type RefCallback,
   type RefObject,
+  useCallback,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -745,6 +748,93 @@ interface PeopleWebProps {
   ref?: Ref<PeopleWebHandle>
 }
 
+interface PersonNodeProps {
+  index: number
+  person: GraphPerson
+  focused: boolean
+  /** Laid out as a row in a listed team, avatar beside name, rather than under a lead. */
+  row: boolean
+  /** People folded under this lead, shown as a headcount. */
+  hidden: number
+  lit: boolean
+  nodeRef: RefCallback<HTMLButtonElement>
+  onSelect: (memberId: string) => void
+  onWalk: (key: string, index: number) => boolean
+}
+
+/** One person drawn as an element; memoized so a change in who is drawn re-renders only them. */
+const PersonNode = memo(function PersonNode({
+  index,
+  person,
+  focused,
+  row,
+  hidden,
+  lit,
+  nodeRef,
+  onSelect,
+  onWalk,
+}: PersonNodeProps) {
+  return (
+    <button
+      ref={nodeRef}
+      type='button'
+      className={cn(
+        'group pointer-events-none absolute top-0 left-0 flex cursor-pointer rounded-md border-0 bg-transparent p-0 hover:z-10 focus-visible:z-10',
+        focusRingOutsetClass,
+        row
+          ? cn('-mt-3 -ml-3 w-max flex-row gap-2 text-start', focused ? 'max-w-84' : 'max-w-53')
+          : cn('flex-col items-center gap-0.5 text-center', focused ? '-mt-4 w-45' : '-mt-3 w-26'),
+        focused && 'z-10'
+      )}
+      aria-current={focused || undefined}
+      aria-label={[person.name, person.title, hidden > 0 && headcount(hidden)]
+        .filter(Boolean)
+        .join(', ')}
+      onClick={() => onSelect(person.memberId)}
+      onKeyDown={(event) => {
+        if (onWalk(event.key, index)) event.preventDefault()
+      }}
+    >
+      <span className='pointer-events-auto grid flex-none rounded-full bg-[var(--bg)]'>
+        <Avatar
+          size={focused && !row ? 'md' : 'sm'}
+          name={person.name}
+          src={person.image}
+          aria-hidden
+        />
+      </span>
+      <span
+        className={cn(
+          // A name with no room beside its neighbours shows only while its person is
+          // pointed at or focused, and takes no pointer until then.
+          'pointer-events-auto flex max-w-full min-w-0 [[data-quiet]:not(:hover):not(:focus-visible)>&]:opacity-0 [[data-quiet]:not(:hover)>&]:pointer-events-none',
+          row ? 'flex-row items-baseline gap-2' : 'flex-col items-center gap-0.5'
+        )}
+      >
+        <span
+          className={cn(
+            'flex max-w-full min-w-0 justify-center rounded-md bg-[var(--bg)] group-hover:text-[var(--text-primary)]',
+            focused ? 'text-sm' : 'text-caption',
+            lit ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
+          )}
+        >
+          <OverflowText label={person.name} focusTarget='nearest-interactive' />
+        </span>
+        {focused && person.title && (
+          <span className='flex max-w-full min-w-0 justify-center rounded-md bg-[var(--bg)] text-caption text-[var(--text-muted)]'>
+            <OverflowText label={person.title} focusTarget='nearest-interactive' />
+          </span>
+        )}
+        {hidden > 0 && (
+          <span className='rounded-md bg-[var(--bg)] text-caption text-[var(--text-muted)]'>
+            {headcount(hidden)}
+          </span>
+        )}
+      </span>
+    </button>
+  )
+})
+
 /**
  * The organization as one top-down chart you pan and zoom: reporting lines and, zoomed out, people
  * as dots, drawn on a canvas; zoomed in, the people in view as avatars and names you can choose.
@@ -820,28 +910,42 @@ export function PeopleWeb({
   useLayoutEffect(() => view.current?.draw(), [shown])
   useImperativeHandle(ref, () => ({ show: (index) => view.current?.show(index) }), [])
 
-  function walk(key: string, index: number): boolean {
-    const lead = tree.parent[index]
-    let target = -1
-    if (key === 'ArrowUp') target = lead
-    else if (key === 'ArrowDown') target = reportsOf(tree, index)[0] ?? -1
-    else if (key === 'ArrowLeft' || key === 'ArrowRight') {
-      const team =
-        lead === -1
-          ? Array.from(tree.order).filter((node) => tree.parent[node] === -1)
-          : Array.from(reportsOf(tree, lead))
-      const at = team.indexOf(index)
-      target = team[(at + (key === 'ArrowRight' ? 1 : team.length - 1)) % team.length]
-    } else return false
-    if (target >= 0 && target !== index && Number.isFinite(layout.x[target]))
-      view.current?.walkTo(target)
-    return true
-  }
+  const walk = useCallback(
+    (key: string, index: number): boolean => {
+      const lead = tree.parent[index]
+      let target = -1
+      if (key === 'ArrowUp') target = lead
+      else if (key === 'ArrowDown') target = reportsOf(tree, index)[0] ?? -1
+      else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        const team =
+          lead === -1
+            ? Array.from(tree.order).filter((node) => tree.parent[node] === -1)
+            : Array.from(reportsOf(tree, lead))
+        const at = team.indexOf(index)
+        target = team[(at + (key === 'ArrowRight' ? 1 : team.length - 1)) % team.length]
+      } else return false
+      if (target >= 0 && target !== index && Number.isFinite(layout.x[target]))
+        view.current?.walkTo(target)
+      return true
+    },
+    [tree, layout]
+  )
 
-  const attach = (index: number) => (element: HTMLElement | null) => {
-    if (!element) return
-    view.current?.attach(index, element)
-    return () => view.current?.detach(index)
+  // One ref callback per index, kept across renders, so a re-render doesn't detach and reattach
+  // every person drawn.
+  const attachers = useRef<Map<number, RefCallback<HTMLButtonElement>> | null>(null)
+  const attacherOf = (index: number) => {
+    attachers.current ??= new Map()
+    let attacher = attachers.current.get(index)
+    if (!attacher) {
+      attacher = (element) => {
+        if (!element) return
+        view.current?.attach(index, element)
+        return () => view.current?.detach(index)
+      }
+      attachers.current.set(index, attacher)
+    }
+    return attacher
   }
 
   return (
@@ -851,79 +955,20 @@ export function PeopleWeb({
         className='relative min-w-0 flex-1 cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing'
       >
         <canvas ref={canvas} className='absolute inset-0 size-full' />
-        {placed.map((index) => {
-          const person = people[index]
-          const focused = index === focusIndex
-          const row = layout.listed[index] === 1
-          const hidden = layout.folded[index]
-          const lit = focused || state.matched.has(index)
-          return (
-            <button
-              key={person.memberId}
-              ref={attach(index)}
-              type='button'
-              className={cn(
-                'group pointer-events-none absolute top-0 left-0 flex cursor-pointer rounded-md border-0 bg-transparent p-0 hover:z-10 focus-visible:z-10',
-                focusRingOutsetClass,
-                row
-                  ? cn(
-                      '-mt-3 -ml-3 w-max flex-row gap-2 text-start',
-                      focused ? 'max-w-84' : 'max-w-53'
-                    )
-                  : cn(
-                      'flex-col items-center gap-0.5 text-center',
-                      focused ? '-mt-4 w-45' : '-mt-3 w-26'
-                    ),
-                focused && 'z-10'
-              )}
-              aria-current={focused || undefined}
-              aria-label={[person.name, person.title, hidden > 0 && headcount(hidden)]
-                .filter(Boolean)
-                .join(', ')}
-              onClick={() => onSelect(person.memberId)}
-              onKeyDown={(event) => {
-                if (walk(event.key, index)) event.preventDefault()
-              }}
-            >
-              <span className='pointer-events-auto grid flex-none rounded-full bg-[var(--bg)]'>
-                <Avatar
-                  size={focused && !row ? 'md' : 'sm'}
-                  name={person.name}
-                  src={person.image}
-                  aria-hidden
-                />
-              </span>
-              <span
-                className={cn(
-                  // A name with no room beside its neighbours shows only while its person is
-                  // pointed at or focused, and takes no pointer until then.
-                  'pointer-events-auto flex max-w-full min-w-0 [[data-quiet]:not(:hover):not(:focus-visible)>&]:opacity-0 [[data-quiet]:not(:hover)>&]:pointer-events-none',
-                  row ? 'flex-row items-baseline gap-2' : 'flex-col items-center gap-0.5'
-                )}
-              >
-                <span
-                  className={cn(
-                    'flex max-w-full min-w-0 justify-center rounded-md bg-[var(--bg)] group-hover:text-[var(--text-primary)]',
-                    focused ? 'text-sm' : 'text-caption',
-                    lit ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
-                  )}
-                >
-                  <OverflowText label={person.name} focusTarget='nearest-interactive' />
-                </span>
-                {focused && person.title && (
-                  <span className='flex max-w-full min-w-0 justify-center rounded-md bg-[var(--bg)] text-caption text-[var(--text-muted)]'>
-                    <OverflowText label={person.title} focusTarget='nearest-interactive' />
-                  </span>
-                )}
-                {hidden > 0 && (
-                  <span className='rounded-md bg-[var(--bg)] text-caption text-[var(--text-muted)]'>
-                    {headcount(hidden)}
-                  </span>
-                )}
-              </span>
-            </button>
-          )
-        })}
+        {placed.map((index) => (
+          <PersonNode
+            key={people[index].memberId}
+            index={index}
+            person={people[index]}
+            focused={index === focusIndex}
+            row={layout.listed[index] === 1}
+            hidden={layout.folded[index]}
+            lit={index === focusIndex || state.matched.has(index)}
+            nodeRef={attacherOf(index)}
+            onSelect={onSelect}
+            onWalk={walk}
+          />
+        ))}
       </div>
     </section>
   )

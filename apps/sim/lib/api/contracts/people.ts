@@ -6,9 +6,7 @@ import {
 } from '@/lib/api/contracts'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import {
-  DIRECTORY_TEXT_MAX_LENGTH,
   memberProfileFieldsSchema,
-  PEOPLE_DEPARTMENT_KEY_PATTERN,
   PEOPLE_ID_MAX_LENGTH,
   PEOPLE_SEARCH_MAX_LENGTH,
 } from '@/lib/people/validation'
@@ -18,7 +16,6 @@ export const PEOPLE_IMPORT_MAX_ROWS = 10_000
 export const PEOPLE_IMPORT_MAX_COLUMNS = 100
 
 const params = z.object({ id: organizationIdSchema })
-const departmentKey = z.string().regex(PEOPLE_DEPARTMENT_KEY_PATTERN)
 const personParams = params.extend({ memberId: z.string().min(1).max(PEOPLE_ID_MAX_LENGTH) })
 
 const personSummarySchema = z.object({
@@ -34,7 +31,6 @@ export type PersonSummary = z.output<typeof personSummarySchema>
 
 const personSchema = personSummarySchema.extend({
   department: z.string().nullable(),
-  departmentKey: departmentKey.optional(),
   location: z.string().nullable(),
   /** `YYYY-MM-DD`. */
   startDate: z.string().nullable(),
@@ -68,50 +64,13 @@ export const listPeopleContract = defineRouteContract({
   query: z.object({
     scope: z.enum(['members']).optional(),
     search: z.string().max(PEOPLE_SEARCH_MAX_LENGTH).optional(),
-    department: z.string().max(DIRECTORY_TEXT_MAX_LENGTH).optional(),
-    departmentKey: departmentKey.optional(),
     cursor: z.string().min(1).max(1024).optional(),
   }),
   response: {
     mode: 'json',
     schema: z.object({
       people: z.array(personSchema),
-      selectedDepartment: z.string().nullable(),
       nextCursor: z.string().nullable(),
-    }),
-  },
-})
-
-/** The most direct reports one chart request returns; larger teams page through the rest. */
-const CHART_REPORTS_PAGE_SIZE = 50
-
-export const getPeopleChartContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/organizations/[id]/people/chart',
-  params,
-  query: z.object({
-    memberId: personParams.shape.memberId.optional(),
-    page: z.coerce.number().int().min(1).max(1_000_000).default(1),
-    size: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(CHART_REPORTS_PAGE_SIZE)
-      .default(CHART_REPORTS_PAGE_SIZE),
-  }),
-  response: {
-    mode: 'json',
-    schema: z.object({
-      person: personSchema,
-      chain: z.array(personSummarySchema),
-      reports: z.array(
-        personSummarySchema.extend({
-          department: z.string().nullable(),
-          reportCount: z.number().int(),
-        })
-      ),
-      totalReports: z.number().int(),
-      page: z.number().int(),
     }),
   },
 })

@@ -50,8 +50,6 @@ export const listPeople = defineAuthorizedOrganizationUseCase({
   }: OrganizationUseCaseContext<
     OrganizationInput &
       repository.PeopleScope & {
-        department?: string
-        departmentKey?: string
         scope?: 'members'
         cursorKeys?: CursorKey[]
       }
@@ -103,35 +101,6 @@ export const listPeopleChanges = defineAuthorizedOrganizationUseCase({
     }),
 })
 
-export const getPeopleChart = defineAuthorizedOrganizationUseCase({
-  operation: peopleOperations.chart,
-  authorizeResource: authorizeDirectory,
-  async execute({
-    input,
-    context,
-  }: OrganizationUseCaseContext<
-    OrganizationInput & {
-      memberId?: string
-      page: number
-      size: number
-    }
-  >) {
-    const branch = await db.transaction(
-      (tx) =>
-        repository.getChartBranch(
-          tx,
-          input.organizationId,
-          input.memberId ? { memberId: input.memberId } : { userId: context.userId },
-          input.page,
-          input.size
-        ),
-      { isolationLevel: 'repeatable read', accessMode: 'read only' }
-    )
-    if (!branch) throw new OrchestrationError('not_found', 'Person not found')
-    return branch
-  },
-})
-
 /** Everyone in the organization's reporting structure, and where the viewer sits in it. */
 export const getPeopleGraph = defineAuthorizedOrganizationUseCase({
   operation: peopleOperations.graph,
@@ -151,7 +120,7 @@ export const getPerson = defineAuthorizedOrganizationUseCase({
   async execute({ input }: OrganizationUseCaseContext<PersonInput & { withOrgSize?: boolean }>) {
     const branch = await db.transaction(
       (tx) =>
-        repository.getChartBranch(tx, input.organizationId, { memberId: input.memberId }, 1, 50, {
+        repository.getChartBranch(tx, input.organizationId, input.memberId, 1, 50, {
           withOrgSize: input.withOrgSize,
         }),
       { isolationLevel: 'repeatable read', accessMode: 'read only' }

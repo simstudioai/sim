@@ -54,7 +54,6 @@ export function usePeopleGraph(organizationId: string) {
     queryKey: peopleKeys.graph(organizationId),
     queryFn: ({ signal }) =>
       requestJson(getPeopleGraphContract, { params: { id: organizationId }, signal }),
-    refetchInterval: VISIBLE_PROFILE_REFRESH_MS,
     staleTime: PEOPLE_STALE_TIME,
   })
 }

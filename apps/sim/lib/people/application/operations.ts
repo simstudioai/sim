@@ -28,13 +28,6 @@ export const peopleOperations = {
     ...directoryReaders,
   }),
   // permission-group-exempt: the application enforces organization.member_directory for ordinary members.
-  chart: defineOrganizationOperation({
-    id: 'organization.people.chart',
-    minimumRole: 'member',
-    capability: 'none',
-    ...session,
-  }),
-  // permission-group-exempt: the application enforces organization.member_directory for ordinary members.
   graph: defineOrganizationOperation({
     id: 'organization.people.graph.read',
     minimumRole: 'member',
