@@ -41,9 +41,11 @@ export interface CanvasMenuProps {
   isVariablesOpen?: boolean
   isChatOpen?: boolean
   hasClipboard?: boolean
-  /** Whether the viewer can edit the workflow; without it the edit rows are left out. */
+  /** Whether the viewer's role can edit the workflow; without it the edit rows are left out. */
   canEdit?: boolean
   canAdmin?: boolean
+  /** Why the edit rows are paused while the connection is down; they stay, disabled with it. */
+  editPausedReason?: string
   /** Whether the viewer's role can run the workflow (and so use the test chat), even while it is locked. */
   canRun?: boolean
   /** Why opening the test chat is paused while the connection is down. */
@@ -83,6 +85,7 @@ export function CanvasMenu({
   hasClipboard = false,
   canEdit = false,
   canAdmin = false,
+  editPausedReason,
   canRun = false,
   runPausedReason,
   canUndo = false,
@@ -107,21 +110,24 @@ export function CanvasMenu({
           label: 'Undo',
           icon: Undo,
           shortcut: formatShortcut('Z'),
-          disabled: !canUndo,
+          disabled: !canUndo || Boolean(editPausedReason),
+          disabledReason: editPausedReason,
           onSelect: run(onUndo),
         },
         canEdit && {
           label: 'Redo',
           icon: Redo,
           shortcut: formatShortcut('Z', { shift: true }),
-          disabled: !canRedo,
+          disabled: !canRedo || Boolean(editPausedReason),
+          disabledReason: editPausedReason,
           onSelect: run(onRedo),
         },
         canEdit && {
           label: 'Paste',
           icon: Clipboard,
           shortcut: formatShortcut('V'),
-          disabled: !hasClipboard,
+          disabled: !hasClipboard || Boolean(editPausedReason),
+          disabledReason: editPausedReason,
           onSelect: run(onPaste),
         },
         canEdit && {
@@ -129,21 +135,24 @@ export function CanvasMenu({
           icon: Plus,
           shortcut: formatShortcut('K'),
           separatorBefore: true,
+          disabled: Boolean(editPausedReason),
+          disabledReason: editPausedReason,
           onSelect: run(onAddBlock),
         },
         canEdit && {
           label: 'Auto layout',
           icon: Layout,
           shortcut: '⇧L',
-          disabled: hasLockedBlocks,
-          disabledReason: 'Unlock blocks to use auto layout',
+          disabled: hasLockedBlocks || Boolean(editPausedReason),
+          disabledReason: editPausedReason ?? 'Unlock blocks to use auto layout',
           onSelect: run(onAutoLayout),
         },
         canAdmin &&
           onToggleWorkflowLock && {
             label: allBlocksLocked ? 'Unlock workflow' : 'Lock workflow',
             icon: allBlocksLocked ? Unlock : Lock,
-            disabled: !hasBlocks,
+            disabled: !hasBlocks || Boolean(editPausedReason),
+            disabledReason: editPausedReason,
             onSelect: run(onToggleWorkflowLock),
           },
         { label: 'Fit to view', icon: Expand, onSelect: run(onFitToView) },

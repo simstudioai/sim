@@ -13,7 +13,10 @@ import {
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import type { SandboxDependencyIssue } from '@/lib/api/contracts/sandboxes'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { ManagedCliSelect } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/components/managed-cli-select'
@@ -64,7 +67,11 @@ export function SandboxCreateModal({
   // one the user actually opened. It shares the picker's cache entry either way.
   const { data } = useSandboxes(open ? workspaceId : undefined)
   const permissions = useUserPermissionsContext()
-  const canAdmin = canMutateWorkspaceSettingsSection('sandboxes', permissions)
+  const canAdmin = canMutateWorkspaceSettingsSection(
+    'sandboxes',
+    workspaceRoleCapabilities(permissions)
+  )
+  const { editPausedReason } = permissions
   // Assume entitled until the list answers — a flash of the upgrade copy on a
   // workspace that has it would be worse than a late, accurate one.
   const entitled = data?.entitled ?? true
@@ -220,7 +227,8 @@ export function SandboxCreateModal({
           primaryAction={{
             label: saving ? 'Creating…' : 'Create',
             onClick: () => void handleCreate(),
-            disabled: saving || draft.name.trim().length === 0,
+            disabled: saving || draft.name.trim().length === 0 || Boolean(editPausedReason),
+            disabledReason: editPausedReason,
           }}
         />
       )}

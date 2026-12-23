@@ -180,10 +180,12 @@ export interface SearchModalProps {
   destinations?: PageItem[]
   /** Page the palette was opened on, when that page contributes actions. */
   pageContext?: PageActionContext | null
-  canEdit?: boolean
-  /** Whether the viewer's role can run workflows, whatever the connection; Run workflow shows on it. */
-  canRun?: boolean
-  canAdmin?: boolean
+  /** The viewer's role can edit, whatever the connection: edit and run commands show on it. */
+  hasEditRole?: boolean
+  /** The viewer's role can administer, whatever the connection: Deploy shows on it. */
+  hasAdminRole?: boolean
+  /** The connection has paused editing: the edit commands stay listed and do nothing. */
+  editPaused?: boolean
   onCreateWorkflow?: () => void
   onCreateFolder?: () => void
   onImportWorkflow?: () => void

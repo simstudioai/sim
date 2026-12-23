@@ -49,6 +49,8 @@ interface ContextMenuProps {
   onRefreshWorkflows?: () => void
   /** Cancels every running/queued execution on the row(s) the context menu is acting on. */
   onStopWorkflows?: () => void
+  /** Why the run commands can't run right now (editing paused); they stay, disabled with it. */
+  runPausedReason?: string
   /** Total running/queued executions across the row(s) under the context menu. Drives the Stop label and visibility. */
   runningInSelectionCount?: number
   /** Whether the table has any workflow columns; gates the run-workflows item. */
@@ -105,6 +107,7 @@ export function ContextMenu({
   onRunWorkflows,
   onRefreshWorkflows,
   onStopWorkflows,
+  runPausedReason,
   runningInSelectionCount = 0,
   hasWorkflowColumns = false,
   workflowCellScoped = false,
@@ -198,22 +201,28 @@ export function ContextMenu({
             which the update lock exempts, and Stop is a cancel rather than a
             write. Their handlers are already withheld without edit permission. */}
       {hasWorkflowColumns && onRunWorkflows && (
-        <DropdownMenuItem onSelect={onRunWorkflows}>
-          <PlayOutline />
-          {runLabel}
-        </DropdownMenuItem>
+        <LockedMenuRow reason={runPausedReason}>
+          <DropdownMenuItem disabled={Boolean(runPausedReason)} onSelect={onRunWorkflows}>
+            <PlayOutline />
+            {runLabel}
+          </DropdownMenuItem>
+        </LockedMenuRow>
       )}
       {hasWorkflowColumns && onRefreshWorkflows && (
-        <DropdownMenuItem onSelect={onRefreshWorkflows}>
-          <RefreshCw />
-          {refreshLabel}
-        </DropdownMenuItem>
+        <LockedMenuRow reason={runPausedReason}>
+          <DropdownMenuItem disabled={Boolean(runPausedReason)} onSelect={onRefreshWorkflows}>
+            <RefreshCw />
+            {refreshLabel}
+          </DropdownMenuItem>
+        </LockedMenuRow>
       )}
       {hasWorkflowColumns && onStopWorkflows && runningInSelectionCount > 0 && (
-        <DropdownMenuItem onSelect={onStopWorkflows}>
-          <Square className='size-3.5 text-[var(--text-icon)]' />
-          {stopLabel}
-        </DropdownMenuItem>
+        <LockedMenuRow reason={runPausedReason}>
+          <DropdownMenuItem disabled={Boolean(runPausedReason)} onSelect={onStopWorkflows}>
+            <Square className='size-3.5 text-[var(--text-icon)]' />
+            {stopLabel}
+          </DropdownMenuItem>
+        </LockedMenuRow>
       )}
       {canViewExecution && onViewExecution && (
         <DropdownMenuItem onSelect={onViewExecution}>

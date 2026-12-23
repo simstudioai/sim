@@ -16,6 +16,8 @@ interface KeyRowProps extends KeyDates {
   tags?: readonly string[]
   /** Omit for a viewer who may never revoke the key: the row then has no action lane. */
   onRevoke?: () => void
+  /** Why Revoke is unavailable right now (editing paused); it stays, disabled with it. */
+  revokeDisabledReason?: string
 }
 
 /**
@@ -27,6 +29,7 @@ export function KeyRow({
   displayKey,
   tags,
   onRevoke,
+  revokeDisabledReason,
   createdAt,
   lastUsed,
   expiresAt,
@@ -59,7 +62,13 @@ export function KeyRow({
         onRevoke ? (
           <SettingsRowActions
             subject={name}
-            actions={[deleteAction(onRevoke, { label: 'Revoke' })]}
+            actions={[
+              deleteAction(onRevoke, {
+                label: 'Revoke',
+                disabled: Boolean(revokeDisabledReason),
+                disabledReason: revokeDisabledReason,
+              }),
+            ]}
           />
         ) : undefined
       }

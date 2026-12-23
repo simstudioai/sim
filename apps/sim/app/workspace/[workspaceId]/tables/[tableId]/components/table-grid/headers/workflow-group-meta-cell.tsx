@@ -94,6 +94,8 @@ interface ColumnOptionsMenuProps {
   onRunColumnLimited?: (max: number) => void
   /** When set, surfaces a "Run N selected rows" item above Run all. */
   onRunColumnSelected?: () => void
+  /** Why the run actions can't run right now (editing paused); Run stays, disabled with it. */
+  runPausedReason?: string
   selectedRowCount?: number
   /** Table-scoped run items honor the active filter; when true the labels say
    *  "filtered rows" so the narrowed scope is visible. */
@@ -140,6 +142,7 @@ export function ColumnOptionsMenu({
   onRunColumnIncomplete,
   onRunColumnLimited,
   onRunColumnSelected,
+  runPausedReason,
   selectedRowCount = 0,
   hasActiveFilter = false,
   onViewWorkflow,
@@ -165,10 +168,12 @@ export function ColumnOptionsMenu({
     >
       {showRunActions && (
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <PlayOutline />
-            Run
-          </DropdownMenuSubTrigger>
+          <LockedMenuRow reason={runPausedReason}>
+            <DropdownMenuSubTrigger disabled={Boolean(runPausedReason)}>
+              <PlayOutline />
+              Run
+            </DropdownMenuSubTrigger>
+          </LockedMenuRow>
           <DropdownMenuSubContent>
             {showRunSelected && (
               <DropdownMenuItem onSelect={() => onRunColumnSelected?.()}>
@@ -300,6 +305,8 @@ interface WorkflowGroupMetaCellProps {
   /** Why deleting is unavailable; disables the destructive column row. */
   deleteLockedReason?: string
   onRunColumn?: (groupId: string, mode?: RunMode, rowIds?: string[], limit?: RunLimit) => void
+  /** Why the group can't run right now (editing paused); Run stays, disabled with it. */
+  runPausedReason?: string
   onInsertLeft?: (columnName: string) => void
   onInsertRight?: (columnName: string) => void
   onDeleteColumn?: (columnName: string) => void
@@ -355,6 +362,7 @@ export function WorkflowGroupMetaCell({
   schemaLockedReason,
   deleteLockedReason,
   onRunColumn,
+  runPausedReason,
   onInsertLeft,
   onInsertRight,
   onDeleteColumn,
@@ -516,42 +524,54 @@ export function WorkflowGroupMetaCell({
           <Workflow className='size-3.5 shrink-0 text-[var(--text-icon)]' />
         )}
         <HeaderLabel label={name} className='text-caption text-[var(--text-muted)]' />
-        {onRunColumn && (
-          <DropdownMenu open={runMenuOpen} onOpenChange={setRunMenuOpen}>
-            <DropdownMenuTrigger asChild>
+        {onRunColumn &&
+          (runPausedReason ? (
+            <LockedMenuRow reason={runPausedReason}>
               <button
                 type='button'
-                className='flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors hover-hover:bg-[var(--surface-hover)]'
-                onClick={(e) => e.stopPropagation()}
+                disabled
+                className='flex size-4 shrink-0 cursor-not-allowed items-center justify-center rounded-sm text-[var(--text-muted)] opacity-40'
                 aria-label='Run group'
               >
                 <PlayOutline className='size-2.5' />
               </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align='start'
-              side='bottom'
-              sideOffset={4}
-              width='menu'
-              onCloseAutoFocus={(e) => e.preventDefault()}
-            >
-              {selectedCount > 0 && (
-                <DropdownMenuItem onSelect={handleRunSelected}>
-                  {`Run ${formatCount(selectedCount)} selected ${selectedCount === 1 ? 'row' : 'rows'}`}
+            </LockedMenuRow>
+          ) : (
+            <DropdownMenu open={runMenuOpen} onOpenChange={setRunMenuOpen}>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type='button'
+                  className='flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors hover-hover:bg-[var(--surface-hover)]'
+                  onClick={(e) => e.stopPropagation()}
+                  aria-label='Run group'
+                >
+                  <PlayOutline className='size-2.5' />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align='start'
+                side='bottom'
+                sideOffset={4}
+                width='menu'
+                onCloseAutoFocus={(e) => e.preventDefault()}
+              >
+                {selectedCount > 0 && (
+                  <DropdownMenuItem onSelect={handleRunSelected}>
+                    {`Run ${formatCount(selectedCount)} selected ${selectedCount === 1 ? 'row' : 'rows'}`}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onSelect={handleRunIncomplete}>
+                  {runLabels.incomplete}
                 </DropdownMenuItem>
-              )}
-              <DropdownMenuItem onSelect={handleRunIncomplete}>
-                {runLabels.incomplete}
-              </DropdownMenuItem>
-              {LIMITED_RUN_PRESETS.map((max) => (
-                <DropdownMenuItem key={max} onSelect={() => handleRunLimited(max)}>
-                  {runLabels.limited(max)}
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuItem onSelect={handleRunAll}>{runLabels.all}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+                {LIMITED_RUN_PRESETS.map((max) => (
+                  <DropdownMenuItem key={max} onSelect={() => handleRunLimited(max)}>
+                    {runLabels.limited(max)}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuItem onSelect={handleRunAll}>{runLabels.all}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ))}
       </div>
       {column && onInsertLeft && onInsertRight && onDeleteColumn && (
         <ColumnOptionsMenu
@@ -570,6 +590,7 @@ export function WorkflowGroupMetaCell({
           onRunColumnIncomplete={onRunColumn ? handleRunIncomplete : undefined}
           onRunColumnLimited={onRunColumn ? handleRunLimited : undefined}
           onRunColumnSelected={onRunColumn && selectedCount > 0 ? handleRunSelected : undefined}
+          runPausedReason={runPausedReason}
           selectedRowCount={selectedCount}
           hasActiveFilter={hasActiveFilter}
           onViewWorkflow={onViewWorkflow ? () => onViewWorkflow(workflowId) : undefined}

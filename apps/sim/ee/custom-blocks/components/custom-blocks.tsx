@@ -5,7 +5,10 @@ import { ActivityRow, Badge, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { ResourceLoadError } from '@/components/resource-states'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
@@ -22,7 +25,11 @@ export function CustomBlocks() {
   const params = useParams()
   const workspaceId = typeof params?.workspaceId === 'string' ? params.workspaceId : undefined
   const workspacePermissions = useUserPermissionsContext()
-  const canAdmin = canMutateWorkspaceSettingsSection('custom-blocks', workspacePermissions)
+  const canAdmin = canMutateWorkspaceSettingsSection(
+    'custom-blocks',
+    workspaceRoleCapabilities(workspacePermissions)
+  )
+  const { editPausedReason } = workspacePermissions
 
   const entitlement = useCanPublishCustomBlock(workspaceId)
   const { isPending, failureReason, error: entitlementError, isFetching, refetch } = entitlement
@@ -123,6 +130,8 @@ export function CustomBlocks() {
                 label: 'New block',
                 icon: Plus,
                 variant: 'primary',
+                disabled: Boolean(editPausedReason),
+                disabledReason: editPausedReason,
                 onSelect: subview.create,
               },
             ]

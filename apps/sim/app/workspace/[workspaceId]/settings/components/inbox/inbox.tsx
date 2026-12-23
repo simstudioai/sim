@@ -4,7 +4,10 @@ import { ChipDropdown, EmptyLine } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { readableData } from '@/lib/api/client/errors'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
@@ -48,7 +51,12 @@ export function Inbox() {
     setInboxFilters({ search: value }, options)
   )
   const workspacePermissions = useUserPermissionsContext()
-  const canAdmin = canMutateWorkspaceSettingsSection('inbox', workspacePermissions)
+  const canAdmin = canMutateWorkspaceSettingsSection(
+    'inbox',
+    workspaceRoleCapabilities(workspacePermissions)
+  )
+  /** While the connection pauses editing the admin controls stay, disabled. */
+  const editPaused = Boolean(workspacePermissions.editPausedReason)
 
   if (isLoading) {
     return null
@@ -70,7 +78,9 @@ export function Inbox() {
       return (
         <SettingsPanel>
           {loadError}
-          <InboxEnableToggle />
+          <fieldset disabled={editPaused} className='contents'>
+            <InboxEnableToggle />
+          </fieldset>
         </SettingsPanel>
       )
     }
@@ -123,14 +133,20 @@ export function Inbox() {
     >
       {loadError}
       {canAdmin ? (
-        <InboxEnableToggle />
+        <fieldset disabled={editPaused} className='contents'>
+          <InboxEnableToggle />
+        </fieldset>
       ) : (
         !config?.enabled && <EmptyLine>Sim Mailer is off in this workspace</EmptyLine>
       )}
 
       {config?.enabled && (
         <>
-          {canAdmin && <InboxSettingsTab />}
+          {canAdmin && (
+            <fieldset disabled={editPaused} className='contents'>
+              <InboxSettingsTab />
+            </fieldset>
+          )}
           <InboxTaskList />
         </>
       )}

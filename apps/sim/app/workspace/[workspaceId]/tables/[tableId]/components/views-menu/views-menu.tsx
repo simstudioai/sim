@@ -16,6 +16,7 @@ import {
   PopoverDivider,
   PopoverItem,
   PopoverSection,
+  Tooltip,
 } from '@sim/emcn'
 import { Check, Pencil, Pin, Plus, Trash } from '@sim/emcn/icons'
 import type { TableViewWire } from '@/lib/api/contracts/tables'
@@ -42,8 +43,10 @@ interface ViewsMenuProps {
   onDelete: (viewId: string) => void
   /** Starts a blank view — named first, configured after. */
   onNewView: () => void
-  /** Read-only members can switch views but not modify them. */
+  /** Whether the viewer's role can edit: read-only members can switch views but not modify them. */
   canEdit: boolean
+  /** Why editing is paused (the connection is down): the view commands stay, disabled with it. */
+  editPausedReason?: string
 }
 
 /**
@@ -78,6 +81,7 @@ export const ViewsMenu = memo(function ViewsMenu({
   onDelete,
   onNewView,
   canEdit,
+  editPausedReason,
 }: ViewsMenuProps) {
   const [open, setOpen] = useState(false)
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
@@ -180,6 +184,7 @@ export const ViewsMenu = memo(function ViewsMenu({
               onSelect={() => runAndClose(() => onSelect(view.id))}
               defaultState={{
                 isDefault: view.isDefault,
+                disabledReason: editPausedReason,
                 onSetDefault:
                   canEdit && !view.isDefault
                     ? () => {
@@ -194,14 +199,15 @@ export const ViewsMenu = memo(function ViewsMenu({
                       {
                         icon: Pencil,
                         label: 'Rename',
+                        disabledReason: editPausedReason,
                         onClick: () => runAndClose(() => onRename(view.id)),
                       },
                       {
                         icon: Trash,
                         label: 'Delete',
-                        disabledReason: view.isDefault
-                          ? 'Default view cannot be deleted'
-                          : undefined,
+                        disabledReason:
+                          editPausedReason ??
+                          (view.isDefault ? 'Default view cannot be deleted' : undefined),
                         onClick: () => runAndClose(() => setDeleteTargetId(view.id)),
                       },
                     ]
@@ -213,12 +219,22 @@ export const ViewsMenu = memo(function ViewsMenu({
         {canEdit && (
           <>
             <PopoverDivider />
-            <PopoverItem onClick={() => runAndClose(onNewView)}>
-              <span className='flex size-3.5 shrink-0 items-center justify-center'>
-                <Plus className='size-3.5 text-[var(--text-icon)]' />
-              </span>
-              <OverflowText label='New view' className='flex-1 text-left' />
-            </PopoverItem>
+            {editPausedReason ? (
+              <Tooltip.Root>
+                <Tooltip.Trigger asChild>
+                  <span className='block'>
+                    <PopoverItem disabled>
+                      <NewViewLabel />
+                    </PopoverItem>
+                  </span>
+                </Tooltip.Trigger>
+                <Tooltip.Content>{editPausedReason}</Tooltip.Content>
+              </Tooltip.Root>
+            ) : (
+              <PopoverItem onClick={() => runAndClose(onNewView)}>
+                <NewViewLabel />
+              </PopoverItem>
+            )}
           </>
         )}
       </PopoverContent>
@@ -245,6 +261,17 @@ export const ViewsMenu = memo(function ViewsMenu({
   )
 })
 
+function NewViewLabel() {
+  return (
+    <>
+      <span className='flex size-3.5 shrink-0 items-center justify-center'>
+        <Plus className='size-3.5 text-[var(--text-icon)]' />
+      </span>
+      <OverflowText label='New view' className='flex-1 text-left' />
+    </>
+  )
+}
+
 interface ViewRowAction {
   icon: React.ElementType
   label: string
@@ -256,6 +283,8 @@ interface ViewRowAction {
 interface ViewRowDefaultState {
   isDefault: boolean
   onSetDefault?: () => void
+  /** Why setting the default is unavailable right now (editing paused). */
+  disabledReason?: string
 }
 
 interface ViewRowProps {
@@ -315,8 +344,10 @@ function ViewRow({ label, isActive, onSelect, defaultState, actions }: ViewRowPr
               variant='quiet'
               size='icon-sm'
               aria-label={defaultState.isDefault ? 'Current default view' : 'Set as default'}
-              disabled={!defaultState.onSetDefault}
-              disabledReason={defaultState.isDefault ? 'Current default view' : undefined}
+              disabled={!defaultState.onSetDefault || Boolean(defaultState.disabledReason)}
+              disabledReason={
+                defaultState.isDefault ? 'Current default view' : defaultState.disabledReason
+              }
               // Hit-testable even when disabled, so a click never falls through to the row.
               className='pointer-events-auto disabled:pointer-events-auto'
               onClick={(event) => {

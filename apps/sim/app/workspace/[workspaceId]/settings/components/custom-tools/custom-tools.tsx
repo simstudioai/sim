@@ -5,7 +5,10 @@ import { Plus, Wrench } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
 import { useParams } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
@@ -33,6 +36,11 @@ export function CustomTools() {
   const workspaceId = params.workspaceId as string
   const workspacePermissions = useUserPermissionsContext()
   const canEdit = canMutateWorkspaceSettingsSection('custom-tools', workspacePermissions)
+  const hasEditRole = canMutateWorkspaceSettingsSection(
+    'custom-tools',
+    workspaceRoleCapabilities(workspacePermissions)
+  )
+  const { editPausedReason } = workspacePermissions
 
   const customTools = useCustomTools(workspaceId)
   const { isPending, isPlaceholderData, isFetching, error, refetch } = customTools
@@ -62,12 +70,14 @@ export function CustomTools() {
   const showNoResults = searchTerm.trim() && filteredTools.length === 0 && tools.length > 0
 
   const actions: SettingsAction[] =
-    canEdit && !isLoading && data !== undefined
+    hasEditRole && !isLoading && data !== undefined
       ? [
           {
             label: 'New tool',
             icon: Plus,
             variant: 'primary',
+            disabled: Boolean(editPausedReason),
+            disabledReason: editPausedReason,
             onSelect: subview.create,
             onPrefetch: () => void loadCustomToolDetail(),
           },

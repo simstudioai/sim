@@ -33,6 +33,8 @@ interface TableActionBarProps {
   onViewExecution?: () => void
   /** Disables actions while a bulk mutation is in flight. */
   isLoading?: boolean
+  /** Why the run commands can't run right now (editing paused); they stay, disabled with it. */
+  runPausedReason?: string
   /** Additional className for the floating wrapper — used to lift the bar
    *  above bottom-anchored UI like a pagination row. */
   className?: string
@@ -61,8 +63,10 @@ export function TableActionBar({
   onStopWorkflows,
   onViewExecution,
   isLoading = false,
+  runPausedReason,
   className,
 }: TableActionBarProps) {
+  const paused = { disabled: Boolean(runPausedReason), disabledReason: runPausedReason }
   const visible =
     hasWorkflowColumns &&
     selectedCellCount > 0 &&
@@ -90,12 +94,14 @@ export function TableActionBar({
           : `Selected ${formatCount(selectedCellCount)} workflow cells`
       }
       actions={[
-        ...(showPlay ? [{ id: 'run', icon: PlayOutline, label: playLabel, onClick: onPlay }] : []),
+        ...(showPlay
+          ? [{ id: 'run', icon: PlayOutline, label: playLabel, onClick: onPlay, ...paused }]
+          : []),
         ...(showRefresh
-          ? [{ id: 'rerun', icon: RefreshCw, label: refreshLabel, onClick: onRefresh }]
+          ? [{ id: 'rerun', icon: RefreshCw, label: refreshLabel, onClick: onRefresh, ...paused }]
           : []),
         ...(runningCount > 0
-          ? [{ id: 'stop', icon: Square, label: stopLabel, onClick: onStopWorkflows }]
+          ? [{ id: 'stop', icon: Square, label: stopLabel, onClick: onStopWorkflows, ...paused }]
           : []),
         ...(onViewExecution
           ? [{ id: 'view', icon: Eye, label: 'View execution', onClick: onViewExecution }]

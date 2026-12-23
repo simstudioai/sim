@@ -165,7 +165,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
 
   const handleDragStart = useCallback(
     (e: React.DragEvent) => {
-      if (readOnly || isRenaming) {
+      if (readOnly || isRenaming || !onDragStart) {
         e.preventDefault()
         return
       }
@@ -187,7 +187,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
       e.dataTransfer.setDragImage(ghost, ghost.offsetWidth / 2, ghost.offsetHeight / 2)
       requestAnimationFrame(() => ghost.parentNode?.removeChild(ghost))
 
-      onDragStart?.(column.key)
+      onDragStart(column.key)
     },
     [column.key, column.name, ownGroup, configuredWorkflow, readOnly, isRenaming, onDragStart]
   )
@@ -270,7 +270,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
         isLastPinned && '[box-shadow:2px_0_0_0_var(--border)]'
       )}
       style={stickyLeft !== undefined ? { position: 'sticky', left: stickyLeft } : undefined}
-      draggable={!readOnly && !isRenaming}
+      draggable={!readOnly && !isRenaming && Boolean(onDragStart)}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragOver={handleDragOver}

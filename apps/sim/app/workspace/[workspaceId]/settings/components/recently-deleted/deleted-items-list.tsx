@@ -131,6 +131,8 @@ interface DeletedItemsListProps {
   restoringIds: ReadonlySet<string>
   restoredIds: ReadonlySet<string>
   canRestore: (resource: DeletedResource) => boolean
+  /** Why restoring is paused (the connection is down): Restore stays, disabled with it. */
+  restorePausedReason?: (resource: DeletedResource) => string | undefined
   onRestore: (resource: DeletedResource) => void
   onView: (resource: DeletedResource) => void
 }
@@ -157,6 +159,7 @@ export function DeletedItemsList({
   restoringIds,
   restoredIds,
   canRestore,
+  restorePausedReason,
   onRestore,
   onView,
 }: DeletedItemsListProps) {
@@ -244,7 +247,9 @@ export function DeletedItemsList({
                                 label: 'Restore',
                                 icon: Undo,
                                 primary: true,
-                                disabled: isPlaceholderData,
+                                disabled:
+                                  isPlaceholderData || Boolean(restorePausedReason?.(resource)),
+                                disabledReason: restorePausedReason?.(resource),
                                 onSelect: () => onRestore(resource),
                               },
                         ]}

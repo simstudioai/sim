@@ -23,7 +23,7 @@ interface CurrentWorkspaceBudgetProps {
 export function CurrentWorkspaceBudget({ workspaceId }: CurrentWorkspaceBudgetProps) {
   const { hosted } = useDeploymentShape()
   /** Only a workspace's admins can request a higher budget, so only they discover it. */
-  const { canAdmin } = useUserPermissionsContext()
+  const { hasAdminRole: canAdmin } = useUserPermissionsContext()
   const { data, error, isError, isFetching, refetch } = useWorkspaceBudget(workspaceId, {
     enabled: hosted,
   })

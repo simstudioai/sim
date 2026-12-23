@@ -162,9 +162,9 @@ function SearchModalContent({
   connectedAccounts = [],
   destinations = [],
   pageContext: routeContext = null,
-  canEdit = false,
-  canRun = false,
-  canAdmin = false,
+  hasEditRole = false,
+  hasAdminRole = false,
+  editPaused = false,
   onCreateWorkflow,
   onCreateFolder,
   onImportWorkflow,
@@ -186,7 +186,7 @@ function SearchModalContent({
   } = usePermissionConfig()
   const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
     scope: { kind: 'workspace', workspaceId },
-    enabled: canEdit && pageContext === 'knowledgeBase',
+    enabled: hasEditRole && pageContext === 'knowledgeBase',
   })
   const openFileId = typeof params.fileId === 'string' ? params.fileId : undefined
   const openTableId = typeof params.tableId === 'string' ? params.tableId : undefined
@@ -310,6 +310,13 @@ function SearchModalContent({
   const actions = useMemo((): ActionItem[] => {
     const list: ActionItem[] = []
     const invoke = (id: string) => () => invokeCommand(id)
+    /** An edit command runs only while the connection allows edits, like the page's own control. */
+    const whileEditable =
+      (run: () => void): (() => void) =>
+      () => {
+        if (!editPaused) run()
+      }
+    const edit = (id: string) => whileEditable(invoke(id))
     /** The open record's Copy ID, as its row menu offers it. */
     const copyIdItem = (
       context: ActionItem['context'],
@@ -328,7 +335,7 @@ function SearchModalContent({
           ]
         : []
 
-    if (canRun) {
+    if (hasEditRole) {
       list.push({
         id: 'run-workflow',
         name: 'Run workflow',
@@ -339,7 +346,7 @@ function SearchModalContent({
         run: invoke('run-workflow'),
       })
     }
-    if (canAdmin) {
+    if (hasAdminRole) {
       list.push({
         id: 'deploy-workflow',
         name: 'Deploy workflow',
@@ -371,7 +378,7 @@ function SearchModalContent({
       },
       ...copyIdItem('workflow', currentWorkflowId)
     )
-    if (canEdit && onCreateWorkflow) {
+    if (hasEditRole && onCreateWorkflow) {
       list.push({
         id: 'create-workflow',
         name: 'New workflow',
@@ -379,27 +386,27 @@ function SearchModalContent({
         exactQueries: ['workflows'],
         icon: Plus,
         context: 'global',
-        run: onCreateWorkflow,
+        run: whileEditable(onCreateWorkflow),
       })
     }
-    if (canEdit && onCreateFolder) {
+    if (hasEditRole && onCreateFolder) {
       list.push({
         id: 'create-folder',
         name: 'New folder',
         keywords: 'create add group',
         icon: FolderPlus,
         context: 'global',
-        run: onCreateFolder,
+        run: whileEditable(onCreateFolder),
       })
     }
-    if (canEdit && onImportWorkflow) {
+    if (hasEditRole && onImportWorkflow) {
       list.push({
         id: 'import-workflow',
         name: 'Import workflow',
         keywords: 'upload add',
         icon: Upload,
         context: 'global',
-        run: onImportWorkflow,
+        run: whileEditable(onImportWorkflow),
       })
     }
     list.push({
@@ -412,7 +419,7 @@ function SearchModalContent({
       run: () => navigateToSettings({ section: 'teammates' }),
     })
 
-    if (canEdit && pageContext === 'tables') {
+    if (hasEditRole && pageContext === 'tables') {
       list.push(
         {
           id: 'tables-new-table',
@@ -421,7 +428,7 @@ function SearchModalContent({
           keywords: 'create add',
           icon: Plus,
           context: 'tables',
-          run: invoke('tables-new-table'),
+          run: edit('tables-new-table'),
         },
         {
           id: 'tables-new-folder',
@@ -429,7 +436,7 @@ function SearchModalContent({
           keywords: 'create add group',
           icon: FolderPlus,
           context: 'tables',
-          run: invoke('tables-new-folder'),
+          run: edit('tables-new-folder'),
         },
         {
           id: 'tables-import-csv',
@@ -438,11 +445,11 @@ function SearchModalContent({
           keywords: 'upload tsv spreadsheet',
           icon: Upload,
           context: 'tables',
-          run: invoke('tables-import-csv'),
+          run: edit('tables-import-csv'),
         }
       )
     }
-    if (canEdit && pageContext === 'tableDetail') {
+    if (hasEditRole && pageContext === 'tableDetail') {
       list.push(
         {
           id: 'table-new-column',
@@ -450,7 +457,7 @@ function SearchModalContent({
           keywords: 'create add field',
           icon: Columns3,
           context: 'tableDetail',
-          run: invoke('table-new-column'),
+          run: edit('table-new-column'),
         },
         {
           id: 'table-import-csv',
@@ -458,7 +465,7 @@ function SearchModalContent({
           keywords: 'upload tsv spreadsheet',
           icon: Upload,
           context: 'tableDetail',
-          run: invoke('table-import-csv'),
+          run: edit('table-import-csv'),
         }
       )
     }
@@ -473,7 +480,7 @@ function SearchModalContent({
         run: invoke('table-export-csv'),
       })
     }
-    if (canEdit && pageContext === 'tableDetail') {
+    if (hasEditRole && pageContext === 'tableDetail') {
       list.push(
         {
           id: 'table-rename',
@@ -481,7 +488,7 @@ function SearchModalContent({
           keywords: 'edit name',
           icon: Pencil,
           context: 'tableDetail',
-          run: invoke('table-rename'),
+          run: edit('table-rename'),
         },
         {
           id: 'table-delete',
@@ -489,11 +496,11 @@ function SearchModalContent({
           keywords: 'remove trash',
           icon: Trash,
           context: 'tableDetail',
-          run: invoke('table-delete'),
+          run: edit('table-delete'),
         }
       )
     }
-    if (canEdit && pageContext === 'files') {
+    if (hasEditRole && pageContext === 'files') {
       list.push(
         {
           id: 'files-new-file',
@@ -501,7 +508,7 @@ function SearchModalContent({
           keywords: 'create add document markdown',
           icon: File,
           context: 'files',
-          run: invoke('files-new-file'),
+          run: edit('files-new-file'),
         },
         {
           id: 'files-new-folder',
@@ -509,7 +516,7 @@ function SearchModalContent({
           keywords: 'create add group',
           icon: FolderPlus,
           context: 'files',
-          run: invoke('files-new-folder'),
+          run: edit('files-new-folder'),
         },
         {
           id: 'files-upload',
@@ -517,7 +524,7 @@ function SearchModalContent({
           keywords: 'add import file',
           icon: Upload,
           context: 'files',
-          run: invoke('files-upload'),
+          run: edit('files-upload'),
         }
       )
     }
@@ -530,7 +537,7 @@ function SearchModalContent({
         context: 'fileDetail',
         run: invoke('file-download'),
       })
-      if (canEdit) {
+      if (hasEditRole) {
         list.push(
           {
             id: 'file-share',
@@ -539,7 +546,7 @@ function SearchModalContent({
             keywords: 'link send',
             icon: Share,
             context: 'fileDetail',
-            run: invoke('file-share'),
+            run: edit('file-share'),
           },
           {
             id: 'file-rename',
@@ -547,7 +554,7 @@ function SearchModalContent({
             keywords: 'edit name',
             icon: Pencil,
             context: 'fileDetail',
-            run: invoke('file-rename'),
+            run: edit('file-rename'),
           },
           {
             id: 'file-delete',
@@ -555,12 +562,12 @@ function SearchModalContent({
             keywords: 'remove trash',
             icon: Trash,
             context: 'fileDetail',
-            run: invoke('file-delete'),
+            run: edit('file-delete'),
           }
         )
       }
     }
-    if (canEdit && pageContext === 'knowledge') {
+    if (hasEditRole && pageContext === 'knowledge') {
       list.push(
         {
           id: 'knowledge-new-base',
@@ -569,7 +576,7 @@ function SearchModalContent({
           keywords: 'create add knowledge kb',
           icon: Plus,
           context: 'knowledge',
-          run: invoke('knowledge-new-base'),
+          run: edit('knowledge-new-base'),
         },
         {
           id: 'knowledge-new-folder',
@@ -577,14 +584,14 @@ function SearchModalContent({
           keywords: 'create add group',
           icon: FolderPlus,
           context: 'knowledge',
-          run: invoke('knowledge-new-folder'),
+          run: edit('knowledge-new-folder'),
         }
       )
     }
     if (pageContext === 'knowledgeBase') {
       list.push(...copyIdItem('knowledgeBase', openKnowledgeBaseId))
     }
-    if (canEdit && pageContext === 'knowledgeBase') {
+    if (hasEditRole && pageContext === 'knowledgeBase') {
       list.push(
         {
           id: 'knowledge-base-new-documents',
@@ -593,7 +600,7 @@ function SearchModalContent({
           keywords: 'add upload document',
           icon: Plus,
           context: 'knowledgeBase',
-          run: invoke('knowledge-base-new-documents'),
+          run: edit('knowledge-base-new-documents'),
         },
         {
           id: 'knowledge-base-new-connector',
@@ -602,7 +609,7 @@ function SearchModalContent({
           keywords: 'add sync source connect',
           icon: Integration,
           context: 'knowledgeBase',
-          run: invoke('knowledge-base-new-connector'),
+          run: edit('knowledge-base-new-connector'),
         },
         {
           id: 'knowledge-base-rename',
@@ -610,7 +617,7 @@ function SearchModalContent({
           keywords: 'edit name',
           icon: Pencil,
           context: 'knowledgeBase',
-          run: invoke('knowledge-base-rename'),
+          run: edit('knowledge-base-rename'),
         },
         {
           id: 'knowledge-base-tags',
@@ -618,7 +625,7 @@ function SearchModalContent({
           keywords: 'label metadata',
           icon: TagIcon,
           context: 'knowledgeBase',
-          run: invoke('knowledge-base-tags'),
+          run: edit('knowledge-base-tags'),
         },
         {
           id: 'knowledge-base-delete',
@@ -626,7 +633,7 @@ function SearchModalContent({
           keywords: 'remove trash',
           icon: Trash,
           context: 'knowledgeBase',
-          run: invoke('knowledge-base-delete'),
+          run: edit('knowledge-base-delete'),
         }
       )
     }
@@ -673,9 +680,9 @@ function SearchModalContent({
     openTableId,
     openKnowledgeBaseId,
     currentWorkflowId,
-    canEdit,
-    canRun,
-    canAdmin,
+    hasEditRole,
+    hasAdminRole,
+    editPaused,
     pageContext,
     onCreateWorkflow,
     onCreateFolder,

@@ -713,6 +713,11 @@ export function TableGrid({
 
   const canEditCell = userPermissions.canEdit && !locks?.updateLocked
   const canMutateSchema = userPermissions.canEdit && !locks?.schemaLocked
+  /** Why the column commands are disabled: editing paused, then the table's own locks. */
+  const schemaLockedReason =
+    userPermissions.editPausedReason ?? (locks?.schemaLocked ? LOCK_TOOLTIPS.schema : undefined)
+  const deleteLockedReason =
+    userPermissions.editPausedReason ?? (locks?.deleteLocked ? LOCK_TOOLTIPS.delete : undefined)
   // Dropping or retyping a column rewrites every row's data, so `assertColumnDestructive`
   // requires the delete lock clear too — mirror that here or the affordance
   // stays live on an append-only table and only fails on click.
@@ -4807,13 +4812,12 @@ export function TableGrid({
                                 groupName={workflowGroupById.get(g.groupId)?.name}
                                 onSelectGroup={handleGroupSelect}
                                 onOpenConfig={() => handleConfigureWorkflowGroup(g.groupId)}
-                                schemaLockedReason={
-                                  locks?.schemaLocked ? LOCK_TOOLTIPS.schema : undefined
+                                schemaLockedReason={schemaLockedReason}
+                                deleteLockedReason={deleteLockedReason}
+                                onRunColumn={
+                                  userPermissions.hasEditRole ? handleRunColumn : undefined
                                 }
-                                deleteLockedReason={
-                                  locks?.deleteLocked ? LOCK_TOOLTIPS.delete : undefined
-                                }
-                                onRunColumn={userPermissions.canEdit ? handleRunColumn : undefined}
+                                runPausedReason={userPermissions.editPausedReason}
                                 hasActiveFilter={Boolean(effectiveFilter)}
                                 selectedRowIds={selectedRowIds}
                                 // Every locked action passes its blocked handler rather
@@ -4822,28 +4826,28 @@ export function TableGrid({
                                 // the whole menu — and each item should explain the lock
                                 // rather than silently vanish or fail with a 423 toast.
                                 onInsertLeft={
-                                  !userPermissions.canEdit
+                                  !userPermissions.hasEditRole
                                     ? undefined
                                     : canMutateSchema
                                       ? handleInsertColumnLeft
                                       : handleBlockedAddColumn
                                 }
                                 onInsertRight={
-                                  !userPermissions.canEdit
+                                  !userPermissions.hasEditRole
                                     ? undefined
                                     : canMutateSchema
                                       ? handleInsertColumnRight
                                       : handleBlockedAddColumn
                                 }
                                 onDeleteColumn={
-                                  !userPermissions.canEdit
+                                  !userPermissions.hasEditRole
                                     ? undefined
                                     : canDestroyColumn
                                       ? handleDeleteColumn
                                       : handleBlockedDeleteColumn
                                 }
                                 onDeleteGroup={
-                                  !userPermissions.canEdit
+                                  !userPermissions.hasEditRole
                                     ? undefined
                                     : canDestroyColumn
                                       ? handleDeleteWorkflowGroup
@@ -4854,7 +4858,7 @@ export function TableGrid({
                                     ? undefined
                                     : handleViewWorkflow
                                 }
-                                readOnly={!userPermissions.canEdit}
+                                readOnly={!userPermissions.hasEditRole}
                                 onDragStart={
                                   userPermissions.canEdit ? handleColumnDragStart : undefined
                                 }
@@ -4868,7 +4872,9 @@ export function TableGrid({
                                   userPermissions.canEdit ? handleColumnDragLeave : undefined
                                 }
                                 isPinned={pinnedColumnSet.has(firstCol.key)}
-                                onPinToggle={userPermissions.canEdit ? handlePinToggle : undefined}
+                                onPinToggle={
+                                  userPermissions.hasEditRole ? handlePinToggle : undefined
+                                }
                                 stickyLeft={stickyLeft}
                                 isLastPinned={lastCol?.key === lastPinnedColKey}
                               />
@@ -4892,7 +4898,7 @@ export function TableGrid({
                             />
                           )
                         })}
-                        {userPermissions.canEdit && (
+                        {userPermissions.hasEditRole && (
                           <th className='border-b border-[var(--border)] bg-[var(--bg)] px-2 py-[5px]' />
                         )}
                       </tr>
@@ -4916,7 +4922,7 @@ export function TableGrid({
                             // open-config — all metadata, not schema. The schema lock is
                             // enforced per-action instead (insert/delete below), and a
                             // rename attempt surfaces the server's 423 as a toast.
-                            readOnly={!userPermissions.canEdit}
+                            readOnly={!userPermissions.hasEditRole}
                             isRenaming={columnRename.editingId === column.key}
                             isColumnSelected={
                               isColumnSelection &&
@@ -4946,20 +4952,20 @@ export function TableGrid({
                             onResize={handleColumnResize}
                             onResizeEnd={handleColumnResizeEnd}
                             onAutoResize={handleColumnAutoResize}
-                            onDragStart={handleColumnDragStart}
-                            onDragOver={handleColumnDragOver}
-                            onDragEnd={handleColumnDragEnd}
-                            onDragLeave={handleColumnDragLeave}
+                            onDragStart={
+                              userPermissions.canEdit ? handleColumnDragStart : undefined
+                            }
+                            onDragOver={userPermissions.canEdit ? handleColumnDragOver : undefined}
+                            onDragEnd={userPermissions.canEdit ? handleColumnDragEnd : undefined}
+                            onDragLeave={
+                              userPermissions.canEdit ? handleColumnDragLeave : undefined
+                            }
                             workflows={workflows}
                             workflowGroups={tableWorkflowGroups}
                             sourceInfo={columnSourceInfo.get(column.key)}
                             onOpenConfig={handleConfigureColumn}
-                            schemaLockedReason={
-                              locks?.schemaLocked ? LOCK_TOOLTIPS.schema : undefined
-                            }
-                            deleteLockedReason={
-                              locks?.deleteLocked ? LOCK_TOOLTIPS.delete : undefined
-                            }
+                            schemaLockedReason={schemaLockedReason}
+                            deleteLockedReason={deleteLockedReason}
                             onViewWorkflow={handleViewWorkflow}
                             onSortColumn={onSortColumn}
                             onClearSort={onClearSort}
@@ -4967,17 +4973,18 @@ export function TableGrid({
                               activeSort?.field === column.key ? activeSort.direction : undefined
                             }
                             isPinned={colIsPinned}
-                            onPinToggle={userPermissions.canEdit ? handlePinToggle : undefined}
+                            onPinToggle={userPermissions.hasEditRole ? handlePinToggle : undefined}
                             stickyLeft={colStickyLeft}
                             isLastPinned={column.key === lastPinnedColKey}
                           />
                         )
                       })}
-                      {userPermissions.canEdit && (
+                      {userPermissions.hasEditRole && (
                         <ColumnDropdown
                           columns={columns}
                           disabled={addColumnMutation.isPending}
-                          blocked={!canMutateSchema}
+                          blocked={Boolean(locks?.schemaLocked)}
+                          pausedReason={userPermissions.editPausedReason}
                           onPickType={handleAddColumnOfType}
                           onPickWorkflow={handleAddWorkflowColumn}
                           onPickEnrichment={onOpenEnrichments}
@@ -5125,10 +5132,11 @@ export function TableGrid({
               onRetry={refetchRows}
             />
           )}
-          {!isLoadingTable && !isLoadingRows && !rowsBlocked && userPermissions.canEdit && (
+          {!isLoadingTable && !isLoadingRows && !rowsBlocked && userPermissions.hasEditRole && (
             <AddRowButton
               onClick={handleAddRowClick}
               blockedReason={locks?.insertLocked ? LOCK_TOOLTIPS.insert : undefined}
+              pausedReason={userPermissions.editPausedReason}
             />
           )}
         </div>
@@ -5155,18 +5163,23 @@ export function TableGrid({
         }
         selectedRowCount={selectedRowCount}
         onRunWorkflows={
-          userPermissions.canEdit && hasWorkflowColumns && contextMenuStats.hasIncompleteOrFailed
+          userPermissions.hasEditRole &&
+          hasWorkflowColumns &&
+          contextMenuStats.hasIncompleteOrFailed
             ? handleRunWorkflowsOnSelection
             : undefined
         }
         onRefreshWorkflows={
-          userPermissions.canEdit && hasWorkflowColumns && contextMenuStats.hasCompleted
+          userPermissions.hasEditRole && hasWorkflowColumns && contextMenuStats.hasCompleted
             ? handleRefreshWorkflowsOnSelection
             : undefined
         }
         onStopWorkflows={
-          userPermissions.canEdit && hasWorkflowColumns ? handleStopWorkflowsOnSelection : undefined
+          userPermissions.hasEditRole && hasWorkflowColumns
+            ? handleStopWorkflowsOnSelection
+            : undefined
         }
+        runPausedReason={userPermissions.editPausedReason}
         runningInSelectionCount={runningInContextSelection}
         hasWorkflowColumns={hasWorkflowColumns}
         workflowCellScoped={Boolean(contextMenuGroupId)}

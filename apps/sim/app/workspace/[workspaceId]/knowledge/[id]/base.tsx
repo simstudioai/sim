@@ -1457,7 +1457,8 @@ export function KnowledgeBase({
             isSearchIndex={knowledgeBase?.isSearchIndex}
             isLoading={isLoadingConnectors || isSettlingConnectors}
             loadFailed={Boolean(connectorsError)}
-            canEdit={userPermissions.canEdit}
+            canEdit={userPermissions.hasEditRole}
+            editPausedReason={editPausedReason}
             className='mt-0'
           />
         </ChipModalBody>

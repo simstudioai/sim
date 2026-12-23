@@ -3,7 +3,10 @@
 import { useMemo, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ServedFolderResourceType } from '@/lib/api/contracts/folders'
@@ -88,7 +91,11 @@ export function RecentlyDeleted() {
   const router = useRouter()
   const workspaceId = params?.workspaceId as string
   const workspacePermissions = useUserPermissionsContext()
-  const canEdit = canMutateWorkspaceSettingsSection('recently-deleted', workspacePermissions)
+  const canEdit = canMutateWorkspaceSettingsSection(
+    'recently-deleted',
+    workspaceRoleCapabilities(workspacePermissions)
+  )
+  const { editPausedReason } = workspacePermissions
   const [{ tab: activeTab }, setRecentlyDeletedFilters] = useQueryStates(
     recentlyDeletedParsers,
     recentlyDeletedUrlKeys
@@ -283,6 +290,7 @@ export function RecentlyDeleted() {
       // so chat restore skips the workspace edit gate — mirroring that any member can delete
       // their own chats.
       canRestore={(resource) => resource.type === 'chat' || canEdit}
+      restorePausedReason={(resource) => (resource.type === 'chat' ? undefined : editPausedReason)}
       onRestore={(resource) => void handleRestore(resource)}
       onView={handleView}
     />

@@ -120,7 +120,8 @@ export function Forks() {
   const router = useRouter()
   const workspaceId = params.workspaceId as string
 
-  const { canAdmin } = useUserPermissionsContext()
+  const { hasAdminRole: canAdmin, editPausedReason } = useUserPermissionsContext()
+  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
   const { billingEnabled } = useDeploymentShape()
   const { available: forkingAvailable, isLoading: availabilityLoading } =
     useForkingAvailability(workspaceId)
@@ -228,6 +229,7 @@ export function Forks() {
           label: 'Disconnect',
           icon: Unlink,
           onSelect: () => setConfirmUnlink({ id: parent.id, name: parent.name }),
+          ...paused,
         },
       ]
     : []
@@ -258,7 +260,8 @@ export function Forks() {
                     icon: Undo,
                     variant: 'destructive',
                     onSelect: () => setConfirmRollbackOpen(true),
-                    disabled: rollback.isPending,
+                    disabled: rollback.isPending || paused.disabled,
+                    disabledReason: editPausedReason,
                   },
                 ]
               : undefined
@@ -284,6 +287,7 @@ export function Forks() {
                     icon: Plus,
                     variant: 'primary' as const,
                     onSelect: () => setIsForkModalOpen(true),
+                    ...paused,
                   },
                 ]
               : []),
@@ -305,6 +309,7 @@ export function Forks() {
                         icon: Unlink,
                         destructive: true,
                         onSelect: () => setConfirmUnlink({ id: parent.id, name: parent.name }),
+                        ...paused,
                       },
                       {
                         label: 'Open workspace',
@@ -328,6 +333,7 @@ export function Forks() {
                       icon: Unlink,
                       destructive: true,
                       onSelect: () => setConfirmUnlink({ id: fork.id, name: fork.name }),
+                      ...paused,
                     }
                     return fork.viewerAccessible
                       ? forkListRow(fork.id, fork.name, [disconnect], () =>

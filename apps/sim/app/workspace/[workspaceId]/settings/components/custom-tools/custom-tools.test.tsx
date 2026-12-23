@@ -22,6 +22,7 @@ vi.mock('next/dynamic', () => ({ default: () => () => null }))
 vi.mock('@/hooks/queries/custom-tools', () => ({ useCustomTools: mockUseCustomTools }))
 vi.mock('@/components/settings/navigation', () => ({
   canMutateWorkspaceSettingsSection: () => true,
+  workspaceRoleCapabilities: () => ({ canEdit: true, canAdmin: true }),
 }))
 vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-provider', () => ({
   useUserPermissionsContext: () => ({}),

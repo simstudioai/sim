@@ -12,6 +12,7 @@ interface RestorableConnectorsProps {
   connectors: ConnectorData[]
   knowledgeBaseId: string
   canEdit: boolean
+  editPausedReason?: string
 }
 
 /** Disconnected sources whose documents are hidden until a deadline, with a way to bring them back. */
@@ -19,6 +20,7 @@ export function RestorableConnectors({
   connectors,
   knowledgeBaseId,
   canEdit,
+  editPausedReason,
 }: RestorableConnectorsProps) {
   if (connectors.length === 0) return null
   return (
@@ -31,6 +33,7 @@ export function RestorableConnectors({
             connector={connector}
             knowledgeBaseId={knowledgeBaseId}
             canEdit={canEdit}
+            editPausedReason={editPausedReason}
           />
         ))}
       </div>
@@ -42,12 +45,14 @@ interface RestorableConnectorRowProps {
   connector: ConnectorData
   knowledgeBaseId: string
   canEdit: boolean
+  editPausedReason?: string
 }
 
 function RestorableConnectorRow({
   connector,
   knowledgeBaseId,
   canEdit,
+  editPausedReason,
 }: RestorableConnectorRowProps) {
   const restore = useRestoreConnector()
   const connectorDef = CONNECTOR_META_REGISTRY[connector.connectorType]
@@ -67,7 +72,8 @@ function RestorableConnectorRow({
         actions={
           canEdit && (
             <Chip
-              disabled={restore.isPending}
+              disabled={restore.isPending || Boolean(editPausedReason)}
+              disabledReason={editPausedReason}
               onClick={() => restore.mutate({ knowledgeBaseId, connectorId: connector.id })}
             >
               {restore.isPending ? 'Restoring…' : 'Restore'}
