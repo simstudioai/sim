@@ -257,6 +257,13 @@ const api: SimDesktopApi = {
       ipcRenderer.invoke('desktop:settings:notify', payload),
     chooseBrowserDownloadDirectory: (): Promise<DesktopPreferences | null> =>
       ipcRenderer.invoke('desktop:settings:choose-browser-download-directory'),
+    // Inert for web builds from before the theme and zoom settings were removed; see the bridge type.
+    setBrowserTheme: (): Promise<DesktopPreferences> => ipcRenderer.invoke('desktop:settings:get'),
+    setBrowserDefaultZoom: (): Promise<DesktopPreferences> =>
+      ipcRenderer.invoke('desktop:settings:get'),
+    setTerminalTheme: (): Promise<DesktopPreferences> => ipcRenderer.invoke('desktop:settings:get'),
+    setTerminalDefaultZoom: (): Promise<DesktopPreferences> =>
+      ipcRenderer.invoke('desktop:settings:get'),
   },
   desktopExecutor: {
     getDevice: (): Promise<DesktopExecutorDevice | null> =>
