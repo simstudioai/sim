@@ -805,11 +805,13 @@ func takesText(_ element: AXUIElement) -> Bool {
 /// The window holding `element`: the element itself when it is a window or sheet, which report no
 /// window of their own, otherwise the window it reports. Controls of an open or save panel belong to
 /// the panel's service process and report no window, so for them the nearest window or sheet among
-/// their ancestors is used.
+/// their ancestors is used. Finder's desktop icons report the desktop's scroll area as their window;
+/// that is no window, so they are in none.
 func containingWindow(_ element: AXUIElement) -> AXUIElement? {
     let windowRoles = [kAXWindowRole, kAXSheetRole]
     if windowRoles.contains(attribute(element, kAXRoleAttribute) as? String ?? "") { return element }
-    if let window = elementAttribute(element, kAXWindowAttribute) {
+    if let window = elementAttribute(element, kAXWindowAttribute),
+       windowRoles.contains(attribute(window, kAXRoleAttribute) as? String ?? "") {
         return window
     }
     var current = element
