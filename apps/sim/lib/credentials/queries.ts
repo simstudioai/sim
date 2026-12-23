@@ -332,6 +332,8 @@ export async function listWorkspacePrincipalCredentials(params: {
       unredacted: credential.unredacted,
       providerId: credential.providerId,
       accountId: credential.accountId,
+      accessTokenExpiresAt: credential.accessTokenExpiresAt,
+      refreshRevokedAt: account.refreshRevokedAt,
       grantedScope: account.scope,
       createdBy: credential.createdBy,
       createdAt: credential.createdAt,
@@ -440,14 +442,33 @@ export async function findWorkspaceCredentialLookup(params: {
     : null
 }
 
-/** An OAuth account's stored grant: scope names as the provider reported them, never a token. */
-export async function getAccountGrantedScope(accountId: string): Promise<string | null> {
-  const [row] = await db
-    .select({ scope: account.scope })
+/** A credential row plus the connection state its OAuth account holds, as the list queries join it. */
+export type CredentialWithConnectionState = CredentialRow & {
+  /** The account's stored grant: scope names as the provider reported them, never a token. */
+  grantedScope: string | null
+  refreshRevokedAt: Date | null
+}
+
+/**
+ * Adds an OAuth credential's account state (stored grant and refresh revocation) to a single
+ * credential row, so a get or update response reports what a list row does.
+ */
+export async function withConnectionState(
+  row: CredentialRow
+): Promise<CredentialWithConnectionState> {
+  if (row.type !== 'oauth' || !row.accountId) {
+    return { ...row, grantedScope: null, refreshRevokedAt: null }
+  }
+  const [state] = await db
+    .select({ grantedScope: account.scope, refreshRevokedAt: account.refreshRevokedAt })
     .from(account)
-    .where(eq(account.id, accountId))
+    .where(eq(account.id, row.accountId))
     .limit(1)
-  return row?.scope ?? null
+  return {
+    ...row,
+    grantedScope: state?.grantedScope ?? null,
+    refreshRevokedAt: state?.refreshRevokedAt ?? null,
+  }
 }
 
 /** Canonical credential lookup used before its workspace scope is known. */

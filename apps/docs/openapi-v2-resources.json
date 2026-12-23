@@ -23409,6 +23409,16 @@
             "type": "boolean",
             "description": "Whether a service-account payload is stored. Its contents are never returned."
           },
+          "expiresAt": {
+            "description": "Service account only: ISO 8601 time the saved token stops working, when its vendor stated one. Absent when it never expires or is unknown.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          },
+          "needsReconnect": {
+            "description": "OAuth only: the connection stopped working (its refresh was revoked) and only reconnecting restores it. Absent while it works.",
+            "type": "boolean"
+          },
           "missingScopes": {
             "description": "OAuth only: scopes Sim now requests when connecting this provider that this connection was not granted. Reconnecting grants them. Informational: the connection keeps working for the tools its scopes cover. Absent when none are missing or the provider does not report granted scopes.",
             "type": "array",
