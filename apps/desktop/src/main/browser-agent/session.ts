@@ -96,13 +96,14 @@ import {
   keepSessionCookiesAcrossRestarts,
   withSessionCookieLifetime,
 } from '@/main/browser-agent/session-cookies'
-import { clearHostVerdictCache } from '@/main/browser-agent/url-guard'
+import { clearHostVerdictCache, type NavigationRequest } from '@/main/browser-agent/url-guard'
 import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import { attachClientHints } from '@/main/client-hints'
 import type { BrowserSessionSnapshot } from '@/main/desktop-chat-session-store'
 import { suggestedFilename, uniqueDownloadPath } from '@/main/downloads'
 import { withinWindow } from '@/main/input-activity'
 import { isAppOrigin, isBlankPopupUrl, parseHttpUrl } from '@/main/navigation'
+import { quarantineDownload } from '@/main/quarantine'
 import {
   type FocusedResourceShortcut,
   isResourceTabSelectionShortcut,
@@ -2063,7 +2064,7 @@ function configureAgentPartition(ses: Session): void {
   ses.setPermissionRequestHandler(browserPermissions.request)
   ses.setPermissionCheckHandler(browserPermissions.check)
   ses.webRequest.onBeforeRequest((details, callback) => {
-    handleBrowserRequest(details, callback)
+    handleBrowserRequest(details, ses, callback)
   })
   configureBrowserDownloads(ses)
 }
@@ -2204,7 +2205,11 @@ function configureBrowserDownloads(ses: Session): void {
         finishBrowserDownload(active)
         return
       }
-      void moveStagedBrowserDownload(active)
+      // Before the rename, which keeps the marks, so the file never sits at its name without them.
+      void quarantineDownload(active.stagingPath, item, (text) =>
+        agentSecrets.redact(text, contents)
+      )
+        .then(() => moveStagedBrowserDownload(active))
         .then(
           (savePath) => {
             download.savePath = savePath
@@ -4108,7 +4113,9 @@ function moveTabToSession(tab: AgentTab, url: string, closeLater = false): WebCo
   const view = replaceTabView(tab, url, closeLater)
   applyAutomationTabPolicy()
   layout()
-  events?.onActiveTabChanged(view.webContents)
+  // A background tab changing session leaves the page in front, and the agent's view of it, as is.
+  if (tab.id === currentScope.activeTabId) events?.onActiveTabChanged(view.webContents)
+  else events?.onTabsChanged()
   return view.webContents
 }
 
@@ -4151,8 +4158,8 @@ function routeToOtherSession(contents: WebContents, url: string, signInReturn: b
   contents.stop()
   clearPendingRestore(tab)
   discardPendingTabRestore(tab)
-  routedNavigations.set(contents, tab)
   const target = moveTabToSession(tab, url, true)
+  routedNavigations.set(contents, tab)
   // A Sim popup heading to another site is a sign-in window; a blank tab of the user's own is not.
   tab.routeHop = leavingSim && (tab.routeHop || Boolean(tab.openerTabId))
   void target.loadURL(url).catch(() => {})
@@ -4964,6 +4971,18 @@ export function activeTab(): AgentTab | null {
   const tab = tabs.find((entry) => entry.id === currentScope.activeTabId) ?? null
   if (!tab || isViewClosed(tab.view)) return null
   return tab
+}
+
+/**
+ * Who the driver's up-front URL checks resolve for: the automation tab, or the
+ * agent partition before there is one.
+ */
+export function automationNavigationRequest(): NavigationRequest {
+  const contents = automationTab()?.view.webContents
+  if (contents && !contents.isDestroyed()) {
+    return { requester: contents.id, session: contents.session }
+  }
+  return { session: electronSession.fromPartition(AGENT_PARTITION) }
 }
 
 export function automationTab(): AgentTab | null {

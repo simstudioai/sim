@@ -11,11 +11,16 @@ vi.mock('@/main/browser-agent/url-guard', () => guards)
 import { net, type WebContents, WebContentsView } from 'electron'
 import { registerAgentNavigation, registerAgentWebContents } from '@/main/browser-agent/registry'
 import {
-  allowBrowserRequest,
+  allowBrowserRequest as allowRequest,
   explainRefusedNavigation,
   handleBrowserRequest,
 } from '@/main/browser-agent/request-policy'
 import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
+
+/** A session that reaches every host directly, as most networks do. */
+const DIRECT_SESSION = { resolveProxy: async () => 'DIRECT' }
+const allowBrowserRequest = (details: Parameters<typeof allowRequest>[0]) =>
+  allowRequest(details, DIRECT_SESSION)
 
 describe('authenticated browser request policy', () => {
   beforeEach(() => {
@@ -132,6 +137,7 @@ describe('authenticated browser request policy', () => {
     })
     handleBrowserRequest(
       { url: 'https://example.com', method: 'GET', resourceType: 'mainFrame' },
+      DIRECT_SESSION,
       callback
     )
     await vi.waitFor(() => expect(callback).toHaveBeenCalledExactlyOnceWith({ cancel: true }))
@@ -174,6 +180,24 @@ describe('authenticated browser request policy', () => {
       } finally {
         agentSecrets.clear()
       }
+    })
+
+    it('says a form sent between Sim and another site was refused, and a moved GET was not', async () => {
+      const contents = new WebContentsView().webContents
+      registerAgentWebContents(contents)
+      registerAgentNavigation(contents, () => true)
+      const url = 'https://www.dev.sim.ai/sso/callback'
+      const submit = (method: string) =>
+        allowBrowserRequest({ webContents: contents, url, method, resourceType: 'mainFrame' })
+
+      expect(await submit('POST')).toBe(false)
+      expect(explainRefusedNavigation(contents, refused(url))).toMatchObject({
+        code: -20,
+        refusal: 'cross-session-form',
+      })
+
+      expect(await submit('GET')).toBe(false)
+      expect(explainRefusedNavigation(contents, refused(url))).not.toHaveProperty('refusal')
     })
   })
 })

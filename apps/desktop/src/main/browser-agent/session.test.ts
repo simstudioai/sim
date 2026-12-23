@@ -3103,6 +3103,34 @@ describe('first-party browser sessions', () => {
     expect(session.navigationTarget(original)).toBe(original)
   })
 
+  it("leaves the agent's view of the page in front alone when a background tab changes session", () => {
+    const onActiveTabChanged = vi.fn()
+    const onTabsChanged = vi.fn()
+    const session = freshSession(
+      null,
+      { onActiveTabChanged, onTabsChanged },
+      undefined,
+      undefined,
+      {
+        origin,
+        session: appSession,
+      }
+    )
+    const front = session.addAutomationTab('https://example.com/')
+    const background = session.addTab()
+    session.switchTab(front.id)
+    const original = background.view.webContents
+    vi.mocked(original.getURL).mockReturnValue('about:blank')
+    onActiveTabChanged.mockClear()
+    onTabsChanged.mockClear()
+
+    const moved = session.tabForNavigation(original, `${origin}/home`)
+
+    expect(moved).not.toBe(original)
+    expect(onActiveTabChanged).not.toHaveBeenCalled()
+    expect(onTabsChanged).toHaveBeenCalled()
+  })
+
   it('keeps a muted blank tab muted when it moves into the app session', () => {
     const session = initialize()
     const tab = session.addAutomationTab()

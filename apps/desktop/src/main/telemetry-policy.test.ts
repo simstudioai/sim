@@ -49,7 +49,11 @@ describe('attachTelemetryPolicy', () => {
     callback.mockClear()
     registerAgentWebContents(contents, 'https://sim.ai')
     listener(request, callback)
-    expect(requestPolicy.handleBrowserRequest).toHaveBeenCalledExactlyOnceWith(request, callback)
+    expect(requestPolicy.handleBrowserRequest).toHaveBeenCalledExactlyOnceWith(
+      request,
+      contents.session,
+      callback
+    )
     expect(callback).not.toHaveBeenCalled()
     requestPolicy.handleBrowserRequest.mockClear()
     const workerRequest = {
@@ -61,6 +65,7 @@ describe('attachTelemetryPolicy', () => {
     listener(workerRequest, callback)
     expect(requestPolicy.handleBrowserRequest).toHaveBeenCalledExactlyOnceWith(
       workerRequest,
+      contents.session,
       callback
     )
     expect(callback).not.toHaveBeenCalled()

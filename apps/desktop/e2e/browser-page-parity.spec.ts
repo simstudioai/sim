@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
@@ -323,6 +324,21 @@ test.describe('browser page parity with Chrome', () => {
     await expect.poll(() => readdirSync(downloads)).toEqual(['pixel.png'])
     expect(readFileSync(join(downloads, 'pixel.png')).equals(PNG)).toBe(true)
     expect(imageReferrers).toEqual([`${site}/image`])
+    if (IS_MAC) {
+      // Quarantined, so Gatekeeper checks the file on first open, with where it came from.
+      const file = join(downloads, 'pixel.png')
+      const xattr = (...args: string[]) =>
+        execFileSync('xattr', [...args, file], { encoding: 'utf8' })
+      expect(xattr('-p', 'com.apple.quarantine')).toMatch(/^[0-9a-f]{4};/)
+      const whereFroms = execFileSync('plutil', ['-convert', 'json', '-o', '-', '-'], {
+        input: Buffer.from(
+          xattr('-px', 'com.apple.metadata:kMDItemWhereFroms').replace(/\s/g, ''),
+          'hex'
+        ),
+        encoding: 'utf8',
+      })
+      expect(JSON.parse(whereFroms)[0]).toBe(`${site}/pixel.png`)
+    }
   })
 
   test("the page menu's Open Link in New Tab sends the page as referrer", async () => {

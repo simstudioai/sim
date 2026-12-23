@@ -45,7 +45,7 @@ export function attachTelemetryPolicy(session: Session, enabled: boolean): void 
         ? isAgentWebContents(details.webContents)
         : shouldGuardUnownedAgentRequest(session, details.url)
     ) {
-      handleBrowserRequest(details, callback)
+      handleBrowserRequest(details, session, callback)
     } else {
       callback({ cancel: false })
     }

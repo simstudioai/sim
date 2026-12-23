@@ -64,6 +64,14 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
       code: 'PASSWORD_IN_ADDRESS_BLOCKED',
     }
   }
+  if (issue.refusal === 'cross-session-form') {
+    return {
+      headline: 'Sim blocked this page',
+      detail: `A form can't be sent between Sim and another site, so it didn't reach ${hostname}.`,
+      suggestions: ['Going back to the previous page'],
+      code: 'CROSS_SESSION_FORM_BLOCKED',
+    }
+  }
 
   const code = normalizedNetworkError(issue.description)
   if (code.startsWith('ERR_CERT_') || code === 'ERR_SSL_PINNED_KEY_NOT_IN_CERT_CHAIN') {

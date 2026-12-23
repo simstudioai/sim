@@ -1852,6 +1852,9 @@ function loadErrorMessage(issue: Extract<BrowserPageIssue, { kind: 'load-error' 
   if (issue.refusal === 'password-in-address') {
     return 'The page tried to send a password the agent filled inside a web address, so it was blocked.'
   }
+  if (issue.refusal === 'cross-session-form') {
+    return 'The page tried to send a form between Sim and another site, which the browser does not allow.'
+  }
   return `The page failed to load (${issue.description || issue.code}).`
 }
 
@@ -2961,7 +2964,7 @@ async function executeToolInner(
       // page-initiated navigations); this pre-check exists because loadURL's
       // rejection is swallowed below, so a blocked nav would otherwise surface
       // as a blank page with no error.
-      const guard = await checkAgentUrl(url)
+      const guard = await checkAgentUrl(url, session.automationNavigationRequest())
       if (!guard.ok) {
         throw new ToolError(guard.error ?? 'That address was blocked.')
       }
@@ -2978,7 +2981,7 @@ async function executeToolInner(
       // checkpoint/resume cycles for browser_navigate then browser_snapshot.
       const url = requireStr(params, 'url')
       invalidateSnapshot()
-      const guard = await checkAgentUrl(url)
+      const guard = await checkAgentUrl(url, session.automationNavigationRequest())
       if (!guard.ok) {
         throw new ToolError(guard.error ?? 'That address was blocked.')
       }
@@ -3034,7 +3037,7 @@ async function executeToolInner(
       invalidateSnapshot()
       const url = str(params, 'url')
       if (url) {
-        const guard = await checkAgentUrl(url)
+        const guard = await checkAgentUrl(url, session.automationNavigationRequest())
         if (!guard.ok) {
           throw new ToolError(guard.error ?? 'That address was blocked.')
         }

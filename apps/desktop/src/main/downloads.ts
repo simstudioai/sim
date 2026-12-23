@@ -6,6 +6,7 @@ import type { DownloadItem, Session } from 'electron'
 import { app, BrowserWindow } from 'electron'
 import { isAgentWebContents } from '@/main/browser-agent/registry'
 import type { EventRecorder } from '@/main/observability'
+import { quarantineDownload } from '@/main/quarantine'
 import { toWin32SafeFileName } from '@/main/win32-path'
 
 const logger = createLogger('DesktopDownloads')
@@ -194,6 +195,7 @@ export function attachDownloadHandling(session: Session, events: EventRecorder):
       activeAppDownloads.delete(item)
       if (state === 'completed') {
         logger.info('Download completed', { filename })
+        void quarantineDownload(item.getSavePath(), item)
         if (process.platform === 'darwin') {
           app.dock?.downloadFinished(item.getSavePath())
         } else if (process.platform === 'win32' && contents) {
