@@ -34,6 +34,8 @@ export function useAllowedFolders() {
     queryKey: desktopLocalFolderKeys.all,
     queryFn: fetchAllowedFolders,
     staleTime: LOCAL_FOLDERS_STALE_TIME,
+    // Each read retries unreachable shares and can wait on them, so focusing the window doesn't.
+    refetchOnWindowFocus: false,
   })
 }
 
